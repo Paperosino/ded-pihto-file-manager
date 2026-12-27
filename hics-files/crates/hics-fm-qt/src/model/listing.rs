@@ -225,11 +225,14 @@ impl qobject::FolderModel {
                         } else {
                             batch
                         };
-                        let rows = match batch
+                        let mut visibility = Vec::with_capacity(batch.len());
+                        let mut projected = match batch
                             .iter()
                             .map(|entry| {
+                                visibility.push((
+                                    entry.id, entry.name.is_hidden(), sort.folded(entry, &collapsed),
+                                ));
                                 make_row(&uri, entry, &mime_rows)
-                                    .map(|row| (row, sort.folded(entry, &collapsed)))
                             })
                             .collect::<Result<Vec<_>, _>>()
                         {
@@ -252,6 +255,7 @@ impl qobject::FolderModel {
                                 return;
                             },
                         };
+                        let serial = batch.iter().map(|entry| entry.id.0).max().unwrap_or_default();
                         // Prepare the next batch during the quiet period. Start the
                         // interval at GUI acknowledgement so stalls cannot cause bursts.
                         if let Some(deadline) = next_delivery {
@@ -302,36 +306,17 @@ impl qobject::FolderModel {
                                         model.as_mut().set_busy(false);
                                         return;
                                     }
-                                    let serial = batch
-                                        .iter()
-                                        .map(|entry| entry.id.0)
-                                        .max()
-                                        .unwrap_or(0)
-                                        .max(model.rust().entry_serial);
-                                    model.as_mut().rust_mut().entry_serial = serial;
-                                    // An inherited filter applies to the complete listing. Never
-                                    // publish hidden rows as transient operation targets.
-                                    let filtered = !model.rust().filter.needle().is_empty();
-                                    let mut projected = Vec::with_capacity(if filtered { 0 } else { batch.len() });
-                                    for ((index, entry), (row, folded)) in
-                                        batch.iter().enumerate().zip(rows)
-                                    {
-                                        if filtered || folded
-                                            || (!model.rust().show_hidden && entry.name.is_hidden())
-                                        {
-                                            continue;
-                                        }
-                                        if let Ok(position) =
-                                            i32::try_from(model.rust().visible.len())
-                                        {
-                                            model
-                                                .as_mut()
-                                                .rust_mut()
-                                                .row_by_id
-                                                .insert(entry.id, position);
-                                            model.as_mut().rust_mut().visible.push(offset + index);
-                                            projected.push(row);
-                                        }
+                                    // The worker has built a contiguous row array. Recheck
+                                    // live visibility without allocating a second copy of it.
+                                    let state = model.as_mut().rust_mut().get_mut();
+                                    state.entry_serial = state.entry_serial.max(serial);
+                                    if !state.filter.needle().is_empty() {
+                                        projected.clear();
+                                    } else {
+                                        project_visible(
+                                            &mut projected, visibility, state.show_hidden, offset,
+                                            &mut state.visible, &mut state.row_by_id,
+                                        );
                                     }
                                     if let Some(entries) =
                                         Arc::get_mut(&mut model.as_mut().rust_mut().entries)
@@ -347,7 +332,11 @@ impl qobject::FolderModel {
                                             .set_error(internal_state("directory_snapshot_shared"));
                                         model.as_mut().set_busy(false);
                                     }
+                                } else {
+                                    return;
                                 }
+                                // Acknowledge immediately after synchronous publication.
+                                // Destruction of the worker rows overlaps the quiet period.
                                 if ack.send(()).is_err() { tracing::debug!(target:"hics_files", component="model/listing", "Request closed before reply"); }
                             })
                             .is_err()
@@ -508,5 +497,54 @@ impl qobject::FolderModel {
                 model.as_mut().set_busy(false);
             }));
         });
+    }
+}
+
+/// Keep original entry offsets (including hidden and collapsed predecessors)
+/// while compacting only the published rows in place.
+fn project_visible<T>(
+    rows: &mut Vec<T>,
+    visibility: Vec<(EntryId, bool, bool)>,
+    show_hidden: bool,
+    offset: usize,
+    visible: &mut Vec<usize>,
+    positions: &mut BTreeMap<EntryId, i32>,
+) {
+    debug_assert_eq!(rows.len(), visibility.len());
+    let mut entries = visibility.into_iter().enumerate();
+    visible.reserve(rows.len());
+    rows.retain(|_| {
+        let Some((index, (id, hidden, folded))) = entries.next() else { return false };
+        if folded || (hidden && !show_hidden) {
+            return false;
+        }
+        let Ok(position) = i32::try_from(visible.len()) else { return false };
+        positions.insert(id, position);
+        visible.push(offset + index);
+        true
+    });
+}
+
+#[test]
+fn projection_preserves_offsets_across_hidden_and_folded_rows() {
+    for show_hidden in [true, false] {
+        let mut rows = vec![1, 2, 3];
+        let backing = rows.as_ptr();
+        let mut visible = vec![2];
+        let mut positions = BTreeMap::from([(EntryId(99), 0)]);
+        project_visible(
+            &mut rows,
+            vec![(EntryId(1), true, false), (EntryId(2), false, true), (EntryId(3), false, false)],
+            show_hidden,
+            5,
+            &mut visible,
+            &mut positions,
+        );
+        assert_eq!(rows.as_ptr(), backing, "worker allocation replaced");
+        assert_eq!(rows, if show_hidden { vec![1, 3] } else { vec![3] });
+        assert_eq!(visible, if show_hidden { vec![2, 5, 7] } else { vec![2, 7] });
+        assert_eq!(positions.get(&EntryId(3)), Some(&if show_hidden { 2 } else { 1 }));
+        assert_eq!(positions.get(&EntryId(2)), None);
+        assert_eq!(positions.get(&EntryId(99)), Some(&0));
     }
 }

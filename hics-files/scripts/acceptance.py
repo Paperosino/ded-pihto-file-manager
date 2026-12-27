@@ -673,6 +673,8 @@ def audit_script(stage,text):
         actual=[line for line in text.splitlines() if line.startswith("PASS descriptor ")]
         require(sorted(actual)==sorted(contract.DESCRIPTOR_MARKERS),"missing or duplicate descriptor trace")
     elif stage=="script:batch-trace":
+        exact_lines(text, ["PASS recovered 337 files in 6 windows after strict prefix",
+                           "PASS confirmed Undo removed 401 targets and preserved all originals"])
         rows = re.findall(r"^PASS F5 (?:btrfs|ext4) windows=79 files=5000 FICLONE=(\d+) copy_file_range=(\d+)$",text,re.M)
         require(len(rows)==1 and sum(map(int,rows[0]))==5000, "missing or incomplete F5 trace")
     elif stage=="script:direction":

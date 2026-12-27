@@ -715,11 +715,13 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-PERF-176", "REQ-PERF-177", "REQ-UX-001"}:
         names.add("script:view-perf")
         names.add("rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls")
+        names.add("rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows")
         names.add("rust:hics-fm-backend-archive:mount_runtime::tests::concurrent_sweep_defers_and_next_scan_reaps_only_abandoned_marker")
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
         names.update((
             "script:descriptor-trace",
             "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
+            "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf",
             "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links",
             "rust:hics-fm-backend-local:mime::source::mime_probe_refuses_substitution_and_retains_parent",
             "rust:hics-fm-backend-local:mime::source::mime_cache_bounds_and_redirects",
@@ -794,6 +796,7 @@ def plan(key, matrix, paths, strict=True):
         names.add("script:batch-trace")
         names.add("rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history")
         names.add("rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs")
+        names.add("rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links")
         names.add("rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows")
         names.add("rust:hics-fm-ops:strict_copy_still_fences_each_publication")
         names.add("rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections")

@@ -10,6 +10,7 @@ daemon=$(realpath qa/folder-state/notifications.py)
 policy=strict
 case ${3:-} in
     profile-normal|grouped-normal|barriers-normal) policy=normal; set -- "$1" "$2" "${3%-normal}" ;;
+    recover-normal) policy=recover; set -- "$1" "$2" grouped ;;
     profile-mixed) policy=mixed; set -- "$1" "$2" profile ;;
 esac
 modes=(orthodox spatial)
@@ -62,6 +63,10 @@ BENCH
     launch=(env LD_PRELOAD="$d/probe.so" "$binary")
     if [[ ${3:-} == profile ]];then launch=(env LD_PRELOAD="$d/sync.so:$d/probe.so" "$binary");fi
     if [[ $mode == undo || ${3:-} == barriers ]];then
+        if [[ $policy == recover ]];then
+            ln A/first "$base/linked-first"
+            flags+=(EXPECT_RECOVERY=1)
+        fi
         count=400
         if [[ ${3:-} == notifications && $mode == undo ]];then count=1023;flags+=(NOTIFY_1024=1);fi
         for ((i=1;i<=count;i++));do printf 'payload %d' "$i" >"A/item-$i";done
@@ -131,7 +136,14 @@ if {p.name:p.read_bytes() for p in a.iterdir()}!=original or {p.name:p.read_byte
     raise SystemExit("Undo did not preserve originals and preexisting destination")
 events=[json.loads(line) for line in Path("../state/hics-fm/undo.jsonl").read_bytes().splitlines()]
 copies=[e["copy"] for e in events if e.get("copy")]
-if not copies or any(c["strict_durability"] is not (os.environ["POLICY"]=="strict") for c in copies):
+if os.environ["POLICY"]=="recover":
+    before=[json.loads(line) for line in Path("../before-undo.jsonl").read_bytes().splitlines()]
+    copies=[e["copy"] for e in before if e.get("copy")]
+    if [c["strict_durability"] for c in copies] != [True]*64+[False]*337:
+        raise SystemExit("declined window did not recover at the next group")
+    if not Path("../linked-first").samefile(a/"first"):
+        raise SystemExit("source hard link changed")
+elif not copies or any(c["strict_durability"] is not (os.environ["POLICY"]=="strict") for c in copies):
     raise SystemExit("wrong grouped durability in retained history")
 parts=[e for e in events if e["k"]=="copy.part"]
 if len(parts)<2 or sum(len(e["entries"]) for e in parts)!=401:

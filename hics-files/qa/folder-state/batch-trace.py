@@ -75,6 +75,8 @@ def trace(binary, parent):
         raise SystemExit(f"expected disk-backed btrfs or ext4, got {device}")
     with tempfile.TemporaryDirectory(prefix="f5-syscalls-", dir=parent) as scratch:
         path = Path(scratch)
+        subprocess.run(["bash", "qa/folder-state/layout.sh", binary, path / "recovery",
+                        "recover-normal"], check=True, timeout=160)
         # -ff prevents interleaved unfinished/resumed records. Only the fixture
         # and its descendants are traced. Keep the existing layout deadline.
         result = subprocess.run(

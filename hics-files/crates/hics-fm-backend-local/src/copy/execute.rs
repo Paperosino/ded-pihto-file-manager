@@ -11,7 +11,30 @@ pub(super) fn copy_inner(
     execute(from, to, options, decision.into(), context, None, checkpoint)
 }
 
+// Only the namespace root is stable for the whole worker turn. Resolve every
+// source again, including its parents. Never turn a portal grant into a path.
+fn window_source(root: &File, from: &Uri, context: &OpContext) -> Result<File, VfsError> {
+    use rustix::fs::{Mode, OFlags};
+
+    let path = from.local_bytes();
+    if context.portal_sources.is_some() || path.len() >= 4096 {
+        return crate::prepare::pin_copy_source(from, context);
+    }
+    crate::namespace::split_entry(from)?;
+    let relative = path
+        .strip_prefix(b"/")
+        .ok_or_else(|| VfsError::InvalidInput("absolute source required".into()))?;
+    match crate::namespace::beneath(root, relative, OFlags::PATH | OFlags::NOFOLLOW, Mode::empty())
+    {
+        // Absolute symlink in a parent (or multiple leading separators).
+        // Delegate to the normal bounded resolver with the same leaf policy.
+        Err(rustix::io::Errno::XDEV) => crate::prepare::pin_copy_source(from, context),
+        result => result.map(File::from).map_err(|e| VfsError::from_io(e.into(), from)),
+    }
+}
+
 struct WindowTarget<'a> {
+    root: &'a File,
     parent: &'a [u8],
     name: CString,
     fd: &'a std::sync::Arc<File>,
@@ -36,11 +59,13 @@ pub(super) fn private_window(
         return Ok(Vec::new());
     };
     let mut results = Vec::with_capacity(files.len());
+    let root = crate::namespace::open(b"/", parent)?;
     let mut descriptors = None;
     for (from, to, name) in files {
         // Only this window derives its expectation from this same live handle.
         // Its inode and mount stay pinned across renames. The path does not.
         let target = WindowTarget {
+            root: &root,
             parent: parent.local_bytes(),
             name,
             fd,
@@ -119,6 +144,7 @@ fn execute(
     if options.preserve_acl && !options.preserve_mode {
         return Err(VfsError::InvalidInput("preserving ACL requires preserving mode".into()));
     }
+    let root = window.as_ref().map(|target| target.root);
     let mut single = None;
     let (target_parent, target_name, verified, slot) = match window {
         Some(target) => {
@@ -129,7 +155,10 @@ fn execute(
             (parent, name, None, &mut single)
         },
     };
-    let pinned = crate::prepare::pin_copy_source(from, context)?;
+    let pinned = match root {
+        Some(root) => window_source(root, from, context)?,
+        None => crate::prepare::pin_copy_source(from, context)?,
+    };
     if let Some(expected) = options.expected_source {
         let observed = crate::sys::stat_at(
             pinned.as_raw_fd(),
@@ -685,6 +714,36 @@ mod tests {
                 Some(io::ErrorKind::InvalidData)
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn window_source_rewalks_swapped_parents_and_pins_leaf_links()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::fs::symlink;
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path().join("dir");
+        let replacement = temp.path().join("replacement");
+        fs::create_dir(&dir)?;
+        fs::create_dir(&replacement)?;
+        let path = dir.join("data");
+        fs::write(&path, "original")?;
+        let from = uri(&path)?;
+        let root = crate::namespace::open(b"/", &from)?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let first = window_source(&root, &from, &context)?;
+        fs::rename(&dir, temp.path().join("old"))?;
+        symlink(&replacement, &dir)?;
+        fs::write(&path, "next")?;
+        let next = window_source(&root, &from, &context)?;
+        assert_eq!(first.metadata()?.len(), 8);
+        assert_eq!(next.metadata()?.len(), 4);
+        fs::remove_file(&path)?;
+        symlink(temp.path().join("old/data"), &path)?;
+        assert!(
+            window_source(&root, &from, &context)?.metadata()?.is_symlink(),
+            "private window followed a replaced leaf"
+        );
         Ok(())
     }
 

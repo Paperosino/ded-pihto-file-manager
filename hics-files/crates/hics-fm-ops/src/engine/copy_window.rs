@@ -47,8 +47,14 @@ impl OperationEngine {
         recent: Vec<OpId>,
         context: OpContext,
     ) -> Result<Vec<Result<Receipt, OperationError>>, OperationError> {
+        let started = std::time::Instant::now();
+        let count = requests.len();
+        let declined = move |reason: &'static str| {
+            tracing::debug!(target:"hics_files", component="ops/copy", reason, count, elapsed_us = started.elapsed().as_micros(), "window declined");
+            Vec::new()
+        };
         let Some((directory, _)) = &context.batch_directory else {
-            return Ok(Vec::new());
+            return Ok(declined("missing_directory"));
         };
         let mut bytes = 0u64;
         let mut targets = std::collections::BTreeSet::new();
@@ -75,7 +81,7 @@ impl OperationEngine {
                     })
             })
         {
-            return Ok(Vec::new());
+            return Ok(declined("invalid_window"));
         }
         let directory = directory.clone();
         self.admitted(context, move |engine, ctx| async move {
@@ -86,13 +92,13 @@ impl OperationEngine {
             let Some(probe) =
                 engine.0.backend.stat_siblings(&names, StatSync::Refresh, 64, ctx.child())
             else {
-                return Ok(Vec::new());
+                return Ok(declined("probe_unsupported"));
             };
-            let Ok(states) = wait(&ctx, probe).await? else { return Ok(Vec::new()) };
+            let Ok(states) = wait(&ctx, probe).await? else { return Ok(declined("probe_failed")) };
             if states.len() != names.len()
                 || !states.iter().all(|r| matches!(r, Err(VfsError::NotFound { .. })))
             {
-                return Ok(Vec::new());
+                return Ok(declined("target_occupied_or_unknown"));
             }
             ctx.copy_step().await?;
             // Admission only. The local worker still measures the pinned directory
@@ -101,7 +107,7 @@ impl OperationEngine {
             let space =
                 wait(&ctx, engine.0.backend.filesystem_space(&directory, ctx.child())).await?;
             ctx.copy_step().await?;
-            let Ok(space) = space else { return Ok(Vec::new()) };
+            let Ok(space) = space else { return Ok(declined("space_failed")) };
             let need = requests.iter().fold(0u128, |sum, (_, _, _, size)| {
                 sum.saturating_add(hics_fm_core::needed_bytes(
                     u128::from(*size),
@@ -114,7 +120,7 @@ impl OperationEngine {
                     .mode
                     != hics_fm_core::CopyMode::Safe
             {
-                return Ok(Vec::new());
+                return Ok(declined("space_policy"));
             }
             // Keep admission and rotation in the same journal turn. No
             // competing writer can consume the freshly reclaimed slots before
@@ -218,6 +224,7 @@ impl OperationEngine {
                     }
                 }
             }
+            tracing::debug!(target:"hics_files", component="ops/copy", count, completed = results.len(), grouped, elapsed_us = started.elapsed().as_micros(), "window finished");
             Ok(results)
         })
         .await

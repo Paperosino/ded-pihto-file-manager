@@ -312,7 +312,13 @@ static void run() {
                         auto *button = visibleItem(w->contentItem(),"undoCopyButton");
                         if (!button || !button->property("text").toString().contains("Подтверд",Qt::CaseInsensitive)) return;
                         if (qEnvironmentVariableIsSet("LARGE_UNDO")) {
-                            if (qEnvironmentVariableIsSet("EXPECT_GROUPED")) {
+                            if (qEnvironmentVariableIsSet("EXPECT_RECOVERY")) {
+                                const QString root=QString::fromLocal8Bit(qgetenv("FIXTURE"));
+                                check(QFile::copy(root+"/state/hics-fm/undo.jsonl",root+"/before-undo.jsonl"));
+                                const auto summary=report();
+                                check(summary["copyWindows"].toInt()==6 && summary["windowItems"].toInt()==337);
+                                fprintf(stderr,"PASS recovered 337 files in 6 windows after strict prefix\n");
+                            } else if (qEnvironmentVariableIsSet("EXPECT_GROUPED")) {
                                 const auto summary=report();
                                 fprintf(stderr,"MEASURE windows=%d items=%d\n",summary["copyWindows"].toInt(-1),summary["windowItems"].toInt(-1));
                                 check(summary["copyWindows"].toInt()==7 && summary["windowItems"].toInt()==401);

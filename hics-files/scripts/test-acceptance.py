@@ -22,9 +22,11 @@ class Acceptance(unittest.TestCase):
                 cli.audit_script("script:descriptor-trace", "\n".join(bad))
 
     def test_batch_trace_requires_full_unique_transfer_count(self):
-        line = "PASS F5 ext4 windows=79 files=5000 FICLONE=0 copy_file_range=5000"
+        prefix = ("PASS recovered 337 files in 6 windows after strict prefix\n"
+                  "PASS confirmed Undo removed 401 targets and preserved all originals\n")
+        line = prefix + "PASS F5 ext4 windows=79 files=5000 FICLONE=0 copy_file_range=5000"
         cli.audit_script("script:batch-trace", line)
-        for bad in (line + "\n" + line, line.replace("79", "78"), line[:-1] + "1",
+        for bad in (line.removeprefix(prefix), line + "\n" + line, line.replace("79", "78"), line[:-1] + "1",
                     line.replace("range=5000", "range=4999")):
             with self.assertRaises(ValueError):
                 cli.audit_script("script:batch-trace", bad)
