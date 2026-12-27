@@ -8,6 +8,7 @@ g++ -shared -fPIC -o "$base/probe.so" qa/drag-views/probe.cpp $(pkg-config --cfl
 for fixture in columns search; do
     profile="$base/$fixture"
     mkdir -p "$profile"/{home/child,run,config}
+    python3 -B scripts/view_profile.py "$profile/config"
     (
         cd "$profile/home"
         touch child/{a,b,c}.txt 'needle #1.txt' z.txt
