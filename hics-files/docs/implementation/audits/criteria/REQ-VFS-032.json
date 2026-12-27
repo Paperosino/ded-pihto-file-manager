@@ -212,10 +212,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Соседняя ссылка и граница закреплённого просмотра",
+      "expected": "O_PATH без чтения, общий бюджет повторов, запрет magic links",
+      "observed": "Соседняя цель доступна только для наблюдения, чтение EBADF. Закреплённый обход отказал. Проверена последовательность EXDEV и EAGAIN.",
+      "route": "crates/hics-fm-backend-local/src/namespace.rs",
+      "check": "rust:hics-fm-backend-local:namespace::tests::navigation_relaxes_only_on_boundary_with_shared_retry_budget + rust:hics-fm-backend-local:namespace::tests::sibling_navigation_is_metadata_only_and_never_escapes_anchored_scans",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::navigation_relaxes_only_on_boundary_with_shared_retry_budget",
+        "rust:hics-fm-backend-local:namespace::tests::sibling_navigation_is_metadata_only_and_never_escapes_anchored_scans"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том.",
       "verdict": "NOT RUN",
-      "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "reason": "Остались числовая ссылка procfs для reopen_pin, подъём ancestry через .., сверка всех входов и иных бэкендов. При EXDEV обычная навигация O_PATH допускает соседнюю цель без BENEATH. Сравнение перед unlinkat не атомарно."
     }
   ],
-  "criteria_change": "Дополнительные пробы e8efaa93. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."
 }

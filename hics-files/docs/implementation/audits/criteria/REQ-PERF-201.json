@@ -74,10 +74,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Проверка mount ID на каждом файле пакета",
+      "expected": "Не переносить свойства локальной ФС на procfs и не публиковать через подменённый каталог",
+      "observed": "Смешанное окно остановлено на /proc/version после первой публикации. Подмена родителя обнаружена.",
+      "route": "crates/hics-fm-backend-local/src/copy/execute.rs",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::private_window_never_inherits_local_status_for_procfs + rust:hics-fm-backend-local:copy::execute::tests::private_window_rechecks_parent_between_files_and_before_link",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_never_inherits_local_status_for_procfs",
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_rechecks_parent_between_files_and_before_link"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE`",
       "verdict": "FAIL",
-      "reason": "VFS 317,80 мс без журнала, F5 normal с журналом в debug 5092 мс (медиана трёх запусков). Бюджет 120 мс не подтверждён.",
-      "observed": "VFS 317,80 мс без журнала, F5 normal с журналом в debug 5092 мс (медиана трёх запусков). Бюджет 120 мс не подтверждён.",
+      "reason": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 318,01 мс. Превышены 120 мс. Повторить F5 на эталоне в Release.",
+      "observed": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 318,01 мс. Превышены 120 мс. Повторить F5 на эталоне в Release.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
       "probes": [
@@ -86,5 +98,5 @@
       ]
     }
   ],
-  "criteria_change": "Дополнительные пробы e8efaa93. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."
 }

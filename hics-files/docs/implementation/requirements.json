@@ -6750,7 +6750,7 @@
         "docs/implementation/audits/criteria/REQ-ENG-162.json",
         "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots"
       ],
-      "remaining": "Нет профиля выпущенной предыдущей MAJOR-версии для испытания миграции. Схема версии 1 относится к текущей ветке."
+      "remaining": "В локальных refs найдена версия приложения 0.1.0, тегов нет. Нужен реальный профиль предыдущего MAJOR. Версия схемы 1 не доказывает миграцию между выпусками (§10.4)."
     },
     {
       "id": "REQ-ENG-163",
@@ -17313,7 +17313,7 @@
         "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive",
         "rust:hics-fm-backend-local:advisory_window_declines_conflicts_missing_and_mixed_targets_without_writes"
       ],
-      "remaining": "5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том."
+      "remaining": "Release VFS 318,01 мс. 5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том."
     },
     {
       "id": "REQ-OPS-133",
@@ -18294,7 +18294,7 @@
         "script:operation-inventory",
         "script:copy-perf"
       ],
-      "remaining": "Release VFS 317,80 мс против 128,23 мс cp. Превышены 120 мс и 1,5× cp."
+      "remaining": "Release VFS 318,01 мс, cp 138,70 мс (медианы трёх запусков). Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-172",
@@ -18328,7 +18328,7 @@
         "script:copy-perf",
         "script:grouped-copy"
       ],
-      "remaining": "F5 normal, 79 окон и 5000 файлов, 5092 мс (медиана трёх запусков), 159 синхронизаций журнала. Debug offscreen выше 250 мс. Нужен замер Release на эталоне."
+      "remaining": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 318,01 мс. Превышены 120 мс. Повторить F5 на эталоне в Release."
     },
     {
       "id": "REQ-PERF-173",
@@ -18515,7 +18515,7 @@
         "script:grouped-copy",
         "script:copy-perf"
       ],
-      "remaining": "VFS 317,80 мс без журнала, F5 normal с журналом в debug 5092 мс (медиана трёх запусков). Бюджет 120 мс не подтверждён."
+      "remaining": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 318,01 мс. Превышены 120 мс. Повторить F5 на эталоне в Release."
     },
     {
       "id": "REQ-PERF-202",
@@ -20829,7 +20829,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Остались числовая ссылка procfs для reopen_pin, подъём ancestry через .., сверка всех входов и иных бэкендов. При EXDEV обычная навигация O_PATH допускает соседнюю цель без BENEATH. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-SEC-021",
@@ -20909,7 +20909,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Остались числовая ссылка procfs для reopen_pin, подъём ancestry через .., сверка всех входов и иных бэкендов. При EXDEV обычная навигация O_PATH допускает соседнюю цель без BENEATH. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-SEC-022",
@@ -26737,7 +26737,7 @@
         "rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
         "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"
       ],
-      "remaining": "Остались перенос файлов между окнами и в панель, разделитель панелей и другие координатные Qt-сценарии §9.2."
+      "remaining": "Нужны перенос между окнами в обеих раскладках, разделитель панелей и перевод остальных координатных сценариев §9.2 на AT-SPI2."
     },
     {
       "id": "REQ-TEST-081",
@@ -31541,7 +31541,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Остались числовая ссылка procfs для reopen_pin, подъём ancestry через .., сверка всех входов и иных бэкендов. При EXDEV обычная навигация O_PATH допускает соседнюю цель без BENEATH. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-VFS-033",
@@ -31613,7 +31613,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Остались числовая ссылка procfs для reopen_pin, подъём ancestry через .., сверка всех входов и иных бэкендов. При EXDEV обычная навигация O_PATH допускает соседнюю цель без BENEATH. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-VFS-034",

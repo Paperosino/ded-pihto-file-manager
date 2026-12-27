@@ -50,10 +50,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Проверка mount ID на каждом файле пакета",
+      "expected": "Не переносить свойства локальной ФС на procfs и не публиковать через подменённый каталог",
+      "observed": "Смешанное окно остановлено на /proc/version после первой публикации. Подмена родителя обнаружена.",
+      "route": "crates/hics-fm-backend-local/src/copy/execute.rs",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::private_window_never_inherits_local_status_for_procfs + rust:hics-fm-backend-local:copy::execute::tests::private_window_rechecks_parent_between_files_and_before_link",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_never_inherits_local_status_for_procfs",
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_rechecks_parent_between_files_and_before_link"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ local→local, batch: ≤120 мс (не хуже 1.5× `cp`)",
       "verdict": "FAIL",
-      "reason": "Release VFS 317,80 мс против 128,23 мс cp. Превышены 120 мс и 1,5× cp.",
-      "observed": "Release VFS 317,80 мс против 128,23 мс cp. Превышены 120 мс и 1,5× cp.",
+      "reason": "Release VFS 318,01 мс, cp 138,70 мс (медианы трёх запусков). Превышены 120 мс и 1,5× cp.",
+      "observed": "Release VFS 318,01 мс, cp 138,70 мс (медианы трёх запусков). Превышены 120 мс и 1,5× cp.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Фактические замеры",
       "probes": [
@@ -61,5 +73,5 @@
       ]
     }
   ],
-  "criteria_change": "Измерения и границы на e56016c4. Полный критерий оставлен открытым."
+  "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."
 }

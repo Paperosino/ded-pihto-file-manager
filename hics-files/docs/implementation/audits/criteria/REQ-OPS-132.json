@@ -103,10 +103,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Проверка mount ID на каждом файле пакета",
+      "expected": "Не переносить свойства локальной ФС на procfs и не публиковать через подменённый каталог",
+      "observed": "Смешанное окно остановлено на /proc/version после первой публикации. Подмена родителя обнаружена.",
+      "route": "crates/hics-fm-backend-local/src/copy/execute.rs",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::private_window_never_inherits_local_status_for_procfs + rust:hics-fm-backend-local:copy::execute::tests::private_window_rechecks_parent_between_files_and_before_link",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_never_inherits_local_status_for_procfs",
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_rechecks_parent_between_files_and_before_link"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
-      "reason": "5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
-      "observed": "5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
+      "reason": "Release VFS 318,01 мс. 5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
+      "observed": "Release VFS 318,01 мс. 5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
       "probes": [
@@ -116,5 +128,5 @@
       ]
     }
   ],
-  "criteria_change": "Дополнительные пробы e8efaa93. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."
 }
