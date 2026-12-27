@@ -689,9 +689,13 @@ def plan(key, matrix, paths, strict=True):
         names.update(("rust:hics-fm-backend-local:copy_metadata::tests::default_acl_rejects_lossy_or_incomplete_attributes",
                       "rust:hics-fm-backend-local:metadata::tests::socket_acl_uses_pinned_mode_without_opening_for_io",
                       "rust:hics-fm-backend-local:permission_edit::tests::socket_swap_is_rejected_before_io_open"))
+        names.update(("rust:hics-fm-backend-local:namespace::tests::navigation_relaxes_only_on_boundary_with_shared_retry_budget",
+                      "rust:hics-fm-backend-local:namespace::tests::sibling_navigation_is_metadata_only_and_never_escapes_anchored_scans"))
         names.add("rust:hics-fm-backend-local:ancestry::tests::rename_rejects_detached_mount")
         names.add("rust:hics-fm-backend-local:ancestry::tests::only_process_root_can_end_the_parent_walk")
-    if key in {"REQ-OPS-132", "REQ-PERF-172", "REQ-PERF-201"}:
+    if key in {"REQ-OPS-132", "REQ-PERF-171", "REQ-PERF-172", "REQ-PERF-201"}:
+        names.update(("rust:hics-fm-backend-local:copy::execute::tests::private_window_never_inherits_local_status_for_procfs",
+                      "rust:hics-fm-backend-local:copy::execute::tests::private_window_rechecks_parent_between_files_and_before_link"))
         names.add("script:batch-trace")
         names.add("rust:hics-fm-ops:journal::retention::tests::copy_window_reserves_whole_group_before_writing")
     if key == "REQ-OPS-132":

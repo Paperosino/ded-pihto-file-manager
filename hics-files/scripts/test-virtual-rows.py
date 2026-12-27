@@ -165,7 +165,7 @@ def device(stack, env, name):
     return send
 
 
-def native_controls(table, rtl, keyboard, pointer):
+def native_controls(table, rtl, keyboard, pointer, home):
     # Wayland does not provide window positions. Only use pointer events in
     # fullscreen, where AT-SPI window-relative extents match the single output.
     frame = table
@@ -286,6 +286,36 @@ def native_controls(table, rtl, keyboard, pointer):
                 and "folder" in table.get_name())
 
     until(opened_folder)
+    source = home / "folder" / "inside.txt"
+    target = home / source.name
+    original = source.stat().st_ino
+    home_button = until(lambda: visible_named(places(), Atspi.Role.LIST_ITEM, "Home"))
+    start = rect(table.get_child_at_index(0))
+    end = rect(home_button)
+    def drag(start, end):
+        move(start)
+        pointer("button 272 1")
+        try:
+            dx = end.x + end.width//2 - (start.x + start.width//2)
+            dy = end.y + end.height//2 - (start.y + start.height//2)
+            # Generate actual motion across the drag threshold and destination.
+            for step in range(1, 21):
+                pointer(f"move {start.x+start.width//2+dx*step//20} {start.y+start.height//2+dy*step//20}")
+                time.sleep(.015)
+            until(lambda: visible_named(frame, Atspi.Role.LABEL, "Move here"))
+        finally:
+            pointer("button 272 0")
+
+    drag(start, end)
+    until(lambda: target.exists() and not source.exists() and table.get_child_count() == 0)
+    if target.stat().st_ino != original or target.read_bytes() != b"AT-SPI file":
+        raise RuntimeError("drop did not move the original")
+    print("PASS AT-SPI drop file on Home", rtl, flush=True)
+    activate_named(frame, Atspi.Role.PUSH_BUTTON, "Undo move")
+    until(lambda: source.exists() and not target.exists() and opened_folder())
+    if source.stat().st_ino != original or source.read_bytes() != b"AT-SPI file":
+        raise RuntimeError("drop undo did not restore the original")
+    print("PASS AT-SPI undo sidebar drop", rtl, flush=True)
     activate_named(frame, Atspi.Role.PUSH_BUTTON, "Up")
     until(lambda: table.get_child_count() == 121
           and table.get_child_at_index(0).get_name().strip("\u2068\u2069") == "folder")
@@ -349,7 +379,7 @@ def run(root, rtl, check_activation=False):
             del env["WAYLAND_DEBUG"]
             activation(env, home, trace)
             return
-        native_controls(table, rtl, keyboard, pointer)
+        native_controls(table, rtl, keyboard, pointer, home)
         for i,name in enumerate(names):
             row = table.get_child_at_index(i)
             actual = row.get_name().strip('\u2068\u2069')

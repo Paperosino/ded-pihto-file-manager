@@ -672,6 +672,7 @@ def audit_script(stage,text):
                           "PASS open expand","PASS open click",
                           *(f"PASS {check} {rtl}" for rtl in (0,1)
                             for check in ("AT-SPI startup folder focus", "AT-SPI folder preview and escape",
+                                          "AT-SPI drop file on Home", "AT-SPI undo sidebar drop",
                                           "AT-SPI places tab and escape", "AT-SPI resize file viewport",
                                           "AT-SPI double click auto fit", "AT-SPI drag size divider",
                                           "AT-SPI keyboard row traversal", "AT-SPI double click folder and up",

@@ -120,6 +120,54 @@ pub(crate) fn retry_resolution<T>(
     }
 }
 
+/// Only explicit navigation may leave the current directory through a
+/// symbolic link. Never accept arbitrary relative paths, data access flags
+/// or a caller-specified resolution mask at this boundary.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Observation {
+    Follow,
+    Listing,
+    AnchoredListing,
+}
+
+pub(crate) fn observe_target(
+    parent: &File,
+    name: &[u8],
+    policy: Observation,
+) -> rustix::io::Result<std::os::fd::OwnedFd> {
+    use rustix::fs::{Mode, OFlags, openat2};
+    if name != b"." {
+        EntryName::validate(name).map_err(|_| rustix::io::Errno::INVAL)?;
+    }
+    resolve_observation(policy, |flags| {
+        openat2(parent, name, OFlags::PATH | OFlags::CLOEXEC, Mode::empty(), flags)
+    })
+}
+
+fn resolve_observation<T>(
+    policy: Observation,
+    mut lookup: impl FnMut(rustix::fs::ResolveFlags) -> rustix::io::Result<T>,
+) -> rustix::io::Result<T> {
+    use rustix::fs::ResolveFlags;
+    let mut flags = ResolveFlags::NO_MAGICLINKS | ResolveFlags::BENEATH;
+    if policy != Observation::Follow {
+        flags |= ResolveFlags::NO_XDEV;
+    }
+    // A symlink to a sibling (or absolute path) is valid during ordinary
+    // browsing. Keep the same pinned parent and single component. Never
+    // expand a magic link or relax confinement for recursive scans.
+    // Share the EAGAIN budget across both lookups.
+    retry_resolution(|| match lookup(flags) {
+        Err(rustix::io::Errno::XDEV)
+            if policy != Observation::AnchoredListing && flags.contains(ResolveFlags::BENEATH) =>
+        {
+            flags.remove(ResolveFlags::BENEATH);
+            lookup(flags)
+        },
+        result => result,
+    })
+}
+
 /// Random names for private scratch entries. Creation still requires exclusivity.
 pub(crate) fn nonce() -> io::Result<[u8; 16]> {
     let mut nonce = [0u8; 16];
@@ -326,6 +374,64 @@ mod tests {
         fs::create_dir(&base)?;
         fs::write(base.join("file"), b"replacement")?;
         assert_eq!(std::io::read_to_string(opened(&dir, c"file", libc::O_RDONLY, 0)?)?, "original");
+        Ok(())
+    }
+
+    #[test]
+    fn navigation_relaxes_only_on_boundary_with_shared_retry_budget() {
+        use rustix::{fs::ResolveFlags as R, io::Errno};
+        let strict = R::BENEATH | R::NO_MAGICLINKS | R::NO_XDEV;
+        for (error, expected_calls) in [(Errno::AGAIN, 4), (Errno::LOOP, 1), (Errno::ACCESS, 1)] {
+            let mut attempts = Vec::new();
+            let result: rustix::io::Result<()> =
+                resolve_observation(Observation::Listing, |mask| {
+                    attempts.push(mask);
+                    Err(error)
+                });
+            assert_eq!(result, Err(error));
+            assert_eq!(attempts, vec![strict; expected_calls]);
+        }
+        let mut attempts = Vec::new();
+        let result: rustix::io::Result<()> = resolve_observation(Observation::Listing, |mask| {
+            attempts.push(mask);
+            Err(if attempts.len() == 2 { Errno::XDEV } else { Errno::AGAIN })
+        });
+        let sibling = R::NO_MAGICLINKS | R::NO_XDEV;
+        assert_eq!(result, Err(Errno::AGAIN));
+        assert_eq!(attempts, [strict, strict, sibling, sibling, sibling]);
+    }
+
+    #[test]
+    fn sibling_navigation_is_metadata_only_and_never_escapes_anchored_scans()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use rustix::io::Errno;
+        use std::{io::Read, os::unix::fs::MetadataExt};
+        let root = tempfile::tempdir()?;
+        let base = root.path().join("base");
+        fs::create_dir(&base)?;
+        let sibling = root.path().join("neighbor");
+        fs::write(&sibling, b"outside")?;
+        symlink("../neighbor", base.join("link"))?;
+        let dir = File::open(&base)?;
+        for name in [b"..".as_slice(), b"../neighbor", b"/", b"link/child", b""] {
+            assert_eq!(observe_target(&dir, name, Observation::Follow).err(), Some(Errno::INVAL));
+        }
+        assert_eq!(
+            observe_target(&dir, b"link", Observation::AnchoredListing).err(),
+            Some(Errno::XDEV)
+        );
+        for mode in [Observation::Listing, Observation::Follow] {
+            let mut observed = File::from(observe_target(&dir, b"link", mode)?);
+            assert_eq!(observed.metadata()?.ino(), fs::metadata(&sibling)?.ino());
+            assert_eq!(
+                observed.read(&mut [0]).err().and_then(|e| e.raw_os_error()),
+                Some(libc::EBADF)
+            );
+        }
+        let pin = File::open(&sibling)?;
+        use std::os::fd::AsRawFd;
+        symlink(format!("/proc/self/fd/{}", pin.as_raw_fd()), base.join("magic"))?;
+        assert_eq!(observe_target(&dir, b"magic", Observation::Follow).err(), Some(Errno::LOOP));
         Ok(())
     }
 

@@ -166,18 +166,11 @@ impl EntryPath {
             Follow::NoFollow => self.open_entry()?,
             // Explicit navigation may follow absolute links or links to siblings.
             // Never hand the original name back to statx for a second resolution.
-            Follow::Follow => {
-                use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-                File::from(crate::namespace::retry_resolution(|| {
-                    openat2(
-                        &self.parent,
-                        self.name.as_c_str(),
-                        OFlags::PATH | OFlags::CLOEXEC,
-                        Mode::empty(),
-                        ResolveFlags::NO_MAGICLINKS,
-                    )
-                })?)
-            },
+            Follow::Follow => File::from(crate::namespace::observe_target(
+                &self.parent,
+                self.name.to_bytes(),
+                crate::namespace::Observation::Follow,
+            )?),
             _ => return Err(io::ErrorKind::Unsupported.into()),
         };
         super::sys::stat_at(entry.as_raw_fd(), b"", Follow::NoFollow, sync)

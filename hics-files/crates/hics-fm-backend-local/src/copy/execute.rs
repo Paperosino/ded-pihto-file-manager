@@ -95,19 +95,34 @@ fn execute(
     if !initial.is_file() {
         return Err(unsupported("copy_file requires a regular source without following symlinks"));
     }
-    let filesystem =
-        crate::sys::copy_io::filesystem(&pinned).map_err(|e| VfsError::from_io(e, from))?;
-    if matches!(
-        filesystem.f_type,
-        libc::PROC_SUPER_MAGIC
-            | libc::SYSFS_MAGIC
-            | libc::DEBUGFS_MAGIC
-            | libc::TRACEFS_MAGIC
-            | libc::SECURITYFS_MAGIC
-            | libc::CGROUP_SUPER_MAGIC
-            | libc::CGROUP2_SUPER_MAGIC
-    ) {
-        return Err(unsupported("copy pseudo-files requires bounded stream semantics"));
+    // Only private_window verifies the destination filesystem with
+    // batch_filesystem. The source must be on that exact live mount.
+    let same_local_mount = match verified.and_then(|(_, identity)| identity.mount_id) {
+        Some(target_mount) => {
+            let source_mount =
+                crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Cached)
+                    .map_err(|error| VfsError::from_io(error, from))?
+                    .local_identity
+                    .and_then(|identity| identity.mount_id);
+            source_mount == Some(target_mount)
+        },
+        None => false,
+    };
+    if !same_local_mount {
+        let filesystem =
+            crate::sys::copy_io::filesystem(&pinned).map_err(|e| VfsError::from_io(e, from))?;
+        if matches!(
+            filesystem.f_type,
+            libc::PROC_SUPER_MAGIC
+                | libc::SYSFS_MAGIC
+                | libc::DEBUGFS_MAGIC
+                | libc::TRACEFS_MAGIC
+                | libc::SECURITYFS_MAGIC
+                | libc::CGROUP_SUPER_MAGIC
+                | libc::CGROUP2_SUPER_MAGIC
+        ) {
+            return Err(unsupported("copy pseudo-files requires bounded stream semantics"));
+        }
     }
     let size = i64::try_from(initial.size())
         .map_err(|_| VfsError::InvalidInput("file exceeds signed offset range".into()))?;
@@ -240,7 +255,9 @@ fn execute(
         context.check()?;
         let mut method = CopyMethod::NoData;
         let mut cloned = false;
-        if options.reflink && initial.dev() == output.metadata().map_err(map_target)?.dev() {
+        if options.reflink
+            && (same_local_mount || initial.dev() == output.metadata().map_err(map_target)?.dev())
+        {
             context.blocking_copy_step()?;
             // SAFETY: two live regular-file descriptors; FICLONE takes an integer source FD.
             if crate::sys::copy_io::clone_data(output.as_raw_fd(), source.as_raw_fd()) == 0 {
@@ -367,11 +384,12 @@ fn execute(
         // Ownership is applied before xattrs/ACL and before the final mode. `chown`
         // clears S_ISUID/S_ISGID and may clear capability xattrs, so it must precede
         // both the final chmod and the metadata snapshot publication (REQ-META-057/075).
-        let current = output.metadata().map_err(map_target)?;
+        let owner_matches = || -> Result<bool, VfsError> {
+            let current = output.metadata().map_err(map_target)?;
+            Ok(current.uid() == initial.uid() && current.gid() == initial.gid())
+        };
         let mut owner_denied = false;
-        if options.preserve_owner
-            && (current.uid() != initial.uid() || current.gid() != initial.gid())
-        {
+        if options.preserve_owner && !owner_matches()? {
             match crate::sys::copy_io::owner(&output, initial.uid(), initial.gid()) {
                 Ok(()) => {},
                 Err(error) if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) => {
@@ -383,15 +401,13 @@ fn execute(
             }
         }
         checkpoint(Checkpoint::OwnerResolved);
-        let current = output.metadata().map_err(map_target)?;
-        let owner_matches = current.uid() == initial.uid() && current.gid() == initial.gid();
         // Sticky is part of the ordinary source mode, not a privilege-bearing bit.
         // `preserve_mode` keeps it; dropping it here would silently change the mode.
         let mode = if options.preserve_mode { initial.mode() & 0o1777 } else { 0o600 };
         let mut special_bits_cleared = false;
         let special = if !options.preserve_mode {
             0
-        } else if owner_matches {
+        } else if owner_matches()? {
             initial.mode() & 0o6000
         } else {
             // Never turn a foreign SUID/SGID file into an executable for the
@@ -541,6 +557,45 @@ mod tests {
 
     fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
         Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())
+    }
+
+    #[test]
+    fn private_window_never_inherits_local_status_for_procfs()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let dst = root.path().join("dst");
+        fs::create_dir(&dst)?;
+        let mut context = OpContext::new(hics_fm_core::DirGeneration(1));
+        context.batch_directory = Some((uri(&dst)?, Arc::new(File::open(&dst)?)));
+        let local = root.path().join("local");
+        fs::write(&local, b"local data")?;
+        let mut files = Vec::new();
+        for (src, name) in [
+            (local.as_path(), "first"),
+            (Path::new("/proc/version"), "pseudo"),
+            (local.as_path(), "last"),
+        ] {
+            let to = uri(&dst.join(name))?;
+            let (_, leaf) = crate::namespace::split(&to)?;
+            files.push((uri(src)?, to, leaf));
+        }
+        let results = private_window(files, &context, |_| {})?;
+        assert!(
+            matches!(
+                results.as_slice(),
+                [
+                    Ok(_),
+                    Err(VfsError::Unsupported {
+                        op: "copy pseudo-files requires bounded stream semantics",
+                        ..
+                    })
+                ]
+            ),
+            "must stop before publishing pseudo-file: {results:?}"
+        );
+        assert_eq!(fs::read(dst.join("first"))?, b"local data");
+        assert_eq!(fs::read_dir(dst)?.count(), 1, "unexpected targets after refusal");
+        Ok(())
     }
 
     #[test]
