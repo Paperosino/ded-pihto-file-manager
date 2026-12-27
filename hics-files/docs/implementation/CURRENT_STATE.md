@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+27 декабря · 1a224fa2. В [журнале](sessions/20261225T182913Z.md) описаны EXDEV, проверки EAGAIN и Undo через AT-SPI. 62 стадии diagnostic прошли. Статусы без изменений, 1808 met, 22 partial и 48 unassessed.
+
 27 декабря · 9455c16d. 1808 met, 22 partial и 48 unassessed. [Отмена создания](INTERACTION_LIFECYCLE.md), [проверки томов](WINDOW_ADMISSION.md), [контроль major](MAJOR_UPDATES.md). Все три ID остаются partial.
 
 27 декабря · 934a3edc. 1808 met, 22 partial и 48 unassessed. [Архивы](ARCHIVE_BUDGETS.md) на SATA ext4 — 13 значений в пределах бюджета. [PR](CHAPTER_PR.md) получил три переносимых задания. [Зависимости](SUPPLY_CHAIN.md) — 18 срабатываний. Внешние стенды не подтверждены.
