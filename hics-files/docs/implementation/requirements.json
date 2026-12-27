@@ -6570,13 +6570,15 @@
         "scripts/test-acceptance.py",
         "scripts/pr_budgets.py",
         "scripts/perf_gate.py",
-        "scripts/commit_suite.py"
+        "scripts/commit_suite.py",
+        "scripts/major-budgets.sh",
+        "scripts/major_gate.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-152.json",
         "script:ci-reports"
       ],
-      "remaining": "Для major-обновлений не доказан полный набор бюджетов и откат при нарушении."
+      "remaining": "Нужны реальный PR, проверка отказа защиты ветки и оставшиеся специальные бюджеты, включая VFS."
     },
     {
       "id": "REQ-ENG-153",
@@ -17289,7 +17291,9 @@
         "qa/folder-state/layout.sh",
         "crates/hics-fm-qt/src/copy_dispatch.rs",
         "docs/implementation/COPY_DURABILITY.md",
-        "crates/hics-fm-ops/src/journal/retention.rs"
+        "crates/hics-fm-ops/src/journal/retention.rs",
+        "crates/hics-fm-backend-local/src/batch_access.rs",
+        "crates/hics-fm-backend-local/tests/batch_access.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-132.json",
@@ -17304,9 +17308,12 @@
         "rust:hics-fm-ops:stale_source_aborts_unattempted_suffix_without_replay",
         "rust:hics-fm-ops:journal::tests::interleaved_rotation_keeps_every_record_of_surviving_copies",
         "script:barriers-normal",
-        "script:grouped-normal"
+        "script:grouped-normal",
+        "rust:hics-fm-backend-local:mixed_mount_admission_rejects_fat_ntfs_network_and_unavailable_volumes",
+        "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive",
+        "rust:hics-fm-backend-local:advisory_window_declines_conflicts_missing_and_mixed_targets_without_writes"
       ],
-      "remaining": "Задержка выше 120 мс. Не доказаны все отказы FAT, NTFS и зависшего монтирования."
+      "remaining": "Прежнее превышение 120 мс не снято. Нужны реальные FAT/NTFS и зависший том."
     },
     {
       "id": "REQ-OPS-133",
@@ -26719,14 +26726,18 @@
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
         "docs/implementation/INTERACTION_LIFECYCLE.md",
-        "qml/Hics/Files/SearchDialog.qml"
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-080.json",
         "script:virtual-rows",
-        "gui:SEARCH"
+        "gui:SEARCH",
+        "rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
+        "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"
       ],
-      "remaining": "Остальные сценарии ещё используют Qt и координаты. Отмена создания в новом маршруте не подтверждена."
+      "remaining": "Остальные сценарии ещё используют Qt и координаты. Отмена создания файла и папки подтверждена через AT-SPI."
     },
     {
       "id": "REQ-TEST-081",

@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+27 декабря · 9455c16d. 1808 met, 22 partial и 48 unassessed. [Отмена создания](INTERACTION_LIFECYCLE.md), [проверки томов](WINDOW_ADMISSION.md), [контроль major](MAJOR_UPDATES.md). Все три ID остаются partial.
+
 27 декабря · 934a3edc. 1808 met, 22 partial и 48 unassessed. [Архивы](ARCHIVE_BUDGETS.md) на SATA ext4 — 13 значений в пределах бюджета. [PR](CHAPTER_PR.md) получил три переносимых задания. [Зависимости](SUPPLY_CHAIN.md) — 18 срабатываний. Внешние стенды не подтверждены.
 
 27 декабря · 1808 met, 22 partial и 48 unassessed. [Поиск и RTL](INTERACTION_LIFECYCLE.md) и [архивы](ARCHIVE_BUDGETS.md) проверены локально. TEST-120 получил проверку данных гостей. Все четыре требования остаются partial.
