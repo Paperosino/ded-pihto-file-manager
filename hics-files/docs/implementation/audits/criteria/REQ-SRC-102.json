@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-102",
+  "spec": "| REQ-SRC-102 | Закрепление любого каталога, архива или удалённого URI в Favorites одним действием; закреплённый URI открывается при недоступности с явной ошибкой, а не с пустым списком | MUST | §4/8 | закрепить `sftp://` и открыть при выключенной сети |",
+  "build": "0b52d1a7, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Закладки проверены через TOML и новый процесс. Отказ сети моделирует закрытый для подключения локальный адрес SFTP.",
+  "criteria": [
+    {
+      "condition": "Закрепление папки, архива и удалённого URI",
+      "route": "Кнопка закладки у пути и в сетевом окне, повторный запуск",
+      "expected": "Адреса сохранены, архив снова открывается",
+      "observed": "Проверены три записи, содержимое архива и сохранение байтов URI",
+      "check": "script:pin-favorite + gui:PLACES + gui:ARCHIVE_FOLDER + rust:hics-fm-qt:places::tests::favorite_routes_preserve_archive_and_remote_bytes",
+      "probes": [
+        "script:pin-favorite",
+        "gui:PLACES",
+        "gui:ARCHIVE_FOLDER",
+        "rust:hics-fm-qt:places::tests::favorite_routes_preserve_archive_and_remote_bytes"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Недоступный адрес",
+      "route": "Выбор сохранённого SFTP в новом процессе",
+      "expected": "Показать явную ошибку вместо пустой папки",
+      "observed": "Получен отказ соединения, предыдущая папка сохранена",
+      "check": "script:pin-favorite + gui:STORAGE",
+      "probes": [
+        "script:pin-favorite",
+        "gui:STORAGE"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

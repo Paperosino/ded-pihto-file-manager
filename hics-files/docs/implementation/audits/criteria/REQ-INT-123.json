@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "REQ-INT-123",
+  "spec": "| REQ-INT-123 | Перетаскивание вкладки между окнами MUST использовать `xdg-toplevel-drag`, если композитор его отдаёт; иначе — DnD с URI. | SHOULD |",
+  "build": "0b52d1a7, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Только два локальных окна HICS. Проба подставляет события приёмнику.",
+  "criteria": [
+    {
+      "condition": "Передача локального адреса",
+      "route": "QDrag и доставка событий второму процессу в частной шине",
+      "expected": "Открыть папку без изменения файлов",
+      "observed": "В другом процессе открыта вкладка, источник сохранён",
+      "check": "script:tab-transfer + gui:TAB_DRAG + gui:TAB_COMMANDS",
+      "probes": [
+        "script:tab-transfer",
+        "gui:TAB_DRAG",
+        "gui:TAB_COMMANDS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Нативный перенос окна",
+      "route": "Wayland",
+      "expected": "xdg-toplevel-drag",
+      "observed": "Реализовать xdg-toplevel-drag при наличии протокола и проверить нативную доставку под Wayland и резервный URI вне локальных вкладок HICS.",
+      "check": "Нужен нативный стенд",
+      "reason": "Реализовать xdg-toplevel-drag при наличии протокола и проверить нативную доставку под Wayland и резервный URI вне локальных вкладок HICS.",
+      "probes": [],
+      "verdict": "BLOCKED"
+    }
+  ]
+}

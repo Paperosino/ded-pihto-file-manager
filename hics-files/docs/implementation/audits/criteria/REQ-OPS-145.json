@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-145",
+  "spec": "| REQ-OPS-145 | «Новая папка с выделенным»: создать каталог и переместить в него выделение одним действием, с откатом | MAY | §3.3 | выделить 5 файлов → действие → 5 файлов внутри |",
+  "build": "0b52d1a7, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Одна локальная папка. Отмена не удаляет чужие данные. После удаления созданного inode повтор недоступен.",
+  "criteria": [
+    {
+      "condition": "Создание с выделением",
+      "route": "Ctrl+A → ПКМ → новая папка с выделенными → Enter",
+      "expected": "Все пять исходных объектов внутри нового каталога",
+      "observed": "Содержимое и inode пяти файлов сохранены",
+      "check": "script:group-selection + gui:MOVE + gui:MKDIR + gui:PALETTE",
+      "probes": [
+        "script:group-selection",
+        "gui:MOVE",
+        "gui:MKDIR",
+        "gui:PALETTE"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Общий откат и конфликт",
+      "route": "Ctrl+Z и повтор с занятым именем",
+      "expected": "Вернуть исходники, удалить только собственный пустой каталог",
+      "observed": "Пять объектов вернулись, конфликт не затёр цель",
+      "check": "script:group-selection + gui:MOVE + rust:hics-fm-ops:folder_with_selection_undo_and_conflicts",
+      "probes": [
+        "script:group-selection",
+        "gui:MOVE",
+        "rust:hics-fm-ops:folder_with_selection_undo_and_conflicts"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Прерывание и посторонний файл",
+      "route": "Отмена группы, изменение каталога при откате",
+      "expected": "Сохранить посторонние данные",
+      "observed": "Проверены откат и сохранение чужого файла",
+      "check": "rust:hics-fm-ops:folder_with_selection_rollback_and_cancellation + rust:hics-fm-ops:folder_with_selection_preserves_foreign_file_during_rollback",
+      "probes": [
+        "rust:hics-fm-ops:folder_with_selection_rollback_and_cancellation",
+        "rust:hics-fm-ops:folder_with_selection_preserves_foreign_file_during_rollback"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

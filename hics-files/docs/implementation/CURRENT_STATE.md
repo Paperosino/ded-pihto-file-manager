@@ -717,3 +717,6 @@ ACL-редактор реализован и проверен: access/default, �
 ## 27 декабря · a68fcec6
 
 По запросу пользователя приоритет переключён на функциональные unassessed. Приняты OPS-146, INT-043, SRC-902. Реестр 1813 met / 20 partial / 45 unassessed. Сценарии, ограничения и команды в [FILE_ACTIONS](FILE_ACTIONS.md).
+
+### 0b52d1a7
+REQ-OPS-145 и REQ-SRC-102 приняты, REQ-INT-123 частично. 1815 met / 21 partial / 42 unassessed. Сценарии и границы в FILE_ACTIONS.md.

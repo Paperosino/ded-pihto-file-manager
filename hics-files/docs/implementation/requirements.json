@@ -9233,9 +9233,19 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 148,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/format.cpp",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-123.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:TAB_COMMANDS",
+        "gui:TAB_DRAG",
+        "script:tab-transfer"
+      ],
+      "remaining": "Реализовать xdg-toplevel-drag при наличии протокола и проверить нативную доставку под Wayland и резервный URI вне локальных вкладок HICS."
     },
     {
       "id": "REQ-INT-124",
@@ -17605,9 +17615,24 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1079,
       "level": "MAY",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-ops/src/engine/folder_selection.rs",
+        "crates/hics-fm-qt/src/model/mutations.rs",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-145.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:MKDIR",
+        "gui:MOVE",
+        "gui:PALETTE",
+        "rust:hics-fm-ops:folder_with_selection_preserves_foreign_file_during_rollback",
+        "rust:hics-fm-ops:folder_with_selection_rollback_and_cancellation",
+        "rust:hics-fm-ops:folder_with_selection_undo_and_conflicts",
+        "script:group-selection"
+      ]
     },
     {
       "id": "REQ-OPS-146",
@@ -25821,9 +25846,22 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1059,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/places.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/PlacesSidebar.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-102.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:ARCHIVE_FOLDER",
+        "gui:PLACES",
+        "gui:STORAGE",
+        "rust:hics-fm-qt:places::tests::favorite_routes_preserve_archive_and_remote_bytes",
+        "script:pin-favorite"
+      ]
     },
     {
       "id": "REQ-SRC-900",
