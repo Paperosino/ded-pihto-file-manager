@@ -23,6 +23,7 @@ const GROUP_BYTES: u64 = 256 * 1024 * 1024;
 pub(super) struct Group {
     window: Window,
     supported: bool,
+    skip: usize,
     bytes: u64,
     count: usize,
     started: Instant,
@@ -33,6 +34,7 @@ impl Group {
         Self {
             window: Window::new(),
             supported,
+            skip: 0,
             bytes: 0,
             count: 0,
             started: Instant::now(),
@@ -40,9 +42,19 @@ impl Group {
         }
     }
 
+    // A declined window started no transfers. Keep its remaining files
+    // on the strict path, then require a fresh directory and preflight.
+    pub(super) fn decline(&mut self) {
+        *self = Self { skip: 63, ..Self::new(self.supported) };
+    }
+
     /// Return true only at the start of an eligible group. Ineligible items
     /// close the previous group without consuming any of the next budget.
     fn start(&mut self, size: Option<u64>, failures: usize, now: Instant) -> bool {
+        if self.skip != 0 {
+            self.skip -= 1;
+            return false;
+        }
         let eligible = size.filter(|&n| n <= GROUP_BYTES && self.supported);
         if self.count > 0
             && (self.count >= self.window.0
@@ -78,7 +90,9 @@ impl Group {
         if self.start(size, failures, Instant::now()) {
             ctx.batch_directory = None;
             let file = hics_fm_backend_local::batch_directory(target.clone(), ctx.child()).await;
-            self.supported = file.is_some();
+            if file.is_none() {
+                self.decline();
+            }
             ctx.batch_directory = file.map(|file| (target.clone(), file));
         } else if self.count == 0 {
             ctx.batch_directory = None;
@@ -89,6 +103,21 @@ impl Group {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decline_is_bounded_and_never_enables_excluded_jobs() {
+        let now = Instant::now();
+        for allowed in [true, false] {
+            let mut group = Group::new(allowed);
+            assert_eq!(group.start(Some(1), 0, now), allowed);
+            group.decline();
+            for _ in 1..64 {
+                assert!(!group.start(Some(1), 0, now), "reopened inside the declined window");
+                assert_eq!(group.count, 0);
+            }
+            assert_eq!(group.start(Some(1), 0, now), allowed);
+        }
+    }
 
     #[test]
     fn transfer_groups_respect_size_limits_and_reset_after_failure() {

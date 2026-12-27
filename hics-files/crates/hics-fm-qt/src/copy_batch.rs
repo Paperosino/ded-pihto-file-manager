@@ -587,7 +587,7 @@ pub(super) async fn run_batch(
                     next_dispatch = index + if outcomes.is_empty() { 64 } else { outcomes.len() };
                     if outcomes.is_empty() {
                         context.batch_directory = None;
-                        groups = Group::new(false);
+                        groups.decline();
                     }
                     if !outcomes.is_empty() {
                         submitted = outcomes.len();

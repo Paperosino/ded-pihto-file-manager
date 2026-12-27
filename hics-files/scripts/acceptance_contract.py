@@ -793,6 +793,7 @@ def plan(key, matrix, paths, strict=True):
         names.add("rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths")
         names.add("script:batch-trace")
         names.add("rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history")
+        names.add("rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs")
         names.add("rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows")
         names.add("rust:hics-fm-ops:strict_copy_still_fences_each_publication")
         names.add("rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections")
