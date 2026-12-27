@@ -17313,7 +17313,7 @@
         "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive",
         "rust:hics-fm-backend-local:advisory_window_declines_conflicts_missing_and_mixed_targets_without_writes"
       ],
-      "remaining": "Release VFS 318,01 мс. 5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том."
+      "remaining": "Release VFS 279,89 мс. 5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том."
     },
     {
       "id": "REQ-OPS-133",
@@ -18294,7 +18294,7 @@
         "script:operation-inventory",
         "script:copy-perf"
       ],
-      "remaining": "Release VFS 318,01 мс, cp 138,70 мс (медианы трёх запусков). Превышены 120 мс и 1,5× cp."
+      "remaining": "Release VFS 279,89 мс, cp 135,47 мс (медианы трёх запусков). Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-172",
@@ -18328,7 +18328,7 @@
         "script:copy-perf",
         "script:grouped-copy"
       ],
-      "remaining": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 318,01 мс. Превышены 120 мс. Повторить F5 на эталоне в Release."
+      "remaining": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 279,89 мс. Превышены 120 мс. Повторить F5 на эталоне в Release."
     },
     {
       "id": "REQ-PERF-173",
@@ -18515,7 +18515,7 @@
         "script:grouped-copy",
         "script:copy-perf"
       ],
-      "remaining": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 318,01 мс. Превышены 120 мс. Повторить F5 на эталоне в Release."
+      "remaining": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 279,89 мс. Превышены 120 мс. Повторить F5 на эталоне в Release."
     },
     {
       "id": "REQ-PERF-202",
@@ -18670,7 +18670,7 @@
         "script:view-budgets",
         "script:view-actions"
       ],
-      "remaining": "Нет реального PR с измерением всех 59 бюджетов. Для оставшихся 11 необходим выделенный изолированный пул. Доступность не подтверждена."
+      "remaining": "Нет реального PR с измерением всех 59 бюджетов. Для оставшихся 10 необходим выделенный изолированный пул. Доступность не подтверждена."
     },
     {
       "id": "REQ-PLAN-004",
@@ -26720,7 +26720,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 999,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/test-virtual-rows.py",
         "scripts/test-virtual-rows.sh",
@@ -26732,16 +26732,15 @@
         "docs/implementation/INTERACTION_LIFECYCLE.md",
         "qml/Hics/Files/SearchDialog.qml",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
-        "qml/Hics/Files/HicsFileManager.qml"
+        "qml/Hics/Files/HicsFileManager.qml",
+        "scripts/virtual_keys.py",
+        "qml/Hics/Files/ColumnsView.qml",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-080.json",
-        "script:virtual-rows",
-        "gui:SEARCH",
-        "rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
-        "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"
-      ],
-      "remaining": "M-06 проверен на Wayland с GTK. Остались координатные сценарии §9.2, проверка стрелки M-04, прогресса M-05, обрезки M-09 и непрерывности M-10."
+        "docs/implementation/acceptance/REQ-TEST-080.json"
+      ]
     },
     {
       "id": "REQ-TEST-081",

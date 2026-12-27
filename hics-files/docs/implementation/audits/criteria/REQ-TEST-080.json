@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-080",
   "spec": "| REQ-TEST-080 | UI-сценарии MUST работать через AT-SPI2, без записи координат кликов в коде теста. | MUST |",
-  "build": "9455c16db1e781733d1756a56c9bca6381b691c2",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md. 27 декабря. В LTR и RTL через AT-SPI выполнены история, создание, удаление, перенос с отменой и переход из поиска к выделенному файлу с возвратом. Прогон 9455c16d. AT-SPI отменил создание файла и папки в LTR и RTL. Отдельно проверены восемь случаев после перезапуска.",
+  "build": "4ecdc68c470747e79f3ba0aad523a9d7c315a738",
+  "review": "Независимый аудит audit080final проверил выбор целей, отсутствие записанных координат и границы Undo. Сценарии K и M запущены вместе. M-10 использует выборку кадров.",
   "criteria": [
     {
       "condition": "Управление виртуальными строками через AT-SPI",
@@ -12,7 +12,8 @@
       "route": "script:virtual-rows",
       "check": "script:virtual-rows",
       "probes": [
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:VIEWS"
       ],
       "verdict": "PASS"
     },
@@ -23,7 +24,8 @@
       "route": "script:virtual-rows",
       "check": "script:virtual-rows",
       "probes": [
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:PROPERTIES"
       ],
       "verdict": "PASS"
     },
@@ -34,7 +36,8 @@
       "route": "script:virtual-rows",
       "check": "script:virtual-rows",
       "probes": [
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:TRASH"
       ],
       "verdict": "PASS"
     },
@@ -45,7 +48,8 @@
       "route": "scripts/test-virtual-rows.py",
       "check": "script:virtual-rows",
       "probes": [
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:VIEWS"
       ],
       "verdict": "PASS"
     },
@@ -56,7 +60,8 @@
       "route": "scripts/test-virtual-rows.py",
       "check": "script:virtual-rows",
       "probes": [
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:TRASH"
       ],
       "verdict": "PASS"
     },
@@ -67,7 +72,8 @@
       "route": "scripts/test-virtual-rows.py",
       "check": "script:virtual-rows",
       "probes": [
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:SEARCH"
       ],
       "verdict": "PASS"
     },
@@ -78,7 +84,8 @@
       "route": "scripts/test-virtual-rows.py",
       "check": "script:virtual-rows",
       "probes": [
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:FOCUS"
       ],
       "verdict": "PASS"
     },
@@ -89,7 +96,8 @@
       "route": "scripts/test-virtual-rows.py",
       "check": "script:virtual-rows",
       "probes": [
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:MOVE"
       ],
       "verdict": "PASS"
     },
@@ -101,7 +109,8 @@
       "check": "script:virtual-rows + rust:hics-fm-qt:view_store::tests::split_width_round_trips_and_rejects_bad_percentages",
       "probes": [
         "script:virtual-rows",
-        "rust:hics-fm-qt:view_store::tests::split_width_round_trips_and_rejects_bad_percentages"
+        "rust:hics-fm-qt:view_store::tests::split_width_round_trips_and_rejects_bad_percentages",
+        "gui:VIEWS"
       ],
       "verdict": "PASS"
     },
@@ -112,15 +121,106 @@
       "route": "scripts/test-virtual-rows.py",
       "check": "script:virtual-rows",
       "probes": [
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "K-01…05. Запуск, навигация, адрес и F2.",
+      "expected": "Настоящее приложение через AT-SPI2 в LTR и RTL, без записи экранных координат кликов.",
+      "observed": "Проверены роль и имя таблицы, фокус, пять Down, крошка открытой папки, Alt+Up на прежней строке, ввод адреса и переименование с проверкой на диске.",
+      "route": "scripts/test-virtual-rows.py и scripts/virtual_keys.py",
+      "check": "script:virtual-rows",
+      "probes": [
+        "script:virtual-rows",
+        "gui:FOCUS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "K-06…09. Корзина, отмена, диапазон и фильтр.",
+      "expected": "Настоящее приложение через AT-SPI2 в LTR и RTL, без записи экранных координат кликов.",
+      "observed": "Четыре файла и описания Trash, восстановление четырёх inode, копирование трёх файлов с проверкой байтов, закрытие отчёта, возврат выделения после Escape.",
+      "route": "scripts/test-virtual-rows.py и scripts/virtual_keys.py",
+      "check": "script:virtual-rows",
+      "probes": [
+        "script:virtual-rows",
+        "gui:TRASH"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "K-10…15. Вкладки, места, просмотр, палитра, скрытые имена и колонки.",
+      "expected": "Настоящее приложение через AT-SPI2 в LTR и RTL, без записи экранных координат кликов.",
+      "observed": "Пройдены смена и закрытие вкладок, F9 и возврат из Places, Space, выполнение Copy из палитры с проверкой вставки, повторное открытие папки со скрытым файлом и фокус в колонках.",
+      "route": "scripts/test-virtual-rows.py и scripts/virtual_keys.py",
+      "check": "script:virtual-rows",
+      "probes": [
+        "script:virtual-rows",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "M-01…05. Навигация, выделение, направление сортировки и перемещение.",
+      "expected": "Настоящее приложение через AT-SPI2 в LTR и RTL, без записи экранных координат кликов.",
+      "observed": "Двойной клик, Ctrl и Shift, порядок строк и пиксели стрелки, прогресс и итог в AT-SPI, Undo и исходный inode.",
+      "route": "scripts/test-virtual-rows.py и scripts/virtual_keys.py",
+      "check": "script:virtual-rows",
+      "probes": [
+        "script:virtual-rows",
+        "gui:MOVE"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "M-06…10. Внешний DnD, контекстное меню, размеры и колесо.",
+      "expected": "Настоящее приложение через AT-SPI2 в LTR и RTL, без записи экранных координат кликов.",
+      "observed": "GTK получил URI, проверены свойства и отмена F2 через меню, геометрия заголовков в двух размерах окна и миниатюры в трёх областях списка 10 000 файлов.",
+      "route": "scripts/test-virtual-rows.py и scripts/virtual_keys.py",
+      "check": "script:virtual-rows",
+      "probes": [
+        "script:virtual-rows",
+        "gui:PROPERTIES"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "M-11…15. Крошка, вкладка, автоподбор, чекбокс, разделитель.",
+      "expected": "Настоящее приложение через AT-SPI2 в LTR и RTL, без записи экранных координат кликов.",
+      "observed": "Проверены переход из каталога, активная вкладка, изменение ширины, счётчик выбора и сохранённая доля панели.",
+      "route": "scripts/test-virtual-rows.py и scripts/virtual_keys.py",
+      "check": "script:virtual-rows",
+      "probes": [
+        "script:virtual-rows",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Состав группы при восстановлении из корзины",
+      "expected": "Соседняя операция не входит в группу. Подмена ссылок отклоняется.",
+      "observed": "Коллизия на третьем восстановлении сохранила занятый файл. Повторное открытие журнала позволило продолжить после снятия конфликта.",
+      "route": "crates/hics-fm-ops/tests/permanent.rs",
+      "check": "rust:hics-fm-ops:trash_selection_undo_resumes_only_explicit_members",
+      "probes": [
+        "rust:hics-fm-ops:trash_selection_undo_resumes_only_explicit_members"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "UI-сценарии MUST работать через AT-SPI2, без записи координат кликов в коде теста.",
-      "verdict": "NOT RUN",
-      "reason": "M-06 проверен на Wayland с GTK. Остались координатные сценарии §9.2, проверка стрелки M-04, прогресса M-05, обрезки M-09 и непрерывности M-10."
+      "verdict": "PASS",
+      "route": "scripts/test-virtual-rows.sh",
+      "expected": "Сценарии §9.2 адресуют живые объекты приложения.",
+      "observed": "K и M проверены в обоих направлениях. Цели получены по роли, имени и границам AT-SPI2. Виртуальные устройства передают Wayland реальные жесты. Размер окна и кнопка не задают позицию клика.",
+      "check": "script:virtual-rows",
+      "probes": [
+        "script:virtual-rows",
+        "gui:VIEWS"
+      ]
     }
   ],
-  "criteria_change": "Дополнительные пробы 58a3580284ae8f5c1ce99924c0c570c3186fad6a. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Сохранены исходные критерии. Добавлены обе матрицы §9.2 и тест границ группы корзины."
 }

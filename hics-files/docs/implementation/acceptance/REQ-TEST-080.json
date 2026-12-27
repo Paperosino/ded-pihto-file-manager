@@ -1,0 +1,174 @@
+{
+  "id": "REQ-TEST-080",
+  "schema": 2,
+  "sources": "09e7b9e024a9976de20998137cfaefc81849f4dd23cb16422a495b62e7e84401",
+  "requirement": "67807cfbc7f58f2187955dde90b9f725e8902aeea98bee0950624386f30b75f6",
+  "matrix": "d51d08f8edb0bc95a46ed9c44e2cb447b17d28f675bd8a772208f0fbbfa2bff1",
+  "spec": "65f32cb02693c50a8b43099045a482e780b860f5a601f0c18db5d243bb11e3b7",
+  "status": "PASS",
+  "mode": "development",
+  "base": "0117d8ea5d27db58f5e507d00395c34856eab2b5",
+  "binary": "e973251f651d1d6ac47ca71e8d729ea7f73bb458b45a1fbc9036bbd8e7ab6f9e",
+  "cli": "75216bbd7c7d04e0dc6aac7fc7b96f582931b0e942b0dd20f74eb5344aa30687",
+  "environment": "8cccc32b9cb2925c72ae861075ac964d04b098e963cb6c8300126901ef6664bf",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a34aca45125888ffde66e99fdf166358bfda14d7d3c8dd16baf90df3d65ab42b"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "24ec86fdb73772bbba366ac5eaac408ce1f185946477e02de44b3b170a1d5474",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "68374c9e2b3317ad9b9feeb091b75659b3e6b1bb89aceb0f231c6fd6a78ad505",
+      "cacheKey": "38a1b4d6c208122c19c36aa9eccd9f509b4d10367ec5d511b83367bdf7fbbcb7",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4a481e61b069816914a66d03e6b1f25206d90ec57b14c227fed1e82f87363e18",
+      "cacheKey": "7558cd3e480261efc220399fb96d4ebdb008770a6783c386b28a650ea8a4fbbb",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "68374c9e2b3317ad9b9feeb091b75659b3e6b1bb89aceb0f231c6fd6a78ad505",
+      "cacheKey": "e4e9893774a1b1d6c103a15c696704667e7c16fe33f49ceae3521c480a10db53",
+      "reused": false
+    },
+    "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ca55cc998715721918d97a27f7031cce041e0d73d081aa89fe91e4c44dd8a4ab",
+      "cacheKey": "ac9d766a17a1a95f8c83c2e1578796890e1247ae951663e847298bc1ad450798",
+      "reused": false
+    },
+    "rust:hics-fm-ops:trash_selection_undo_resumes_only_explicit_members": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "90ddd117fa32e9986fee64f9f70be33902e0580dd992b7d4a0bce0def31585f2",
+      "cacheKey": "1188ae2903870e6c387201e498d61844f62b45294d8e5ae8a56aac5cab91a618",
+      "reused": false
+    },
+    "rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cbe5452c21c8325ce1690a0d8a5efefc9b35c9d4577a36e40231a7ddaacb532e",
+      "cacheKey": "432111bc2099933dd21db328be084affba769b165920527e60b60288cfbf1679",
+      "reused": false
+    },
+    "rust:hics-fm-qt:view_store::tests::split_width_round_trips_and_rejects_bad_percentages": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f203dadd888cd6f692371207f24a010e2a733d990332670d2083947d6978d6e8",
+      "cacheKey": "52bb7c63ea33fcfbe891c5ada77c9b644870d05f008925ee6772df275c962592",
+      "reused": false
+    },
+    "script:virtual-rows": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ee1f9aed149f30babc8dd7d47f76af3c7f4f78e3fb318290bdc27b9194ad2364"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d0c0381aab0c9f219891ffc7c3598bf0b615a7468b44719261f5fd2229704345",
+      "cacheKey": "cd20a859603039b6cc0bbd57d3610f36cc6df6d32b28709fc8bf12520347bf7f",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "5b36d8aeaad1b71cb14446544d9cb0cbf23135b43d9bd952285cea9a6aa6da68",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "edcb11e801a8d695cfc3e70b6dad2040017e7015c2451a8512ed8b848b993390",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c1ba3772b70746d719f560149c039be2a8f4cffd3238ed59979b1a654498e60b",
+      "cacheKey": "3323aebeb20f6a8ecfa1430772db0710164227a71363aa0d857e1191a2610b6a",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dc78eef75e62749907694c5fe941ae10147d1d2dc11c2690e724f6b1f1275bd7",
+      "cacheKey": "782f7d92d622729d7e3b850741289abfe416ffe80562b99e157cf74f83d9941e",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "428cba6ac9fdd470322a713a09cf1cdb4d4e5d19b509c72103ef15bf7593a444"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "716c77aa22e5a8a1177d81c407343c1c8bfcdfbcee57103220de37b24a75ddca"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0395805cfbdf22a05e66bf27388770e8a6ddd862f4c9adfb7043b9964c73493d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ae74f9c7c8906c0a81748de50eddbef723f87f9befbb87e5439007310fc7792d"
+    }
+  },
+  "frames": {
+    "BATCH": {
+      "path": "BATCH/frames/3289302-18.png",
+      "png": "acc23864b7d8c8d6e915ef6b8fd68717d965f7182593a8b0b1ff5a30a4984739",
+      "observation": "В диалоге шаблона видны три счётчика, сообщение об отмене переименований и нижняя строка действий."
+    },
+    "FOCUS": {
+      "path": "FOCUS/frames/3289345-15.png",
+      "png": "83daf6cd803875bc45eda37d365638bdf515d6f38a873e80b0a0a09b350d1b3e",
+      "observation": "Фиолетовая рамка фокуса охватывает строку folder, при этом счётчик выделенных остаётся нулевым."
+    },
+    "MOVE": {
+      "path": "MOVE/frames/3289380-7.png",
+      "png": "d5e954a1c4becbc179fa642c4cd9d9e2e184cf767a4e4f4f2e8e1d8fff1e3bc8",
+      "observation": "В списке осталось две строки, внизу сообщение о перемещении и кнопка отмены над счётчиками."
+    },
+    "PROPERTIES": {
+      "path": "PROPERTIES/frames/3289414-19.png",
+      "png": "adb32b019ad7ac20ef7eee93183271e0beb0d3f51c4ca81bb9740d5313ba0065",
+      "observation": "При прокрутке видны группа и остальные, секция хранения и нижняя панель действий внутри карточки свойств."
+    },
+    "SEARCH": {
+      "path": "SEARCH/frames/3289617-42.png",
+      "png": "c8c2e747303b34b585d1022481efc043da220c64814b1072c8000447a5c71c2b",
+      "observation": "В узкой панели виден запрос кварт, область поиска здесь и во вложенных папках выделена цветом."
+    },
+    "TRASH": {
+      "path": "TRASH/frames/3289762-24.png",
+      "png": "a47c7c7c30dea64db0a1a5c2b177054f25dbd0af9428a5d585375e1e2d5cd767",
+      "observation": "На затемнённой корзине с file2.txt подтверждение удаления, видны Отменить и рамка фокуса вокруг Очистить."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3289818-6.png",
+      "png": "d66e0018a43c8af3b0b051695c43e859af3d5a479e8208b600eb361cf3f59881",
+      "observation": "В ходе перехода от списка видны три значка с подписями и уведомление о размере 32 px справа внизу."
+    }
+  }
+}

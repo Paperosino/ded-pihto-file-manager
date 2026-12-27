@@ -97,9 +97,20 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Пакетное открытие без смены источника",
+      "expected": "Закреплённый каталог дескрипторов не подменяет идентичность файла.",
+      "observed": "После замены имён проверены независимые дескрипторы исходных inode в окне 64.",
+      "route": "crates/hics-fm-backend-local/src/copy/execute.rs",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 318,01 мс. Превышены 120 мс. Повторить F5 на эталоне в Release.",
+      "reason": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 279,89 мс. Превышены 120 мс. Повторить F5 на эталоне в Release.",
       "observed": "F5 normal debug 5489 мс, 79 окон, 159 синхронизаций журнала. Release VFS без журнала 318,01 мс. Превышены 120 мс. Повторить F5 на эталоне в Release.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -109,5 +120,5 @@
       ]
     }
   ],
-  "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 4ecdc68c470747e79f3ba0aad523a9d7c315a738. Исходные пороги и открытые условия сохранены."
 }

@@ -115,9 +115,20 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Пакетное открытие без смены источника",
+      "expected": "Закреплённый каталог дескрипторов не подменяет идентичность файла.",
+      "observed": "После замены имён проверены независимые дескрипторы исходных inode в окне 64.",
+      "route": "crates/hics-fm-backend-local/src/copy/execute.rs",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
-      "reason": "Release VFS 318,01 мс. 5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
+      "reason": "Release VFS 279,89 мс. 5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
       "observed": "Release VFS 318,01 мс. 5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -128,5 +139,5 @@
       ]
     }
   ],
-  "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 4ecdc68c470747e79f3ba0aad523a9d7c315a738. Исходные пороги и открытые условия сохранены."
 }

@@ -62,9 +62,20 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Пакетное открытие без смены источника",
+      "expected": "Закреплённый каталог дескрипторов не подменяет идентичность файла.",
+      "observed": "После замены имён проверены независимые дескрипторы исходных inode в окне 64.",
+      "route": "crates/hics-fm-backend-local/src/copy/execute.rs",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ local→local, batch: ≤120 мс (не хуже 1.5× `cp`)",
       "verdict": "FAIL",
-      "reason": "Release VFS 318,01 мс, cp 138,70 мс (медианы трёх запусков). Превышены 120 мс и 1,5× cp.",
+      "reason": "Release VFS 279,89 мс, cp 135,47 мс (медианы трёх запусков). Превышены 120 мс и 1,5× cp.",
       "observed": "Release VFS 318,01 мс, cp 138,70 мс (медианы трёх запусков). Превышены 120 мс и 1,5× cp.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Фактические замеры",
@@ -73,5 +84,5 @@
       ]
     }
   ],
-  "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 4ecdc68c470747e79f3ba0aad523a9d7c315a738. Исходные пороги и открытые условия сохранены."
 }
