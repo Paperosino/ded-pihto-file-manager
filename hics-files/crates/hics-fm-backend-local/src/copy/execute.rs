@@ -16,6 +16,7 @@ struct WindowTarget<'a> {
     name: CString,
     fd: &'a std::sync::Arc<File>,
     identity: hics_fm_vfs::LocalIdentity,
+    descriptors: &'a mut Option<crate::namespace::ProcDirectory>,
 }
 
 pub(super) fn private_window(
@@ -35,10 +36,17 @@ pub(super) fn private_window(
         return Ok(Vec::new());
     };
     let mut results = Vec::with_capacity(files.len());
+    let mut descriptors = None;
     for (from, to, name) in files {
         // Only this window derives its expectation from this same live handle.
         // Its inode and mount stay pinned across renames. The path does not.
-        let target = WindowTarget { parent: parent.local_bytes(), name, fd, identity };
+        let target = WindowTarget {
+            parent: parent.local_bytes(),
+            name,
+            fd,
+            identity,
+            descriptors: &mut descriptors,
+        };
         let result = execute(
             &from,
             &to,
@@ -70,11 +78,14 @@ fn execute(
     if options.preserve_acl && !options.preserve_mode {
         return Err(VfsError::InvalidInput("preserving ACL requires preserving mode".into()));
     }
-    let (target_parent, target_name, verified) = match window {
-        Some(target) => (target.parent, target.name, Some((target.fd, target.identity))),
+    let mut single = None;
+    let (target_parent, target_name, verified, slot) = match window {
+        Some(target) => {
+            (target.parent, target.name, Some((target.fd, target.identity)), target.descriptors)
+        },
         None => {
             let (parent, name) = crate::namespace::split(to)?;
-            (parent, name, None)
+            (parent, name, None, &mut single)
         },
     };
     let pinned = crate::prepare::pin_copy_source(from, context)?;
@@ -129,8 +140,16 @@ fn execute(
     checkpoint(Checkpoint::SourcePinned);
     context.blocking_copy_step()?;
     // This trusted proc path reopens the already pinned regular inode, not the user path.
+    // Open lazily to keep cancellation and per-file failure ordering. The
+    // window never caches a numeric component, source path or source identity.
+    let descriptors = match slot {
+        Some(dir) => dir,
+        None => slot.insert(
+            crate::namespace::ProcDirectory::open().map_err(|e| VfsError::from_io(e, from))?,
+        ),
+    };
     let source =
-        crate::namespace::reopen_pin(&pinned, false).map_err(|e| VfsError::from_io(e, from))?;
+        descriptors.reopen_regular(&pinned, false).map_err(|e| VfsError::from_io(e, from))?;
     checkpoint(Checkpoint::SourceOpened);
     context.check()?;
     let before = source.metadata().map_err(|e| VfsError::from_io(e, from))?;
@@ -516,7 +535,6 @@ fn execute(
         Err(error) => return Err(error.at_write_target(to)),
     };
     if !direct {
-        let descriptor = crate::namespace::ProcPin::new(&output).map_err(map_target)?;
         // The forced refresh above may have blocked on a hard NFS mount.
         // A deadline or cancellation observed here still precedes publication.
         context.check()?;
@@ -527,7 +545,7 @@ fn execute(
         // SAFETY: source is our own live stage FD via procfs. AT_SYMLINK_FOLLOW
         // follows only that trusted proc link, NOT the destination leaf. linkat atomically
         // refuses every existing target entry, including a dangling symlink.
-        descriptor.publish(&target, &target_name).map_err(map_target)?;
+        descriptors.publish(&output, &target, &target_name).map_err(map_target)?;
     }
     checkpoint(Checkpoint::Published);
     // Cancellation after publication must not conceal a committed namespace change.
@@ -557,6 +575,47 @@ mod tests {
 
     fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
         Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())
+    }
+
+    #[test]
+    fn private_window_reopens_each_live_inode_after_source_swaps()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let dst = root.path().join("dst");
+        fs::create_dir(&dst)?;
+        let mut context = OpContext::new(hics_fm_core::DirGeneration(1));
+        context.batch_directory = Some((uri(&dst)?, Arc::new(File::open(&dst)?)));
+        let mut files = Vec::new();
+        // Repeated opens and closes allow fd numbers to be recycled. Each
+        // new source gets a distinct payload, despite having the same length.
+        for n in 0..64u8 {
+            let name = n.to_string();
+            let src = root.path().join(&name);
+            fs::write(&src, [n; 4096])?;
+            let to = uri(&dst.join(&name))?;
+            let (_, leaf) = crate::namespace::split(&to)?;
+            files.push((uri(&src)?, to, leaf));
+        }
+        let mut current = 0;
+        let mut swap = Ok(());
+        let results = private_window(files, &context, |point| {
+            if point == Checkpoint::SourcePinned && swap.is_ok() {
+                let src = root.path().join(current.to_string());
+                swap = fs::rename(&src, root.path().join("old"))
+                    .and_then(|()| fs::write(src, [255; 4096]));
+                current += 1;
+            }
+        })?;
+        swap?;
+        assert_eq!(current, 64, "did not pin every source: {results:?}");
+        assert_eq!(results.len(), 64, "window stopped at a replaced name");
+        for (n, result) in (0..64u8).zip(results) {
+            result?;
+            let name = n.to_string();
+            assert_eq!(fs::read(dst.join(&name))?, [n; 4096], "wrong source at {n}");
+            assert_eq!(fs::read(root.path().join(name))?, [255; 4096], "replacement edited at {n}");
+        }
+        Ok(())
     }
 
     #[test]

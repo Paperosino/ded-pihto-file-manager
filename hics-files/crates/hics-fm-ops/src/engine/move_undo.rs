@@ -5,6 +5,7 @@ use hics_fm_vfs::LocalIdentity;
 pub(super) enum MoveMode {
     Ordinary,
     Forward,
+    Selection(Option<OpId>, usize),
     Inverse { op: OpId, parents: [ObjectIdentity; 2] },
 }
 
@@ -13,6 +14,7 @@ pub(super) struct Plan {
     from: String,
     to: String,
     trash_info: Option<ObjectIdentity>,
+    chain: Option<[OpId; 2]>,
     expected: ObjectIdentity,
     parents: [ObjectIdentity; 2],
 }
@@ -85,7 +87,10 @@ impl Journal {
         if self.tail_offset().is_some() || self.unresolved().next().is_some() {
             return Ok(None);
         }
-        let Some(last) = self.events().last() else { return Ok(None) };
+        let Some(cursor) = self.trash_cursor() else { return Ok(None) };
+        let Some(last) = self.events().iter().rev().find(|e| e.op == cursor) else {
+            return Ok(None);
+        };
         if !matches!(last.kind, EventKind::Commit { items: 1, warnings: None, .. })
             || last.ts < crate::journal::history_cutoff()?
         {
@@ -102,6 +107,7 @@ impl Journal {
         };
         let Some(Event {
             move_parents,
+            trash_chain,
             kind:
                 EventKind::Begin { kind, observed: Some(before), source: Some(source), target, .. },
             ..
@@ -129,6 +135,7 @@ impl Journal {
             op: last.op,
             from: created.clone(),
             trash_info,
+            chain: *trash_chain,
             to: source.clone(),
             expected: *after,
             parents: [second_parent, first_parent],
@@ -346,7 +353,7 @@ impl OperationEngine {
         target: &Uri,
         cx: &mut OpContext,
     ) -> Result<Option<[ObjectIdentity; 2]>, VfsError> {
-        if matches!(mode, MoveMode::Ordinary) {
+        if matches!(mode, MoveMode::Ordinary | MoveMode::Selection(..)) {
             return Ok(None);
         }
         let source = source.ok_or_else(|| VfsError::InvalidInput("missing move source".into()))?;
@@ -385,5 +392,157 @@ impl OperationEngine {
             return Ok(None);
         }
         Ok(Some(current))
+    }
+}
+
+/// Owned by one user gesture. Never reconstruct selection membership by time,
+/// names, or proximity of removals in a shared journal.
+pub struct TrashSelection {
+    tail: Option<OpId>,
+    requested: usize,
+}
+
+impl TrashSelection {
+    /// Start a new Delete gesture with the number of admitted top-level items.
+    #[must_use]
+    pub const fn new(requested: usize) -> Self {
+        Self { tail: None, requested }
+    }
+}
+
+impl MoveMode {
+    pub(super) fn check_admission(
+        &self,
+        journal: &Journal,
+        id: OpId,
+    ) -> Result<Option<[OpId; 2]>, OperationError> {
+        match *self {
+            Self::Selection(previous, requested) => {
+                // Both the removal and its inverse need an operation slot.
+                // Preserve independent receipts for oversized selections.
+                if !journal.fits_trash_selection(requested) {
+                    return Ok(None);
+                }
+                // A concurrent action or a portal operation breaks the chain.
+                let link = previous.and_then(|member| {
+                    let head = journal.events().last()?;
+                    if head.op != member
+                        || !matches!(head.kind, EventKind::Commit { items: 1, warnings: None, .. })
+                    {
+                        return None;
+                    }
+                    let [root, _] = journal
+                        .events()
+                        .iter()
+                        .rev()
+                        .find(|e| {
+                            e.op == member
+                                && matches!(
+                                    e.kind,
+                                    EventKind::Begin { kind: MutationKind::Trash, .. }
+                                )
+                        })?
+                        .trash_chain?;
+                    Some([root, member])
+                });
+                Ok(Some(link.unwrap_or([id, id])))
+            },
+            Self::Inverse { op, .. } => {
+                let plan = journal.last_move()?.filter(|p| p.op == op).ok_or_else(|| {
+                    VfsError::InvalidInput("move no longer at journal head".into())
+                })?;
+                Ok(plan.chain.map(|[root, _]| [root, op]))
+            },
+            _ => Ok(None),
+        }
+    }
+}
+
+impl Journal {
+    pub(crate) fn committed_trash_link(&self, member: OpId, root: OpId) -> Option<OpId> {
+        if self.state(member) != Some(crate::State::Committed) {
+            return None;
+        }
+        let begin = self.events().iter().rev().find(|e| {
+            e.op == member && matches!(e.kind, EventKind::Begin { kind: MutationKind::Trash, .. })
+        })?;
+        let [group, previous] = begin.trash_chain?;
+        (root == group).then_some(previous)
+    }
+
+    /// Only a committed, explicitly paired inverse can expose the next member.
+    pub(crate) fn trash_cursor(&self) -> Option<OpId> {
+        let head = self.events().last()?;
+        if !matches!(head.kind, EventKind::Commit { items: 1, warnings: None, .. }) {
+            return None;
+        }
+        let begin = self
+            .events()
+            .iter()
+            .rev()
+            .find(|e| e.op == head.op && matches!(e.kind, EventKind::Begin { .. }))?;
+        if !matches!(begin.kind, EventKind::Begin { kind: MutationKind::RestoreTrash, .. }) {
+            return Some(head.op);
+        }
+        let [root, member] = begin.trash_chain?;
+        let previous = self.committed_trash_link(member, root)?;
+        if member == root || previous == member {
+            return None;
+        }
+        self.committed_trash_link(previous, root)?;
+        Some(previous)
+    }
+}
+
+impl OperationEngine {
+    /// Append a checked local removal to a single selection.
+    ///
+    /// # Errors
+    /// Returns the ordinary journal or removal error. No failed item is linked.
+    pub async fn trash_selected(
+        &self,
+        selection: &mut TrashSelection,
+        source: Uri,
+        expected: LocalIdentity,
+        context: OpContext,
+    ) -> Result<Receipt, OperationError> {
+        let receipt = self
+            .execute_mode(
+                Mutation::Trash { source, expected },
+                context,
+                MoveMode::Selection(selection.tail, selection.requested),
+            )
+            .await?;
+        selection.tail = Some(receipt.op);
+        Ok(receipt)
+    }
+
+    /// Restore the exact offered selection in reverse order. Every success
+    /// updates the caller's refresh list, including before a later collision.
+    ///
+    /// # Errors
+    /// Stops at the first failed member. The journal cursor remains authoritative.
+    pub async fn undo_move_selection(
+        &self,
+        mut op: OpId,
+        context: OpContext,
+        refreshed: &mut Vec<Uri>,
+    ) -> Result<OpId, OperationError> {
+        loop {
+            context.check()?;
+            let next = self
+                .journal(move |j| {
+                    let plan = j
+                        .last_move()?
+                        .filter(|p| p.op == op)
+                        .ok_or_else(|| VfsError::InvalidInput("stale selection".into()))?;
+                    Ok(plan.chain.and_then(|[root, prev]| (root != op).then_some(prev)))
+                })
+                .await?;
+            let (receipt, from) = self.undo_move(op, context.child()).await?;
+            refreshed.extend([from, receipt.target]);
+            let Some(previous) = next else { return Ok(receipt.op) };
+            op = previous;
+        }
     }
 }

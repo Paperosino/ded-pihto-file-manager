@@ -2,6 +2,10 @@
 use super::*;
 
 impl Journal {
+    pub(crate) fn fits_trash_selection(&self, count: usize) -> bool {
+        count > 1 && count <= self.limits.operations / 2 && count <= self.limits.events / 6
+    }
+
     /// # Errors: returns an error when the operation fails.
     /// Check per-record capacity for a complete streamed intent before writing its header.
     pub(crate) fn check_records(&self, records: &[Event]) -> Result<(), JournalError> {

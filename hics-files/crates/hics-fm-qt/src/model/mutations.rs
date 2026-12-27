@@ -109,6 +109,7 @@ impl qobject::FolderModel {
             } else {
                 sources.into_iter().map(|source| vec![source]).collect()
             };
+            let mut selection = hics_fm_ops::TrashSelection::new(groups.len());
             for group in groups {
                 if cancellation.is_cancelled() {
                     failures.push(crate::model::message("operation_cancelled", &[]).to_string());
@@ -130,7 +131,7 @@ impl qobject::FolderModel {
                 let source = source.clone();
                 let mut context = OpContext::new(DirGeneration(generation));
                 context.cancellation = cancellation.child_token();
-                match portal::trash(source, expected, context).await {
+                match portal::trash(source, expected, context, &mut selection).await {
                     Ok(portal::ResultKind::Refused) => {
                         failures.push(format!(
                             "{}: {}",

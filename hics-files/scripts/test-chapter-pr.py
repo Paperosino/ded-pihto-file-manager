@@ -79,18 +79,18 @@ class HostedChapter(unittest.TestCase):
 
     def test_partition(self):
         measured = set()
-        for part, count in (("ui", 35), ("services", 10), ("files", 3)):
+        for part, count in (("ui", 35), ("services", 10), ("files", 3), ("progress", 1)):
             scope = hosted.plan(self.catalog, part)
             self.assertEqual(len(scope), count)
             self.assertFalse(measured.intersection(scope))
             measured.update(scope)
             rows = [r for r in self.rows if r["name"] in scope]
             chapter_ci.check_measurements(rows, scope)
-            for bad in (rows[:-1], [rows[0], *rows[:-1]], rows + rows,
+            for bad in (rows[:-1], [rows[0], *rows[:max(1, count - 1)]], rows + rows,
                         [rows[0] | {"exceeded": not rows[0]["exceeded"]}, *rows[1:]]):
                 with self.assertRaises(ValueError):
                     chapter_ci.check_measurements(bad, scope)
-        self.assertEqual(len(measured), 48)
+        self.assertEqual(len(measured), 49)
         with self.assertRaises(ValueError):
             chapter_ci.check([r for r in self.rows if r["name"] in measured])
         with patch.dict(hosted.PARTS, services={"reflink", *hosted.PARTS["services"]}):
@@ -100,7 +100,7 @@ class HostedChapter(unittest.TestCase):
     def test_successful_report_is_still_nonreference(self):
         sha = "b" * 40
 
-        def execute(catalog, names, root):
+        def execute(catalog, names, root, **kwargs):
             return [r for r in self.rows if r["name"] in names]
 
         for part in hosted.PARTS:
@@ -113,12 +113,25 @@ class HostedChapter(unittest.TestCase):
                 self.assertEqual((report["pending"], report["failures"]), ([], []))
                 self.assertCountEqual([row["name"] for row in report["samples"]], report["expected"])
 
+    def test_progress_evidence(self):
+        samples = [dict(wall_ms=n, snapshots=2, snapshot_ns=[1, 2000]) for n in (290, 200, 300)]
+        with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, CARGO_TARGET_DIR=work):
+            with patch("copy_perf.measure_samples", return_value=samples) as run:
+                row = hosted.measure_progress(Path(work))[hosted.bench.F5]
+                run.assert_called_once_with(Path(work)/"debug/hics-fm-app", Path(work))
+                self.assertEqual(row["value"], 290)
+                self.assertTrue(row["exceeded"])
+                self.assertEqual(row["samples"], samples)
+            for bad in [samples[:2], [samples[0] | {"snapshots": 1}, *samples[1:]]]:
+                with patch("copy_perf.measure_samples", return_value=bad), self.assertRaises(ValueError):
+                    hosted.measure_progress(Path(work))
+
     def test_run_routes_even_after_failure(self):
         sha = "a" * 40
         for part in hosted.PARTS:
             called = []
 
-            def execute(catalog, names, root):
+            def execute(catalog, names, root, **kwargs):
                 route, = {v["route"] for v in names.values()}
                 called.append(route)
                 if len(called) == 1:
@@ -134,7 +147,7 @@ class HostedChapter(unittest.TestCase):
                 report = json.loads(output.read_text())
                 self.assertEqual(report["failures"], [called[0]])
                 self.assertFalse(report["reference"])
-                self.assertEqual(len(report["dedicated"]), 11)
+                self.assertEqual(len(report["dedicated"]), 10)
                 self.assertCountEqual(called, hosted.PARTS[part])
                 self.assertEqual({r["route"] for r in report["samples"]}, set(called[1:]))
         with patch("chapter_portable.git", return_value="b" * 40), self.assertRaises(ValueError):

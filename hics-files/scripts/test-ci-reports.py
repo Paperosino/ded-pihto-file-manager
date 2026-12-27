@@ -41,6 +41,39 @@ def verify_job(tmp, suite, name, job):
                 (root[0][0].tag=="failure" and root[0][0].get("message")==status)),"wrong outcome")
 
 
+def check_wall_time(workflow):
+    from pr_core_time import summary
+    from datetime import datetime, timedelta, timezone
+
+    body = workflow.split("\n  elapsed:\n")[1].split(MARKER)[0]
+    require("needs: [revisions, workspace, budgets]" in body and
+            "actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" in body and
+            "actions: read" in body and "scripts/pr_core_time.py" in body and
+            "persist-credentials: false" in body, "missing attempt-specific core timing")
+    origin = datetime(2026, 12, 27, 23, 55, tzinfo=timezone.utc)
+
+    def job(name, start, end):
+        return dict(name=name, run_id=42, run_attempt=1, status="completed", conclusion="success",
+                    started_at=(origin + timedelta(seconds=start)).isoformat(),
+                    completed_at=(origin + timedelta(seconds=end)).isoformat())
+
+    def elapsed(*jobs):
+        return summary(dict(jobs=jobs, total_count=len(jobs)), 42, 1)[1]
+
+    a, b, perf = job("workspace", 0, 1300), job("revisions", 100, 1320), job("budgets", 190, 1500)
+    require(not elapsed(a, b, perf), "parallel jobs were added instead of measuring wall time")
+    require(elapsed(a, job("revisions", 100, 1321), perf), "22 minute overrun missed")
+    require(elapsed(a, b, job("budgets", 190, 1501)), "25 minute overrun missed")
+    for args in [(a, b), (a, a, perf), (a, b, job("budgets", 2, 1)),
+                 *((a, b, perf | change) for change in ({"run_id": 41}, {"run_attempt": 2},
+                                                         {"status": "in_progress"}, {"conclusion": "cancelled"}))]:
+        try:
+            elapsed(*args)
+        except ValueError:
+            continue
+        raise AssertionError("invalid PR timing accepted")
+
+
 def test_controls():
     import quality_health
     from perf_gate import NAMES, PROGRAMS
@@ -51,6 +84,7 @@ def test_controls():
     import commit_suite
 
     job=(FOLDER/"files-pr-core.yml").read_text()
+    check_wall_time(job)
     require("  pull_request:\npermissions:" in job and "self-hosted" not in job and
             job.count("timeout-minutes: 22")==3 and "commit_suite.py --pr-core" in job and
             "cargo +1.85.0 build --locked --release" in job and "scripts/pr_budgets.py" in job and

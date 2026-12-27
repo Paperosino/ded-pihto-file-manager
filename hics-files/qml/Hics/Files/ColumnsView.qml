@@ -187,8 +187,8 @@ FocusScope {
         let left = 0;
         for (let i = 0; i < index; ++i)
             left += chain.get(i).widthPx;
-        return index >= 0 && index < chain.count && left < viewport.contentX + viewport.width
-                && left + chain.get(index).widthPx > viewport.contentX;
+        return index >= 0 && index < chain.count && left < viewport.leadingOffset + viewport.width
+                && left + chain.get(index).widthPx > viewport.leadingOffset;
     }
     function touchDirectoryWatchers() {
         if (!visible)
@@ -337,7 +337,7 @@ FocusScope {
                      });
         activeColumn = 0;
         currentIndex = -1;
-        viewport.contentX = 0;
+        viewport.scrollFromStart(0);
         ++cacheRevision;
         syncActivity();
         deferNavigation(0, false, true, false);
@@ -398,10 +398,10 @@ FocusScope {
             left += chain.get(i).widthPx;
         const right = left + chain.get(index).widthPx;
         const maximum = Math.max(0, viewport.contentWidth - viewport.width);
-        if (left < viewport.contentX)
-            viewport.contentX = Math.max(0, left);
-        else if (right > viewport.contentX + viewport.width)
-            viewport.contentX = Math.min(maximum, Math.max(0, right - viewport.width));
+        if (left < viewport.leadingOffset)
+            viewport.scrollFromStart(Math.max(0, left));
+        else if (right > viewport.leadingOffset + viewport.width)
+            viewport.scrollFromStart(Math.min(maximum, Math.max(0, right - viewport.width)));
         syncActivity();
     }
     function selectedOnly(model, row) {
@@ -715,9 +715,9 @@ FocusScope {
             for (let i = 0; i < chain.count; ++i)
                 right += chain.get(i).widthPx;
             // Reveal the optional final column without moving the active directory.
-            if (right > viewport.contentX + viewport.width)
-                viewport.contentX = Math.min(Math.max(0, viewport.contentWidth - viewport.width),
-                                             Math.max(0, right - viewport.width));
+            if (right > viewport.leadingOffset + viewport.width)
+                viewport.scrollFromStart(Math.min(Math.max(0, viewport.contentWidth - viewport.width),
+                                                   Math.max(0, right - viewport.width)));
             // Preview is optional: on a narrow pane it must not scroll the
             // active directory entirely outside the clipped viewport.
             columns.ensureVisible(columns.activeColumn);
@@ -858,6 +858,13 @@ FocusScope {
         }
         ListView {
             id: viewport
+            // The first RTL card ends at zero. Its leading edge is at the
+            // right side of the viewport, so a reset must place contentX at -width.
+            readonly property bool reverseFlow: effectiveLayoutDirection === Qt.RightToLeft
+            readonly property real leadingOffset: reverseFlow ? -contentX - width : contentX
+            function scrollFromStart(offset) {
+                contentX = reverseFlow ? -width - offset : offset;
+            }
             onMovementEnded: columns.syncActivity()
             onWidthChanged: {
                 columns.ensureVisible(columns.activeColumn);

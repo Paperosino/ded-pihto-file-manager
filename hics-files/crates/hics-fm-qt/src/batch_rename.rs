@@ -403,6 +403,7 @@ impl qobject::BatchRenameModel {
         self.as_mut().publish();
         let qt = self.qt_thread();
         runtime.spawn(async move {
+            let mut restored = Vec::new();
             let result = async {
                 let engine = crate::operations::engine().await?;
                 if creating {
@@ -413,8 +414,8 @@ impl qobject::BatchRenameModel {
                 if moving {
                     let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_receipt", &[]).to_string()))?;
                     if !engine.is_grouped_move(id).await? {
-                        let (receipt,source)=engine.undo_move(id,context).await?;
-                        return Ok((receipt.op,vec![source,receipt.target]));
+                        let last=engine.undo_move_selection(id,context,&mut restored).await?;
+                        return Ok((last,std::mem::take(&mut restored)));
                     }
                 }
                 let receipt=if undo || redo {
@@ -463,6 +464,16 @@ impl qobject::BatchRenameModel {
                     rust.busy = false;
                     rust.applying = false;
                     rust.undo_percent = -1;
+                }
+                if !restored.is_empty() {
+                    // A later refusal must not hide earlier durable restores or
+                    // retry the already consumed head of the same selection.
+                    let changed=restored.iter().filter_map(|path| split(path).ok().map(|(parent,_)| parent.to_string())).collect::<BTreeSet<_>>();
+                    for directory in changed {
+                        model.as_mut().directory_changed(QString::from(&directory));
+                    }
+                    model.as_mut().rust_mut().can_undo = false;
+                    model.as_mut().restore_undo();
                 }
                 match result {
                     Ok((receipt_id,paths)) => {

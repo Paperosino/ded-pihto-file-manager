@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 import xml.etree.ElementTree as ET
 
 from nightly import LOCALES, ROWS, SPEC_ROWS, check_profile, execute, expected_checks, run_guest, shard, validate_receipt, verify
+from nightly import request_id, current_context
 from nightly_guest import validate_scale, main
 from nightly_targets import targets
 from nightly_launch import command
@@ -23,6 +24,8 @@ def receipt(number):
                   root_fs=profile if number in (21, 22) else "ext4",
                   distro=dict(ID=distro, VERSION="24.04 LTS", VERSION_ID="25.10"))
     return dict(number=number, completed=expected_checks(number, language), system=system, qt="6.9", locale=LOCALES[language] + ".UTF-8",
+                request=request_id(number, current_context()), platform="wayland",
+                fixture_fs=system["root_fs"], hyprland="0.56.2" if profile == "hyprland" else None,
                 dpr=float(scale), launch="flatpak" if number == 24 else "native")
 
 
@@ -106,9 +109,17 @@ class Compatibility(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(reports)
             case.remove(item)
+        for case, change in [(reports[3][0], {"hyprland": None}), (reports[0][5], {"fixture_fs": "ext4"}),
+                             (reports[1][0], {"dpr": True}), (reports[0][0], {"number": True}),
+                             (reports[1][0], {"platform": "xcb"}), (reports[1][0], {"qt": "7"}),
+                             (reports[3][0], {"request": request_id(4, ("12", "0", "candidate"))})]:
+            bad = json.loads(case.get("receipt")) | change
+            with self.subTest(change=change), patch.dict(case.attrib, receipt=json.dumps(bad)), self.assertRaises(ValueError):
+                check(reports)
         case = reports[3][-1]
-        for bad in (None, receipt(1), receipt(24) | {"completed": []}, receipt(24) | {"launch": "native"}, receipt(24) | {"dpr": 2},
-                    receipt(24) | {"system": {}}, receipt(24) | {"qt": "6.8"}):
+        valid = json.loads(case.get("receipt"))
+        for bad in (None, receipt(1), valid | {"completed": []}, valid | {"launch": "native"},
+                    valid | {"dpr": 2}, valid | {"system": {}}, valid | {"qt": "6.8"}):
             with patch.dict(case.attrib, receipt=json.dumps(bad)), self.assertRaises(ValueError):
                 check(reports)
         reports[0][0].set("name", reports[0][1].get("name"))
@@ -122,6 +133,13 @@ class Compatibility(unittest.TestCase):
             ssh.return_value = subprocess.CompletedProcess([], 0, json.dumps(receipt(4)).encode())
             self.assertEqual(run_guest(4), receipt(4))
             self.assertIn("files-04", ssh.call_args.args[0])
+            self.assertIn("export NIGHTLY_REQUEST=" + request_id(4, current_context()), ssh.call_args.args[0][-1])
+            self.assertEqual(archive.call_args.args[0][-1], (os.getenv("GITHUB_SHA") or "HEAD") + ":hics-files")
+            with patch.dict(os.environ, GITHUB_SHA="b" * 40):
+                run_guest(4)
+                self.assertEqual(archive.call_args.args[0][-1], "b" * 40 + ":hics-files")
+            with patch.dict(os.environ, GITHUB_SHA="HEAD; injected"), self.assertRaises(ValueError):
+                run_guest(4)
             self.assertIs(ssh.call_args.kwargs["stdin"], process.stdout)
             self.assertEqual(ssh.call_args.kwargs["stdout"], subprocess.PIPE)
             for raw in (b"", b"{", b"login banner\n{}"):
@@ -167,7 +185,7 @@ class Compatibility(unittest.TestCase):
 
     def test_guest_routes(self):
         session = "XDG_RUNTIME_DIR=/run/user/5\nWAYLAND_DISPLAY=wayland-1\nDBUS_SESSION_BUS_ADDRESS=bus"
-        with patch.dict(os.environ, CARGO_TARGET_DIR="/fake-target"), \
+        with patch.dict(os.environ, CARGO_TARGET_DIR="/fake-target", NIGHTLY_REQUEST=request_id(24, current_context())), \
                 patch("nightly_guest.output", side_effect=[session, "6.18", "x86_64", "ext4", "6.9"]), \
                 patch("platform.freedesktop_os_release", return_value={"ID": "hics", "PRETTY_NAME": "HICS"}), \
                 patch("locale.setlocale"), patch("os.access", return_value=True), \

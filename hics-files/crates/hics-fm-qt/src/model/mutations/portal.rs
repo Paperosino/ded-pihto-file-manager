@@ -1,7 +1,7 @@
 //! A portal owns its own trash. A confirmation never supplies a local restore token.
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::Uri;
-use hics_fm_ops::{Mutation, OperationError, StorageOutcome};
+use hics_fm_ops::{OperationError, StorageOutcome, TrashSelection};
 use hics_fm_vfs::{Follow, LocalIdentity, OpContext, StatSync, VfsBackend, VfsError};
 use std::time::Duration;
 
@@ -15,13 +15,14 @@ pub(super) async fn trash(
     source: Uri,
     expected: LocalIdentity,
     context: OpContext,
+    selection: &mut TrashSelection,
 ) -> Result<ResultKind, OperationError> {
     let engine = crate::operations::engine().await?;
     let Some(file) =
         hics_fm_backend_local::trash::portal_candidate(source.clone(), expected, context.child())
             .await?
     else {
-        engine.execute(Mutation::Trash { source, expected }, context).await?;
+        engine.trash_selected(selection, source, expected, context).await?;
         return Ok(ResultKind::Done);
     };
     context.check()?;

@@ -30,7 +30,8 @@ pub use engine::{
     BatchProgress, BatchRenameEntry, BatchRenameReceipt, Mutation, OperationEngine, OperationError,
     Receipt, RetainedSourceAnchor, RetainedSourcePage, RetainedSourceRestore,
     RetainedSourceRestoreRequest, RetainedSourceReview, RetirementExecutionError, RetirementReview,
-    StageError, StorageAttempt, StorageOutcome, UndoKind, UndoState, inspect_retained_source_file,
+    StageError, StorageAttempt, StorageOutcome, TrashSelection, UndoKind, UndoState,
+    inspect_retained_source_file,
 };
 
 mod recovery;

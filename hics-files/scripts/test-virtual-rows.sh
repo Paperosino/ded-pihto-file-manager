@@ -11,6 +11,9 @@ env -i HICS_AT_FAILURES="$evidence" HICS_AT_INJECT="${HICS_AT_INJECT:-}" HOME="$
     registry=$!
     trap "kill $registry 2>/dev/null || true" EXIT
     python3 -B scripts/test-virtual-rows.py "$1"
+    # Start a new AT-SPI client after the mouse suite. Do not retain event
+    # subscriptions or cached accessible objects from closed applications.
+    python3 -B scripts/test-virtual-rows.py "$1" --keys
 ' -- "$1"
 # Trace just the app. The fixture creator touches every file before launching it.
 export HICS_AT_APP="$1" HICS_AT_TRACE="$scratch/trace"

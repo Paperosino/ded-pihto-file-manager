@@ -28,12 +28,13 @@ C++ уже экранированную строку с изоляцией на�
 
 ## Измерение
 
-Пример name_projection принимает путь к каталогу со 100 000 обычных файлов
+Пример hics-fm-core проверяет чистую проекцию двух имён в памяти.
+Дисковый пример name_projection в hics-fm-testkit принимает путь к каталогу со 100 000 обычных файлов
 entry-0 … entry-99999 и одним именем из байтов 72 61 77 2d ff 0a.
 Запуск из hics-files в окружении с TMPDIR на диске и отдельным Cargo target.
 
 ```bash
-cargo run --locked --offline --release -p hics-fm-core --example name_projection -- "$fixture"
+cargo run --locked --offline --release -p hics-fm-testkit --example name_projection -- "$fixture"
 ```
 
 Первый интервал включает read_dir, определение типа и создание EntryName.

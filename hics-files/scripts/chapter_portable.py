@@ -14,8 +14,9 @@ PARTS = {
            "rest", "idle", "jpg", "mp4", "dng", "pdf", "svg", "throughput", "thumb-memory"},
     "services": {"caches", "index", "attributes", "cancel", "undo", "memory", "disk", "battery"},
     "files": {"many-small", "many-tiny", "sort"},
+    "progress": {"f5"},
 }
-DEDICATED = {"reflink", "single-nvme", "million-search", "million-view", "listing", "many-large", "f5"}
+DEDICATED = {"reflink", "single-nvme", "million-search", "million-view", "listing", "many-large"}
 
 
 def plan(catalog, part):
@@ -24,6 +25,17 @@ def plan(catalog, part):
             or len(catalog) != 59):
         raise ValueError("unassigned or overlapping chapter workloads")
     return {key: value for key, value in catalog.items() if value["route"] in PARTS[part]}
+
+
+def measure_progress(work):
+    # A hosted overlay has no physical block device visible to lsblk. Keep raw
+    # samples and apply the same verifier without inventing a reference disk.
+    from copy_perf import CASE, checked_samples, measure_samples
+    binary = Path(os.environ["CARGO_TARGET_DIR"]) / "debug/hics-fm-app"
+    samples = list(measure_samples(binary, work))
+    elapsed = checked_samples(samples)
+    return {bench.F5: dict(**bench.metric(elapsed, bench.COPY[bench.F5][0], "мс"),
+                           samples=samples, case=CASE)}
 
 
 def collect(part, output, root, sha):
@@ -40,7 +52,11 @@ def collect(part, output, root, sha):
         print("RUN", route, flush=True)
         requested = {k: v for k, v in scope.items() if v["route"] == route}
         try:
-            rows = list(bench.execute(catalog, requested, root))
+            if route == "f5":
+                rows = list(bench.execute(catalog, requested, root,
+                                          runner=lambda _, work: measure_progress(work)))
+            else:
+                rows = list(bench.execute(catalog, requested, root))
             check_measurements(rows, requested)
             samples.extend(rows)
         except (ValueError, KeyError, OSError, subprocess.SubprocessError, RuntimeError):

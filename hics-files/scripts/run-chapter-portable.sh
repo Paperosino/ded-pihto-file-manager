@@ -12,6 +12,9 @@ case "${1:?}" in
     ui)
         "${build[@]}" -p hics-fm-app
         ;;
+    progress)
+        "${build[@]}" -p hics-fm-app
+        ;;
     services)
         "${build[@]}" -p hics-fm-backend-local -p hics-fm-vfs -p hics-fm-ops -p hics-fm-search \
             --example chapter_ops --example cache_latency --example chapter_index \

@@ -314,12 +314,51 @@ def native_controls(table, rtl, keyboard, pointer, home, env):
     until(lambda: focused() and places()
           and not recent.get_state_set().contains(Atspi.StateType.FOCUSED))
     print("PASS AT-SPI places tab and escape", rtl, flush=True)
+    def columns():
+        # Read actual headings, including the non-sortable Type label. The narrow
+        # Size control is a drag handle and must not be mistaken for the heading.
+        parent = table.get_parent()
+        viewport = rect(table)
+        required = ("Name", "Size", "Modified", "Type")
+        boxes = {}
+        for i in range(parent.get_child_count()):
+            node = parent.get_child_at_index(i)
+            if not node or node.get_role() not in (Atspi.Role.PUSH_BUTTON, Atspi.Role.LABEL):
+                continue
+            name = node.get_name()
+            if name in required and node.get_state_set().contains(Atspi.StateType.SHOWING):
+                box = rect(node)
+                if name not in boxes or boxes[name].width < box.width:
+                    boxes[name] = box
+        if len(boxes) != len(required):
+            return None
+        row = [boxes[name] for name in (reversed(required) if rtl else required)]
+        if (any(not (viewport.x <= b.x < b.x+b.width <= viewport.x+viewport.width
+                     and b.height > 0 and b.y+b.height == viewport.y) for b in row)
+                or any(a.x+a.width > b.x for a,b in zip(row, row[1:]))):
+            return None
+        return boxes
+
+    def outer_padding(headers):
+        # Even a few pixels of horizontal overflow clip the row focus ring.
+        # Compare real insets rather than fixing the style's padding here.
+        box = headers["Type"]
+        view = rect(table)
+        return box.x-view.x if rtl else view.x+view.width-box.x-box.width
+
     key(65)  # F7/F8 issue labwc ResizeTo, application sees real configure events.
     narrow = until(lambda: geometry(820))
+    narrow_columns = until(columns)
+    narrow_padding = outer_padding(narrow_columns)
     key(66)
     wide = until(lambda: geometry(1160))
     if wide <= narrow or table.get_child_count() != 121:
         raise RuntimeError(("resize lost listing", narrow, wide))
+    wide_columns = until(columns)
+    if narrow_padding < outer_padding(wide_columns)-1:
+        raise RuntimeError(("narrow row exceeds its viewport", narrow_padding, outer_padding(wide_columns)))
+    if narrow_columns["Name"].width >= wide_columns["Name"].width:
+        raise RuntimeError("default Name column did not adapt to the window")
     print("PASS AT-SPI resize file viewport", rtl, flush=True)
     key(87)  # F11
     until(lambda: rect(frame).height == 720 and geometry(1280))
@@ -348,6 +387,35 @@ def native_controls(table, rtl, keyboard, pointer, home, env):
         time.sleep(.07)
         pointer("button 272 1")
         pointer("button 272 0")
+
+    # M-04. With fullscreen coordinates the right-aligned glyph can be
+    # measured directly in the AT-SPI header, without a golden screenshot.
+    # Up and down have opposite ink centroids relative to the shaft midpoint.
+    def arrow(down):
+        name = columns()["Name"]
+        band = capture(env).crop((name.x+name.width-name.height//2, name.y,
+                                  name.x+name.width, name.y+name.height))
+        background = band.getpixel((0,0))
+        weights = [sum(max(abs(a-b) for a,b in zip(background,band.getpixel((x,y)))) > 56
+                       for x in range(band.width)) for y in range(band.height)]
+        ink = [i for i,n in enumerate(weights) if n]
+        if len(ink) < 6 or max(weights) < 4:
+            return False
+        midpoint = (ink[0]+ink[-1])/2
+        moment = sum((i-midpoint)*n for i,n in enumerate(weights))
+        return (moment if down else -moment) > 0.2 * sum(weights)
+
+    until(lambda: arrow(False))
+    for down in (True, False):
+        move(columns()["Name"])
+        pointer("button 272 1")
+        pointer("button 272 0")
+        direction = "descending" if down else "ascending"
+        expected = "file119.txt" if down else "file000.txt"
+        until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, "Sort: name, " + direction)
+              and table.get_child_at_index(1).get_name().strip("\u2068\u2069") == expected
+              and arrow(down))
+    print("PASS AT-SPI sort arrow direction", rtl, flush=True)
 
     move(handle)
     double_click()
@@ -450,16 +518,51 @@ def native_controls(table, rtl, keyboard, pointer, home, env):
         finally:
             pointer("button 272 0")
 
-    drag(start, end)
-    until(lambda: target.exists() and not source.exists() and table.get_child_count() == 0)
-    if target.stat().st_ino != original or target.read_bytes() != b"AT-SPI file":
-        raise RuntimeError("drop did not move the original")
-    print("PASS AT-SPI drop file on Home", rtl, flush=True)
-    activate_named(frame, Atspi.Role.PUSH_BUTTON, "Undo move")
-    until(lambda: source.exists() and not target.exists() and opened_folder())
-    if source.stat().st_ino != original or source.read_bytes() != b"AT-SPI file":
-        raise RuntimeError("drop undo did not restore the original")
-    print("PASS AT-SPI undo sidebar drop", rtl, flush=True)
+    # The single-file move can finish between two AT-SPI polls. Subscribe
+    # before the drop and require progress followed by the exact final totals.
+    from gi.repository import GLib
+    events = {"object:property-change:accessible-name": [], "object:announcement": []}
+    progress = "Paste: 0 of 1"
+    result = "Moved: 1 · Skipped: 0 · Errors: 0 · Warnings: 0 · Pending: 0"
+
+    def record(event, *_):
+        if event.type in events and isinstance(event.any_data, str):
+            events[event.type].append(event.any_data)
+
+    def dispatched(undo=False):
+        context = GLib.MainContext.default()
+        while context.pending():
+            context.iteration(False)
+        for text in events["object:announcement"]:
+            if text.startswith(("Copying ", "Moved: 0")):
+                raise RuntimeError(("spurious move announcement", text))
+            if re.search(r"[-−]\d+%", text):
+                raise RuntimeError(("negative undo progress", text))
+        if undo:
+            return "Changes undone." in events["object:announcement"]
+        return (all(progress in seen and result in seen[seen.index(progress)+1:]
+                    for seen in events.values())
+                and visible_named(frame, Atspi.Role.LABEL, result))
+
+    listener = Atspi.EventListener.new(record)
+    with ExitStack() as subscriptions:
+        for signal in events:
+            if not listener.register(signal):
+                raise RuntimeError(("AT-SPI progress listener registration failed", signal))
+            subscriptions.callback(listener.deregister, signal)
+        drag(start, end)
+        until(lambda: target.exists() and not source.exists() and table.get_child_count() == 0)
+        until(dispatched)
+        print("PASS AT-SPI sidebar move progress", rtl, flush=True)
+        if target.stat().st_ino != original or target.read_bytes() != b"AT-SPI file":
+            raise RuntimeError("drop did not move the original")
+        print("PASS AT-SPI drop file on Home", rtl, flush=True)
+        activate_named(frame, Atspi.Role.PUSH_BUTTON, "Undo move")
+        until(lambda: source.exists() and not target.exists() and opened_folder())
+        until(lambda: dispatched(undo=True))
+        if source.stat().st_ino != original or source.read_bytes() != b"AT-SPI file":
+            raise RuntimeError("drop undo did not restore the original")
+        print("PASS AT-SPI undo sidebar drop", rtl, flush=True)
     transfer_window(env, frame, table, rect, key, drag, home, rtl, pointer)
     # M-07/08. Use the actual secondary button and Escape, independently
     # of the semantic showMenu/Close/Discard actions exercised later.
@@ -491,7 +594,11 @@ def native_controls(table, rtl, keyboard, pointer, home, env):
     if source.stat().st_ino != original or source.with_name("cancelled.txt").exists():
         raise RuntimeError("Escape committed the rename")
     print("PASS AT-SPI rename via right click and escape", rtl, flush=True)
-    activate_named(frame, Atspi.Role.PUSH_BUTTON, "Up")
+    # M-11. Click the breadcrumb itself, not the toolbar Up or Home button.
+    crumb = until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, "home"))
+    move(rect(crumb))
+    pointer("button 272 1")
+    pointer("button 272 0")
     until(lambda: table.get_child_count() == 121
           and table.get_child_at_index(0).get_name().strip("\u2068\u2069") == "folder")
     # Up can retain toolbar focus. Restore the list via its semantic action.
@@ -591,7 +698,7 @@ def make_grid(root):
     for i in range(10000):
         path = root / "home" / f"{i:05}.png"
         path.write_bytes(source.getvalue())
-        if 48 <= i < 9952:
+        if 48 <= i < 9952 and not 4600 <= i < 5400:
             continue
         uri = path.as_uri()
         info = PngInfo()
@@ -600,13 +707,20 @@ def make_grid(root):
         info.add_text("Thumb::Size", str(path.stat().st_size))
         info.add_text("Software", "External test producer")
         cached = cache / (hashlib.md5(uri.encode()).hexdigest() + ".png")
-        Image.new("RGB", (128, 128), "lime" if i < 48 else "cyan").save(cached, pnginfo=info)
+        color = "lime" if i < 48 else "cyan" if i >= 9952 else "yellow"
+        Image.new("RGB", (128, 128), color).save(cached, pnginfo=info)
         cached.chmod(0o600)
 
 
-def scroll_grid(desktop, env, keyboard, pointer, rtl):
+def capture(env):
     import io
     from PIL import Image
+    image = subprocess.check_output(["grim", "-"], timeout=5,
+                                    env=dict(env, WAYLAND_DISPLAY="wayland-0"))
+    return Image.open(io.BytesIO(image)).convert("RGB")
+
+
+def scroll_grid(desktop, env, keyboard, pointer, rtl):
 
     def hit(code):
         keyboard(f"key {code} 1")
@@ -618,19 +732,34 @@ def scroll_grid(desktop, env, keyboard, pointer, rtl):
     keyboard("key 29 0")
     grid = until(lambda: find(desktop, count=10000, role=Atspi.Role.LIST))
     viewport = grid.get_extents(Atspi.CoordType.WINDOW)
-    pointer(f"move {viewport.x+viewport.width//2} {viewport.y+viewport.height//2}")
+    def wheel(delta):
+        # A lingering pointer opens a tooltip over a neighbouring thumbnail.
+        # Leave the grid immediately after the wheel event so that the test
+        # only samples the cells it is claiming to measure.
+        x = viewport.x+viewport.width//2
+        pointer(f"move {x} {viewport.y+viewport.height//2}")
+        pointer(f"wheel 0 {delta}")
+        pointer(f"move {x} {viewport.y//2}")
 
-    def capture():
-        image = subprocess.check_output(["grim", "-"], timeout=5,
-                                        env=dict(env, WAYLAND_DISPLAY="wayland-0"))
-        return Image.open(io.BytesIO(image)).convert("RGB")
-
-    def rendered(end):
-        anchor = 9999 if end else 0
-        order = -1 if end else 1
-        color = (0, 255, 255) if end else (0, 255, 0)
+    def rendered(page):
+        if page == "middle":
+            # Use an independently cached yellow page. A placeholder, a stale
+            # first/last page or a decode of the red original cannot pass.
+            cell = grid.get_accessible_at_point(viewport.x+viewport.width//2,
+                                                viewport.y+viewport.height//2,
+                                                Atspi.CoordType.WINDOW)
+            if not cell or not 4624 <= (rank := cell.get_index_in_parent()) < 5376:
+                return False
+            indices = range(rank-16, rank+17)
+            color = (255, 255, 0)
+        elif page == "last":
+            indices = range(9999, 9951, -1)
+            color = (0, 255, 255)
+        else:
+            indices = range(48)
+            color = (0, 255, 0)
         cells = []
-        for i in range(anchor, anchor+order*48, order):
+        for i in indices:
             item = grid.get_child_at_index(i)
             box = item.get_extents(Atspi.CoordType.WINDOW)
             if not box.height:
@@ -640,7 +769,7 @@ def scroll_grid(desktop, env, keyboard, pointer, rtl):
             cells.append(box)
         if len(cells) < 4:
             return False
-        frame = capture()
+        frame = capture(env)
         height = max(c.height for c in cells)
         for c in cells:
             if c.height < height:
@@ -650,27 +779,29 @@ def scroll_grid(desktop, env, keyboard, pointer, rtl):
                 return False
         return True
 
-    until(lambda: rendered(False))
+    until(lambda: rendered("first"))
     # Require ink in every full row-height band sampled during the scroll.
     # The scrollbar lives at the edges, so sample only the central half.
     step = grid.get_child_at_index(0).get_extents(Atspi.CoordType.WINDOW).height
     if not 0 < step < viewport.height:
         raise RuntimeError("no complete row before scrolling")
-    for _ in range(20):
-        pointer("wheel 0 1000")
-        frame = capture()
+    for n in range(20):
+        wheel(800 if n == 0 else 1000)
+        frame = capture(env)
         for y in range(viewport.y, viewport.y+viewport.height-step+1, step):
             band = frame.crop((viewport.x+viewport.width//4, y,
                                viewport.x+3*viewport.width//4, y+step))
             if max(hi-lo for lo,hi in band.getextrema()) < 24:
                 raise RuntimeError(("blank row band", y))
-        if rendered(True):
+        if n == 0:
+            until(lambda: rendered("middle"))
+        elif rendered("last"):
             break
-    until(lambda: rendered(True))
+    until(lambda: rendered("last"))
     print("PASS AT-SPI wheel 10000 thumbnails", rtl, flush=True)
 
 
-def run(root, rtl, check_activation=False, scroll=False):
+def run(root, rtl, check_activation=False, scroll=False, keys_only=False):
     home = root/'home'
     for name in ('home', 'run', 'config', 'data', 'cache', 'state'):
         (root/name).mkdir(mode=0o700)
@@ -693,6 +824,10 @@ def run(root, rtl, check_activation=False, scroll=False):
     else:
         (home/'folder').mkdir()
         (home/'folder/inside.txt').write_bytes(b'AT-SPI file')
+        if keys_only:
+            for i in range(6):
+                (home / 'folder' / f'dir{i}').mkdir()
+            (home / 'folder/dir5/proof.txt').write_bytes(b'proof')
         names = ['folder'] + [f'file{i:03}.txt' for i in range(120)]
         for name in names[1:]:
             (home/name).touch()
@@ -730,6 +865,10 @@ def run(root, rtl, check_activation=False, scroll=False):
         if check_activation:
             del env["WAYLAND_DEBUG"]
             activation(env, home, trace)
+            return
+        if keys_only:
+            from virtual_keys import exercise
+            exercise(table, home, rtl, keyboard, until, visible_named, find)
             return
         native_controls(table, rtl, keyboard, pointer, home, env)
         for i,name in enumerate(names):
@@ -1169,11 +1308,18 @@ if sys.argv[1] == "--receive":
     drop_receiver()
     sys.exit(0)
 
+if sys.argv[2:] == ["--keys"]:
+    for direction in (0, 1):
+        with tempfile.TemporaryDirectory() as tmp:
+            run(Path(tmp), direction, keys_only=True)
+    sys.exit(0)
+
 for direction in (0,1):
     with tempfile.TemporaryDirectory() as tmp:
         run(Path(tmp),direction)
     with tempfile.TemporaryDirectory() as tmp:
         run(Path(tmp), direction, scroll=True)
+
 
 with tempfile.TemporaryDirectory() as tmp:
     run(Path(tmp),0,check_activation=True)

@@ -327,6 +327,11 @@ pub struct Event {
     /// retirement claims and old records never acquire this authority.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub move_parents: Option<Box<[ObjectIdentity; 2]>>,
+    /// A selection member carries [root, previous member], with [op, op] for
+    /// the first. Its checked RestoreTrash carries [root, restored member].
+    /// Legacy independent removals never gain a link during replay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trash_chain: Option<[OpId; 2]>,
     /// Verified trash move: original parent, files directory and description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trash_anchors: Option<Box<[ObjectIdentity; 3]>>,
@@ -371,6 +376,7 @@ impl Event {
             },
             retirement: None,
             permission_modes: None,
+            trash_chain: None,
             trash_anchors: None,
             move_parents: None,
             copy_method: None,

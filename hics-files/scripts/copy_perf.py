@@ -48,12 +48,18 @@ def checked(report):
     env = report["environment"]
     if env["dirty"] is not False or not re.fullmatch("[0-9a-f]{40}", env["sha"]):
         raise ValueError("need a clean Git revision")
-    for row in report["samples"]:
+    return checked_samples(report["samples"])
+
+
+def checked_samples(samples):
+    if len(samples) != 3:
+        raise ValueError("expected three F5 samples")
+    for row in samples:
         for key in ("wall_ms", "snapshots"):
             if type(row[key]) is not int or row[key] <= 0:
                 raise ValueError(f"invalid {key}")
         delivery_gap(row)
-    return median(row["wall_ms"] for row in report["samples"])
+    return median(row["wall_ms"] for row in samples)
 
 
 def compare(old, new):
@@ -80,6 +86,18 @@ def table(reports):
     return "\n".join(lines) + "\n"
 
 
+def measure_samples(binary, output):
+    """Use exactly the same probe and file contents on dedicated and hosted jobs."""
+    for i in range(3):
+        with tempfile.TemporaryDirectory(prefix="f01-") as root:
+            with (output / f"{i}.log").open("w+") as log:
+                subprocess.run(["bash", "qa/folder-state/layout.sh", binary.resolve(),
+                                Path(root) / "probe", "bench"], cwd=ROOT, check=True,
+                               stdout=log, stderr=subprocess.STDOUT, timeout=360)
+                log.seek(0)
+                yield parse(log.read())
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
@@ -97,14 +115,7 @@ def main():
         env = report["environment"]
         env["sha"] = subprocess.check_output(["git","rev-parse","HEAD"], cwd=args.reference, text=True).strip()
         env["dirty"] = bool(subprocess.check_output(["git","status","--porcelain"], cwd=args.reference))
-    for i in range(3):
-        with tempfile.TemporaryDirectory(prefix="f01-") as root:
-            with (args.output / f"{i}.log").open("w+") as log:
-                subprocess.run(["bash", "qa/folder-state/layout.sh", args.binary.resolve(),
-                                Path(root) / "probe", "bench"], cwd=ROOT, check=True,
-                               stdout=log, stderr=subprocess.STDOUT, timeout=360)
-                log.seek(0)
-                report["samples"].append(parse(log.read()))
+    report["samples"] = list(measure_samples(args.binary, args.output))
     checked(report)
     (args.output / "f01.json").write_text(json.dumps(report, indent=2) + "\n")
     reports = [report]

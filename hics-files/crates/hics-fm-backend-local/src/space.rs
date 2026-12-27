@@ -27,11 +27,16 @@ pub(crate) fn query(
                 .map_err(|error| VfsError::from_io(error, &uri))?,
             )
         };
-        measured(&directory, &uri)
+        let mut space = measured(&directory, &uri)?;
+        space.max_name_bytes =
+            crate::sys::name_limit(directory.as_raw_fd()).or(space.max_name_bytes);
+        Ok(space)
     })
 }
 
-/// Synchronous only inside a bounded worker. Use the actual target descriptor.
+/// Synchronous only inside a bounded worker. Always measure fresh capacity.
+/// Copy admission needs no fpathconf(_PC_NAME_MAX), which can issue another
+/// statfs per file. Public queries still prefer that directory-specific limit.
 pub(crate) fn measured(directory: &std::fs::File, uri: &Uri) -> Result<FilesystemSpace, VfsError> {
     // The unsafe call lives in `sys` (REQ-ENG-006).
     let native = crate::sys::statvfs_at(directory.as_raw_fd())
@@ -49,8 +54,7 @@ pub(crate) fn measured(directory: &std::fs::File, uri: &Uri) -> Result<Filesyste
         total_bytes: u128::from(native.f_blocks) * u128::from(native.f_frsize),
         allocation_unit: native.f_frsize,
         read_only: native.f_flag & libc::ST_RDONLY != 0,
-        max_name_bytes: crate::sys::name_limit(directory.as_raw_fd())
-            .or_else(|| (native.f_namemax > 0).then_some(native.f_namemax)),
+        max_name_bytes: (native.f_namemax > 0).then_some(native.f_namemax),
     })
 }
 

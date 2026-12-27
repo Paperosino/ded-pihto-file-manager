@@ -18,23 +18,21 @@ Rectangle {
     property bool awaitingUndo: false
     property bool stopping: false
     property bool redoing: false
-    readonly property string progressText: renameModel.undoPercent === -2 ? qsTr(
-                                                                                "Restoring names after interruption…") :
-                                                                            renameModel.undoPercent
-                                                                            === 100 ? qsTr(
-                                                                                          "Verifying changes…") :
-                                                                                      stopping
-                                                                                      ? qsTr("Stopping undo…") :
-                                                                                        //: %1 is a percentage without the percent sign.
-                                                                                        redoing ?
-                                                                                            //: %1 is a percentage without the percent sign.
-                                                                                            qsTr("Redoing changes — %1%").arg(
-                                                                                                Format.number(
-                                                                                                    renameModel.undoPercent)) :
-                                                                                            //: %1 is a percentage without the percent sign.
-                                                                                            qsTr("Undoing changes — %1%").arg(
-                                                                                                Format.number(
-                                                                                                    renameModel.undoPercent))
+    readonly property string progressText: {
+        const percent = renameModel.undoPercent;
+        if (percent === -2)
+            return qsTr("Restoring names after interruption…");
+        if (percent === 100)
+            return qsTr("Verifying changes…");
+        if (stopping)
+            return qsTr("Stopping undo…");
+        if (percent < 0)
+            return qsTranslate("PropertiesDialog", "Working…");
+        //: %1 is a percentage without the percent sign.
+        return redoing ? qsTr("Redoing changes — %1%").arg(Format.number(percent)) :
+                         //: %1 is a percentage without the percent sign.
+                         qsTr("Undoing changes — %1%").arg(Format.number(percent));
+    }
     property string failure: ""
     readonly property bool hovered: hover.hovered
     readonly property bool actionFocused: action.activeFocus || redoButton.activeFocus

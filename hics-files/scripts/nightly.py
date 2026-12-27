@@ -1,5 +1,6 @@
 """Run one quarter of §13 on dedicated, SSH-accessible Wayland guests."""
 
+import hashlib
 import json
 import os
 import re
@@ -85,7 +86,23 @@ def shard(agent):
     return range(agent, 25, 4)
 
 
+def request_id(number, context):
+    # Use a fixed-width, shell-safe identifier even for a local dry run.
+    binding = json.dumps([number, *context], separators=(",", ":"))
+    return hashlib.sha256(binding.encode()).hexdigest()
+
+
+def current_context():
+    return tuple(os.getenv(key, "") for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA"))
+
+
 def run_guest(number):
+    if type(number) is not int or not 1 <= number <= len(ROWS):
+        raise ValueError("invalid guest number")
+    context = current_context()
+    revision = context[2] or "HEAD"
+    if revision != "HEAD" and not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("invalid GitHub revision")
     # The guest receives only committed sources, without checkout credentials.
     command = f"""
 set -eu
@@ -100,10 +117,11 @@ trap 'rm -rf -- "$work"' EXIT
 cd "$work"
 export TMPDIR="$work" CARGO_TARGET_DIR="$work/target"
 tar -xf -
+export NIGHTLY_REQUEST={request_id(number, context)}
 timeout -k 30 1500 python3 -B scripts/nightly_guest.py {number} >&2
 cat receipt.json
 """
-    with subprocess.Popen(["git", "archive", "HEAD:hics-files"], stdout=subprocess.PIPE) as archive:
+    with subprocess.Popen(["git", "archive", f"{revision}:hics-files"], stdout=subprocess.PIPE) as archive:
         try:
             result = subprocess.run(
                 ["ssh", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
@@ -135,18 +153,25 @@ def expected_checks(number, language):
     return checks
 
 
-def validate_receipt(number, receipt):
+def validate_receipt(number, receipt, context=None):
     # Recheck the guest observations against the runner's copy of the matrix.
     profile, kernel, scale, language = ROWS[number - 1].split()
-    if not isinstance(receipt, dict) or receipt.get("number") != number or (
-            receipt.get("completed") != expected_checks(number, language)
+    if (not isinstance(receipt, dict)
+            or type(receipt.get("number")) is not int or receipt["number"] != number
+            or receipt.get("request") != request_id(number, current_context() if context is None else context)
+            or receipt.get("platform") != "wayland"
+            or (profile == "hyprland" and receipt.get("hyprland") != "0.56.2")
+            or (profile in ("btrfs", "xfs") and receipt.get("fixture_fs") != profile)
+            or type(receipt.get("dpr")) not in (int, float)
+            or receipt.get("completed") != expected_checks(number, language)
             or receipt.get("locale") != LOCALES[language] + ".UTF-8"
             or receipt.get("dpr") != float(scale)
             or receipt.get("launch") != ("flatpak" if profile == "flatpak" else "native")):
         raise ValueError(f"missing or mismatched guest receipt for {number}")
     try:
         check_profile(profile, kernel, **receipt["system"])
-        if tuple(map(int, receipt["qt"].split(".")[:2])) < (6, 9):
+        if (not re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", receipt["qt"])
+                or tuple(map(int, receipt["qt"].split(".")[:2])) < (6, 9)):
             raise ValueError("unsupported Qt")
     except (RuntimeError, KeyError, TypeError, AttributeError) as error:
         raise ValueError(f"invalid system receipt for {number}: {error}") from error
@@ -192,15 +217,16 @@ def verify(reports, *, github_context=False):
                 or any(case.tag != "testcase" or len(case) for case in suite)
                 or [suite.get(k) for k in ("tests", "failures", "skipped")] != ["6", "0", "0"]):
             raise ValueError(f"incomplete or failed suite: {path}")
+        context = tuple(suite.get(key) for key in ("run", "attempt", "revision"))
         for number, case in zip(shard(agent), suite, strict=True):
-            validate_receipt(number, json.loads(case.get("receipt", "null")))
+            validate_receipt(number, json.loads(case.get("receipt", "null")), context)
         agents.add(agent)
         runners.add(suite.get("hostname"))
-        revisions.add(tuple(suite.get(key) for key in ("run", "attempt", "revision")))
+        revisions.add(context)
     if len(runners) != 4 or not all(runners) or len(revisions) != 1 or not all(next(iter(revisions))):
         raise ValueError("four different runners from one workflow attempt and commit required")
     if github_context:
-        context = tuple(os.getenv(key) for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA"))
+        context = current_context()
         if revisions != {context}:
             raise ValueError("reports do not match current GitHub run, attempt and revision")
 

@@ -389,3 +389,84 @@ async fn trash_inverse_checks_parent_and_preserves_raw_leaf_types() -> Test {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn trash_selection_undo_resumes_only_explicit_members() -> Test {
+    let Some(root) = trash_home::isolated("trash_selection_undo_resumes_only_explicit_members")?
+    else {
+        return Ok(());
+    };
+    let path = root.join("state/group.jsonl");
+    let open = || OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default());
+    let engine = open().await?;
+    let mut group = hics_fm_ops::TrashSelection::new(1);
+    let mut ids = Vec::new();
+    for index in 0..5 {
+        let file = root.join(index.to_string());
+        fs::write(&file, [index])?;
+        let Mutation::DeletePermanent { source, expected } = capture(&file).await? else {
+            return Err("capture".into());
+        };
+        // Same user, directory and journal, but a different Delete gesture.
+        if index == 1 {
+            group = hics_fm_ops::TrashSelection::new(4);
+        }
+        let receipt = engine.trash_selected(&mut group, source, expected, cx()).await?;
+        ids.push(receipt.op);
+    }
+    drop(engine);
+    let engine = open().await?;
+    let mut changed = Vec::new();
+    assert!(
+        engine.undo_move_selection(ids[3], cx(), &mut changed).await.is_err(),
+        "non-head member was accepted"
+    );
+    assert!(changed.is_empty(), "refused undo reported success");
+    fs::write(root.join("2"), b"occupied")?;
+    assert!(
+        engine.undo_move_selection(ids[4], cx(), &mut changed).await.is_err(),
+        "collision reported complete success"
+    );
+    assert_eq!(changed.len(), 4, "must have both paths of both completed inverses");
+    assert_eq!(fs::read(root.join("4"))?, [4]);
+    assert_eq!(fs::read(root.join("3"))?, [3]);
+    assert_eq!(fs::read(root.join("2"))?, b"occupied");
+    hics_fm_test_fs::assert_absent!(root.join("1"), "continued past collision");
+    drop(engine);
+
+    assert_eq!(Journal::undo_state(&path)?.undo, Some(ids[2]));
+    let engine = open().await?;
+    fs::remove_file(root.join("2"))?;
+    engine.undo_move_selection(ids[2], cx(), &mut changed).await?;
+    assert_eq!(changed.len(), 8);
+    assert_eq!(fs::read(root.join("2"))?, [2]);
+    assert_eq!(fs::read(root.join("1"))?, [1]);
+    hics_fm_test_fs::assert_absent!(root.join("0"), "undo crossed the selection boundary");
+    assert_eq!(fs::read(root.join("data/Trash/files/0"))?, [0]);
+    assert_eq!(engine.latest_undo().await?, None);
+    drop(engine);
+    assert_eq!(Journal::undo_state(&path)?.undo, None);
+
+    let original = fs::read(&path)?;
+    let records = Journal::open_existing(&path, Limits::default())?.events().to_vec();
+    for (linked, forged) in
+        [([ids[1], ids[3]], [ids[1], ids[0]]), ([ids[1], ids[4]], [ids[1], ids[2]])]
+    {
+        let mut tampered = records.clone();
+        let event = tampered
+            .iter_mut()
+            .find(|e| e.trash_chain == Some(linked))
+            .ok_or("missing persisted trash chain")?;
+        event.trash_chain = Some(forged);
+        let mut bytes = Vec::new();
+        for entry in tampered {
+            serde_json::to_writer(&mut bytes, &entry)?;
+            bytes.push(b'\n');
+        }
+        fs::write(&path, bytes)?;
+        assert!(Journal::undo_state(&path).is_err(), "accepted invalid selection link {forged:?}");
+    }
+    fs::write(&path, original)?;
+    assert_eq!(Journal::undo_state(&path)?.undo, None);
+    Ok(())
+}

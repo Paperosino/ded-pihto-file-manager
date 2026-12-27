@@ -590,32 +590,26 @@ ApplicationWindow {
         }
         desktopProgress.update(active, fraction, window.title, qsTr("File operations"));
     }
-    /// Advance the announcement to the state of the real paste job (REQ-A11Y-025). The
-    /// job reports its snapshot on every file; the milestone only moves at a boundary, so
-    /// a long copy cannot produce one message per file (REQ-A11Y-027).
+    // PasteJob prepares a transfer or performs a move. CopyDialog owns
+    // copy announcements. Busy can fall before the final snapshot arrives.
     function publishProgress() {
-        const report = pasteReport || ({
-                                           processed: 0,
-                                           total: 0,
-                                           failed: 0,
-                                           error: ""
-                                       });
-        const busy = pasteJob.busy;
-        if (busy) {
-            if (announcedPasteStage === "" || announcedPasteStage === "done")
-                announceProgress("start", report.processed || 0, report.total || 0, report.failed
-                                 || 0, "");
-            else {
-                const stage = progressMilestone(report.processed || 0, report.total || 0);
-                if (stage.length)
-                    announceProgress(stage, report.processed || 0, report.total || 0, report.failed
-                                     || 0, "");
+        const report = pasteReport;
+        if (pasteJob.busy) {
+            if (report.phase !== 2) {
+                announcedPasteStage = "";
+                return;
+            }
+            const stage = progressMilestone(report.processed, report.total) || "start";
+            if (stage !== announcedPasteStage && (stage === "start" || verboseProgress)) {
+                announcedPasteStage = stage;
+                announce(pasteStatusLabel.text, false);
             }
             return;
         }
-        if (announcedPasteStage !== "" && announcedPasteStage !== "done")
-            announceProgress("done", report.processed || 0, report.total || 0, report.failed || 0,
-                             report.error || "");
+        if (announcedPasteStage === "done" || ![3, 4, 5].includes(report.phase))
+            return;
+        announcedPasteStage = "done";
+        announce(report.error || pasteStatusLabel.text, report.phase === 5 || report.failed > 0);
     }
     /// An error is Assertive and is spoken even when the same text was already spoken as
     /// progress (REQ-A11Y-026): it interrupts instead of queueing behind it.
@@ -2751,13 +2745,15 @@ ApplicationWindow {
     }
     Connections {
         function onSnapshotChanged() {
-            window.publishProgress();
+            Qt.callLater(window.publishProgress);
             Qt.callLater(window.publishDesktopProgress);
         }
         function onBusyChanged() {
-            window.publishProgress();
+            Qt.callLater(window.publishProgress);
             Qt.callLater(window.publishDesktopProgress);
-            if (!pasteJob.busy)
+            if (pasteJob.busy)
+                window.announcedPasteStage = "";
+            else
                 batchRenameModel.restoreUndo();
         }
         target: pasteJob
@@ -4595,9 +4591,10 @@ ApplicationWindow {
             visible: fileClipboardReader.busy || pasteJob.busy || window.pasteReport.total > 0 || (
                          window.pasteReport.error || "").length > 0
             Label {
+                id: pasteStatusLabel
                 objectName: "pasteStatusLabel"
                 Layout.fillWidth: true
-                text: window.pasteView ? qsTr("Reading clipboard…") : pasteJob.busy ?
+                text: window.pasteView ? qsTr("Reading clipboard…") : (pasteJob.busy || window.pasteReport.phase === 2) ?
                                              //: %1 is the current count or position, %Ln the total number of entries.
                                              qsTr("Paste: %1 of %Ln", "", Number(
                                                       window.pasteReport.total || 0) || 0).arg(

@@ -28,6 +28,7 @@ impl Journal {
                 EventKind::BatchBegin { undo_of: Some(id), .. } => *roots.get(&id).unwrap_or(&id),
                 _ => *roots.get(&event.op).unwrap_or(&event.op),
             };
+            let group = event.trash_chain.map_or(group, |[root, _]| root);
             roots.insert(event.op, group);
             if event.retirement.is_some()
                 || !matches!(event.v, 1 | 3)

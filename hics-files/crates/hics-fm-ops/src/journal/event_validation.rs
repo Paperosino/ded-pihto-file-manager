@@ -37,6 +37,32 @@ impl Journal {
     pub(super) fn validate(&self, event: &Event) -> Result<(), JournalError> {
         let history = self.validation_history(event);
         validation::copy_and_archive_event_valid(history, event)?;
+        if let Some([root, member]) = event.trash_chain {
+            let valid = match &event.kind {
+                EventKind::Begin { kind: MutationKind::Trash, source: Some(source), target, .. }
+                    if source == target => {
+                        if event.op == root {
+                            member == root
+                        } else {
+                            self.events.last().is_some_and(|last| last.op == member)
+                                && self.committed_trash_link(member, root).is_some()
+                        }
+                    },
+                EventKind::Begin { kind: MutationKind::RestoreTrash, source: Some(from), target, observed: Some(id), .. } => {
+                    self.trash_cursor() == Some(member)
+                        && self.committed_trash_link(member, root).is_some()
+                        && self.events.iter().rev().filter(|e| e.op == member).any(|e| matches!(
+                            &e.kind, EventKind::Begin {source: Some(source), observed: Some(before), ..}
+                                if source == target && id == before))
+                        && self.events.iter().rev().filter(|e| e.op == member).any(|e| matches!(
+                            &e.kind, EventKind::StepDone {created: Some(path), ..} if path == from))
+                },
+                _ => false,
+            };
+            if !valid || event.v != 1 || event.retirement.is_some() {
+                return Err(JournalError::Invalid("invalid trash selection link"));
+            }
+        }
         if event.permission_modes.is_some_and(|bits| bits.iter().any(|b| *b > 0o7777)) {
             return Err(JournalError::Invalid("invalid permission bits"));
         }

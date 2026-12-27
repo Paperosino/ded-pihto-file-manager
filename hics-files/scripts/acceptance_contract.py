@@ -703,6 +703,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-backend-archive:edit::compact::tests::zip64_fields_and_end_record",
         ))
     if key == "REQ-TEST-080":
+        names.add("rust:hics-fm-ops:trash_selection_undo_resumes_only_explicit_members")
         names.update(("script:virtual-rows",
                       "rust:hics-fm-qt:view_store::tests::split_width_round_trips_and_rejects_bad_percentages"))
         names.update(("rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
@@ -729,6 +730,7 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-OPS-132", "REQ-PERF-171", "REQ-PERF-172", "REQ-PERF-201"}:
         names.update(("rust:hics-fm-backend-local:copy::execute::tests::private_window_never_inherits_local_status_for_procfs",
                       "rust:hics-fm-backend-local:copy::execute::tests::private_window_rechecks_parent_between_files_and_before_link"))
+        names.add("rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps")
         names.add("script:batch-trace")
         names.add("rust:hics-fm-ops:journal::retention::tests::copy_window_reserves_whole_group_before_writing")
     if key == "REQ-OPS-132":

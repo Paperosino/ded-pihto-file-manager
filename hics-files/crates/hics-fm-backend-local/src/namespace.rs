@@ -186,15 +186,13 @@ pub(crate) fn nonce() -> io::Result<[u8; 16]> {
     Ok(nonce)
 }
 
-/// Keep both descriptors alive through the syscall. Never accept a caller's
-/// string as the procfs component or cache the directory across a fork.
-pub(crate) struct ProcPin<'a> {
-    directory: std::os::fd::OwnedFd,
-    file: &'a File,
-}
+/// Scoped to a single blocking task. Never persist across a fork or a
+/// worker handoff. Only the verified directory is shared within a window.
+/// The numeric components must always come from live, borrowed files.
+pub(crate) struct ProcDirectory(std::os::fd::OwnedFd);
 
-impl<'a> ProcPin<'a> {
-    pub(crate) fn new(file: &'a File) -> io::Result<Self> {
+impl ProcDirectory {
+    pub(crate) fn open() -> io::Result<Self> {
         use rustix::fs::{Mode, OFlags, ResolveFlags};
         let proc = entry(b"/proc", libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW)?;
         if crate::sys::copy_io::filesystem(&proc)?.f_type != libc::PROC_SUPER_MAGIC {
@@ -208,26 +206,79 @@ impl<'a> ProcPin<'a> {
             ResolveFlags::NO_XDEV,
         )?;
 
-        Ok(Self { directory: descriptors, file })
+        Ok(Self(descriptors))
     }
 
-    fn component(&self) -> String {
+    fn component(file: &File) -> String {
         use std::os::fd::AsRawFd;
-        self.file.as_raw_fd().to_string()
+        file.as_raw_fd().to_string()
+    }
+
+    pub(crate) fn publish(&self, file: &File, parent: &File, name: &CStr) -> io::Result<()> {
+        use rustix::fs::{AtFlags, linkat};
+        linkat(&self.0, Self::component(file), parent, name, AtFlags::SYMLINK_FOLLOW)?;
+        Ok(())
+    }
+
+    pub(crate) fn reopen_regular(&self, pin: &File, writable: bool) -> io::Result<File> {
+        self.reopen_checked(pin, writable, &pin.metadata()?)
+    }
+
+    fn reopen_checked(
+        &self,
+        pin: &File,
+        writable: bool,
+        original: &std::fs::Metadata,
+    ) -> io::Result<File> {
+        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+        use std::os::unix::fs::MetadataExt;
+        if !original.is_file() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let name = Self::component(pin);
+        let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
+        let file = File::from(retry_resolution(|| {
+            openat2(
+                &self.0,
+                name.as_str(),
+                access | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY,
+                Mode::empty(),
+                ResolveFlags::empty(),
+            )
+        })?);
+        let actual = file.metadata()?;
+        if !actual.is_file() || original.dev() != actual.dev() || original.ino() != actual.ino() {
+            return Err(io::Error::from_raw_os_error(libc::ESTALE));
+        }
+        Ok(file)
+    }
+}
+
+/// Keep both descriptors alive through the syscall.
+pub(crate) struct ProcPin<'a> {
+    directory: ProcDirectory,
+    file: &'a File,
+}
+
+impl<'a> ProcPin<'a> {
+    pub(crate) fn new(file: &'a File) -> io::Result<Self> {
+        Ok(Self { directory: ProcDirectory::open()?, file })
     }
 
     /// The kernel-reported name is observational. Callers must still check
     /// identity before treating a reopened path as the original object.
     pub(crate) fn path(&self) -> io::Result<std::path::PathBuf> {
         use std::os::unix::ffi::OsStringExt;
-        let path = rustix::fs::readlinkat(&self.directory, self.component(), Vec::new())?;
+        let path = rustix::fs::readlinkat(
+            &self.directory.0,
+            ProcDirectory::component(self.file),
+            Vec::new(),
+        )?;
         Ok(std::ffi::OsString::from_vec(path.into_bytes()).into())
     }
 
     pub(crate) fn publish(&self, parent: &File, name: &CStr) -> io::Result<()> {
-        use rustix::fs::{AtFlags, linkat};
-        linkat(&self.directory, self.component(), parent, name, AtFlags::SYMLINK_FOLLOW)?;
-        Ok(())
+        self.directory.publish(self.file, parent, name)
     }
 }
 
@@ -235,8 +286,6 @@ impl<'a> ProcPin<'a> {
 /// Directory pins need no procfs. Linux has no AT_EMPTY_PATH for reopening a
 /// regular O_PATH fd: only the generated numeric component can be a magic link.
 pub(crate) fn reopen_pin(pin: &File, writable: bool) -> io::Result<File> {
-    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-    use std::os::unix::fs::MetadataExt;
     let original = pin.metadata()?;
     if original.is_dir() && !writable {
         return opened(pin, c".", libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW, 0);
@@ -244,23 +293,7 @@ pub(crate) fn reopen_pin(pin: &File, writable: bool) -> io::Result<File> {
     if !original.is_file() {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let descriptor = ProcPin::new(pin)?;
-    let name = descriptor.component();
-    let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
-    let file = File::from(retry_resolution(|| {
-        openat2(
-            &descriptor.directory,
-            name.as_str(),
-            access | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY,
-            Mode::empty(),
-            ResolveFlags::empty(),
-        )
-    })?);
-    let actual = file.metadata()?;
-    if !actual.is_file() || original.dev() != actual.dev() || original.ino() != actual.ino() {
-        return Err(io::Error::from_raw_os_error(libc::ESTALE));
-    }
-    Ok(file)
+    ProcDirectory::open()?.reopen_checked(pin, writable, &original)
 }
 
 #[cfg(test)]
@@ -321,7 +354,7 @@ mod tests {
         let pin = entry(path.as_os_str().as_bytes(), libc::O_PATH)?;
         let descriptor = ProcPin::new(&pin)?;
         fs::remove_file(&path)?;
-        let component = descriptor.component();
+        let component = ProcDirectory::component(&pin);
         assert!(
             component.bytes().all(|byte| byte.is_ascii_digit()),
             "procfs component must be a decimal fd"
@@ -329,7 +362,7 @@ mod tests {
         for flags in [ResolveFlags::BENEATH, ResolveFlags::NO_MAGICLINKS] {
             let result = retry_resolution(|| {
                 openat2(
-                    &descriptor.directory,
+                    &descriptor.directory.0,
                     component.as_str(),
                     OFlags::RDONLY | OFlags::CLOEXEC,
                     Mode::empty(),

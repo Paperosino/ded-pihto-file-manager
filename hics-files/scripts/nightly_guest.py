@@ -41,11 +41,15 @@ def main(number):
     qt = output("pkg-config", "--modversion", "Qt6Quick")
     require(tuple(map(int, qt.split(".")[:2])) >= (6, 9), f"unsupported Qt {qt}")
     print("Qt", qt, "scale", scale, "language", language, flush=True)
+    fixture_fs = hyprland = None
     if profile in ("btrfs", "xfs"):
-        require(output("findmnt", "-n", "-T", ".", "-o", "FSTYPE") == profile,
+        fixture_fs = output("findmnt", "-n", "-T", ".", "-o", "FSTYPE")
+        require(fixture_fs == profile,
                 "fixture filesystem does not match root")
     if profile == "hyprland":
-        require(re.search(r"\b0\.56\.2\b", output("hyprctl", "version")), "expected Hyprland 0.56.2")
+        match = re.search(r"(?m)^Hyprland\s+v?(\d+\.\d+\.\d+)\b", output("hyprctl", "version"))
+        require(match and match[1] == "0.56.2", "expected Hyprland 0.56.2")
+        hyprland = match[1]
     name = LOCALES[language] + ".UTF-8"
     try:
         locale.setlocale(locale.LC_ALL, name)
@@ -99,6 +103,8 @@ def main(number):
     dpr = smoke("HICS_FM_SMOKE_ROW_FOCUS")
     targets(number, language, cli, launcher, fixtures, smoke, completed)
     receipt = dict(number=number, completed=completed, system=system, qt=qt, locale=name, dpr=dpr,
+                   request=os.environ["NIGHTLY_REQUEST"], platform=os.environ["QT_QPA_PLATFORM"],
+                   hyprland=hyprland, fixture_fs=fixture_fs,
                    launch="flatpak" if "NIGHTLY_FLATPAK" in os.environ else "native")
     Path("receipt.json").write_text(json.dumps(receipt))
     return 0

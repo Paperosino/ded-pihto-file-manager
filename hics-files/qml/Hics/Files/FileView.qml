@@ -195,14 +195,14 @@ FocusScope {
     /// type]. A zero means "use the default". The header writes it and the rows read it.
     property var columnWidths: [0, 0, 0, 0]
     // The header and every delegate must resolve a missing column override identically.
-    readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : (propertyWidth
-                                                                                    ? Math.max(156,
-                                                                                               Math.min(512,
-                                                                                                        width - fixedColumnsWidth)) :
-                                                                                      512)
-    readonly property int sizeColumnWidth: columnWidths[1] > 0 ? columnWidths[1] : 90
-    readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : 140
-    readonly property int typeColumnWidth: columnWidths[3] > 0 ? columnWidths[3] : 150
+    // Give surplus space to Name in detailsNameWidth. Shrink the default
+    // Type column only when Name has reached its readable minimum.
+    readonly property bool compactColumns: width < Theme.scaled(660)
+    readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : (compactColumns ? 144 : 156)
+    readonly property int sizeColumnWidth: columnWidths[1] > 0 ? columnWidths[1] : (compactColumns ? 72 : 90)
+    readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : (compactColumns ? 108 : 140)
+    readonly property int typeColumnWidth: columnWidths[3] > 0 ? columnWidths[3] :
+        Math.max(Theme.scaled(64), Math.min(150, Math.floor(width - otherColumnsWidth - nameColumnWidth)))
     /// Gap between the columns of the header and of every row.
     readonly property int columnGap: Theme.rowInset
     readonly property int resizeGap: Math.max(columnGap, Theme.touchTargetSize)
@@ -295,10 +295,11 @@ FocusScope {
     property int detailRevision: 0
     readonly property int ownerWidth: showOwners ? 156 : 0
     readonly property int targetWidth: showTargets ? 260 : 0
-    readonly property real fixedColumnsWidth: sizeColumnWidth + modifiedColumnWidth + propertyWidth
+    readonly property real fixedColumnsWidth: otherColumnsWidth + typeColumnWidth
+    readonly property real otherColumnsWidth: sizeColumnWidth + modifiedColumnWidth + propertyWidth
                                               + (propertyWidth ? columnGap : 0) + ownerWidth
                                               + targetWidth + (showOwners ? columnGap : 0) + (
-                                                  showTargets ? columnGap : 0) + typeColumnWidth
+                                                  showTargets ? columnGap : 0)
                                               + rowIconWidth + 3 * columnGap + resizeGap + 2
                                               * Theme.rowInset
     // Distribute the extra space once. Independent RowLayouts can otherwise
@@ -1774,7 +1775,7 @@ FocusScope {
         const owner = directoryModel;
         const pending = pendingReturn;
         const pane = returnViewport();
-        if (!pending || !pane || owner !== activeDirectoryModel || owner.busy || owner.refreshing)
+        if (!pending || !pane || owner !== activeDirectoryModel || owner.busy || owner.refreshing || owner.sorting)
             return;
         pendingReturn = null;
         const saved = pending.receipt;
@@ -1788,8 +1789,18 @@ FocusScope {
         const lookup = data => !data ? -1 : treeActive ? pane.rows.findIndex(row => row.sourceSnapshot
                                                                                     === data) :
                                                          owner.rowForSourceSnapshot(data);
+        // Apply pending reset/insert notifications before choosing the current
+        // row. Otherwise ListView may still install its default row zero.
+        if (!treeActive && !galleryActive)
+            pane.forceLayout();
         const cursor = lookup(saved.cursor);
         const first = lookup(saved.first);
+        // -1 is the model's retry signal while a projection is being
+        // installed. Never retry a missing or replaced source (-2).
+        if (!treeActive && saved.cursor && cursor === -1) {
+            pendingReturn = pending;
+            return;
+        }
         if (cursor >= 0) {
             if (treeActive)
                 pane.currentUri = pane.rows[cursor].uri;
@@ -1822,6 +1833,8 @@ FocusScope {
     }
     Connections {
         function onLeavingDirectory() {
+            root.refreshAnchor = null;
+            ++root.zoomGeneration;
             root.rememberDirectory();
         }
         function onLocationChanged() {
@@ -1843,6 +1856,14 @@ FocusScope {
             else
                 Qt.callLater(root.restoreDirectoryHistory);
         }
+        function onSortingChanged() {
+            if (root.pendingReturn && !root.directoryModel.sorting)
+                Qt.callLater(root.restoreDirectoryHistory);
+        }
+        function onFilterStateChanged() {
+            if (root.pendingReturn)
+                Qt.callLater(root.restoreDirectoryHistory);
+        }
         function onTreeRowsChanged() {
             if (root.pendingReturn)
                 Qt.callLater(root.restoreDirectoryHistory);
@@ -1856,7 +1877,9 @@ FocusScope {
     property var refreshAnchor: null
     function captureRefreshAnchor() {
         // Tree and Columns own their identity-based cursor/scroll restoration.
-        if (treeActive || columnsActive || galleryActive) {
+        // An early refresh can see the temporary row zero during navigation.
+        // The saved destination receipt takes precedence over that row.
+        if (pendingReturn || treeActive || columnsActive || galleryActive) {
             refreshAnchor = null;
             return;
         }
@@ -3097,8 +3120,9 @@ FocusScope {
                 activeDirectoryModel.selectAll();
             break;
         case Qt.Key_H:
-            // Ctrl+H toggles hidden entries (§7); the model keeps the remembered state.
-            if (event.modifiers !== Qt.ControlModifier)
+            // K-14: both chords use the same persistent folder setting.
+            if (event.modifiers !== Qt.ControlModifier &&
+                    event.modifiers !== (Qt.ControlModifier | Qt.ShiftModifier))
                 return;
             if (event.isAutoRepeat) {
                 event.accepted = true;

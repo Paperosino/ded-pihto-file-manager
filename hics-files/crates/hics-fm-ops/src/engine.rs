@@ -18,7 +18,7 @@ use std::{
 use tokio::sync::{Mutex, Semaphore};
 mod annotations;
 mod move_undo;
-pub use move_undo::{UndoKind, UndoState};
+pub use move_undo::{TrashSelection, UndoKind, UndoState};
 mod providers;
 mod storage;
 pub use storage::{StorageAttempt, StorageOutcome};
@@ -825,14 +825,7 @@ impl OperationEngine {
                 .journal(move |journal| {
                     admission_context.check()?;
                     let op = OpId::new()?;
-                    if let MoveMode::Inverse { op, .. } = mode {
-                        if journal.last_move()?.map(|plan| plan.op) != Some(op) {
-                            return Err(VfsError::InvalidInput(
-                                "move no longer at journal head".into(),
-                            )
-                            .into());
-                        }
-                    }
+                    let trash_chain = mode.check_admission(journal, op)?;
                     let mut begin = Event::new(
                         op,
                         EventKind::Begin {
@@ -851,6 +844,7 @@ impl OperationEngine {
                     begin.archive_declared = archive_declared;
                     begin.permission_modes = permission_modes;
                     begin.move_parents = move_parents.map(Box::new);
+                    begin.trash_chain = trash_chain;
                     let step = Event::new(
                         op,
                         EventKind::StepDone {
@@ -880,7 +874,12 @@ impl OperationEngine {
                         + archive_commit_extra; // identity + terminal record (incl. member URI).
                     // The freedesktop backend chooses a collision-free name only after Begin.
                     let extra = if kind == MutationKind::Trash { 32 * 1024 } else { 0 };
-                    journal.reserve(op, 3, size + extra)?;
+                    journal.reserve_protecting(
+                        op,
+                        3,
+                        size + extra,
+                        trash_chain.map(|[root, _]| root),
+                    )?;
                     if let Err(error) = journal.append(begin) {
                         journal.release_reservation(op);
                         return Err(error.into());
