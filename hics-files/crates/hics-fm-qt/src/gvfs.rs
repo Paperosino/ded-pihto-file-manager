@@ -81,12 +81,37 @@ pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
 
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(super) async fn open(input: &str) -> Result<Value, StorageError> {
+    open_with_budget(std::time::Duration::from_secs(30), |cx| open_inner(input, cx)).await
+}
+
+// Include mountinfo worker admission and revalidation in the same budget as
+// D-Bus. StorageModel's outer select cancels this whole future on navigation.
+async fn open_with_budget<F: Future<Output = Result<Value, StorageError>>>(
+    budget: std::time::Duration,
+    operation: impl FnOnce(OpContext) -> F,
+) -> Result<Value, StorageError> {
+    let deadline = std::time::Instant::now() + budget;
+    let mut cx = OpContext::new(DirGeneration(1));
+    cx.deadline = Some(deadline);
+    tokio::time::timeout_at(deadline.into(), operation(cx))
+        .await
+        .map_err(|_| StorageError::Timeout)?
+}
+
+fn storage_error(error: hics_fm_vfs::VfsError) -> StorageError {
+    match error {
+        hics_fm_vfs::VfsError::Timeout => StorageError::Timeout,
+        hics_fm_vfs::VfsError::Cancelled => StorageError::Cancelled,
+        _ => StorageError::BackendUnavailable,
+    }
+}
+
+async fn open_inner(input: &str, cx: OpContext) -> Result<Value, StorageError> {
     let row: Value = serde_json::from_str(input).map_err(|_| StorageError::Invalid)?;
     let id = row.get("id").and_then(|v| v.as_str()).ok_or(StorageError::Invalid)?;
-    let cx = OpContext::new(DirGeneration(1));
     let mount = mounts(&cx)
         .await
-        .map_err(|_| StorageError::BackendUnavailable)?
+        .map_err(storage_error)?
         .into_iter()
         .find(|m| m.visible() && m.key() == id)
         .ok_or(StorageError::Changed)?;
@@ -114,15 +139,14 @@ pub(super) async fn open(input: &str) -> Result<Value, StorageError> {
     if !supports(&client, Capability::Stat) {
         return Err(StorageError::Unsupported);
     }
-    let info =
-        client.stat(&mount, b"/", &cx).await.map_err(|_| StorageError::BackendUnavailable)?;
+    let info = client.stat(&mount, b"/", &cx).await.map_err(storage_error)?;
     if info.metadata.kind != EntryKind::Directory {
         return Err(StorageError::MissingFolder);
     }
     if hics_fm_vfs::mounts::listing_mount(&uri).await != before
         || !mounts(&cx)
             .await
-            .map_err(|_| StorageError::BackendUnavailable)?
+            .map_err(storage_error)?
             .iter()
             .any(|m| m.key() == id && m.fuse_path() == Some(bytes))
     {
@@ -192,14 +216,9 @@ async fn browse(
             items.push(json!({"label":name.display_one_line(),"folder":folder,"leaf":leaf,"raw":folder.then(||name.as_bytes())}));
         }
         Ok(())
-    }).await.map_err(|e|if limit{StorageError::Limit}else if matches!(e,VfsError::Timeout){StorageError::Timeout}else{StorageError::BackendUnavailable})?;
+    }).await.map_err(|e|if limit{StorageError::Limit}else{storage_error(e)})?;
     let id = mount.key();
-    if !mounts(cx)
-        .await
-        .map_err(|_| StorageError::BackendUnavailable)?
-        .iter()
-        .any(|m| m.key() == id)
-    {
+    if !mounts(cx).await.map_err(storage_error)?.iter().any(|m| m.key() == id) {
         return Err(StorageError::Changed);
     }
     items.sort_by_key(|v| v.get("folder").and_then(|v| v.as_bool()) != Some(true));
@@ -253,6 +272,27 @@ mod tests {
     use hics_fm_vfs::{
         Capability as C, CopyFileOptions, RenameFlags, VfsBackend, VfsError, capability::Provider,
     };
+
+    #[tokio::test]
+    async fn stalled_mount_lookup_times_out_even_outside_dbus() {
+        use super::{StorageError, open_with_budget, storage_error};
+        use std::time::Duration;
+
+        let lookup = open_with_budget(Duration::from_millis(20), |cx| async move {
+            assert!(cx.deadline.is_some(), "missing shared GVfs deadline");
+            std::future::pending().await
+        });
+        let result = tokio::time::timeout(Duration::from_secs(2), lookup).await;
+        assert!(matches!(result, Ok(Err(StorageError::Timeout))), "open stalled: {result:?}");
+        assert!(
+            matches!(storage_error(VfsError::Timeout), StorageError::Timeout),
+            "GVfs timeouts must reach the storage dialog"
+        );
+        assert!(
+            matches!(storage_error(VfsError::Cancelled), StorageError::Cancelled),
+            "GVfs cancellation must not be reported as disconnection"
+        );
+    }
 
     #[test]
     fn picker_step_requires_unique_descendant_on_same_mount() {

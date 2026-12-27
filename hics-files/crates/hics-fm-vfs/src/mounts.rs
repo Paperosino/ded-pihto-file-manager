@@ -124,9 +124,12 @@ struct Snapshot {
 // Never return a stale plan while waiting for the next permitted read.
 struct Cache {
     current: Option<Snapshot>,
+    // Retain only the delta baseline across failed reloads, never usable metadata.
+    retired: Option<Arc<volume::Records>>,
     next_proc_read: Option<std::time::Instant>,
 }
-static CACHE: Mutex<Cache> = Mutex::new(Cache { current: None, next_proc_read: None });
+static CACHE: Mutex<Cache> =
+    Mutex::new(Cache { current: None, retired: None, next_proc_read: None });
 
 fn wait_for_read(deadline: std::time::Instant) -> std::io::Result<()> {
     // Only the elected blocking reader waits. Use a monotonic deadline so
@@ -151,9 +154,16 @@ pub fn install_reader(reader: Reader) {
 static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Invalidate without blocking the D-Bus dispatcher on filesystem access.
 pub fn invalidate() {
-    crate::view_cache::invalidate();
+    discard_observations();
     EPOCH.fetch_add(1, std::sync::atomic::Ordering::Release);
 }
+// These IDs are reusable. A failed reload must not keep an old mount's
+// failure attached to its successor until the next successful snapshot.
+fn discard_observations() {
+    ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+    crate::view_cache::invalidate();
+}
+
 fn epoch() -> u64 {
     EPOCH.load(std::sync::atomic::Ordering::Acquire)
 }
@@ -256,9 +266,9 @@ fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
         }
     }
     // A poll consumes the event. Never reuse that generation after a failed reload.
-    let previous = cache.current.take();
-    if previous.is_some() {
-        crate::view_cache::invalidate();
+    if let Some(previous) = cache.current.take() {
+        cache.retired = Some(previous.plan.1);
+        discard_observations();
     }
     const MAX: u64 = 8 * 1024 * 1024;
     for _ in 0..3 {
@@ -269,8 +279,8 @@ fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
         }
         let plan = MountPlan::read(bytes.as_slice())?;
         if monitor.changed()? == Change::Stable {
-            if let Some(old) = &previous {
-                for (key, v) in old.plan.1.iter() {
+            if let Some(old) = cache.retired.take() {
+                for (key, v) in old.iter() {
                     if !plan.1.contains_key(key) {
                         let _receivers = REMOVALS.send(VolumeRemoved(v.clone()));
                     }
@@ -387,19 +397,25 @@ impl MountPlan {
     }
     /// Read mount metadata off the runtime thread.
     pub async fn load() -> Self {
+        Self::try_load().await.unwrap_or_default()
+    }
+
+    /// Load a mount snapshot without concealing monitor or worker failures.
+    ///
+    /// # Errors
+    /// Returns an error when the worker or the underlying snapshot reader fails.
+    pub async fn try_load() -> std::io::Result<Self> {
         // Avoid filling the blocking pool with waiters during a mount storm.
         // Transfer the permit into the worker so cancelling a waiter cannot
         // admit a second worker before the original one has finished.
         static READERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
-        let Ok(permit) = READERS.acquire().await else { return Self::default() };
+        let permit = READERS.acquire().await.map_err(std::io::Error::other)?;
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
             cached_plan()
         })
         .await
-        .ok()
-        .and_then(Result::ok)
-        .unwrap_or_default()
+        .map_err(std::io::Error::other)?
     }
     /// Automatic thumbnails must not trigger remote or user-space I/O.
     #[must_use]
@@ -530,7 +546,7 @@ mod tests {
         assert_eq!(change(true, true), Change::Kernel);
         assert_eq!(change(false, true), Change::Notification);
         assert_eq!(change(false, false), Change::Stable);
-        let mut cache = Cache { current: None, next_proc_read: None };
+        let mut cache = Cache { current: None, retired: None, next_proc_read: None };
         let start = Instant::now();
         let failed = || Err(std::io::Error::other("test failure"));
         assert!(table(&mut cache, None, failed).is_err(), "lost procfs read failure");

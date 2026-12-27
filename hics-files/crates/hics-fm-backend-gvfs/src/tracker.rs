@@ -46,16 +46,19 @@ async fn session(
     retries: &mut usize,
     deliver: &mut impl FnMut(Result<Vec<Mount>, VfsError>),
 ) -> Result<(), VfsError> {
-    let bus = bounded(cx, async { Connection::session().await.map_err(unavailable) }).await?;
-    let proxy = zbus::Proxy::new(&bus, SERVICE, TRACKER, INTERFACE).await.map_err(unavailable)?;
-    // Subscribe before the first snapshot, including when activation is needed.
-    let (mut owners, mut signals) = bounded(cx, async {
+    // One budget for registration, including proxy construction. Subscribe
+    // before taking the snapshot so that activation cannot lose a signal.
+    // Once registered, idle time between notifications is not a timeout.
+    let (bus, mut owners, mut signals, (owner, rows)) = bounded(cx, async {
+        let bus = Connection::session().await.map_err(unavailable)?;
+        let proxy =
+            zbus::Proxy::new(&bus, SERVICE, TRACKER, INTERFACE).await.map_err(unavailable)?;
         let owners = proxy.receive_owner_changed().await.map_err(unavailable)?;
         let signals = proxy.receive_all_signals().await.map_err(unavailable)?;
-        Ok((owners, signals))
+        let snapshot = read_mounts(&bus).await?;
+        Ok((bus, owners, signals, snapshot))
     })
     .await?;
-    let (owner, rows) = bounded(cx, read_mounts(&bus)).await?;
     *retries = 0;
     deliver(Ok(rows));
     loop {
@@ -77,6 +80,24 @@ async fn session(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn stalled_registration_obeys_deadline_and_cancellation() {
+        let mut cx = OpContext::new(hics_fm_core::DirGeneration(1));
+        cx.deadline = Some(std::time::Instant::now() + Duration::from_millis(20));
+        let stalled = std::future::pending::<Result<(), VfsError>>;
+        let result = tokio::time::timeout(Duration::from_secs(2), bounded(&cx, stalled())).await;
+        assert!(matches!(result, Ok(Err(VfsError::Timeout))), "deadline ignored: {result:?}");
+
+        cx.deadline = None;
+        let cancel = cx.cancellation.clone();
+        let work = bounded(&cx, async move {
+            cancel.cancel();
+            stalled().await
+        });
+        let result = tokio::time::timeout(Duration::from_secs(2), work).await;
+        assert!(matches!(result, Ok(Err(VfsError::Cancelled))), "cancel ignored: {result:?}");
+    }
+
     #[test]
     fn reconnect_backoff_is_capped() {
         assert_eq!(

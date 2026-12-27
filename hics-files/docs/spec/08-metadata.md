@@ -381,7 +381,7 @@ UI обязан скрывать строку «Создан», если бит 
 | ID | Требование | Ур. | Проверка |
 |---|---|---|---|
 | REQ-META-040 | Ключ «тома» в кэшах MUST быть `(mnt_id, st_dev, fs_type, root_path)`, а не `st_dev`. | MUST | тест с bind-mount: два URI не смешиваются |
-| REQ-META-041 | При отсутствии `STATX_MNT_ID_UNIQUE` MUST быть предусмотрена инвалидация кэшей по событию `mount`/`umount` из `netlink`-монитора. | SHOULD | интеграционный тест с `umount` во время работы |
+| REQ-META-041 | При отсутствии `STATX_MNT_ID_UNIQUE` MUST быть предусмотрена инвалидация кэшей по событию `mount`/`umount` через `POLLPRI` на `/proc/self/mounts` или эквивалентные уведомления ядра об изменении пространства монтирования. | SHOULD | интеграционный тест с реальным `umount` во время работы |
 
 ### 4.6. `AT_STATX_DONT_SYNC` vs `AT_STATX_FORCE_SYNC`
 

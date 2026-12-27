@@ -16,6 +16,9 @@ print(paths[0])'
 }
 bin=$(artifact build --example volume_access)
 mkdir "$out/source" "$out/volume"
+printf "mounted only" > "$out/source/marker"
+# Cache expiry must not supply a false pass, even with custom user TTLs.
+export HICS_FM_VIEW_CACHE_MIB=1 HICS_FM_TTL_SPACE=86400 HICS_FM_TTL_FILE=86400
 unshare --user --map-root-user --mount --propagation private bash -ec '
  mount --bind "$1/source" "$1/volume"
  mount -o remount,bind,ro "$1/volume"

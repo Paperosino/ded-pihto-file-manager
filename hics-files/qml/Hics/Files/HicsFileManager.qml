@@ -125,6 +125,11 @@ ApplicationWindow {
     property bool confirmNotificationUndo: false
     property var draggingUris: null
     property string dragSnapshot: ""
+    // A search result may contain a local URI. Its source view still cannot move it.
+    // Keep the initiating model across pane changes and honour a later unmount.
+    property QtObject dragWriteOwner: null
+    property string dragWriteLocation: ""
+    readonly property bool dragCopyOnly: !!draggingUris && !dragSourceWritable(dragWriteOwner, dragWriteLocation)
     property var dropReceiver: null
     property int dropSerial: 0
     property var dropQueue: []
@@ -737,6 +742,14 @@ ApplicationWindow {
         copyDialog.returnFocusItem = activeFileView;
         return copyDialog.startPortal(key, uri, snapshot);
     }
+    function dragSourceWritable(model, location) {
+        return !!model && !!location && model.location === location && model.volumeReadOnly === false;
+    }
+    // The source model can navigate or disappear while another job holds the queue.
+    // External offers have no source pane. Their frozen identities remain mandatory.
+    function dropOrigin() {
+        return draggingUris ? {model: dragWriteOwner, location: dragWriteLocation} : null;
+    }
     function commitDrop(owner, sources, uri, row, identity, mode, capture, observed) {
         if (placesDrawer.visible)
             placesDrawer.close();
@@ -754,6 +767,7 @@ ApplicationWindow {
                                              request,
                                              uri,
                                              mode,
+                                             origin: mode === "move" ? dropOrigin() : null,
                                              capture,
                                              frozen: null
                                          }
@@ -771,6 +785,11 @@ ApplicationWindow {
         if (head.frozen === null)
             return;
         dropQueue = dropQueue.slice(1);
+        if (head.origin && !dragSourceWritable(head.origin.model, head.origin.location)) {
+            trashErrorBanner.show(qsTr("The selection could not be captured. Select the files again."));
+            Qt.callLater(drainDrops);
+            return;
+        }
         if (!head.frozen) {
             trashErrorBanner.show(qsTr("The destination is unavailable."));
             Qt.callLater(drainDrops);
@@ -2511,13 +2530,14 @@ ApplicationWindow {
                     compact: true
                     DropArea {
                         onEntered: drag => {
-                            drag.accepted = !!(drag.supportedActions & Qt.CopyAction) &&
+                            drag.accepted = !window.dragCopyOnly && !!(drag.supportedActions & Qt.CopyAction) &&
                                     !drag.formats.includes("application/x-hics-archive-lease");
                         }
                         onDropped: drop => {
                             drop.accepted = false;
-                            const model = window.activeFileView.activeDirectoryModel;
-                            if (drop.formats.includes("application/vnd.portal.filetransfer")
+                            const origin = window.dropOrigin();
+                            const model = origin ? origin.model : window.activeFileView.activeDirectoryModel;
+                            if (window.dragCopyOnly || drop.formats.includes("application/vnd.portal.filetransfer")
                                     || drop.formats.includes("application/vnd.portal.files"))
                                 return;
                             const files = pasteJob.dropList(drop.getDataAsString("text/uri-list"));
@@ -2534,6 +2554,7 @@ ApplicationWindow {
                                                                            {
                                                                                request,
                                                                                model,
+                                                                               origin,
                                                                                mode: "trash",
                                                                                frozen: pinned
                                                                                        || null
@@ -2547,7 +2568,7 @@ ApplicationWindow {
                         }
                         anchors.fill: parent
                         keys: ["text/uri-list"]
-                        enabled: !window.anyModalOpen && window.dropQueue.length < 8
+                        enabled: !window.dragCopyOnly && !window.anyModalOpen && window.dropQueue.length < 8
                         Rectangle {
                             anchors.fill: parent
                             visible: parent.containsDrag
@@ -4295,7 +4316,6 @@ ApplicationWindow {
                 pasteEnabled: writableLocation && window.canPasteFiles && !activeDirectoryModel.busy &&
                               !activeDirectoryModel.trashing
                 pasteReadPending: window.pasteView === view
-                dropAvailable: writableLocation && window.canPasteFiles
                 focus: true
                 Rectangle {
                     anchors.fill: parent
@@ -4442,7 +4462,6 @@ ApplicationWindow {
                         pasteEnabled: writableLocation && window.canPasteFiles && !activeDirectoryModel.busy &&
                                       !activeDirectoryModel.trashing
                         pasteReadPending: window.pasteView === secondaryView
-                        dropAvailable: writableLocation && window.canPasteFiles
                         Rectangle {
                             anchors.fill: parent
                             color: "transparent"

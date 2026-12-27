@@ -775,13 +775,11 @@ Rectangle {
                             return false;
                         exported = true;
                         sidebar.cancelReorder();
-                        // Do not register this as a movable selection. Places are
-                        // shortcuts and must not move HOME on a same-volume drop.
+                        // A bookmark exports a copy-only URI, never permission to
+                        // trash or move the referenced directory.
                         const view = sidebar.Window.window?.activeFileView;
-                        if (!Format.dragFiles([pressedUri], Theme.primaryContainer,
-                                              Theme.onPrimaryContainer) && view)
-                            view.transferProblem(qsTranslate("FileView",
-                                                            "Cannot drag this selection. Try fewer files."));
+                        if (view)
+                            view.offerFileDrag(pressedUri, [pressedUri]);
                         return true;
                     }
                     // Qt resets centroid before release grab notifications. Keep the

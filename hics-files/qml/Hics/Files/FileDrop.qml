@@ -107,7 +107,7 @@ DropArea {
         return false;
     }
     function effect(actions) {
-        if (portalDrag)
+        if (portalDrag || host.dragCopyOnly)
             return "copy";
         const ctrl = !!(Format.dragModifiers() & Qt.ControlModifier);
         const shift = !!(Format.dragModifiers() & Qt.ShiftModifier);
@@ -250,7 +250,7 @@ DropArea {
                   ? drop.getDataAsString("application/x-kde-cutselection") || "invalid" : "";
             const sources = raw ? folder.dropSources(raw, destination, gnome, kde, cut) : "";
             lastSources = sources || "";
-            if (!sources || offered !== raw || (host.dragSnapshot && !observed))
+            if (!sources || offered !== raw || ((host.dragSnapshot || host.dragCopyOnly) && !observed))
                 reason = qsTr(
                             "Cannot copy this file list here. Use local files and a different folder.");
             else {

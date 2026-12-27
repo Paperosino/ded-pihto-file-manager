@@ -97,13 +97,47 @@ async fn receive(stream: &mut MessageStream) -> Option<zbus::Message> {
     }
     None
 }
-/// Run as an owned desktop task until the bus disconnects or the window session exits.
+/// Keep the kernel subscription alive independently of UDisks and its bus.
 pub async fn monitor_mounts() {
-    let ((), kernel) = tokio::join!(monitor_bus(), hics_fm_backend_local::monitor_namespace(None));
-    if kernel.is_err() {
-        hics_fm_vfs::mounts::invalidate();
+    tokio::join!(
+        monitor_bus(),
+        supervise_namespace(
+            || hics_fm_backend_local::monitor_namespace(None),
+            hics_fm_vfs::mounts::invalidate,
+        )
+    );
+}
+
+// Run the listener inline so cancelling the desktop task also closes its fd.
+// Joining an already failed listener directly with the bus would defer cache
+// invalidation until a (possibly never occurring) D-Bus disconnect.
+async fn supervise_namespace<F>(mut listen: impl FnMut() -> F, mut invalidate: impl FnMut())
+where
+    F: std::future::Future<Output = std::io::Result<()>>,
+{
+    const INITIAL: Duration = Duration::from_secs(1);
+    const MAX: Duration = Duration::from_secs(30);
+    let mut delay = INITIAL;
+    loop {
+        let start = tokio::time::Instant::now();
+        match listen().await {
+            Ok(()) => return,
+            Err(error) => {
+                invalidate();
+                if start.elapsed() >= MAX {
+                    delay = INITIAL;
+                }
+                tracing::warn!(target: "hics_files", component="mount_signals",
+                    kind=?error.kind(), retry_seconds=delay.as_secs(), "mount listener failed");
+                tokio::time::sleep(delay).await;
+                // Entries may have been published while no kernel fd was live.
+                invalidate();
+                delay = (delay * 2).min(MAX);
+            },
+        }
     }
 }
+
 async fn monitor_bus() {
     let Ok(bus) = Connection::system().await else { return };
     let Ok(mut stream) = listen(&bus).await else { return };
@@ -127,6 +161,56 @@ async fn monitor_bus() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test(start_paused = true)]
+    async fn kernel_retries_while_bus_is_pending() {
+        use std::{
+            cell::Cell,
+            future::{pending, ready},
+        };
+        let attempts = Cell::new(0);
+        let invalidations = Cell::new(0);
+        let listener = supervise_namespace(
+            || {
+                attempts.set(attempts.get() + 1);
+                ready(if attempts.get() == 3 {
+                    Ok(())
+                } else {
+                    Err(std::io::Error::other("snapshot unavailable"))
+                })
+            },
+            || invalidations.set(invalidations.get() + 1),
+        );
+        let mut service = std::pin::pin!(async {
+            tokio::join!(pending::<()>(), listener);
+        });
+        for (elapsed, expected, resets) in [(50, 1, 1), (500, 1, 1), (700, 2, 3), (2200, 3, 4)] {
+            let tick = tokio::time::timeout(Duration::from_millis(elapsed), &mut service).await;
+            assert!(tick.is_err(), "bus was still connected");
+            assert_eq!(attempts.get(), expected, "wrong retry schedule after {elapsed}ms");
+            assert_eq!(invalidations.get(), resets, "stale cache across retry {expected}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn repeated_kernel_failures_cap_backoff() {
+        let start = tokio::time::Instant::now();
+        let mut attempts = 0;
+        supervise_namespace(
+            || {
+                attempts += 1;
+                std::future::ready(if attempts == 8 {
+                    Ok(())
+                } else {
+                    Err(std::io::Error::other("monitor unavailable"))
+                })
+            },
+            || {},
+        )
+        .await;
+        // Seven retries: 1, 2, 4, 8, 16, 30 and 30 seconds, plus virtual timer rounding.
+        assert_eq!(start.elapsed().as_secs(), 91, "unexpected retry budget");
+    }
+
     #[tokio::test(start_paused = true)]
     async fn bus_event() -> Result<(), Box<dyn std::error::Error>> {
         use std::{

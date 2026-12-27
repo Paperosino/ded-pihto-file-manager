@@ -23,7 +23,11 @@ pub(super) fn initial_read_only(previous: Option<&Uri>, next: &Uri, read_only: b
     provider_read_only(next.scheme()) || (previous == Some(next) && read_only)
 }
 
-fn volume_probe_current(requested: (u64, u64), current: (u64, u64), disconnected: bool) -> bool {
+fn volume_probe_current(
+    requested: (u64, u64, u64),
+    current: (u64, u64, u64),
+    disconnected: bool,
+) -> bool {
     requested == current && !disconnected
 }
 
@@ -724,6 +728,7 @@ impl qobject::FolderModel {
             return;
         };
         self.as_mut().set_volume_free_bytes(QString::default());
+        let epoch = hics_fm_vfs::view_cache::generation();
         let generation = self.rust().generation;
         let context = OpContext::new(DirGeneration(generation));
         let qt = self.qt_thread();
@@ -742,8 +747,12 @@ impl qobject::FolderModel {
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if volume_probe_current(
-                    (generation, serial),
-                    (model.rust().generation, model.rust().volume_probe_serial),
+                    (generation, serial, epoch),
+                    (
+                        model.rust().generation,
+                        model.rust().volume_probe_serial,
+                        hics_fm_vfs::view_cache::generation(),
+                    ),
                     model.rust().listing_failure == QString::from("disconnected"),
                 ) {
                     model.as_mut().set_volume_read_only(space.read_only);
@@ -782,11 +791,12 @@ mod tests {
 
     #[test]
     fn late_volume_reply_cannot_reenable_mutations() {
-        let request = (3, 5);
+        let request = (3, 5, 1);
+        assert!(!volume_probe_current(request, (3, 5, 2), false), "stale mount reply");
         assert!(volume_probe_current(request, request, false), "latest request rejected");
         assert!(!volume_probe_current(request, request, true), "unmount ignored");
-        assert!(!volume_probe_current(request, (3, 6), false), "newer probe ignored");
-        assert!(!volume_probe_current(request, (4, 5), false), "folder changed");
+        assert!(!volume_probe_current(request, (3, 6, 1), false), "newer probe ignored");
+        assert!(!volume_probe_current(request, (4, 5, 1), false), "folder changed");
     }
 
     #[test]

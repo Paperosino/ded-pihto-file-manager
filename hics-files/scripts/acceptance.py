@@ -518,8 +518,11 @@ def audit_script(stage,text):
     elif stage=="script:fixed-paste":
         exact_lines(text,["PASS fixed paste "+case for case in
                           ("file","directory","keyboard","copy","link","move","cut")])
+    elif stage=="script:gvfs-deadline":
+        exact_lines(text,["PASS GVfs cancelled, shared deadline and successful reopen","PASS GVfs released both cancelled and timed-out Enumerate senders"])
     elif stage=="script:paste-focus":
-        exact_lines(text,["PASS paste focus copy","PASS paste focus move","PASS portable query drag to local folder"])
+        exact_lines(text,["PASS paste focus copy","PASS paste focus move","PASS portable query drag to local folder",
+                          "PASS drag search-shift","PASS drag search-trash","PASS drag local-shift","PASS drag local-trash"])
     elif stage=="script:drop-routing":
         exact_lines(text,["PASS drop "+case for case in ("http","https","mixed","credentials","stale","trash","ctrl","shift","link","same","cross")])
     elif stage=="script:archive-drag":
@@ -1020,7 +1023,7 @@ def audit_script(stage,text):
                     "atomic ZIP and CRC","password rejection","independent hardlink",
                     "mount boundary","cancel halfway","raw copy budget","virtual trash rejected")])
     elif stage=="script:volume-access":
-        exact_lines(text,["PASS mount read-only","PASS detached tabs"])
+        exact_lines(text,["PASS mount read-only","PASS legacy mount cache invalidation and stale publication rejection","PASS detached tabs"])
     elif stage=="script:cache-walk":
         exact_lines(text,["PASS immediate preview and refresh","PASS bind boundary and removal","PASS denied subtree","PASS watch and provider","PASS bounded previews","PASS kernel overflow"])
     elif stage=="script:volume-table":
@@ -1367,6 +1370,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-full":["bash","qa/archive-undo/full.sh",binary.with_name("hics-fm-cli"),out/"archive-full"],
         "script:archive-recovery":["bash","qa/archive-recovery/run.sh",str(binary),str(out/"archive-recovery")],
         "script:fixed-paste":["bash","qa/fixed-paste/run.sh",str(binary),str(out/"fixed-paste")],
+        "script:gvfs-deadline":["bash","scripts/test-gvfs-deadline.sh",str(binary),str(out/"gvfs-deadline")],
         "script:paste-focus":["bash","qa/paste-focus/run.sh",str(binary),str(out/"paste-focus")],
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],

@@ -185,8 +185,8 @@ FocusScope {
         return Qt.rect(point.x, point.y, entry.width, entry.height);
     }
     property bool externalModalOpen: false
-    // Keep the host stable across delegate recycling and layout changes.
-    property bool dropAvailable: false
+    // A native drop does not depend on clipboard availability.
+    property bool dropAvailable: writableLocation
     property bool pasteReadPending: false
     property var contextCommands: ({})
     property bool pasteEnabled: true
@@ -2431,7 +2431,7 @@ FocusScope {
             host: root.Window.window
             ownerView: root
             viewport: loader.item
-            enabled: (root.bandAvailable || !!root.readyTreeItem) && !root.newFolderEditing &&
+            enabled: root.dropAvailable && (root.bandAvailable || !!root.readyTreeItem) && !root.newFolderEditing &&
                      !root.externalModalOpen && !root.contextMenuShowing
         }
         Label {
@@ -3613,9 +3613,16 @@ FocusScope {
         cancelPendingOpen();
         const snapshot = selected ? directoryModel.selectedUrisJson() : "";
         const urls = selected ? (snapshot ? JSON.parse(snapshot) : []) : [uri];
-        offerFileDrag(uri, urls, selected ? directoryModel.selectedSourcesJson() :
-                                            directoryModel.sourcesSnapshotForRows(JSON.stringify(
-                                                                                      [index])));
+        // A search row carries a URI, not a local identity. Like the search
+        // dialog, request a fresh no-follow observation during hover. The
+        // destination must pin it before accepting a copy-only drop.
+        if (directoryModel.location.startsWith("search://")) {
+            offerFileDrag(uri, urls);
+            return;
+        }
+        const pinned = selected ? directoryModel.selectedSourcesJson() :
+                                  directoryModel.sourcesSnapshotForRows(JSON.stringify([index]));
+        offerFileDrag(uri, urls, pinned);
     }
     function offerFileDrag(uri, urls, pinned = "") {
         const owner = root.Window.window;
@@ -3623,6 +3630,10 @@ FocusScope {
             return;
         // Both panes share the native drag lifetime. This set only vetoes
         // unsafe hover targets. The actual drop payload is always revalidated.
+        // The separate search dialog offers a URI without a pinned source.
+        // Never grant move/trash using the writable folder behind that dialog.
+        owner.dragWriteOwner = pinned.length && writableLocation ? activeDirectoryModel : null;
+        owner.dragWriteLocation = owner.dragWriteOwner?.location ?? "";
         owner.draggingUris = new Set(urls);
         owner.dragSnapshot = pinned;
         try {
@@ -3633,6 +3644,8 @@ FocusScope {
             if (owner) {
                 owner.draggingUris = null;
                 owner.dragSnapshot = "";
+                owner.dragWriteOwner = null;
+                owner.dragWriteLocation = "";
             }
         }
     }

@@ -56,7 +56,9 @@ pub async fn monitor_namespace(
         .await
         .map_err(|_| std::io::Error::other("mounts timeout"))???;
         let fd = ReactorFd::with_interest(file.into(), Interest::PRIORITY | Interest::ERROR)?;
-        let _snapshot = MountPlan::load().await;
+        // A failed refresh must not acknowledge readiness or wait indefinitely
+        // for the next event before attempting to recover.
+        MountPlan::try_load().await?;
         if let Some(tx) = ready.take() {
             let _sent = tx.send(());
         }
