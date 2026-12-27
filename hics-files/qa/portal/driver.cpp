@@ -3,10 +3,13 @@
 #include <QQuickItem>
 #include <QTimer>
 #include <QTest>
+#include <QSignalSpy>
 #include <QDir>
 #include <QSettings>
 
 static void drive() {
+    if (qEnvironmentVariable("PORTAL_MODE") == "frontend")
+        QTimer::singleShot(16000, qApp, [] { QCoreApplication::exit(45); });
     auto timer = new QTimer(qApp);
     QObject::connect(timer, &QTimer::timeout, timer, [] {
         static int step = 0;
@@ -59,6 +62,42 @@ static void drive() {
                 }
             }
             auto error = activation->property("portalError").toString();
+            if (qEnvironmentVariable("PORTAL_MODE") == "frontend") {
+                static QSignalSpy selected(activation, SIGNAL(externalSelected(QString,QString,bool)));
+                if (!selected.isValid()) { QCoreApplication::exit(41); return; }
+                if (model->property("location").toString().isEmpty()) return;
+                if (step == 0 || step == 3) {
+                    if (click("openMenuButton")) ++step;
+                    return;
+                }
+                if (step == 1 || step == 4) {
+                    if (click(step == 1 ? "externalFileAction" : "externalFolderAction")) ++step;
+                    return;
+                }
+                if (selected.isEmpty()) return;
+                if (selected.size() != 1 || !error.isEmpty()) { QCoreApplication::exit(43); return; }
+                const auto args = selected.first();
+                const bool folder = step == 5;
+                const auto uri = QUrl(args.at(0).toString());
+                const auto path = uri.toLocalFile();
+                QFile payload(folder ? path + "/a b.txt" : path);
+                if (args.at(2).toBool() != folder || !uri.isLocalFile() ||
+                    !path.startsWith(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/doc/") ||
+                    !payload.open(QIODevice::ReadOnly) || payload.readAll() != "portal proof" ||
+                    QFile::exists(original)) { QCoreApplication::exit(42); return; }
+                const auto location = view->property("activeLocation").toString();
+                if (folder && (model->property("count").toInt() != 1 ||
+                    (location != path && QUrl(location).toLocalFile() != path))) {
+                    return;
+                }
+                selected.takeFirst();
+                if (!w->grabWindow().save(root + (folder ? "/directory.png" : "/file.png"))) {
+                    QCoreApplication::exit(44); return;
+                }
+                if (folder) QCoreApplication::exit(0);
+                else ++step;
+                return;
+            }
             if (step == 16) {
                 auto dialog = w->findChild<QObject*>("propertiesDialog");
                 auto name = w->findChild<QQuickItem*>("propertiesDisplayName");

@@ -1901,6 +1901,10 @@
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ĉŕášĥ ŕéṕóŕţš······</translation>
         </message>
         <message>
+            <source>Search results. Copy files or open their location to edit them.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ŕéšúĺţš. Ĉóṕý ƒíĺéš óŕ óṕéń ţĥéíŕ ĺóĉáţíóń ţó éđíţ ţĥém.······················</translation>
+        </message>
+        <message>
             <source>Pinned to Favorites</source>
             <translation>Ĥíĉš Fíĺéš: Ṕíńńéđ ţó Ƒáṽóŕíţéš······</translation>
         </message>
@@ -2084,6 +2088,10 @@
         <message>
             <source>Refresh</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ··</translation>
+        </message>
+        <message>
+            <source>Saved search</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽéđ šéáŕĉĥ····</translation>
         </message>
         <message>
             <source>%1. %2</source>
@@ -5222,6 +5230,10 @@ Details: %2</source>
             <source>%1 (%2)</source>
             <extracomment>%1 is the tag name, %2 is the number of matching entries.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1 (%2)··</translation>
+        </message>
+        <message>
+            <source>Could not load saved searches. Check searches.toml and refresh.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĺóáđ šáṽéđ šéáŕĉĥéš. Ĉĥéĉķ šéáŕĉĥéš.ţómĺ áńđ ŕéƒŕéšĥ.······················</translation>
         </message>
         <message>
             <source>No matching places</source>

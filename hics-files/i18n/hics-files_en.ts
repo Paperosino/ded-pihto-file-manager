@@ -1888,6 +1888,10 @@
             <translation>Show crash reports</translation>
         </message>
         <message>
+            <source>Search results. Copy files or open their location to edit them.</source>
+            <translation>Search results. Copy files or open their location to edit them.</translation>
+        </message>
+        <message>
             <source>Pinned to Favorites</source>
             <translation>Pinned to Favorites</translation>
         </message>
@@ -2071,6 +2075,10 @@
         <message>
             <source>Refresh</source>
             <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Saved search</source>
+            <translation>Saved search</translation>
         </message>
         <message>
             <source>%1. %2</source>
@@ -5188,6 +5196,10 @@ Details: %2</translation>
             <source>%1 (%2)</source>
             <extracomment>%1 is the tag name, %2 is the number of matching entries.</extracomment>
             <translation>%1 (%2)</translation>
+        </message>
+        <message>
+            <source>Could not load saved searches. Check searches.toml and refresh.</source>
+            <translation>Could not load saved searches. Check searches.toml and refresh.</translation>
         </message>
         <message>
             <source>No matching places</source>

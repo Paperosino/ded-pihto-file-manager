@@ -129,18 +129,30 @@ impl VfsBackend for SearchBackend {
             return Err(VfsError::InvalidInput("batch_max must be between 256 and 4096".into()));
         }
         let query_path = saved_path(uri)?;
+        let uri = uri.clone();
         let configured = self.paths.clone();
         blocking::dir_stream(context, move |worker| {
             worker.check()?;
-            let saved = crate::saved::portable(&query_path)
-                .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-            let root_uri =
-                saved.location().map_err(|error| VfsError::InvalidInput(error.to_string()))?;
             let paths = match configured.clone() {
                 Some(paths) => paths,
                 None => crate::SearchPaths::from_environment()
                     .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
             };
+            // Never interpret a stale, hidden or malformed sidebar address as a disk path.
+            let saved = if query_path.starts_with("/.hics-saved") {
+                let id = crate::saved::saved_id(&uri)
+                    .ok_or_else(|| VfsError::InvalidInput("invalid saved search address".into()))?;
+                crate::saved::list(&paths)
+                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?
+                    .into_iter()
+                    .find(|search| search.id == id && search.show_in_places)
+                    .ok_or_else(|| VfsError::NotFound { uri: uri.clone() })?
+            } else {
+                crate::saved::portable(&query_path)
+                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?
+            };
+            let root_uri =
+                saved.location().map_err(|error| VfsError::InvalidInput(error.to_string()))?;
             let token = worker.cancellation.clone();
             let report = crate::search_with_strategy(
                 &paths,
@@ -149,9 +161,15 @@ impl VfsBackend for SearchBackend {
                 crate::SearchStrategy::SavedDirectory,
                 || token.is_cancelled(),
             )
-            .map_err(|_| VfsError::Cancelled)?;
+            .map_err(|error| match error {
+                crate::SearchError::Cancelled => VfsError::Cancelled,
+                error => VfsError::InvalidInput(error.to_string()),
+            })?;
             let parsed: serde_json::Value = serde_json::from_str(&report)
                 .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+            if parsed["rootUnavailable"] == true {
+                return Err(VfsError::NotFound { uri: root_uri });
+            }
             let rows = parsed.get("rows").and_then(|value| value.as_array()).into_iter().flatten();
             let mut children = Vec::new();
             let mut next_id = 0u64;
@@ -228,6 +246,59 @@ mod tests {
         std::fs::remove_file(&extra)?;
         std::fs::create_dir(extra)?;
         assert!(!small_flat_directory(&scope), "a subtree can exceed the probe budget");
+        Ok(())
+    }
+
+    #[test]
+    fn sidebar_search_follows_visible_definition_only() -> Result<(), Box<dyn std::error::Error>> {
+        use crate::saved::{SavedSearch, saved_id, saved_uri, update};
+        let temp = tempfile::tempdir()?;
+        let root = temp.path().join("my #folder");
+        std::fs::create_dir(&root)?;
+        let hit = root.join("needle.txt");
+        std::fs::write(&hit, b"one")?;
+        std::fs::write(root.join("other.txt"), b"two")?;
+        let paths = crate::SearchPaths::new(temp.path().join("config"), temp.path().join("cache"))?;
+        let mut item = SavedSearch {
+            id: "A-z_1".into(),
+            name: "Example".into(),
+            query: "needle".into(),
+            scope: format!("subtree:{}", root.display()),
+            icon: "folder".into(),
+            show_in_places: true,
+        };
+        let uri = saved_uri(&item.id)?;
+        assert_eq!(uri.as_str(), "search:///.hics-saved/412d7a5f31");
+        assert_eq!(saved_id(&uri).as_deref(), Some(item.id.as_str()));
+        for invalid in ["4", "2f", "7A", "ff", "%34%31", "41/41"] {
+            let input = Uri::parse(&format!("search:///.hics-saved/{invalid}"))?;
+            assert_eq!(saved_id(&input), None, "invalid saved id: {invalid}");
+        }
+        let backend = SearchBackend::with_paths(paths.clone());
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        let list = || {
+            runtime.block_on(async {
+                let mut stream =
+                    backend.list(&uri, ListOptions::default(), OpContext::new(DirGeneration(1)))?;
+                let result =
+                    stream.next().await.ok_or_else(|| VfsError::InvalidInput("no batch".into()))?;
+                stream.close().await?;
+                result
+            })
+        };
+        update(&paths, &item.id, Some(&item))?;
+        let batch = list()?;
+        assert!(batch.complete, "incomplete result");
+        assert_eq!(batch.entries.len(), 1);
+        assert_eq!(
+            batch.entries[0].uri_override,
+            Some(Uri::from_absolute_bytes(hit.as_os_str().as_encoded_bytes())?)
+        );
+        update(&paths, &item.id, None)?;
+        assert!(matches!(list(), Err(VfsError::NotFound { .. })), "stale id accepted");
+        item.show_in_places = false;
+        update(&paths, &item.id, Some(&item))?;
+        assert!(matches!(list(), Err(VfsError::NotFound { .. })), "hidden id accepted");
         Ok(())
     }
 

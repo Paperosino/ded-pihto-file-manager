@@ -468,14 +468,14 @@ fn saved(args: Vec<OsString>) -> Result<Job> {
             saved::update(&paths, id, None)?;
             emit(json!({"removed":id}))?;
         },
-        ["add", id, name, query, root] => {
+        ["add", id, name, query, root] | ["add", "--places", id, name, query, root] => {
             let row = SavedSearch {
                 id: id.to_string(),
                 name: name.to_string(),
                 query: query.to_string(),
                 scope: format!("subtree:{root}"),
                 icon: "folder-search".into(),
-                show_in_places: false,
+                show_in_places: args.len() == 6,
             };
             saved::update(&paths, id, Some(&row))?;
             emit(json!(row))?;

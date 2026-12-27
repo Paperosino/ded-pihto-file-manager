@@ -1901,6 +1901,10 @@
             <translation>Показать отчёты о сбоях</translation>
         </message>
         <message>
+            <source>Search results. Copy files or open their location to edit them.</source>
+            <translation>Результаты поиска. Файлы можно скопировать. Для изменения откройте исходную папку.</translation>
+        </message>
+        <message>
             <source>Pinned to Favorites</source>
             <translation>В избранном</translation>
         </message>
@@ -2084,6 +2088,10 @@
         <message>
             <source>Refresh</source>
             <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>Saved search</source>
+            <translation>Сохранённый поиск</translation>
         </message>
         <message>
             <source>%1. %2</source>
@@ -5222,6 +5230,10 @@ Details: %2</source>
             <source>%1 (%2)</source>
             <extracomment>%1 is the tag name, %2 is the number of matching entries.</extracomment>
             <translation>%1 (%2)</translation>
+        </message>
+        <message>
+            <source>Could not load saved searches. Check searches.toml and refresh.</source>
+            <translation>Не удалось загрузить сохранённые поиски. Проверьте searches.toml и обновите список.</translation>
         </message>
         <message>
             <source>No matching places</source>

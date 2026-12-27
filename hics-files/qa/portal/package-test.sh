@@ -40,7 +40,7 @@ test "$(flatpak info --user --show-location "$app")" = "$PWD/user/app/$app/$arch
 cmp "$binary" "$(flatpak info --user --show-location "$app")/files/bin/hics-fm-app"
 cmp "$helper" "$(flatpak info --user --show-location "$app")/files/bin/hics-fm-cli"
 echo 'PASS Flatpak installed exact binary'
-if [[ ${3:-} == nightly ]]; then exit 0; fi
+if [[ ${3:-} == nightly || ${3:-} == frontend ]]; then exit 0; fi
 timeout -k 5 60 dbus-run-session -- bash -ec '
  /usr/lib/xdg-document-portal &
  pid=$!

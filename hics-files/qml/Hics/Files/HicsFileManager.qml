@@ -501,6 +501,11 @@ ApplicationWindow {
         window.ensureStorageDialog().showAddress(window.activeFileView, address);
         return true;
     }
+    function readOnlyReason(model) {
+        if (model?.location.startsWith("search://"))
+            return qsTr("Search results. Copy files or open their location to edit them.");
+        return qsTranslate("StorageDialog", "Read-only volume");
+    }
     function navigatePlace(uri) {
         if (openRemoteFavorite(uri))
             return;
@@ -1444,7 +1449,9 @@ ApplicationWindow {
                             orientation: ListView.Horizontal
                             layoutDirection: Qt.RightToLeft
                             boundsBehavior: Flickable.StopAtBounds
-                            model: JSON.parse(primaryFolder.crumbLabels(pathBar.location))
+                            model: placesModel.savedName(pathBar.location) ?
+                                       [placesModel.savedName(pathBar.location)] :
+                                       JSON.parse(primaryFolder.crumbLabels(pathBar.location))
                             delegate: Row {
                                 id: segment
                                 required property int index
@@ -2629,6 +2636,12 @@ ApplicationWindow {
     }
     PlacesModel {
         id: placesModel
+        function savedName(uri) {
+            if (!uri || !uri.startsWith("search:///.hics-saved/"))
+                return "";
+            const row = JSON.parse(entries || "[]").find(item => item.kind === "saved" && item.uri === uri);
+            return row ? row.label : qsTr("Saved search");
+        }
         readonly property list<string> pinnedUris: JSON.parse(entries || "[]").filter(
                                                         row => !!row.bookmarkId).map(row => row.uri)
         readonly property string tagFolder: ready && (collapsed & 8) && (widePlaces.visible
@@ -3886,9 +3899,7 @@ ApplicationWindow {
                                                                   ?.location.startsWith(
                                                                       "archive://") ? qsTr(
                                                                                           "Read-only archive. Extract files to edit them.") :
-                                                                                      qsTranslate(
-                                                                                          "StorageDialog",
-                                                                                          "Read-only volume")
+                                                                                      window.readOnlyReason(window.selectionStatusModel)
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
             Accessible.name: text
@@ -4040,7 +4051,7 @@ ApplicationWindow {
                             elide: Text.ElideMiddle
                         }
                         implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-                        text: String(modelData).replace(/^file:\/\//, "").split("/").filter(Boolean).slice(
+                        text: placesModel.savedName(modelData) || String(modelData).replace(/^file:\/\//, "").split("/").filter(Boolean).slice(
                                   -1)[0] || qsTr("Home")
                         objectName: "locationTab" + index
                         TapHandler {
@@ -6008,7 +6019,7 @@ ApplicationWindow {
             if (folder.volumeReadOnly && ["createTar", "extractHere", "newFolder", "newFile", "createTemplate", "groupSelection",
                                           "rename", "batchRename", "cut", "paste", "pasteInto",
                                           "moveTo", "trash", "deletePermanent"].includes(code))
-                reason = qsTranslate("StorageDialog", "Read-only volume");
+                reason = window.readOnlyReason(folder);
             const binding = window.bindingNames[code] || "";
             return {
                 code,

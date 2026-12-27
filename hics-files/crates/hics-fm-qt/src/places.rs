@@ -126,9 +126,8 @@ fn paths_for(profile: &crate::QtProfile) -> [PathBuf; 3] {
         base.join("hics-fm/bookmarks.toml"),
     ]
 }
-fn config_paths() -> io::Result<[PathBuf; 3]> {
+fn profile() -> io::Result<&'static crate::QtProfile> {
     crate::qt_profile::current()
-        .map(paths_for)
         .ok_or_else(|| io::Error::other("missing XDG configuration directory"))
 }
 
@@ -138,7 +137,7 @@ impl crate::QtProfile {
     /// # Errors
     /// Returns snapshot read and bookmark format errors.
     pub fn places_json(&self) -> io::Result<String> {
-        snapshot(&paths_for(self))
+        snapshot(self).map(|(entries, _)| entries)
     }
 }
 fn local_path(uri: &str) -> Option<PathBuf> {
@@ -273,12 +272,30 @@ fn system_rows(home: Option<&[u8]>, body: &[u8], locale: &[u8]) -> Vec<Value> {
 /// # Errors
 /// Returns configuration and snapshot read errors.
 pub fn places_json() -> io::Result<String> {
-    snapshot(&config_paths()?)
+    profile()?.places_json()
 }
 
-fn snapshot(paths: &[PathBuf; 3]) -> io::Result<String> {
+// Do not use row(): its availability check visits the target. Search scopes
+// can be offline mounts and are opened only by the explicit VFS list call.
+fn saved_rows(paths: &crate::SearchPaths) -> Result<Vec<Value>, hics_fm_search::SearchError> {
+    use hics_fm_search::saved;
+    saved::list(paths)?
+        .into_iter()
+        .filter(|search| search.show_in_places)
+        .map(|search| {
+            let uri = saved::saved_uri(&search.id)?;
+            Ok(json!({
+                "id":format!("saved:{}",search.id), "uri":uri.as_str(),
+                "label":search.name, "icon":"search", "group":"places", "kind":"saved",
+                "badge":"", "available":true, "bookmarkId":"", "bookmarkIndex":-1
+            }))
+        })
+        .collect()
+}
+
+fn snapshot(profile: &crate::QtProfile) -> io::Result<(String, bool)> {
     let home = view_store::home_bytes();
-    let [dirs, locale_file, marks] = paths;
+    let [dirs, locale_file, marks] = &paths_for(profile);
     let body = view_store::read_bounded(dirs, 64 * 1024)?.unwrap_or_default();
     let locale = view_store::read_bounded(locale_file, 256)?.unwrap_or_default();
     let mut rows = system_rows(home.as_deref(), &body, &locale);
@@ -308,7 +325,15 @@ fn snapshot(paths: &[PathBuf; 3]) -> io::Result<String> {
         fields.insert("bookmarkIndex".into(), json!(index));
         rows.push(item);
     }
-    serde_json::to_string(&rows).map_err(io::Error::other)
+    let saved = saved_rows(&profile.search);
+    let saved_error = saved.is_err();
+    match saved {
+        Ok(items) => rows.extend(items),
+        Err(error) => {
+            tracing::warn!(target: "hics_files", component = "places", kind = ?std::mem::discriminant(&error), "saved searches unavailable")
+        },
+    }
+    Ok((serde_json::to_string(&rows).map_err(io::Error::other)?, saved_error))
 }
 impl qobject::PlacesModel {
     fn set_entries(mut self: Pin<&mut Self>, value: QString) {
@@ -458,9 +483,9 @@ impl qobject::PlacesModel {
                 if token.is_cancelled() {
                     return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
                 }
-                let paths = config_paths()?;
-                let [..,marks]=&paths;
-let mask = section_state(marks,toggle);
+                let profile = profile()?;
+                let [.., marks] = &paths_for(profile);
+                let mask = section_state(marks, toggle);
                 if toggle.is_some() {
                     return Ok((None, None, mask));
                 }
@@ -468,7 +493,7 @@ let mask = section_state(marks,toggle);
                     Some(change) => bookmarks::change(marks, change)?,
                     None => None,
                 };
-                Ok((Some(snapshot(&paths)?), notice, mask))
+                Ok((Some(snapshot(profile)?), notice, mask))
             })
             .await
             .map_err(io::Error::other)
@@ -487,7 +512,7 @@ let mask = section_state(marks,toggle);
                                 model.as_mut().collapsed_changed();
                             }
                         }
-                        let Some(entries) = entries else {
+                        let Some((entries, saved_error)) = entries else {
                             model.as_mut().set_busy(false);
                             if model.rust().dirty {
                                 model.as_mut().rust_mut().dirty = false;
@@ -502,7 +527,7 @@ let mask = section_state(marks,toggle);
                         model.as_mut().set_entries(QString::from(&entries));
                         if mutating || !model.rust().mutation_error {
                             model.as_mut().rust_mut().mutation_error = false;
-                            model.as_mut().set_error(QString::default());
+                            model.as_mut().set_error(QString::from(if saved_error { "saved" } else { "" }));
                         }
                     },
                     Err(error) => {
@@ -532,14 +557,15 @@ async fn watch(token: CancellationToken, notify: impl Fn()) -> io::Result<()> {
     use view_store::important_places_watch::Observation;
     loop {
         let prepare = tokio::task::spawn_blocking(|| {
-            let [dirs, locale_file, marks] = config_paths()?;
+            let [dirs, locale_file, marks] = paths_for(profile()?);
             Ok::<_, io::Error>((
                 Observation::open(&dirs)?,
                 Observation::open(&locale_file)?,
                 Observation::open(&marks)?,
+                Observation::open(&marks.with_file_name("searches.toml"))?,
             ))
         });
-        let (dirs, locale, bookmarks) = prepare.await.map_err(io::Error::other)??;
+        let (dirs, locale, bookmarks, searches) = prepare.await.map_err(io::Error::other)??;
         if token.is_cancelled() {
             return Ok(());
         }
@@ -550,6 +576,7 @@ async fn watch(token: CancellationToken, notify: impl Fn()) -> io::Result<()> {
             result = dirs.changed() => result?,
             result = locale.changed() => result?,
             result = bookmarks.changed() => result?,
+            result = searches.changed() => result?,
         }
         // Re-register all ancestors after rename/removal; no file-only watcher is lost.
     }
@@ -557,6 +584,43 @@ async fn watch(token: CancellationToken, notify: impl Fn()) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn saved_places_are_lazy_and_isolated() -> Result<(), Box<dyn std::error::Error>> {
+        use std::fs;
+        let temp = tempfile::tempdir()?;
+        let config = temp.path().join("config");
+        let cache = temp.path().join("cache");
+        let paths = crate::SearchPaths::new(&config, &cache)?;
+        let profile = crate::QtProfile::new(paths, temp.path().join("state"))?;
+        let dir = config.join("hics-fm");
+        fs::create_dir_all(&dir)?;
+        let path = dir.join("searches.toml");
+        let definition = r#"[[search]]
+id="a"
+name="Test"
+scope="subtree:/missing #root"
+query="needle"
+icon="custom"
+show_in_places=true
+"#;
+        let hidden = definition.replace(r#"id="a""#, r#"id="b""#).replace("true", "false");
+        fs::write(&path, format!("{definition}{hidden}"))?;
+        let rows = saved_rows(&profile.search)?;
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["uri"], "search:///.hics-saved/61");
+        assert!(rows[0].get("scope").is_none());
+        assert!(rows[0].get("query").is_none());
+        assert_eq!(rows[0]["available"], true);
+        assert!(!cache.exists(), "sidebar started the index");
+        fs::write(&path, "[[invalid")?;
+        let (json, failed) = snapshot(&profile)?;
+        assert!(failed, "malformed definition not reported");
+        let retained: Vec<Value> = serde_json::from_str(&json)?;
+        assert!(retained.iter().any(|r| r["id"] == "root"), "missing system rows");
+        assert!(retained.iter().all(|r| r["kind"] != "saved"), "stale searches retained");
+        Ok(())
+    }
+
     #[test]
     fn favorite_routes_preserve_archive_and_remote_bytes() -> io::Result<()> {
         assert!(

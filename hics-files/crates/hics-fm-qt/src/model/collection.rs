@@ -310,7 +310,13 @@ async fn collect_once(
     let mut stream = if uri.is_archive() {
         hics_fm_backend_archive::ArchiveBackend::default().list(uri, options, context.child())?
     } else if uri.is_search() {
-        hics_fm_search::SearchBackend::default().list(uri, options, context.child())?
+        let profile = crate::qt_profile::current()
+            .ok_or_else(|| VfsError::InvalidInput("missing search profile".into()))?;
+        hics_fm_search::SearchBackend::with_paths(profile.search.clone()).list(
+            uri,
+            options,
+            context.child(),
+        )?
     } else {
         crate::network_runtime::listing(mounted, || {
             LocalBackend.list(uri, options, context.child())

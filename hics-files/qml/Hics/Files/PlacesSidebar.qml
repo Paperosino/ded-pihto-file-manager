@@ -542,7 +542,8 @@ Rectangle {
         Label {
             Layout.fillWidth: true
             visible: sidebar.places.error.length > 0
-            text: sidebar.places.error === "import" ? qsTr(
+            text: sidebar.places.error === "saved" ? qsTr("Could not load saved searches. Check searches.toml and refresh.") :
+                  sidebar.places.error === "import" ? qsTr(
                                                           "Import failed. Check GTK and KDE bookmarks and the 500 bookmark limit.") :
                                                       qsTr("Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed.")
             color: Theme.error
@@ -709,7 +710,7 @@ Rectangle {
                     folderUri: folder && destination.model.uri.length ? folder.canonicalLocation(
                                                                             destination.model.uri) :
                                                                         ""
-                    enabled: destination.model.available && !!folder &&
+                    enabled: destination.model.kind !== "saved" && destination.model.available && !!folder &&
                              folderUri.startsWith(folder.rootLocation()) && !sidebar.draggedId.length
                 }
                 Item {
