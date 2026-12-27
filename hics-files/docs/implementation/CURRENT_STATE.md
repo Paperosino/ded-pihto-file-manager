@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+27 декабря · 934a3edc. 1808 met, 22 partial и 48 unassessed. [Архивы](ARCHIVE_BUDGETS.md) на SATA ext4 — 13 значений в пределах бюджета. [PR](CHAPTER_PR.md) получил три переносимых задания. [Зависимости](SUPPLY_CHAIN.md) — 18 срабатываний. Внешние стенды не подтверждены.
+
 27 декабря · 1808 met, 22 partial и 48 unassessed. [Поиск и RTL](INTERACTION_LIFECYCLE.md) и [архивы](ARCHIVE_BUDGETS.md) проверены локально. TEST-120 получил проверку данных гостей. Все четыре требования остаются partial.
 
 27 декабря · Принят VFS-094 по конфигурации CI. 1808 met, 22 partial и 48 unassessed. [Результаты VFS](VFS_TELEMETRY.md) включают 11 измерений и две недоступные ФС. Пройдены новые сценарии AT-SPI. [Допуск обновлений](MAJOR_UPDATES.md) требует внешней проверки.

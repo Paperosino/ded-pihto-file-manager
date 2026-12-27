@@ -1,0 +1,91 @@
+{
+  "filesystem": "ext4",
+  "nvme_node": null,
+  "reference": false,
+  "samples_ns": {
+    "open_10k_cold": 9576564,
+    "open_10k_warm": 8420539,
+    "list_root": 8248155,
+    "open_100k_cold": 86755898,
+    "list_subdir": 480215,
+    "store": 14345284,
+    "deflate": 13278743,
+    "lzma": 39718986,
+    "extract_small": 1043976911,
+    "delete": 2781764091,
+    "fuse": 48417492,
+    "cp": 43276226977,
+    "create": 20670607806,
+    "extract_large": 71412650668
+  },
+  "results": {
+    "open_10k_cold": {
+      "ns": 9576564,
+      "limit_ns": 120000000,
+      "pass": true
+    },
+    "open_10k_warm": {
+      "ns": 8420539,
+      "limit_ns": 40000000,
+      "pass": true
+    },
+    "open_100k_cold": {
+      "ns": 86755898,
+      "limit_ns": 900000000,
+      "pass": true
+    },
+    "list_root": {
+      "ns": 8248155,
+      "limit_ns": 16000000,
+      "pass": true
+    },
+    "list_subdir": {
+      "ns": 480215,
+      "limit_ns": 4000000,
+      "pass": true
+    },
+    "store": {
+      "ns": 14345284,
+      "limit_ns": 25000000,
+      "pass": true
+    },
+    "deflate": {
+      "ns": 13278743,
+      "limit_ns": 60000000,
+      "pass": true
+    },
+    "lzma": {
+      "ns": 39718986,
+      "limit_ns": 180000000,
+      "pass": true
+    },
+    "extract_small": {
+      "ns": 1043976911,
+      "limit_ns": 1200000000,
+      "pass": true
+    },
+    "delete": {
+      "ns": 2781764091,
+      "limit_ns": 3000000000,
+      "pass": true
+    },
+    "fuse": {
+      "ns": 48417492,
+      "limit_ns": 524288000,
+      "pass": true
+    },
+    "extract_large": {
+      "ns": 71412650668,
+      "limit_ns": 129828680931,
+      "pass": true
+    },
+    "create": {
+      "ns": 20670607806,
+      "limit_ns": 173104907908,
+      "pass": true
+    }
+  },
+  "errors": {},
+  "passed": false,
+  "fuse_bytes_per_second": 2165696645
+}

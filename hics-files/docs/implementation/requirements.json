@@ -3147,16 +3147,21 @@
         "crates/hics-fm-backend-local/examples/archive/probe.rs",
         "scripts/check-archive-budgets.py",
         "crates/hics-fm-backend-local/examples/archive/archive_budgets.py",
-        "../.github/workflows/files-archive-budgets.yml"
+        "../.github/workflows/files-archive-budgets.yml",
+        "crates/hics-fm-backend-archive/src/extract.rs",
+        "crates/hics-fm-backend-archive/tests/extraction.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARCV-076.json",
         "docs/implementation/ARCHIVE_BOUNDARY.md",
         "docs/implementation/ARCHIVE_BUDGETS.md",
         "script:archive-budgets",
-        "script:ci-reports"
+        "script:ci-reports",
+        "rust:hics-fm-backend-archive:small_zip_progress_is_in_order_and_never_precedes_or_batches_publication",
+        "rust:hics-fm-backend-archive:small_zip_interruptions_stop_before_the_next_link",
+        "rust:hics-fm-backend-archive:small_zip_crc_error_is_indexed_and_only_reporting_mode_continues"
       ],
-      "remaining": "Нужен отчёт CI с NVMe/ext4 и FUSE. Проверить опубликованный JSON и JUnit, включая красный результат при превышении."
+      "remaining": "Проверить публикацию JSON и JUnit в CI на NVMe/ext4 с FUSE. На ext4 SATA измерены все 13 порогов, reference=false."
     },
     {
       "id": "REQ-ARCV-077",
@@ -18647,7 +18652,10 @@
         "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
         "qa/view-perf/actions.cpp",
         "scripts/view_actions.py",
-        "crates/hics-fm-qt/src/refresh.rs"
+        "crates/hics-fm-qt/src/refresh.rs",
+        "../.github/workflows/chapter-portable.yml",
+        "scripts/chapter_portable.py",
+        "scripts/run-chapter-portable.sh"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PLAN-003.json",
@@ -18655,7 +18663,7 @@
         "script:view-budgets",
         "script:view-actions"
       ],
-      "remaining": "Не запущены остальные бюджеты главы 19 на каждом PR."
+      "remaining": "Нет реального PR с измерением всех 59 бюджетов. Для оставшихся 11 необходим выделенный изолированный пул. Доступность не подтверждена."
     },
     {
       "id": "REQ-PLAN-004",
