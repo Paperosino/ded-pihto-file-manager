@@ -483,10 +483,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Подмена родителя назначения и исходного имени жёсткой ссылки",
+      "expected": "Отклонить замену родителя и висячую ссылку, использовать закреплённый источник",
+      "observed": "Пройдены две регрессии hardlink и 17 трассировок.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-backend-local:hardlink::tests::pinned_inode_is_linked_when_source_path_is_replaced_after_final_check + rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:hardlink::tests::pinned_inode_is_linked_when_source_path_is_replaced_after_final_check",
+        "rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Открытия MUST использовать `openat2` с `RESOLVE_BENEATH\\|RESOLVE_NO_MAGICLINKS`; при `EAGAIN` — повтор (не более 3 раз).",
       "verdict": "NOT RUN",
       "reason": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     }
   ],
-  "criteria_change": "223b8d58. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "8b1039cc. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

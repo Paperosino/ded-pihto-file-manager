@@ -198,9 +198,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Повторное открытие источника по наблюдению с уникальным номером монтирования",
+      "expected": "Отказать при расхождении томов, сохранить проверку при неполном наборе метаданных",
+      "observed": "Проверены несовпадение тома, неполные маски и 5000 передач FICLONE.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "F5 normal 1479 мс при бюджете 250 мс, 87 синхронизаций журнала.",
+      "reason": "F5 normal 1452 мс при бюджете 250 мс, 87 синхронизаций журнала.",
       "observed": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -210,5 +222,5 @@
       ]
     }
   ],
-  "criteria_change": "223b8d58. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "8b1039cc. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

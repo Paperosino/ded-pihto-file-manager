@@ -214,9 +214,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Повторное открытие источника по наблюдению с уникальным номером монтирования",
+      "expected": "Отказать при расхождении томов, сохранить проверку при неполном наборе метаданных",
+      "observed": "Проверены несовпадение тома, неполные маски и 5000 передач FICLONE.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
-      "reason": "VFS 239,46 мс, cp 133,02 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены.",
+      "reason": "VFS 226,12 мс, cp 130,39 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены.",
       "observed": "Release VFS 248,30 мс для 5000 файлов, 79 групп без fallback. Выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -227,5 +239,5 @@
       ]
     }
   ],
-  "criteria_change": "223b8d58. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "8b1039cc. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }
