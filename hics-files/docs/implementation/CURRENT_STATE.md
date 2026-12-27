@@ -736,3 +736,5 @@ REQ-API-022 и REQ-INT-191 приняты. 1818 met / 21 partial / 39 unassessed
 e9577b14 · REQ-SEC-007 принят. 1822 met, 21 partial, 35 unassessed. Структура PNG проверяется до вывода и записи миниатюр.
 
 После REQ-KBD-133 — 1823 met, 21 partial, 34 unassessed. Реестр команд и локальные назначения проверены на 837f1677.
+
+После REQ-KBD-092 — 1824 met, 21 partial, 33 unassessed. Все 20 маршрутов §15 прошли на a3a15b8d.

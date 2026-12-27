@@ -11431,9 +11431,29 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 924,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/FilterBar.qml",
+        "qml/Hics/Files/BatchRenameDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/Theme.qml",
+        "crates/hics-fm-qt/cpp/clipboard_reader.cpp",
+        "qa/keyboard/all.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-092.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:BATCH",
+        "gui:FILTER",
+        "gui:KEYS",
+        "gui:PALETTE",
+        "gui:VIEWS",
+        "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots",
+        "script:command-palette",
+        "script:keyboard",
+        "script:keyboard-routes"
+      ]
     },
     {
       "id": "REQ-KBD-093",

@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-092",
+  "spec": "| REQ-KBD-092 | Все 20 сценариев §15 MUST проходиться без мыши в автотесте (`QTest::keyClick`). | MUST |",
+  "build": "a3a15b8d, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Двадцать маршрутов §15 в изолированных профилях. Ввод через QTest::keyClick, для кириллицы в фильтре дополнительно commit IME. Проверены результаты и фокус. Реальный внешний буфер другой программы и скринридер не проверяются этим требованием.",
+  "criteria": [
+    {
+      "condition": "§15 №1–3. Клавиатурная навигация",
+      "route": "Ctrl+L, Enter, три Alt+Up, два Backspace, назад и вперёд",
+      "expected": "Проверить каталог, начальную строку, крошки и возврат по истории",
+      "observed": "Путь открыт на строке 0. Крошки совпали на всех уровнях, история вернула каталог c через d.",
+      "check": "script:keyboard-routes + gui:KEYS",
+      "probes": [
+        "script:keyboard-routes",
+        "gui:KEYS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "§15 №4–6. Выделение",
+      "route": "Shift+Down пять раз, Ctrl+Space со стрелкой, Ctrl+A и инверсия",
+      "expected": "Шесть элементов диапазона, точный набор из двух, дополнение всех пусто",
+      "observed": "Статус и URI проверены на восьми файлах, оба выбранных элемента сохраняются.",
+      "check": "script:keyboard-routes + gui:VIEWS",
+      "probes": [
+        "script:keyboard-routes",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "§15 №7–9,20. Операции и конфликт",
+      "route": "Ctrl+C/X и Ctrl+V после смены адреса, Delete и Ctrl+Z, Tab до Skip и Enter",
+      "expected": "Копия выделена, после переноса источник пуст, корзина обратима, конфликт без перезаписи",
+      "observed": "Сверены байты и состав каталогов. После пропуска skipped=1, copied=0, оба файла неизменны.",
+      "check": "script:keyboard-routes + gui:KEYS",
+      "probes": [
+        "script:keyboard-routes",
+        "gui:KEYS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "§15 №10–11. Оба режима переименования",
+      "route": "F2, затем отдельно Ctrl+A и Ctrl+Shift+R, шаблон и Enter",
+      "expected": "Фокус следует за именем, у группы есть превью и единая отмена",
+      "observed": "Одиночное имя z.txt, пакет doc01.txt и doc02.txt после подтверждения. Один Ctrl+Z вернул исходные имена и исчерпал Undo.",
+      "check": "script:keyboard-routes + gui:BATCH",
+      "probes": [
+        "script:keyboard-routes",
+        "gui:BATCH"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "§15 №12–16. Диалоги, масштаб, палитра и места",
+      "route": "Alt+Enter, три Tab и Escape. Ctrl+2, Ctrl+= и Ctrl+0. Палитра split, F6 и Shift+F10",
+      "expected": "Фокус возвращается, список 125% и 100%, открываются вторая панель, домашний каталог и выбор приложения",
+      "observed": "В списке 32 → 40 → 32 px. Проверены обе панели и переход из дочернего каталога, меню открыло выбор приложения для nested.txt.",
+      "check": "script:keyboard-routes + script:command-palette + gui:VIEWS + gui:PALETTE + rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots",
+      "probes": [
+        "script:keyboard-routes",
+        "script:command-palette",
+        "gui:VIEWS",
+        "gui:PALETTE",
+        "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "§15 №17–19. Фильтр, Vim и вкладки",
+      "route": "Ctrl+F и отч, Escape. Vim j j gg G R. Ctrl+T, Ctrl+Tab, Ctrl+W",
+      "expected": "Восстановление списка, команды курсора и переименование, смена вкладки и закрытие",
+      "observed": "Фильтр 3 → 1 → 3 с возвратом фокуса. Курсор 2 → 0 → 2 и открыт редактор. Две вкладки, переход 1 → 0, осталась одна.",
+      "check": "script:keyboard-routes + gui:FILTER + script:keyboard",
+      "probes": [
+        "script:keyboard-routes",
+        "gui:FILTER",
+        "script:keyboard"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}
