@@ -4094,6 +4094,9 @@ ApplicationWindow {
                                 const over = Math.max(0, Math.min(last, Math.floor(point.x * (last + 1)
                                                                                    / tabBar.width)));
                                 const dest = tabBar.mirrored ? last - over : over;
+                                // A short overshoot still reorders locally. Explain how to export.
+                                if (point.y < 0 || point.y > tabBar.height || point.x < 0 || point.x > tabBar.width)
+                                    tabNotice.show();
                                 const from = pressedIndex;
                                 const uri = pressedUri;
                                 Qt.callLater(() => {
