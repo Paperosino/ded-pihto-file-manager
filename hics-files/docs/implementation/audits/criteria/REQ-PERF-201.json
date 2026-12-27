@@ -63,6 +63,17 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Проверить системные вызовы F5 для 5000 файлов",
+      "expected": "79 окон без пофайлового fallback, 5000 полных передач перед публикацией",
+      "observed": "btrfs через FICLONE и ext4 через copy_file_range. Под strace не оцениваем задержку.",
+      "route": "qa/folder-state/batch-trace.py",
+      "check": "script:batch-trace",
+      "probes": [
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE`",
       "verdict": "FAIL",
       "reason": "VFS 317,80 мс без журнала, F5 normal с журналом в debug 5092 мс (медиана трёх запусков). Бюджет 120 мс не подтверждён.",
@@ -75,5 +86,5 @@
       ]
     }
   ],
-  "criteria_change": "Диагностика c00b5e8a. Полный критерий оставлен открытым."
+  "criteria_change": "Дополнительные пробы e8efaa93. Исходные пороги и открытые условия сохранены."
 }

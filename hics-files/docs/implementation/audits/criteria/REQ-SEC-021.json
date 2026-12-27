@@ -211,10 +211,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Дескрипторная обработка ACL и отказ открытия сокета",
+      "expected": "Копировать только проверенное значение default ACL. Не открывать подменённый специальный файл для ввода-вывода.",
+      "observed": "Проверены некорректные ACL, чтение режима сокета и подмена при смене прав. directory_metadata проверяет очистку наследования.",
+      "route": "crates/hics-fm-backend-local/src/copy_metadata.rs",
+      "check": "rust:hics-fm-backend-local:copy_metadata::tests::default_acl_rejects_lossy_or_incomplete_attributes + rust:hics-fm-backend-local:metadata::tests::socket_acl_uses_pinned_mode_without_opening_for_io + rust:hics-fm-backend-local:permission_edit::tests::socket_swap_is_rejected_before_io_open",
+      "probes": [
+        "rust:hics-fm-backend-local:copy_metadata::tests::default_acl_rejects_lossy_or_incomplete_attributes",
+        "rust:hics-fm-backend-local:metadata::tests::socket_acl_uses_pinned_mode_without_opening_for_io",
+        "rust:hics-fm-backend-local:permission_edit::tests::socket_swap_is_rejected_before_io_open"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`.",
       "verdict": "NOT RUN",
       "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     }
   ],
-  "criteria_change": "Диагностика df8c8b35. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы e8efaa93. Исходные пороги и открытые условия сохранены."
 }

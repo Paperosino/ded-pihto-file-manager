@@ -26737,7 +26737,7 @@
         "rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
         "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"
       ],
-      "remaining": "Остались координатные Qt-сценарии, включая перетаскивание и изменение размеров."
+      "remaining": "Остались перенос файлов между окнами и в панель, разделитель панелей и другие координатные Qt-сценарии §9.2."
     },
     {
       "id": "REQ-TEST-081",
@@ -27285,7 +27285,7 @@
         "gui:COPY",
         "script:interaction-lifecycle"
       ],
-      "remaining": "Нет независимо утверждённых эталонов RTL. Сравнение двух прогонов не заменяет утверждение."
+      "remaining": "Нужны независимо утверждённые эталоны rtl-ar, rtl-ru и rtl-en отдельным MR. Снимки кандидата и проверка геометрии пройдены."
     },
     {
       "id": "REQ-TEST-123",

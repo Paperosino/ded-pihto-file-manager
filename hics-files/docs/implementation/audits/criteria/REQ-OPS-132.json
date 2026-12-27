@@ -92,6 +92,17 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Проверить системные вызовы F5 для 5000 файлов",
+      "expected": "79 окон без пофайлового fallback, 5000 полных передач перед публикацией",
+      "observed": "btrfs через FICLONE и ext4 через copy_file_range. Под strace не оцениваем задержку.",
+      "route": "qa/folder-state/batch-trace.py",
+      "check": "script:batch-trace",
+      "probes": [
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
       "reason": "5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
@@ -105,5 +116,5 @@
       ]
     }
   ],
-  "criteria_change": "Диагностика c00b5e8a. Полный критерий оставлен открытым."
+  "criteria_change": "Дополнительные пробы e8efaa93. Исходные пороги и открытые условия сохранены."
 }
