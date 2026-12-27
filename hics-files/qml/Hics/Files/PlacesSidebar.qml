@@ -34,6 +34,7 @@ Rectangle {
     readonly property ListView navigationItem: destinations
     readonly property bool editorOpen: editor.visible
     readonly property bool menuOpen: placeMenu.visible
+    readonly property bool searchComposing: search.inputMethodComposing
     signal storageRequested
     signal recentRequested
     signal tagHit(var hit)

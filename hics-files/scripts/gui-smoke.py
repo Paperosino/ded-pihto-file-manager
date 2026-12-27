@@ -600,7 +600,7 @@ with ExitStack() as link_stack, tempfile.TemporaryDirectory(prefix="hics-fm-smok
         # Pin both translations and numeric/date categories; inherited LC_ALL=C
         # otherwise overrides LANG and silently tests a mixed locale.
         environment["LANGUAGE"] = ui_language
-        environment["LANG"] = {"ru": "ru_RU.UTF-8", "en": "en_US.UTF-8"}.get(ui_language, "en_US.UTF-8")
+        environment["LANG"] = {"ru": "ru_RU.UTF-8", "en": "en_US.UTF-8", "ar": "ar_SA.UTF-8"}.get(ui_language, "en_US.UTF-8")
         environment["LC_ALL"] = environment["LANG"]
     environment.update(
         HOME=str(home),

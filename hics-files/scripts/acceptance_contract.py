@@ -686,9 +686,13 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-PERF-176", "REQ-PERF-177", "REQ-UX-001"}:
         names.add("script:view-perf")
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
+        names.update(("rust:hics-fm-backend-local:copy_metadata::tests::default_acl_rejects_lossy_or_incomplete_attributes",
+                      "rust:hics-fm-backend-local:metadata::tests::socket_acl_uses_pinned_mode_without_opening_for_io",
+                      "rust:hics-fm-backend-local:permission_edit::tests::socket_swap_is_rejected_before_io_open"))
         names.add("rust:hics-fm-backend-local:ancestry::tests::rename_rejects_detached_mount")
         names.add("rust:hics-fm-backend-local:ancestry::tests::only_process_root_can_end_the_parent_walk")
     if key in {"REQ-OPS-132", "REQ-PERF-172", "REQ-PERF-201"}:
+        names.add("script:batch-trace")
         names.add("rust:hics-fm-ops:journal::retention::tests::copy_window_reserves_whole_group_before_writing")
     if key == "REQ-OPS-132":
         names.update(("rust:hics-fm-backend-local:mixed_mount_admission_rejects_fat_ntfs_network_and_unavailable_volumes",

@@ -232,6 +232,10 @@ jobs:
             --dest "$root/history" --revision "$(git rev-parse HEAD)" || code=$?
           python3 -B scripts/visual/freshness.py "$root/run" "$app" "$LANG_CASE" --full --verify || code=$?
           python3 -B scripts/visual/direction.py "$app" "$root/run/direction" --locale "$LANG_CASE" --verify || code=$?
+          if [[ "$LANG_CASE" == en ]]; then
+            python3 -B scripts/visual/direction.py "$app" "$root/run/direction/ar" --locale ar || code=$?
+            python3 -B scripts/visual/direction.py "$app" "$root/run/direction/ar" --locale ar --verify || code=$?
+          fi
           if [[ "$code" == 0 ]]; then
             mkdir -p ../.visual-history
             mv "../.visual-history/$LANG_CASE" "$root/previous" 2>/dev/null || test ! -e "../.visual-history/$LANG_CASE"

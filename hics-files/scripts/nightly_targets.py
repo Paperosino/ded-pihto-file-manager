@@ -24,7 +24,7 @@ def targets(number, language, cli, launcher, fixtures, smoke, completed):
         run("media-preview", sys.executable, "-B", "scripts/test-media-preview.py", cli)
     if language == "ar":
         run("direction", sys.executable, "-B", "scripts/visual/direction.py", launcher, fixtures / "direction",
-            "--locale", "en")
+            "--locale", "ar")
     if language in ("ja", "tr"):
         names = {"東京.txt", "かな.txt", "カナ.txt"} if language == "ja" else {"i", "İ", "I", "ı"}
         folder = fixtures / "names"

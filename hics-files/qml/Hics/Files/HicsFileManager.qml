@@ -4027,6 +4027,15 @@ ApplicationWindow {
                 onRecentRequested: searchDialog.showRecent(window.activeFileView)
                 onNavigateRequested: uri => window.navigatePlace(uri)
                 onNewTabRequested: uri => window.openPlaceInNewTab(uri)
+                // Search and bookmark reordering consume Escape first. Only the
+                // persistent sidebar returns focus here; the drawer owns dismissal.
+                Keys.onEscapePressed: event => {
+                    event.accepted = !event.modifiers && !widePlaces.searchComposing &&
+                            !window.anyModalOpen && !widePlaces.menuOpen &&
+                            !widePlaces.reorderActive;
+                    if (event.accepted && !event.isAutoRepeat)
+                        window.activeFileView.focusContent();
+                }
                 objectName: "widePlacesSidebar"
                 visible: !window.narrowPlaces && window.placesVisible
                 enabled: visible && !window.activeFileView.newFolderEditing

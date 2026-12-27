@@ -656,19 +656,26 @@ def audit_script(stage,text):
     elif stage=="script:folder-state":
         exact_lines(text,[f"PASS folder-state {fixture} {phase}" for fixture in ("columns","tabs","filters")
                           for phase in ("initial","restored")]+["PASS folder-state checkpoint restored"])
+    elif stage=="script:batch-trace":
+        rows = re.findall(r"^PASS F5 (?:btrfs|ext4) windows=79 files=5000 FICLONE=(\d+) copy_file_range=(\d+)$",text,re.M)
+        require(len(rows)==1 and sum(map(int,rows[0]))==5000, "missing or incomplete F5 trace")
     elif stage=="script:direction":
-        for loc in ("ru","en"):
+        for loc in ("ru","en","ar"):
             require(len(re.findall(rf"^PASS RTL comparison policy {loc} (?:UNREVIEWED|MATCH|DIFF)$",text,re.M))==1,
                     f"missing or duplicate RTL comparison for {loc}")
         exact_lines(text,["PASS mirrored headers, cells, controls and both progress tracks "+loc
-                          for loc in ("ru","en")]+["PASS fresh VIEWS COPY"])
+                          for loc in ("ru","en","ar")]+["PASS fresh VIEWS COPY", "PASS Arabic Qt locale rtl native", "PASS Arabic Qt locale ltr control"])
     elif stage=="script:virtual-rows":
         exact_lines(text,["PASS Wayland activation methods, forwarded CLI and tokenless request",
                           "PASS first swap before XDG watches","PASS first swap before entry statx","PASS virtual insertion ranges",
                           "PASS attached Fatal model tester",
                           "PASS open expand","PASS open click",
                           *(f"PASS {check} {rtl}" for rtl in (0,1)
-                            for check in ("AT-SPI order","AT-SPI names","offscreen focus","menu selection","AT-SPI properties","AT-SPI discard rename","AT-SPI rename","AT-SPI trash restore",
+                            for check in ("AT-SPI startup folder focus", "AT-SPI folder preview and escape",
+                                          "AT-SPI places tab and escape", "AT-SPI resize file viewport",
+                                          "AT-SPI double click auto fit", "AT-SPI drag size divider",
+                                          "AT-SPI keyboard row traversal", "AT-SPI double click folder and up",
+                                          "AT-SPI order","AT-SPI names","offscreen focus","menu selection","AT-SPI properties","AT-SPI discard rename","AT-SPI rename","AT-SPI trash restore",
                                           "AT-SPI discard folder","AT-SPI create folder","AT-SPI copy into folder",
                                           "AT-SPI back forward","AT-SPI discard file","AT-SPI create file",
                                           "AT-SPI undo create folder","AT-SPI undo create file",
@@ -1303,6 +1310,7 @@ def commands(out,binary,cases,selected,base):
         "script:tab-state":["bash","qa/folder-state/independent.sh",binary,out/"independent-tabs"],
         "script:folder-state":["bash","qa/folder-state/run.sh",str(binary),str(out/"folder-state")],
         "script:virtual-rows":["bash","scripts/test-virtual-rows.sh",str(binary),str(out/"atspi-failures")],
+        "script:batch-trace":PY+["qa/folder-state/batch-trace.py",binary,"--parent",out],
         "script:direction":PY+["scripts/visual/verify_direction.py",binary,out/"direction"],
         "script:accessible-rows":["bash","scripts/test-accessible-rows.sh",str(binary),str(out/"accessible-rows")],
         "script:command-palette":["bash","scripts/test-command-palette.sh",str(binary),str(out/"command-palette"),"functional"],

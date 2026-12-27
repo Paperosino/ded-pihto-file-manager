@@ -3,6 +3,7 @@ from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
 import os
+import select
 import subprocess
 import sys
 import tempfile
@@ -146,11 +147,169 @@ def on_failure(env, rtl, activation_case, trace):
         raise
 
 
+def device(stack, env, name):
+    """Persistent seat devices connect exclusively to this private headless labwc."""
+    executable = Path("/var/tmp/dpfm/native-v2-tools") / name / name
+    process = stack.enter_context(subprocess.Popen(
+        [executable], env=dict(env, WAYLAND_DISPLAY="wayland-0", TMPDIR="/var/tmp/dpfm/tmp"),
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0))
+    stack.callback(stop, process)
+
+    def send(command=None):
+        if command is not None:
+            process.stdin.write((command+"\n").encode())
+        expected = b"ready\n" if command is None else b"ok\n"
+        if not select.select([process.stdout], [], [], 4)[0] or process.stdout.readline() != expected:
+            raise RuntimeError((name, command, "private seat did not acknowledge"))
+    send()
+    return send
+
+
+def native_controls(table, rtl, keyboard, pointer):
+    # Wayland does not provide window positions. Only use pointer events in
+    # fullscreen, where AT-SPI window-relative extents match the single output.
+    frame = table
+    while frame.get_role() != Atspi.Role.FRAME:
+        frame = frame.get_parent()
+
+    def rect(node):
+        return node.get_extents(Atspi.CoordType.WINDOW)
+
+    def key(code):
+        keyboard(f"key {code} 1")
+        keyboard(f"key {code} 0")
+
+    def focused():
+        return table.get_child_at_index(0).get_state_set().contains(Atspi.StateType.FOCUSED)
+
+    def geometry(width):
+        viewport = rect(table)
+        row = rect(table.get_child_at_index(0))
+        return (rect(frame).width == width and viewport.width == row.width > 0
+                and row.x == viewport.x and 0 <= row.x <= width-row.width
+                and viewport.y == row.y and 0 < row.height <= viewport.height
+                and focused() and viewport.width)
+
+    until(focused)
+    if "home" not in table.get_name():
+        raise RuntimeError("initial table lacks directory label")
+    print("PASS AT-SPI startup folder focus", rtl, flush=True)
+    application = frame.get_parent()
+    key(57)  # Space on a folder opens Quick View without navigating.
+    until(lambda: visible_named(application, Atspi.Role.LABEL,
+                                "A folder. Open it to see what is inside.")
+          and visible_named(application, Atspi.Role.PUSH_BUTTON, "Close"))
+    key(1)  # Escape
+    until(lambda: focused() and not visible_named(application, Atspi.Role.PUSH_BUTTON, "Close"))
+    if table.get_child_count() != 121:
+        raise RuntimeError("folder preview navigated instead of returning focus")
+    print("PASS AT-SPI folder preview and escape", rtl, flush=True)
+
+    def places():
+        return visible_named(frame, Atspi.Role.LIST, "Places")
+
+    until(places)
+    key(67)  # F9 starts with Places visible in the fresh profile.
+    until(lambda: not places() and focused())
+    key(67)
+    until(lambda: places() and places().get_state_set().contains(Atspi.StateType.FOCUSED))
+    key(15)  # Tab into the first actual destination button
+    recent = until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, "Recent"))
+    until(lambda: recent.get_state_set().contains(Atspi.StateType.FOCUSED))
+    key(1)
+    until(lambda: focused() and places()
+          and not recent.get_state_set().contains(Atspi.StateType.FOCUSED))
+    print("PASS AT-SPI places tab and escape", rtl, flush=True)
+    key(65)  # F7/F8 issue labwc ResizeTo, application sees real configure events.
+    narrow = until(lambda: geometry(820))
+    key(66)
+    wide = until(lambda: geometry(1160))
+    if wide <= narrow or table.get_child_count() != 121:
+        raise RuntimeError(("resize lost listing", narrow, wide))
+    print("PASS AT-SPI resize file viewport", rtl, flush=True)
+    key(87)  # F11
+    until(lambda: rect(frame).height == 720 and geometry(1280))
+
+    def divider():
+        parent = table.get_parent()
+        buttons = [parent.get_child_at_index(i) for i in range(parent.get_child_count())]
+        controls = [rect(b) for b in buttons if b and b.get_role() == Atspi.Role.PUSH_BUTTON
+                    and b.get_name() == "Size" and b.get_state_set().contains(Atspi.StateType.SHOWING)]
+        if len(controls) != 2:
+            return None
+        cell, handle = sorted(controls, key=lambda x: -x.width)
+        if not (cell.width > handle.width > 0 and handle.height > 0):
+            return None
+        return cell, handle
+
+    cell, handle = until(divider)
+    def move(control):
+        pointer(f"move {control.x+control.width//2} {control.y+control.height//2}")
+
+    def double_click():
+        # Keep distinct event timestamps within the double-click interval.
+        # This is gesture cadence, not a wait for rendering or state changes.
+        pointer("button 272 1")
+        pointer("button 272 0")
+        time.sleep(.07)
+        pointer("button 272 1")
+        pointer("button 272 0")
+
+    move(handle)
+    double_click()
+    # The size hint reserves twelve glyphs of eight pixels and 32 px for chrome.
+    until(lambda: divider() and divider()[0].width == 12 * 8 + 32)
+    print("PASS AT-SPI double click auto fit", rtl, flush=True)
+    cell, handle = divider()
+    move(handle)
+    pointer("button 272 1")
+    delta = -handle.width if rtl else handle.width
+    pointer(f"move {handle.x+handle.width//2+delta} {handle.y+handle.height//2}")
+    pointer("button 272 0")
+    until(lambda: divider() and divider()[0].width == cell.width + abs(delta))
+    print("PASS AT-SPI drag size divider", rtl, flush=True)
+    # Heading focus and row focus are independent. Verify the fifth cursor
+    # position after real key presses, then return to the folder before opening.
+    for step in (1, -1):
+        for index in (range(1, 6) if step == 1 else range(4, -1, -1)):
+            key(108 if step == 1 else 103)
+            item = table.get_child_at_index(index)
+            until(lambda: item.get_state_set().contains(Atspi.StateType.FOCUSED))
+    print("PASS AT-SPI keyboard row traversal", rtl, flush=True)
+    folder = table.get_child_at_index(0)
+    move(rect(folder))
+    double_click()
+
+    def opened_folder():
+        return (table.get_child_count() == 1
+                and "inside.txt" in table.get_child_at_index(0).get_name()
+                and "folder" in table.get_name())
+
+    until(opened_folder)
+    activate_named(frame, Atspi.Role.PUSH_BUTTON, "Up")
+    until(lambda: table.get_child_count() == 121
+          and table.get_child_at_index(0).get_name().strip("\u2068\u2069") == "folder")
+    # Up can retain toolbar focus. Restore the list via its semantic action.
+    row = table.get_child_at_index(0)
+    actions = [row.get_action_name(i) for i in range(row.get_n_actions())]
+    if not row.do_action(actions.index("setFocus")):
+        raise RuntimeError("failed to restore table focus")
+    until(focused)
+    print("PASS AT-SPI double click folder and up", rtl, flush=True)
+    key(87)
+    until(lambda: geometry(1160))
+
+
 def run(root, rtl, check_activation=False):
     home = root/'home'
     for name in ('home', 'run', 'config', 'data', 'cache', 'state'):
         (root/name).mkdir(mode=0o700)
-    (root/'config/rc.xml').write_text('<labwc_config/>')
+    (root/'config/rc.xml').write_text("""<labwc_config>
+        <keyboard>
+            <keybind key="F7"><action name="ResizeTo" width="820" height="620"/></keybind>
+            <keybind key="F8"><action name="ResizeTo" width="1160" height="660"/></keybind>
+        </keyboard>
+    </labwc_config>""")
     from view_profile import prepare_config
     prepare_config(root/'config')
     (root/'config/hics-fm/views.json').write_text('{"version":1,"global":{"sortField":0},"views":{}}\n')
@@ -170,6 +329,9 @@ def run(root, rtl, check_activation=False):
                      LIBGL_ALWAYS_SOFTWARE='1', LD_LIBRARY_PATH=str(deps/'root/usr/lib')))
         stack.callback(stop,lab)
         until(lambda: (root/'run/wayland-0').is_socket())
+        if not check_activation:
+            keyboard = device(stack, env, "virtual-keyboard")
+            pointer = device(stack, env, "virtual-pointer")
         trace = root/'protocol'
         output = stack.enter_context(trace.open('wb'))
         if check_activation:
@@ -187,6 +349,7 @@ def run(root, rtl, check_activation=False):
             del env["WAYLAND_DEBUG"]
             activation(env, home, trace)
             return
+        native_controls(table, rtl, keyboard, pointer)
         for i,name in enumerate(names):
             row = table.get_child_at_index(i)
             actual = row.get_name().strip('\u2068\u2069')

@@ -81,6 +81,10 @@ def check(rows, rtl, copying, image):
                 f"progress pixels {key}")
 
 
+def arabic_marker(name):
+    return "Qt system locale=ar_SA native-rtl=1 override=" + ("none" if name == "rtl" else "0")
+
+
 def capture(binary, output, locale):
     output.mkdir(mode=0o700,parents=True,exist_ok=False)
     before = sources()
@@ -96,6 +100,8 @@ def capture(binary, output, locale):
             env.update(HICS_VISUAL_APP=str(binary), HICS_VISUAL_DIR=str(frames),
                        HICS_VISUAL_DIRECTION="1", HICS_FM_FORCE_RTL=str(int(rtl)),
                        HICS_FM_UI_LANGUAGE=locale, HICS_FM_SMOKE_TRANSFER_FIGURE="1")
+            if locale == "ar" and rtl:
+                env.pop("HICS_FM_FORCE_RTL")
             result = subprocess.run([sys.executable,"-B",ROOT/"scripts/gui-smoke.py","--binary",
                                      plugin/"app","--output",plugin/(name+".png")],env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,timeout=120)
@@ -104,6 +110,11 @@ def capture(binary, output, locale):
                 sys.stderr.buffer.write(result.stdout)
                 raise RuntimeError(f"{name} smoke failed: {result.returncode}")
             require(f"PASS: both progress fills rtl={int(rtl)}".encode() in result.stdout, "progress probe")
+            if locale == "ar":
+                marker = arabic_marker(name).encode("ascii")
+                require(result.stdout.splitlines().count(marker) == 1, "wrong or forced Arabic locale")
+                (output/(name+".locale")).write_bytes(marker+b"\n")
+                print("PASS Arabic Qt locale", name, "native" if rtl else "control")
             for copying, scene in [(False,"list"), (True,"copy")]:
                 for path in reversed(paths):
                     rows = json.loads(path.read_text())
@@ -159,6 +170,10 @@ def verify(output, binary, locale):
     require(manifest["qml"] == sources() and manifest["binary"] == sha(binary)
             and manifest["locale"] == locale, "stale direction evidence")
     for name in ("ltr","rtl"):
+        if locale == "ar":
+            marker = output/(name+".locale")
+            require(not marker.is_symlink() and manifest["files"][marker.name] == sha(marker)
+                    and marker.read_text() == arabic_marker(name)+"\n", "Arabic runtime locale changed")
         for scene in ("list","copy"):
             stem = f"{name}-{scene}"
             for suffix in (".json",".png"):
@@ -173,7 +188,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("binary",type=Path)
     parser.add_argument("output",type=Path)
-    parser.add_argument("--locale",choices=("ru","en"),default="ru")
+    parser.add_argument("--locale",choices=("ru","en","ar"),default="ru")
     parser.add_argument("--verify",action="store_true")
     args = parser.parse_args()
     if args.verify:

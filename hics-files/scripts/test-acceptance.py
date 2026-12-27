@@ -14,6 +14,25 @@ import acceptance_contract as rules
 
 
 class Acceptance(unittest.TestCase):
+    def test_batch_trace_requires_full_unique_transfer_count(self):
+        line = "PASS F5 ext4 windows=79 files=5000 FICLONE=0 copy_file_range=5000"
+        cli.audit_script("script:batch-trace", line)
+        for bad in (line + "\n" + line, line.replace("79", "78"), line[:-1] + "1",
+                    line.replace("range=5000", "range=4999")):
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:batch-trace", bad)
+
+    def test_direction_needs_native_arabic_and_ltr_control(self):
+        lines = ["PASS fresh VIEWS COPY", "PASS Arabic Qt locale rtl native",
+                 "PASS Arabic Qt locale ltr control"]
+        for locale in ("ru", "en", "ar"):
+            lines.extend([f"PASS RTL comparison policy {locale} UNREVIEWED",
+                          f"PASS mirrored headers, cells, controls and both progress tracks {locale}"])
+        cli.audit_script("script:direction", "\n".join(lines))
+        for index in range(len(lines)):
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:direction", "\n".join(lines[:index] + lines[index+1:]))
+
     def test_module_moves_keep_exactly_one_stage_per_probe(self):
         for prefix, before, after, tests in rules._MOVES:
             old = [prefix + before + test for test in tests]

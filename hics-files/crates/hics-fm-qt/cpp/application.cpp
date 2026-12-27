@@ -449,9 +449,14 @@ void load_ui(QQmlApplicationEngine& engine) {
                                   Qt::QueuedConnection);
         return;
     }
-    // REQ-I18N-024: the layout direction follows the application locale (Qt's default),
-    // and the probe can force right-to-left so mirroring is testable on any machine.
-    if (qEnvironmentVariableIntValue("HICS_FM_FORCE_RTL") == 1)
+    // Qt's translation fallback can be English even on an RTL desktop.
+    // Preserve the system direction independently of the available catalog.
+    const bool nativeRtl = QLocale::system().textDirection() == Qt::RightToLeft;
+    const bool ltrControl = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRANSFER_FIGURE") == 1
+        && qEnvironmentVariable("HICS_FM_FORCE_RTL") == "0";
+    if (ltrControl)
+        QGuiApplication::setLayoutDirection(Qt::LeftToRight);
+    else if (nativeRtl || qEnvironmentVariableIntValue("HICS_FM_FORCE_RTL") == 1)
         QGuiApplication::setLayoutDirection(Qt::RightToLeft);
     register_blob_types();
     qmlRegisterType<hics::BatchRenameModel>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "BatchRenameModel");
@@ -1205,7 +1210,7 @@ void SmokeProbe::check() {
     }
     // Synthetic rendering fixture only: native byte observations are tested in Rust.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRANSFER_FIGURE")==1 && m_transferFigureStage!=6) {
-        const bool english = qEnvironmentVariable("HICS_FM_UI_LANGUAGE")=="en";
+        const bool english = QCoreApplication::translate("CopyDialog", "Paused") == QStringLiteral("Paused");
         auto* view=root->findChild<QQuickItem*>("folderView"); auto* dialog=root->findChild<QObject*>("copyDialog");
         auto* job=root->findChild<QObject*>("copyJob"); auto* destination=root->findChild<QObject*>("copyDestinationModel");
         if(!view || !dialog || !job || !destination){finishSmoke(361);return;}
@@ -1227,7 +1232,7 @@ void SmokeProbe::check() {
         }
         if(m_transferFigureStage==11) {
             auto* count=root->findChild<QQuickItem*>("copyPreflightProgress");auto* data=root->findChild<QQuickItem*>("copyTransferProgress");
-            if(!count || !data || !count->isVisible() || data->isVisible() || !count->property("text").toString().contains("4") || !count->property("text").toString().contains("12") || !clickPause()){finishSmoke(374);return;}
+            if(!count || !data || !count->isVisible() || data->isVisible() || !count->property("text").toString().contains(QLocale().toString(4)) || !count->property("text").toString().contains(QLocale().toString(12)) || !clickPause()){finishSmoke(374);return;}
             frame(12);return;
         }
         if(m_transferFigureStage==12) {
@@ -1277,6 +1282,10 @@ void SmokeProbe::check() {
                     finishSmoke(376); return;
                 }
             }
+            std::fprintf(stderr, "Qt system locale=%s native-rtl=%d override=%s\n",
+                         qPrintable(QLocale::system().name()),
+                         int(QLocale::system().textDirection() == Qt::RightToLeft),
+                         qPrintable(qEnvironmentVariable("HICS_FM_FORCE_RTL", "none")));
             std::fprintf(stderr, "PASS: both progress fills rtl=%d\n", int(rtl));
             auto* label=root->findChild<QQuickItem*>("copyTransferProgress");auto* bar=root->findChild<QQuickItem*>("copyTransferBar");
             FormatHelper humanFormat;
@@ -1299,7 +1308,7 @@ void SmokeProbe::check() {
                 || !reportText.toString().contains(humanFormat.dataSizeText("1073741824")) || reportText.toString().contains("1073741824")) {finishSmoke(379);return;}
             std::fprintf(stderr,"PASS synthetic actual Copy current/total/space/summary/report human units; exact JSON currentBytes retained\n");
             auto* estimate=root->findChild<QQuickItem*>("copyTransferEstimate");
-            if(!estimate || !estimate->isVisible() || !estimate->property("text").toString().contains("43")){finishSmoke(367);return;}
+            if(!estimate || !estimate->isVisible() || !estimate->property("text").toString().contains(QLocale().toString(43))){finishSmoke(367);return;}
             if(!clickPause() || !job->property("pauseRequested").toBool()){finishSmoke(370);return;}
             frame(8);return;
         }
@@ -1344,7 +1353,7 @@ void SmokeProbe::check() {
             auto* label=root->findChild<QQuickItem*>("copyUncertainDirect");
             const auto text=label ? label->property("text").toString() : QString();
             const auto expectedPath = FormatHelper().displayPath(QStringLiteral("file:///target/raw-%FF%23.bin"));
-            if (!label || !label->isVisible() || !text.contains("853") || !text.contains(expectedPath)) {
+            if (!label || !label->isVisible() || !text.contains(QLocale().toString(853)) || !text.contains(expectedPath)) {
                 qWarning() << "Interrupted copy expected 853 and isolated path" << expectedPath << "actual" << text;
                 finishSmoke(365);
                 return;

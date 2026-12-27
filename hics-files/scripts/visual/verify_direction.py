@@ -11,7 +11,7 @@ if __name__ == "__main__":
     output.mkdir()
     folder = Path(__file__).parent
     subprocess.run([sys.executable,"-B",folder/"test_direction.py"],check=True)
-    for locale in ("ru","en"):
+    for locale in ("ru","en","ar"):
         capture(binary,output/locale,locale)
     run = output/"sample"
     subprocess.run([sys.executable,"-B",folder/"run.py","--binary",binary,"--output",run,
