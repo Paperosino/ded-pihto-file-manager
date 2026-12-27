@@ -441,10 +441,28 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Подмена каталогов закладок, корзины, источника MIME и перенаправление конфигурации",
+      "expected": "Запись остаётся в исходном каталоге. Блокировка перепроверяется. Внешние ссылки не открываются с ослабленными флагами в open_input.",
+      "observed": "Отказ при подмене файла и блокировки. Трасса проверяет открытие MIME, откат .trashinfo и публикацию закладок и разделов.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-backend-local:mime::source::mime_cache_bounds_and_redirects + rust:hics-fm-backend-local:mime::source::mime_probe_refuses_substitution_and_retains_parent + rust:hics-fm-backend-local:trash::publish::claim_probes_and_rollback_stay_with_the_original_pair + rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info + rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock + rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects + rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:mime::source::mime_cache_bounds_and_redirects",
+        "rust:hics-fm-backend-local:mime::source::mime_probe_refuses_substitution_and_retains_parent",
+        "rust:hics-fm-backend-local:trash::publish::claim_probes_and_rollback_stay_with_the_original_pair",
+        "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
+        "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
+        "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
+        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`.",
       "verdict": "NOT RUN",
-      "reason": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется трассировка за пределами 12 сценариев. Чтение внешней символьной ссылки конфига допускает NO_MAGICLINKS без BENEATH. Проверка и замена существующего файла разделены."
+      "reason": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
     }
   ],
-  "criteria_change": "8abbfd8f. Дополнительная диагностика без принятия требования. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "6ac19af3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

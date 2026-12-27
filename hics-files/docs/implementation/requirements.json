@@ -17317,9 +17317,12 @@
         "rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs",
         "rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections",
         "rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes",
-        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes"
+        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
+        "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
+        "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
+        "script:batch-trace"
       ],
-      "remaining": "VFS 237,13 мс, cp 130,07 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены."
+      "remaining": "VFS 238,33 мс, cp 129,95 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены."
     },
     {
       "id": "REQ-OPS-133",
@@ -18304,9 +18307,12 @@
         "rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs",
         "rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections",
         "rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes",
-        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes"
+        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
+        "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
+        "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
+        "script:batch-trace"
       ],
-      "remaining": "VFS 237,13 мс, cp 130,07 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "VFS 238,33 мс, cp 129,95 мс. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-172",
@@ -18346,9 +18352,12 @@
         "rust:hics-fm-qt:copy_sources::tests::large_selection_preserves_wire_identity_and_order",
         "rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections",
         "rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes",
-        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes"
+        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
+        "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
+        "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
+        "script:batch-trace"
       ],
-      "remaining": "F5 normal 1703 мс при бюджете 250 мс, 159 синхронизаций журнала."
+      "remaining": "F5 normal 1547 мс при бюджете 250 мс, 159 синхронизаций журнала."
     },
     {
       "id": "REQ-PERF-173",
@@ -18474,7 +18483,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Тёплый запуск до первого кадра 770,74 мс, до интерактивности 831,27 мс. Лимит 400 мс превышен на локальном стенде. Нужен эталонный стенд."
+      "remaining": "Повторная серия, первый кадр 729,79 мс, интерактивность 789,69 мс. Локальный стенд выше 400 мс. Требуется эталонный стенд."
     },
     {
       "id": "REQ-PERF-177",
@@ -18506,7 +18515,7 @@
         "script:tab-reuse",
         "script:live-window"
       ],
-      "remaining": "Окно при работающем процессе, первый кадр / готовность. Пустая папка 759,53 / 834,00 мс, 10 000 файлов 749,86 / 1196,21 мс. Вкладки 24,36 / 32,26 мс. Окно превышает 120 мс."
+      "remaining": "Окно, первый кадр / готовность. Пустая папка 708,13 / 782,43 мс, 10 000 файлов 706,10 / 1144,34 мс. Вкладки 31,11 / 32,27 мс. Окно превышает 120 мс."
     },
     {
       "id": "REQ-PERF-201",
@@ -18541,9 +18550,12 @@
         "rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs",
         "rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections",
         "rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes",
-        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes"
+        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
+        "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
+        "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
+        "script:batch-trace"
       ],
-      "remaining": "VFS 237,13 мс, cp 130,07 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "VFS 238,33 мс, cp 129,95 мс. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-202",
@@ -20894,9 +20906,16 @@
         "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
         "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf",
         "rust:hics-fm-qt:preferences::persistence::config_and_backup_follow_pinned_parent",
-        "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link"
+        "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link",
+        "rust:hics-fm-backend-local:mime::source::mime_cache_bounds_and_redirects",
+        "rust:hics-fm-backend-local:mime::source::mime_probe_refuses_substitution_and_retains_parent",
+        "rust:hics-fm-backend-local:trash::publish::claim_probes_and_rollback_stay_with_the_original_pair",
+        "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
+        "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
+        "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
+        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets"
       ],
-      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется трассировка за пределами 12 сценариев. Чтение внешней символьной ссылки конфига допускает NO_MAGICLINKS без BENEATH. Проверка и замена существующего файла разделены."
+      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
     },
     {
       "id": "REQ-SEC-021",
@@ -21009,9 +21028,16 @@
         "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
         "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf",
         "rust:hics-fm-qt:preferences::persistence::config_and_backup_follow_pinned_parent",
-        "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link"
+        "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link",
+        "rust:hics-fm-backend-local:mime::source::mime_cache_bounds_and_redirects",
+        "rust:hics-fm-backend-local:mime::source::mime_probe_refuses_substitution_and_retains_parent",
+        "rust:hics-fm-backend-local:trash::publish::claim_probes_and_rollback_stay_with_the_original_pair",
+        "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
+        "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
+        "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
+        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets"
       ],
-      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется трассировка за пределами 12 сценариев. Чтение внешней символьной ссылки конфига допускает NO_MAGICLINKS без BENEATH. Проверка и замена существующего файла разделены."
+      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
     },
     {
       "id": "REQ-SEC-022",
@@ -30857,7 +30883,7 @@
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Тёплый запуск до первого кадра 770,74 мс, до интерактивности 831,27 мс. Лимит 400 мс превышен на локальном стенде. Нужен эталонный стенд."
+      "remaining": "Повторная серия, первый кадр 729,79 мс, интерактивность 789,69 мс. Локальный стенд выше 400 мс. Требуется эталонный стенд."
     },
     {
       "id": "REQ-UX-002",
@@ -31675,9 +31701,16 @@
         "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
         "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf",
         "rust:hics-fm-qt:preferences::persistence::config_and_backup_follow_pinned_parent",
-        "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link"
+        "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link",
+        "rust:hics-fm-backend-local:mime::source::mime_cache_bounds_and_redirects",
+        "rust:hics-fm-backend-local:mime::source::mime_probe_refuses_substitution_and_retains_parent",
+        "rust:hics-fm-backend-local:trash::publish::claim_probes_and_rollback_stay_with_the_original_pair",
+        "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
+        "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
+        "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
+        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets"
       ],
-      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется трассировка за пределами 12 сценариев. Чтение внешней символьной ссылки конфига допускает NO_MAGICLINKS без BENEATH. Проверка и замена существующего файла разделены."
+      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
     },
     {
       "id": "REQ-VFS-033",
@@ -31782,9 +31815,16 @@
         "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
         "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf",
         "rust:hics-fm-qt:preferences::persistence::config_and_backup_follow_pinned_parent",
-        "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link"
+        "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link",
+        "rust:hics-fm-backend-local:mime::source::mime_cache_bounds_and_redirects",
+        "rust:hics-fm-backend-local:mime::source::mime_probe_refuses_substitution_and_retains_parent",
+        "rust:hics-fm-backend-local:trash::publish::claim_probes_and_rollback_stay_with_the_original_pair",
+        "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
+        "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
+        "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
+        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets"
       ],
-      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется трассировка за пределами 12 сценариев. Чтение внешней символьной ссылки конфига допускает NO_MAGICLINKS без BENEATH. Проверка и замена существующего файла разделены."
+      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
     },
     {
       "id": "REQ-VFS-034",

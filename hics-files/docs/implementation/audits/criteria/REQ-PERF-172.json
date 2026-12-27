@@ -146,9 +146,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Групповой запрос метаданных исходных файлов в обычном режиме F5",
+      "expected": "При коротком ответе повторить запросы по одному. При подмене не публиковать изменённый источник.",
+      "observed": "Проверены подмена после группового запроса и сохранность опубликованного префикса, откат на пофайловое чтение и строгие барьеры.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows + rust:hics-fm-ops:strict_copy_still_fences_each_publication + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
+        "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "F5 normal 1703 мс при бюджете 250 мс, 159 синхронизаций журнала.",
+      "reason": "F5 normal 1547 мс при бюджете 250 мс, 159 синхронизаций журнала.",
       "observed": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -158,5 +171,5 @@
       ]
     }
   ],
-  "criteria_change": "8abbfd8f. Дополнительная диагностика без принятия требования. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "6ac19af3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

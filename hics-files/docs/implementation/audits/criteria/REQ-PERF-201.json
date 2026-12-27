@@ -133,9 +133,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Групповой запрос метаданных исходных файлов в обычном режиме F5",
+      "expected": "При коротком ответе повторить запросы по одному. При подмене не публиковать изменённый источник.",
+      "observed": "Проверены подмена после группового запроса и сохранность опубликованного префикса, откат на пофайловое чтение и строгие барьеры.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows + rust:hics-fm-ops:strict_copy_still_fences_each_publication + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
+        "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE`",
       "verdict": "FAIL",
-      "reason": "VFS 237,13 мс, cp 130,07 мс. Превышены 120 мс и 1,5× cp.",
+      "reason": "VFS 238,33 мс, cp 129,95 мс. Превышены 120 мс и 1,5× cp.",
       "observed": "Release VFS 248,30 мс при бюджете 120 мс. Пакеты по 64 файла, 79 групп без fallback.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -145,5 +158,5 @@
       ]
     }
   ],
-  "criteria_change": "8abbfd8f. Дополнительная диагностика без принятия требования. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "6ac19af3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }
