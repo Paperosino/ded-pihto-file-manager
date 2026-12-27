@@ -373,10 +373,26 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Сохранить объект при операции с базой ключей, повторном PUT и восстановлении индекса",
+      "expected": "Читать закреплённый файл независимо от курсора, не переносить очистку на подменённый каталог.",
+      "observed": "Трассы pread64 подтверждают независимые чтения. Ошибка чтения ключей и короткий PUT отклонены. Смена каталога не перенаправила восстановление и квоту.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-search:durable::tests::quota_recovery_and_purge_stay_with_owner_after_cache_swap + rust:hics-fm-storage:native::auth::hosts::tests::pinned_lookup_matches_openssh_hashes_aliases_and_multiple_keys + rust:hics-fm-storage:native::auth::hosts::tests::unreadable_or_invalid_trust_records_never_offer_first_use + rust:hics-fm-storage:native::transfer::positioned::tests::bounded_put_rejects_short_source + rust:hics-fm-storage:native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-search:durable::tests::quota_recovery_and_purge_stay_with_owner_after_cache_swap",
+        "rust:hics-fm-storage:native::auth::hosts::tests::pinned_lookup_matches_openssh_hashes_aliases_and_multiple_keys",
+        "rust:hics-fm-storage:native::auth::hosts::tests::unreadable_or_invalid_trust_records_never_offer_first_use",
+        "rust:hics-fm-storage:native::transfer::positioned::tests::bounded_put_rejects_short_source",
+        "rust:hics-fm-storage:native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том.",
       "verdict": "NOT RUN",
-      "reason": "Остаются обращения через числовые ссылки procfs для inotify, russh и отображения сегментов Tantivy. Нужна сквозная трассировка за пределами девяти сценариев. Проверка inode и unlinkat остаются разными вызовами."
+      "reason": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется сквозная трассировка за пределами 11 сценариев. Сравнение inode и unlinkat остаются разными вызовами."
     }
   ],
-  "criteria_change": "Дополнительные пробы 9bdbb4411d0323ceed9cbdf3c015c5bbe33236c8. Трассировка выборочная, полный контракт остаётся открытым."
+  "criteria_change": "Дополнение a2ec2a47. Локальная диагностика. Полные условия оставлены открытыми."
 }

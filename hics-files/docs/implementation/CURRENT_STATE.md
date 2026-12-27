@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+27 декабря · a2ec2a47. 1810 met, 20 partial, 48 unassessed. [SSH, DAV, индекс](TRASH_DESCRIPTOR.md), [90 запусков Release](FIRST_FRAME_OBSERVERS.md).
+
 27 декабря · 9bdbb441. 1810 met, 20 partial, 48 unassessed. 129 диагностических стадий, 20 адресных Rust-проб и девять трасс. [Границы](TRASH_DESCRIPTOR.md).
 
 27 декабря · f892f867. 1810 met, 20 partial, 48 unassessed. [Результаты 101 стадии](sessions/20261225T182913Z.md).
