@@ -93,6 +93,20 @@ static void run() {
       auto key = [&](Qt::Key k, Qt::KeyboardModifiers mod = Qt::NoModifier) {
         QTest::keyClick(w, k, mod);
       };
+      // A fresh profile offers telemetry before shortcuts reach the view.
+      // Dismiss without recording consent, including after a restart.
+      auto consent = w->findChild<QObject *>("telemetryDialog");
+      if (!consent || !consent->property("offered").toBool())
+        return;
+      if (consent->property("visible").toBool()) {
+        if (consent->property("opened").toBool()) {
+          if (mouse)
+            click(item("cancelTelemetry"));
+          else
+            key(Qt::Key_Escape);
+        }
+        return;
+      }
       const auto phase = qEnvironmentVariable("PHASE");
       const bool resumed = phase == "resumed";
       if (resumed && step == 0) {

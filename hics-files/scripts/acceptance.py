@@ -655,6 +655,9 @@ def audit_script(stage,text):
         exact_lines(text,[f"PASS folder-state {fixture} {phase}" for fixture in ("columns","tabs","filters")
                           for phase in ("initial","restored")]+["PASS folder-state checkpoint restored"])
     elif stage=="script:direction":
+        for loc in ("ru","en"):
+            require(len(re.findall(rf"^PASS RTL comparison policy {loc} (?:UNREVIEWED|MATCH|DIFF)$",text,re.M))==1,
+                    f"missing or duplicate RTL comparison for {loc}")
         exact_lines(text,["PASS mirrored headers, cells, controls and both progress tracks "+loc
                           for loc in ("ru","en")]+["PASS fresh VIEWS COPY"])
     elif stage=="script:virtual-rows":

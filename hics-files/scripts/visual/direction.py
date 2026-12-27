@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from PIL import Image
+from policy import decide
 
 ROOT = Path(__file__).resolve().parents[2]
 HEADERS = ("headerNameSlot", "headerSizeSlot", "headerModifiedSlot")
@@ -129,6 +130,28 @@ def capture(binary, output, locale):
     (output/"manifest.json").write_text(json.dumps(dict(locale=locale,binary=digest,qml=before,
         files={p.name:sha(p) for p in sorted(output.iterdir())}),indent=2)+"\n")
     verify(output, binary, locale)
+    approved_comparison(output, locale)
+
+
+def approved_comparison(output, locale, *, root=ROOT, selected=None):
+    # Keep the direction evidence (including LTR controls) distinct from
+    # the two PNGs that an independent reviewer may approve for this locale.
+    comparison = output/"rtl-review"
+    candidate = comparison/"candidate"
+    for scene in ("list", "copy"):
+        folder = candidate/scene
+        folder.mkdir(parents=True, exist_ok=False)
+        # Compare the real list and the two progress tracks. The temporary
+        # home path and the free-space footer vary even on consecutive runs.
+        # Full captures remain intact for geometry checks and manual review.
+        with Image.open(output/f"rtl-{scene}.png") as frame:
+            require(frame.size == (1100, 760), "unexpected RTL fixture size")
+            area = (0, 110, 1100, 655) if scene == "list" else (196, 336, 904, 642)
+            frame.crop(area).save(folder/"frame.png")
+    result = decide("rtl-"+locale, candidate, comparison, selected=selected, root=root)
+    require(not result["blockers"], str(result["blockers"]))
+    print("PASS RTL comparison policy", locale, result["reference"])
+    return result
 
 
 def verify(output, binary, locale):

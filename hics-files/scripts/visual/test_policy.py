@@ -30,7 +30,8 @@ class PolicyTests(unittest.TestCase):
 
     def paint(self, folder, colour):
         (folder/self.file.parent).mkdir(parents=True, exist_ok=True)
-        Image.new("RGB",(64,64),colour).save(folder/self.file)
+        size = {"list": (1100,545), "copy": (708,306)}.get(self.file.parent.name, (64,64))
+        Image.new("RGB",size,colour).save(folder/self.file)
 
     def check_case(self, selected=None, **kw):
         self.out = Path(tempfile.mkdtemp(dir=self.root))
@@ -46,6 +47,31 @@ class PolicyTests(unittest.TestCase):
         subprocess.run(["ssh-keygen","-Y","sign","-n","hics-visual-v1","-f",key,path],
                        check=True,capture_output=True)
         os.environ["HICS_VISUAL_SIGNERS"]="visual-reviewer "+key.with_suffix(".pub").read_text()
+
+    def test_rtl_review_is_locale_bound_and_compares_both_scenes(self):
+        from direction import approved_comparison
+        def compare(locale, color, selected):
+            folder = Path(tempfile.mkdtemp(dir=self.root))
+            for scene in ("list","copy"):
+                Image.new("RGB",(1100,760),color).save(folder/f"rtl-{scene}.png")
+            with redirect_stdout(io.StringIO()):
+                return approved_comparison(folder, locale, root=self.root, selected=selected)
+        self.assertEqual(compare("ru","black","development")["reference"],"UNREVIEWED")
+        os.environ["HICS_VISUAL_STABLE"] = "rtl-ru,rtl-en"
+        with self.assertRaisesRegex(ValueError, "signed references"):
+            compare("ru","black","release")
+        self.ref = self.root/"visual-baselines/rtl-ru"
+        self.file = Path("list/frame.png")
+        self.paint(self.ref, "black")
+        self.file = Path("copy/frame.png")
+        self.sign()
+        self.assertEqual(compare("ru","black","release")["reference"],"MATCH")
+        with self.assertRaisesRegex(ValueError,"signed references"):
+            compare("en","black","release")
+        self.assertEqual(compare("ru","white","development")["changes"],
+                         ["copy/frame.png","list/frame.png"])
+        with self.assertRaisesRegex(ValueError,"stable frame differs"):
+            compare("ru","white","release")
 
     def test_default_and_unsigned(self):
         self.assertEqual(mode(),"development")

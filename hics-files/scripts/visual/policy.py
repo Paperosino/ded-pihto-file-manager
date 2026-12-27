@@ -9,7 +9,7 @@ from catalog import evaluate, manifest, verify
 
 ROOT = Path(__file__).resolve().parents[2]
 MODES = ("development", "review", "release")
-SUITES = ("components", "product-ru", "product-en")
+SUITES = ("components", "product-ru", "product-en", "rtl-ru", "rtl-en")
 
 
 def configure(parser):
@@ -35,7 +35,7 @@ def stable():
     for entry in entries:
         suite, sep, prefix = entry.strip().partition("/")
         if suite not in SUITES or (sep and not re.fullmatch(r"[a-zA-Z0-9_-]+", prefix)):
-            raise ValueError("Release requires HICS_VISUAL_STABLE: components,product-ru,product-en or suite/scene")
+            raise ValueError("Release requires HICS_VISUAL_STABLE: components,product-ru,product-en,rtl-ru,rtl-en or suite/scene")
         result[suite].add(prefix)
     return result
 

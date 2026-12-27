@@ -634,6 +634,9 @@ def plan(key, matrix, paths, strict=True):
                       "rust:hics-fm-backend-local:metadata_deferral_is_only_for_explicit_provisional_views"))
     if key == "REQ-VFS-093":
         names.add("rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges")
+    if key == "REQ-TEST-122":
+        names.add("script:direction")
+        cases.update(("COPY","VIEWS"))
     if key == "REQ-TEST-080":
         cases.add("SEARCH")
     if key == "REQ-TEST-120":
