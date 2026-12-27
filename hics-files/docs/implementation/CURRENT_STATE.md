@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+27 декабря · 677cbf26. 1810 met, 20 partial, 48 unassessed. [Медиана Ctrl+T на 10 000 файлов около 32 мс](FIRST_FRAME_OBSERVERS.md). [Пакетное копирование](BATCH_COPY_MEASUREMENTS.md).
+
 27 декабря · a2ec2a47. 1810 met, 20 partial, 48 unassessed. [SSH, DAV, индекс](TRASH_DESCRIPTOR.md), [90 запусков Release](FIRST_FRAME_OBSERVERS.md).
 
 27 декабря · 9bdbb441. 1810 met, 20 partial, 48 unassessed. 129 диагностических стадий, 20 адресных Rust-проб и девять трасс. [Границы](TRASH_DESCRIPTOR.md).
