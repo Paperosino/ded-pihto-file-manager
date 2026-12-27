@@ -130,6 +130,7 @@ impl OperationEngine {
                 context.child(),
                 MoveMode::Ordinary,
                 None,
+                None,
             )
             .await?;
         let expected = receipt
@@ -200,7 +201,7 @@ impl OperationEngine {
             source: folder.directory.clone(),
             expected: folder.expected,
         };
-        match self.run(mutation, cleanup, MoveMode::Ordinary, None).await {
+        match self.run(mutation, cleanup, MoveMode::Ordinary, None, None).await {
             Ok(_) => Ok(()),
             Err(error @ OperationError::Uncertain { .. }) => Err(error),
             Err(error) => Err(VfsError::Published {

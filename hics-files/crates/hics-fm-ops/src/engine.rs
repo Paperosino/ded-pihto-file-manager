@@ -25,6 +25,7 @@ pub use storage::{StorageAttempt, StorageOutcome};
 mod copy_batch_undo;
 mod copy_window;
 mod extraction_undo;
+mod startup;
 pub use extraction_undo::StageError;
 #[path = "retirement.rs"]
 mod retirement;
@@ -336,22 +337,7 @@ impl OperationEngine {
         })
         .await
         .map_err(|error| OperationError::worker_failure("operation", error))??;
-        if journal.tail_offset().is_some() || journal.unresolved().next().is_some() {
-            return Err(OperationError::RecoveryRequired);
-        }
-        Ok(Self(Arc::new(Inner {
-            spawner,
-            backend,
-            sources: Arc::new(BackendRegistry::default()),
-            stream_destination: None,
-            // LOCK: All engines sharing a journal serialize append and state transitions.
-            journal: Arc::new(Mutex::new(journal)),
-            queue: Arc::new(Semaphore::new(64)),
-            running: Arc::new(Semaphore::new(RUNNING as usize)),
-            directories: StdMutex::new(BTreeMap::new()),
-            paused: AtomicBool::new(false),
-            closing: AtomicBool::new(false),
-        })))
+        Self::from_locked_journal(journal, backend, spawner)
     }
     /// # Errors: returns an error when the operation fails.
     /// Admit at most 64 requests and 4 running jobs. Dropping the caller cancels
@@ -370,7 +356,7 @@ impl OperationEngine {
         mode: MoveMode,
     ) -> Result<Receipt, OperationError> {
         self.admitted(context, move |engine, context| async move {
-            engine.run(mutation, context, mode, None).await
+            engine.run(mutation, context, mode, None, None).await
         })
         .await
     }
@@ -479,6 +465,7 @@ impl OperationEngine {
         mut context: OpContext,
         mode: MoveMode,
         mut pending_commit: Option<&mut copy_window::WindowLog>,
+        reserved: Option<OpId>,
     ) -> Result<Receipt, OperationError> {
         self.ready()?;
         context.check()?;
@@ -825,7 +812,10 @@ impl OperationEngine {
             let op = self
                 .journal(move |journal| {
                     admission_context.check()?;
-                    let op = OpId::new()?;
+                    let op = match reserved {
+                        Some(id) => id,
+                        None => OpId::new()?,
+                    };
                     let trash_chain = mode.check_admission(journal, op)?;
                     let mut begin = Event::new(
                         op,

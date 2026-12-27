@@ -461,6 +461,8 @@ def audit_script(stage,text):
                           "PASS isolated ZIP, nested read, recovery and CRC refusal",
                           "PASS unprivileged TAR modes and bytes",
                           "PASS ten unsafe ZIP refusals and intact sentinel"])
+    elif stage=="script:startup-orphans":
+        exact_lines(text,["PASS GUI startup moved only expired journal-owned stage to trash"])
     elif stage=="script:table-view":
         exact_lines(text,["PASS GUI external table columns and keyboard selection",
                           "PASS GUI incompatible table hidden and built-in list available"])
@@ -1328,6 +1330,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-decode":PY+["scripts/test-compressed-tar.py",binary.with_name("hics-fm-cli")],
         "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
         "script:archive-boundary":PY+["scripts/archive_boundary.py",binary.with_name("hics-fm-cli")],
+        "script:startup-orphans":["bash","qa/archive-undo/startup.sh",binary,binary.with_name("hics-fm-cli"),out/"startup-orphans"],
         "script:table-view":["bash","qa/table-view/run.sh",binary,out/"table-view"],
         "script:archive-aes":["bash","qa/archive-aes/run.sh",binary,out/"archive-aes"],
         "script:archive-legacy":["bash","qa/archive-extract/legacy.sh",binary,out/"legacy"],

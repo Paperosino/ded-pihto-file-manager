@@ -23,6 +23,7 @@ mod mount_signals;
 pub use mount_signals::monitor_mounts;
 mod move_tree;
 mod operations;
+pub use operations::cleanup_abandoned_extractions;
 mod paste_job;
 pub use places::places_json;
 mod places;

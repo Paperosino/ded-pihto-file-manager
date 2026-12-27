@@ -1,6 +1,10 @@
 //! Recover a private extraction stage by operation ID, never by a supplied pathname.
 use super::*;
 
+pub(super) fn stage_leaf(op: OpId) -> String {
+    format!(".hics-extract-{:032x}.partial", u128::from(op.0))
+}
+
 struct Stage {
     uri: Uri,
     parent: ObjectIdentity,
@@ -179,22 +183,23 @@ impl OperationEngine {
             return Err("local destination required".into());
         }
         let (parent, expected_parent) = self.move_parent(&target, &ctx).await?;
-        let mut buf = [0; 16];
-        getrandom::fill(&mut buf).map_err(|_| "random source unavailable")?;
-        let stage = parent
-            .join(format!(".hics-extract-{:032x}.partial", u128::from_le_bytes(buf)).as_bytes())?;
+        let op = OpId::new().map_err(OperationError::from)?;
+        let stage = parent.join(stage_leaf(op).as_bytes())?;
+        let mutation =
+            Mutation::MkdirChecked { target: stage.clone(), mode: 0o700, expected_parent };
         let receipt = self
-            .execute(
-                Mutation::MkdirChecked { target: stage.clone(), mode: 0o700, expected_parent },
-                ctx.child(),
-            )
+            .admitted(ctx.child(), move |engine, context| async move {
+                engine.run(mutation, context, MoveMode::Ordinary, None, Some(op)).await
+            })
             .await?;
-        let op = receipt.op;
         begin(op, &stage)?;
         let id = receipt.created_directory.ok_or("unconfirmed staging directory")?;
         let staged = stage.clone();
         let child = ctx.child();
+        // An abandoned caller must not release the journal flock while decoding.
+        let lease = self.clone();
         let root = tokio::task::spawn_blocking(move || -> StageResult<File> {
+            let _lease = lease;
             let root = pin(&staged, id)?;
             write(&root, &child, op, &staged)?;
             Ok(root)
@@ -213,5 +218,54 @@ impl OperationEngine {
             .await?;
         drop(root);
         Ok(published)
+    }
+}
+
+impl OperationEngine {
+    pub(super) async fn expired_stage(
+        &self,
+        op: OpId,
+        cutoff: Duration,
+        context: &OpContext,
+    ) -> Result<bool, OperationError> {
+        let Some(stage) = self.journal(move |j| Ok(lookup(j, op))).await? else { return Ok(false) };
+        let raw = stage.uri.local_bytes();
+        let end = raw.iter().rposition(|b| *b == b'/').ok_or_else(refused)?;
+        if raw.get(end + 1..) != Some(stage_leaf(op).as_bytes()) {
+            return Ok(false);
+        }
+        let parent = Uri::from_absolute_bytes(raw.get(..end.max(1)).ok_or_else(refused)?)
+            .map_err(|_| refused())?;
+        for (uri, key) in [(&parent, stage.parent), (&stage.uri, stage.directory)] {
+            let stat = match self
+                .0
+                .backend
+                .stat(uri, Follow::NoFollow, StatSync::Refresh, context.child())
+                .await
+            {
+                Err(VfsError::NotFound { .. }) => return Ok(false),
+                result => result?,
+            };
+            if stat.kind != EntryKind::Directory
+                || stat.local_identity.map(ObjectIdentity::from) != Some(key)
+            {
+                return Ok(false);
+            }
+            if uri == &stage.uri {
+                if stat.uid != Some(rustix::process::geteuid().as_raw())
+                    || stat.mode.map(|bits| bits & 0o7777) != Some(0o700)
+                {
+                    return Ok(false);
+                }
+                for time in [stat.btime, stat.mtime, stat.ctime] {
+                    let Some(t) = time else { return Ok(false) };
+                    let Ok(seconds) = u64::try_from(t.sec) else { return Ok(false) };
+                    if t.nsec >= 1_000_000_000 || Duration::new(seconds, t.nsec) >= cutoff {
+                        return Ok(false);
+                    }
+                }
+            }
+        }
+        Ok(true)
     }
 }

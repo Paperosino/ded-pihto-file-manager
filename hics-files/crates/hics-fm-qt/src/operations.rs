@@ -17,10 +17,50 @@ fn operation_providers() -> Result<OperationProviders, hics_fm_vfs::VfsError> {
     hics_fm_backend_archive::ArchiveBackend::default().register(&mut registry)?;
     Ok((local, Arc::new(registry), stream))
 }
+// Never open a second journal handle during lazy initialization.
+static STARTUP: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Run after the first frame; an absent journal stays absent.
+pub async fn cleanup_abandoned_extractions() {
+    let _guard = STARTUP.lock().await;
+    if ENGINE.get().is_some() {
+        return;
+    }
+    let Ok(path) = journal_path() else { return };
+    let mut ctx = OpContext::new(hics_fm_core::DirGeneration(0));
+    ctx.deadline = Some(std::time::Instant::now() + Duration::from_secs(5));
+    match OperationEngine::open_for_startup_cleanup(
+        path,
+        Arc::new(LocalBackend),
+        Limits::default(),
+        std::time::SystemTime::now(),
+        ctx,
+    )
+    .await
+    {
+        Ok(0) => {},
+        Ok(count) => {
+            tracing::info!(target: "hics_files", component = "startup_cleanup", count, "Moved expired extraction stages to trash")
+        },
+        Err(OperationError::Journal(JournalError::Io(error)))
+            if error.kind() == std::io::ErrorKind::WouldBlock => {},
+        Err(error) => {
+            let reason = match error {
+                OperationError::Journal(_) => "journal",
+                OperationError::RecoveryRequired => "recovery",
+                OperationError::Backend(_) => "filesystem",
+                _ => "operation",
+            };
+            tracing::warn!(target: "hics_files", component = "startup_cleanup", reason, "Deferred cleanup of interrupted extractions");
+        },
+    }
+}
+
 static ENGINE: tokio::sync::OnceCell<OperationEngine> = tokio::sync::OnceCell::const_new();
 pub(crate) async fn engine() -> Result<&'static OperationEngine, OperationError> {
     ENGINE
         .get_or_try_init(|| async {
+            let _guard = STARTUP.lock().await;
             let (backend, sources, stream_destination) = operation_providers()?;
             OperationEngine::open_with_providers(
                 journal_path()?,
@@ -40,6 +80,7 @@ pub(crate) fn active_engine() -> Option<&'static OperationEngine> {
 async fn recovery_engine() -> Result<&'static OperationEngine, OperationError> {
     ENGINE
         .get_or_try_init(|| async {
+            let _guard = STARTUP.lock().await;
             let (backend, sources, stream_destination) = operation_providers()?;
             OperationEngine::open_for_recovery_with_providers(
                 journal_path()?,

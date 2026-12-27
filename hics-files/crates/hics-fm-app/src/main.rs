@@ -230,7 +230,7 @@ fn run_session(
             }
         };
         // Finish a started configuration read even if the GUI exits during setup.
-        let (watch, ()) = tokio::join!(places, async {
+        let (watch, (), ()) = tokio::join!(places, hics_fm_qt::cleanup_abandoned_extractions(), async {
             tokio::select! {
                 _ = &mut shutdown => {},
                 () = hics_fm_qt::monitor_mounts() => { // Sender drop also ends observation during unwinding.
