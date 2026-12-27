@@ -249,10 +249,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Архивы. Закрепление входа и публикация относительно каталога.",
+      "expected": "Подмена имени не меняет читаемый объект, позиции независимы, обход через ссылки запрещён.",
+      "observed": "Проверены повторное открытие, независимость позиций, отказ подмене и публикация через dirfd.",
+      "route": "crates/hics-fm-backend-archive/src/namespace.rs",
+      "check": "rust:hics-fm-backend-archive:namespace::tests::decoder_pin_survives_replacement_without_sharing_access + rust:hics-fm-backend-archive:namespace::tests::archive_entry_and_publication_are_confined",
+      "probes": [
+        "rust:hics-fm-backend-archive:namespace::tests::decoder_pin_survives_replacement_without_sharing_access",
+        "rust:hics-fm-backend-archive:namespace::tests::archive_entry_and_publication_are_confined"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том.",
       "verdict": "NOT RUN",
       "reason": "Нужна проверка остальных входов и бэкендов. Остаются числовая ссылка procfs для reopen_pin и EXDEV при навигации O_PATH. Сравнение перед unlinkat не атомарно."
     }
   ],
-  "criteria_change": "Дополнительные пробы 52a7b04b. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 58a3580284ae8f5c1ce99924c0c570c3186fad6a. Исходные пороги и открытые условия сохранены."
 }

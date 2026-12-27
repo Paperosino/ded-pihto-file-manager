@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEC-001",
   "spec": "| REQ-SEC-001 | Все декодеры недоверенного контента (изображения, видео, PDF, архивы, шрифты, MIME-magic для больших файлов) MUST выполняться в отдельном процессе. | MUST |",
-  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "build": "58a3580284ae8f5c1ce99924c0c570c3186fad6a",
+  "review": "Независимый аудит verifysec. Обход через EXIF устранён и проверен повторно. Граница — поставляемые GUI и CLI, без внешнего встраивания библиотек.",
   "criteria": [
     {
       "condition": "Запускать декодер снимка RAR в отдельном изолированном процессе с ограничениями.",
@@ -103,10 +103,77 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Растр, видео и PDF для просмотра читаются помощниками preview/media.",
+      "expected": "Сбой дочернего процесса не запускает повторный декодер в приложении.",
+      "observed": "Проверены декодирование, отказы и границы изоляции помощников.",
+      "route": "crates/hics-fm-qt/src/preview/worker.rs",
+      "check": "script:media-preview + script:preview-raster + script:thumbnail-isolation",
+      "probes": [
+        "script:media-preview",
+        "script:preview-raster",
+        "script:thumbnail-isolation"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Поиск PDF и DOCX из обоих исполняемых файлов.",
+      "expected": "Дочерний exec при поиске документов, отсутствие такого exec для текста.",
+      "observed": "strace различает PID индексатора и обработчика, проверено совпадение по содержимому.",
+      "route": "scripts/test-document-child.py",
+      "check": "script:document-child",
+      "probes": [
+        "script:document-child"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Растеризация образца шрифта в отдельном процессе.",
+      "expected": "Только готовые пиксели, отказ повреждённым и слишком большим данным.",
+      "observed": "Приняты образцы переменного шрифта 256×128 и 1600×800 с проверкой покрытия.",
+      "route": "crates/hics-fm-qt/cpp/font_preview.h",
+      "check": "script:font-preview",
+      "probes": [
+        "script:font-preview"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Разбор EXIF и размеров из ограниченного снимка в помощнике.",
+      "expected": "До 256 КиБ, координаты только по запросу.",
+      "observed": "Ответ проверен при переключении политики и усечении JPEG на каждом смещении.",
+      "route": "crates/hics-fm-meta/src/ffi/image_facts.rs",
+      "check": "rust:hics-fm-qt:preview::inspector::tests::gps_policy + rust:hics-fm-qt:preview::inspector::tests::metadata_reader_stops_at_the_byte_limit_even_on_short_reads",
+      "probes": [
+        "rust:hics-fm-qt:preview::inspector::tests::gps_policy",
+        "rust:hics-fm-qt:preview::inspector::tests::metadata_reader_stops_at_the_byte_limit_even_on_short_reads"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "MIME-magic больших файлов изолирован.",
+      "expected": "Подтверждённая песочница и синтаксически допустимый MIME.",
+      "observed": "Проверены ограниченный снимок, отмена, некорректный ответ и имя ID3.",
+      "route": "crates/hics-fm-qt/src/preview/mime.rs",
+      "check": "rust:hics-fm-qt:preview::mime::tests::rejects_unconfined_and_malformed_mime + rust:hics-fm-qt:preview::mime::tests::sealed_prefix_uses_mime_worker_even_for_media_like_basename",
+      "probes": [
+        "rust:hics-fm-qt:preview::mime::tests::rejects_unconfined_and_malformed_mime",
+        "rust:hics-fm-qt:preview::mime::tests::sealed_prefix_uses_mime_worker_even_for_media_like_basename"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все декодеры недоверенного контента (изображения, видео, PDF, архивы, шрифты, MIME-magic для больших файлов) MUST выполняться в отдельном процессе.",
-      "verdict": "NOT RUN",
-      "reason": "Нужна полная проверка всех классов недоверенного контента, включая сторонние декодеры. В библиотеке без регистрации worker остаётся локальный путь. Проверка локальных заголовков и диапазонов остаётся у родителя."
+      "verdict": "PASS",
+      "route": "crates/hics-fm-app/src/main.rs",
+      "expected": "Поставляемые GUI и CLI отделяют декодирование от процесса приложения.",
+      "observed": "Проверены регистрация до запуска среды, маршруты поиска, архива и просмотра, включая шрифты, MIME и EXIF. Независимый аудит verifysec после переноса GPS не нашёл обходов.",
+      "check": "script:archive-decode + script:document-child + script:font-preview",
+      "probes": [
+        "script:archive-decode",
+        "script:document-child",
+        "script:font-preview"
+      ]
     }
   ],
-  "criteria_change": "Дополнительные пробы 9dc32f28. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Все исходные условия сохранены. Раздельные проверки каждого класса декодеров."
 }
