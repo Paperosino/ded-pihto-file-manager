@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-017",
+  "spec": "| REQ-ARCV-017 | AES (AE-1/AE-2) MUST поддерживаться на чтение; запись — только AE-2 (AES-256). | MUST | Round-trip тест записи и чтения. |",
+  "build": "a990e80b + 2eb142db, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Проверены оба заголовка, независимый читатель 7z, внешний писатель libarchive, повтор ввода и отсутствие публикации повреждённых данных. Создание ограничено локальными обычными файлами, метод Store. Имена открыты.",
+  "criteria": [
+    {
+      "condition": "Чтение AE-1 и AE-2",
+      "route": "Извлечь здесь с неверным и затем верным паролем",
+      "expected": "Корректные данные обеих версий, повтор без остатка",
+      "observed": "libarchive AE-1 и собственный AE-2 совпали побайтно с оригиналами, повреждение CRC и тега отклонено",
+      "check": "script:archive-aes + script:archive-legacy + rust:hics-fm-backend-archive:aes_external_7z_rejects_bad_final_tag_before_publication + rust:hics-fm-backend-archive:aes_ae1_ae2_verify_all_strengths_crc_and_empty_tag",
+      "probes": [
+        "script:archive-aes",
+        "script:archive-legacy",
+        "rust:hics-fm-backend-archive:aes_external_7z_rejects_bad_final_tag_before_publication",
+        "rust:hics-fm-backend-archive:aes_ae1_ae2_verify_all_strengths_crc_and_empty_tag"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Запись только AE-2 AES-256",
+      "route": "Меню выделения и диалог создания ZIP",
+      "expected": "Обе записи содержат версию 2, силу 3, CRC 0",
+      "observed": "Повтор пароля обязателен. Проверены локальные и центральные заголовки, распаковка 7z и повторное чтение. Коллизия сохраняет исходный архив.",
+      "check": "gui:VIEWS + gui:PALETTE + script:archive-aes + script:archive-create + rust:hics-fm-backend-archive:edit::aes::tests::encrypted_zip_round_trip_and_collision + rust:hics-fm-backend-archive:edit::aes::tests::encrypted_zip_refusal_leaves_no_parts",
+      "probes": [
+        "gui:VIEWS",
+        "gui:PALETTE",
+        "script:archive-aes",
+        "script:archive-create",
+        "rust:hics-fm-backend-archive:edit::aes::tests::encrypted_zip_round_trip_and_collision",
+        "rust:hics-fm-backend-archive:edit::aes::tests::encrypted_zip_refusal_leaves_no_parts"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

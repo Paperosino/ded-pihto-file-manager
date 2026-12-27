@@ -726,3 +726,5 @@ REQ-SRC-083 met, REQ-INT-191 partial. 1816 met / 22 partial / 40 unassessed. С�
 
 ### 178106e3
 REQ-API-022 и REQ-INT-191 приняты. 1818 met / 21 partial / 39 unassessed. Поставщик включается отдельно. Ограничения и процедура установки в FILE_ACTIONS.md.
+
+После a990e80b + 2eb142db принят REQ-ARCV-017. Реестр 1819 met, 21 partial, 38 unassessed. Запись ZIP AES-256 AE-2 и извлечение AE-1/AE-2 описаны в FILE_ACTIONS.md.

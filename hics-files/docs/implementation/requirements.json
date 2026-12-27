@@ -2179,9 +2179,29 @@
       "source": "docs/spec/16-archives.md",
       "line": 477,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/edit/aes.rs",
+        "crates/hics-fm-backend-archive/src/protected/aes.rs",
+        "crates/hics-fm-backend-archive/src/protected.rs",
+        "crates/hics-fm-qt/src/model/namespace_edits.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/ExtractionPanel.qml",
+        "qml/Hics/Files/ArchiveSecret.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-017.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:PALETTE",
+        "gui:VIEWS",
+        "rust:hics-fm-backend-archive:aes_ae1_ae2_verify_all_strengths_crc_and_empty_tag",
+        "rust:hics-fm-backend-archive:aes_external_7z_rejects_bad_final_tag_before_publication",
+        "rust:hics-fm-backend-archive:edit::aes::tests::encrypted_zip_refusal_leaves_no_parts",
+        "rust:hics-fm-backend-archive:edit::aes::tests::encrypted_zip_round_trip_and_collision",
+        "script:archive-aes",
+        "script:archive-create",
+        "script:archive-legacy"
+      ]
     },
     {
       "id": "REQ-ARCV-018",

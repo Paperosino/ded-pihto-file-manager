@@ -1,0 +1,159 @@
+{
+  "id": "REQ-ARCV-017",
+  "schema": 2,
+  "sources": "fb1635a5cb906679d86bda2985dcd9bb6728e954d8b92264b2585e2d9a72af0a",
+  "requirement": "9cdabe0acd122e86c5d156ec27f29976305fdee9343ebfb048fa484bdcd425f9",
+  "matrix": "75db55194a619a93545e964ed2152222076c4858af03172f56e8ee60d9b1f63c",
+  "spec": "3c2f11d95c964895317a3986b175ee1e57606802e0f7063b1bc1beea16bc8c57",
+  "status": "PASS",
+  "mode": "development",
+  "base": "7bdc7827ad9c02cca7c75d11012464d6d0f09614",
+  "binary": "88c9c82f74f049ca62535daacc81059218347e5a529a90c59554eca8f3419cb2",
+  "cli": "bed1a6382998a437cac7c6d730c7a814d0e59f95ee88c0170300634cfdc63c70",
+  "environment": "7a2a38819d4d27208328659c266009eabcb54ee2aaea3a2c55ba8e62c09ecd49",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0f33380c9f61133f12a4a9eca6c9616fe7833620f6d8776895d202fe6a79700f"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "0cfdcdd484bf49189fc6760aecbb57d9eed48496b6160b823c9844661b4e57be",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5f70f1c4e2df0636c8f4d909fe1c09c343b22fd1a81714843da8f2bc4f7fec3f",
+      "cacheKey": "403548feb9ac3181a54d76125715128573643c11d76e8fdfce882ab5cfd23546",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8433ee91c0d47e4c46423774f975b858701efbb628cc4e92fd43e8ff11f7411a",
+      "cacheKey": "d4d98afbe0c765714694ec6b9bf13ff5a1ed3381b019a40345f6919c30be3b47",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d3416f2c0ab5923c0f63eeecbd3896fb6396095d1a9a931e88021d073cd234b1",
+      "cacheKey": "f9b07b5ba542701cd3e8a537184cec767cbdaa78bdc7fc933184512f82034715",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:aes_ae1_ae2_verify_all_strengths_crc_and_empty_tag": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6e687d163ac3ceda663fcfe37f83faf4d249fe6ebc7f15c3148edcdc1c11f121",
+      "cacheKey": "ad1b7fe0c4604166e7a22bbba5b4d6419d5176c781955684a8bc92c35db496b8",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:aes_external_7z_rejects_bad_final_tag_before_publication": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a0fe03e630b434b312d3d7f49f90334b23920a6c05b730d23b4fd541811880dc",
+      "cacheKey": "8794888d71cf07e99cb69e99728578686ecdad4f29d7f047a2a9496e303fdce8",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:edit::aes::tests::encrypted_zip_refusal_leaves_no_parts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "125b3046deb10fe9f1ddc0c2c42423472716d6d80fc7f88ec8737adfb7dd1faf",
+      "cacheKey": "64385bef9b9f449fcb96f10103042a0fffdd7450dc1f2367066d9a7156ab211c",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:edit::aes::tests::encrypted_zip_round_trip_and_collision": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4d200e5b22fd91f5c7f671ff14fa4325825b55be7984cd977104d8b394c5a013",
+      "cacheKey": "dce32c6929420c94d964fff28f99993145e9cf9e7b919f92f90a63ee782a7927",
+      "reused": false
+    },
+    "script:archive-aes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fa9a100e6ac0300ed4750d7e44441b246c6ec8c87964c19e059b47ecfb61f707"
+    },
+    "script:archive-create": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9742c78444f11a82ebdc050c9e2ace19e8dda9eedc52f80ab0fe57435a7d9a20"
+    },
+    "script:archive-legacy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b223e4eca564a5b7050623312a214fe8c8a28030c40ba3b95f08c07caefeb5a6"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "06fba0f40eb9c69bb9a65c73e3158594cd9208122fa1177732a2f2670dd08ff7",
+      "cacheKey": "60522b9fea8f345f4a91789b0a870538b4374377647b85faa0d8d2ef68d81394",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "5f39ef48f7a1ee19ea3b6331d97bb61be4b87cbe4083946e8885f8601c5293bf",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "21d8168d808871908145cedacd06f11d159902a3ae03f5c2b00336d2ca56250b",
+      "cacheKey": "6f7f837c50ded5c7e1c8ff8876793edaf831575a3cf1e6a04c0d3574e823cf2f",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "927fa43b2bf184b5cb0db348015697d78573c1e809fe3a83aff6129aa893bb3a",
+      "cacheKey": "e0d1f3c6c94dcca34e08a744af47d6f0324379e94ba2f00290e250f4a9f38309",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5f7febd8a1ce900b9062b1406b3db5f59c7cf40e81901233b26f48e624b8617d",
+      "cacheKey": "ae4dd116e25ece0973b87a2b77bea73f4ab2d54324a14a717666f71ffe5c7fad",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3181e7127f1e00a032992c7e1d46d9f93375c55607bdd9cdd0e89d9922ed9629"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "302f2e655fa237c55f01a9e87f79bdd6589c8021a1ec9488b673e323e885bab7"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e8c9383f75358092e13a4dc582ac5be3e9f2efc967625c721f52c7e8c7e133f6"
+    }
+  },
+  "frames": {
+    "PALETTE": {
+      "path": "PALETTE/frames/414360-26.png",
+      "png": "8f331c3b775974c80fd9323700d06780138c4df533d2c02ca87979a5e02a49be",
+      "observation": "Поле поиска и рамка фокуса команды Дерево внутри палитры, сочетания справа не перекрывают названия."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/414410-5.png",
+      "png": "7020a7998f79f24c12275d2ec055a4a1559d31497d171fbf06222c2960b596d7",
+      "observation": "Переход списка в сетку, ещё видны затухающие строки. Три значка и подсказка размера остаются в области панели."
+    }
+  }
+}
