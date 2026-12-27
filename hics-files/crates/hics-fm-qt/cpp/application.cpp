@@ -119,6 +119,26 @@ Q_IMPORT_PLUGIN(Hics_Files_plugin);
 #include <unistd.h>
 #include <QQmlProperty>
 
+#ifdef HICS_UI_CACHE
+// Keep the generator's static registry linked even with archive dead stripping.
+static void initUiCache() { Q_INIT_RESOURCE(hics_ui_cache); }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+#include <QtQml/private/qqmlmetatype_p.h>
+static bool verifyUiCache() {
+    // Successful root creation alone would also pass on silent source fallback.
+    for (const char* alias : {"HicsFileManager.qml", "FileView.qml", "FileDelegate.qml", "TokenValues.js"}) {
+        const auto url = QUrl(QStringLiteral("qrc:/hics/files/") + QLatin1String(alias));
+        QQmlMetaType::CachedUnitLookupError error{};
+        if (!QQmlMetaType::findCachedCompilationUnit(url, QQmlMetaType::AcceptUntyped, &error)) {
+            qWarning() << "Missing or incompatible UI bytecode" << url << static_cast<int>(error);
+            return false;
+        }
+    }
+    return true;
+}
+#endif
+#endif
+
 namespace hics {
 bool ShellBridge::showInTerminal(const QString& directory) {
     const QUrl url(directory);
@@ -432,6 +452,9 @@ void watch_shutdown(QQmlApplicationEngine& engine, qint32 fd) {
 }
 
 void load_ui(QQmlApplicationEngine& engine) {
+#ifdef HICS_UI_CACHE
+    initUiCache();
+#endif
     extern void installVirtualRows();
     installVirtualRows();
     engine.addImageProvider(QStringLiteral("hics"), new PreviewTextures);
@@ -958,6 +981,9 @@ void SmokeProbe::check() {
 #include "smoke_picker.inc"
 #include "smoke_batch_rename.inc"
     if (!m_connected) {
+#if defined(HICS_UI_CACHE) && QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+        if (!verifyUiCache()) { finishSmoke(795); return; }
+#endif
         connect(model, SIGNAL(busyChanged()), this, SLOT(check()));
         connect(model, SIGNAL(creatingDirectoryChanged()), this, SLOT(check()), Qt::QueuedConnection);
         connect(model, SIGNAL(directoryCreated(int)), this, SLOT(check()), Qt::QueuedConnection);

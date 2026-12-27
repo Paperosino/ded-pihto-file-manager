@@ -221,6 +221,7 @@ fn menu_private_includes() -> Result<Vec<std::path::PathBuf>, Box<dyn std::error
 }
 
 mod file_manager_codegen;
+mod qml_cache;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     file_manager_codegen::generate()?;
     for input in ["../../i18n", "../../qml/Hics/Files", "../../scripts/check-translations.py"] {
@@ -312,6 +313,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=cpp/smoke_a11y.inc");
     let wayland = pkg_config::Config::new().atleast_version("1.20").probe("wayland-client")?;
     compile_blob_shaders()?;
+    let ui_cache = qml_cache::generate()?;
     let mut preview_build = Ok(());
     let builder = cxx_qt_build::CxxQtBuilder::library(cxx_qt_build::Interface::default())
         .qt_module("Quick")
@@ -373,6 +375,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qobject_header("cpp/blob_raster.h")
         .qobject_header("cpp/format.h")
         .cc_builder(|cc| {
+            if let Some(unit) = &ui_cache {
+                cc.define("HICS_UI_CACHE", None).file(unit);
+            }
             if test_models {
                 cc.define("HICS_MODEL_TESTER", None);
             }
