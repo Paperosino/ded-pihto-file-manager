@@ -1904,6 +1904,10 @@
             <translation>Create encrypted ZIP…</translation>
         </message>
         <message>
+            <source>Table</source>
+            <translation>Table</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Gallery</translation>
         </message>

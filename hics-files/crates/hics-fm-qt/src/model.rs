@@ -532,6 +532,9 @@ pub(crate) mod qobject {
         #[cxx_name = "rememberColumns"]
         fn remember_columns(self: &FolderModel, owner: bool, target: bool);
         #[qinvokable]
+        #[cxx_name = "viewProviderJson"]
+        fn view_provider_json(self: &FolderModel) -> QString;
+        #[qinvokable]
         #[cxx_name = "columnWidthsJson"]
         fn column_widths_json(self: &FolderModel) -> QString;
         #[qinvokable]
@@ -1001,6 +1004,8 @@ mod thumbnail_batch;
 mod tree;
 #[path = "model/type_ahead.rs"]
 mod type_ahead;
+#[path = "model/view_provider.rs"]
+pub(crate) mod view_provider;
 #[path = "model/views.rs"]
 mod views;
 #[path = "model/window.rs"]

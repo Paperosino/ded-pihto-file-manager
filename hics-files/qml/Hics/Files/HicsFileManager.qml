@@ -1704,7 +1704,7 @@ ApplicationWindow {
                     id: viewButton
                     onClicked: viewMenu.open()
                     objectName: "viewButton"
-                    text: activeFileView.iconsActive ? qsTr("Icons") : activeFileView.columnsActive
+                    text: activeFileView.providerActive ? qsTr("Table") : activeFileView.iconsActive ? qsTr("Icons") : activeFileView.columnsActive
                                                        ? qsTr("Columns") :
                                                          activeFileView.galleryActive ? qsTr(
                                                                                             "Gallery") :
@@ -1805,7 +1805,19 @@ ApplicationWindow {
                             objectName: "viewMode-list"
                             searchKeywords: qsTr("Details table")
                             checkable: true
-                            checked: activeFileView.mode === "list"
+                            checked: activeFileView.mode === "list" && !activeFileView.providerActive
+                        }
+                        HicsMenuItem {
+                            objectName: "viewMode-provider"
+                            visible: !!activeFileView.provider
+                            height: visible ? implicitHeight : 0
+                            enabled: visible
+                            text: activeFileView.provider?.title || ""
+                            symbol: "view_list"
+                            choice: true
+                            checkable: true
+                            checked: activeFileView.providerActive
+                            onTriggered: viewMenu.chooseMode("provider")
                         }
                         HicsMenuItem {
                             onTriggered: viewMenu.chooseMode("columns")

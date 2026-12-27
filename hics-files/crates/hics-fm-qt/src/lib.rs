@@ -67,9 +67,12 @@ pub async fn initialize_view_state() -> std::io::Result<()> {
     if qt_profile::current().is_none() {
         return Err(std::io::Error::other("persistent views require an explicit Qt profile"));
     }
-    tokio::task::spawn_blocking(hics_fm_backend_local::initialize_watch_budget)
-        .await
-        .map_err(std::io::Error::other)?;
+    tokio::task::spawn_blocking(|| {
+        hics_fm_backend_local::initialize_watch_budget();
+        model::view_provider::initialize();
+    })
+    .await
+    .map_err(std::io::Error::other)?;
     view_store::initialize().await
 }
 

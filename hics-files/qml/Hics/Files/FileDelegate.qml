@@ -265,7 +265,7 @@ Rectangle {
             id: propertySlot
             objectName: "detailproperty"
             width: row.controller.propertyWidth
-            visible: width > 0
+            visible: !row.controller.providerActive && width > 0
             x: parent.rtl ? nameColumn.x - parent.gap - width : nameColumn.x + nameColumn.width
                             + parent.gap
             anchors.verticalCenter: parent.verticalCenter
@@ -279,8 +279,31 @@ Rectangle {
             Accessible.ignored: true
             text: detailsLoader.item?.propertyValue || "…"
         }
+        ProviderColumns {
+            anchors.fill: parent
+            columns: row.controller.providerColumns
+            fieldWidth: row.controller.providerWidth
+            nameWidth: row.controller.detailsNameWidth
+            iconWidth: row.controller.rowIconWidth
+            gap: row.controller.columnGap
+            // The name role is an isolated display string. Do not split off a lone PDI.
+            function suffix(display: string): string {
+                const name = display.startsWith("\u2068") && display.endsWith("\u2069")
+                    ? display.slice(1, -1) : display;
+                const dot = name.lastIndexOf(".");
+                return dot > 0 && dot < name.length - 1 ? "\u2068" + name.slice(dot + 1) + "\u2069" : "";
+            }
+            values: row.controller.providerActive ? ({
+                size: Format.dataSizeText(row.sizeBytes),
+                modified: timeCell.text,
+                type: typeSlot.text,
+                extension: row.isDirectory ? "" : suffix(row.name),
+                uri: row.entryUri
+            }) : ({})
+        }
         Label {
             id: sizeCell
+            visible: !row.controller.providerActive
             readonly property Item preceding: propertySlot.visible ? propertySlot : nameColumn
             objectName: "fileSize"
             // REQ-A11Y-012: the size is repeated in the row description; the column itself
@@ -304,6 +327,7 @@ Rectangle {
         // properties dialog uses.
         Label {
             id: timeCell
+            visible: !row.controller.providerActive
             objectName: "fileModified"
             // REQ-A11Y-012: the date is repeated in the row description.
             Accessible.ignored: true
@@ -332,6 +356,7 @@ Rectangle {
         // The same width as the header's Type cell, so the column reads as one.
         Label {
             id: typeSlot
+            visible: !row.controller.providerActive
             objectName: "fileType"
             // REQ-A11Y-012: the type is repeated in the row description.
             Accessible.ignored: true
@@ -396,7 +421,7 @@ Rectangle {
             Accessible.ignored: true
             objectName: "detailowner"
             width: row.controller.ownerWidth
-            visible: width > 0
+            visible: !row.controller.providerActive && width > 0
             x: parent.rtl ? typeSlot.x - parent.gap - width : typeSlot.x + typeSlot.width
                             + parent.gap
 
@@ -412,7 +437,7 @@ Rectangle {
             Accessible.ignored: true
             objectName: "detailtarget"
             width: row.controller.targetWidth
-            visible: width > 0
+            visible: !row.controller.providerActive && width > 0
             x: parent.rtl ? previous.x - parent.gap - width : previous.x + previous.width
                             + parent.gap
 

@@ -1917,6 +1917,10 @@
             <translation>Создать зашифрованный ZIP…</translation>
         </message>
         <message>
+            <source>Table</source>
+            <translation>Таблица</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Галерея</translation>
         </message>

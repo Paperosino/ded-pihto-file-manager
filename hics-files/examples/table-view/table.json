@@ -1,0 +1,9 @@
+{
+  "api": "1.0.0",
+  "title": "My table",
+  "columns": [
+    { "role": "name", "title": "Item" },
+    { "role": "extension", "title": "Suffix" },
+    { "role": "size", "title": "Size" }
+  ]
+}

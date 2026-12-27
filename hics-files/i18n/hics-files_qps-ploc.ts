@@ -1917,6 +1917,10 @@
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé éńĉŕýṕţéđ ŽÍṔ…·······</translation>
         </message>
         <message>
+            <source>Table</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáƀĺé·</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Ĥíĉš Fíĺéš: Ĝáĺĺéŕý··</translation>
         </message>

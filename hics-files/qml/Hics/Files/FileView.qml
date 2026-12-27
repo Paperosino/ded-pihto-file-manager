@@ -220,6 +220,11 @@ FocusScope {
     /// Ctrl+4 tree). A single mode value rather than a flag per view: with a flag per view
     /// two of them can be true at once and the loader has to pick arbitrarily.
     property string mode: "list"
+    readonly property var provider: directoryModel ? JSON.parse(directoryModel.viewProviderJson() || "null") : null
+    property bool useProvider: false
+    readonly property bool providerActive: useProvider && mode === "list" && !!provider
+    readonly property int providerWidth: Theme.scaled(144)
+    readonly property var providerColumns: providerActive ? provider.columns : []
     /// Whether the icon grid is the active component; the loader follows this.
     readonly property bool iconsActive: mode === "icons"
     /// Whether the tree is the active component.
@@ -303,7 +308,8 @@ FocusScope {
     property int detailRevision: 0
     readonly property int ownerWidth: showOwners ? 156 : 0
     readonly property int targetWidth: showTargets ? 260 : 0
-    readonly property real fixedColumnsWidth: otherColumnsWidth + typeColumnWidth
+    readonly property real fixedColumnsWidth: providerActive ? rowIconWidth + columnGap + 2 * Theme.rowInset
+        + (providerColumns.length - 1) * (providerWidth + columnGap) : otherColumnsWidth + typeColumnWidth
     readonly property real otherColumnsWidth: sizeColumnWidth + modifiedColumnWidth + propertyWidth
                                               + (propertyWidth ? columnGap : 0) + ownerWidth
                                               + targetWidth + (showOwners ? columnGap : 0) + (
@@ -2196,6 +2202,8 @@ FocusScope {
         // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
         ListHeader {
             id: listHeader
+            providerColumns: root.providerColumns
+            providerWidth: root.providerWidth
             onColumnWidthsChanged: widths => {
                 // The rows read this same value, so a resize moves the cells with the header
                 // (REQ-VIEW-031) instead of leaving them on their built-in defaults.
@@ -4204,6 +4212,11 @@ FocusScope {
         // is committed or discarded, even for callers outside the toolbar.
         if (newFolderEditing)
             return;
+        if (value === "provider" && !provider)
+            return;
+        useProvider = value === "provider";
+        if (useProvider)
+            value = "list";
         if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value))
             return;
         cancelBand();

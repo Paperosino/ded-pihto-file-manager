@@ -11,6 +11,8 @@ import Hics.Files 1.0
 /// never looks identical to one sorted by name.
 Item {
     id: header
+    property var providerColumns: []
+    property real providerWidth: 0
     required property int propertyWidth
     required property string propertyHeading
     required property bool propertyNumeric
@@ -88,8 +90,20 @@ Item {
     // An earlier revision put the handle inside the Size cell, where its anchor resolved to
     // neither parent nor sibling ("Cannot anchor to an item that isn't a parent or sibling"),
     // leaving a zero-sized item at the origin and no drag or double-click auto-fit.
+    ProviderColumns {
+        x: Theme.rowInset - header.contentX
+        width: header.contentWidth - 2 * Theme.rowInset
+        height: parent.height
+        heading: true
+        columns: header.providerColumns
+        fieldWidth: header.providerWidth
+        nameWidth: header.nameWidth
+        iconWidth: header.iconWidth
+        gap: header.columnGap
+    }
     Item {
         id: headerColumnRow
+        visible: !header.providerColumns.length
         objectName: "headerColumnRow"
         x: -header.contentX
         width: header.contentWidth

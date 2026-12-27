@@ -63,6 +63,7 @@ Hics.Files 1.0 PropertiesModel rust
 Hics.Files 1.0 PropertyColumnDialog qml
 Hics.Files 1.0 PropertyField qml
 Hics.Files 1.0 PropertySection qml
+Hics.Files 1.0 ProviderColumns qml
 Hics.Files 1.0 QuickView qml
 Hics.Files 1.0 RecoveryDialog qml
 Hics.Files 1.0 RecoveryModel rust
