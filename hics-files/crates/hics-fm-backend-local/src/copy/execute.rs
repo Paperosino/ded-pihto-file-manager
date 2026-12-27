@@ -131,6 +131,21 @@ fn verify_private_stage(
     Ok(snapshot)
 }
 
+// The anonymous file never has to be resolved by a numeric procfs name
+// on kernels allowing the creator to publish O_TMPFILE via AT_EMPTY_PATH.
+// Older kernels can report ENOENT without CAP_DAC_READ_SEARCH. Never
+// retry a collision, quota failure or unrelated I/O error.
+fn finish_anonymous_link(
+    link: rustix::io::Result<()>,
+    fallback: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
+    use rustix::io::Errno;
+    match link {
+        Err(Errno::NOENT | Errno::INVAL | Errno::OPNOTSUPP) => fallback(),
+        result => result.map_err(io::Error::from),
+    }
+}
+
 fn execute(
     from: &Uri,
     to: &Uri,
@@ -633,10 +648,15 @@ fn execute(
             check_directory(target_parent, expected, to)?;
             context.check()?;
         }
-        // SAFETY: source is our own live stage FD via procfs. AT_SYMLINK_FOLLOW
-        // follows only that trusted proc link, NOT the destination leaf. linkat atomically
-        // refuses every existing target entry, including a dangling symlink.
-        descriptors.publish(&output, &target, &target_name).map_err(map_target)?;
+        let via_proc = || descriptors.publish(&output, &target, &target_name);
+        if named_stage.is_none() {
+            use rustix::fs::{AtFlags, linkat};
+            let link = linkat(&output, c"", &*target, target_name.as_c_str(), AtFlags::EMPTY_PATH);
+            finish_anonymous_link(link, via_proc)
+        } else {
+            via_proc()
+        }
+        .map_err(map_target)?;
     }
     checkpoint(Checkpoint::Published);
     // Cancellation after publication must not conceal a committed namespace change.
@@ -714,6 +734,47 @@ mod tests {
                 Some(io::ErrorKind::InvalidData)
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn anonymous_link_retries_only_missing_flag_support() {
+        use rustix::io::Errno;
+        for error in [Errno::NOENT, Errno::INVAL, Errno::OPNOTSUPP] {
+            let result =
+                finish_anonymous_link(Err(error), || Err(io::ErrorKind::AlreadyExists.into()));
+            assert_eq!(result.err().map(|e| e.kind()), Some(io::ErrorKind::AlreadyExists));
+        }
+        for error in [Errno::EXIST, Errno::IO, Errno::NOSPC, Errno::PERM, Errno::ACCESS] {
+            let result = finish_anonymous_link(Err(error), || Ok(()));
+            assert_eq!(result.err().and_then(|e| e.raw_os_error()), Some(error.raw_os_error()));
+        }
+    }
+
+    #[test]
+    fn anonymous_publish_refuses_dangling_links_and_pins_stage()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::fs::symlink;
+        let temp = tempfile::tempdir()?;
+        let dir = File::open(temp.path())?;
+        let name = temp.path().join("entry");
+        let victim = temp.path().join("victim");
+        symlink(&victim, &name)?;
+        let stage = opened(&dir, c".", libc::O_TMPFILE | libc::O_RDWR, 0o600)?;
+        stage.write_all_at(b"new", 0)?;
+        let descriptors = crate::namespace::ProcDirectory::open()?;
+        let publish = || {
+            use rustix::fs::{AtFlags, linkat};
+            let link = linkat(&stage, c"", &dir, c"entry", AtFlags::EMPTY_PATH);
+            finish_anonymous_link(link, || descriptors.publish(&stage, &dir, c"entry"))
+        };
+        assert_eq!(publish().err().map(|e| e.kind()), Some(io::ErrorKind::AlreadyExists));
+        assert_eq!(fs::read_link(&name)?, victim);
+        hics_fm_test_fs::assert_absent!(victim, "published through a dangling link");
+        fs::remove_file(&name)?;
+        publish()?;
+        assert_eq!(fs::metadata(&name)?.ino(), stage.metadata()?.ino());
+        assert_eq!(fs::read(&name)?, b"new");
         Ok(())
     }
 

@@ -773,14 +773,7 @@ impl VfsBackend for LocalBackend {
                             {
                                 continue;
                             }
-                            let meta = sys::stat_at(
-                                libc::AT_FDCWD,
-                                entry.info_path.as_os_str().as_bytes(),
-                                hics_fm_vfs::Follow::NoFollow,
-                                hics_fm_vfs::StatSync::Refresh,
-                            )
-                            .map_err(|e| VfsError::from_io(e, &payload))?;
-                            if meta.local_identity.is_some_and(|id| info.matches_observation(id)) {
+                            if trash::matches_receipt(&entry, info, &payload)? {
                                 return Ok(entry);
                             }
                         }

@@ -79,7 +79,18 @@ impl CacheDir {
         if !base.is_absolute() {
             return Err(invalid("cache.relative_root"));
         }
-        let mut fd = fs::open("/", DIR_FLAGS, Mode::empty())?;
+        // Reject malformed tails before mkdirat or chmod can touch any prefix.
+        for component in &components {
+            match component {
+                Component::Normal(name) => leaf(name)?,
+                Component::RootDir | Component::CurDir => {},
+                _ => return Err(invalid("cache.traversal")),
+            }
+        }
+        for &name in children {
+            leaf(name)?;
+        }
+        let mut fd = crate::namespace::absolute(b"/", libc::O_DIRECTORY | libc::O_PATH, 0)?;
         for component in components {
             match component {
                 Component::RootDir | Component::CurDir => {},
@@ -362,6 +373,21 @@ mod tests {
 
     fn directory(root: &Path) -> io::Result<CacheDir> {
         CacheDir::open(root, &[], true)?.ok_or_else(|| io::Error::other("missing directory"))
+    }
+
+    #[test]
+    fn invalid_cache_suffix_cannot_create_a_prefix() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let base = root.path().join("absent");
+        for bad in ["..", "bad\0name"] {
+            assert!(CacheDir::open(&base.join(bad), &[], true).is_err(), "bad base accepted");
+            assert!(
+                CacheDir::open(&base, &[OsStr::new("ok"), OsStr::new(bad)], true).is_err(),
+                "bad child accepted"
+            );
+            hics_fm_test_fs::assert_absent!(base, "invalid tail created a directory");
+        }
+        Ok(())
     }
 
     #[test]

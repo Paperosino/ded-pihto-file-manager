@@ -39,7 +39,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     auto* projection = loader ? object(loader->property("item")) : nullptr;
     auto* tree = projection && projection->objectName() == "treeViewport" ? projection : nullptr;
     auto* menu = root->findChild<QObject*>("treeContextMenu");
-    if (!view || !menu) { fail("missing real controls"); return; }
+    if (!view) { fail("missing real controls"); return; }
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
         || model->property("refreshing").toBool() || model->property("sorting").toBool()
         || view->property("switching").toBool()) return;
@@ -108,9 +108,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         auto* viewport = view->findChild<QObject*>("listViewport");
         QQuickItem* row = nullptr;
         if (!viewport || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row || !readyFrame()) return;
+        if (menu) { fail("tree menu allocated before entering tree mode"); return; }
         stage = 1; if (!click(row)) { fail("initial row unavailable"); return; }
         key(Qt::Key_4, Qt::ControlModifier); return;
     }
+    if (stage == 1 && !tree) return;
+    if (!menu) { fail("missing menu after switching to tree"); return; }
     if (stage == 1) {
         if (!tree || !readyFrame()) return;
         auto* row = rowFor(uri("/one"));
@@ -184,6 +187,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     }
     auto* field = root->findChild<QQuickItem*>("newFolderName");
     if (stage == 6) {
+        if (menu && menu->property("visible").toBool()) return;
         if (!field || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool() || !readyFrame()) return;
         auto* selectedRow = rowFor(firstUri);
         // Independent physical geometry rejects the old form above the viewport.
@@ -279,7 +283,33 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         if (view->property("newFolderEditing").toBool()) return;
         QString rows;
         if (!QMetaObject::invokeMethod(model, "treeRowsJson", Q_RETURN_ARG(QString, rows))) { fail("no Tree projection"); return; }
-        for (const auto entry : QJsonDocument::fromJson(rows.toUtf8()).array()) if (entry.toObject().value("loading").toBool()) return;
+        // A nested refresh publishes a parent before its children. Require both
+        // the backend projection and a subsequent rendered frame before testing
+        // the physical delegates. A missing child still fails the probe.
+        const bool directory = mode == "directory" || mode == "directory-refresh";
+        bool expanded = false, child = false;
+        for (const auto entry : QJsonDocument::fromJson(rows.toUtf8()).array()) {
+            const auto node = entry.toObject();
+            if (node.value("loading").toBool()) return;
+            const auto path = node.value("uri").toString();
+            if (path == targetUri) expanded = node.value("expanded").toBool();
+            if (path == targetUri + "/dangling") child = true;
+        }
+        if (directory) {
+            static QElapsedTimer projectionWait;
+            static QString projection;
+            if (!projectionWait.isValid()) projectionWait.start();
+            if (!expanded || !child) {
+                if (projectionWait.elapsed() > 5000) fail("renamed branch missing from settled Tree model");
+                return;
+            }
+            if (projection != rows) {
+                projection = rows;
+                barrier = frame;
+                window->update();
+                return;
+            }
+        }
         auto* row = rowFor(targetUri);
         if (!row) return;
         if ((mode == "directory" || mode == "directory-refresh") && (!metadata(row).value("expanded").toBool() || !rowFor(targetUri + "/dangling"))) {

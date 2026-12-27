@@ -36,7 +36,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     auto* tree = projection && projection->objectName() == "treeViewport" ? projection : nullptr;
     auto* menu = root->findChild<QObject*>("treeContextMenu");
     auto* dialog = root->findChild<QObject*>(move ? "moveDialog" : "permanentDeleteDialog");
-    if (!view || !menu || !dialog) { fail("missing real controls"); return; }
+    if (!view || !dialog) { fail("missing real controls"); return; }
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
         || model->property("refreshing").toBool() || model->property("sorting").toBool()
         || view->property("switching").toBool()) return;
@@ -103,10 +103,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
         QQuickItem* row = nullptr;
         if (!viewport || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0))
             || !row || !readyFrame()) return;
+        if (menu) { fail("tree menu allocated before entering tree mode"); return; }
         stage = 1;
         if (!click(row)) { fail("initial delegate not reachable"); return; }
         key(Qt::Key_4, Qt::ControlModifier); return;
     }
+    if (stage == 1 && !tree) return;
+    if (!menu) { fail("missing menu after switching to tree"); return; }
     if (stage == 1 || stage == 2) {
         if (!tree || !readyFrame()) return;
         auto* row = rowFor(uri(stage == 1 ? "/one" : "/two"));
@@ -126,6 +129,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
         auto* a = rowFor(firstUri); auto* b = rowFor(secondUri);
         if (!a || !b || !readyFrame()) return;
         if (view->property("selectionCount").toInt() != 1 || !a->property("selected").toBool()) { fail("first nested selection missing"); return; }
+        if (!revealTreeTarget(qobject_cast<QQuickItem*>(tree), b)) return;
         stage = 5; if (!click(b, Qt::ControlModifier)) fail("Ctrl-click second nested delegate unavailable"); return;
     }
     if (stage == 5) {

@@ -721,6 +721,8 @@ def plan(key, matrix, paths, strict=True):
         names.update((
             "script:descriptor-trace",
             "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
+            "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info",
+            "rust:hics-fm-backend-local:thumbnail_io::tests::invalid_cache_suffix_cannot_create_a_prefix",
             "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf",
             "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links",
             "rust:hics-fm-backend-local:mime::source::mime_probe_refuses_substitution_and_retains_parent",
@@ -795,6 +797,9 @@ def plan(key, matrix, paths, strict=True):
         names.add("rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths")
         names.add("script:batch-trace")
         names.add("rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history")
+        names.add("rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset")
+        names.add("rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support")
+        names.add("rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage")
         names.add("rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs")
         names.add("rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links")
         names.add("rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows")

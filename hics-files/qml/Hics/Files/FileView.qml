@@ -49,11 +49,11 @@ FocusScope {
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
     readonly property bool contextMenuVisible: hoverActions.opened || contextMenu.opened
-                                               || treeContext.opened || backgroundContext.opened
+                                               || !!treeMenu.item?.opened || backgroundContext.opened
     // Pointer handlers below a popup must remain inert through enter and exit,
     // before `opened` becomes true and after it becomes false.
     readonly property bool contextMenuShowing: hoverActions.visible || contextMenu.visible
-                                               || treeContext.visible || backgroundContext.visible
+                                               || !!treeMenu.item?.visible || backgroundContext.visible
     property bool newFolderEditing: false
     property bool newFileMode: false
     property bool renamingEntry: false
@@ -907,18 +907,26 @@ FocusScope {
     signal treeOpenWithRequested(string uri, string name)
     signal treePropertiesRequested(string uri, string name)
     function showTreeContext(index, sceneX, sceneY) {
-        if (!readyTreeItem || !readyTreeItem.rows[index])
+        const menu = treeMenu.item;
+        if (!menu || !readyTreeItem || !readyTreeItem.rows[index])
             return;
         const row = readyTreeItem.rows[index];
         contextMenu.close();
         backgroundContext.close();
-        treeContext.targetUri = row.uri;
-        treeContext.targetName = row.name;
-        treeContext.targetDirectory = row.directory;
+        menu.targetUri = row.uri;
+        menu.targetName = row.name;
+        menu.targetDirectory = row.directory;
         const point = root.mapFromItem(null, sceneX, sceneY);
-        treeContext.popup(point.x, point.y);
+        menu.popup(point.x, point.y);
     }
-    HicsMenu {
+    // Keep tree-only controls out of list, grid, columns and gallery startup.
+    // Create synchronously on entry so the first pointer or Menu key works.
+    Loader {
+        id: treeMenu
+        active: root.treeActive
+        sourceComponent: root.treeMenuFactory
+    }
+    readonly property Component treeMenuFactory: HicsMenu {
         id: treeContext
         property string targetUri: ""
         property string targetName: ""
@@ -1175,7 +1183,7 @@ FocusScope {
             clearTypeAhead();
             forceActiveFocus();
             contextMenu.close();
-            treeContext.close();
+            treeMenu.item?.close();
             backgroundContext.popup(x, y);
             return;
         }
@@ -1187,7 +1195,7 @@ FocusScope {
         else
             activeDirectoryModel.moveSelectionCursor(row);
         backgroundContext.close();
-        treeContext.close();
+        treeMenu.item?.close();
         contextMenu.targetIdentity = activeDirectoryModel.rowIdentity(row);
         contextMenu.popup(x, y);
     }
@@ -3548,7 +3556,7 @@ FocusScope {
     }
     function closeContextMenus() {
         contextMenu.close();
-        treeContext.close();
+        treeMenu.item?.close();
         backgroundContext.close();
     }
     function requestPaste() {

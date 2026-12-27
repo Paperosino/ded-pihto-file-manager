@@ -1050,6 +1050,27 @@ void SmokeProbe::check() {
 #include "smoke_header_geometry.inc"
 #include "smoke_view_menu.inc"
 #include "smoke_frozen_sources.inc"
+    // Physical wheel input for constrained tree and popup viewports.
+    // The calling stage retains its deadline and verifies the subsequent click.
+    auto revealTreeTarget = [window](QQuickItem* list, QQuickItem* item) {
+        if (!list || !item || list->property("moving").toBool()) return false;
+        const auto bounds = list->mapRectToScene(list->boundingRect())
+            .intersected(QRectF(0, 0, window->width(), window->height()));
+        const auto center = item->mapRectToScene(item->boundingRect()).center();
+        if (bounds.contains(center)) return true;
+        const auto point = bounds.center();
+        static ulong stamp = 2900000;
+        stamp += 1000;
+        QMouseEvent motion(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        motion.setTimestamp(stamp++);
+        QCoreApplication::sendEvent(window, &motion);
+        QWheelEvent wheel(point, window->mapToGlobal(point.toPoint()), QPoint(),
+                          QPoint(0, center.y() > bounds.bottom() ? -120 : 120),
+                          Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        wheel.setTimestamp(stamp++);
+        QCoreApplication::sendEvent(window, &wheel);
+        return false;
+    };
 #include "smoke_tree_destructive.inc"
 #include "smoke_tree_trash.inc"
 #include "smoke_tree_rename.inc"

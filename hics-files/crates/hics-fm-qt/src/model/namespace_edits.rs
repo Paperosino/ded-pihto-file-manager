@@ -365,7 +365,7 @@ impl qobject::FolderModel {
                             }
                             // Rename the current expansion paths, not an old captured
                             // projection. A branch collapsed meanwhile stays collapsed.
-                            if frozen.tree_scope.is_some() {
+                            if let Some(root) = frozen.tree_scope.as_ref() {
                                 let mut tree = tree_state(model.rust());
                                 let expanded = tree
                                     .expanded_uris()
@@ -375,6 +375,8 @@ impl qobject::FolderModel {
                                     })
                                     .collect::<Vec<_>>();
                                 tree.restore_expanded(&expanded);
+                                // tree_reset restores paths from the session on refresh.
+                                crate::view_store::remember_tree(root, &expanded);
                             }
                         }
                         model.as_mut().rust_mut().rename_target = None;

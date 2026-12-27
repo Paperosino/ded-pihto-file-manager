@@ -22,11 +22,16 @@ def transfers(lines):
     stats = Counter()
     pending = 0
     method = None
+    destination = None
     for line in lines:
         if line.startswith("ioctl(") and "FICLONE" in line:
             if pending:
                 raise AssertionError("clone before publication")
             if re.search(r"\)\s+= 0$", line):
+                fd = re.match(r"ioctl\((\d+), (?:BTRFS_IOC_CLONE or )?FICLONE,", line)
+                if not fd:
+                    raise AssertionError(f"unrecognized clone destination: {line}")
+                destination = fd[1]
                 pending, method = SIZE, "clone"
             elif not re.search(r"\)\s+= -1 (EOPNOTSUPP|ENOTTY|EINVAL|EXDEV) ", line):
                 raise AssertionError(f"unrecognized clone outcome: {line}")
@@ -37,9 +42,24 @@ def transfers(lines):
             requested, actual = map(int, match.groups())
             if not 0 < actual <= requested <= SIZE - pending:
                 raise AssertionError("invalid or duplicate range copy")
+            fd = re.match(r"copy_file_range\(\d+, [^,]+, (\d+),", line)
+            if not fd or (pending and destination != fd[1]):
+                raise AssertionError(f"range destination changed: {line}")
+            destination = fd[1]
             pending += actual
             method = "range"
-        elif re.fullmatch(r"linkat\(\d+, .*?, \d+, .*?, AT_SYMLINK_FOLLOW\)\s+= 0", line.rstrip()):
+        elif line.startswith("linkat(") and re.search(r"\)\s+= 0$", line):
+            # Ignore unrelated runtime links outside an active transfer.
+            if not pending and line.startswith("linkat(AT_FDCWD, "):
+                continue
+            # A non-dumpable process may expose only the pointer for "".
+            direct = re.fullmatch(
+                r'linkat\((\d+), (?:""|0x[0-9a-f]+), \d+, .*?, AT_EMPTY_PATH\)\s+= 0', line.rstrip())
+            if direct:
+                if direct[1] != destination:
+                    raise AssertionError("publication did not use the transferred descriptor")
+            elif not re.fullmatch(r"linkat\(\d+, .*?, \d+, .*?, AT_SYMLINK_FOLLOW\)\s+= 0", line.rstrip()):
+                raise AssertionError(f"unexpected publication: {line}")
             if pending != SIZE:
                 raise AssertionError(f"publication with {pending} transferred bytes")
             stats[method] += 1
@@ -58,7 +78,16 @@ def check_parser():
     complete = copy + "4096"
     if transfers([clone, publish, short, rest, publish]) != Counter(clone=1, range=1):
         raise AssertionError("incorrect split transfer accounting")
-    for bad in ([publish], [clone], [clone, clone, publish], [short, publish],
+    direct = 'linkat(4, "", 7, "b", AT_EMPTY_PATH) = 0'
+    opaque = direct.replace('""', "0x1234")
+    if transfers([clone.replace("FICLONE", "BTRFS_IOC_CLONE or FICLONE"), direct, short, rest, opaque]) != Counter(clone=1, range=1):
+        raise AssertionError("descriptor publication accounting")
+    unrelated = "linkat(AT_FDCWD, 0x123, AT_FDCWD, 0x456, AT_SYMLINK_FOLLOW) = 0"
+    if transfers([unrelated]):
+        raise AssertionError("counted unrelated runtime link")
+    for bad in ([clone, unrelated], [clone, direct.replace("(4,", "(5,")], [clone, direct.replace('""', '"a"')],
+                [short, rest.replace("4, NULL", "7, NULL"), direct], [clone, direct, publish],
+                [publish], [clone], [clone, clone, publish], [short, publish],
                 [complete, complete, publish], [copy + "-1 EIO (error)"],
                 [copy + "0"], [clone, publish, publish]):
         try:

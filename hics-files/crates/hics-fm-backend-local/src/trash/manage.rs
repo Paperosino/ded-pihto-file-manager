@@ -2,6 +2,21 @@ use super::*;
 
 /// Read the original path recorded for a trashed object.
 pub fn original_path_of(entry: &TrashEntry) -> Result<PathBuf, VfsError> {
+    validated_record(entry).map(|(_, record)| record.original)
+}
+
+/// Resolve the Undo receipt and the listed record against a single pinned file.
+/// Never resolve the absolute name again to obtain an inode or birth time.
+pub(crate) fn matches_receipt(
+    entry: &TrashEntry,
+    expected: LocalIdentity,
+    payload: &Uri,
+) -> Result<bool, VfsError> {
+    let (file, _) = validated_record(entry)?;
+    Ok(expected.matches_observation(observe_source(&file, b"", payload)?))
+}
+
+fn validated_record(entry: &TrashEntry) -> Result<(File, Record), VfsError> {
     let parent = entry.info_path.parent().ok_or_else(|| invalid("missing info parent"))?;
     let base = parent.parent().and_then(relative_base);
     let file = open_info(&trash_directory(parent)?, &entry.info_path)?;
@@ -12,7 +27,7 @@ pub fn original_path_of(entry: &TrashEntry) -> Result<PathBuf, VfsError> {
     {
         return Err(invalid("trashinfo replaced or changed since listing"));
     }
-    Ok(record.original)
+    Ok((file, record))
 }
 
 /// Remove a `.trashinfo` after its object left the trash (restore or permanent delete).

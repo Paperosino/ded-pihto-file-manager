@@ -573,6 +573,7 @@ fn recorded_source(parent: &File, leaf: &std::ffi::CStr, uri: &Uri) -> Result<Pa
 }
 
 mod manage;
+pub(crate) use manage::matches_receipt;
 pub use manage::original_path_of;
 pub use manage::purge;
 pub(crate) use manage::purge_checked;
@@ -1296,6 +1297,29 @@ mod tests {
                 list(&TrashLocation { root: root.path().into(), mount_scoped: false })?;
             assert_eq!(problems, Vec::<String>::new());
             Ok((root, entries.pop().ok_or("missing object")?))
+        }
+
+        #[test]
+        fn receipt_rechecks_contents_and_refuses_redirected_info()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let (root, entry) = listed()?;
+            let payload = Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())?;
+            let parent = root.path().join("info");
+            let file = open_info(&trash_directory(&parent)?, &entry.info_path)?;
+            let id = observe_source(&file, b"", &payload)?;
+            assert!(matches_receipt(&entry, id, &payload)?, "valid receipt rejected");
+            let original = fs::read(&entry.info_path)?;
+            fs::write(
+                &entry.info_path,
+                b"[Trash Info]\nPath=/other\nDeletionDate=2026-01-01T00:00:00\n",
+            )?;
+            assert!(matches_receipt(&entry, id, &payload).is_err(), "accepted same-inode edit");
+            fs::write(&entry.info_path, original)?;
+            fs::rename(&parent, root.path().join("held"))?;
+            std::os::unix::fs::symlink("held", &parent)?;
+            assert!(matches_receipt(&entry, id, &payload).is_err(), "accepted redirected parent");
+            assert_eq!(fs::read(&entry.object_path)?, b"object");
+            Ok(())
         }
 
         #[test]

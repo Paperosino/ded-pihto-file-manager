@@ -176,34 +176,23 @@ impl Journal {
         if self.image.as_ref().is_some_and(|known| known != &raw) {
             return Err(JournalError::UnsafeFile);
         }
-        let mut kept = Vec::with_capacity(raw.len());
+        let mut kept = raw;
         if prefix {
             // The entire image matched. Only find the end of the retired
             // triplets, then copy the rest in one pass.
-            let (end, _) = raw
+            let (end, _) = kept
                 .iter()
                 .enumerate()
                 .filter(|(_, b)| **b == b'\n')
                 .nth(expired.len() * 3 - 1)
                 .ok_or(JournalError::UnsafeFile)?;
-            kept.extend_from_slice(raw.get(end + 1..).ok_or(JournalError::UnsafeFile)?);
+            kept.drain(..=end);
         } else {
-            let mut lines = raw.split_inclusive(|b| *b == b'\n');
-            for event in &self.events {
-                let line = lines.next().ok_or(JournalError::UnsafeFile)?;
-                if !line.ends_with(b"\n")
-                    || (self.image.is_none()
-                        && serde_json::from_slice::<Event>(line).as_ref().ok() != Some(event))
-                {
-                    return Err(JournalError::UnsafeFile);
-                }
-                if !expired.contains(&event.op) {
-                    kept.extend_from_slice(line);
-                }
-            }
-            if lines.next().is_some() {
-                return Err(JournalError::UnsafeFile);
-            }
+            retain_lines(
+                &mut kept,
+                self.events.iter().map(|event| (event, !expired.contains(&event.op))),
+                self.image.is_none(),
+            )?;
         }
         if kept.len().checked_add(budget).is_none_or(|n| n > self.limits.bytes) {
             return Ok(false);
@@ -350,10 +339,87 @@ impl Journal {
     }
 }
 
+// A window interleaves Begin and completion records. Compact adjacent
+// survivors as runs in the verified scratch image. Self.image stays intact
+// until publication succeeds, including on malformed or surplus records.
+fn retain_lines<'a>(
+    image: &mut Vec<u8>,
+    records: impl Iterator<Item = (&'a Event, bool)>,
+    validate: bool,
+) -> Result<(), JournalError> {
+    let (mut output, mut run, mut cursor) = (0, 0, 0);
+    for (event, retain) in records {
+        let len =
+            image[cursor..].iter().position(|b| *b == b'\n').ok_or(JournalError::UnsafeFile)? + 1;
+        if validate
+            && serde_json::from_slice::<Event>(&image[cursor..cursor + len]).as_ref().ok()
+                != Some(event)
+        {
+            return Err(JournalError::UnsafeFile);
+        }
+        if !retain {
+            if run != output && run < cursor {
+                image.copy_within(run..cursor, output);
+            }
+            output += cursor - run;
+            run = cursor + len;
+        }
+        cursor += len;
+    }
+    if cursor != image.len() {
+        return Err(JournalError::UnsafeFile);
+    }
+    if run != output {
+        image.copy_within(run.., output);
+    }
+    image.truncate(output + (cursor - run));
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use hics_fm_vfs::{CopyFileOptions, LocalIdentity};
+
+    #[test]
+    fn interleaved_rotation_retains_exact_bytes_for_every_subset()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut events = Vec::new();
+        let mut lines = Vec::new();
+        for n in 0..8 {
+            let event = Event::new(OpId::new()?, EventKind::Abort { reason: "a".repeat(n + 1) })?;
+            let mut line = serde_json::to_vec(&event)?;
+            line.extend_from_slice(b"  \n");
+            events.push(event);
+            lines.push(line);
+        }
+        let raw = lines.concat();
+        for mask in 0u16..256 {
+            let keep = |i: usize| mask & (1u16 << i) != 0;
+            let expected: Vec<u8> = lines
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| keep(*i))
+                .flat_map(|(_, v)| v.iter().copied())
+                .collect();
+            let mut image = raw.clone();
+            let ptr = image.as_ptr();
+            retain_lines(&mut image, events.iter().enumerate().map(|(i, e)| (e, keep(i))), true)?;
+            assert_eq!(image, expected, "wrong retained bytes for mask {mask}");
+            assert_eq!(image.as_ptr(), ptr, "reallocated scratch image");
+        }
+        for mut bad in [
+            raw[..raw.len() - 1].to_vec(),
+            [raw.as_slice(), b"extra"].concat(),
+            lines.iter().rev().flatten().copied().collect(),
+        ] {
+            assert!(
+                retain_lines(&mut bad, events.iter().map(|e| (e, false)), true).is_err(),
+                "accepted malformed history"
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn rotation_keeps_directory_and_rejects_replaced_leaf() -> Result<(), Box<dyn std::error::Error>>
