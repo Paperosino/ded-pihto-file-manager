@@ -22,8 +22,14 @@ def git(*args):
 
 def check(rows):
     catalog = bench.catalog(bench.SPEC.read_text())
-    if len(catalog) != 59 or len(rows) != len(catalog) or {r["name"] for r in rows} != catalog.keys():
-        raise ValueError("need exactly one result per §4 budget")
+    if len(catalog) != 59:
+        raise ValueError("expected 59 chapter budgets")
+    check_measurements(rows, catalog)
+
+
+def check_measurements(rows, catalog):
+    if not catalog or len(rows) != len(catalog) or {r["name"] for r in rows} != catalog.keys():
+        raise ValueError("need exactly one result per requested §4 budget")
     limits = dict(bench.BUDGETS, **CPU, **bench.COPY)
     limits.update({k: v[:2] for k, v in bench.ACTIONS.items()})
     limits.update({
@@ -33,7 +39,8 @@ def check(rows):
         bench.SCROLL: (16.7, "мс"), bench.listing_cost.COST: (6, "мкс"),
         bench.listing_cost.CALLS: (2, "syscalls"),
     })
-    audit("\n".join("MEASURE " + json.dumps(r) for r in rows if r["name"] in RULES))
+    audit("\n".join("MEASURE " + json.dumps(r) for r in rows if r["name"] in RULES),
+          required=RULES.keys() & catalog.keys())
     for row in rows:
         name = row["name"]
         if any(row[key] != value for key, value in catalog[name].items()):

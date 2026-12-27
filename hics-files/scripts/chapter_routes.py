@@ -136,7 +136,7 @@ def measure(route, target, work):
     return single(raw / 1e6, "мс")
 
 
-def audit(text):
+def audit(text, *, required=RULES.keys()):
     """Require one well-formed measurement per name, including over-budget values."""
     import json
     units = {"throughput": "миниатюр/с", "idle": "% CPU", "rest": "% CPU", "delegate": "мкс"}
@@ -157,5 +157,5 @@ def audit(text):
         details = {k: v for k, v in row.items() if k not in ("unit", "limit", "value", "exceeded")}
         if type(row["exceeded"]) is not bool or row != outcome(name, row["value"], unit, **details):
             raise ValueError(f"invalid benchmark verdict for {name}")
-    if seen != RULES.keys():
-        raise ValueError(f"missing samples: {RULES.keys() - seen}")
+    if seen != required:
+        raise ValueError(f"missing or extra samples: {required ^ seen}")
