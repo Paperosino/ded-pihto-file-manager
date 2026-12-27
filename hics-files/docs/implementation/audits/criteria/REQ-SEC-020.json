@@ -511,10 +511,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Чтение лимитов inotify из закреплённого каталога",
+      "expected": "Не следовать перенаправлениям при чтении лимитов",
+      "observed": "Пройдены регрессия лимитов и 17 трассировок.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией.",
       "verdict": "NOT RUN",
-      "reason": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
+      "reason": "Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     }
   ],
-  "criteria_change": "8b1039cc. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

@@ -141,10 +141,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Отложенная загрузка дисков и компактный индекс MIME",
+      "expected": "Раздельные измерения кадра, готовности и новых вкладок и окон",
+      "observed": "Получены измерения release. Первый кадр 693,00 мс, интерактивность 752,93 мс. Превышены 400 мс, нужен эталонный стенд.",
+      "route": "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+      "check": "rust:hics-fm-qt:row::tests::mime_worker::compact_index_preserves_encoded_paths_and_distinct_observations + script:view-perf",
+      "probes": [
+        "rust:hics-fm-qt:row::tests::mime_worker::compact_index_preserves_encoded_paths_and_distinct_observations",
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Приложение MUST запускаться и быть интерактивным ≤ 400 мс на референсном железе (тёплый старт).",
       "verdict": "NOT RUN",
-      "reason": "Первый кадр 681,32 мс, интерактивность 741,03 мс. Превышены 400 мс, нужен эталонный стенд."
+      "reason": "Первый кадр 693,00 мс, интерактивность 752,93 мс. Превышены 400 мс, нужен эталонный стенд."
     }
   ],
-  "criteria_change": "8b1039cc. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

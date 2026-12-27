@@ -210,9 +210,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Повторное использование полного statx с ctime",
+      "expected": "Отклонить расхождение, сохранить проверку при неполной маске",
+      "observed": "Пройдена регрессия полного и неполного наблюдения и трассировка пакета.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "F5 normal 1452 мс при бюджете 250 мс, 87 синхронизаций журнала.",
+      "reason": "F5 normal 1489 мс при бюджете 250 мс, 87 синхронизаций журнала.",
       "observed": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -222,5 +234,5 @@
       ]
     }
   ],
-  "criteria_change": "8b1039cc. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

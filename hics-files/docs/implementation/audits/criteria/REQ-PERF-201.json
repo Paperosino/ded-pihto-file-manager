@@ -197,9 +197,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Повторное использование полного statx с ctime",
+      "expected": "Отклонить расхождение, сохранить проверку при неполной маске",
+      "observed": "Пройдена регрессия полного и неполного наблюдения и трассировка пакета.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE`",
       "verdict": "FAIL",
-      "reason": "VFS 226,12 мс, cp 130,39 мс. Превышены 120 мс и 1,5× cp.",
+      "reason": "VFS 245,21 мс, cp 136,24 мс. Превышены 120 мс и 1,5× cp.",
       "observed": "Release VFS 248,30 мс при бюджете 120 мс. Пакеты по 64 файла, 79 групп без fallback.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -209,5 +221,5 @@
       ]
     }
   ],
-  "criteria_change": "8b1039cc. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }
