@@ -102,7 +102,10 @@ mod tests {
         };
         let persisted = MetadataWarnings::from(flags);
         let restored: MetadataWarnings = serde_json::from_slice(&serde_json::to_vec(&persisted)?)?;
-        assert!(restored.owner_denied && restored.nfs_server_denied);
+        assert!(
+            restored.owner_denied && restored.nfs_server_denied,
+            "lost NFS warning: {restored:?}"
+        );
         Ok(())
     }
 
