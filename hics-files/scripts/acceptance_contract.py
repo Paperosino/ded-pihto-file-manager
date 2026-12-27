@@ -1,4 +1,6 @@
 """Portable receipt validation. No subprocess supplied by a matrix is ever executed."""
+import ast
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -164,6 +166,43 @@ CANCELLATION = (
     "script:long-cancel",
     "rust:hics-fm-backend-local:copy::tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint",
 )
+
+# Matrices are part of signed-off evidence. Resolve their stable probe IDs
+# to the Rust module layout of the build being checked, never from a receipt.
+_STREAM = "rust:hics-fm-backend-local:copy_stream::"
+_PREFLIGHT = "rust:hics-fm-qt:copy_job::"
+_MOVES = (
+    (_STREAM, "stream_tests::", "tests::stream::", (
+        "cancelled_finish_never_starts_the_verifier",
+        "cancellation_inside_finish_rejects_late_verified_identity",
+        "stream_destination_refuses_direct_mode_without_creating_a_target",
+    )),
+    (_PREFLIGHT, "tests::", "preflight::tests::", (
+        "preflight_pause_before_target_can_cancel_without_issuing_any_request",
+        "preflight_pause_finishes_inflight_stat_but_does_not_construct_next_request",
+    )),
+)
+
+
+@lru_cache(maxsize=8)
+def historical_floor(source):
+    # Read only literal strings. Never import or execute a historical script.
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "CANCELLATION" for t in node.targets):
+            return frozenset(ast.literal_eval(node.value))
+    return frozenset()
+
+
+def resolve_stages(stages, floor=()):
+    mapping = {}
+    for prefix, before, after, tests in _MOVES:
+        legacy = any(prefix + before + test in floor for test in tests)
+        for test in tests:
+            old, new = prefix + before + test, prefix + after + test
+            mapping[new if legacy else old] = old if legacy else new
+    return list(dict.fromkeys(mapping.get(stage, stage) for stage in stages))
+
 
 def security_inventory():
     path = Path(__file__).resolve().parents[1] / "qa/security/privilege-map.json"
@@ -713,7 +752,7 @@ def plan(key, matrix, paths, strict=True):
             stages.extend(ACL)
         if any(p.endswith(("Theme.qml","Motion.qml","ToolbarButton.qml")) for p in paths):
             stages.extend(ANIMATION)
-    return dict(stages=list(dict.fromkeys(stages)),cases=sorted(cases))
+    return dict(stages=resolve_stages(stages),cases=sorted(cases))
 
 
 def identity(current,key,root):
@@ -797,6 +836,8 @@ def archived(current, key, root):
         return False
     base = work.historical_ref(base, sha)
     needed = plan(key, recorded.load(f"{MATRIX}/{key}.json"), changes(recorded,snapshot(base),root))
+    needed["stages"] = resolve_stages(needed["stages"], historical_floor(
+        recorded.read("scripts/acceptance_contract.py")))
     validate(proof,expected,needed)
     print("ARCHIVED",key,sha,"historical only; CI replays current sources")
     return True

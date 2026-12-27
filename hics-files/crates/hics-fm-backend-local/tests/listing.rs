@@ -454,17 +454,24 @@ async fn sibling_preflight_keeps_raw_names_order_and_full_identity()
 async fn broken_target_is_a_flag() -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     fs::write(root.path().join("real"), b"data")?;
-    for (link, target) in [("ok", "real"), ("missing", "/nonexistent"), ("cycle", "cycle")] {
+    for (link, target) in [
+        ("ok", "real"),
+        ("missing", "/nonexistent"),
+        ("cycle", "cycle"),
+        ("slashes", "///nonexistent"),
+        ("root", "///"),
+        ("spaces", "/   nonexistent"),
+    ] {
         symlink(target, root.path().join(link))?;
     }
     let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
     let rows = observed_entries(&uri).await?;
-    assert_eq!(rows.len(), 4);
+    assert_eq!(rows.len(), 7);
     for row in rows {
         let name = row.name.as_bytes();
         assert_eq!(
             row.broken_link,
-            matches!(name, b"missing" | b"cycle"),
+            matches!(name, b"missing" | b"cycle" | b"slashes" | b"spaces"),
             "target state for {name:?}"
         );
         if name != b"real" {

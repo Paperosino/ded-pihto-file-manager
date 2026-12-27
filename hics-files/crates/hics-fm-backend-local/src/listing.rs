@@ -352,23 +352,26 @@ pub(super) fn list_directory(
                             let Some(relative) = dst.as_bytes().strip_prefix(b"/") else {
                                 return Err(err);
                             };
-                            let root = rustix::fs::open(
-                                "/",
-                                OFlags::PATH | OFlags::CLOEXEC,
-                                Mode::empty(),
-                            )?;
+                            let root =
+                                namespace::absolute(b"/", libc::O_PATH | libc::O_DIRECTORY, 0)
+                                    .map_err(|error| {
+                                        rustix::io::Errno::from_io_error(&error)
+                                            .unwrap_or(rustix::io::Errno::IO)
+                                    })?;
+                            // Repeated leading slashes are equivalent on Linux. A second
+                            // slash must not turn a dirfd lookup back into an absolute one.
+                            let relative =
+                                &relative[relative.iter().take_while(|&&b| b == b'/').count()..];
                             if relative.is_empty() {
                                 return Ok(root);
                             }
-                            namespace::retry_resolution(|| {
-                                openat2(
-                                    &root,
-                                    relative,
-                                    OFlags::PATH | OFlags::CLOEXEC,
-                                    Mode::empty(),
-                                    ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_XDEV,
-                                )
-                            })
+                            namespace::confined(
+                                &root,
+                                relative,
+                                OFlags::PATH,
+                                Mode::empty(),
+                                ResolveFlags::NO_XDEV,
+                            )
                         })
                         .is_err_and(|e| {
                             matches!(

@@ -99,17 +99,6 @@ fn unsupported(op: &'static str) -> VfsError {
     VfsError::Unsupported { op, scheme: "file" }
 }
 
-fn not_found(from: &Uri) -> VfsError {
-    VfsError::NotFound { uri: from.clone() }
-}
-
-fn io_error(error: io::Error, from: &Uri) -> VfsError {
-    if error.kind() == io::ErrorKind::NotFound {
-        return not_found(from);
-    }
-    VfsError::from_io(error, from)
-}
-
 /// A refusal after the copy was published (or a copy refused because the source changed).
 /// Always reports a partial move: the target may exist, the source was never removed.
 fn partial(from: &Uri, error: VfsError) -> VfsError {
@@ -124,9 +113,36 @@ fn partial(from: &Uri, error: VfsError) -> VfsError {
     }
 }
 
-/// Whether the directory has no entries at all; `Err` when it cannot be read.
-fn directory_is_empty(path: &Path) -> io::Result<bool> {
-    Ok(std::fs::read_dir(path)?.next().is_none())
+/// Check the captured object without following a replacement symlink. The
+/// source can still change after this observation, so it must always be retained.
+fn directory_is_empty(from: &Uri, expected: LocalIdentity) -> Result<bool, VfsError> {
+    use std::os::fd::AsRawFd;
+    let (parent, name) = crate::namespace::split(from)?;
+    let parent = crate::namespace::open(parent, from)?;
+    let changed = || VfsError::SourceChanged { uri: from.clone() };
+    let dir = crate::namespace::opened(
+        &parent,
+        &name,
+        libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+        0,
+    )
+    .map_err(|error| match error.raw_os_error() {
+        Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP) => changed(),
+        _ => VfsError::from_io(error, from),
+    })?;
+    let observed = crate::sys::stat_at(dir.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        .map_err(|error| VfsError::from_io(error, from))?;
+    if observed.local_identity != Some(expected) {
+        return Err(changed());
+    }
+    let map = |error: rustix::io::Errno| VfsError::from_io(error.into(), from);
+    let mut entries = rustix::fs::Dir::new(dir).map_err(map)?;
+    while let Some(entry) = entries.read() {
+        if !matches!(entry.map_err(map)?.file_name().to_bytes(), b"." | b"..") {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 impl LocalBackend {
@@ -205,7 +221,12 @@ impl LocalBackend {
         match captured.kind {
             EntryKind::File => {},
             EntryKind::Directory => {
-                if !directory_is_empty(source).map_err(|error| io_error(error, from))? {
+                let uri = from.clone();
+                let empty = crate::blocking::run(context.child(), move || {
+                    directory_is_empty(&uri, captured.identity)
+                })
+                .await?;
+                if !empty {
                     // A recursive cross-filesystem move needs the tree executor; refuse
                     // instead of copying only the empty directory and reporting success.
                     return Err(unsupported("move directory across filesystems"));
@@ -274,6 +295,41 @@ mod tests {
     type TestResult = Result<(), Box<dyn std::error::Error>>;
     fn uri(path: &Path) -> Result<Uri, Box<dyn std::error::Error>> {
         Ok(Uri::from_absolute_bytes(path.as_os_str().as_bytes())?)
+    }
+
+    #[tokio::test]
+    async fn directory_probe_rejects_replaced_directory_and_link_to_original() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let saved = root.path().join("saved");
+        fs::create_dir(&source)?;
+        let from = uri(&source)?;
+        let snapshot = LocalBackend.capture_source(&from, OpContext::new(DirGeneration(1))).await?;
+        assert!(
+            directory_is_empty(&from, snapshot.identity)?,
+            "empty directory rejected before replacement: {from}"
+        );
+        fs::rename(&source, &saved)?;
+        fs::create_dir(&source)?;
+        assert!(
+            matches!(
+                directory_is_empty(&from, snapshot.identity),
+                Err(VfsError::SourceChanged { .. })
+            ),
+            "replacement directory accepted: {from}"
+        );
+        fs::remove_dir(&source)?;
+        std::os::unix::fs::symlink(&saved, &source)?;
+        let original =
+            LocalBackend.capture_source(&uri(&saved)?, OpContext::new(DirGeneration(2))).await?;
+        assert!(
+            matches!(
+                directory_is_empty(&from, original.identity),
+                Err(VfsError::SourceChanged { .. })
+            ),
+            "followed symlink to original directory: {from}"
+        );
+        Ok(())
     }
 
     // Invoke the EXDEV implementation directly: deterministic coverage without relying

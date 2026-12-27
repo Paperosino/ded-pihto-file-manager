@@ -14,6 +14,18 @@ import acceptance_contract as rules
 
 
 class Acceptance(unittest.TestCase):
+    def test_module_moves_keep_exactly_one_stage_per_probe(self):
+        for prefix, before, after, tests in rules._MOVES:
+            old = [prefix + before + test for test in tests]
+            new = [prefix + after + test for test in tests]
+            unrelated = prefix + before + "unrelated"
+            stages = old + new + [unrelated]
+            self.assertEqual(rules.resolve_stages(stages), new + [unrelated])
+            floor = rules.historical_floor(f"CANCELLATION = {tuple(old)!r}\nraise RuntimeError")
+            self.assertEqual(rules.resolve_stages(stages, floor), old + [unrelated])
+            self.assertEqual(rules.resolve_stages(stages, new), new + [unrelated])
+
+
     def test_stage_termination_releases_grandchild_lock(self):
         import fcntl
         # Only the grandchild owns this lock. It acknowledges acquisition

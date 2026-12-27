@@ -482,6 +482,29 @@ def run(root, rtl, check_activation=False):
         verify_transfer(cut, False)
         print("PASS AT-SPI return after search", rtl, flush=True)
 
+        # Repeat the paste with a pre-existing, unrelated file in the target.
+        original = renamed.stat()
+        menu_action(renamed, "Copy")
+        until(lambda: not visible_menu(desktop))
+        menu_action(destination, "Paste into folder")
+        until(lambda: copied.is_file() and copied.read_bytes() == b"AT-SPI file")
+        press("Report")
+        press("Undo copy")
+        until(lambda: visible_named(desktop, button, "Confirm undo copy"))
+        if (set(destination.iterdir()) != {cut, copied} or copied.is_symlink()
+                or copied.samefile(renamed) or copied.samefile(cut)
+                or copied.read_bytes() != b"AT-SPI file"):
+            raise RuntimeError("copy missing or changed before undo confirmation")
+        print("PASS AT-SPI copy undo awaits confirmation", rtl, flush=True)
+        press("Confirm undo copy")
+        until(lambda: not copied.exists() and not visible_named(desktop, button, "Undoing…"))
+        press("Close")
+        until(lambda: not visible_named(desktop, button, "Close") and parent_rows())
+        verify_transfer(cut, False)
+        if renamed.stat().st_ino != original.st_ino or renamed.is_symlink():
+            raise RuntimeError("undo copy replaced the source")
+        print("PASS AT-SPI undo copy preserves source and sibling", rtl, flush=True)
+
 
 for direction in (0,1):
     with tempfile.TemporaryDirectory() as tmp:
