@@ -1913,6 +1913,10 @@
             <translation>Ĥíĉš Fíĺéš: Ṕíń ţó Ƒáṽóŕíţéš·····</translation>
         </message>
         <message>
+            <source>Create encrypted ZIP…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé éńĉŕýṕţéđ ŽÍṔ…·······</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Ĥíĉš Fíĺéš: Ĝáĺĺéŕý··</translation>
         </message>
@@ -2092,6 +2096,30 @@
         <message>
             <source>Saved search</source>
             <translation>Ĥíĉš Fíĺéš: Šáṽéđ šéáŕĉĥ····</translation>
+        </message>
+        <message>
+            <source>Creating encrypted ZIP…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţíńĝ éńĉŕýṕţéđ ŽÍṔ…········</translation>
+        </message>
+        <message>
+            <source>Create ZIP with AES-256</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ŽÍṔ ŵíţĥ ÁÉŠ-256········</translation>
+        </message>
+        <message>
+            <source>Regular files only. File names remain visible. Existing files are kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĝúĺáŕ ƒíĺéš óńĺý. Ƒíĺé ńáméš ŕémáíń ṽíšíƀĺé. Éẋíšţíńĝ ƒíĺéš áŕé ķéṕţ.························</translation>
+        </message>
+        <message>
+            <source>Repeat password</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕéáţ ṕáššŵóŕđ·····</translation>
+        </message>
+        <message>
+            <source>Passwords do not match.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáššŵóŕđš đó ńóţ máţĉĥ.········</translation>
+        </message>
+        <message>
+            <source>Encrypted ZIP created.</source>
+            <translation>Ĥíĉš Fíĺéš: Éńĉŕýṕţéđ ŽÍṔ ĉŕéáţéđ.·······</translation>
         </message>
         <message>
             <source>%1. %2</source>
@@ -7489,10 +7517,6 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ··</translation>
         </message>
         <message>
-            <source>Archive password</source>
-            <translation>Ĥíĉš Fíĺéš: Áŕĉĥíṽé ṕáššŵóŕđ·····</translation>
-        </message>
-        <message>
             <source>Extract to temporary folder (no FUSE)</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ ţó ţémṕóŕáŕý ƒóĺđéŕ (ńó ƑÚŠÉ)············</translation>
         </message>
@@ -7516,6 +7540,14 @@ Details: %2</source>
         <message>
             <source>Preparing extraction…</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṕáŕíńĝ éẋţŕáĉţíóń…·······</translation>
+        </message>
+        <message>
+            <source>Enter the AES archive password.</source>
+            <translation>Ĥíĉš Fíĺéš: Éńţéŕ ţĥé ÁÉŠ áŕĉĥíṽé ṕáššŵóŕđ.··········</translation>
+        </message>
+        <message>
+            <source>Wrong password or damaged archive.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵŕóńĝ ṕáššŵóŕđ óŕ đámáĝéđ áŕĉĥíṽé.···········</translation>
         </message>
         <message>
             <source>Recovered entries extracted. The archive is incomplete.</source>
@@ -7880,6 +7912,13 @@ Details: %2</source>
         <message>
             <source>Allow replacement if a file with this name exists</source>
             <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ ŕéṕĺáĉéméńţ íƒ á ƒíĺé ŵíţĥ ţĥíš ńámé éẋíšţš·················</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveSecret</name>
+        <message>
+            <source>Archive password</source>
+            <translation>Ĥíĉš Fíĺéš: Áŕĉĥíṽé ṕáššŵóŕđ·····</translation>
         </message>
     </context>
 </TS>

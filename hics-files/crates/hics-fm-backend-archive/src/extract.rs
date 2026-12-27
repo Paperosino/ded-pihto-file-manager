@@ -158,7 +158,7 @@ impl Archive {
     pub fn plan(self, options: ExtractionOptions, ctx: &OpContext) -> Result<Extraction> {
         self.plan_inner(options, ctx, None)
     }
-    /// Verify every legacy ZIP member before starting extraction.
+    /// Verify every encrypted ZIP member before starting extraction.
     pub fn plan_with_password(
         self,
         options: ExtractionOptions,
@@ -192,7 +192,9 @@ impl Archive {
                 if r.flags & 1 != 0 && password.is_none() {
                     return invalid("encrypted ZIP entry unsupported");
                 }
-                if !matches!(r.method, 0 | 8) {
+                if !(matches!(r.method, 0 | 8)
+                    || (r.method == 99 && r.flags & 0x2041 == 1 && !r.dir))
+                {
                     return Err(Error::Method(r.method));
                 }
                 if r.dir && r.size != 0 {
@@ -232,7 +234,7 @@ impl Archive {
         }
         self.check()?;
         if let Some(password) = password {
-            self.verify_legacy(password, ctx)?;
+            self.verify_protected(password, ctx)?;
             self.check()?;
         }
         Ok(Extraction {

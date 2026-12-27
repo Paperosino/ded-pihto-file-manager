@@ -185,6 +185,13 @@ pub(crate) mod qobject {
         #[cxx_name = "createFromTemplate"]
         fn create_from_template(self: Pin<&mut FolderModel>, key: &QString, name: &QString);
         #[qinvokable]
+        #[cxx_name = "createAesZip"]
+        fn create_aes_zip(
+            self: Pin<&mut FolderModel>,
+            snapshot: &QString,
+            password: &QString,
+        ) -> bool;
+        #[qinvokable]
         #[cxx_name = "createTar"]
         fn create_tar(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
         #[qinvokable]

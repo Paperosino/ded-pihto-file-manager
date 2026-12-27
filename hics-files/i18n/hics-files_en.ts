@@ -1900,6 +1900,10 @@
             <translation>Pin to Favorites</translation>
         </message>
         <message>
+            <source>Create encrypted ZIP…</source>
+            <translation>Create encrypted ZIP…</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Gallery</translation>
         </message>
@@ -2079,6 +2083,30 @@
         <message>
             <source>Saved search</source>
             <translation>Saved search</translation>
+        </message>
+        <message>
+            <source>Creating encrypted ZIP…</source>
+            <translation>Creating encrypted ZIP…</translation>
+        </message>
+        <message>
+            <source>Create ZIP with AES-256</source>
+            <translation>Create ZIP with AES-256</translation>
+        </message>
+        <message>
+            <source>Regular files only. File names remain visible. Existing files are kept.</source>
+            <translation>Regular files only. File names remain visible. Existing files are kept.</translation>
+        </message>
+        <message>
+            <source>Repeat password</source>
+            <translation>Repeat password</translation>
+        </message>
+        <message>
+            <source>Passwords do not match.</source>
+            <translation>Passwords do not match.</translation>
+        </message>
+        <message>
+            <source>Encrypted ZIP created.</source>
+            <translation>Encrypted ZIP created.</translation>
         </message>
         <message>
             <source>%1. %2</source>
@@ -7444,10 +7472,6 @@ Details: %2</translation>
             <translation>Extract</translation>
         </message>
         <message>
-            <source>Archive password</source>
-            <translation>Archive password</translation>
-        </message>
-        <message>
             <source>Extract to temporary folder (no FUSE)</source>
             <translation>Extract to temporary folder (no FUSE)</translation>
         </message>
@@ -7471,6 +7495,14 @@ Details: %2</translation>
         <message>
             <source>Preparing extraction…</source>
             <translation>Preparing extraction…</translation>
+        </message>
+        <message>
+            <source>Enter the AES archive password.</source>
+            <translation>Enter the AES archive password.</translation>
+        </message>
+        <message>
+            <source>Wrong password or damaged archive.</source>
+            <translation>Wrong password or damaged archive.</translation>
         </message>
         <message>
             <source>Recovered entries extracted. The archive is incomplete.</source>
@@ -7834,6 +7866,13 @@ Details: %2</translation>
         <message>
             <source>Allow replacement if a file with this name exists</source>
             <translation>Allow replacement if a file with this name exists</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveSecret</name>
+        <message>
+            <source>Archive password</source>
+            <translation>Archive password</translation>
         </message>
     </context>
 </TS>

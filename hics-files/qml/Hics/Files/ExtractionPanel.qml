@@ -38,10 +38,10 @@ ColumnLayout {
             Qt.callLater(panel.focusPassword);
     }
     function submitPassword() {
-        if (!challenge || !password.length || cooldown.running)
+        if (!challenge || !password.length || password.blocked || cooldown.running)
             return;
         const started = owner.startExtraction(pendingSource, pendingTemp, password.text);
-        password.text = "";
+        password.resetSecret();
         report = {
             phase: started ? "running" : "failed"
         };
@@ -57,7 +57,7 @@ ColumnLayout {
     function dismiss() {
         pendingPasswordFocus = false;
         retireNotice();
-        password.text = "";
+        password.resetSecret();
         pendingSource = "";
         report = ({});
     }
@@ -117,8 +117,12 @@ ColumnLayout {
                     return r.total ? qsTr("Extracting %1 of %2").arg(r.processed).arg(r.total) : qsTr(
                                          "Preparing extraction…");
                 case "password":
+                    if (r.weakEncryption === false)
+                        return qsTr("Enter the AES archive password.");
                     return qsTr("ZipCrypto provides weak protection. Enter the archive password.");
                 case "retry":
+                    if (r.weakEncryption === false)
+                        return qsTr("Wrong password or damaged archive.");
                     return qsTr(
                                 "Wrong password or damaged archive. ZipCrypto provides weak protection.");
                 case "complete":
@@ -182,58 +186,25 @@ ColumnLayout {
             symbol: "close"
         }
     }
-    FilenamePastePolicy {
-        id: passwordPaste
-        target: password
-        plainText: true
-    }
     RowLayout {
         visible: panel.challenge
         Layout.fillWidth: true
-        TextField {
+        ArchiveSecret {
             id: password
-            onVisibleChanged: if (!visible) {
-                                  if (passwordPaste)
-                                      passwordPaste.invalidateScope();
-                                  password.text = "";
-                              }
             onAccepted: panel.submitPassword()
             Keys.onEscapePressed: panel.dismiss()
             objectName: "archivePassword"
-            echoMode: TextInput.Password
-            passwordMaskDelay: 0
-            placeholderText: qsTr("Archive password")
-            ContextMenu.menu: TextPasteMenu {
-                editor: password
-                policy: passwordPaste
-            }
-            Layout.fillWidth: true
-            Layout.minimumWidth: Theme.spaceXL
-            implicitHeight: Theme.rowHeights[4]
-            leftPadding: Theme.padM
-            rightPadding: Theme.padM
-            color: Theme.onSurface
-            placeholderTextColor: Theme.onSurfaceVariant
-            Accessible.name: placeholderText
-            font.family: Theme.fontFamily
-            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
-            background: Rectangle {
-                radius: height / 2
-                color: Theme.surfaceContainerLow
-                border.width: parent.activeFocus ? Theme.focusStrokeWidth : 1
-                border.color: parent.activeFocus ? Theme.focusRingColor : Theme.outline
-            }
         }
         ToolbarButton {
             onClicked: panel.submitPassword()
             objectName: "archiveUnlock"
             text: qsTr("Extract")
-            enabled: password.length > 0 && !cooldown.running
+            enabled: password.length > 0 && !password.blocked && !cooldown.running
         }
     }
     TextPasteStatus {
-        busy: passwordPaste.busy
-        failed: passwordPaste.readError.length > 0 || passwordPaste.pasteRejected
+        busy: password.pasting
+        failed: password.pasteFailed
     }
     Label {
         visible: !panel.running && !!panel.report.op

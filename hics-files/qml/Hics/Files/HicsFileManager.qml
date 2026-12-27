@@ -1588,7 +1588,7 @@ ApplicationWindow {
                         id: selectionMenu
                         property string pendingPanel: ""
                         function showPanel(panel) {
-                            if (panel === "createTar" || panel === "crashReports")
+                            if (panel === "createTar" || panel === "createAesZip" || panel === "crashReports")
                                 registry.dispatch(panel);
                             else if (panel === "keyboardEdit")
                                 keyEditor.open();
@@ -1657,6 +1657,15 @@ ApplicationWindow {
                             onTriggered: selectionMenu.launch("createTar")
                             objectName: "createTarAction"
                             text: qsTr("Create TAR archive…")
+                            symbol: "folder_zip"
+                            enabled: !tarDialog.running && !extraction.running && !!window.folder
+                                     && !window.folder.volumeReadOnly && !window.folder.busy
+                                     && window.activeFileView.selectionCount > 0
+                        }
+                        HicsMenuItem {
+                            onTriggered: selectionMenu.launch("createAesZip")
+                            objectName: "createAesZipAction"
+                            text: qsTr("Create encrypted ZIP…")
                             symbol: "folder_zip"
                             enabled: !tarDialog.running && !extraction.running && !!window.folder
                                      && !window.folder.volumeReadOnly && !window.folder.busy
@@ -3217,7 +3226,11 @@ ApplicationWindow {
                 desktopProgress.invalidateCompletion();
             }
         }
-        function prepare() {
+        property bool encrypted: false
+        readonly property bool validSecret: !encrypted || (aesPassword.length > 0
+                                                           && aesPassword.text === aesConfirm.text
+                                                           && !aesPassword.blocked && !aesConfirm.blocked)
+        function prepare(useAes = false) {
             if (running || !window.folder)
                 return;
             dismissNotice();
@@ -3229,14 +3242,23 @@ ApplicationWindow {
             }
             owner = window.folder;
             sources = snapshot;
-            filename = names[0] + ".tar";
+            encrypted = useAes;
+            filename = names[0] + (encrypted ? ".zip" : ".tar");
             open();
         }
-        onOpened: tarCancel.forceActiveFocus()
+        onOpened: (encrypted ? aesPassword : tarCancel).forceActiveFocus()
         onClosed: window.activeFileView.forceActiveFocus()
-        onAccepted: {
-            running = !!owner && owner.createTar(sources);
-            notice = running ? qsTr("Creating TAR…") : qsTr("Select local files in one folder.");
+        function submit() {
+            if (running || !validSecret || !opened)
+                return;
+            running = !!owner && (encrypted ? owner.createAesZip(sources, aesPassword.text) : owner.createTar(sources));
+            notice = running ? (encrypted ? qsTr("Creating encrypted ZIP…") : qsTr("Creating TAR…")) :
+                               qsTr("Select local files in one folder.");
+            accept();
+        }
+        onAboutToHide: {
+            aesPassword.resetSecret();
+            aesConfirm.resetSecret();
         }
         objectName: "tarDialog"
         parent: Overlay.overlay
@@ -3254,7 +3276,7 @@ ApplicationWindow {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Create TAR archive")
+                text: tarDialog.encrypted ? qsTr("Create ZIP with AES-256") : qsTr("Create TAR archive")
                 color: Theme.mOnSurface
                 font.pixelSize: Theme.fontLarge
                 wrapMode: Text.Wrap
@@ -3270,9 +3292,35 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Regular files and empty folders only. Existing files are kept.")
+                text: tarDialog.encrypted ? qsTr("Regular files only. File names remain visible. Existing files are kept.") :
+                                            qsTr("Regular files and empty folders only. Existing files are kept.")
                 wrapMode: Text.Wrap
                 color: Theme.onSurfaceVariant
+            }
+            ArchiveSecret {
+                id: aesPassword
+                objectName: "aesPassword"
+                visible: tarDialog.encrypted
+                onAccepted: aesConfirm.forceActiveFocus()
+            }
+            ArchiveSecret {
+                id: aesConfirm
+                objectName: "aesConfirmPassword"
+                visible: tarDialog.encrypted
+                placeholderText: qsTr("Repeat password")
+                onAccepted: tarDialog.submit()
+            }
+            TextPasteStatus {
+                busy: aesPassword.pasting || aesConfirm.pasting
+                failed: aesPassword.pasteFailed || aesConfirm.pasteFailed
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: tarDialog.encrypted && !!aesConfirm.length && aesConfirm.text !== aesPassword.text
+                text: qsTr("Passwords do not match.")
+                color: Theme.error
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
@@ -3283,7 +3331,8 @@ ApplicationWindow {
                     text: qsTr("Cancel")
                 }
                 ToolbarButton {
-                    onClicked: tarDialog.accept()
+                    onClicked: tarDialog.submit()
+                    enabled: tarDialog.validSecret
                     objectName: "tarConfirm"
                     text: qsTr("Create")
                     symbol: "check"
@@ -3293,7 +3342,7 @@ ApplicationWindow {
         Connections {
             function onTarFinished(status, folder) {
                 tarDialog.running = false;
-                tarDialog.notice = status === 0 ? qsTr("TAR archive created.") : status === 2 ? qsTr(
+                tarDialog.notice = status === 0 ? (tarDialog.encrypted ? qsTr("Encrypted ZIP created.") : qsTr("TAR archive created.")) : status === 2 ? qsTr(
                                                                                                     "Archive or temporary file already exists.") :
                                                                                                 status
                                                                                                 === 3 ? qsTr(
@@ -5775,7 +5824,10 @@ ApplicationWindow {
                 "openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, ()
                 => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)), action(
                 "openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Alt+Enter"],
-                needsSelection, () => window.openInOtherPane()), action("createTar", qsTr(
+                needsSelection, () => window.openInOtherPane()), action(
+                "createAesZip", qsTr("Create encrypted ZIP…"), "folder_zip", [],
+                tarDialog.running || extraction.running ? unavailable : needsSelection,
+                () => Qt.callLater(() => tarDialog.prepare(true))), action("createTar", qsTr(
                                                                             "Create TAR archive…"),
                                                                         "folder_zip", [],
                                                                         tarDialog.running
@@ -6016,7 +6068,7 @@ ApplicationWindow {
                 => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode,
                                                                     false))].concat(providerActions)
         function action(code, title, symbol, keys, reason, run) {
-            if (folder.volumeReadOnly && ["createTar", "extractHere", "newFolder", "newFile", "createTemplate", "groupSelection",
+            if (folder.volumeReadOnly && ["createTar", "createAesZip", "extractHere", "newFolder", "newFile", "createTemplate", "groupSelection",
                                           "rename", "batchRename", "cut", "paste", "pasteInto",
                                           "moveTo", "trash", "deletePermanent"].includes(code))
                 reason = window.readOnlyReason(folder);

@@ -489,7 +489,21 @@ impl qobject::FolderModel {
             job.cancel();
         }
     }
-    pub fn create_tar(mut self: Pin<&mut Self>, snapshot: &QString) -> bool {
+    pub fn create_tar(self: Pin<&mut Self>, snapshot: &QString) -> bool {
+        self.create_archive(snapshot, None)
+    }
+    pub fn create_aes_zip(self: Pin<&mut Self>, snapshot: &QString, password: &QString) -> bool {
+        let secret = zeroize::Zeroizing::new(password.to_string());
+        if secret.is_empty() || secret.len() > 64 * 1024 {
+            return false;
+        }
+        self.create_archive(snapshot, Some(secret))
+    }
+    fn create_archive(
+        mut self: Pin<&mut Self>,
+        snapshot: &QString,
+        secret: Option<zeroize::Zeroizing<String>>,
+    ) -> bool {
         if self.rust().archive_job.is_some() || self.rust().busy {
             return false;
         }
@@ -511,34 +525,38 @@ impl qobject::FolderModel {
         }
         let Some(first) = sources.first() else { return false };
         let mut target = first.as_os_str().to_os_string();
-        target.push(".tar");
+        target.push(if secret.is_some() { ".zip" } else { ".tar" });
         let ctx = OpContext::new(DirGeneration(self.rust().generation));
         self.as_mut().rust_mut().archive_job = Some(ctx.cancellation.clone());
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let status =
-                tokio::task::spawn_blocking(
-                    move || match hics_fm_backend_archive::edit::create_tar(
-                        std::path::Path::new(&target),
-                        &sources,
-                        &expected,
-                        &ctx,
-                    ) {
-                        Ok(()) => 0,
-                        Err(hics_fm_backend_archive::Error::System(rustix::io::Errno::EXIST)) => 2,
-                        Err(
-                            hics_fm_backend_archive::Error::Io(source)
-                            | hics_fm_backend_archive::Error::Vfs(hics_fm_vfs::VfsError::Io {
-                                source,
-                                ..
-                            }),
-                        ) if source.kind() == std::io::ErrorKind::AlreadyExists => 2,
-                        Err(_) if ctx.cancellation.is_cancelled() => 3,
-                        Err(_) => 1,
+            let status = tokio::task::spawn_blocking(move || {
+                let path = std::path::Path::new(&target);
+                let result = match secret.as_deref() {
+                    Some(password) => hics_fm_backend_archive::edit::create_aes_zip(
+                        path, &sources, &expected, password, &ctx,
+                    ),
+                    None => {
+                        hics_fm_backend_archive::edit::create_tar(path, &sources, &expected, &ctx)
                     },
-                )
-                .await
-                .unwrap_or(1);
+                };
+                drop(secret);
+                match result {
+                    Ok(()) => 0,
+                    Err(hics_fm_backend_archive::Error::System(rustix::io::Errno::EXIST)) => 2,
+                    Err(
+                        hics_fm_backend_archive::Error::Io(source)
+                        | hics_fm_backend_archive::Error::Vfs(hics_fm_vfs::VfsError::Io {
+                            source,
+                            ..
+                        }),
+                    ) if source.kind() == std::io::ErrorKind::AlreadyExists => 2,
+                    Err(_) if ctx.cancellation.is_cancelled() => 3,
+                    Err(_) => 1,
+                }
+            })
+            .await
+            .unwrap_or(1);
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job = None;

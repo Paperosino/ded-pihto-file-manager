@@ -209,6 +209,7 @@ fn parse_record(bytes: &[u8], local_time: bool) -> Result<(Record, usize)> {
         let value = extra.get(4..4 + n).ok_or(Error::Invalid("truncated extra field"))?;
         opaque_metadata |= tag != 1;
         match tag {
+            0x9901 if word(bytes, 10)? != 99 => return invalid("unexpected AES field"),
             1 => zip64 = value,
             0x5455 if value.first().is_some_and(|flags| flags & 1 != 0) => {
                 let stamp = i32::from_le_bytes(dword(value, 1)?.to_le_bytes());

@@ -1,7 +1,9 @@
 //! Single-container transactions. Only plain files and explicit empty directories are accepted.
+mod aes;
 mod compact;
 use crate::Result;
 use crate::{index, stamp, tar_index};
+pub use aes::create_aes_zip;
 use hics_fm_vfs::OpContext;
 use rustix::fs::{self, AtFlags, Mode, OFlags, RenameFlags, ResolveFlags};
 use std::{
@@ -281,7 +283,7 @@ fn transaction(
     ctx: &OpContext,
     expected: Option<&[hics_fm_vfs::LocalIdentity]>,
 ) -> Result<()> {
-    guarded(target, edit, ctx, expected, protection)
+    guarded(target, edit, ctx, expected, None, protection)
 }
 
 fn guarded(
@@ -289,6 +291,7 @@ fn guarded(
     edit: Edit<'_>,
     ctx: &OpContext,
     expected: Option<&[hics_fm_vfs::LocalIdentity]>,
+    password: Option<&str>,
     mut check: impl FnMut(&File, &hics_fm_core::Uri) -> Result<()>,
 ) -> Result<()> {
     let uri = hics_fm_core::Uri::from_absolute_bytes(target.as_os_str().as_encoded_bytes())?;
@@ -355,7 +358,9 @@ fn guarded(
         }
     }
     let previous = old.as_mut().map(|(f, _)| f);
-    if zip {
+    if let Some(password) = password {
+        aes::write(&mut file, &edit, expected.ok_or("missing source identities")?, password, ctx)?;
+    } else if zip {
         zip_edit(Checked(&mut file, ctx), previous, &edit, ctx)?;
     } else {
         tar_edit(Checked(&mut file, ctx), previous, &edit, ctx, expected)?;
@@ -453,7 +458,7 @@ mod tests {
                 ] {
                     for fail in 1..=2 {
                         let mut count = 0;
-                        let err = guarded(&target, action(), &ctx, None, |file, uri| {
+                        let err = guarded(&target, action(), &ctx, None, None, |file, uri| {
                             protection(file, uri)?;
                             count += 1;
                             assert_eq!(file.metadata()?.ino(), inode, "wrong protected object");

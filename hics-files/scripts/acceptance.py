@@ -461,6 +461,10 @@ def audit_script(stage,text):
                           "PASS isolated ZIP, nested read, recovery and CRC refusal",
                           "PASS unprivileged TAR modes and bytes",
                           "PASS ten unsafe ZIP refusals and intact sentinel"])
+    elif stage=="script:archive-aes":
+        exact_lines(text,["PASS GUI ZIP AES256 AE2 headers and 7z interoperability",
+                          "PASS GUI ZIP AES retry and extraction AE-1",
+                          "PASS GUI ZIP AES retry and extraction AE-2"])
     elif stage=="script:archive-legacy":
         exact_lines(text,["PASS weak ZIP warning, unpublished retry, verified payload"])
     elif stage=="script:archive-temporary":
@@ -1321,6 +1325,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-decode":PY+["scripts/test-compressed-tar.py",binary.with_name("hics-fm-cli")],
         "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
         "script:archive-boundary":PY+["scripts/archive_boundary.py",binary.with_name("hics-fm-cli")],
+        "script:archive-aes":["bash","qa/archive-aes/run.sh",binary,out/"archive-aes"],
         "script:archive-legacy":["bash","qa/archive-extract/legacy.sh",binary,out/"legacy"],
         "script:archive-temporary":["bash","qa/archive-extract/temporary.sh",binary,out/"temporary"],
         "script:extraction-notice":["bash","qa/archive-extract/notice.sh",binary,out/"extraction-notice"],

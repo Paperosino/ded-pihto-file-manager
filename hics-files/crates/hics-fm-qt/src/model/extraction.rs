@@ -7,6 +7,7 @@ type ResultBox<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 #[derive(Default)]
 struct Report {
+    weak_encryption: bool,
     stage: Option<String>,
     total: usize,
     processed: usize,
@@ -70,14 +71,20 @@ impl qobject::FolderModel {
             let mut destination_uri = None;
             let work = async {
                 let child = ctx.child();
+                let details = Arc::clone(&report);
                 let (plan, damaged, target) =
                     tokio::task::spawn_blocking(move || -> ResultBox<_> {
                         let archive = Archive::selected_container(&source, &id, &child)?;
                         let damaged = archive.truncated();
-                        let plan = if archive.legacy_password_required() {
+                        let legacy = archive.legacy_password_required();
+                        let plan = if legacy || archive.aes_password_required() {
+                            details
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .weak_encryption = legacy;
                             if password.is_empty() {
                                 return Err(hics_fm_backend_archive::Error::Invalid(
-                                    "legacy password required",
+                                    "archive password required",
                                 )
                                 .into());
                             }
@@ -160,7 +167,7 @@ impl qobject::FolderModel {
                 Err(ref e)
                     if matches!(
                         e.downcast_ref::<hics_fm_backend_archive::Error>(),
-                        Some(hics_fm_backend_archive::Error::Invalid("legacy password required"))
+                        Some(hics_fm_backend_archive::Error::Invalid("archive password required"))
                     ) =>
                 {
                     "password"
@@ -187,7 +194,7 @@ impl qobject::FolderModel {
                 Err(_) => "failed",
             };
             let published = destination_uri.filter(|_| phase == "complete");
-            let update=json!({"phase":phase,"folder":published,"temporary":published.as_ref().filter(|_|temporary),"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
+            let update=json!({"phase":phase,"weakEncryption":r.weak_encryption,"folder":published,"temporary":published.as_ref().filter(|_|temporary),"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job = None;

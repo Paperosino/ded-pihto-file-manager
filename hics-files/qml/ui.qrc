@@ -5,6 +5,7 @@
 <file alias="DurationText.qml">Hics/Files/DurationText.qml</file>
 <file alias="ExtractionPanel.qml">Hics/Files/ExtractionPanel.qml</file>
 <file alias="ArchiveEncodingBar.qml">Hics/Files/ArchiveEncodingBar.qml</file>
+<file alias="ArchiveSecret.qml">Hics/Files/ArchiveSecret.qml</file>
 <file alias="ToolbarButton.qml">Hics/Files/ToolbarButton.qml</file>
 <file alias="qmldir">Hics/Files/qmldir</file>
 <file alias="fonts/GoogleSansFlex.ttf">../data/fonts/GoogleSansFlex.ttf</file>
