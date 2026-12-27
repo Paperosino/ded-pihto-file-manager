@@ -717,6 +717,8 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
         names.update((
             "script:descriptor-trace",
+            "rust:hics-fm-qt:preferences::persistence::config_and_backup_follow_pinned_parent",
+            "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link",
             "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf",
             "rust:hics-fm-backend-local:trash::location::tests::shared_trash_creation_stays_on_authorized_parent",
             "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
@@ -779,6 +781,9 @@ def plan(key, matrix, paths, strict=True):
         names.add("rust:hics-fm-backend-local:copy::execute::tests::private_stage_checks_length_and_mode_with_partial_statx")
         names.add("rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths")
         names.add("script:batch-trace")
+        names.add("rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections")
+        names.add("rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes")
+        names.add("rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes")
         names.add("rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs")
         if key == "REQ-PERF-172":
             names.update(("rust:hics-fm-qt:copy_sources::tests::large_selection_preserves_wire_identity_and_order",
@@ -971,6 +976,7 @@ def gate(current,base,root):
     print("PASS receipts:",*ids)
 
 DESCRIPTOR_MARKERS = (
+    "PASS descriptor preferences::persistence::config_and_backup_follow_pinned_parent",
     "PASS descriptor native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
     "PASS descriptor native::auth::hosts::tests::pinned_lookup_matches_openssh_hashes_aliases_and_multiple_keys",
     "PASS descriptor journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf",

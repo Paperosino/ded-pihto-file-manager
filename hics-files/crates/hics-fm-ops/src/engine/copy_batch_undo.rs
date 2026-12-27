@@ -22,10 +22,11 @@ impl OperationEngine {
         let mut targets = BTreeSet::new();
         for entry in &entries {
             Uri::parse(&entry.target).map_err(|e| invalid(&e.to_string()))?;
-            if !targets.insert(entry.target.clone()) {
+            if !targets.insert(&entry.target) {
                 return Err(invalid("duplicate copy batch target"));
             }
         }
+        drop(targets);
         let op = OpId::new()?;
         self.journal(move |journal| {
             journal.append_copy(op, entries)?;

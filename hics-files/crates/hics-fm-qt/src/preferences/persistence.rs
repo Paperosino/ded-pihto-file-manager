@@ -1,8 +1,41 @@
 //! Persistence for preferences.
 use super::*;
+use crate::view_store::pinned::Document;
+use hics_fm_vfs::resolution::state_directory;
 
-pub(super) fn backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let parent = path.parent().ok_or_else(|| io::Error::other("no configuration parent"))?;
+pub(super) fn edit(path: &Path) -> Result<Document<'_>, Failure> {
+    let dir = path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
+    let parent = state_directory(dir, true).map_err(|e| Failure::new("write", e))?;
+    Document::at(parent, path, MAX_CONFIG_BYTES).map_err(|e| Failure::new("read", e))
+}
+
+pub(super) fn open_config(path: &Path) -> io::Result<(fs::File, fs::File)> {
+    use hics_fm_vfs::resolution::retry;
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+    let parent =
+        state_directory(path.parent().ok_or_else(|| io::Error::other("missing parent"))?, false)?;
+    let name = path.file_name().ok_or_else(|| io::Error::other("missing name"))?;
+    let open = |policy| {
+        retry(|| {
+            openat2(
+                &parent,
+                name,
+                OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
+                Mode::empty(),
+                policy,
+            )
+        })
+    };
+    // Preserve user-managed links to regular files outside the config directory
+    // for reads only. Never follow procfs magic links, including on this route.
+    let fd = match open(ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS) {
+        Err(rustix::io::Errno::XDEV) => open(ResolveFlags::NO_MAGICLINKS)?,
+        other => other?,
+    };
+    Ok((parent, fs::File::from(fd)))
+}
+
+pub(super) fn backup_in(parent: &fs::File, bytes: &[u8]) -> io::Result<()> {
     // Never replace a previous recovery copy. A collision advances to the next name.
     for suffix in 0..1000 {
         let name = if suffix == 0 {
@@ -10,28 +43,29 @@ pub(super) fn backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
         } else {
             format!("config.toml.bak.{suffix}")
         };
-        let candidate = parent.join(&name);
-        // Reopening an unsupported version or repairing it must not create
-        // another backup of identical bytes. Never reuse a link as a backup.
-        if let Ok(metadata) = candidate.symlink_metadata() {
-            if metadata.is_file()
-                && metadata.len() == bytes.len() as u64
-                && read(&candidate).ok().flatten().as_deref() == Some(bytes)
-            {
-                return Ok(());
-            }
-            continue;
-        }
-        let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-        temporary.write_all(bytes)?;
-        temporary.as_file().sync_all()?;
-        match temporary.persist_noclobber(parent.join(name)) {
-            Ok(_) => {
-                fs::File::open(parent)?.sync_all()?;
-                return Ok(());
+        let leaf = Path::new(&name);
+        match rustix::fs::statat(parent, leaf, rustix::fs::AtFlags::SYMLINK_NOFOLLOW) {
+            Ok(meta) => {
+                if rustix::fs::FileType::from_raw_mode(meta.st_mode)
+                    == rustix::fs::FileType::RegularFile
+                    && meta.st_size == bytes.len() as i64
+                    && Document::at(parent.try_clone()?, leaf, MAX_CONFIG_BYTES)?.read()?.as_deref()
+                        == Some(bytes)
+                {
+                    return Ok(());
+                }
+                continue;
             },
-            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {},
-            Err(error) => return Err(error.error),
+            Err(rustix::io::Errno::NOENT) => {},
+            Err(e) => return Err(e.into()),
+        }
+        let result = hics_fm_vfs::publication::publish(parent, &name, bytes, || {
+            Ok::<_, io::Error>(rustix::fs::RenameFlags::NOREPLACE)
+        });
+        match result {
+            Ok(()) => return parent.sync_all(),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {},
+            Err(e) => return Err(e),
         }
     }
     Err(io::Error::other("configuration backup limit reached"))
@@ -165,9 +199,8 @@ pub(super) fn save_setting(path: &Path, change: Change) -> Result<Policies, Fail
         .lock()
         .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
     let (section, key, mut setting) = change.setting();
-    let parent = path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
-    fs::create_dir_all(parent).map_err(|error| Failure::new("write", error))?;
-    let mut document = match read(path)? {
+    let transaction = edit(path)?;
+    let mut document = match transaction.read().map_err(|e| Failure::new("read", e))? {
         None => DocumentMut::new(),
         Some(bytes) => match decode(&bytes) {
             Ok(document) => document,
@@ -175,7 +208,8 @@ pub(super) fn save_setting(path: &Path, change: Change) -> Result<Policies, Fail
                 // Only an explicit user change repairs a bad config. Preserve its exact bytes first,
                 // and keep unknown top-level keys/tables for forward compatibility while known
                 // settings are recreated from the user's explicit change.
-                backup(path, &bytes).map_err(|error| Failure::new("write", error))?;
+                backup_in(transaction.directory(), &bytes)
+                    .map_err(|error| Failure::new("write", error))?;
                 let mut repaired = DocumentMut::new();
                 if let Ok(text) = std::str::from_utf8(&bytes) {
                     if let Ok(old) = text.parse::<DocumentMut>() {
@@ -209,7 +243,7 @@ pub(super) fn save_setting(path: &Path, change: Change) -> Result<Policies, Fail
     if encoded.len() as u64 > MAX_CONFIG_BYTES {
         return Err(Failure::new("write", "updated config.toml would exceed 1 MiB"));
     }
-    write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
+    transaction.publish(encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
     Ok(policies(&document))
 }
 
@@ -226,7 +260,12 @@ pub(super) fn rename_presets_at(
     let _guard = CONFIG_WRITES
         .lock()
         .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
-    let mut document = match read(path)? {
+    let transaction = change.as_ref().map(|_| edit(path)).transpose()?;
+    let input = match &transaction {
+        Some(doc) => doc.read().map_err(|e| Failure::new("read", e))?,
+        None => read(path)?,
+    };
+    let mut document = match input {
         Some(bytes) => decode(&bytes)?,
         None => {
             let mut document = DocumentMut::new();
@@ -299,10 +338,10 @@ pub(super) fn rename_presets_at(
         if encoded.len() as u64 > MAX_CONFIG_BYTES {
             return Err(Failure::new("write", "updated configuration exceeds 1 MiB"));
         }
-        let parent =
-            path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
-        fs::create_dir_all(parent).map_err(|error| Failure::new("write", error))?;
-        write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
+        transaction
+            .ok_or_else(|| Failure::new("write", "missing preset transaction"))?
+            .publish(encoded.as_bytes())
+            .map_err(|error| Failure::new("write", error))?;
     }
     let mut output = Vec::new();
     for preset in presets.iter().take(64) {
@@ -337,9 +376,58 @@ pub(super) fn rename_presets_at(
 
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let parent = path.parent().ok_or_else(|| io::Error::other("no configuration parent"))?;
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-    temporary.write_all(bytes)?;
-    temporary.as_file().sync_all()?;
-    temporary.persist(path).map_err(|error| error.error)?;
+    let dir = state_directory(parent, false)?;
+    let leaf = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| io::Error::other("invalid configuration name"))?;
+    hics_fm_vfs::publication::publish(&dir, leaf, bytes, || {
+        Ok::<_, io::Error>(rustix::fs::RenameFlags::empty())
+    })?;
+    dir.sync_all()
+}
+
+#[test]
+fn config_and_backup_follow_pinned_parent() -> Result<(), Box<dyn std::error::Error>> {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir()?;
+    let live = temp.path().join("live");
+    let moved = temp.path().join("old");
+    fs::create_dir(&live)?;
+    let path = live.join("config.toml");
+    fs::write(&path, b"broken")?;
+    symlink("config.toml", live.join("config.toml.bak"))?;
+    let doc = edit(&path).map_err(|e| e.details)?;
+    let input = doc.read()?.ok_or("missing input")?;
+    fs::rename(&live, &moved)?;
+    fs::create_dir(&live)?;
+    fs::write(&path, b"foreign")?;
+    backup_in(doc.directory(), &input)?;
+    backup_in(doc.directory(), &input)?;
+    doc.publish(b"version=1")?;
+    assert_eq!(fs::read(moved.join("config.toml"))?, b"version=1");
+    assert_eq!(fs::read(moved.join("config.toml.bak.1"))?, b"broken");
+    assert_eq!(fs::read_dir(&moved)?.count(), 3);
+    assert_eq!(fs::read_dir(&live)?.count(), 1);
+    assert_eq!(fs::read(&path)?, b"foreign");
+    Ok(())
+}
+
+#[test]
+fn config_edit_rejects_replaced_file_and_magic_link() -> Result<(), Box<dyn std::error::Error>> {
+    use std::os::{fd::AsRawFd, unix::fs::symlink};
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("config.toml");
+    fs::write(&path, b"old")?;
+    let doc = edit(&path).map_err(|e| e.details)?;
+    let held = fs::File::open(&path)?;
+    fs::remove_file(&path)?;
+    fs::write(&path, b"new")?;
+    assert!(doc.publish(b"overwrite").is_err(), "replaced leaf accepted");
+    assert_eq!(fs::read(&path)?, b"new");
+    fs::remove_file(&path)?;
+    symlink(format!("/proc/thread-self/fd/{}", held.as_raw_fd()), &path)?;
+    assert!(read(&path).is_err(), "magic link read");
+    assert!(edit(&path).is_err(), "magic link edited");
     Ok(())
 }

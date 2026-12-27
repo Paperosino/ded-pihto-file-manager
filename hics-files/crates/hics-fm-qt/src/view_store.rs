@@ -74,7 +74,7 @@ fn save_at(
     write_at(path, entries, global, overrides, None)
 }
 
-mod pinned;
+pub(crate) mod pinned;
 fn write_at(
     path: &std::path::Path,
     entries: &[(String, ViewState)],

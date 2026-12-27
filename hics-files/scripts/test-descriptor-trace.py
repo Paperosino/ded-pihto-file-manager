@@ -6,6 +6,12 @@ import tempfile
 from pathlib import Path
 
 CASES = {
+    "qt": {
+        "preferences::persistence::config_and_backup_follow_pinned_parent":
+            (r'openat2\(\d+, "config\.toml", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',
+             r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "config\.toml\.bak\.1", RENAME_NOREPLACE',
+             r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "config\.toml", 0'),
+    },
     "backend-local": {
         "watch::tests::registration_observes_pinned_directory_after_name_replacement":
             (r'inotify_add_watch\(\d+, "/proc/thread-self/fd/\d+",',),

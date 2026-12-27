@@ -475,6 +475,7 @@ impl Drop for Journal {
     }
 }
 mod capacity;
+mod copy_records;
 mod event_validation;
 mod history;
 mod opening;
@@ -498,23 +499,6 @@ impl Journal {
                 || (*state == State::Aborted && self.last_steps.contains_key(id)))
             .then_some(*id)
         })
-    }
-    /// # Errors: returns an error when the operation fails.
-    pub(crate) fn append_copy(
-        &mut self,
-        op: OpId,
-        entries: Vec<CopyBatchEntry>,
-    ) -> Result<(), JournalError> {
-        let events = crate::journal_copy_batch::split(op, entries, self.limits.record_bytes)?;
-        let mut bytes = 0;
-        for event in &events {
-            bytes += serde_json::to_vec(event).map_err(|_| JournalError::Capacity)?.len() + 1;
-        }
-        self.space(op, events.len(), bytes, false)?;
-        for event in events {
-            self.append(event)?;
-        }
-        Ok(())
     }
     /// # Errors: returns an error when the operation fails.
     /// Append a checked event. Begin/commit/abort sync all prior writes before returning.
@@ -544,27 +528,38 @@ impl Journal {
         let mut bytes =
             serde_json::to_vec(&event).map_err(|_| JournalError::Invalid("serialization"))?;
         bytes.push(b'\n');
+        self.write_checked(event, &bytes, defer)
+    }
+
+    // Only called with the exact encoding of a validated event, including LF.
+    fn write_checked(
+        &mut self,
+        event: Event,
+        bytes: &[u8],
+        defer: bool,
+    ) -> Result<(), JournalError> {
         if bytes.len() > self.limits.record_bytes {
             return Err(JournalError::Capacity);
         }
-        if self
-            .reservations
-            .get(&event.op)
-            .is_some_and(|(events, size)| *events < 1 || *size < bytes.len())
-        {
-            return Err(JournalError::Capacity);
+        // Reservation admission checked the entire segment, including other
+        // writers' slots. Consuming our own bytes cannot increase that sum.
+        if let Some(&(events, size)) = self.reservations.get(&event.op) {
+            if events == 0 || size < bytes.len() {
+                return Err(JournalError::Capacity);
+            }
+        } else {
+            self.space(
+                event.op,
+                1,
+                bytes.len(),
+                matches!(event.kind, EventKind::Begin { .. } | EventKind::BatchBegin { .. }),
+            )?;
         }
-        self.space(
-            event.op,
-            1,
-            bytes.len(),
-            matches!(event.kind, EventKind::Begin { .. } | EventKind::BatchBegin { .. }),
-        )?;
         let boundary =
             !matches!(event.kind, EventKind::StepDone { .. } | EventKind::BatchPlan { .. });
         let boundary = boundary
             && !matches!(event.kind, EventKind::CopyPart { index, count, .. } if index + 1 < count);
-        self.write_records(&bytes, boundary && !defer)?;
+        self.write_records(bytes, boundary && !defer)?;
         if let Some((events, size)) = self.reservations.get_mut(&event.op) {
             *events -= 1;
             *size -= bytes.len();

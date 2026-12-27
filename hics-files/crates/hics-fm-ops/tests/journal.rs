@@ -509,3 +509,42 @@ fn retention_refuses_same_length_external_edit() -> Result<(), Box<dyn std::erro
     assert_eq!(fs::read(&path)?, changed, "foreign bytes must survive rejection");
     Ok(())
 }
+
+#[test]
+fn interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let records = (0..64)
+        .map(|_| {
+            let id = OpId::new()?;
+            Ok::<_, JournalError>((begin(id)?, commit(id)?))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let limits = Limits::new(1024 * 1024, 4096, 128, 64);
+    let mut journal = Journal::open(&path, limits)?;
+    for (start, end) in &records {
+        let bytes = serde_json::to_vec(start)?.len() + serde_json::to_vec(end)?.len() + 2;
+        journal.reserve(start.op, 2, bytes)?;
+    }
+    for (start, _) in &records {
+        journal.append(start.clone())?;
+    }
+    let before = fs::read(&path)?;
+    let owner = records.first().ok_or("missing first reservation")?.0.op;
+    let abort = Event::new(owner, EventKind::Abort { reason: "a".repeat(1024) })?;
+    assert!(
+        matches!(journal.append(abort), Err(JournalError::Capacity)),
+        "segment-wide space cannot substitute for the owner's remaining bytes"
+    );
+    assert_eq!(fs::read(&path)?, before, "rejected event changed the journal");
+    for (_, end) in records.iter().rev() {
+        journal.append(end.clone())?;
+    }
+    drop(journal);
+    let reopened = Journal::open_existing(&path, limits)?;
+    for (start, _) in records {
+        assert_eq!(reopened.state(start.op), Some(State::Committed));
+    }
+    Ok(())
+}

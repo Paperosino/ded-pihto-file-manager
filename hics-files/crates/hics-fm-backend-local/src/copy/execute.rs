@@ -85,6 +85,27 @@ fn private_mode(
     Ok(mode & 0o7777)
 }
 
+// A private anonymous inode is created with 0600. A restrictive umask
+// or a default ACL may narrow that mode. Restore it only in that case,
+// and never reuse a pre-chmod observation to authorize publication.
+fn verify_private_stage(
+    output: &File,
+    expected: u64,
+    mut chmod: impl FnMut(Permissions) -> io::Result<()>,
+) -> io::Result<hics_fm_vfs::StatxLike> {
+    let observe =
+        || crate::sys::stat_at(output.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh);
+    let mut snapshot = observe()?;
+    if private_mode(output, &snapshot, expected)? != 0o600 {
+        chmod(Permissions::from_mode(0o600))?;
+        snapshot = observe()?;
+        if private_mode(output, &snapshot, expected)? != 0o600 {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "private copy mode mismatch"));
+        }
+    }
+    Ok(snapshot)
+}
+
 fn execute(
     from: &Uri,
     to: &Uri,
@@ -475,33 +496,36 @@ fn execute(
         ) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
-        // REQ-META-074/075/057: ordinary permissions first, privilege bits in a
-        // separate *last* chmod after fchown, data and xattrs/ACL. A single combined
-        // mode would lose the provenance of the privilege grant and is not accepted.
-        output.set_permissions(Permissions::from_mode(mode)).map_err(map_target)?;
-        checkpoint(Checkpoint::ModeApplied);
-        context.check()?;
-        if special != 0 {
-            output.set_permissions(Permissions::from_mode(mode | special)).map_err(map_target)?;
-            checkpoint(Checkpoint::PrivilegeBitsApplied);
+        let observed = if private_stage {
+            let snapshot = verify_private_stage(&output, initial.size(), |permissions| {
+                output.set_permissions(permissions)
+            })
+            .map_err(map_target)?;
+            checkpoint(Checkpoint::ModeApplied);
             context.check()?;
-        }
-        let observe_output = || {
-            crate::sys::stat_at(output.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
-                .map_err(map_target)
-        };
-        let observed = private_stage.then(observe_output).transpose()?;
-        let actual_mode = if let Some(snapshot) = &observed {
-            private_mode(&output, snapshot, initial.size()).map_err(map_target)?
+            Some(snapshot)
         } else {
-            output.metadata().map_err(map_target)?.mode() & 0o7777
+            // REQ-META-074/075/057: ordinary permissions first, privilege bits in a
+            // separate *last* chmod after fchown, data and xattrs/ACL.
+            output.set_permissions(Permissions::from_mode(mode)).map_err(map_target)?;
+            checkpoint(Checkpoint::ModeApplied);
+            context.check()?;
+            if special != 0 {
+                output
+                    .set_permissions(Permissions::from_mode(mode | special))
+                    .map_err(map_target)?;
+                checkpoint(Checkpoint::PrivilegeBitsApplied);
+                context.check()?;
+            }
+            let actual_mode = output.metadata().map_err(map_target)?.mode() & 0o7777;
+            let expected_mode = mode | special;
+            if actual_mode != expected_mode {
+                return Err(VfsError::InvalidInput(format!(
+                    "copy mode verification failed: expected {expected_mode:o}, got {actual_mode:o}"
+                )));
+            }
+            None
         };
-        let expected_mode = mode | special;
-        if actual_mode != expected_mode {
-            return Err(VfsError::InvalidInput(format!(
-                "copy mode verification failed: expected {expected_mode:o}, got {actual_mode:o}"
-            )));
-        }
         if options.preserve_times {
             let times = [
                 libc::timespec { tv_sec: initial.atime(), tv_nsec: initial.atime_nsec() },
@@ -521,7 +545,11 @@ fn execute(
         }
         let published_identity = match observed {
             Some(snapshot) => snapshot.local_identity,
-            None => observe_output()?.local_identity,
+            None => {
+                crate::sys::stat_at(output.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+                    .map_err(map_target)?
+                    .local_identity
+            },
         };
         checkpoint(Checkpoint::BeforePublish);
         context.blocking_copy_step()?;
@@ -609,6 +637,26 @@ mod tests {
 
     fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
         Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())
+    }
+
+    #[test]
+    fn private_stage_skips_redundant_chmod_and_rechecks_corrections()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let file = tempfile::tempfile()?;
+        file.set_permissions(Permissions::from_mode(0o600))?;
+        let initial = verify_private_stage(&file, 0, |_| Err(io::Error::other("redundant chmod")))?;
+        for mode in [0o400, 0o640, 0o4500] {
+            file.set_permissions(Permissions::from_mode(mode))?;
+            assert_eq!(
+                verify_private_stage(&file, 0, |_| Ok(())).err().map(|e| e.kind()),
+                Some(io::ErrorKind::InvalidData),
+                "an ineffective chmod must not authorize mode {mode:o}"
+            );
+            let corrected = verify_private_stage(&file, 0, |p| file.set_permissions(p))?;
+            assert_eq!(corrected.local_identity, initial.local_identity);
+            assert_eq!(private_mode(&file, &corrected, 0)?, 0o600);
+        }
+        Ok(())
     }
 
     #[test]

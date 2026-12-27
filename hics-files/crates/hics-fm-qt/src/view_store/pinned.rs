@@ -21,9 +21,10 @@ pub(super) fn parent(dir: &Path, create: bool) -> io::Result<File> {
     }
     Ok(file)
 }
-pub(super) struct Document<'a> {
+pub(crate) struct Document<'a> {
     parent: File,
     leaf: &'a str,
+    limit: u64,
     original: Option<(File, Metadata)>,
 }
 fn source(parent: &File, leaf: &str) -> io::Result<Option<File>> {
@@ -49,39 +50,46 @@ fn stamp(meta: &Metadata) -> (u64, u64, u64, i64, i64) {
 }
 impl<'a> Document<'a> {
     pub(super) fn open(path: &'a Path, create: bool) -> io::Result<Self> {
+        let dir = parent(path.parent().ok_or_else(|| invalid("missing view parent"))?, create)?;
+        Self::at(dir, path, VIEWS_BUDGET as u64)
+    }
+    pub(crate) fn directory(&self) -> &File {
+        &self.parent
+    }
+    pub(crate) fn at(parent: File, path: &'a Path, limit: u64) -> io::Result<Self> {
         let leaf = path
             .file_name()
             .and_then(|v| v.to_str())
-            .ok_or_else(|| invalid("invalid views name"))?;
-        let parent = parent(path.parent().ok_or_else(|| invalid("missing view parent"))?, create)?;
+            .ok_or_else(|| invalid("invalid document name"))?;
+
         let original = match source(&parent, leaf)? {
             Some(file) => {
                 let meta = file.metadata()?;
-                if !meta.is_file() || meta.len() > VIEWS_BUDGET as u64 {
-                    return Err(invalid("invalid view configuration"));
+                if !meta.is_file() || meta.len() > limit {
+                    return Err(invalid("invalid state document"));
                 }
                 Some((file, meta))
             },
             None => None,
         };
-        Ok(Self { parent, leaf, original })
+        Ok(Self { parent, leaf, original, limit })
     }
-    pub(super) fn read(&self) -> io::Result<Option<Vec<u8>>> {
+    pub(crate) fn read(&self) -> io::Result<Option<Vec<u8>>> {
         let Some((file, before)) = &self.original else { return Ok(None) };
         let mut bytes = Vec::new();
-        file.take(VIEWS_BUDGET as u64 + 1).read_to_end(&mut bytes)?;
+        file.take(self.limit.saturating_add(1)).read_to_end(&mut bytes)?;
         if bytes.len() as u64 != before.len() || stamp(before) != stamp(&file.metadata()?) {
-            return Err(invalid("view configuration changed during read"));
+            return Err(invalid("state document changed during read"));
         }
         Ok(Some(bytes))
     }
-    pub(super) fn publish(self, data: &[u8]) -> io::Result<()> {
+    pub(crate) fn publish(self, data: &[u8]) -> io::Result<()> {
         hics_fm_vfs::publication::publish(&self.parent, self.leaf, data, || -> io::Result<_> {
             let Some((_, before)) = &self.original else { return Ok(RenameFlags::NOREPLACE) };
             let current = source(&self.parent, self.leaf)?
-                .ok_or_else(|| invalid("view configuration disappeared"))?;
+                .ok_or_else(|| invalid("state document disappeared"))?;
             if stamp(before) != stamp(&current.metadata()?) {
-                return Err(invalid("view configuration replaced"));
+                return Err(invalid("state document replaced"));
             }
             Ok(RenameFlags::empty())
         })?;

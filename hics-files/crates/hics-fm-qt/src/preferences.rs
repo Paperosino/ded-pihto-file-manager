@@ -138,8 +138,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use std::{
     fs,
-    io::{self, Read, Write},
-    os::unix::fs::OpenOptionsExt,
+    io::{self, Read},
     path::{Path, PathBuf},
     pin::Pin,
 };
@@ -631,15 +630,12 @@ pub(crate) fn config_path() -> Option<PathBuf> {
 const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
 
 fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
-    // A config path may be a FIFO or device. Open without waiting for a writer,
-    // then validate the opened descriptor (not a racy path metadata snapshot).
-    // Symlinks to regular files remain readable, as before.
-    let file = match fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC)
-        .open(path)
-    {
-        Ok(file) => file,
+    Ok(read_pinned(path)?.map(|(_, bytes)| bytes))
+}
+
+fn read_pinned(path: &Path) -> Result<Option<(fs::File, Vec<u8>)>, Failure> {
+    let (parent, file) = match open_config(path) {
+        Ok(pair) => pair,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(Failure::new("read", error)),
     };
@@ -653,7 +649,7 @@ fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
     if bytes.len() as u64 > MAX_CONFIG_BYTES {
         return Err(Failure::new("too_large", "config.toml exceeds 1 MiB"));
     }
-    Ok(Some(bytes))
+    Ok(Some((parent, bytes)))
 }
 
 /// Read once per job on a blocking worker. An unreadable policy must
@@ -865,7 +861,7 @@ type Policies =
 type LoadedConfig = (Policies, Option<String>);
 
 fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
-    let Some(bytes) = read(path)? else {
+    let Some((parent, bytes)) = read_pinned(path)? else {
         return Ok((
             (false, false, true, 1200, None, 100, false, false, false, 0, 700, None),
             Some("{}".into()),
@@ -873,7 +869,7 @@ fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     };
     let document = decode(&bytes).map_err(|error| {
         if error.code == "version" {
-            if let Err(reason) = backup(path, &bytes) {
+            if let Err(reason) = backup_in(&parent, &bytes) {
                 return Failure::new("backup", reason);
             }
         }

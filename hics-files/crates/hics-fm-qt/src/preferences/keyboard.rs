@@ -85,7 +85,7 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
     let _guard = CONFIG_WRITES.lock().map_err(|_| invalid())?;
     let dir = path.parent().ok_or_else(invalid)?;
     let io = |e| Failure::new("write", e);
-    fs::create_dir_all(dir).map_err(io)?;
+    hics_fm_vfs::resolution::state_directory(dir, true).map_err(io)?;
     let export = dir.join("shortcuts.json");
     if op == "print" {
         if !data.starts_with("25504446")
@@ -120,7 +120,8 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
         "apply" => {},
         _ => return Err(invalid()),
     }
-    let mut doc = match read(path)? {
+    let transaction = edit(path)?;
+    let mut doc = match transaction.read().map_err(io)? {
         Some(bytes) => decode(&bytes)?,
         None => DocumentMut::new(),
     };
@@ -160,7 +161,7 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
     {
         return Err(invalid());
     }
-    write_atomic(path, bytes.as_bytes()).map_err(io)?;
+    transaction.publish(bytes.as_bytes()).map_err(io)?;
     Ok(result)
 }
 impl qobject::PreferencesModel {

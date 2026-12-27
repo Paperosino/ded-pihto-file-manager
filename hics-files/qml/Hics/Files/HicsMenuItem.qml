@@ -27,11 +27,16 @@ MenuItem {
 
     autoExclusive: choice
     indicator: null
-    arrow: MaterialIcon {
-        visible: menuControl.subMenu !== null
-        symbol: menuControl.mirrored ? "chevron_left" : "chevron_right"
-        color: menuControl.foreground
-        font.pixelSize: Theme.iconSizes[1]
+    // Keep the native item and text metrics for keyboard traversal and positioning.
+    // The popup makes its rows visible before painting, so only rows in the
+    // open menu need a symbol font, curve renderer and live glyph cache.
+    arrow: Loader {
+        active: menuControl.visible && menuControl.subMenu !== null
+        sourceComponent: MaterialIcon {
+            symbol: menuControl.mirrored ? "chevron_left" : "chevron_right"
+            color: menuControl.foreground
+            font.pixelSize: Theme.iconSizes[1]
+        }
         x: menuControl.mirrored ? menuControl.horizontalPadding : menuControl.width - width
                                   - menuControl.horizontalPadding
         y: (menuControl.height - height) / 2
@@ -58,13 +63,16 @@ MenuItem {
 
     contentItem: RowLayout {
         spacing: menuControl.spacing
-        MaterialIcon {
-            symbol: menuControl.symbol
+        Loader {
+            active: menuControl.visible && menuControl.symbol.length > 0
             Layout.preferredWidth: Theme.iconSizes[1]
             Layout.preferredHeight: Theme.iconSizes[1]
-            font.pixelSize: Theme.iconSizes[1]
-            color: !menuControl.enabled || menuControl.checked ? menuControl.foreground :
-                                                                 Theme.onSurfaceVariant
+            sourceComponent: MaterialIcon {
+                symbol: menuControl.symbol
+                font.pixelSize: Theme.iconSizes[1]
+                color: !menuControl.enabled || menuControl.checked ? menuControl.foreground :
+                                                                     Theme.onSurfaceVariant
+            }
         }
         Text {
             Layout.fillWidth: true
@@ -84,14 +92,16 @@ MenuItem {
             font: menuControl.font
             color: menuControl.foreground
         }
-        MaterialIcon {
+        Loader {
             visible: !menuControl.subMenu && !menuControl.shortcutLabel
-            symbol: "check"
+            active: visible && menuControl.checked
             Layout.preferredWidth: Theme.iconSizes[1]
             Layout.preferredHeight: Theme.iconSizes[1]
-            font.pixelSize: Theme.iconSizes[1]
-            color: menuControl.foreground
-            opacity: menuControl.checked ? 1 : 0
+            sourceComponent: MaterialIcon {
+                symbol: "check"
+                font.pixelSize: Theme.iconSizes[1]
+                color: menuControl.foreground
+            }
         }
     }
 

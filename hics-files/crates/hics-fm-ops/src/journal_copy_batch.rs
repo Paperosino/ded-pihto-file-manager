@@ -24,7 +24,7 @@ pub(super) fn valid(event: &Event, limit: usize) -> Result<(), JournalError> {
     let mut seen = std::collections::BTreeSet::new();
     let mut bytes = event.ts.len();
     for entry in entries {
-        if !seen.insert(entry.target.clone())
+        if !seen.insert(&entry.target)
             || Uri::parse(&entry.target).is_err()
             || entry.identity.object.inode == 0
             || entry.identity.object.birth.is_some_and(|(_, n)| n >= 1_000_000_000)
@@ -83,8 +83,18 @@ pub(super) fn split(
     let mut groups = Vec::new();
     let mut current = Vec::new();
     let mut used = 256;
+    let mut scratch = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for entry in &entries {
+        if !seen.insert(&entry.target) {
+            return Err(JournalError::Invalid("duplicate copy batch target"));
+        }
+    }
+    drop(seen);
     for entry in entries {
-        let n = serde_json::to_vec(&entry).map_err(|_| JournalError::Capacity)?.len() + 1;
+        scratch.clear();
+        serde_json::to_writer(&mut scratch, &entry).map_err(|_| JournalError::Capacity)?;
+        let n = scratch.len() + 1;
         if used + n > limit && !current.is_empty() {
             groups.push(std::mem::take(&mut current));
             used = 256;
@@ -105,9 +115,6 @@ pub(super) fn split(
             };
             let event = Event::new(op, kind)?;
             valid(&event, limit)?;
-            if serde_json::to_vec(&event).map_err(|_| JournalError::Capacity)?.len() + 1 > limit {
-                return Err(JournalError::Capacity);
-            }
             Ok(event)
         })
         .collect()
