@@ -47,8 +47,7 @@ fn create_inner(
     crate::sys::removal::preflight(metadata.attributes, metadata.attributes_mask, &from)?;
     let descriptor =
         crate::namespace::ProcPin::new(&pinned).map_err(|error| VfsError::from_io(error, &from))?;
-    let sync_source = crate::namespace::reopen_pin(&pinned, false)
-        .map_err(|error| VfsError::from_io(error, &from))?;
+    let sync_source = descriptor.reader().map_err(|error| VfsError::from_io(error, &from))?;
     let target = crate::namespace::open(target_path, &to)?;
     let actual = crate::sys::stat_at(target.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
         .map_err(|error| VfsError::from_io(error, &to))?;
@@ -79,9 +78,29 @@ fn create_inner(
         return Err(VfsError::SourceChanged { uri: from });
     }
     before_link()?;
-    // SAFETY: proc source refers to our live pinned fd; destination is one validated
-    // component under a held directory fd. The kernel atomically refuses existing names.
-    descriptor.publish(&target, &target_name).map_err(|error| VfsError::from_io(error, &to))?;
+    context.blocking_copy_step()?;
+    // A rename during admission must not silently publish in a detached
+    // destination. Always mutate through the original descriptor.
+    let live_parent = crate::namespace::open(target_path, &to)?;
+    let live =
+        crate::sys::stat_at(live_parent.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+            .map_err(|error| VfsError::from_io(error, &to))?;
+    if live.local_identity != actual.local_identity {
+        return Err(VfsError::DestinationChanged { uri: to });
+    }
+    context.check()?;
+    // Use the descriptor itself when the kernel permits an empty source name.
+    // Unprivileged callers on older kernels need the numeric procfs alias.
+    // Never retry conflicts, access failures or an uncertain publication.
+    use rustix::fs::{AtFlags, linkat};
+    use rustix::io::Errno;
+    match linkat(&pinned, c"", &target, target_name.as_c_str(), AtFlags::EMPTY_PATH) {
+        Err(Errno::NOENT | Errno::INVAL | Errno::OPNOTSUPP) => {
+            descriptor.publish(&target, &target_name)
+        },
+        result => result.map_err(std::io::Error::from),
+    }
+    .map_err(|error| VfsError::from_io(error, &to))?;
     // No cancellation checks after publication: a committed new name is not a rollback.
     let finish = || -> std::io::Result<LocalIdentity> {
         sync_source.sync_all()?;
@@ -156,6 +175,37 @@ mod tests {
         assert_eq!(std::fs::metadata(&target)?.ino(), std::fs::metadata(&retained)?.ino());
         assert_ne!(std::fs::metadata(&target)?.ino(), std::fs::metadata(&source)?.ino());
         Ok(())
+    }
+
+    #[test]
+    fn rechecks_target_parent_and_refuses_dangling_link() -> crate::tests::protected::Test {
+        use crate::tests::protected::{fixture, id, uri};
+        use std::{fs, os::unix::fs::symlink};
+        fixture(false, |path, from, identity, cx| {
+            let dir = path.with_file_name("dir");
+            let saved = path.with_file_name("saved");
+            let target = dir.join("child");
+            fs::create_dir(&dir)?;
+            let parent = id(&dir)?;
+            let changed = create_inner(from.clone(), uri(&target)?, identity, parent, cx, || {
+                fs::rename(&dir, &saved)
+                    .and_then(|()| fs::create_dir(&dir))
+                    .map_err(|e| VfsError::from_io(e, from))
+            });
+            assert!(
+                matches!(changed, Err(VfsError::DestinationChanged { .. })),
+                "stale parent accepted: {changed:?}"
+            );
+            hics_fm_test_fs::assert_absent!(saved.join("child"), "published under detached parent");
+            hics_fm_test_fs::assert_absent!(target, "published under replacement parent");
+            symlink("missing", &target)?;
+            let collision =
+                create_inner(from.clone(), uri(&target)?, identity, id(&dir)?, cx, || Ok(()));
+            assert!(collision.is_err(), "published over a dangling symlink");
+            assert_eq!(fs::read_link(&target)?, std::path::Path::new("missing"));
+            hics_fm_test_fs::assert_absent!(dir.join("missing"), "followed destination link");
+            Ok(())
+        })
     }
 
     #[test]

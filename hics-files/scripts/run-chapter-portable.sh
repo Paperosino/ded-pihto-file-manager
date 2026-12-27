@@ -12,6 +12,9 @@ case "${1:?}" in
     ui)
         "${build[@]}" -p hics-fm-app
         ;;
+    million)
+        "${build[@]}" -p hics-fm-app
+        ;;
     progress)
         "${build[@]}" -p hics-fm-app
         ;;

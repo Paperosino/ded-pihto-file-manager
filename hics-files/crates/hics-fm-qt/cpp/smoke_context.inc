@@ -60,7 +60,7 @@
         auto *view = root->findChild<QQuickItem*>("folderView");
         auto *menu = root->findChild<QObject*>("fileContextMenu");
         auto later = [this] { QTimer::singleShot(40, this, &SmokeProbe::check); };
-        if (!view || !menu) { finishSmoke(670); return; }
+        if (!view || (m_activationStage < 2 ? menu != nullptr : !menu)) { finishSmoke(670); return; }
         if (model->property("busy").toBool() || model->property("count").toInt()!=1000) { later(); return; }
         auto key = [&](int code, Qt::KeyboardModifiers mods) {
             for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {

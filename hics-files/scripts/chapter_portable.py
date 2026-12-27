@@ -15,8 +15,9 @@ PARTS = {
     "services": {"caches", "index", "attributes", "cancel", "undo", "memory", "disk", "battery"},
     "files": {"many-small", "many-tiny", "sort"},
     "progress": {"f5"},
+    "million": {"million-view"},
 }
-DEDICATED = {"reflink", "single-nvme", "million-search", "million-view", "listing", "many-large"}
+DEDICATED = {"reflink", "single-nvme", "million-search", "listing", "many-large"}
 
 
 def plan(catalog, part):

@@ -48,12 +48,12 @@ FocusScope {
 
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
-    readonly property bool contextMenuVisible: hoverActions.opened || contextMenu.opened
-                                               || !!treeMenu.item?.opened || backgroundContext.opened
+    readonly property bool contextMenuVisible: !!hoverMenuLoader.item?.opened || !!entryMenu.item?.opened
+                                               || !!treeMenu.item?.opened || !!backgroundMenu.item?.opened
     // Pointer handlers below a popup must remain inert through enter and exit,
     // before `opened` becomes true and after it becomes false.
-    readonly property bool contextMenuShowing: hoverActions.visible || contextMenu.visible
-                                               || !!treeMenu.item?.visible || backgroundContext.visible
+    readonly property bool contextMenuShowing: !!hoverMenuLoader.item?.visible || !!entryMenu.item?.visible
+                                               || !!treeMenu.item?.visible || !!backgroundMenu.item?.visible
     property bool newFolderEditing: false
     property bool newFileMode: false
     property bool renamingEntry: false
@@ -911,8 +911,8 @@ FocusScope {
         if (!menu || !readyTreeItem || !readyTreeItem.rows[index])
             return;
         const row = readyTreeItem.rows[index];
-        contextMenu.close();
-        backgroundContext.close();
+        entryMenu.item?.close();
+        backgroundMenu.item?.close();
         menu.targetUri = row.uri;
         menu.targetName = row.name;
         menu.targetDirectory = row.directory;
@@ -1140,13 +1140,24 @@ FocusScope {
         activationRequested(row);
     }
     function hoverMenu(uri, name, directory, point) {
-        hoverActions.uri = uri;
-        hoverActions.label = name;
-        hoverActions.directory = directory;
-        hoverActions.popup(point.x, point.y);
+        hoverMenuLoader.active = true;
+        const menu = hoverMenuLoader.item;
+        menu.uri = uri;
+        menu.label = name;
+        menu.directory = directory;
+        menu.popup(point.x, point.y);
     }
-    HicsMenu {
+    // These are synchronous, one-shot loaders. First input creates the
+    // requested popup with the same coordinate owner. Keep its instance for
+    // subsequent input, focus handoff and completion of the exit transition.
+    Loader {
+        id: hoverMenuLoader
+        active: false
+        sourceComponent: root.hoverMenuLoaderFactory
+    }
+    readonly property Component hoverMenuLoaderFactory: HicsMenu {
         id: hoverActions
+        parent: root
         property string uri
         property string label
         property bool directory
@@ -1182,9 +1193,10 @@ FocusScope {
         if (row < 0 || row >= activeDirectoryModel.count) {
             clearTypeAhead();
             forceActiveFocus();
-            contextMenu.close();
+            entryMenu.item?.close();
             treeMenu.item?.close();
-            backgroundContext.popup(x, y);
+            backgroundMenu.active = true;
+            backgroundMenu.item.popup(x, y);
             return;
         }
         clearTypeAhead();
@@ -1194,13 +1206,20 @@ FocusScope {
             activeDirectoryModel.selectRow(row, 0);
         else
             activeDirectoryModel.moveSelectionCursor(row);
-        backgroundContext.close();
+        backgroundMenu.item?.close();
         treeMenu.item?.close();
-        contextMenu.targetIdentity = activeDirectoryModel.rowIdentity(row);
-        contextMenu.popup(x, y);
+        entryMenu.active = true;
+        entryMenu.item.targetIdentity = activeDirectoryModel.rowIdentity(row);
+        entryMenu.item.popup(x, y);
     }
-    HicsMenu {
+    Loader {
+        id: backgroundMenu
+        active: false
+        sourceComponent: root.backgroundMenuFactory
+    }
+    readonly property Component backgroundMenuFactory: HicsMenu {
         id: backgroundContext
+        parent: root
         objectName: "backgroundContextMenu"
         exitFocusTarget: root
         HicsMenuItem {
@@ -1278,8 +1297,14 @@ FocusScope {
         acceptedButtons: Qt.RightButton
         enabled: !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
     }
-    HicsMenu {
+    Loader {
+        id: entryMenu
+        active: false
+        sourceComponent: root.entryMenuFactory
+    }
+    readonly property Component entryMenuFactory: HicsMenu {
         id: contextMenu
+        parent: root
         property string targetIdentity: ""
         property int refreshRevision: 0
         readonly property int targetRow: {
@@ -1652,8 +1677,8 @@ FocusScope {
         }
         function onLocationChanged() {
             root.cancelPendingOpen(false);
-            backgroundContext.close();
-            contextMenu.close();
+            backgroundMenu.item?.close();
+            entryMenu.item?.close();
             ++root.zoomGeneration;
             root.clearTypeAhead();
             root.reloadColumnWidths();
@@ -1666,8 +1691,8 @@ FocusScope {
             // the row list — even though an editor has taken the keyboard meanwhile
             // (REQ-KBD-021). While a name is being typed the menu is inert, so leave it
             // alone and let the editor keep the focus.
-            if (contextMenu.opened && !root.newFolderEditing)
-                contextMenu.close();
+            if (entryMenu.item?.opened && !root.newFolderEditing)
+                entryMenu.item?.close();
             if (!root.activeDirectoryModel.refreshing) {
                 ++root.zoomGeneration;
                 root.clearTypeAhead();
@@ -1698,9 +1723,12 @@ FocusScope {
         }
         function onRefreshApplied() {
             ++root.detailRevision;
-            contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576;
-            if (contextMenu.opened && contextMenu.targetRow < 0)
-                contextMenu.close();
+            const menu = entryMenu.item;
+            if (menu) {
+                menu.refreshRevision = (menu.refreshRevision + 1) % 1048576;
+                if (menu.opened && menu.targetRow < 0)
+                    menu.close();
+            }
             root.restoreRefreshAnchor();
             // A read epoch can cancel an in-flight query. Retry the current live input,
             // without extending its expiry on every background filesystem event.
@@ -3555,9 +3583,9 @@ FocusScope {
         pasteIntoRequested(model.rowUri(resolved), resolved, identity);
     }
     function closeContextMenus() {
-        contextMenu.close();
+        entryMenu.item?.close();
         treeMenu.item?.close();
-        backgroundContext.close();
+        backgroundMenu.item?.close();
     }
     function requestPaste() {
         closeContextMenus();

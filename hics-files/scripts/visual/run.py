@@ -37,7 +37,14 @@ def check_context_structure():
     groups = []
     for menu in ("contextMenu", "treeContext", "backgroundContext", "hoverActions"):
         part = src.split("id: " + menu + "\n", 1)[1].split("\n    }", 1)[0]
-        rows = re.findall(r'^        (?:HicsMenuItem \{ actionId: |HicsMenu \{\n +objectName: "[^"]+"\n +actionId: )"([^"]+)"', part, re.M)
+        rows = []
+        for block in re.finditer(r'^        HicsMenu(?:Item)? \{(.*?)^        \}', part, re.M | re.S):
+            keys = re.findall(r'^            actionId: "([^"]+)"', block[1], re.M)
+            if len(keys) != 1:
+                raise ValueError(f"{menu}: expected one top-level command per row")
+            rows.append(keys[0])
+        if len(rows) != len(re.findall(r'^        HicsMenu(?:Item)? \{', part, re.M)):
+            raise ValueError(f"{menu}: unparsed context row")
         ids = re.findall(r'actionId: "([^"]+)"', part)
         if not 0 < len(rows) <= 14 or len(set(ids)) != len(ids) or len(ids) != part.count("HicsMenuItem {") + part.count("HicsMenu {"):
             raise ValueError(f"{menu}: invalid context command identities or size: {ids}")

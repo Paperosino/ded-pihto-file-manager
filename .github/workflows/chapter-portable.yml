@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [ui, services, files, progress]
+        part: [ui, services, files, progress, million]
     steps:
       - uses: actions/checkout@v4
         with:

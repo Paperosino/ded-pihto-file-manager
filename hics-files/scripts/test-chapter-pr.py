@@ -77,9 +77,22 @@ class HostedChapter(unittest.TestCase):
         self.catalog = hosted.bench.catalog(hosted.bench.SPEC.read_text())
         self.rows = json.loads(chapter_ci.REPORT.read_text())["samples"]
 
+    def test_million_requires_real_publication(self):
+        row = dict(navigation=True, rows=1_000_000, tab_inserted=1_000_000, tab_removed=0,
+                   batch_ms=list(range(16, 978*16, 16)), first_content_ms=40, tab_ms=16000,
+                   final_kib=900*1024)
+        metrics = hosted.bench.million_metrics(row)
+        self.assertTrue(metrics[hosted.bench.MILLION]["exceeded"])
+        self.assertFalse(metrics[hosted.bench.RSS]["exceeded"])
+        for patch_row in (dict(tab_inserted=999999), dict(tab_removed=1),
+                          dict(batch_ms=row["batch_ms"][:-1]), dict(first_content_ms=1),
+                          dict(batch_ms=[16, 31, *row["batch_ms"][2:]]), dict(tab_ms=8000)):
+            with self.assertRaises(ValueError):
+                hosted.bench.million_metrics(row | patch_row)
+
     def test_partition(self):
         measured = set()
-        for part, count in (("ui", 35), ("services", 10), ("files", 3), ("progress", 1)):
+        for part, count in (("ui", 35), ("services", 10), ("files", 3), ("progress", 1), ("million", 2)):
             scope = hosted.plan(self.catalog, part)
             self.assertEqual(len(scope), count)
             self.assertFalse(measured.intersection(scope))
@@ -90,7 +103,7 @@ class HostedChapter(unittest.TestCase):
                         [rows[0] | {"exceeded": not rows[0]["exceeded"]}, *rows[1:]]):
                 with self.assertRaises(ValueError):
                     chapter_ci.check_measurements(bad, scope)
-        self.assertEqual(len(measured), 49)
+        self.assertEqual(len(measured), 51)
         with self.assertRaises(ValueError):
             chapter_ci.check([r for r in self.rows if r["name"] in measured])
         with patch.dict(hosted.PARTS, services={"reflink", *hosted.PARTS["services"]}):
@@ -147,7 +160,7 @@ class HostedChapter(unittest.TestCase):
                 report = json.loads(output.read_text())
                 self.assertEqual(report["failures"], [called[0]])
                 self.assertFalse(report["reference"])
-                self.assertEqual(len(report["dedicated"]), 10)
+                self.assertEqual(len(report["dedicated"]), 8)
                 self.assertCountEqual(called, hosted.PARTS[part])
                 self.assertEqual({r["route"] for r in report["samples"]}, set(called[1:]))
         with patch("chapter_portable.git", return_value="b" * 40), self.assertRaises(ValueError):

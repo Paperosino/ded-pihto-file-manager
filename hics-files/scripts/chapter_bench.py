@@ -117,6 +117,10 @@ def grid_metrics(row):
 
 
 def million_view(binary, work):
+    # Some filesystems (notably Btrfs) do not advertise a fixed inode pool.
+    capacity = os.statvfs(work)
+    if capacity.f_files and capacity.f_favail < 1_100_000:
+        raise ValueError("need one million inodes and a 100k reserve")
     probe = work / "probe.so"
     flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Quick", "Qt6Test"],
                                     text=True).split()
@@ -129,7 +133,17 @@ def million_view(binary, work):
         (target / f"entry-{i:06}").touch(exist_ok=False)
     run = runpy.run_path(str(ROOT / "scripts/view-perf.py"))["run"]
     row = run(binary, probe, home, 1_000_000, 0, target=target)
-    if row["navigation"] is not True or row["rows"] != 1_000_000:
+    return million_metrics(row)
+
+
+def million_metrics(row):
+    # The configured row count alone cannot prove a complete model publication.
+    times = row["batch_ms"]
+    if (row["navigation"] is not True or row["rows"] != 1_000_000
+            or row["tab_inserted"] != 1_000_000 or row["tab_removed"] != 0
+            or len(times) != 977 or not 0 < times[0] <= times[-1] <= row["tab_ms"]
+            or not times[0] <= row["first_content_ms"] <= row["tab_ms"]
+            or any(not b - a >= 16 for a, b in zip(times, times[1:]))):
         raise ValueError("incomplete navigation")
     return {MILLION: metric(row["tab_ms"] / 1000, 8, "с"),
             RSS: metric(row["final_kib"] / 1024, 900, "МиБ")}

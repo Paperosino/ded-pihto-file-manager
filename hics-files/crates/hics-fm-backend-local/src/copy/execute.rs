@@ -174,15 +174,19 @@ fn execute(
         Some(root) => window_source(root, from, context)?,
         None => crate::prepare::pin_copy_source(from, context)?,
     };
-    if let Some(expected) = options.expected_source {
-        let observed = crate::sys::stat_at(
-            pinned.as_raw_fd(),
-            b"",
-            hics_fm_vfs::Follow::NoFollow,
-            hics_fm_vfs::StatSync::Refresh,
+    let destination_mount = verified.and_then(|(_, identity)| identity.mount_id);
+    let observation = if options.expected_source.is_some() || destination_mount.is_some() {
+        let sync =
+            if options.expected_source.is_some() { StatSync::Refresh } else { StatSync::Cached };
+        Some(
+            crate::namespace::CopyObservation::read(&pinned, sync)
+                .map_err(|e| VfsError::from_io(e, from))?,
         )
-        .map_err(|e| VfsError::from_io(e, from))?
-        .local_identity;
+    } else {
+        None
+    };
+    let observed = observation.as_ref().and_then(crate::namespace::CopyObservation::identity);
+    if let Some(expected) = options.expected_source {
         if observed != Some(expected) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
@@ -193,17 +197,8 @@ fn execute(
     }
     // Only private_window verifies the destination filesystem with
     // batch_filesystem. The source must be on that exact live mount.
-    let same_local_mount = match verified.and_then(|(_, identity)| identity.mount_id) {
-        Some(target_mount) => {
-            let source_mount =
-                crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Cached)
-                    .map_err(|error| VfsError::from_io(error, from))?
-                    .local_identity
-                    .and_then(|identity| identity.mount_id);
-            source_mount == Some(target_mount)
-        },
-        None => false,
-    };
+    let same_local_mount = destination_mount
+        .is_some_and(|target_mount| observed.and_then(|id| id.mount_id) == Some(target_mount));
     if !same_local_mount {
         let filesystem =
             crate::sys::copy_io::filesystem(&pinned).map_err(|e| VfsError::from_io(e, from))?;
@@ -233,8 +228,11 @@ fn execute(
             crate::namespace::ProcDirectory::open().map_err(|e| VfsError::from_io(e, from))?,
         ),
     };
-    let source =
-        descriptors.reopen_regular(&pinned, false).map_err(|e| VfsError::from_io(e, from))?;
+    let source = match observation {
+        Some(checked) => checked.reopen(descriptors),
+        None => descriptors.reopen_regular(&pinned, false),
+    }
+    .map_err(|e| VfsError::from_io(e, from))?;
     checkpoint(Checkpoint::SourceOpened);
     context.check()?;
     let before = source.metadata().map_err(|e| VfsError::from_io(e, from))?;

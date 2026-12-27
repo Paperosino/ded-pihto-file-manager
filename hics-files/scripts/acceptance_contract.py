@@ -721,6 +721,8 @@ def plan(key, matrix, paths, strict=True):
         names.update((
             "script:descriptor-trace",
             "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
+            "rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link",
+            "rust:hics-fm-backend-local:hardlink::tests::pinned_inode_is_linked_when_source_path_is_replaced_after_final_check",
             "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info",
             "rust:hics-fm-backend-local:thumbnail_io::tests::invalid_cache_suffix_cannot_create_a_prefix",
             "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf",
@@ -797,6 +799,7 @@ def plan(key, matrix, paths, strict=True):
         names.add("rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths")
         names.add("script:batch-trace")
         names.add("rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history")
+        names.add("rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks")
         names.add("rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset")
         names.add("rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support")
         names.add("rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage")
@@ -816,7 +819,7 @@ def plan(key, matrix, paths, strict=True):
         names.update(("rust:hics-fm-backend-local:mixed_mount_admission_rejects_fat_ntfs_network_and_unavailable_volumes",
                       "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive",
                       "rust:hics-fm-backend-local:advisory_window_declines_conflicts_missing_and_mixed_targets_without_writes"))
-    if key == "REQ-ENG-152":
+    if key in {"REQ-ENG-152", "REQ-PLAN-003"}:
         names.add("script:ci-reports")
     if key == "REQ-TEST-120":
         names.update(("script:nightly-receipts","script:ci-reports"))

@@ -243,6 +243,50 @@ impl PinIdentity {
     }
 }
 
+/// Keep the mount observation tied to its borrowed O_PATH descriptor.
+/// A copy can reuse the admission statx for the *original* half of the
+/// reopen check, but must always verify the newly opened descriptor.
+pub(crate) struct CopyObservation<'a> {
+    pin: &'a File,
+    identity: Option<hics_fm_vfs::LocalIdentity>,
+    regular: bool,
+}
+
+impl<'a> CopyObservation<'a> {
+    pub(crate) fn read(pin: &'a File, sync: hics_fm_vfs::StatSync) -> io::Result<Self> {
+        use std::os::fd::AsRawFd;
+        let info = crate::sys::stat_at(pin.as_raw_fd(), b"", hics_fm_vfs::Follow::NoFollow, sync)?;
+        Ok(Self {
+            pin,
+            identity: info.local_identity,
+            regular: info.kind == hics_fm_vfs::EntryKind::File,
+        })
+    }
+
+    pub(crate) fn identity(&self) -> Option<hics_fm_vfs::LocalIdentity> {
+        self.identity
+    }
+
+    pub(crate) fn reopen(self, directory: &ProcDirectory) -> io::Result<File> {
+        // Never compare a legacy mount ID with STATX_MNT_ID_UNIQUE.
+        // On older kernels use the existing pair of legacy observations.
+        if !self.regular || self.identity.and_then(|id| id.mount_id).is_none() {
+            return directory.reopen_regular(self.pin, false);
+        }
+        let file = directory.open_numeric(self.pin, false)?;
+        let current = Self::read_current(&file)?;
+        if current != self.identity {
+            return Err(io::Error::from_raw_os_error(libc::ESTALE));
+        }
+        Ok(file)
+    }
+
+    fn read_current(file: &File) -> io::Result<Option<hics_fm_vfs::LocalIdentity>> {
+        let current = CopyObservation::read(file, hics_fm_vfs::StatSync::Cached)?;
+        Ok(current.identity.filter(|_| current.regular))
+    }
+}
+
 impl ProcDirectory {
     pub(crate) fn open() -> io::Result<Self> {
         use rustix::fs::{Mode, OFlags, ResolveFlags};
@@ -293,10 +337,18 @@ impl ProcDirectory {
         writable: bool,
         original: &PinIdentity,
     ) -> io::Result<File> {
-        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
         if original.kind != rustix::fs::FileType::RegularFile {
             return Err(io::ErrorKind::InvalidInput.into());
         }
+        let file = self.open_numeric(pin, writable)?;
+        if &PinIdentity::read(&file)? != original {
+            return Err(io::Error::from_raw_os_error(libc::ESTALE));
+        }
+        Ok(file)
+    }
+
+    fn open_numeric(&self, pin: &File, writable: bool) -> io::Result<File> {
+        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
         let name = Self::component(pin);
         let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
         let descriptors = self.descriptors()?;
@@ -309,9 +361,6 @@ impl ProcDirectory {
                 ResolveFlags::empty(),
             )
         })?);
-        if &PinIdentity::read(&file)? != original {
-            return Err(io::Error::from_raw_os_error(libc::ESTALE));
-        }
         Ok(file)
     }
 }
@@ -337,6 +386,11 @@ impl<'a> ProcPin<'a> {
             Vec::new(),
         )?;
         Ok(std::ffi::OsString::from_vec(path.into_bytes()).into())
+    }
+
+    /// Reuse the checked worker-local table for the sync handle and link fallback.
+    pub(crate) fn reader(&self) -> io::Result<File> {
+        self.directory.reopen_regular(self.file, false)
     }
 
     pub(crate) fn publish(&self, parent: &File, name: &CStr) -> io::Result<()> {
@@ -430,6 +484,33 @@ mod tests {
             assert_eq!(result.err().and_then(|e| e.raw_os_error()), Some(libc::ESTALE));
         }
         hics_fm_test_fs::assert_absent!(root.path().join("copy"));
+        Ok(())
+    }
+
+    #[test]
+    fn copy_observation_rejects_foreign_mount_and_recovers_partial_masks() -> io::Result<()> {
+        use hics_fm_vfs::StatSync;
+        use std::os::unix::fs::MetadataExt;
+        let file = tempfile::tempfile()?;
+        let directory = ProcDirectory::open()?;
+        let mut observed = CopyObservation::read(&file, StatSync::Cached)?;
+        let Some(identity) = observed.identity.as_mut() else {
+            return Err(io::Error::other("missing file identity"));
+        };
+        identity.mount_id = Some(identity.mount_id.unwrap_or_default() ^ 1);
+        assert_eq!(
+            observed.reopen(&directory).err().and_then(|e| e.raw_os_error()),
+            Some(libc::ESTALE)
+        );
+        let mut partial = CopyObservation::read(&file, StatSync::Refresh)?;
+        partial.identity = None;
+        assert_eq!(partial.reopen(&directory)?.metadata()?.ino(), file.metadata()?.ino());
+        let root = File::open("/")?;
+        let dir = CopyObservation::read(&root, StatSync::Cached)?;
+        assert_eq!(
+            dir.reopen(&directory).err().map(|e| e.kind()),
+            Some(io::ErrorKind::InvalidInput)
+        );
         Ok(())
     }
 

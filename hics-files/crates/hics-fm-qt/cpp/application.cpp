@@ -1910,7 +1910,7 @@ void SmokeProbe::check() {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* menu = root->findChild<QObject*>("fileContextMenu");
         auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!view || !folder || !menu || !window) { finishSmoke(450); return; }
+        if (!view || !folder || !window || (m_menuShotStage == 0 ? menu != nullptr : !menu)) { finishSmoke(450); return; }
         if (m_menuShotStage == 0) {
             // The real probe drives the menu through the FileView popup hook; the smoke
             // context menu is the same HicsMenu instance.
@@ -1922,7 +1922,8 @@ void SmokeProbe::check() {
             QMouseEvent release(QEvent::MouseButtonRelease, position, position, Qt::RightButton, Qt::NoButton, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &press);
             QCoreApplication::sendEvent(window, &release);
-            if (!menu->property("visible").toBool()) {
+            menu = root->findChild<QObject*>("fileContextMenu");
+            if (!menu || !menu->property("visible").toBool()) {
                 QKeyEvent menuKey(QEvent::KeyPress, Qt::Key_Menu, Qt::NoModifier);
                 QCoreApplication::sendEvent(window, &menuKey);
             }
@@ -4325,7 +4326,7 @@ void SmokeProbe::check() {
                 if (!ready()) return;
                 if (phase == 0) {
                     auto* viewport = view->findChild<QQuickItem*>("listViewport");
-                    if (!viewport || !menu) { fail("actual List viewport/background menu unavailable"); return; }
+                    if (!viewport || menu) { fail("missing viewport or eager background menu"); return; }
                     QPointF point; bool found = false;
                     for (qreal y = viewport->height()-8; y > 0 && !found; y -= 16) {
                         const qreal x = viewport->width()/2; int index = -2;
@@ -4341,8 +4342,14 @@ void SmokeProbe::check() {
                 if (phase == 1) {
                     if (!menu || !menu->property("visible").toBool()) return;
                     QQuickItem* action = nullptr;
-                    if (!QMetaObject::invokeMethod(menu,"itemAt",Q_RETURN_ARG(QQuickItem*,action),Q_ARG(int,1))
-                        || !action || action->property("text").toString() != QCoreApplication::translate("FileView","Create folder")) {
+                    for (int i = 0; i < menu->property("count").toInt(); ++i) {
+                        if (!QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, action), Q_ARG(int, i))) {
+                            fail("background menu item lookup failed"); return;
+                        }
+                        if (action && action->objectName() == "backgroundCreateFolderAction") break;
+                        action = nullptr;
+                    }
+                    if (!action || action->property("text").toString() != QCoreApplication::translate("FileView","Create folder")) {
                         fail("exact native background Create folder item unavailable"); return;
                     }
                     auto available = action->mapRectToScene(QRectF(0,0,action->width(),action->height()))
@@ -4800,7 +4807,7 @@ void SmokeProbe::check() {
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* menu = root->findChild<QObject*>("fileContextMenu");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!view || !menu || !projection) { finishSmoke(84); return; }
+        if (!view || !projection || (m_inputContextStage == 1 ? menu != nullptr : !menu)) { finishSmoke(84); return; }
         if (m_inputContextDeadline.elapsed() > 5000) { finishSmoke(85); return; }
         const int role = projection->roleNames().key("isSelected", -1);
         auto checkSelection = [&](int count, bool a, bool b, bool c) {
