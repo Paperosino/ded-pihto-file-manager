@@ -8,6 +8,7 @@ g++ -shared -fPIC -o "$base/probe.so" qa/archive-create/probe.cpp $(pkg-config -
 for mode in normal conflict replace; do
     d="$base/$mode"
     mkdir -p "$d"/{home,run,config,data}
+    python3 -B scripts/view_profile.py "$d/config"
     (
         cd "$d/home"
         printf exact >a.txt
