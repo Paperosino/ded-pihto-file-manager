@@ -716,11 +716,13 @@ def plan(key, matrix, paths, strict=True):
         names.add("script:view-perf")
         names.add("rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls")
         names.add("rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows")
+        names.add("rust:hics-fm-qt:row::tests::mime_worker::compact_index_preserves_encoded_paths_and_distinct_observations")
         names.add("rust:hics-fm-backend-archive:mount_runtime::tests::concurrent_sweep_defers_and_next_scan_reaps_only_abandoned_marker")
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
         names.update((
             "script:descriptor-trace",
             "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
+            "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects",
             "rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link",
             "rust:hics-fm-backend-local:hardlink::tests::pinned_inode_is_linked_when_source_path_is_replaced_after_final_check",
             "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info",
@@ -799,6 +801,7 @@ def plan(key, matrix, paths, strict=True):
         names.add("rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths")
         names.add("script:batch-trace")
         names.add("rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history")
+        names.add("rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations")
         names.add("rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks")
         names.add("rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset")
         names.add("rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support")

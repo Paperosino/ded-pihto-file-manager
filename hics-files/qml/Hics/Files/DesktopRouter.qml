@@ -61,10 +61,11 @@ Dialog {
         return Array.from(byParent.values());
     }
     function nextRemote() {
-        if (!pendingRemote.length || !host.storageDialogRef)
+        if (!pendingRemote.length)
             return;
+        const storage = host.ensureStorageDialog();
         const next = pendingRemote.shift();
-        host.storageDialogRef.showAddress(pane, next.address, next.names);
+        storage.showAddress(pane, next.address, next.names);
     }
     function scheduleRemote() {
         const epoch = ++remoteEpoch;

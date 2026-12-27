@@ -7,7 +7,13 @@ import Hics.Native
 
 ApplicationWindow {
     id: window
-    property var storageDialogRef: storageDialog
+    readonly property StorageDialog storageDialogRef: storageLoader.item
+    // Keep the service, credentials flow and mount callbacks alive once requested.
+    // Synchronous creation guarantees the initiating address/click is never dropped.
+    function ensureStorageDialog(): StorageDialog {
+        storageLoader.active = true;
+        return storageLoader.item;
+    }
     // Compatibility counter for the primary pane. FileView owns frame delivery.
     property int thumbnailBatchRevision: 0
     property real inputIntentRevision: 0
@@ -70,7 +76,7 @@ ApplicationWindow {
                                               || undoConflict.visible || properties.visible
                                               || appChooser.visible || riskDialog.visible
                                               || recoveryDialog.visible || searchDialog.visible
-                                              || storageDialog.visible || permanentDelete.visible
+                                              || !!storageDialogRef?.visible || permanentDelete.visible
                                               || moveDialog.visible || quickView.visible
                                               || widePlaces.editorOpen
                                               || narrowPlacesSidebar.editorOpen
@@ -1351,7 +1357,7 @@ ApplicationWindow {
                                            + "obex|google-drive|onedrive|owncloud|nextcloud)://",
                                            "i").test(uri)) {
                                 window.cancelAddressEdit();
-                                storageDialog.showAddress(activeFileView, uri);
+                                window.ensureStorageDialog().showAddress(activeFileView, uri);
                             } else if (activeFileView.navigateTo(text)) {
                                 window.cancelAddressEdit();
                             }
@@ -2562,7 +2568,7 @@ ApplicationWindow {
             primaryFolder.refresh();
             primaryFolder.refreshVolumeSpace();
             placesModel.refresh();
-            storageDialog.revalidateMounts();
+            window.storageDialogRef?.revalidateMounts();
         }
         target: sleepMonitor
     }
@@ -2626,7 +2632,7 @@ ApplicationWindow {
             }
             onStorageRequested: {
                 placesDrawer.close();
-                storageDialog.showFor(window.activeFileView);
+                window.ensureStorageDialog().showFor(window.activeFileView);
             }
             onRecentRequested: {
                 placesDrawer.close();
@@ -4037,7 +4043,7 @@ ApplicationWindow {
                         return;
                     searchDialog.reveal(window.activeFileView, hit);
                 }
-                onStorageRequested: storageDialog.showFor(window.activeFileView)
+                onStorageRequested: window.ensureStorageDialog().showFor(window.activeFileView)
                 onRecentRequested: searchDialog.showRecent(window.activeFileView)
                 onNavigateRequested: uri => window.navigatePlace(uri)
                 onNewTabRequested: uri => window.openPlaceInNewTab(uri)
@@ -5013,11 +5019,14 @@ ApplicationWindow {
         sequences: window.keysFor("search", ["Ctrl+Shift+F"])
         enabled: !window.anyModalOpen && !activeFileView.newFolderEditing
     }
-    StorageDialog {
-        id: storageDialog
-        onNavigate: uri => {
-            if (owner && owner.visible)
-                owner.navigateTo(uri);
+    Loader {
+        id: storageLoader
+        active: false
+        sourceComponent: StorageDialog {
+            onNavigate: uri => {
+                if (owner && owner.visible)
+                    owner.navigateTo(uri);
+            }
         }
     }
     SearchDialog {

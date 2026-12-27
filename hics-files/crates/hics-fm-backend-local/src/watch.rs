@@ -41,12 +41,47 @@ fn read_limits(mut read: impl FnMut(&str) -> Option<String>) -> Budget {
     }
 }
 
+// A read-only /proc/sys can be a separate mount. Validate the final
+// directory itself, then forbid any further mount or symlink crossing.
+fn limits_directory() -> io::Result<std::fs::File> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags};
+    let root = crate::namespace::entry(b"/", libc::O_DIRECTORY | libc::O_PATH)?;
+    let dir = std::fs::File::from(crate::namespace::confined(
+        &root,
+        c"proc/sys/fs/inotify",
+        OFlags::PATH | OFlags::DIRECTORY,
+        Mode::empty(),
+        ResolveFlags::NO_SYMLINKS,
+    )?);
+    if crate::sys::copy_io::filesystem(&dir)?.f_type != libc::PROC_SUPER_MAGIC {
+        return Err(io::Error::from_raw_os_error(libc::EXDEV));
+    }
+    Ok(dir)
+}
+
+fn read_limit(dir: &std::fs::File, key: &str) -> io::Result<String> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags};
+    use std::io::Read;
+    let file = std::fs::File::from(crate::namespace::confined(
+        dir,
+        key,
+        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOFOLLOW,
+        Mode::empty(),
+        ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
+    )?);
+    let mut raw = String::new();
+    file.take(33).read_to_string(&mut raw)?;
+    if raw.len() > 32 {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(raw)
+}
+
 /// Load all three kernel limits on a blocking worker before the first watch.
 pub fn initialize_watch_budget() {
     BUDGET.get_or_init(|| {
-        read_limits(|key| {
-            std::fs::read_to_string(std::path::Path::new("/proc/sys/fs/inotify").join(key)).ok()
-        })
+        let dir = limits_directory().ok();
+        read_limits(|key| read_limit(dir.as_ref()?, key).ok())
     });
 }
 
@@ -640,6 +675,33 @@ mod tests {
             watch.next_event().await?,
             Some(WatchEvent::Rescan { reason: RescanReason::Changed })
         );
+        Ok(())
+    }
+
+    #[test]
+    fn budget_uses_one_pinned_directory_and_rejects_redirects() -> io::Result<()> {
+        use std::{fs, os::unix::fs::symlink};
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("limits");
+        fs::create_dir(&path)?;
+        fs::write(path.join("max_user_watches"), b"128\n")?;
+        fs::write(path.join("max_user_instances"), b"8\n")?;
+        fs::write(path.join("max_queued_events"), b"64\n")?;
+        let dir = fs::File::open(&path)?;
+        let saved = root.path().join("initial");
+        fs::rename(&path, &saved)?;
+        fs::create_dir(&path)?;
+        fs::write(path.join("max_user_instances"), b"32\n")?;
+        let from_dir = || read_limits(|key| read_limit(&dir, key).ok());
+        let pool = from_dir();
+        assert_eq!(pool.instances.available_permits(), 4, "replacement supplied capacity");
+        assert_eq!(pool.marks.available_permits(), 64);
+        fs::remove_file(saved.join("max_queued_events"))?;
+        symlink("max_user_watches", saved.join("max_queued_events"))?;
+        assert_eq!(from_dir().instances.available_permits(), 0, "followed a redirected limit");
+        fs::remove_file(saved.join("max_queued_events"))?;
+        fs::write(saved.join("max_queued_events"), format!("1{:32}", ""))?;
+        assert_eq!(from_dir().instances.available_permits(), 0, "accepted an oversized limit");
         Ok(())
     }
 

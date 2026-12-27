@@ -29,6 +29,47 @@ fn source_path_moved(from: &Uri, expected: &Metadata) -> bool {
 pub(super) fn source_unchanged(from: &Uri, before: &Metadata, after: &Metadata) -> bool {
     unchanged(before, after) || (same_file_times(before, after) && source_path_moved(from, before))
 }
+fn same_content_fields(before: &Metadata, synced: &hics_fm_vfs::StatxLike) -> bool {
+    synced.local_identity.is_some_and(|id| {
+        id.device_major == libc::major(before.dev())
+            && id.device_minor == libc::minor(before.dev())
+            && id.inode == before.ino()
+    }) && synced.size == Some(before.size())
+        && synced.mtime.is_some_and(|time| {
+            time.sec == before.mtime() && i64::from(time.nsec) == before.mtime_nsec()
+        })
+}
+
+fn same_ctime(before: &Metadata, synced: &hics_fm_vfs::StatxLike) -> bool {
+    synced.ctime.is_some_and(|time| {
+        time.sec == before.ctime() && i64::from(time.nsec) == before.ctime_nsec()
+    })
+}
+
+// None means the original observation is still the exact baseline. If the
+// pinned inode was renamed, retain the post-rename timestamp for later checks.
+pub(super) fn reopened_baseline(
+    from: &Uri,
+    initial: &Metadata,
+    synced: &hics_fm_vfs::StatxLike,
+    reread: impl FnOnce() -> io::Result<Metadata>,
+) -> Result<Option<Metadata>, VfsError> {
+    if !same_content_fields(initial, synced) {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    if same_ctime(initial, synced) {
+        return Ok(None);
+    }
+    if synced.ctime.is_some() && !source_path_moved(from, initial) {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    let current = reread().map_err(|error| VfsError::from_io(error, from))?;
+    if !source_unchanged(from, initial, &current) {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    Ok(Some(current))
+}
+
 /// Whether the pinned inode still matches `before`, observed with a forced statx.
 ///
 /// Falls back to `fstat` when the kernel cannot do a forced stat (an ancient kernel or a
@@ -42,16 +83,19 @@ pub(super) fn unchanged_strictly(
 ) -> Result<bool, VfsError> {
     match crate::sys::stat_at(fd, b"", Follow::NoFollow, StatSync::Refresh) {
         Ok(synced) => {
-            let identity_matches = synced.local_identity.is_none_or(|actual| {
-                actual.device_major == libc::major(before.dev())
-                    && actual.device_minor == libc::minor(before.dev())
-                    && actual.inode == before.ino()
-            });
-            Ok(identity_matches
-                && synced.size == Some(before.size())
-                && synced.mtime.is_some_and(|time| {
-                    time.sec == before.mtime() && i64::from(time.nsec) == before.mtime_nsec()
-                }))
+            if !same_content_fields(before, &synced) {
+                return Ok(false);
+            }
+            if same_ctime(before, &synced) {
+                return Ok(true);
+            }
+            // A writer may have restored size and mtime during a pause.
+            // Retain the existing distinction between an edit and a moved pin.
+            if synced.ctime.is_some() {
+                return Ok(source_path_moved(from, before));
+            }
+            let after = source.metadata().map_err(|error| VfsError::from_io(error, from))?;
+            Ok(source_unchanged(from, before, &after))
         },
         Err(_) => {
             Ok(unchanged(before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?))
@@ -62,6 +106,46 @@ pub(super) fn unchanged_strictly(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn forced_baseline_reuses_only_complete_matching_observations()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("source");
+        let from = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
+        let file = File::create(path)?;
+        let initial = file.metadata()?;
+        let mut synced =
+            crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)?;
+        let redundant = || Err(io::Error::other("unexpected second observation"));
+        assert!(
+            reopened_baseline(&from, &initial, &synced, redundant)?.is_none(),
+            "fresh baseline was not reused"
+        );
+        let stamp = synced.ctime.as_mut().ok_or("missing ctime")?;
+        stamp.nsec ^= 1;
+        assert!(
+            matches!(
+                reopened_baseline(&from, &initial, &synced, redundant),
+                Err(VfsError::SourceChanged { .. })
+            ),
+            "changed ctime with matching size and mtime accepted"
+        );
+        synced.ctime = None;
+        assert!(
+            reopened_baseline(&from, &initial, &synced, || file.metadata())?.is_some(),
+            "partial mask reused"
+        );
+        synced.local_identity = None;
+        assert!(
+            matches!(
+                reopened_baseline(&from, &initial, &synced, redundant),
+                Err(VfsError::SourceChanged { .. })
+            ),
+            "missing identity accepted"
+        );
+        Ok(())
+    }
+
     #[test]
     fn copy_size_probe_rejects_magic_parent_and_keeps_link_leaf()
     -> Result<(), Box<dyn std::error::Error>> {

@@ -235,31 +235,13 @@ fn execute(
     .map_err(|e| VfsError::from_io(e, from))?;
     checkpoint(Checkpoint::SourceOpened);
     context.check()?;
-    let before = source.metadata().map_err(|e| VfsError::from_io(e, from))?;
-    if !source_unchanged(from, &initial, &before) {
-        return Err(VfsError::SourceChanged { uri: from.clone() });
-    }
-    // REQ-META-042: before the copy publishes anything, re-read the inode with
-    // `AT_STATX_FORCE_SYNC`. `fstat` on our own descriptor answers from the kernel's cached
-    // attributes, which may predate a change made by another process on another node (NFS
-    // is the classic case). The forced stat is what makes "the object did not change"
-    // a claim about the file rather than about our cache.
-    let synced = crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+    // The reopened descriptor has already been checked against the O_PATH pin.
+    // REQ-META-042: force a fresh observation on it. A complete matching statx
+    // also supplies the pre-read ctime, avoiding a second fstat for each file.
+    let synced = crate::sys::stat_at(source.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
         .map_err(|error| VfsError::from_io(error, from))?;
-    // The forced observation must still describe the object we pinned. Identity alone is
-    // not enough — the file can be truncated in place — so the timestamps and size are
-    // compared too, exactly as the earlier check does.
-    let matches = synced.local_identity.is_some_and(|actual| {
-        actual.device_major == libc::major(initial.dev())
-            && actual.device_minor == libc::minor(initial.dev())
-            && actual.inode == initial.ino()
-    }) && synced.size == Some(initial.size())
-        && synced.mtime.is_some_and(|time| {
-            time.sec == initial.mtime() && i64::from(time.nsec) == initial.mtime_nsec()
-        });
-    if !matches {
-        return Err(VfsError::SourceChanged { uri: from.clone() });
-    }
+    let refreshed = source_check::reopened_baseline(from, &initial, &synced, || source.metadata())?;
+    let before = refreshed.as_ref().unwrap_or(&initial);
     let extra = crate::copy_metadata::Snapshot::read(&source, from, options, context)?;
     let shared = verified.or_else(|| {
         context
@@ -487,7 +469,7 @@ fn execute(
         }
         if !source_unchanged(
             from,
-            &before,
+            before,
             &source.metadata().map_err(|e| VfsError::from_io(e, from))?,
         ) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
@@ -533,7 +515,7 @@ fn execute(
         warnings.special_bits_cleared |= special_bits_cleared;
         if !source_unchanged(
             from,
-            &before,
+            before,
             &source.metadata().map_err(|e| VfsError::from_io(e, from))?,
         ) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
@@ -599,7 +581,7 @@ fn execute(
         // source is re-read — with `AT_STATX_FORCE_SYNC` (REQ-META-042), because a plain
         // `fstat` answers from the kernel's cached attributes and would not see a change made
         // on another machine sharing this filesystem.
-        if !unchanged_strictly(pinned.as_raw_fd(), &source, from, &before)? {
+        if !unchanged_strictly(pinned.as_raw_fd(), &source, from, before)? {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
         checkpoint(Checkpoint::SourceRevalidated);

@@ -7,6 +7,7 @@ mkdir "$d"
 mkdir -p "$d"/{home,run,config,data,cache}
 touch "$d/home/file"
 g++ -shared -fPIC -o "$d/probe.so" qa/folder-state/resume.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test Qt6DBus)
+python3 -B scripts/view_profile.py "$d/config"
 cd "$d/home"
 timeout 35 env -i HOME="$PWD" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" \
  XDG_DATA_HOME="$d/data" XDG_RUNTIME_DIR="$d/run" TMPDIR="$d/run" PATH=/usr/bin LANG=ru_RU.UTF-8 \

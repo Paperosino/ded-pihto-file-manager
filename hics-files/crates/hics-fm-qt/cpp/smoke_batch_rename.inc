@@ -93,7 +93,36 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         auto* popup = root->findChild<QObject*>("storageDialog");
         auto* address = root->findChild<QQuickItem*>("serverAddress");
         auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
-        if (!service || !popup || !address || !sidebar) { fail("storage controls"); return; }
+        if (!sidebar) { fail("missing Places sidebar"); return; }
+        // Verify construction through the real request, including the first Ctrl+L.
+        if (p.stage == 0 || (scenario == "s3" && p.stage == 1)) {
+            if (service || popup || address) { fail("storage controls before request"); return; }
+            if (scenario == "s3") {
+                const int port=qEnvironmentVariableIntValue("HICS_S3_PORT");
+                if (port<1024 || port>65535) {fail("isolated S3 port");return;}
+                if (p.stage == 0) {
+                    view->forceActiveFocus();
+                    key(Qt::Key_Home);
+                    key(Qt::Key_L, Qt::ControlModifier);
+                } else {
+                    QInputMethodEvent input;
+                    input.setCommitString(QString("s3://127.0.0.1:%1/fixture/").arg(port));
+                    QCoreApplication::sendEvent(window, &input);
+                    key(Qt::Key_Return);
+                }
+            } else {
+                if (scenario == "ftp" || scenario == "smb" || scenario == "dav") {
+                    view->forceActiveFocus();
+                    key(Qt::Key_Home);
+                }
+                if (!pointer(sidebar->findChild<QQuickItem*>("storageButton"), Qt::LeftButton)) {
+                    fail("storage action"); return;
+                }
+            }
+            ++p.stage;
+            return;
+        }
+        if (!service || !popup || !address) { fail("storage controls after request"); return; }
         if (scenario=="sftp" && p.stage==99) {
             // Stay alive past the delayed quota response to catch stale callbacks.
             if (observation.elapsed()<1100) return;
@@ -185,7 +214,6 @@ Item {
                 }
             };
             switch (p.stage) {
-            case 0: click(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool()) return;
                 for (int i = 0; i < devices.size(); ++i) {
@@ -298,7 +326,6 @@ Item {
                 }
             };
             switch (p.stage) {
-            case 0: press(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool() || busy) return;
                 if (ftpMount) { openFixture(); return; }
@@ -470,13 +497,6 @@ Item {
                 qWarning()<<error;fail("S3 capabilities");return;
             }
             switch (p.stage) {
-            case 0: view->forceActiveFocus();key(Qt::Key_Home);key(Qt::Key_L, Qt::ControlModifier);++p.stage;return;
-            case 1: {
-                QInputMethodEvent input;
-                input.setCommitString(QString("s3://127.0.0.1:%1/fixture/").arg(port));
-                QCoreApplication::sendEvent(window,&input);
-                key(Qt::Key_Return);++p.stage;return;
-            }
             case 2:
                 if (!popup->property("opened").toBool()) return;
                 if (!button("remoteUser") || !button("remoteSecret")) {fail("S3 credentials");return;}
@@ -544,7 +564,6 @@ Item {
             auto* command=button("nfsCommand");
             const auto text=command ? command->property("text").toString() : QString();
             switch (p.stage) {
-            case 0: click(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool()) return;
                 address->setProperty("text","nfs://nas.example/Work%20Files");
@@ -574,7 +593,6 @@ Item {
             const int port=qEnvironmentVariableIntValue("HICS_SFTP_PORT");
             if (port<1024 || port>65535) {fail("isolated SFTP port");return;}
             switch (p.stage) {
-            case 0: click(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool()) return;
                 address->setProperty("text",QString("sftp://127.0.0.1:%1/docs/").arg(port));
@@ -628,10 +646,6 @@ Item {
             const auto listing=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
             const auto rows=listing["items"].toArray();
             switch (p.stage) {
-            case 0:
-                view->forceActiveFocus();
-                key(Qt::Key_Home);
-                click(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool()) return;
                 address->setProperty("text",QString(tls?"ftps://127.0.0.1:%1/":ftp?"ftp://127.0.0.1:%1/":"smb://127.0.0.1:%1/files/").arg(port));
@@ -783,10 +797,6 @@ Item {
             const bool chooseFile = qEnvironmentVariableIntValue("HICS_DAV_PICKER") == 1;
             const auto uploadLabel = chooseFile ? QStringLiteral("b.txt") : QStringLiteral("a.txt");
             switch(p.stage) {
-            case 0:
-                view->forceActiveFocus();
-                key(Qt::Key_Home);
-                click(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool()) return;
                 address->setProperty("text",QString("davs://127.0.0.1:%1/docs/").arg(port));
@@ -982,7 +992,6 @@ Item {
             fail("unexpected device at volume control"); return;
         }
         switch (p.stage) {
-        case 0: click(sidebar->findChild<QQuickItem*>("storageButton")); return;
         case 1: {
             if (!popup->property("opened").toBool()) return;
             if (volumes.size()!=1 || !volumes.at(0).toObject()["removable"].toBool()

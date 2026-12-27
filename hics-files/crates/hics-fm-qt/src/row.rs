@@ -28,7 +28,46 @@ struct MimeDescription {
     type_description: String,
     symbol: &'static str,
 }
-pub(crate) type MimeRows = std::sync::RwLock<std::collections::BTreeMap<Box<str>, CachedMime>>;
+// Keep encoded directory prefixes once. Including the separator makes
+// the split reversible, even for an empty leaf or an escaped separator.
+type Leaves = std::collections::BTreeMap<Box<str>, Arc<CachedMime>>;
+#[derive(Default, Debug)]
+pub(crate) struct MimeIndex(std::collections::BTreeMap<Box<str>, Leaves>);
+impl MimeIndex {
+    fn split(key: &str) -> (&str, &str) {
+        key.split_at(key.rfind('/').map_or(0, |i| i + 1))
+    }
+
+    fn insert(&mut self, uri: &str, value: Arc<CachedMime>) {
+        let (prefix, leaf) = Self::split(uri);
+        if let Some(rows) = self.0.get_mut(prefix) {
+            rows.insert(leaf.into(), value);
+        } else {
+            self.0.insert(prefix.into(), Leaves::from([(leaf.into(), value)]));
+        }
+    }
+
+    fn get(&self, uri: &str) -> Option<&Arc<CachedMime>> {
+        let (prefix, leaf) = Self::split(uri);
+        self.0.get(prefix)?.get(leaf)
+    }
+    pub(crate) fn extend(&mut self, more: Self) {
+        for (prefix, rows) in more.0 {
+            self.0.entry(prefix).or_default().extend(rows);
+        }
+    }
+    pub(crate) fn clear(&mut self) {
+        self.0.clear();
+    }
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    #[cfg(test)]
+    fn values(&self) -> impl Iterator<Item = &Arc<CachedMime>> {
+        self.0.values().flat_map(Leaves::values)
+    }
+}
+pub(crate) type MimeRows = std::sync::RwLock<MimeIndex>;
 pub(crate) fn cached_mime(uri: &Uri, entry: &DirEntry, mimes: &MimeRows) -> Option<String> {
     let cache = mimes.read().ok()?;
     if cache.is_empty() {
@@ -41,7 +80,7 @@ pub(crate) fn cached_mime(uri: &Uri, entry: &DirEntry, mimes: &MimeRows) -> Opti
 pub(crate) fn cached_mime_at<'a>(
     key: &str,
     entry: &DirEntry,
-    cache: &'a std::collections::BTreeMap<Box<str>, CachedMime>,
+    cache: &'a MimeIndex,
 ) -> Option<&'a str> {
     cache
         .get(key)
@@ -279,8 +318,9 @@ pub(crate) fn collect_mimes(
     uri: &Uri,
     entries: &[DirEntry],
     context: &OpContext,
-) -> Result<std::collections::BTreeMap<Box<str>, CachedMime>, VfsError> {
-    let mut values = std::collections::BTreeMap::new();
+) -> Result<MimeIndex, VfsError> {
+    let mut values = MimeIndex::default();
+    let mut previous: Option<Arc<CachedMime>> = None;
     // Per-collection cache: no stale locale/database descriptions survive refresh.
     let mut descriptions = std::collections::BTreeMap::new();
     for entry in entries {
@@ -296,16 +336,24 @@ pub(crate) fn collect_mimes(
         });
         let uri =
             entry.resolve_uri(uri).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-        values.insert(
-            Box::from(uri.as_str()),
-            CachedMime {
-                fingerprint: mime_fingerprint(entry),
-                // PERF: scripts/view-perf.py, 100k rows. Share only within this collection.
+        let fingerprint = mime_fingerprint(entry);
+        // Share exact observations only within this batch, never across generations.
+        let observation = match &previous {
+            Some(last)
+                if last.fingerprint == fingerprint
+                    && Arc::ptr_eq(&last.description, description) =>
+            {
+                Arc::clone(last)
+            },
+            _ => Arc::new(CachedMime {
+                fingerprint,
                 description: Arc::clone(description),
                 #[cfg(test)]
                 origin: std::thread::current().id(),
-            },
-        );
+            }),
+        };
+        values.insert(uri.as_str(), Arc::clone(&observation));
+        previous = Some(observation);
     }
     context.check()?;
     Ok(values)
@@ -554,6 +602,56 @@ mod tests {
         use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
 
         #[test]
+        fn compact_index_preserves_encoded_paths_and_distinct_observations()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let uri = Uri::from_absolute_bytes(b"/sample")?;
+            let context = OpContext::new(hics_fm_core::DirGeneration(1));
+            let mut rows = Vec::new();
+            for name in [b"one".as_slice(), b"two", b"three", b"four"] {
+                rows.push(DirEntry::new(
+                    hics_fm_core::EntryId(1),
+                    EntryName::new(name.to_vec())?,
+                    EntryKind::Directory,
+                ));
+            }
+            rows[2].size = Some(42);
+            rows[3].kind = EntryKind::Symlink;
+            let data = collect_mimes(&uri, &rows, &context)?;
+            let first = data.get("file:///sample/one").ok_or("missing first")?;
+            assert!(
+                Arc::ptr_eq(first, data.get("file:///sample/two").ok_or("missing second")?),
+                "equal observations not shared"
+            );
+            assert_ne!(
+                first.fingerprint,
+                data.get("file:///sample/three").ok_or("missing third")?.fingerprint
+            );
+            assert_ne!(
+                first.description.mime,
+                data.get("file:///sample/four").ok_or("missing fourth")?.description.mime
+            );
+            let mut cache = MimeIndex::default();
+            let paths = [
+                "name",
+                "/name",
+                "file:///dir/%FF",
+                "file:///dir/%25FF",
+                "file:///other/%FF",
+                "file:///dir/",
+            ];
+            for path in paths {
+                cache.insert(path, Arc::clone(first));
+            }
+            cache.extend(data);
+            assert_eq!(cache.values().count(), 10);
+            for path in paths {
+                assert!(cache.get(path).is_some(), "lost encoded path {path}");
+            }
+            assert!(cache.get("file:///dir/FF").is_none(), "unexpected alias");
+            Ok(())
+        }
+
+        #[test]
         fn directory_has_no_size_and_a_regular_file_keeps_its_measured_size()
         -> Result<(), Box<dyn std::error::Error>> {
             let uri = Uri::from_absolute_bytes(b"/sample")?;
@@ -629,18 +727,23 @@ mod tests {
                 files.push(snapshot(&path)?);
             }
             let data = collect_mimes(&uri, &files, &ctx)?;
-            let mut rows = data.values();
-            let a = rows.next().ok_or("first")?;
-            let b = rows.next().ok_or("second")?;
-            let c = rows.next().ok_or("third")?;
-            assert!(Arc::ptr_eq(&a.description, &b.description), "duplicate MIME payload");
-            assert!(!Arc::ptr_eq(&a.description, &c.description), "mixed MIME types");
-            assert_ne!(a.fingerprint, b.fingerprint);
-            let fresh = collect_mimes(&uri, &files, &ctx)?;
-            assert!(
-                !Arc::ptr_eq(&a.description, &fresh.values().next().ok_or("refresh")?.description),
-                "stale snapshot"
-            );
+            {
+                let mut rows = data.values();
+                let a = rows.next().ok_or("first")?;
+                let b = rows.next().ok_or("second")?;
+                let c = rows.next().ok_or("third")?;
+                assert!(Arc::ptr_eq(&a.description, &b.description), "duplicate MIME payload");
+                assert!(!Arc::ptr_eq(&a.description, &c.description), "mixed MIME types");
+                assert_ne!(a.fingerprint, b.fingerprint);
+                let fresh = collect_mimes(&uri, &files, &ctx)?;
+                assert!(
+                    !Arc::ptr_eq(
+                        &a.description,
+                        &fresh.values().next().ok_or("refresh")?.description
+                    ),
+                    "stale snapshot"
+                );
+            }
             let cache = MimeRows::new(data);
             let original = files.first().ok_or("entry")?;
             assert_eq!(cached_mime(&uri, original, &cache).as_deref(), Some("text/plain"));

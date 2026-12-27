@@ -2,6 +2,7 @@
 #include <QDBusMessage>
 #include <QGuiApplication>
 #include <QQuickWindow>
+#include <QQuickItem>
 #include <QSignalSpy>
 #include <QTimer>
 #include <QTest>
@@ -25,7 +26,10 @@ static void run() {
                        !obj->property("refreshing").toBool() &&
                        obj->property("totalCount").toInt() > 0;
             };
-            if (!ready(m) || !storage || !dialog || storage->property("busy").toBool()) continue;
+            static int tick = 0;
+            if (++tick % 12 == 0) fprintf(stderr, "resume step=%d primary=%d secondary=%d storage=%d dialog=%d signals=%lld/%lld/%lld\n", step, ready(m), ready(s), !!storage, !!dialog, (long long)(left ? left->size() : -1), (long long)(right ? right->size() : -1), (long long)(drives ? drives->size() : -1));
+            if (!ready(m)) continue;
+            if (step > 1 && (!storage || !dialog || storage->property("busy").toBool())) continue;
             auto send = [](bool sleeping) {
                 auto msg = QDBusMessage::createSignal("/org/freedesktop/login1",
                     "org.freedesktop.login1.Manager", "PrepareForSleep");
@@ -39,7 +43,13 @@ static void run() {
                 break;
             case 1:
                 if (!ready(s)) return;
-                if (!QMetaObject::invokeMethod(dialog, "open")) std::exit(44);
+                {
+                    auto *places = find("widePlacesSidebar");
+                    auto *button = places ? places->findChild<QQuickItem *>("storageButton") : nullptr;
+                    if (dialog || storage || !button || !button->isVisible()) std::exit(44);
+                    QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier,
+                                      button->mapToScene(button->boundingRect().center()).toPoint());
+                }
                 break;
             case 2:
                 if (!dialog->property("opened").toBool() || !ready(s)) return;
