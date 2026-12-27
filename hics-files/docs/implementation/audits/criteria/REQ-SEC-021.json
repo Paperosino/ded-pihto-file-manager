@@ -310,10 +310,85 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Наблюдение и недавние файлы",
+      "expected": "Следить за выбранным каталогом и различать ссылку и её цель.",
+      "observed": "После подмены имени наблюдается исходный каталог. Чтение проверяется на дескрипторе. История не записана в чужой каталог.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-backend-local:watch::tests::registration_observes_pinned_directory_after_name_replacement + rust:hics-fm-search:recent::tests::recent_reveal_checks_pinned_target_but_reports_symlink_identity + rust:hics-fm-search:recent::record::tests::history_merge_survives_directory_swap_without_touching_replacement + rust:hics-fm-backend-local:watch::tests::root_watch_distinguishes_user_alias_from_kernel_magic_link + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:watch::tests::registration_observes_pinned_directory_after_name_replacement",
+        "rust:hics-fm-search:recent::tests::recent_reveal_checks_pinned_target_but_reports_symlink_identity",
+        "rust:hics-fm-search:recent::record::tests::history_merge_survives_directory_swap_without_touching_replacement",
+        "rust:hics-fm-backend-local:watch::tests::root_watch_distinguishes_user_alias_from_kernel_magic_link",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Индекс и очистка",
+      "expected": "Не подменять индекс при фоновой записи, чтении и вытеснении.",
+      "observed": "Старое отображение читает before, исходный файл содержит after, новый каталог сохраняет foreign. Удаление чужого поколения отклонено. Подтверждение событий не ушло в замену.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-search:recovery::tests::replay_acknowledgement_stays_with_original_generation + rust:hics-fm-search:durable::slot::tests::catalog_retirement_refuses_alias_and_stays_with_locked_parent + rust:hics-fm-search:durable::directory::catalog_writes_and_mappings_survive_slot_replacement + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-search:recovery::tests::replay_acknowledgement_stays_with_original_generation",
+        "rust:hics-fm-search:durable::slot::tests::catalog_retirement_refuses_alias_and_stays_with_locked_parent",
+        "rust:hics-fm-search:durable::directory::catalog_writes_and_mappings_survive_slot_replacement",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Конфигурация сети и передача",
+      "expected": "Не передать запись ключа или настроек через перенаправление.",
+      "observed": "Проверены замена known_hosts, занятое имя, ошибка чтения, нестандартный порт, удаление места после подмены и анонимный снимок DAV.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-storage:native::auth::hosts::tests::host_file_swaps_and_concurrent_creation_never_receive_an_append + rust:hics-fm-storage:native::auth::hosts::tests::host_file_rejects_redirected_ancestors_oversize_and_invalid_reads + rust:hics-fm-storage:native::auth::hosts::tests::host_priority_read_only_fallback_and_persistent_nonstandard_port + rust:hics-fm-storage:places::tests::place_writes_and_removal_stay_with_locked_directories + rust:hics-fm-storage:native::transfer::snapshot::snapshot_tests::dav_body_is_anonymous_before_first_write_after_cache_swap + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-storage:native::auth::hosts::tests::host_file_swaps_and_concurrent_creation_never_receive_an_append",
+        "rust:hics-fm-storage:native::auth::hosts::tests::host_file_rejects_redirected_ancestors_oversize_and_invalid_reads",
+        "rust:hics-fm-storage:native::auth::hosts::tests::host_priority_read_only_fallback_and_persistent_nonstandard_port",
+        "rust:hics-fm-storage:places::tests::place_writes_and_removal_stay_with_locked_directories",
+        "rust:hics-fm-storage:native::transfer::snapshot::snapshot_tests::dav_body_is_anonymous_before_first_write_after_cache_swap",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Аренды и извлечение из архивов",
+      "expected": "Очищать только выделенные объекты.",
+      "observed": "Проверены перенаправления, занятые имена, замена маркера, перенос родителя и удаление просроченного предложения с внешней ссылкой.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-storage:native::bridge::tests::lease::pinned_cleanup_ignores_replaced_runtime_and_mount + rust:hics-fm-storage:native::bridge::tests::lease::sweep_refuses_redirects_and_preserves_creation_collisions + rust:hics-fm-backend-archive:mount_runtime::tests::release_refuses_a_replaced_or_linked_marker + rust:hics-fm-backend-archive:mount_runtime::tests::release_removes_only_empty_mount_and_matching_marker + rust:hics-fm-backend-archive:drag::tests::drag_drop_stays_with_renamed_parent_and_refuses_substituted_offer + rust:hics-fm-backend-archive:drag::tests::retained_drag_expires_without_following_external_links + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-storage:native::bridge::tests::lease::pinned_cleanup_ignores_replaced_runtime_and_mount",
+        "rust:hics-fm-storage:native::bridge::tests::lease::sweep_refuses_redirects_and_preserves_creation_collisions",
+        "rust:hics-fm-backend-archive:mount_runtime::tests::release_refuses_a_replaced_or_linked_marker",
+        "rust:hics-fm-backend-archive:mount_runtime::tests::release_removes_only_empty_mount_and_matching_marker",
+        "rust:hics-fm-backend-archive:drag::tests::drag_drop_stays_with_renamed_parent_and_refuses_substituted_offer",
+        "rust:hics-fm-backend-archive:drag::tests::retained_drag_expires_without_following_external_links",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Журнал",
+      "expected": "Сохранить каталог и блокировку при ротации.",
+      "observed": "После переноса родителя ротация сохранила блокировку. Замена листа привела к отказу.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-ops:journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf + rust:hics-fm-ops:retention_expires_completed_history_but_rejects_replaced_file + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-ops:journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf",
+        "rust:hics-fm-ops:retention_expires_completed_history_but_rejects_replaced_file",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`.",
       "verdict": "NOT RUN",
-      "reason": "Остаётся числовая magic link procfs для независимого чтения закреплённого файла. Нужна проверка остальных входов, включая FUSE bridge и known_hosts."
+      "reason": "Не доказано строгое NO_MAGICLINKS при повторном открытии закреплённых файлов через procfs. Нужна сквозная трассировка за пределами девяти сценариев. Проверка inode и unlinkat остаются разными вызовами."
     }
   ],
-  "criteria_change": "Дополнение f892f867. Неэталонный стенд labwc и локальные тесты. Полные условия оставлены открытыми."
+  "criteria_change": "Дополнительные пробы 9bdbb4411d0323ceed9cbdf3c015c5bbe33236c8. Трассировка выборочная, полный контракт остаётся открытым."
 }
