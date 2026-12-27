@@ -30,10 +30,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Обычный Deflate ZIP и восстановление",
+      "expected": "Отдельные процессы, отказ до публикации при повреждении",
+      "observed": "strace подтвердил процессы чтения и восстановления. Проверены вложение, пустой файл, копия 2510000 байт, ошибочные CRC и смещения.",
+      "route": "scripts/archive_boundary.py",
+      "check": "script:archive-boundary + rust:hics-fm-backend-archive:recovery::tests::rejects_forged_salvage_offsets",
+      "probes": [
+        "script:archive-boundary",
+        "rust:hics-fm-backend-archive:recovery::tests::rejects_forged_salvage_offsets"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все декодеры недоверенного контента (изображения, видео, PDF, архивы, шрифты, MIME-magic для больших файлов) MUST выполняться в отдельном процессе.",
       "verdict": "NOT RUN",
-      "reason": "В смешанном ZIP обычный Deflate изолирован. Нужна изоляция остальных путей, включая зашифрованные записи, обычный ZIP, TAR и другие классы декодеров."
+      "reason": "Остаются шифрованные записи, центральный каталог ZIP, TAR, вызовы библиотеки без регистрации процесса и другие классы декодеров."
     }
   ],
-  "criteria_change": "Измерения и границы на e56016c4. Полный критерий оставлен открытым."
+  "criteria_change": "Диагностика c00b5e8a. Полный критерий оставлен открытым."
 }

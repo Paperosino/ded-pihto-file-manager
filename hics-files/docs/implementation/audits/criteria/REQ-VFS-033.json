@@ -175,10 +175,21 @@
       ]
     },
     {
+      "condition": "Самородитель в ancestry",
+      "expected": "Завершение только на корне процесса",
+      "observed": "Отвергнуты подкаталог и несовпадающий ID монтирования.",
+      "route": "crates/hics-fm-backend-local/src/ancestry.rs",
+      "check": "rust:hics-fm-backend-local:ancestry::tests::only_process_root_can_end_the_parent_walk",
+      "probes": [
+        "rust:hics-fm-backend-local:ancestry::tests::only_process_root_can_end_the_parent_walk"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Открытия MUST использовать `openat2` с `RESOLVE_BENEATH\\|RESOLVE_NO_MAGICLINKS`; при `EAGAIN` — повтор (не более 3 раз).",
       "verdict": "NOT RUN",
-      "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно. Остался сквозной тест с отсоединённым томом."
     }
   ],
-  "criteria_change": "Уточнён остаток после интеграции измерений и проверки цепочки назначения. Исходная норма сохранена."
+  "criteria_change": "Диагностика c00b5e8a. Полный критерий оставлен открытым."
 }

@@ -18328,7 +18328,7 @@
         "script:copy-perf",
         "script:grouped-copy"
       ],
-      "remaining": "F5 normal, 79 окон и 5000 файлов, 5421 мс, 159 синхронизаций журнала. Debug offscreen выше 250 мс. Нужен замер Release на эталоне."
+      "remaining": "F5 normal, 79 окон и 5000 файлов, 5092 мс (медиана трёх запусков), 159 синхронизаций журнала. Debug offscreen выше 250 мс. Нужен замер Release на эталоне."
     },
     {
       "id": "REQ-PERF-173",
@@ -18515,7 +18515,7 @@
         "script:grouped-copy",
         "script:copy-perf"
       ],
-      "remaining": "VFS 317,80 мс без журнала, F5 normal с журналом в debug 5421 мс. Бюджет 120 мс не подтверждён."
+      "remaining": "VFS 317,80 мс без журнала, F5 normal с журналом в debug 5092 мс (медиана трёх запусков). Бюджет 120 мс не подтверждён."
     },
     {
       "id": "REQ-PERF-202",
@@ -20633,7 +20633,7 @@
         "script:archive-boundary",
         "script:cab"
       ],
-      "remaining": "В смешанном ZIP обычный Deflate изолирован. Нужна изоляция остальных путей, включая зашифрованные записи, обычный ZIP, TAR и другие классы декодеров."
+      "remaining": "Остаются шифрованные записи, центральный каталог ZIP, TAR, вызовы библиотеки без регистрации процесса и другие классы декодеров."
     },
     {
       "id": "REQ-SEC-002",
@@ -20829,7 +20829,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно. Остался сквозной тест с отсоединённым томом."
     },
     {
       "id": "REQ-SEC-021",
@@ -20909,7 +20909,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно. Остался сквозной тест с отсоединённым томом."
     },
     {
       "id": "REQ-SEC-022",
@@ -26737,7 +26737,7 @@
         "rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
         "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"
       ],
-      "remaining": "Через AT-SPI подтверждены шесть действий выделения в LTR и RTL. Остаются сценарии с координатами Qt."
+      "remaining": "Выделение и безвозвратное удаление проверены в LTR и RTL. Остаются сценарии с координатами Qt."
     },
     {
       "id": "REQ-TEST-081",
@@ -31541,7 +31541,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно. Остался сквозной тест с отсоединённым томом."
     },
     {
       "id": "REQ-VFS-033",
@@ -31613,7 +31613,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно. Остался сквозной тест с отсоединённым томом."
     },
     {
       "id": "REQ-VFS-034",

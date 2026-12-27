@@ -81,6 +81,17 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Бюджет окна Begin",
+      "expected": "Отказ до записи, порядок после открытия",
+      "observed": "Проверены недостаточный и точный бюджеты и восстановление группы.",
+      "route": "crates/hics-fm-ops/src/journal/retention.rs",
+      "check": "rust:hics-fm-ops:journal::retention::tests::copy_window_reserves_whole_group_before_writing",
+      "probes": [
+        "rust:hics-fm-ops:journal::retention::tests::copy_window_reserves_whole_group_before_writing"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
       "reason": "5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
@@ -94,5 +105,5 @@
       ]
     }
   ],
-  "criteria_change": "Измерения и границы на e56016c4. Полный критерий оставлен открытым."
+  "criteria_change": "Диагностика c00b5e8a. Полный критерий оставлен открытым."
 }
