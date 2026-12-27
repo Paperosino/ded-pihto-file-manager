@@ -135,9 +135,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Замена родителя источника и отказ от первого окна при наличии жёсткой ссылки",
+      "expected": "Заново разрешать родителя, вернуться к группам и отменить всю операцию",
+      "observed": "Тест подмены прошёл. После 64 строгих копий 337 в шести группах, Undo проверен на 401 файле.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ local→local, batch: ≤120 мс (не хуже 1.5× `cp`)",
       "verdict": "FAIL",
-      "reason": "VFS 252,76 мс, cp 136,00 мс. Превышены 120 мс и 1,5× cp.",
+      "reason": "VFS 241,13 мс, cp 133,39 мс. Превышены 120 мс и 1,5× cp.",
       "observed": "Release VFS 248,30 мс, cp 130,20 мс. Превышены 120 мс и 1,5× cp.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Фактические замеры",
@@ -146,5 +158,5 @@
       ]
     }
   ],
-  "criteria_change": "038509e6. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "5c4be606. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

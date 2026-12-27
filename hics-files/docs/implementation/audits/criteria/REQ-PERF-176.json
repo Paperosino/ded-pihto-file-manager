@@ -129,10 +129,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Фоновая подготовка порций со скрытыми и свёрнутыми записями",
+      "expected": "Сохранить смещения исходных строк и интервалы публикации",
+      "observed": "Тест смещений прошёл. Измерена навигация с проверкой интервалов.",
+      "route": "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+      "check": "rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows + script:view-perf",
+      "probes": [
+        "rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows",
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Старт приложения до интерактивности: ≤400 мс",
       "verdict": "NOT RUN",
-      "reason": "Первый кадр 712,99 мс, интерактивность 775,16 мс. Превышены 400 мс, нужен эталонный стенд."
+      "reason": "Первый кадр 724,95 мс, интерактивность 785,82 мс. Превышены 400 мс, нужен эталонный стенд."
     }
   ],
-  "criteria_change": "038509e6. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "5c4be606. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }
