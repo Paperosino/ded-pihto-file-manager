@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+27 декабря · 1808 met, 22 partial и 48 unassessed. [Поиск и RTL](INTERACTION_LIFECYCLE.md) и [архивы](ARCHIVE_BUDGETS.md) проверены локально. TEST-120 получил проверку данных гостей. Все четыре требования остаются partial.
+
 27 декабря · Принят VFS-094 по конфигурации CI. 1808 met, 22 partial и 48 unassessed. [Результаты VFS](VFS_TELEMETRY.md) включают 11 измерений и две недоступные ФС. Пройдены новые сценарии AT-SPI. [Допуск обновлений](MAJOR_UPDATES.md) требует внешней проверки.
 
 27 декабря · Приняты PERF-001 и PERF-010. 1807 met, 23 partial и 48 unassessed. [59 замеров](audits/chapter-four.json), 24 превышения на рабочей машине. Продвинуты PLAN-003, TEST-080 и пакетное копирование.

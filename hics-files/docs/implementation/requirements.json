@@ -3144,14 +3144,19 @@
       "implementation_evidence": [
         "crates/hics-fm-cli/src/commands.rs",
         "scripts/bench-archive-cli.py",
-        "crates/hics-fm-backend-local/examples/archive/probe.rs"
+        "crates/hics-fm-backend-local/examples/archive/probe.rs",
+        "scripts/check-archive-budgets.py",
+        "crates/hics-fm-backend-local/examples/archive/archive_budgets.py",
+        "../.github/workflows/files-archive-budgets.yml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARCV-076.json",
         "docs/implementation/ARCHIVE_BOUNDARY.md",
-        "docs/implementation/ARCHIVE_BUDGETS.md"
+        "docs/implementation/ARCHIVE_BUDGETS.md",
+        "script:archive-budgets",
+        "script:ci-reports"
       ],
-      "remaining": "Нужен успешный CI на NVMe ext4 с рабочим FUSE по всем 13 порогам. На Btrfs распаковка 10000 файлов заняла 91,318 с при бюджете 1,2 с, FUSE недоступен."
+      "remaining": "Нужен отчёт CI с NVMe/ext4 и FUSE. Проверить опубликованный JSON и JUnit, включая красный результат при превышении."
     },
     {
       "id": "REQ-ARCV-077",
@@ -26705,13 +26710,15 @@
         "qml/Hics/Files/BatchUndoBar.qml",
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
-        "docs/implementation/INTERACTION_LIFECYCLE.md"
+        "docs/implementation/INTERACTION_LIFECYCLE.md",
+        "qml/Hics/Files/SearchDialog.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-080.json",
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "gui:SEARCH"
       ],
-      "remaining": "Остальные сценарии ещё используют Qt и координаты."
+      "remaining": "Остальные сценарии ещё используют Qt и координаты. Отмена создания в новом маршруте не подтверждена."
     },
     {
       "id": "REQ-TEST-081",
@@ -27202,16 +27209,21 @@
         "scripts/visual/observer.cpp",
         "scripts/visual/test_direction.py",
         "scripts/visual/verify_direction.py",
-        "scripts/nightly.py"
+        "scripts/nightly.py",
+        "scripts/nightly_guest.py",
+        "scripts/nightly_targets.py",
+        "../.github/workflows/files-nightly.yml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-120.json",
         "script:direction",
         "gui:VIEWS",
         "gui:COPY",
-        "docs/qa/REQ-TEST-120-candidate.md"
+        "docs/qa/REQ-TEST-120-candidate.md",
+        "script:nightly-receipts",
+        "script:ci-reports"
       ],
-      "remaining": "Расписание и проверка четырёх отчётов реализованы. Нужен один реальный запуск всех 24 гостей без пропусков на четырёх разных runners, включая Flatpak."
+      "remaining": "Нужны реальные результаты всех 24 конфигураций с четырёх runner одной попытки nightly."
     },
     {
       "id": "REQ-TEST-121",
@@ -27243,7 +27255,9 @@
         "docs/implementation/INTERACTION_LIFECYCLE.md",
         "crates/hics-fm-ops/src/engine/move_undo.rs",
         "crates/hics-fm-qt/src/batch_rename.rs",
-        "qml/Hics/Files/BatchUndoBar.qml"
+        "qml/Hics/Files/BatchUndoBar.qml",
+        "scripts/visual/policy.py",
+        "scripts/visual/test_policy.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-122.json",
@@ -27252,7 +27266,7 @@
         "gui:COPY",
         "script:interaction-lifecycle"
       ],
-      "remaining": "Нет утверждённого эталона RTL. Development и сравнение направлений не заменяют эталон."
+      "remaining": "Нет независимо утверждённых эталонов RTL. Сравнение двух прогонов не заменяет утверждение."
     },
     {
       "id": "REQ-TEST-123",
