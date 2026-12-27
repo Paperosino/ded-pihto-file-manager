@@ -714,6 +714,15 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-PERF-176", "REQ-PERF-177", "REQ-UX-001"}:
         names.add("script:view-perf")
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
+        names.update((
+            "rust:hics-fm-backend-local:namespace::tests::proc_directory_belongs_to_the_worker_and_rejects_stale_ownership",
+            "rust:hics-fm-backend-local:namespace::tests::redirected_navigation_follows_raw_chains_and_refuses_magic_or_stale_parents",
+            "rust:hics-fm-backend-local:namespace::tests::reopen_rejects_same_inode_with_mismatched_mount",
+            "rust:hics-fm-backend-local:volume::tests::volume_probe_rejects_redirect_before_scratch_creation",
+            "rust:hics-fm-storage:native::transfer::destination::local_tests::download_confines_publication_and_keeps_existing_names",
+            "rust:hics-fm-storage:native::transfer::destination::local_tests::upload_cursors_remain_independent_after_replacement",
+            "rust:hics-fm-vfs:resolution::tests::three_retries_only_for_unstable_resolution",
+        ))
         names.update(("rust:hics-fm-backend-local:copy_metadata::tests::default_acl_rejects_lossy_or_incomplete_attributes",
                       "rust:hics-fm-backend-local:metadata::tests::socket_acl_uses_pinned_mode_without_opening_for_io",
                       "rust:hics-fm-backend-local:permission_edit::tests::socket_swap_is_rejected_before_io_open"))

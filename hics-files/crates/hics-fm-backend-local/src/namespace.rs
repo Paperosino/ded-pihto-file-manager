@@ -120,6 +120,8 @@ pub(crate) fn retry_resolution<T>(
     }
 }
 
+mod observation;
+
 /// Only explicit navigation may leave the current directory through a
 /// symbolic link. Never accept arbitrary relative paths, data access flags
 /// or a caller-specified resolution mask at this boundary.
@@ -139,30 +141,30 @@ pub(crate) fn observe_target(
     if name != b"." {
         EntryName::validate(name).map_err(|_| rustix::io::Errno::INVAL)?;
     }
-    resolve_observation(policy, |flags| {
+    resolve_observation(policy, |flags, redirect| {
+        if redirect {
+            return observation::redirect(parent, name, flags);
+        }
         openat2(parent, name, OFlags::PATH | OFlags::CLOEXEC, Mode::empty(), flags)
     })
 }
 
 fn resolve_observation<T>(
     policy: Observation,
-    mut lookup: impl FnMut(rustix::fs::ResolveFlags) -> rustix::io::Result<T>,
+    mut lookup: impl FnMut(rustix::fs::ResolveFlags, bool) -> rustix::io::Result<T>,
 ) -> rustix::io::Result<T> {
     use rustix::fs::ResolveFlags;
     let mut flags = ResolveFlags::NO_MAGICLINKS | ResolveFlags::BENEATH;
     if policy != Observation::Follow {
         flags |= ResolveFlags::NO_XDEV;
     }
-    // A symlink to a sibling (or absolute path) is valid during ordinary
-    // browsing. Keep the same pinned parent and single component. Never
-    // expand a magic link or relax confinement for recursive scans.
-    // Share the EAGAIN budget across both lookups.
-    retry_resolution(|| match lookup(flags) {
-        Err(rustix::io::Errno::XDEV)
-            if policy != Observation::AnchoredListing && flags.contains(ResolveFlags::BENEATH) =>
-        {
-            flags.remove(ResolveFlags::BENEATH);
-            lookup(flags)
+    // The slow path changes descriptors, never resolution flags. The two
+    // phases share the same retry budget even when an ancestor races.
+    let mut redirect = false;
+    retry_resolution(|| match lookup(flags, redirect) {
+        Err(rustix::io::Errno::XDEV) if policy != Observation::AnchoredListing && !redirect => {
+            redirect = true;
+            lookup(flags, redirect)
         },
         result => result,
     })
@@ -189,7 +191,40 @@ pub(crate) fn nonce() -> io::Result<[u8; 16]> {
 /// Scoped to a single blocking task. Never persist across a fork or a
 /// worker handoff. Only the verified directory is shared within a window.
 /// The numeric components must always come from live, borrowed files.
-pub(crate) struct ProcDirectory(std::os::fd::OwnedFd);
+pub(crate) struct ProcDirectory {
+    fd: std::os::fd::OwnedFd,
+    process: u32,
+    // /proc/thread-self/fd names the opening task's descriptor table.
+    // Moving the directory or a reference to another worker is invalid.
+    task_local: std::marker::PhantomData<std::rc::Rc<()>>,
+}
+
+// Both handles stay live, so a mount ID cannot be recycled between observations.
+// Device and inode alone cannot distinguish a bind mount of the same file.
+#[derive(PartialEq, Eq)]
+struct PinIdentity {
+    kind: rustix::fs::FileType,
+    mount: u64,
+    device: (u32, u32),
+    inode: u64,
+}
+
+impl PinIdentity {
+    fn read(file: &File) -> io::Result<Self> {
+        use rustix::fs::{AtFlags, FileType, StatxFlags, statx};
+        let fields = StatxFlags::TYPE | StatxFlags::MNT_ID | StatxFlags::INO;
+        let info = statx(file, "", AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC, fields)?;
+        if info.stx_mask & fields.bits() != fields.bits() {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        Ok(Self {
+            kind: FileType::from_raw_mode(u32::from(info.stx_mode)),
+            mount: info.stx_mnt_id,
+            device: (info.stx_dev_major, info.stx_dev_minor),
+            inode: info.stx_ino,
+        })
+    }
+}
 
 impl ProcDirectory {
     pub(crate) fn open() -> io::Result<Self> {
@@ -200,13 +235,24 @@ impl ProcDirectory {
         }
         let descriptors = confined(
             &proc,
-            c"self/fd",
+            c"thread-self/fd",
             OFlags::PATH | OFlags::DIRECTORY,
             Mode::empty(),
             ResolveFlags::NO_XDEV,
         )?;
 
-        Ok(Self(descriptors))
+        Ok(Self {
+            fd: descriptors,
+            process: std::process::id(),
+            task_local: std::marker::PhantomData,
+        })
+    }
+
+    fn descriptors(&self) -> io::Result<&std::os::fd::OwnedFd> {
+        if self.process != std::process::id() {
+            return Err(io::Error::from_raw_os_error(libc::ESTALE));
+        }
+        Ok(&self.fd)
     }
 
     fn component(file: &File) -> String {
@@ -216,38 +262,37 @@ impl ProcDirectory {
 
     pub(crate) fn publish(&self, file: &File, parent: &File, name: &CStr) -> io::Result<()> {
         use rustix::fs::{AtFlags, linkat};
-        linkat(&self.0, Self::component(file), parent, name, AtFlags::SYMLINK_FOLLOW)?;
+        linkat(self.descriptors()?, Self::component(file), parent, name, AtFlags::SYMLINK_FOLLOW)?;
         Ok(())
     }
 
     pub(crate) fn reopen_regular(&self, pin: &File, writable: bool) -> io::Result<File> {
-        self.reopen_checked(pin, writable, &pin.metadata()?)
+        self.reopen_checked(pin, writable, &PinIdentity::read(pin)?)
     }
 
     fn reopen_checked(
         &self,
         pin: &File,
         writable: bool,
-        original: &std::fs::Metadata,
+        original: &PinIdentity,
     ) -> io::Result<File> {
         use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-        use std::os::unix::fs::MetadataExt;
-        if !original.is_file() {
+        if original.kind != rustix::fs::FileType::RegularFile {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         let name = Self::component(pin);
         let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
+        let descriptors = self.descriptors()?;
         let file = File::from(retry_resolution(|| {
             openat2(
-                &self.0,
+                descriptors,
                 name.as_str(),
                 access | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY,
                 Mode::empty(),
                 ResolveFlags::empty(),
             )
         })?);
-        let actual = file.metadata()?;
-        if !actual.is_file() || original.dev() != actual.dev() || original.ino() != actual.ino() {
+        if &PinIdentity::read(&file)? != original {
             return Err(io::Error::from_raw_os_error(libc::ESTALE));
         }
         Ok(file)
@@ -270,7 +315,7 @@ impl<'a> ProcPin<'a> {
     pub(crate) fn path(&self) -> io::Result<std::path::PathBuf> {
         use std::os::unix::ffi::OsStringExt;
         let path = rustix::fs::readlinkat(
-            &self.directory.0,
+            self.directory.descriptors()?,
             ProcDirectory::component(self.file),
             Vec::new(),
         )?;
@@ -286,11 +331,11 @@ impl<'a> ProcPin<'a> {
 /// Directory pins need no procfs. Linux has no AT_EMPTY_PATH for reopening a
 /// regular O_PATH fd: only the generated numeric component can be a magic link.
 pub(crate) fn reopen_pin(pin: &File, writable: bool) -> io::Result<File> {
-    let original = pin.metadata()?;
-    if original.is_dir() && !writable {
+    let original = PinIdentity::read(pin)?;
+    if original.kind == rustix::fs::FileType::Directory && !writable {
         return opened(pin, c".", libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW, 0);
     }
-    if !original.is_file() {
+    if original.kind != rustix::fs::FileType::RegularFile {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     ProcDirectory::open()?.reopen_checked(pin, writable, &original)
@@ -346,6 +391,44 @@ mod tests {
     }
 
     #[test]
+    fn proc_directory_belongs_to_the_worker_and_rejects_stale_ownership() -> io::Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("original");
+        fs::write(&source, b"worker")?;
+        let file = File::open(source)?;
+        let parent = File::open(root.path())?;
+        let mut pinned = ProcPin::new(&file)?;
+        let expected = fs::metadata("/proc/thread-self/fd")?;
+        let actual = rustix::fs::fstat(pinned.directory.descriptors()?)?;
+        assert_eq!(actual.st_ino, expected.ino());
+        // Simulate a retained directory after a process change without
+        // forking a multithreaded test runner.
+        pinned.directory.process = 0;
+        for result in [
+            pinned.path().map(|_| ()),
+            pinned.publish(&parent, c"copy"),
+            pinned.directory.reopen_regular(&file, false).map(|_| ()),
+        ] {
+            assert_eq!(result.err().and_then(|e| e.raw_os_error()), Some(libc::ESTALE));
+        }
+        hics_fm_test_fs::assert_absent!(root.path().join("copy"));
+        Ok(())
+    }
+
+    #[test]
+    fn reopen_rejects_same_inode_with_mismatched_mount() -> io::Result<()> {
+        let file = tempfile::tempfile()?;
+        let mut identity = PinIdentity::read(&file)?;
+        // Change just the mount in the expected receipt. No privileged mount needed.
+        identity.mount ^= 1;
+        let descriptors = ProcDirectory::open()?;
+        let result = descriptors.reopen_checked(&file, true, &identity);
+        assert_eq!(result.err().and_then(|e| e.raw_os_error()), Some(libc::ESTALE));
+        Ok(())
+    }
+
+    #[test]
     fn regular_pin_requires_numeric_magic_link() -> io::Result<()> {
         use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
         let root = tempfile::tempdir()?;
@@ -359,10 +442,11 @@ mod tests {
             component.bytes().all(|byte| byte.is_ascii_digit()),
             "procfs component must be a decimal fd"
         );
+        let descriptors = descriptor.directory.descriptors()?;
         for flags in [ResolveFlags::BENEATH, ResolveFlags::NO_MAGICLINKS] {
             let result = retry_resolution(|| {
                 openat2(
-                    &descriptor.directory.0,
+                    descriptors,
                     component.as_str(),
                     OFlags::RDONLY | OFlags::CLOEXEC,
                     Mode::empty(),
@@ -450,21 +534,23 @@ mod tests {
         for (error, expected_calls) in [(Errno::AGAIN, 4), (Errno::LOOP, 1), (Errno::ACCESS, 1)] {
             let mut attempts = Vec::new();
             let result: rustix::io::Result<()> =
-                resolve_observation(Observation::Listing, |mask| {
-                    attempts.push(mask);
+                resolve_observation(Observation::Listing, |mask, redirect| {
+                    attempts.push((mask, redirect));
                     Err(error)
                 });
             assert_eq!(result, Err(error));
-            assert_eq!(attempts, vec![strict; expected_calls]);
+            assert_eq!(attempts, vec![(strict, false); expected_calls]);
         }
         let mut attempts = Vec::new();
-        let result: rustix::io::Result<()> = resolve_observation(Observation::Listing, |mask| {
-            attempts.push(mask);
-            Err(if attempts.len() == 2 { Errno::XDEV } else { Errno::AGAIN })
-        });
-        let sibling = R::NO_MAGICLINKS | R::NO_XDEV;
+        let result: rustix::io::Result<()> =
+            resolve_observation(Observation::Listing, |mask, redirect| {
+                attempts.push((mask, redirect));
+                Err(if attempts.len() == 2 { Errno::XDEV } else { Errno::AGAIN })
+            });
+        let local = (strict, false);
+        let sibling = (strict, true);
         assert_eq!(result, Err(Errno::AGAIN));
-        assert_eq!(attempts, [strict, strict, sibling, sibling, sibling]);
+        assert_eq!(attempts, [local, local, sibling, sibling, sibling]);
     }
 
     #[test]
@@ -498,6 +584,47 @@ mod tests {
         use std::os::fd::AsRawFd;
         symlink(format!("/proc/self/fd/{}", pin.as_raw_fd()), base.join("magic"))?;
         assert_eq!(observe_target(&dir, b"magic", Observation::Follow).err(), Some(Errno::LOOP));
+        Ok(())
+    }
+
+    #[test]
+    fn redirected_navigation_follows_raw_chains_and_refuses_magic_or_stale_parents()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use rustix::io::Errno;
+        use std::{ffi::OsStr, os::unix::fs::MetadataExt};
+        let root = tempfile::tempdir()?;
+        let base = root.path().join("base");
+        fs::create_dir(&base)?;
+        let leaf = root.path().join(OsStr::from_bytes(b"leaf-\xff"));
+        fs::write(&leaf, b"raw")?;
+        symlink(&leaf, base.join("absolute"))?;
+        symlink(OsStr::from_bytes(b"leaf-\xff"), root.path().join("neighbor"))?;
+        symlink("../neighbor", base.join("link"))?;
+        symlink("../neighbor/", base.join("trailing"))?;
+        symlink("../base/cycle", base.join("cycle"))?;
+        symlink("/proc/self/fd/0", root.path().join("magic"))?;
+        symlink("../magic", base.join("indirect"))?;
+        let dir = File::open(&base)?;
+        for policy in [Observation::Listing, Observation::Follow] {
+            let observed = File::from(observe_target(&dir, b"link", policy)?);
+            assert_eq!(observed.metadata()?.ino(), fs::metadata(&leaf)?.ino());
+            assert_eq!(observe_target(&dir, b"trailing", policy).err(), Some(Errno::NOTDIR));
+            assert_eq!(observe_target(&dir, b"cycle", policy).err(), Some(Errno::LOOP));
+        }
+        let absolute = File::from(observe_target(&dir, b"absolute", Observation::Follow)?);
+        assert_eq!(absolute.metadata()?.ino(), fs::metadata(&leaf)?.ino());
+        assert_eq!(observe_target(&dir, b"indirect", Observation::Follow).err(), Some(Errno::LOOP));
+        // A detached directory must not acquire the new occupant's parent.
+        for item in fs::read_dir(&base)? {
+            fs::remove_file(item?.path())?;
+        }
+        fs::remove_dir(&base)?;
+        fs::create_dir(&base)?;
+        fs::create_dir(root.path().join("base (deleted)"))?;
+        assert!(
+            observation::ascend(&dir, rustix::fs::ResolveFlags::NO_XDEV).is_err(),
+            "stale parent was accepted"
+        );
         Ok(())
     }
 

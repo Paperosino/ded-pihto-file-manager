@@ -3,10 +3,10 @@
 use super::*;
 #[cfg(feature = "native-sftp")]
 use russh_sftp::protocol::OpenFlags;
-use rustix::fs::{AtFlags, CWD, Mode, OFlags, ResolveFlags, linkat, openat, openat2};
+use rustix::fs::{AtFlags, Mode, OFlags, ResolveFlags, openat2};
 use std::{
     fs::{File, Metadata},
-    os::{fd::AsRawFd, unix::fs::MetadataExt},
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
@@ -35,10 +35,8 @@ pub(super) fn local_path(uri: &str) -> Result<PathBuf> {
 fn pin(path: &Path, dir: bool) -> Result<File> {
     let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::RDONLY;
     let flags = if dir { flags | OFlags::DIRECTORY } else { flags };
-    let file = File::from(
-        openat2(CWD, path, flags, Mode::empty(), ResolveFlags::NO_SYMLINKS)
-            .map_err(|_| crate::StorageError::Local)?,
-    );
+    let file =
+        hics_fm_vfs::resolution::endpoint(path, flags).map_err(|_| crate::StorageError::Local)?;
     let m = file.metadata().map_err(|_| crate::StorageError::Local)?;
     if !dir && !m.is_file() {
         return Err(crate::StorageError::Local);
@@ -88,15 +86,8 @@ fn publish(parent: &File, expected: &Path, file: &File, name: &str) -> Result<()
     if (a.dev(), a.ino()) != (b.dev(), b.ino()) {
         return Err(crate::StorageError::Changed);
     }
-    linkat(
-        CWD,
-        format!("/proc/self/fd/{}", file.as_raw_fd()),
-        parent,
-        name,
-        AtFlags::SYMLINK_FOLLOW,
-    )
-    .map_err(|e| {
-        if e == rustix::io::Errno::EXIST {
+    hics_fm_vfs::resolution::link_anonymous(file, parent, name.as_bytes()).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
             crate::StorageError::Exists
         } else {
             crate::StorageError::Local
@@ -142,12 +133,17 @@ impl Browser {
             std::time::Duration::from_secs(10),
             tokio::task::spawn_blocking(move || {
                 let parent = pin(&path, true)?;
-                let stage = openat(
-                    &parent,
-                    ".",
-                    OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
-                    Mode::RUSR | Mode::WUSR,
-                )
+                let stage = hics_fm_vfs::resolution::retry(|| {
+                    openat2(
+                        &parent,
+                        ".",
+                        OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
+                        Mode::RUSR | Mode::WUSR,
+                        ResolveFlags::BENEATH
+                            | ResolveFlags::NO_MAGICLINKS
+                            | ResolveFlags::NO_SYMLINKS,
+                    )
+                })
                 .map_err(|_| crate::StorageError::Local)?;
                 Ok::<_, crate::StorageError>((parent, File::from(stage)))
             }),

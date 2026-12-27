@@ -1,22 +1,13 @@
 //! Descriptor-relative archive I/O. Only the volume entry and the kernel's
 //! descriptor directory are allowed to start outside a caller-owned dirfd.
-use rustix::fs::{self, AtFlags, Mode, OFlags, ResolveFlags};
+use rustix::fs::{self, Mode, OFlags, ResolveFlags};
 use std::{
     fs::File,
     io,
-    os::{fd::AsRawFd, unix::fs::MetadataExt},
     path::{Component, Path},
 };
 
-pub(super) fn retry<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rustix::io::Result<T> {
-    for _ in 0..3 {
-        match call() {
-            Err(rustix::io::Errno::AGAIN) => continue,
-            other => return other,
-        }
-    }
-    call()
-}
+pub(super) use hics_fm_vfs::resolution::{read_pin, retry};
 
 const WALK: ResolveFlags = ResolveFlags::BENEATH.union(ResolveFlags::NO_MAGICLINKS);
 const DIR: OFlags = OFlags::PATH.union(OFlags::DIRECTORY).union(OFlags::CLOEXEC);
@@ -53,59 +44,17 @@ pub(super) fn entry(path: &Path, flags: OFlags) -> io::Result<File> {
     Ok(confined(&root, rel, flags, Mode::empty(), ResolveFlags::empty())?)
 }
 
-// Resolve the ordinary "self" symlink inside a verified procfs. NO_XDEV
-// also excludes bind mounts over this process's fd directory.
-fn descriptors() -> io::Result<File> {
-    let proc = File::from(fs::open("/proc", DIR | OFlags::NOFOLLOW, Mode::empty())?);
-    if fs::fstatfs(&proc)?.f_type != libc::PROC_SUPER_MAGIC {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
-    Ok(File::from(retry(|| {
-        fs::openat2(&proc, c"self/fd", DIR, Mode::empty(), WALK | ResolveFlags::NO_XDEV)
-    })?))
-}
-
-// dup shares the original seek position and write access. Only the final
-// kernel-generated decimal component may traverse a magic link. Keep the
-// source borrowed across that lookup and compare identity before handoff.
-#[must_use = "check the decoder input before starting a subprocess"]
-pub(super) fn read_pin(file: &File) -> io::Result<File> {
-    let before = file.metadata()?;
-    if !before.is_file() {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let dir = descriptors()?;
-    let name = file.as_raw_fd().to_string();
-    let input = File::from(retry(|| {
-        fs::openat2(
-            &dir,
-            name.as_str(),
-            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
-            Mode::empty(),
-            ResolveFlags::empty(),
-        )
-    })?);
-    let after = input.metadata()?;
-    if !after.is_file() || (before.dev(), before.ino()) != (after.dev(), after.ino()) {
-        return Err(io::Error::from_raw_os_error(libc::ESTALE));
-    }
-    Ok(input)
-}
-
 pub(super) fn link_anonymous(file: &File, parent: &File, leaf: &[u8]) -> crate::Result<()> {
     if leaf.is_empty() || leaf.contains(&b'/') || matches!(leaf, b"." | b"..") {
         return crate::invalid("invalid publication leaf");
     }
-    match fs::linkat(file, c"", parent, leaf, AtFlags::EMPTY_PATH) {
-        Ok(()) => return Ok(()),
-        // Some kernels require CAP_DAC_READ_SEARCH for AT_EMPTY_PATH.
-        Err(rustix::io::Errno::NOENT | rustix::io::Errno::PERM | rustix::io::Errno::INVAL) => {},
-        Err(error) => return Err(error.into()),
-    }
-    let dir = descriptors()?;
-    let name = file.as_raw_fd().to_string();
-    fs::linkat(&dir, name.as_str(), parent, leaf, AtFlags::SYMLINK_FOLLOW)?;
-    Ok(())
+    hics_fm_vfs::resolution::link_anonymous(file, parent, leaf).map_err(|error| {
+        // Preserve the typed syscall cause carried by indexed member failures.
+        match rustix::io::Errno::from_io_error(&error) {
+            Some(errno) => crate::Error::System(errno),
+            None => error.into(),
+        }
+    })
 }
 
 #[cfg(test)]

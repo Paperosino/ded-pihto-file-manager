@@ -12,8 +12,10 @@ use std::{
 
 const FIELD: &str = "user.xdg.tags";
 const LIMIT: usize = 100_000;
-const FLAGS: ResolveFlags =
-    ResolveFlags::NO_SYMLINKS.union(ResolveFlags::NO_XDEV).union(ResolveFlags::BENEATH);
+const FLAGS: ResolveFlags = ResolveFlags::NO_MAGICLINKS
+    .union(ResolveFlags::NO_SYMLINKS)
+    .union(ResolveFlags::NO_XDEV)
+    .union(ResolveFlags::BENEATH);
 type Stamp = (u64, u64, i64, i64);
 fn stamp(m: &Metadata) -> Stamp {
     (m.dev(), m.ino(), m.ctime(), m.ctime_nsec())
@@ -23,22 +25,18 @@ fn directory(path: &Path) -> Result<File> {
     if !path.is_absolute() || path.components().any(|c| c == std::path::Component::ParentDir) {
         return Err(Error::Invalid("absolute directory without parent traversal required"));
     }
-    Ok(File::from(fs::openat2(
-        fs::CWD,
-        path,
-        OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC,
-        Mode::empty(),
-        ResolveFlags::NO_SYMLINKS,
-    )?))
+    Ok(hics_fm_vfs::resolution::endpoint(path, OFlags::DIRECTORY | OFlags::RDONLY)?)
 }
 fn child(dir: &File, relative: &Path) -> Result<File> {
-    Ok(File::from(fs::openat2(
-        dir,
-        relative,
-        OFlags::PATH | OFlags::CLOEXEC | OFlags::NOFOLLOW,
-        Mode::empty(),
-        FLAGS,
-    )?))
+    Ok(File::from(hics_fm_vfs::resolution::retry(|| {
+        fs::openat2(
+            dir,
+            relative,
+            OFlags::PATH | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+            Mode::empty(),
+            FLAGS,
+        )
+    })?))
 }
 
 struct Change {
@@ -107,13 +105,15 @@ impl Plan {
         let mut queue = vec![PathBuf::from(".")];
         let mut budget = 32_usize * 1024 * 1024;
         while let Some(folder) = queue.pop() {
-            let dir = fs::openat2(
-                &plan.root,
-                &folder,
-                OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC,
-                Mode::empty(),
-                FLAGS,
-            )?;
+            let dir = hics_fm_vfs::resolution::retry(|| {
+                fs::openat2(
+                    &plan.root,
+                    &folder,
+                    OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC,
+                    Mode::empty(),
+                    FLAGS,
+                )
+            })?;
             for entry in fs::Dir::read_from(&dir)? {
                 let entry = entry?;
                 let name = entry.file_name().to_bytes();

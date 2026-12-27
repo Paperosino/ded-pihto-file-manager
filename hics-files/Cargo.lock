@@ -1938,6 +1938,7 @@ dependencies = [
 name = "hics-fm-meta"
 version = "0.1.0"
 dependencies = [
+ "hics-fm-vfs",
  "libc",
  "rusqlite",
  "rustix 1.1.6",

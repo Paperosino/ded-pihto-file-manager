@@ -1,6 +1,7 @@
 //! Keep the selected directory alive across policy checks and catalog publication.
 use super::*;
 use rustix::fs::{AtFlags, Mode, OFlags, ResolveFlags, StatxFlags, openat2, statx};
+#[cfg(test)]
 use std::os::fd::AsRawFd;
 
 pub(super) type Identity = (u64, u64);
@@ -10,16 +11,7 @@ pub(super) struct Scope {
     pub mount: u64,
     pub id: Identity,
 }
-/// # Errors: returns an error when the operation fails.
-pub(super) fn resolve<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rustix::io::Result<T> {
-    let mut left = 3;
-    loop {
-        match call() {
-            Err(rustix::io::Errno::AGAIN) if left > 0 => left -= 1,
-            result => return result,
-        }
-    }
-}
+pub(super) use hics_fm_vfs::resolution::retry as resolve;
 impl Scope {
     /// # Errors: returns an error when the operation fails.
     pub(crate) fn select(path: &Path) -> Result<Self> {
@@ -35,7 +27,7 @@ impl Scope {
                 ResolveFlags::NO_MAGICLINKS,
             )
         })?);
-        let path = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+        let path = hics_fm_vfs::resolution::path_hint(&file)?;
         if !path.is_absolute()
             || path == Path::new("/")
             || ["/proc", "/sys", "/dev"].iter().any(|p| path.starts_with(p))
@@ -62,7 +54,7 @@ impl Scope {
     }
     /// # Errors: returns an error when the operation fails.
     pub(crate) fn verify(&self) -> Result<()> {
-        let path = fs::read_link(format!("/proc/self/fd/{}", self.file.as_raw_fd()))?;
+        let path = hics_fm_vfs::resolution::path_hint(&self.file)?;
         let current = fs::symlink_metadata(&self.path)?;
         if path != self.path
             || !current.is_dir()

@@ -41,7 +41,11 @@ fn directory(path: &Path, create: bool) -> io::Result<File> {
     while let Some(component) = parts.next() {
         let Component::Normal(name) = component else { continue };
         let flags = if parts.peek().is_none() { READ } else { OFlags::PATH | OFlags::CLOEXEC };
-        let open = || fs::openat2(&dir, name, flags | OFlags::DIRECTORY, Mode::empty(), RESOLVE);
+        let open = || {
+            hics_fm_vfs::resolution::retry(|| {
+                fs::openat2(&dir, name, flags | OFlags::DIRECTORY, Mode::empty(), RESOLVE)
+            })
+        };
         dir = match open() {
             Err(rustix::io::Errno::NOENT) if create => {
                 match fs::mkdirat(&dir, name, Mode::RWXU) {
@@ -62,13 +66,15 @@ fn directory(path: &Path, create: bool) -> io::Result<File> {
 
 fn save(dir: &File, report: &Report) -> io::Result<()> {
     let tmp = format!(".pending-{}", std::process::id());
-    let mut file = File::from(fs::openat2(
-        dir,
-        tmp.as_str(),
-        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::RUSR | Mode::WUSR,
-        RESOLVE,
-    )?);
+    let mut file = File::from(hics_fm_vfs::resolution::retry(|| {
+        fs::openat2(
+            dir,
+            tmp.as_str(),
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::RUSR | Mode::WUSR,
+            RESOLVE,
+        )
+    })?);
     let result = (|| -> io::Result<()> {
         serde_json::to_writer(&mut file, report)?;
         file.sync_all()?;
@@ -114,7 +120,9 @@ pub(super) fn install() {
 
 fn read_record(path: &Path, name: &str) -> io::Result<Vec<u8>> {
     let dir = directory(path, false)?;
-    let fd = fs::openat2(&dir, name, READ | OFlags::NONBLOCK, Mode::empty(), RESOLVE)?;
+    let fd = hics_fm_vfs::resolution::retry(|| {
+        fs::openat2(&dir, name, READ | OFlags::NONBLOCK, Mode::empty(), RESOLVE)
+    })?;
     let meta = fs::fstat(&fd)?;
     if fs::FileType::from_raw_mode(meta.st_mode) != fs::FileType::RegularFile
         || meta.st_uid != rustix::process::getuid().as_raw()

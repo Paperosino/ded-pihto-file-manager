@@ -328,7 +328,6 @@ pub(super) fn list_directory(
                         context.check()?;
                         // A separate O_PATH probe never supplies row metadata. Do not follow
                         // magic links or trigger mounts across a filesystem boundary.
-                        use rustix::fs::{Mode, OFlags, ResolveFlags};
                         let policy = if anchor.is_some()
                             || maintenance.is_some()
                             || options.expected_directory.is_some()
@@ -339,46 +338,6 @@ pub(super) fn list_directory(
                         };
                         entry.broken_link =
                             namespace::observe_target(&directory, entry.name.as_bytes(), policy)
-                                .or_else(|err| {
-                                    // NO_XDEV also refuses the initial jump to / in an absolute
-                                    // symlink. Start that lookup at / and keep the same fence.
-                                    if err != rustix::io::Errno::XDEV
-                                        || policy != namespace::Observation::Listing
-                                    {
-                                        return Err(err);
-                                    }
-                                    let dst = rustix::fs::readlinkat(
-                                        &directory,
-                                        entry.name.as_bytes(),
-                                        Vec::new(),
-                                    )?;
-                                    let Some(relative) = dst.as_bytes().strip_prefix(b"/") else {
-                                        return Err(err);
-                                    };
-                                    let root = namespace::absolute(
-                                        b"/",
-                                        libc::O_PATH | libc::O_DIRECTORY,
-                                        0,
-                                    )
-                                    .map_err(|error| {
-                                        rustix::io::Errno::from_io_error(&error)
-                                            .unwrap_or(rustix::io::Errno::IO)
-                                    })?;
-                                    // Repeated leading slashes are equivalent on Linux. A second
-                                    // slash must not turn a dirfd lookup back into an absolute one.
-                                    let relative = &relative
-                                        [relative.iter().take_while(|&&b| b == b'/').count()..];
-                                    if relative.is_empty() {
-                                        return Ok(root);
-                                    }
-                                    namespace::confined(
-                                        &root,
-                                        relative,
-                                        OFlags::PATH,
-                                        Mode::empty(),
-                                        ResolveFlags::NO_XDEV,
-                                    )
-                                })
                                 .is_err_and(|e| {
                                     matches!(
                                         e,

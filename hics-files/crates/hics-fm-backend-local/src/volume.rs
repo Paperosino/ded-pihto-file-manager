@@ -137,7 +137,7 @@ impl crate::LocalBackend {
     ) -> io::Result<(VolumeCapabilities, u64, bool)> {
         check(ctx)?;
         let flags = OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
-        let parent = File::from(fs::open(path, flags | OFlags::PATH, Mode::empty())?);
+        let parent = hics_fm_vfs::resolution::endpoint(path, flags | OFlags::PATH)?;
         let stat = fs::statx(
             &parent,
             "",
@@ -196,6 +196,19 @@ impl crate::LocalBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn volume_probe_rejects_redirect_before_scratch_creation() -> io::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
+        std::fs::create_dir(root.join("target"))?;
+        std::os::unix::fs::symlink(root, root.join("alias"))?;
+        let ctx = OpContext::new(hics_fm_core::DirGeneration(1));
+        let result = crate::LocalBackend.probe_volume(&root.join("alias/target"), &ctx);
+        assert_eq!(result.err().and_then(|e| e.raw_os_error()), Some(libc::ELOOP));
+        assert_eq!(std::fs::read_dir(root.join("target"))?.count(), 0);
+        Ok(())
+    }
 
     #[test]
     fn remount_and_expiry_prevent_stale_probe_hits() {

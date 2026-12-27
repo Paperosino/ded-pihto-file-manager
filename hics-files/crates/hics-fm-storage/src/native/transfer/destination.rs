@@ -64,3 +64,64 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod local_tests {
+    use super::*;
+    use std::{
+        io::{Read, Write},
+        os::unix::fs::symlink,
+    };
+
+    #[test]
+    fn download_confines_publication_and_keeps_existing_names()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("download");
+        std::fs::create_dir(&path)?;
+        let parent = pin(&path, true)?;
+        let mut stage = tempfile::tempfile_in(&path)?;
+        stage.write_all(b"payload")?;
+        assert!(publish(&parent, &path, &stage, "../escape").is_err(), "escaped destination");
+        hics_fm_test_fs::assert_absent!(temp.path().join("escape"));
+        std::fs::write(path.join("taken"), b"original")?;
+        assert!(
+            matches!(publish(&parent, &path, &stage, "taken"), Err(crate::StorageError::Exists)),
+            "occupied destination was not reported"
+        );
+        assert_eq!(std::fs::read(path.join("taken"))?, b"original");
+        publish(&parent, &path, &stage, "result")?;
+        assert_eq!(std::fs::read(path.join("result"))?, b"payload");
+        let moved = temp.path().join("old");
+        std::fs::rename(&path, &moved)?;
+        std::fs::create_dir(&path)?;
+        assert!(
+            matches!(publish(&parent, &path, &stage, "other"), Err(crate::StorageError::Changed)),
+            "directory replacement was not reported"
+        );
+        hics_fm_test_fs::assert_absent!(path.join("other"));
+        hics_fm_test_fs::assert_absent!(moved.join("other"));
+        Ok(())
+    }
+
+    #[test]
+    fn upload_cursors_remain_independent_after_replacement()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("source");
+        std::fs::write(&path, b"first")?;
+        let mut original = pin(&path, false)?;
+        std::fs::remove_file(&path)?;
+        std::fs::write(&path, b"other")?;
+        symlink(temp.path(), temp.path().join("alias"))?;
+        assert!(pin(&temp.path().join("alias/source"), false).is_err(), "redirected source");
+        assert!(pin(&temp.path().join("missing/../source"), false).is_err(), "parent traversal");
+        assert!(pin(Path::new("source"), false).is_err(), "implicit working directory");
+        for reader in [&mut hics_fm_vfs::resolution::read_pin(&original)?, &mut original] {
+            let mut data = Vec::new();
+            reader.read_to_end(&mut data)?;
+            assert_eq!(data, b"first");
+        }
+        Ok(())
+    }
+}

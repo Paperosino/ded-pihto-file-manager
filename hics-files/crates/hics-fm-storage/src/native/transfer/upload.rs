@@ -181,9 +181,14 @@ pub(super) async fn stage_file(
     }
     loop {
         // Separate file cursor: an interrupted HTTP body can still have a read in flight.
-        let reader = tokio::fs::File::open(format!("/proc/self/fd/{}", src.as_raw_fd()))
-            .await
-            .map_err(|_| crate::StorageError::Local)?;
+        let source =
+            src.try_clone().await.map_err(|_| crate::StorageError::Local)?.into_std().await;
+        let reader =
+            tokio::task::spawn_blocking(move || hics_fm_vfs::resolution::read_pin(&source))
+                .await
+                .map_err(|_| crate::StorageError::Local)?
+                .map_err(|_| crate::StorageError::Local)?;
+        let reader = tokio::fs::File::from_std(reader);
         if identity(&reader.metadata().await.map_err(|_| crate::StorageError::Local)?) != stamp {
             return Err(crate::StorageError::Changed);
         }
