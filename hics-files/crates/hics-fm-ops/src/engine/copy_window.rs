@@ -104,20 +104,22 @@ impl OperationEngine {
             {
                 return Ok(Vec::new());
             }
-            let count = requests.len();
-            if !recent.is_empty() {
-                engine
-                    .journal(move |journal| {
-                        journal.prepare_copy_slots(&recent, count)?;
-                        Ok(())
-                    })
-                    .await?;
-            }
+            // Keep admission and rotation in the same journal turn. No
+            // competing writer can consume the freshly reclaimed slots before
+            // Begin, and strict copies still only reserve per operation.
+            let grouped = requests.iter().all(|r| !r.2.strict_durability);
             let mut pending_commit = WindowLog::default();
-            let requests = if requests.iter().all(|r| !r.2.strict_durability) {
+            let requests = if grouped || !recent.is_empty() {
                 let (requests, remaining) = engine
                     .journal(move |journal| {
-                        let prepared = journal.begin_copy_window(&requests)?;
+                        if !recent.is_empty() {
+                            journal.prepare_copy_slots(&recent, requests.len())?;
+                        }
+                        let prepared = if grouped {
+                            journal.begin_copy_window(&requests)?
+                        } else {
+                            VecDeque::new()
+                        };
                         Ok((requests, prepared))
                     })
                     .await?;

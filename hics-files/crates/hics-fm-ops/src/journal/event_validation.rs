@@ -2,35 +2,31 @@
 use super::*;
 
 impl Journal {
-    // Each accepted Begin owns a unique live id. A plain copy cannot also
-    // be a rename batch or a source retirement. For its adjacent Step/Commit,
-    // the suffix from Begin contains every event for this id. Never narrow
-    // cross-operation retirement lookups or assume adjacency on replay.
+    // A copy window writes all 64 Begins before its first Step. A unique
+    // accepted Begin still starts the complete history of that op, including
+    // after replay and rotation. Keep the whole suffix, not just the adjacent
+    // step. Retirement and rename batch validation may refer to other ops.
     pub(super) fn validation_history(&self, event: &Event) -> &[Event] {
         let all = self.events.as_slice();
         if event.v != 1 || event.retirement.is_some() {
             return all;
         }
-        let count = match event.kind {
+        match event.kind {
             EventKind::Begin { kind: MutationKind::CopyFile, .. }
                 if !self.states.contains_key(&event.op) =>
             {
-                return &[];
+                &[]
             },
-            EventKind::StepDone { .. } => 1,
-            EventKind::Commit { .. } => 2,
-            _ => return all,
-        };
-        let Some(tail) = all.get(all.len().saturating_sub(count)..) else { return all };
-        if tail.len() == count
-            && tail.iter().all(|e| e.op == event.op && e.v == 1)
-            && tail.first().is_some_and(|e| {
-                matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
-            })
-        {
-            tail
-        } else {
-            all
+            EventKind::StepDone { .. } | EventKind::Commit { .. } => {
+                let first = all.iter().rposition(|e| {
+                    e.op == event.op
+                        && e.v == 1
+                        && e.retirement.is_none()
+                        && matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+                });
+                first.and_then(|index| all.get(index..)).unwrap_or(all)
+            },
+            _ => all,
         }
     }
 
@@ -480,7 +476,7 @@ impl Journal {
                     }
                 }
                 if let EventKind::Commit { warnings: Some(warnings), .. } = kind {
-                    let policy = self.events.iter().find_map(|previous| {
+                    let policy = history.iter().find_map(|previous| {
                         if previous.op == event.op {
                             if let EventKind::Begin { copy, directory_metadata, symlink, .. } =
                                 &previous.kind

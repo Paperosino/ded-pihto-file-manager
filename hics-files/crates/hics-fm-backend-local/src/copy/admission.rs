@@ -42,7 +42,7 @@ pub(crate) fn copy(
                     .ok_or_else(|| VfsError::SourceChanged { uri: probe.clone() })?;
                 return fd.metadata().map(|m| m.len()).map_err(|e| VfsError::from_io(e, &probe));
             }
-            std::fs::symlink_metadata(local_path(&probe))
+            source_check::source_metadata(&probe)
                 .map(|meta| meta.len())
                 .map_err(|err| VfsError::from_io(err, &probe))
         })
@@ -53,11 +53,6 @@ pub(crate) fn copy(
         })
         .await
     })
-}
-/// The filesystem path a local `file://` URI names.
-fn local_path(uri: &Uri) -> std::path::PathBuf {
-    use std::os::unix::ffi::OsStringExt;
-    std::path::PathBuf::from(std::ffi::OsString::from_vec(uri.local_bytes().to_vec()))
 }
 
 impl crate::LocalBackend {

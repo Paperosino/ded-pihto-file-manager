@@ -1354,6 +1354,35 @@ mod tests {
     }
 
     #[test]
+    fn interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("undo.jsonl");
+        let mut log = Journal::open(&path, Limits::default())?;
+        let prior = OpId::new()?;
+        log.append(copy_begin(prior)?)?;
+        log.append(copy_commit(prior, None)?)?;
+        let op = OpId::new()?;
+        let declared = archive_decl(Some(21));
+        let mut begin = copy_begin(op)?;
+        begin.archive_declared = Some(declared.clone());
+        log.append(begin)?;
+        let other = OpId::new()?;
+        log.append(copy_begin(other)?)?;
+        let applied = step(op, false)?;
+        assert_eq!(log.validation_history(&applied).len(), 2, "step scanned the prior job");
+        log.append(applied)?;
+        drop(log);
+        let mut log = Journal::open_existing(&path, Limits::default())?;
+        let missing = copy_commit(op, None)?;
+        assert_eq!(log.validation_history(&missing).len(), 3, "commit lost the suffix");
+        assert!(log.append(missing).is_err(), "accepted unverified archive after replay");
+        log.append(copy_commit(op, Some(archive_evidence(&declared)))?)?;
+        assert_eq!(log.state(other), Some(State::Pending), "unrelated operation changed");
+        Ok(())
+    }
+
+    #[test]
     fn interleaved_rotation_keeps_every_record_of_surviving_copies()
     -> Result<(), Box<dyn std::error::Error>> {
         let dir = tempfile::tempdir()?;

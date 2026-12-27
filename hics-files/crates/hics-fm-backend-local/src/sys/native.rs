@@ -248,19 +248,6 @@ pub(crate) fn batch_filesystem(fd: RawFd) -> bool {
             libc::BTRFS_SUPER_MAGIC | libc::EXT4_SUPER_MAGIC | libc::XFS_SUPER_MAGIC
         )
 }
-/// Mount policy is in statvfs.f_flag, never in the filesystem magic
-/// (ext4 magic 0xef53 also has the low bit set).
-pub(crate) fn mount_flags(path: &std::path::Path) -> Option<u64> {
-    let name = CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
-    let mut value = MaybeUninit::<libc::statvfs>::uninit();
-    // SAFETY: name is NUL terminated and the output is writable until return.
-    if unsafe { libc::statvfs(name.as_ptr(), value.as_mut_ptr()) } != 0 {
-        return None;
-    }
-    // SAFETY: successful statvfs initialized the structure.
-    Some(unsafe { value.assume_init() }.f_flag)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -6,6 +6,7 @@
 #include <QFontDatabase>
 #include <QScreen>
 #include <QRegularExpression>
+#include <QUuid>
 #include <algorithm>
 #include <QImage>
 #include <QFont>
@@ -180,14 +181,9 @@ static QString window_config_dir() {
 }
 
 static QString next_window_file() {
-    QDir dir(window_config_dir());
-    const QRegularExpression pattern(QStringLiteral("^views-([0-9]+)\\.json$"));
-    int next = 1;
-    for (const QString& name : dir.entryList({QStringLiteral("views-*.json")}, QDir::Files, QDir::Name)) {
-        const auto match = pattern.match(name);
-        if (match.hasMatch()) next = qMax(next, match.captured(1).toInt() + 1);
-    }
-    return QStringLiteral("views-%1.json").arg(next);
+    // Two launches can happen before either child has persisted its state.
+    // Allocate the name without scanning the config directory on the GUI thread.
+    return QStringLiteral("views-%1.json").arg(QUuid::createUuid().toString(QUuid::Id128));
 }
 
 static bool spawn_window(const QStringList& args, const QString& session_file) {
@@ -216,7 +212,7 @@ bool ShellBridge::openSpatialFolder(const QString& uri) {
 int ShellBridge::restoreExtraWindows() {
     if (!qEnvironmentVariable("HICS_FM_VIEW_STORE_FILE").isEmpty()) return 0;
     QDir dir(window_config_dir());
-    const QRegularExpression pattern(QStringLiteral("^views-([0-9]+)\\.json$"));
+    const QRegularExpression pattern(QStringLiteral("^views-([0-9]+|[0-9a-f]{32})\\.json$"));
     int spawned = 0;
     for (const QString& name : dir.entryList({QStringLiteral("views-*.json")}, QDir::Files, QDir::Name)) {
         if (!pattern.match(name).hasMatch()) continue;

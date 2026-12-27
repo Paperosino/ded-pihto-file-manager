@@ -1,11 +1,9 @@
 //! Linux descriptor operations for local files, observers and desktop adapters.
 use std::{
-    ffi::{CStr, CString},
+    ffi::CStr,
     fs::File,
     io,
     os::fd::{AsRawFd, RawFd},
-    os::unix::ffi::OsStrExt,
-    path::Path,
 };
 
 /// Numeric identity used for ownership checks.
@@ -86,38 +84,6 @@ pub(crate) fn chmod(file: &File, bits: libc::mode_t) -> i32 {
     // SAFETY: live descriptor and scalar mode.
     unsafe { libc::fchmod(file.as_raw_fd(), bits) }
 }
-pub(crate) fn space(name: &CStr) -> io::Result<libc::statvfs> {
-    let mut native = std::mem::MaybeUninit::uninit();
-    // SAFETY: terminated path and writable statvfs storage.
-    if unsafe { libc::statvfs(name.as_ptr(), native.as_mut_ptr()) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    // SAFETY: statvfs completed successfully.
-    Ok(unsafe { native.assume_init() })
-}
-
-pub(crate) fn mount_id_of(path: &Path) -> Option<u64> {
-    let Ok(name) = CString::new(path.as_os_str().as_bytes()) else { return None };
-    let mut raw = std::mem::MaybeUninit::<libc::statx>::uninit();
-    // SAFETY: `name` is NUL-terminated; statx fills the struct on success, the only case
-    // it is read.
-    let status = unsafe {
-        libc::statx(
-            libc::AT_FDCWD,
-            name.as_ptr(),
-            libc::AT_SYMLINK_NOFOLLOW | libc::AT_NO_AUTOMOUNT | libc::AT_STATX_FORCE_SYNC,
-            libc::STATX_BASIC_STATS | hics_fm_vfs::UNIQUE_MOUNT_MASK,
-            raw.as_mut_ptr(),
-        )
-    };
-    if status != 0 {
-        return None;
-    }
-    // SAFETY: the successful call above initialised the struct.
-    let filled = unsafe { raw.assume_init() };
-    (filled.stx_mask & hics_fm_vfs::UNIQUE_MOUNT_MASK != 0).then_some(filled.stx_mnt_id)
-}
-
 /// Enable nonblocking mode without losing other status flags.
 pub fn nonblocking(file: &impl AsRawFd) -> io::Result<()> {
     let fd = file.as_raw_fd();

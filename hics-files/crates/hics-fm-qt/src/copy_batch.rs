@@ -392,6 +392,8 @@ pub(super) async fn run_batch(
     let mut pending = std::collections::VecDeque::new();
     let mut next_dispatch = 0;
     let mut recent = std::collections::VecDeque::new();
+    // Drained window receipts never start a second transfer or publish direct writes.
+    let idle_transfer = Arc::new(CopyProgress::default());
     let mut rest = preflight.into_iter();
     for (index, captured) in sources.iter().enumerate() {
         // Decisions are keyed by original source index, never by position in a filtered list.
@@ -403,13 +405,13 @@ pub(super) async fn run_batch(
         };
         let source = captured.uri.clone();
         let completed = pending.pop_front();
-        let regular = metadata
-            .as_ref()
-            .ok()
-            .filter(|m| m.kind == EntryKind::File)
-            .and_then(|m| m.size)
-            .filter(|_| mounts.lookup(&source).is_none());
         if completed.is_none() {
+            let regular = metadata
+                .as_ref()
+                .ok()
+                .filter(|m| m.kind == EntryKind::File)
+                .and_then(|m| m.size)
+                .filter(|_| mounts.lookup(&source).is_none());
             groups.admit(regular, report.failed, &target, &mut context).await;
         }
         let group = metadata
@@ -532,19 +534,20 @@ pub(super) async fn run_batch(
         options.preserve_acl = true;
         options.allow_metadata_warnings = true;
         options.strict_durability = true;
-        let transfer = Arc::new(CopyProgress::default());
-        let mut copy_context = mounts.copy_context(&source, &destination, &context);
-        copy_context.copy_progress = Some(transfer.clone());
+        let transfer;
         report.current_is_tree = metadata.kind == EntryKind::Directory;
         let tree = trees.remove(source.as_str());
-        let pause_handle = context.copy_pause.clone();
         let mut tree_receipts = Vec::new();
         let mut submitted = 0;
-        let result = {
+        let result = if let Some(result) = completed {
+            transfer = Arc::clone(&idle_transfer);
+            result
+        } else {
+            transfer = Arc::new(CopyProgress::default());
+            let mut copy_context = mounts.copy_context(&source, &destination, &context);
+            copy_context.copy_progress = Some(Arc::clone(&transfer));
+            let pause_handle = context.copy_pause.clone();
             let copying = async {
-                if let Some(result) = completed {
-                    return result;
-                }
                 if batch.hardlinks {
                     let id = metadata
                         .local_identity

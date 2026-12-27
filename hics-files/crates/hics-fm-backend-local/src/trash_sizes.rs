@@ -288,7 +288,11 @@ fn valid_bytes(name: &[u8]) -> bool {
 /// Ensure the cache file itself is not a symlink before writing through it.
 pub fn check_target(location: &TrashLocation) -> Result<(), VfsError> {
     let target = location.root.join(FILE_NAME);
-    match fs::symlink_metadata(&target) {
+    let dir = root(location).map_err(|error| io_error(error, &location.root))?;
+    match crate::namespace::opened(&dir, c"directorysizes", libc::O_PATH | libc::O_NOFOLLOW, 0)
+        .and_then(|file| file.metadata())
+    {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(io_error(error, &target)),
         Ok(meta) if meta.file_type().is_symlink() => Err(invalid(format!(
             "refusing a symbolic link as the size cache: {}",
             target.display()

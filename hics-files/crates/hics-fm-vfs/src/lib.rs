@@ -1,6 +1,7 @@
 //! Runtime-neutral listing values and a bounded, cancellable async directory stream.
 #![forbid(unsafe_code)]
 
+pub mod publication;
 pub mod resolution;
 pub mod spawner;
 /// Original cause of a failed worker handoff. Dereferencing preserves the

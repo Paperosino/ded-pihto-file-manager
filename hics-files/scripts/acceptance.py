@@ -360,6 +360,17 @@ def audit_script(stage,text):
         exact_lines(text,["PASS 59 named routes, 23 new diagnostics"])
     elif stage=="script:view-actions":
         view_perf_oracle.validate_actions(json.loads(text), quick=True)
+    elif stage=="script:live-window":
+        import math
+        exact_lines(text, ["PASS two ShellBridge launches use distinct profiles"])
+        data=json.loads(text.strip().splitlines()[-1])
+        row, = data["samples"]
+        if (set(row)!={"first_ms","ready_ms"}
+                or not all(type(v) in (float,int) and math.isfinite(v) for v in row.values())
+                or not 0 < row["first_ms"] <= row["ready_ms"]
+                or data["medians"] != row or data["reference"] is not False
+                or data["exceeded"] is not (row["ready_ms"] > 120)):
+            raise ValueError("invalid live window observation")
     elif stage=="script:tab-reuse":
         exact_lines(text, ["PASS same-folder tab kept 32 rows, received one insertion and isolated selection"])
     elif stage=="script:view-perf":
@@ -1256,6 +1267,7 @@ def commands(out,binary,cases,selected,base):
         "script:chapter-ci":PY+["scripts/chapter_ci.py","--verify"],
         "script:chapter-routes":PY+["scripts/check-chapter-routes.py"],
         "script:view-actions":PY+["scripts/view_actions.py",binary,"--quick"],
+        "script:live-window":PY+["scripts/test-live-window.py",binary],
         "script:tab-reuse":PY+["scripts/test-tab-reuse.py",binary],
         "script:view-perf":PY+["scripts/view-perf.py",binary,"--quick"],
         "script:copy-perf":PY+["scripts/test-copy-perf.py"],

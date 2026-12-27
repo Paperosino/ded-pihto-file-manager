@@ -1,9 +1,9 @@
 //! Bounded, lossless transport for the selection captured when opening Copy To.
 use hics_fm_core::{ClipboardEffect, FileClipboard, Uri};
 use hics_fm_vfs::LocalIdentity;
+use serde_json::value::RawValue;
 #[cfg(test)]
-use serde_json::Value;
-use serde_json::{json, value::RawValue};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 pub(crate) const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ITEMS: usize = 10_000;
@@ -16,22 +16,47 @@ pub(crate) fn encode(sources: &[Source]) -> Result<String, String> {
     if sources.len() > MAX_ITEMS {
         return Err(crate::model::message("source_limit", &[]).to_string());
     }
-    let mut output = String::from("[");
+    // Stream directly into one buffer. Decimal strings keep 64-bit values exact in Qt.
+    #[derive(serde::Serialize)]
+    struct Record<'a> {
+        identity: Option<Identity>,
+        uri: &'a str,
+    }
+    #[derive(serde::Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Identity {
+        birth: Option<Birth>,
+        device_major: u32,
+        device_minor: u32,
+        inode: String,
+        mount: Option<String>,
+    }
+    #[derive(serde::Serialize)]
+    struct Birth {
+        nsec: u32,
+        sec: String,
+    }
+    let mut output = Vec::with_capacity(2 + sources.len() * 128);
+    output.push(b'[');
     for (index, source) in sources.iter().enumerate() {
-        let identity=source.expected.map(|id|json!({"deviceMajor":id.device_major,"deviceMinor":id.device_minor,"inode":id.inode.to_string(),"mount":id.mount_id.map(|value|value.to_string()),"birth":id.birth.map(|(sec,nsec)|json!({"sec":sec.to_string(),"nsec":nsec}))}));
-        let record =
-            serde_json::to_string(&json!({"uri":source.uri.to_string(),"identity":identity}))
-                .map_err(|_| crate::model::message("source_save", &[]).to_string())?;
-        if output.len() + record.len() + usize::from(index > 0) + 1 > MAX_BYTES {
+        if index > 0 {
+            output.push(b',');
+        }
+        let identity = source.expected.map(|id| Identity {
+            birth: id.birth.map(|(sec, nsec)| Birth { sec: sec.to_string(), nsec }),
+            device_major: id.device_major,
+            device_minor: id.device_minor,
+            inode: id.inode.to_string(),
+            mount: id.mount_id.map(|mount| mount.to_string()),
+        });
+        serde_json::to_writer(&mut output, &Record { identity, uri: source.uri.as_str() })
+            .map_err(|_| crate::model::message("source_save", &[]).to_string())?;
+        if output.len() >= MAX_BYTES {
             return Err(crate::model::message("source_size", &[]).to_string());
         }
-        if index > 0 {
-            output.push(',');
-        }
-        output.push_str(&record);
     }
-    output.push(']');
-    Ok(output)
+    output.push(b']');
+    String::from_utf8(output).map_err(|_| crate::model::message("source_save", &[]).to_string())
 }
 fn schema(object: &BTreeMap<String, Box<RawValue>>, fields: &[&str]) -> Result<(), String> {
     if object.len() != fields.len() || fields.iter().any(|field| !object.contains_key(*field)) {
@@ -170,6 +195,34 @@ pub(super) fn decode_selection(text: &str, documents: bool) -> Result<Vec<Source
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn large_selection_preserves_wire_identity_and_order() -> Result<(), String> {
+        let mut items = Vec::new();
+        for index in 0..5000 {
+            items.push(Source {
+                uri: Uri::parse(&format!("file:///item-{index}")).map_err(|e| e.to_string())?,
+                expected: (index != 1).then_some(LocalIdentity {
+                    device_major: 1,
+                    device_minor: 2,
+                    inode: u64::MAX - index,
+                    mount_id: Some(u64::MAX),
+                    birth: Some((i64::MIN, 999_999_999)),
+                }),
+            });
+        }
+        let encoded = encode(&items)?;
+        let records: Vec<Value> = serde_json::from_str(&encoded).map_err(|e| e.to_string())?;
+        assert_eq!(
+            records.first(),
+            Some(&json!({"uri":"file:///item-0","identity":{
+                "deviceMajor":1,"deviceMinor":2,"inode":"18446744073709551615",
+                "mount":"18446744073709551615","birth":{"sec":"-9223372036854775808","nsec":999_999_999}
+            }}))
+        );
+        assert_eq!(records.get(1), Some(&json!({"uri":"file:///item-1","identity":null})));
+        assert_eq!(decode(&encoded)?, items);
+        Ok(())
+    }
     #[test]
     fn documents_require_internal_identity_and_a_bounded_homogeneous_selection()
     -> Result<(), String> {

@@ -1,0 +1,123 @@
+//! Hold the document and its parent from merge through publication.
+use super::{VIEWS_BUDGET, invalid};
+use hics_fm_vfs::resolution::{retry, state_directory};
+use rustix::fs::{Mode, OFlags, RenameFlags, ResolveFlags, openat2};
+use std::{
+    fs::{File, Metadata, Permissions},
+    io::{self, Read},
+    os::unix::fs::{MetadataExt, PermissionsExt},
+    path::Path,
+};
+pub(super) fn parent(dir: &Path, create: bool) -> io::Result<File> {
+    let file = state_directory(dir, create)?;
+    if dir.file_name() == Some(std::ffi::OsStr::new("hics-fm")) {
+        let meta = file.metadata()?;
+        if meta.uid() != hics_fm_backend_local::linux::effective_uid() {
+            return Err(invalid("foreign history directory"));
+        }
+        if meta.mode() & 0o777 != 0o700 {
+            file.set_permissions(Permissions::from_mode(0o700))?;
+        }
+    }
+    Ok(file)
+}
+pub(super) struct Document<'a> {
+    parent: File,
+    leaf: &'a str,
+    original: Option<(File, Metadata)>,
+}
+fn source(parent: &File, leaf: &str) -> io::Result<Option<File>> {
+    match retry(|| {
+        openat2(
+            parent,
+            leaf,
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
+            Mode::empty(),
+            ResolveFlags::BENEATH
+                | ResolveFlags::NO_MAGICLINKS
+                | ResolveFlags::NO_SYMLINKS
+                | ResolveFlags::NO_XDEV,
+        )
+    }) {
+        Ok(fd) => Ok(Some(File::from(fd))),
+        Err(rustix::io::Errno::NOENT) => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+fn stamp(meta: &Metadata) -> (u64, u64, u64, i64, i64) {
+    (meta.dev(), meta.ino(), meta.len(), meta.ctime(), meta.ctime_nsec())
+}
+impl<'a> Document<'a> {
+    pub(super) fn open(path: &'a Path, create: bool) -> io::Result<Self> {
+        let leaf = path
+            .file_name()
+            .and_then(|v| v.to_str())
+            .ok_or_else(|| invalid("invalid views name"))?;
+        let parent = parent(path.parent().ok_or_else(|| invalid("missing view parent"))?, create)?;
+        let original = match source(&parent, leaf)? {
+            Some(file) => {
+                let meta = file.metadata()?;
+                if !meta.is_file() || meta.len() > VIEWS_BUDGET as u64 {
+                    return Err(invalid("invalid view configuration"));
+                }
+                Some((file, meta))
+            },
+            None => None,
+        };
+        Ok(Self { parent, leaf, original })
+    }
+    pub(super) fn read(&self) -> io::Result<Option<Vec<u8>>> {
+        let Some((file, before)) = &self.original else { return Ok(None) };
+        let mut bytes = Vec::new();
+        file.take(VIEWS_BUDGET as u64 + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 != before.len() || stamp(before) != stamp(&file.metadata()?) {
+            return Err(invalid("view configuration changed during read"));
+        }
+        Ok(Some(bytes))
+    }
+    pub(super) fn publish(self, data: &[u8]) -> io::Result<()> {
+        hics_fm_vfs::publication::publish(&self.parent, self.leaf, data, || -> io::Result<_> {
+            let Some((_, before)) = &self.original else { return Ok(RenameFlags::NOREPLACE) };
+            let current = source(&self.parent, self.leaf)?
+                .ok_or_else(|| invalid("view configuration disappeared"))?;
+            if stamp(before) != stamp(&current.metadata()?) {
+                return Err(invalid("view configuration replaced"));
+            }
+            Ok(RenameFlags::empty())
+        })?;
+        self.parent.sync_all()
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, os::unix::fs::symlink};
+    #[test]
+    fn edit_stays_with_parent_and_rejects_replaced_leaf() -> io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let base = tmp.path().join("base");
+        let saved = tmp.path().join("saved");
+        let path = base.join("hics-fm/views.json");
+        Document::open(&path, true)?.publish(b"original")?;
+        let edit = Document::open(&path, false)?;
+        assert_eq!(edit.read()?, Some(b"original".to_vec()));
+        fs::rename(&base, &saved)?;
+        Document::open(&path, true)?.publish(b"foreign")?;
+        edit.publish(b"edited")?;
+        assert_eq!(fs::read(saved.join("hics-fm/views.json"))?, b"edited");
+        assert_eq!(fs::read(&path)?, b"foreign");
+        let edit = Document::open(&path, false)?;
+        fs::rename(&path, base.join("old"))?;
+        fs::write(&path, b"changed")?;
+        assert!(edit.publish(b"wrong").is_err(), "replaced leaf accepted");
+        assert_eq!(fs::read(&path)?, b"changed");
+        fs::remove_file(&path)?;
+        let vacant = Document::open(&path, false)?;
+        symlink(base.join("old"), &path)?;
+        assert!(vacant.publish(b"wrong").is_err(), "occupied name replaced");
+        assert!(Document::open(&path, false).is_err(), "followed leaf");
+        assert_eq!(fs::read_dir(path.parent().ok_or_else(|| invalid("parent"))?)?.count(), 1);
+        assert_eq!(fs::read(&path)?, b"foreign");
+        Ok(())
+    }
+}

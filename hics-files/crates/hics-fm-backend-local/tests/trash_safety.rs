@@ -602,3 +602,34 @@ fn only_a_usable_private_trash_is_ever_reused() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn trash_mount_facts_follow_normal_links_but_refuse_magic_parents() -> TestResult {
+    use std::os::fd::AsRawFd;
+    let tmp = tempfile::tempdir()?;
+    let alias = tmp.path().join("alias");
+    symlink("/proc/version", &alias)?;
+    let expected = trash::mount_facts(Path::new("/proc/version")).ok_or("missing procfs facts")?;
+    assert_eq!(trash::mount_facts(&alias), Some(expected));
+    let held = fs::File::open(tmp.path())?;
+    let magic = PathBuf::from(format!("/proc/thread-self/fd/{}", held.as_raw_fd()));
+    assert!(trash::mount_facts(&magic).is_none(), "magic link cannot be used as mount evidence");
+    let root = tmp.path().join("trash");
+    fs::create_dir(&root)?;
+    trash::ensure_layout(&root)?;
+    let redirect = magic.join("trash");
+    assert!(
+        !trash::usable_existing_trash(&redirect, trash::current_uid()),
+        "magic parent must prevent discovery"
+    );
+    assert!(
+        trash::verify_trash_root(&redirect, trash::current_uid()).is_err(),
+        "magic parent must prevent validation"
+    );
+    let location = TrashLocation { root: redirect, mount_scoped: false };
+    assert!(
+        hics_fm_backend_local::trash_sizes::check_target(&location).is_err(),
+        "cache lookup must propagate resolution errors"
+    );
+    Ok(())
+}

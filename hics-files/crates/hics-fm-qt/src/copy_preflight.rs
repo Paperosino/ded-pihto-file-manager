@@ -15,13 +15,21 @@ pub(super) async fn preflight_step<T, F: std::future::Future<Output = Result<T, 
     };
     tokio::pin!(work);
     let period = UPDATE_PERIOD;
-    let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
-    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    // A cached result wins the biased select without registering a runtime timer.
+    // The first poll may itself consume the entire reporting period.
+    let deadline = tokio::time::Instant::now() + period;
+    let mut ticks = None;
     loop {
         tokio::select! {
             biased;
             result = &mut work => { report.pause = PauseStatus::Running; return result; },
-            _ = ticks.tick() => {
+            _ = async {
+                ticks.get_or_insert_with(|| {
+                    let mut timer = tokio::time::interval_at(deadline, period);
+                    timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                    timer
+                }).tick().await
+            } => {
                 report.pause = context.copy_pause.as_ref().map_or(PauseStatus::Running, |pause| pause.status());
                 if last.elapsed() >= period { progress(report); *last = tokio::time::Instant::now(); }
             }

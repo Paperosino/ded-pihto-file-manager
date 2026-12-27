@@ -13,9 +13,14 @@ fn unchanged(before: &Metadata, after: &Metadata) -> bool {
         && before.ctime() == after.ctime()
         && before.ctime_nsec() == after.ctime_nsec()
 }
+// Apply the same magic-link policy before admission and at revalidation.
+// O_PATH keeps a FIFO inert, and NOFOLLOW observes the leaf itself.
+pub(super) fn source_metadata(from: &Uri) -> io::Result<Metadata> {
+    crate::namespace::entry(from.local_bytes(), libc::O_PATH | libc::O_NOFOLLOW)?.metadata()
+}
+
 fn source_path_moved(from: &Uri, expected: &Metadata) -> bool {
-    let path = Path::new(std::ffi::OsStr::from_bytes(from.local_bytes()));
-    match std::fs::symlink_metadata(path) {
+    match source_metadata(from) {
         Ok(meta) => meta.dev() != expected.dev() || meta.ino() != expected.ino(),
         Err(error) if error.kind() == io::ErrorKind::NotFound => true,
         Err(_) => false,
@@ -51,5 +56,24 @@ pub(super) fn unchanged_strictly(
         Err(_) => {
             Ok(unchanged(before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?))
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn copy_size_probe_rejects_magic_parent_and_keeps_link_leaf()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let leaf = tmp.path().join("link");
+        std::os::unix::fs::symlink("missing", &leaf)?;
+        let direct = Uri::from_absolute_bytes(leaf.as_os_str().as_encoded_bytes())?;
+        assert!(source_metadata(&direct)?.is_symlink(), "leaf must not be dereferenced");
+        let held = File::open(tmp.path())?;
+        let redirect = format!("/proc/thread-self/fd/{}/link", held.as_raw_fd());
+        let uri = Uri::from_absolute_bytes(redirect.as_bytes())?;
+        assert_eq!(source_metadata(&uri).err().and_then(|e| e.raw_os_error()), Some(libc::ELOOP));
+        Ok(())
     }
 }

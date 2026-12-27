@@ -11,12 +11,8 @@ use std::{
     io,
     os::{
         fd::AsRawFd,
-        unix::{
-            ffi::OsStrExt,
-            fs::{FileExt, MetadataExt, PermissionsExt},
-        },
+        unix::fs::{FileExt, MetadataExt, PermissionsExt},
     },
-    path::Path,
 };
 const MAX_EXTENTS: usize = 1_000_000;
 const CHUNK: usize = 1024 * 1024;

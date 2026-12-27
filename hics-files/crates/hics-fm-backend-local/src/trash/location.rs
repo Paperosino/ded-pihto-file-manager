@@ -1,6 +1,6 @@
 //! location module for trash.
 use super::*;
-use crate::linux::mount_id_of;
+
 static DATA_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 /// Select the trusted absolute host data directory before using home trash.
@@ -65,10 +65,7 @@ pub fn discover_all() -> Vec<TrashLocation> {
     let mut found: Vec<TrashLocation> = Vec::new();
     let mut seen: Vec<(u64, u64)> = Vec::new();
     let mut consider = |root: PathBuf, mount_scoped: bool| {
-        if !usable_existing_trash(&root, uid) {
-            return;
-        }
-        let Ok(meta) = fs::symlink_metadata(root.join("files")) else { return };
+        let Ok(meta) = existing_files(&root, uid) else { return };
         if seen.contains(&(meta.dev(), meta.ino())) {
             return;
         }
@@ -96,14 +93,19 @@ pub fn discover_all() -> Vec<TrashLocation> {
 /// Exposed for tests: [`discover_all`] can only reach directories that sit on a real mount
 /// point, so the rejection rules are pinned here where a test can build each case.
 pub fn usable_existing_trash(root: &Path, uid: u32) -> bool {
-    if verify_trash_root(root, uid).is_err() {
-        return false;
-    }
-    ["files", "info"].iter().all(|child| {
-        let path = root.join(child);
-        fs::symlink_metadata(&path)
-            .is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
-    })
+    existing_files(root, uid).is_ok()
+}
+
+// Validate both children and obtain the de-duplication key from a single
+// generation of the root. Discovery never creates or repairs directories.
+fn existing_files(root: &Path, uid: u32) -> Result<fs::Metadata, VfsError> {
+    let dir = checked_root(root, uid)?;
+    let child = |name: &CStr| {
+        crate::namespace::opened(&dir, name, libc::O_DIRECTORY | libc::O_PATH | libc::O_NOFOLLOW, 0)
+            .map_err(|error| io_error(error, root))
+    };
+    let _info = child(c"info")?;
+    child(c"files")?.metadata().map_err(|error| io_error(error, root))
 }
 
 /// Every mount point from `/proc/mounts` that is an absolute, real directory.
@@ -121,7 +123,7 @@ fn mount_points() -> Vec<PathBuf> {
         }
         let Some(mount) = fields.next() else { continue };
         let path = PathBuf::from(OsString::from_vec(unescape_mount_path(mount)));
-        if path.components().next() != Some(Component::RootDir) || !path.is_dir() {
+        if path.components().next() != Some(Component::RootDir) || trash_directory(&path).is_err() {
             continue;
         }
         points.push(path);
@@ -173,22 +175,26 @@ impl MountFacts {
 #[must_use]
 pub fn mount_facts(path: &Path) -> Option<MountFacts> {
     let mut probe = path;
-    let stat = loop {
-        match fs::metadata(probe) {
-            Ok(stat) => break stat,
-            Err(_) => probe = probe.parent()?,
+    // Never combine st_dev from a symlink target with a mount ID from
+    // the link itself. Only a genuinely missing path permits ancestor fallback.
+    let pin = loop {
+        match crate::namespace::entry(probe.as_os_str().as_bytes(), libc::O_PATH) {
+            Ok(pin) => break pin,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => probe = probe.parent()?,
+            Err(_) => return None,
         }
     };
     Some(MountFacts {
-        device: stat.dev(),
-        mount_id: mount_id_of(probe),
-        flags: crate::sys::mount_flags(probe)?,
+        device: pin.metadata().ok()?.dev(),
+        mount_id: crate::linux::observed_identity(&pin).and_then(|identity| identity.mount_id),
+        flags: crate::sys::statvfs_at(pin.as_raw_fd()).ok()?.f_flag,
     })
 }
 
-/// Whether `path` is a directory that can receive new entries.
 fn is_writable_directory(path: &Path) -> bool {
-    path.is_dir() && crate::sys::mount_flags(path).is_some_and(|flags| flags & libc::ST_RDONLY == 0)
+    trash_directory(path).is_ok_and(|dir| {
+        crate::sys::statvfs_at(dir.as_raw_fd()).is_ok_and(|stat| stat.f_flag & libc::ST_RDONLY == 0)
+    })
 }
 
 /// Open a directory relative to `path` without following a final symlink.
@@ -286,12 +292,16 @@ pub fn ensure_layout(root: &Path) -> Result<(), VfsError> {
 /// A raced symlink or foreign directory makes creation fail instead of being adopted.
 pub fn create_private_directory(path: &Path) -> Result<(), VfsError> {
     let parent = path.parent().ok_or_else(|| invalid("trash root has no parent"))?;
-    let name = path.file_name().ok_or_else(|| invalid("trash root has no name"))?;
     let parent_dir = open_private_dir(parent)?;
     private_dir_meta(&parent_dir, parent)?;
+    create_private_at(&parent_dir, path)
+}
+
+fn create_private_at(parent_dir: &File, path: &Path) -> Result<(), VfsError> {
+    let name = path.file_name().ok_or_else(|| invalid("trash root has no name"))?;
     let cname = CString::new(name.as_bytes()).map_err(|_| invalid("invalid trash root name"))?;
     match rustix::fs::mkdirat(
-        &parent_dir,
+        parent_dir,
         cname.as_c_str(),
         rustix::fs::Mode::from_bits_retain(0o700),
     ) {
@@ -303,7 +313,7 @@ pub fn create_private_directory(path: &Path) -> Result<(), VfsError> {
         | rustix::fs::OFlags::NOFOLLOW
         | rustix::fs::OFlags::CLOEXEC;
     let dir: File =
-        crate::namespace::beneath(&parent_dir, cname.as_c_str(), flags, rustix::fs::Mode::empty())
+        crate::namespace::beneath(parent_dir, cname.as_c_str(), flags, rustix::fs::Mode::empty())
             .map(Into::into)
             .map_err(|error| io_error(std::io::Error::from(error), path))?;
     private_dir_meta(&dir, path)?;
@@ -313,7 +323,13 @@ pub fn create_private_directory(path: &Path) -> Result<(), VfsError> {
 
 /// Ownership and type checks, factored out so they can be tested without root.
 pub fn verify_trash_root(path: &Path, expected_uid: u32) -> Result<(), VfsError> {
-    match fs::symlink_metadata(path) {
+    checked_root(path, expected_uid).map(drop)
+}
+
+fn checked_root(path: &Path, expected_uid: u32) -> Result<File, VfsError> {
+    let dir = crate::namespace::entry(path.as_os_str().as_bytes(), libc::O_PATH | libc::O_NOFOLLOW)
+        .map_err(|error| io_error(error, path))?;
+    match dir.metadata() {
         Ok(meta) if meta.file_type().is_symlink() => {
             Err(invalid(format!("trash root is a symbolic link: {}", path.display())))
         },
@@ -325,7 +341,7 @@ pub fn verify_trash_root(path: &Path, expected_uid: u32) -> Result<(), VfsError>
             meta.uid(),
             path.display()
         ))),
-        Ok(_) => Ok(()),
+        Ok(_) => Ok(dir),
         Err(error) => Err(io_error(error, path)),
     }
 }
@@ -350,11 +366,14 @@ pub(super) fn usable_shared_directory(mode: u32) -> bool {
 /// trashing or undeleting files, even if an appropriate $uid directory (see below)
 /// already exists in it.”
 pub(super) fn topdir_trash_passes(path: &Path, expected_uid: u32) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|meta| {
-        meta.is_dir()
-            && (meta.uid() == 0 || meta.uid() == expected_uid)
-            && usable_shared_directory(meta.mode())
-    })
+    shared_dir(path, expected_uid).is_some()
+}
+
+fn shared_dir(path: &Path, expected_uid: u32) -> Option<File> {
+    let dir = trash_directory(path).ok()?;
+    let meta = dir.metadata().ok()?;
+    ((meta.uid() == 0 || meta.uid() == expected_uid) && usable_shared_directory(meta.mode()))
+        .then_some(dir)
 }
 
 /// Whether a top-directory trash can be created or reused for `uid`.
@@ -405,18 +424,10 @@ enum MountTrashOutcome {
 /// the implementation MUST, by default, fall back to method (2)”.
 fn mount_candidates(topdir: &Path, uid: u32) -> MountTrashOutcome {
     let shared = topdir.join(".Trash");
-    if fs::symlink_metadata(&shared).is_ok() {
-        if topdir_trash_passes(&shared, uid) {
-            let root = shared_trash_root(topdir, uid);
-            // create_private_directory opens O_NOFOLLOW and verifies the descriptor,
-            // so an existing symlink/foreign directory is refused rather than adopted.
-            if create_private_directory(&root).is_ok() {
-                return MountTrashOutcome::Ready(root);
-            }
-        }
-    } else {
-        let root = private_trash_root(topdir, uid);
-        if create_private_directory(&root).is_ok() {
+    if let Some(parent) = shared_dir(&shared, uid) {
+        let root = shared_trash_root(topdir, uid);
+        // Keep the sticky, administrator-owned directory pinned through mkdirat.
+        if create_private_at(&parent, &root).is_ok() {
             return MountTrashOutcome::Ready(root);
         }
     }
@@ -585,7 +596,12 @@ pub(super) fn fallback_copy(
 /// the destination has room for the object, so this checks free space (and reports a
 /// read-only home trash) before promising anything.
 fn home_can_accept(home: &Path, original: &Path) -> bool {
-    let Ok(meta) = fs::symlink_metadata(original) else { return false };
+    let Ok(meta) =
+        crate::namespace::entry(original.as_os_str().as_bytes(), libc::O_PATH | libc::O_NOFOLLOW)
+            .and_then(|file| file.metadata())
+    else {
+        return false;
+    };
     let Ok(facts) = space_facts(home) else { return false };
     if facts.1 {
         // Read-only destination.
@@ -607,9 +623,8 @@ fn home_can_accept(home: &Path, original: &Path) -> bool {
 /// synchronous operation here.
 fn space_facts(root: &Path) -> Result<(u128, bool), VfsError> {
     let parent = root.parent().unwrap_or(root);
-    let name = CString::new(parent.as_os_str().as_bytes())
-        .map_err(|_| invalid("invalid path for a space query"))?;
-    let native = crate::linux::space(&name).map_err(|e| io_error(e, parent))?;
+    let dir = trash_directory(parent)?;
+    let native = crate::sys::statvfs_at(dir.as_raw_fd()).map_err(|e| io_error(e, parent))?;
     let read_only = native.f_flag & libc::ST_RDONLY != 0;
     Ok((u128::from(native.f_bavail) * u128::from(native.f_frsize), read_only))
 }
@@ -667,7 +682,7 @@ pub fn mount_point_of(path: &Path) -> Option<PathBuf> {
             // A relative mount point cannot be a top directory of an absolute path.
             continue;
         }
-        if !path.starts_with(&mount_path) || !mount_path.is_dir() {
+        if !path.starts_with(&mount_path) || trash_directory(&mount_path).is_err() {
             // Not covering `path`, or a bind-mounted file rather than a directory.
             continue;
         }
@@ -728,4 +743,30 @@ pub(super) fn home_blocked(original: &Path) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn shared_trash_creation_stays_on_authorized_parent() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let tmp = tempfile::tempdir()?;
+        let shared = tmp.path().join(".Trash");
+        let saved = tmp.path().join("saved");
+        fs::create_dir(&shared)?;
+        fs::set_permissions(&shared, fs::Permissions::from_mode(0o1700))?;
+        let uid = current_uid();
+        let held = shared_dir(&shared, uid).ok_or("sticky directory not accepted")?;
+        fs::rename(&shared, &saved)?;
+        fs::create_dir(&shared)?;
+        let root = shared.join(uid.to_string());
+        create_private_at(&held, &root)?;
+        assert!(
+            saved.join(uid.to_string()).join("files").is_dir(),
+            "layout missing in checked directory"
+        );
+        hics_fm_test_fs::assert_absent!(root, "replacement must remain untouched");
+        Ok(())
+    }
 }

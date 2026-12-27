@@ -3,11 +3,7 @@
 //! The store lives in `$XDG_CONFIG_HOME/hics-fm/views.json`. Writing is atomic — a
 //! temporary file plus `rename` — so a crash cannot leave a half-written file that fails
 //! to parse on the next start. The caller debounces: this module only performs one write.
-use std::{
-    fs,
-    io::{self, Write},
-    path::PathBuf,
-};
+use std::{fs, io, path::PathBuf};
 
 use hics_fm_core::{EntryId, ViewMode, ViewState};
 #[path = "important_places_watch.rs"]
@@ -78,25 +74,7 @@ fn save_at(
     write_at(path, entries, global, overrides, None)
 }
 
-fn secure_history_parent(dir: &std::path::Path) -> io::Result<()> {
-    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
-    if dir.file_name() != Some(std::ffi::OsStr::new("hics-fm")) {
-        return Ok(());
-    }
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
-        .open(dir)?;
-    let meta = file.metadata()?;
-    if meta.uid() != hics_fm_backend_local::linux::effective_uid() {
-        return Err(invalid("foreign history directory"));
-    }
-    if meta.mode() & 0o777 != 0o700 {
-        file.set_permissions(fs::Permissions::from_mode(0o700))?;
-    }
-    Ok(())
-}
-
+mod pinned;
 fn write_at(
     path: &std::path::Path,
     entries: &[(String, ViewState)],
@@ -106,7 +84,8 @@ fn write_at(
 ) -> io::Result<()> {
     // Re-read on the blocking worker: retain unknown values from the current
     // document, and refuse to overwrite an invalid or unsupported replacement.
-    let original = read_bounded(path, VIEWS_BUDGET)?;
+    let edit = pinned::Document::open(path, true)?;
+    let original = edit.read()?;
     let mut document = match original {
         Some(body) => decode_document(&body)?,
         None => JsonObject::new(),
@@ -123,17 +102,7 @@ fn write_at(
     if encoded.len() > VIEWS_BUDGET {
         return Err(invalid("view configuration exceeds byte budget"));
     }
-    if let Some(parent) = path.parent() {
-        use std::os::unix::fs::DirBuilderExt;
-        fs::DirBuilder::new().recursive(true).mode(0o700).create(parent)?;
-        secure_history_parent(parent)?;
-    }
-    let parent = path.parent().ok_or_else(|| io::Error::other("missing view-state parent"))?;
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-    temporary.write_all(&encoded)?;
-    temporary.as_file().sync_all()?;
-    temporary.persist(path).map_err(|error| error.error)?;
-    Ok(())
+    edit.publish(&encoded)
 }
 
 /// Encode the entries as the file's JSON document.
@@ -602,10 +571,11 @@ fn read_store_at(
 ) -> io::Result<RuntimeStore> {
     let mut runtime = RuntimeStore::with_places(protected);
     let Some(path) = path else { return Ok(runtime) };
-    if let Some(parent) = path.parent().filter(|p| p.exists()) {
-        secure_history_parent(parent)?;
-    }
-    let Some(body) = read_bounded(&path, VIEWS_BUDGET)? else { return Ok(runtime) };
+    let input = match pinned::Document::open(&path, false) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(runtime),
+        result => result?,
+    };
+    let Some(body) = input.read()? else { return Ok(runtime) };
     let document = decode_document(&body)?;
     import_document(&mut runtime, &document)?;
     Ok(runtime)
@@ -943,11 +913,11 @@ mod tests {
         let dir = tmp.path().join("hics-fm");
         fs::create_dir(&dir)?;
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o755))?;
-        secure_history_parent(&dir)?;
+        pinned::parent(&dir, false)?;
         assert_eq!(dir.metadata()?.permissions().mode() & 0o777, 0o700);
         fs::remove_dir(&dir)?;
         std::os::unix::fs::symlink(tmp.path(), &dir)?;
-        assert!(secure_history_parent(&dir).is_err(), "followed a replaced history directory");
+        assert!(pinned::parent(&dir, false).is_err(), "followed a replaced history directory");
         Ok(())
     }
 

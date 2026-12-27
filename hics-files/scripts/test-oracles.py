@@ -16,6 +16,20 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_window_budget_cannot_be_hidden(self):
+        row = dict(first_ms=22, ready_ms=121)
+        data = dict(samples=[row], medians=row, exceeded=True, reference=False)
+        def audit():
+            cli.audit_script("script:live-window",
+                             "PASS two ShellBridge launches use distinct profiles\n"+json.dumps(data))
+        audit()
+        data["exceeded"] = False
+        with self.assertRaises(ValueError):
+            audit()
+        row["ready_ms"] = 20
+        with self.assertRaises(ValueError):
+            audit()
+
     def test_warm_renderer_budget_and_complete_frames(self):
         def sample(count, nav):
             return dict(rows=count, navigation=nav, graphics_api="opengl", gl_renderer="llvmpipe",
