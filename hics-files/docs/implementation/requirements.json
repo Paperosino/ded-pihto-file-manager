@@ -12714,9 +12714,21 @@
       "source": "docs/spec/08-metadata.md",
       "line": 384,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/sys/reactor.rs",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-041.json",
+        "scripts/test-volume-access.sh",
+        "crates/hics-fm-backend-local/examples/volume_access.rs",
+        "docs/implementation/VOLUME_DISCOVERY.md"
+      ],
+      "remaining": "Завершить единую приёмку после исправления профилей drag-views и drop-routing, включая workspace ≤60 с и просмотр итоговых кадров."
     },
     {
       "id": "REQ-META-042",
@@ -33324,9 +33336,24 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1089,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FolderPlaceholder.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-102.json",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "scripts/gui-smoke.py",
+        "qa/paste-focus/run.sh",
+        "qa/paste-focus/saved.cpp",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "remaining": "Завершить единую приёмку после исправления профилей drag-views и drop-routing, включая workspace ≤60 с и просмотр итоговых кадров."
     },
     {
       "id": "REQ-VFS-103",
@@ -33375,9 +33402,19 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1092,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/gvfs.rs",
+        "crates/hics-fm-backend-gvfs/src/tracker.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-105.json",
+        "scripts/test-gvfs-deadline.sh",
+        "scripts/gvfs_deadline.cpp",
+        "scripts/gvfs_deadline.py",
+        "docs/implementation/GVFS_DBUS.md"
+      ],
+      "remaining": "Дополнить доказательства для всех сетевых операций, включая зависшие блокирующие вызовы смонтированных ресурсов."
     },
     {
       "id": "REQ-VFS-106",

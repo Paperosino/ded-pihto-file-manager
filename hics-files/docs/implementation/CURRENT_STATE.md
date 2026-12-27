@@ -748,3 +748,5 @@ e9577b14 · REQ-SEC-007 принят. 1822 met, 21 partial, 35 unassessed. Ст�
 ### REQ-META-127 · 5dca5c8f
 
 1824 met / 24 partial / 30 unassessed. Предупреждение NFS в отчёте копирования. Ограничения см. COPY.md.
+
+1824 met / 27 partial / 27 unassessed. REQ-META-041, REQ-VFS-102 и REQ-VFS-105 — см. VOLUME_DISCOVERY.md, VFS_MIGRATION.md, GVFS_DBUS.md. Итоговый прогон не уложился в бюджет.

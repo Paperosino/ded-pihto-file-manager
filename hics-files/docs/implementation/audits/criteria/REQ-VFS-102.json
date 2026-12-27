@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-102",
+  "spec": "| REQ-VFS-102 | Каждый бэкенд объявляет `capabilities()`; UI не предлагает неподдерживаемое | MUST | §5 | попытка записи в read-only бэкенд блокируется до операции |",
+  "build": "10a85cf2, Linux x86_64, Qt offscreen software",
+  "review": "Аудит обнаружил обход через горячие клавиши и DnD из поиска. Проверка в приложении сопоставлена с состоянием файлов после выхода. Пробы перетаскивания используют Qt без внешнего композитора.",
+  "criteria": [
+    {
+      "condition": "Объявления четырёх поставщиков",
+      "route": "LocalBackend, ArchiveBackend, SearchBackend, GVfs Client",
+      "expected": "Состав и число операций соответствуют адаптеру",
+      "observed": "Локальный поставщик допускает изменения, остальные не объявляют операции записи.",
+      "probes": [
+        "rust:hics-fm-qt:storage::gvfs::tests::four_backend_capabilities",
+        "rust:hics-fm-qt:model::navigation::tests::volume_access_follows_declared_provider_operations"
+      ],
+      "check": "rust:hics-fm-qt:storage::gvfs::tests::four_backend_capabilities + rust:hics-fm-qt:model::navigation::tests::volume_access_follows_declared_provider_operations",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ограничение до публикации каталога и при обновлении",
+      "route": "Повторная загрузка, смена каталога, отключение, новый запрос и смена поколения тома",
+      "expected": "Поздний ответ не разблокирует запись",
+      "observed": "Предыдущее ограничение сохраняется только для того же адреса. Устаревший ответ отвергнут.",
+      "probes": [
+        "rust:hics-fm-qt:model::navigation::tests::reload_keeps_confirmed_read_only_without_leaking_to_another_folder",
+        "rust:hics-fm-qt:model::navigation::tests::late_volume_reply_cannot_reenable_mutations"
+      ],
+      "check": "rust:hics-fm-qt:model::navigation::tests::reload_keeps_confirmed_read_only_without_leaking_to_another_folder + rust:hics-fm-qt:model::navigation::tests::late_volume_reply_cannot_reenable_mutations",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Недоступные команды архива",
+      "route": "Панель, F2, Delete, Shift+Delete, Ctrl+Shift+N, Ctrl+X, Ctrl+V",
+      "expected": "Чтение доступно, изменений нет",
+      "observed": "Выделение и буфер сохранены. Нет задания, редактора или модального окна. TAR и исходный файл совпали побайтно.",
+      "probes": [
+        "gui:ARCHIVE_FOLDER"
+      ],
+      "check": "gui:ARCHIVE_FOLDER",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Перенос из результатов поиска",
+      "route": "Перетаскивание с Shift в домашнюю папку и в корзину, затем локальный контроль",
+      "expected": "Поиск допускает только копирование, перемещение и корзина работают для обычного файла",
+      "observed": "Сопоставлены режим наведения, очередь, байты оригинала и назначения и состояние корзины.",
+      "probes": [
+        "script:paste-focus",
+        "gui:SEARCH"
+      ],
+      "check": "script:paste-focus + gui:SEARCH",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Доступные команды локального каталога",
+      "route": "Создание, переименование, перемещение, корзина",
+      "expected": "Операции остаются доступны в записываемом каталоге",
+      "observed": "Создание, одиночное и пакетное переименование, перенос и корзина прошли в реальном приложении.",
+      "probes": [
+        "gui:MKDIR",
+        "gui:RENAME",
+        "gui:BATCH",
+        "gui:MOVE",
+        "gui:TRASH"
+      ],
+      "check": "gui:MKDIR + gui:RENAME + gui:BATCH + gui:MOVE + gui:TRASH",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Итоговая приёмка",
+      "route": "acceptance.py на 765faddf",
+      "expected": "Все стадии и финальный протокол",
+      "observed": "1731 passed, 4 skipped, 70,7 с при лимите 60 с",
+      "verdict": "FAIL",
+      "reason": "Завершить единую приёмку после исправления профилей drag-views и drop-routing, включая workspace ≤60 с и просмотр итоговых кадров.",
+      "probes": [],
+      "check": "check-test-suite.py --ci"
+    }
+  ]
+}

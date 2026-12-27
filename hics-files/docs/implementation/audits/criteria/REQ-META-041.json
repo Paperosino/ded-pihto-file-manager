@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "REQ-META-041",
+  "spec": "| REQ-META-041 | При отсутствии `STATX_MNT_ID_UNIQUE` MUST быть предусмотрена инвалидация кэшей по событию `mount`/`umount` через `POLLPRI` на `/proc/self/mounts` или эквивалентные уведомления ядра об изменении пространства монтирования. | SHOULD | интеграционный тест с реальным `umount` во время работы |",
+  "build": "10a85cf2, Linux x86_64, Qt offscreen software",
+  "review": "Согласованный источник POLLPRI. Проверка монтирования изолирована в собственном namespace. Ядро современное, таблица procfs без unique, отсутствие mount_id у записи моделируется явно. Проверены отказы при живой шине.",
+  "criteria": [
+    {
+      "condition": "Событие ядра для старых идентификаторов",
+      "route": "read-only bind, прогрев, umount без UDisks",
+      "expected": "Сброс старого поколения до повторного чтения",
+      "observed": "Две подписки получили detach, сторонняя осталась активна. ID без unique. Состояние Stale снято.",
+      "probes": [
+        "script:volume-access"
+      ],
+      "check": "script:volume-access",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Защита кэшей и запоздалой публикации",
+      "route": "Превью, повторная публикация со старым билетом и проверка свободного места",
+      "expected": "Старые строки и флаг RO не переживают umount",
+      "observed": "Повторная публикация отклонена. Под точкой монтирования снова доступна запись.",
+      "probes": [
+        "script:volume-access",
+        "rust:hics-fm-qt:model::navigation::tests::late_volume_reply_cannot_reenable_mutations"
+      ],
+      "check": "script:volume-access + rust:hics-fm-qt:model::navigation::tests::late_volume_reply_cannot_reenable_mutations",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Недоступный монитор при активной шине",
+      "route": "Ошибки регистрации и повторное подключение в виртуальном времени",
+      "expected": "Инвалидация сразу и при повторной регистрации, пауза до 30 с",
+      "observed": "Четыре инвалидации за две ошибки. Семь интервалов заняли 91 с.",
+      "probes": [
+        "rust:hics-fm-qt:mount_signals::tests::kernel_retries_while_bus_is_pending",
+        "rust:hics-fm-qt:mount_signals::tests::repeated_kernel_failures_cap_backoff"
+      ],
+      "check": "rust:hics-fm-qt:mount_signals::tests::kernel_retries_while_bus_is_pending + rust:hics-fm-qt:mount_signals::tests::repeated_kernel_failures_cap_backoff",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Итоговая приёмка",
+      "route": "acceptance.py на 765faddf",
+      "expected": "Все стадии и финальный протокол",
+      "observed": "1731 passed, 4 skipped, 70,7 с при лимите 60 с",
+      "verdict": "FAIL",
+      "reason": "Завершить единую приёмку после исправления профилей drag-views и drop-routing, включая workspace ≤60 с и просмотр итоговых кадров.",
+      "probes": [],
+      "check": "check-test-suite.py --ci"
+    }
+  ]
+}
