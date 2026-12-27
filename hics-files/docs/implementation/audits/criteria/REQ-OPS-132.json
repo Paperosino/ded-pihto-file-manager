@@ -83,9 +83,9 @@
     {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
-      "reason": "Прежнее превышение 120 мс не снято. Нужны реальные FAT/NTFS и зависший том.",
-      "observed": "Задержка выше 120 мс. Не доказаны все отказы FAT, NTFS и зависшего монтирования.",
-      "route": "docs/implementation/WINDOW_ADMISSION.md",
+      "reason": "5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
+      "observed": "5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
       "probes": [
         "rust:hics-fm-ops:window_rounds_each_file_before_admission",
@@ -94,5 +94,5 @@
       ]
     }
   ],
-  "criteria_change": "Дополнена локальная проверка. Условия и вердикты сохранены."
+  "criteria_change": "Измерения и границы на e56016c4. Полный критерий оставлен открытым."
 }

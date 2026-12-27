@@ -65,9 +65,9 @@
     {
       "condition": "Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE`",
       "verdict": "FAIL",
-      "reason": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс.",
-      "observed": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс.",
-      "route": "docs/implementation/WINDOW_ADMISSION.md",
+      "reason": "VFS 317,80 мс без журнала, F5 normal с журналом в debug 5421 мс. Бюджет 120 мс не подтверждён.",
+      "observed": "VFS 317,80 мс без журнала, F5 normal с журналом в debug 5421 мс. Бюджет 120 мс не подтверждён.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
       "probes": [
         "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
@@ -75,5 +75,5 @@
       ]
     }
   ],
-  "criteria_change": "Измерены оба режима после группировки и повторное открытие незавершённых окон."
+  "criteria_change": "Измерения и границы на e56016c4. Полный критерий оставлен открытым."
 }

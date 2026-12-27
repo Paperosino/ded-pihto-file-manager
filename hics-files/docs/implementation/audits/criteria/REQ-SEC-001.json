@@ -18,9 +18,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Открытый Deflate в смешанном ZipCrypto",
+      "expected": "Декодирование отдельным процессом и проверка байтов до завершения",
+      "observed": "Отказ без публикации, запуск bwrap deflate, три побайтовых совпадения после повтора.",
+      "route": "qa/archive-extract/legacy.sh",
+      "check": "script:archive-legacy + rust:hics-fm-backend-archive:archive_worker::member_tests::deflate_worker_limits_reads_to_the_requested_member",
+      "probes": [
+        "script:archive-legacy",
+        "rust:hics-fm-backend-archive:archive_worker::member_tests::deflate_worker_limits_reads_to_the_requested_member"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все декодеры недоверенного контента (изображения, видео, PDF, архивы, шрифты, MIME-magic для больших файлов) MUST выполняться в отдельном процессе.",
       "verdict": "NOT RUN",
-      "reason": "ZIP, TAR и остальные классы декодеров требуют отдельной проверки и изоляции."
+      "reason": "В смешанном ZIP обычный Deflate изолирован. Нужна изоляция остальных путей, включая зашифрованные записи, обычный ZIP, TAR и другие классы декодеров."
     }
-  ]
+  ],
+  "criteria_change": "Измерения и границы на e56016c4. Полный критерий оставлен открытым."
 }

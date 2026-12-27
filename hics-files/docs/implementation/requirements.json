@@ -17313,7 +17313,7 @@
         "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive",
         "rust:hics-fm-backend-local:advisory_window_declines_conflicts_missing_and_mixed_targets_without_writes"
       ],
-      "remaining": "Прежнее превышение 120 мс не снято. Нужны реальные FAT/NTFS и зависший том."
+      "remaining": "5000 элементов, 79 групп без fallback. Время выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том."
     },
     {
       "id": "REQ-OPS-133",
@@ -18294,7 +18294,7 @@
         "script:operation-inventory",
         "script:copy-perf"
       ],
-      "remaining": "Медиана 319,37 мс против 150,84 мс cp. Обе границы превышены на этом стенде."
+      "remaining": "Release VFS 317,80 мс против 128,23 мс cp. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-172",
@@ -18328,7 +18328,7 @@
         "script:copy-perf",
         "script:grouped-copy"
       ],
-      "remaining": "В normal 6159 мс против 250 мс в debug/offscreen. Нужен замер Release на эталоне."
+      "remaining": "F5 normal, 79 окон и 5000 файлов, 5421 мс, 159 синхронизаций журнала. Debug offscreen выше 250 мс. Нужен замер Release на эталоне."
     },
     {
       "id": "REQ-PERF-173",
@@ -18454,7 +18454,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. startup_ms=2558.38 мс. Быстрый профиль debug offscreen."
+      "remaining": "Первый кадр 2244,89 мс при бюджете 400 мс. Debug offscreen. Требуется серия на эталоне под Wayland и обеих ФС."
     },
     {
       "id": "REQ-PERF-177",
@@ -18484,7 +18484,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. empty_tab_ms=9.18 мс. Быстрый профиль debug offscreen."
+      "remaining": "Пустая вкладка 8,47 мс, 10 000 записей 228,07 мс при бюджете 120 мс. Debug offscreen. Требуется серия на эталоне под Wayland и обеих ФС."
     },
     {
       "id": "REQ-PERF-201",
@@ -18515,7 +18515,7 @@
         "script:grouped-copy",
         "script:copy-perf"
       ],
-      "remaining": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс."
+      "remaining": "VFS 317,80 мс без журнала, F5 normal с журналом в debug 5421 мс. Бюджет 120 мс не подтверждён."
     },
     {
       "id": "REQ-PERF-202",
@@ -20633,7 +20633,7 @@
         "script:archive-boundary",
         "script:cab"
       ],
-      "remaining": "ZIP, TAR и остальные классы декодеров требуют отдельной проверки и изоляции."
+      "remaining": "В смешанном ZIP обычный Deflate изолирован. Нужна изоляция остальных путей, включая зашифрованные записи, обычный ZIP, TAR и другие классы декодеров."
     },
     {
       "id": "REQ-SEC-002",
@@ -26737,7 +26737,7 @@
         "rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
         "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"
       ],
-      "remaining": "Остальные сценарии ещё используют Qt и координаты. Отмена создания файла и папки подтверждена через AT-SPI."
+      "remaining": "Через AT-SPI подтверждены шесть действий выделения в LTR и RTL. Остаются сценарии с координатами Qt."
     },
     {
       "id": "REQ-TEST-081",
@@ -30756,7 +30756,7 @@
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. interactive_ms=2620.70 мс. Быстрый профиль debug offscreen."
+      "remaining": "До интерактивности 2292,05 мс при бюджете 400 мс. Debug offscreen. Требуется серия на эталоне под Wayland и обеих ФС."
     },
     {
       "id": "REQ-UX-002",
