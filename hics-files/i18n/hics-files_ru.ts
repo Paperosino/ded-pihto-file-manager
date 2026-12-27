@@ -5359,6 +5359,10 @@ Details: %2</source>
             <translation>Файл создан.</translation>
         </message>
         <message>
+            <source>Folder created.</source>
+            <translation>Папка создана.</translation>
+        </message>
+        <message>
             <source>Undo create</source>
             <translation>Отменить создание</translation>
         </message>

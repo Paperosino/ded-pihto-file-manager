@@ -668,6 +668,7 @@ def audit_script(stage,text):
                             for check in ("AT-SPI order","AT-SPI names","offscreen focus","menu selection","AT-SPI properties","AT-SPI discard rename","AT-SPI rename","AT-SPI trash restore",
                                           "AT-SPI discard folder","AT-SPI create folder","AT-SPI copy into folder",
                                           "AT-SPI back forward","AT-SPI discard file","AT-SPI create file",
+                                          "AT-SPI undo create folder","AT-SPI undo create file",
                                           "AT-SPI trash draft","AT-SPI cut and up","AT-SPI paste move",
                                           "AT-SPI undo move","AT-SPI empty search","AT-SPI recursive name search",
                                           "AT-SPI reveal search result","AT-SPI return after search"))])

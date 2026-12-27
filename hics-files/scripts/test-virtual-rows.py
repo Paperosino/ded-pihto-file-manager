@@ -323,6 +323,20 @@ def run(root, rtl, check_activation=False):
             raise RuntimeError('unexpected restored contents')
         print('PASS AT-SPI trash restore',rtl,flush=True)
 
+        def undo_create(path, original, kind):
+            before = original.stat()
+            activate_named(desktop, button, "Undo create")
+            until(lambda: not path.exists() and single_row(original)
+                  and not visible_named(desktop, button, "Undo create"))
+            after = original.stat()
+            if (set(path.parent.iterdir()) != {original}
+                    or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino)
+                    or original.read_bytes() != b"AT-SPI file"):
+                raise RuntimeError(("unexpected directory after undo create", kind))
+            if visible_named(desktop, button, "Redo all renames"):
+                raise RuntimeError(("create undo exposed a batch rename replay", kind))
+            print("PASS AT-SPI undo create", kind, rtl, flush=True)
+
         destination = renamed.parent/'Copied files'
         for discard in (True, False):
             activate_named(desktop, button, 'Create folder')
@@ -339,6 +353,15 @@ def run(root, rtl, check_activation=False):
                 if any(destination.iterdir()) or set(renamed.parent.iterdir()) != {renamed, destination}:
                     raise RuntimeError('unexpected contents after folder creation')
                 print('PASS AT-SPI create folder', rtl, flush=True)
+
+        undo_create(destination, renamed, "folder")
+        activate_named(desktop, button, "Create folder")
+        edit_name("New folder name", "New folder", destination.name,
+                  "Create folder", "Discard folder creation", False)
+        until(lambda: destination.is_dir() and table.get_child_count() == 2
+              and named_row(destination) and named_row(renamed))
+        if any(destination.iterdir()):
+            raise RuntimeError("re-created folder was not empty")
 
         menu_action(renamed, 'Copy')
         until(lambda: not visible_menu(desktop))
@@ -388,6 +411,14 @@ def run(root, rtl, check_activation=False):
                 if draft.is_symlink() or draft.stat().st_size or set(destination.iterdir()) != {draft, copied}:
                     raise RuntimeError("unexpected new file")
                 print("PASS AT-SPI create file", rtl, flush=True)
+
+        undo_create(draft, copied, "file")
+        press("Create file")
+        edit_name("New file name", "New file.txt", draft.name,
+                  "Create file", "Discard file creation", False)
+        until(lambda: draft.is_file() and rows(draft, copied))
+        if draft.is_symlink() or draft.stat().st_size:
+            raise RuntimeError("re-created file was not empty")
 
         menu_action(draft, "Move to trash")
         until(lambda: not draft.exists() and (trashed.parent/draft.name).is_file() and single_row(copied))

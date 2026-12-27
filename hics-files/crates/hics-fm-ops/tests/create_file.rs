@@ -410,3 +410,77 @@ async fn create_file_undo_removes_only_the_created_object() -> Result<(), Box<dy
     assert!(engine.undo_create(op, context()).await.is_err(), "create undo replayed");
     Ok(())
 }
+
+#[tokio::test]
+async fn undo_creation_rechecks_content_parent_and_identity_after_restart()
+-> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_ops::UndoKind;
+    use std::fs;
+    for directory in [false, true] {
+        for scenario in ["empty", "written", "replaced", "reparented"] {
+            let root = tempfile::tempdir()?;
+            let journal = root.path().join("state/undo.jsonl");
+            let parent = root.path().join("parent");
+            fs::create_dir(&parent)?;
+            let child = parent.join("child");
+            let saved = root.path().join("saved");
+            let expected_parent = identity(&parent).await?;
+            let target = uri(&child)?;
+            let (mutation, kind) = if directory {
+                (
+                    Mutation::MkdirChecked { target, mode: 0o700, expected_parent },
+                    UndoKind::CreateFolder,
+                )
+            } else {
+                (
+                    Mutation::CreateFileChecked { target, mode: 0o600, expected_parent },
+                    UndoKind::CreateFile,
+                )
+            };
+            let engine =
+                OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default())
+                    .await?;
+            engine.execute(mutation, context()).await?;
+            let op = engine.undo_state().await?.undo.ok_or("no creation offer")?;
+            drop(engine);
+            let restored = Journal::undo_state(&journal)?;
+            assert_eq!(restored.kind, Some(kind), "creation kind lost across restart");
+            assert_eq!(restored.undo, Some(op), "creation identity lost across restart");
+            let engine =
+                OperationEngine::open(journal, Arc::new(LocalBackend), Limits::default()).await?;
+            let data = if directory { child.join("data") } else { child.clone() };
+            match scenario {
+                "written" => fs::write(&data, b"keep me")?,
+                "replaced" => {
+                    fs::rename(&child, &saved)?;
+                    if directory {
+                        fs::create_dir(&child)?;
+                    } else {
+                        fs::File::create_new(&child)?;
+                    }
+                },
+                "reparented" => {
+                    fs::rename(&parent, &saved)?;
+                    fs::create_dir(&parent)?;
+                    fs::rename(saved.join("child"), &child)?;
+                },
+                _ => {},
+            }
+            let before = identity(&child).await?;
+            let result = engine.undo_create(op, context()).await;
+            if scenario == "empty" {
+                let (_, removed) = result?;
+                assert_eq!(removed, uri(&child)?, "wrong undo path");
+                hics_fm_test_fs::assert_absent!(child, "empty object survived undo");
+                assert!(engine.undo_create(op, context()).await.is_err(), "undo replayed");
+            } else {
+                assert!(result.is_err(), "unsafe undo accepted for {kind:?} {scenario}");
+                assert_eq!(identity(&child).await?, before, "changed object lost for {scenario}");
+                if scenario == "written" {
+                    assert_eq!(fs::read(data)?, b"keep me", "new data removed during undo");
+                }
+            }
+        }
+    }
+    Ok(())
+}

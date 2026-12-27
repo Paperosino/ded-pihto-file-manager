@@ -569,6 +569,8 @@ pub struct OpContext {
     /// Shared open directory for a bounded local copy group. Consumers must check
     /// both the descriptor and the current path against the expected identity.
     pub batch_directory: Option<(Uri, std::sync::Arc<std::fs::File>)>,
+    /// Creation undo only. Require the original parent and an empty child.
+    pub creation_parent: Option<LocalIdentity>,
     /// Cooperative pause shared by one copy job and its child scopes.
     pub copy_pause: Option<std::sync::Arc<CopyPause>>,
 }
@@ -588,6 +590,7 @@ impl OpContext {
             rename_source_guard: None,
             portal_sources: None,
             batch_directory: None,
+            creation_parent: None,
             copy_pause: None,
         }
     }
@@ -606,6 +609,7 @@ impl OpContext {
             rename_source_guard: self.rename_source_guard.clone(),
             portal_sources: self.portal_sources.clone(),
             batch_directory: self.batch_directory.clone(),
+            creation_parent: self.creation_parent,
             copy_pause: self.copy_pause.clone(),
         }
     }

@@ -5325,6 +5325,10 @@ Details: %2</translation>
             <translation>File created.</translation>
         </message>
         <message>
+            <source>Folder created.</source>
+            <translation>Folder created.</translation>
+        </message>
+        <message>
             <source>Undo create</source>
             <translation>Undo create</translation>
         </message>

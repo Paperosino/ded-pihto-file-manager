@@ -638,7 +638,15 @@ def plan(key, matrix, paths, strict=True):
         names.add("script:direction")
         cases.update(("COPY","VIEWS"))
     if key == "REQ-TEST-080":
-        cases.add("SEARCH")
+        names.update(("rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
+                      "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"))
+        cases.update(("SEARCH","BATCH"))
+    if key == "REQ-OPS-132":
+        names.update(("rust:hics-fm-backend-local:mixed_mount_admission_rejects_fat_ntfs_network_and_unavailable_volumes",
+                      "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive",
+                      "rust:hics-fm-backend-local:advisory_window_declines_conflicts_missing_and_mixed_targets_without_writes"))
+    if key == "REQ-ENG-152":
+        names.add("script:ci-reports")
     if key == "REQ-TEST-120":
         names.update(("script:nightly-receipts","script:ci-reports"))
     if key == "REQ-ARCV-076":

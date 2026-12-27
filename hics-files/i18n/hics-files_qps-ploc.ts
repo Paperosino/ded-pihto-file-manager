@@ -5359,6 +5359,10 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉŕéáţéđ.····</translation>
         </message>
         <message>
+            <source>Folder created.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ĉŕéáţéđ.·····</translation>
+        </message>
+        <message>
             <source>Undo create</source>
             <translation>Ĥíĉš Fíĺéš: Úńđó ĉŕéáţé···</translation>
         </message>

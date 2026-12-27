@@ -64,6 +64,13 @@ pub(crate) fn remove_one(
     context.check()?;
     let (parent, name) = namespace::split(uri)?;
     let dir = namespace::open(parent, uri)?;
+    if let Some(parent_id) = context.creation_parent {
+        let current = super::stat_at(dir.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+            .map_err(|e| VfsError::from_io(e, uri))?;
+        if !current.local_identity.is_some_and(|id| parent_id.matches_observation(id)) {
+            return Err(VfsError::SourceChanged { uri: uri.clone() });
+        }
+    }
     observe(Step::Parent);
     context.check()?;
     let pin = namespace::opened(&dir, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
@@ -77,6 +84,12 @@ pub(crate) fn remove_one(
         let current =
             super::stat_at(file.as_raw_fd(), component, Follow::NoFollow, StatSync::Refresh)
                 .map_err(|e| VfsError::from_io(e, uri))?;
+        if context.creation_parent.is_some()
+            && !directory
+            && (current.kind != EntryKind::File || current.size != Some(0))
+        {
+            return Err(VfsError::SourceChanged { uri: uri.clone() });
+        }
         let pinned = component.is_empty();
         observe(if pinned { Step::Descriptor } else { Step::Name });
         context.check()?;

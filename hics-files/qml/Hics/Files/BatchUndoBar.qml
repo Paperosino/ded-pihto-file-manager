@@ -118,15 +118,21 @@ Rectangle {
     radius: Theme.radiusLarge
     color: failure.length ? Theme.errorContainer : Theme.inverseSurface
     Connections {
+        function showJournalOffer() {
+            bar.undone = false;
+            bar.failure = "";
+            bar.offered = true;
+            lifetime.restart();
+            if (bar.paused)
+                lifetime.pause();
+        }
+        function onCreateUndoChanged() {
+            if (bar.renameModel.createUndo && !bar.awaitingUndo)
+                showJournalOffer();
+        }
         function onMoveUndoChanged() {
-            if (bar.renameModel.moveUndo && !bar.awaitingUndo) {
-                bar.undone = false;
-                bar.failure = "";
-                bar.offered = true;
-                lifetime.restart();
-                if (bar.paused)
-                    lifetime.pause();
-            }
+            if (bar.renameModel.moveUndo && !bar.awaitingUndo)
+                showJournalOffer();
         }
         function onBusyChanged() {
             if (!bar.awaitingUndo || bar.renameModel.busy)
@@ -167,6 +173,9 @@ Rectangle {
             clip: true
             Label {
                 id: message
+                readonly property string creationText: bar.renameModel.createFolderUndo ? qsTr(
+                                                                                              "Folder created.") :
+                                                                                          qsTr("File created.")
                 objectName: "batchUndoMessage"
                 width: scroller.availableWidth
                 text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.undone || (
@@ -176,7 +185,7 @@ Rectangle {
                                                                               bar.renameModel.trashUndo
                                                                               ? qsTr("Moved to Trash.") :
                                                                                 bar.renameModel.createUndo
-                                                                                ? qsTr("File created.") :
+                                                                                ? message.creationText :
                                                                                   bar.renameModel.groupedMove
                                                                                   ? qsTr("Items moved.") :
                                                                                     bar.renameModel.moveUndo

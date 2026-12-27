@@ -31,6 +31,8 @@ pub enum UndoKind {
     RenameGroup,
     /// Undo an empty file creation by removing that exact created object.
     CreateFile,
+    /// Remove the checked directory only while it is still empty.
+    CreateFolder,
 }
 
 /// Consistent offer IDs and presentation from a single journal read.
@@ -61,11 +63,7 @@ impl Journal {
             return Ok(UndoState { undo: Some(plan.op), redo: None, kind: Some(kind) });
         }
         if let Some(plan) = self.last_create()? {
-            return Ok(UndoState {
-                undo: Some(plan.op),
-                redo: None,
-                kind: Some(UndoKind::CreateFile),
-            });
+            return Ok(UndoState { undo: Some(plan.op), redo: None, kind: Some(plan.kind) });
         }
         let undo = self.last_batch()?;
         let redo = self.last_redo()?;
@@ -137,7 +135,7 @@ impl Journal {
         }))
     }
 
-    /// Offer only the last fully observed empty-file creation.
+    /// Offer only the last fully observed creation with a recorded parent.
     pub(super) fn last_create(&self) -> Result<Option<CreatePlan>, JournalError> {
         if self.tail_offset().is_some() || self.unresolved().next().is_some() {
             return Ok(None);
@@ -157,16 +155,31 @@ impl Journal {
             return Ok(None);
         };
         let Some(Event {
-            kind: EventKind::Begin { kind: MutationKind::CreateFile, source: None, target, .. },
+            kind: EventKind::Begin { kind, source: None, target, create_file, mkdir, .. },
             ..
         }) = events.next()
         else {
             return Ok(None);
         };
-        if target != created || after.birth.is_none() {
+        let (kind, parent) = match (kind, create_file, mkdir) {
+            (MutationKind::CreateFile, Some(policy), None) => {
+                (UndoKind::CreateFile, policy.expected_parent)
+            },
+            (MutationKind::Mkdir, None, Some(policy)) => {
+                (UndoKind::CreateFolder, policy.expected_parent)
+            },
+            _ => return Ok(None),
+        };
+        if target != created || after.birth.is_none() || parent.birth.is_none() {
             return Ok(None);
         }
-        Ok(Some(CreatePlan { op: last.op, target: created.clone(), expected: *after }))
+        Ok(Some(CreatePlan {
+            op: last.op,
+            target: created.clone(),
+            expected: *after,
+            parent,
+            kind,
+        }))
     }
 }
 
@@ -175,6 +188,8 @@ fn parse(raw: &str) -> Result<Uri, VfsError> {
 }
 
 pub(super) struct CreatePlan {
+    parent: ObjectIdentity,
+    kind: UndoKind,
     pub(super) op: OpId,
     target: String,
     expected: ObjectIdentity,
@@ -284,17 +299,23 @@ impl OperationEngine {
             .await?
             .ok_or_else(|| VfsError::InvalidInput("create undo unavailable".into()))?;
         let target = parse(&plan.target)?;
-        let id = plan.expected;
-        let expected = LocalIdentity {
+        let identity = |id: ObjectIdentity| LocalIdentity {
             device_major: id.device_major,
             device_minor: id.device_minor,
             inode: id.inode,
             birth: id.birth,
             mount_id: None,
         };
-        let receipt = self
-            .execute(Mutation::DeletePermanent { source: target.clone(), expected }, context)
-            .await?;
+        let mut context = context;
+        context.creation_parent = Some(identity(plan.parent));
+        let expected = identity(plan.expected);
+        let source = target.clone();
+        let mutation = match plan.kind {
+            UndoKind::CreateFolder => Mutation::RemoveEmptyDirectory { source, expected },
+            UndoKind::CreateFile => Mutation::DeletePermanent { source, expected },
+            _ => return Err(VfsError::InvalidInput("invalid creation kind".into()).into()),
+        };
+        let receipt = self.execute(mutation, context).await?;
         Ok((receipt, target))
     }
 

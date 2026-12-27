@@ -63,8 +63,9 @@ ApplicationWindow {
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
-    readonly property bool nonTrashModalOpen: telemetryDialog.visible || propertyChooser.visible || tarDialog.visible
-                                              || keyEditor.visible || desktop.visible || pickerOpen
+    readonly property bool nonTrashModalOpen: telemetryDialog.visible || propertyChooser.visible
+                                              || tarDialog.visible || keyEditor.visible
+                                              || desktop.visible || pickerOpen
                                               || commandPalette.visible || patternDialog.visible
                                               || undoConflict.visible || properties.visible
                                               || appChooser.visible || riskDialog.visible
@@ -4947,6 +4948,20 @@ ApplicationWindow {
                 filterBar.close();
             view.revealSearchHit(hit);
         }
+    }
+    // Follow the editor owner even when focus moves to the other pane.
+    // An ordinary rename may also invalidate the previous journal offer.
+    component EditJournalObserver: Connections {
+        function onCreatingDirectoryChanged() {
+            if (target && !target.creatingDirectory && !target.creationError.length)
+                batchRenameModel.restoreUndo();
+        }
+    }
+    EditJournalObserver {
+        target: view.entryEditOwner
+    }
+    EditJournalObserver {
+        target: secondaryLoader.item ? secondaryLoader.item.fileView.entryEditOwner : null
     }
     BatchRenameModel {
         id: batchRenameModel

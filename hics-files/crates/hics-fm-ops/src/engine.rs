@@ -705,17 +705,20 @@ impl OperationEngine {
                 return Err(VfsError::SourceChanged { uri: target.clone() }.into());
             }
         }
-        if let Mutation::RemoveEmptyDirectory { source, expected } = &mutation {
+        if let Mutation::RemoveEmptyDirectory { source, expected }
+        | Mutation::DeletePermanent { source, expected } = &mutation
+        {
+            let directory = matches!(mutation, Mutation::RemoveEmptyDirectory { .. });
             if !expected_source.is_some_and(|id| expected.matches_observation(id))
-                || !source_metadata.as_ref().is_some_and(|m| m.kind == EntryKind::Directory)
-            {
-                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
-            }
-        }
-        if let Mutation::DeletePermanent { source, expected } = &mutation {
-            if !expected_source.is_some_and(|actual| expected.matches_observation(actual))
                 || !source_metadata.as_ref().is_some_and(|m| {
-                    matches!(m.kind, EntryKind::File | EntryKind::Symlink | EntryKind::Special)
+                    match (directory, context.creation_parent) {
+                        (true, _) => m.kind == EntryKind::Directory,
+                        (false, Some(_)) => m.kind == EntryKind::File && m.size == Some(0),
+                        (false, None) => matches!(
+                            m.kind,
+                            EntryKind::File | EntryKind::Symlink | EntryKind::Special
+                        ),
+                    }
                 })
             {
                 return Err(VfsError::SourceChanged { uri: source.clone() }.into());
