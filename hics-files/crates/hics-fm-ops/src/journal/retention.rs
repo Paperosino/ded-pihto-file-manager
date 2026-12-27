@@ -218,7 +218,12 @@ impl Journal {
         {
             return Ok(VecDeque::new());
         }
+        // With no outstanding reservations we can check the entire window
+        // once. Each independent Begin must also be unique within the buffer.
         let mut records = Vec::with_capacity(requests.len());
+        let mut encoded = Vec::new();
+        let mut remaining = BTreeMap::new();
+        let mut budget = 0usize;
         let mut ids = VecDeque::with_capacity(requests.len());
         for (src, dst, options, _) in requests {
             let Some(source) = options.expected_source else { return Ok(VecDeque::new()) };
@@ -243,34 +248,94 @@ impl Journal {
                 },
             )?;
             self.validate(&begin)?;
-            let bytes =
-                serde_json::to_vec(&begin).map_err(|_| JournalError::Invalid("copy intent"))?.len()
-                    + 1;
+            let start = encoded.len();
+            serde_json::to_writer(&mut encoded, &begin)
+                .map_err(|_| JournalError::Invalid("copy intent"))?;
+            encoded.push(b'\n');
+            let bytes = encoded.len() - start;
             if bytes > self.limits.record_bytes {
                 return Ok(VecDeque::new());
             }
-            // Step repeats the encoded target. Allow at least the ordinary
-            // identity, warning and terminal record allowance in addition.
-            records.push((begin, bytes * 2 + 8192));
-            ids.push_back((op, observed));
-        }
-        // No reservations existed on entry. Do not rotate history partway
-        // through a window or expose a partial reservation to another writer.
-        for (begin, budget) in &records {
-            if self.space(begin.op, 3, *budget, true).is_err()
-                || self.reservations.insert(begin.op, (3, *budget)).is_some()
-            {
-                self.reservations.clear();
+            // Reserve Begin plus another encoded target and terminal allowance.
+            let allowance = bytes + 8192;
+            let Some(total) = budget.checked_add(bytes + allowance) else {
+                return Ok(VecDeque::new());
+            };
+            if total > self.limits.bytes || remaining.insert(op, (2, allowance)).is_some() {
                 return Ok(VecDeque::new());
             }
+            budget = total;
+            records.push(begin);
+            ids.push_back((op, observed));
         }
-        for (begin, _) in records {
-            if let Err(error) = self.append_record(begin, true) {
-                self.poisoned = true;
-                return Err(error);
-            }
+        // Operation count was checked above. No other writer can consume
+        // capacity between this check and installation of the remaining slots.
+        if self.events.len() + records.len() * 3 > self.limits.events
+            || self.bytes.checked_add(budget).is_none_or(|n| n > self.limits.bytes)
+        {
+            return Ok(VecDeque::new());
         }
-        self.sync_for_recovery()?;
+        // Keep individual JSONL recovery records, including on a short write.
+        self.write_records(&encoded, true)?;
+        self.reservations = remaining;
+        for begin in records {
+            self.accept(begin);
+        }
         Ok(ids)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hics_fm_vfs::{CopyFileOptions, LocalIdentity};
+
+    #[test]
+    fn copy_window_reserves_whole_group_before_writing() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        let mut options = CopyFileOptions::private_data();
+        options.expected_source = Some(LocalIdentity {
+            device_major: 1,
+            device_minor: 2,
+            inode: 3,
+            mount_id: None,
+            birth: None,
+        });
+        let source = Uri::parse("file:///source")?;
+        let requests = [
+            (source.clone(), Uri::parse("file:///first")?, options, 1),
+            (source, Uri::parse("file:///second")?, options, 1),
+        ];
+        for limits in [Limits { events: 5, ..Limits::default() }, Limits::new(16384, 8192, 6, 2)] {
+            let mut journal = Journal::open(&path, limits)?;
+            assert!(
+                journal.begin_copy_window(&requests)?.is_empty(),
+                "insufficient terminal capacity must decline the entire window"
+            );
+            assert!(journal.reservations.is_empty(), "decline leaked a reservation");
+            assert_eq!(std::fs::metadata(&path)?.len(), 0, "decline wrote a partial intent");
+        }
+        let limits = Limits { events: 6, operations: 2, ..Limits::default() };
+        let mut journal = Journal::open(&path, limits)?;
+        let ids = journal.begin_copy_window(&requests)?;
+        assert_eq!(ids.len(), 2, "exact event and operation capacity must suffice");
+        let raw = std::fs::read(&path)?;
+        assert_eq!(journal.image.as_deref(), Some(raw.as_slice()), "rotation image diverged");
+        for (event, (id, _)) in journal.events().iter().zip(&ids) {
+            assert_eq!(event.op, *id, "intent order differs from queue order");
+            let allowance = serde_json::to_vec(event)?.len() + 1 + 8192;
+            assert_eq!(
+                journal.reservations.get(id),
+                Some(&(2, allowance)),
+                "Begin must consume only its own encoded line and one slot"
+            );
+        }
+        drop(journal);
+        let reopened = Journal::open_existing(&path, limits)?;
+        for (op, _) in ids {
+            assert_eq!(reopened.state(op), Some(State::Pending), "recovery lost a pending copy");
+        }
+        Ok(())
     }
 }

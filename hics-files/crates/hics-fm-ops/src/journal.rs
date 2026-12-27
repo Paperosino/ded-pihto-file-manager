@@ -564,20 +564,7 @@ impl Journal {
             !matches!(event.kind, EventKind::StepDone { .. } | EventKind::BatchPlan { .. });
         let boundary = boundary
             && !matches!(event.kind, EventKind::CopyPart { index, count, .. } if index + 1 < count);
-        if let Err(error) = self
-            .file
-            .write_all(&bytes)
-            .and_then(|()| if boundary && !defer { self.file.sync_all() } else { Ok(()) })
-        {
-            self.poisoned = true;
-            return Err(error.into());
-        }
-        self.bytes += bytes.len();
-        if self.bytes > IMAGE_LIMIT {
-            self.image = None;
-        } else if let Some(image) = &mut self.image {
-            image.extend_from_slice(&bytes);
-        }
+        self.write_records(&bytes, boundary && !defer)?;
         if let Some((events, size)) = self.reservations.get_mut(&event.op) {
             *events -= 1;
             *size -= bytes.len();
@@ -594,6 +581,25 @@ impl Journal {
         self.accept(event);
         Ok(())
     }
+
+    fn write_records(&mut self, bytes: &[u8], sync: bool) -> Result<(), JournalError> {
+        if let Err(error) = self
+            .file
+            .write_all(bytes)
+            .and_then(|()| if sync { self.file.sync_all() } else { Ok(()) })
+        {
+            self.poisoned = true;
+            return Err(error.into());
+        }
+        self.bytes += bytes.len();
+        if self.bytes > IMAGE_LIMIT {
+            self.image = None;
+        } else if let Some(image) = &mut self.image {
+            image.extend_from_slice(bytes);
+        }
+        Ok(())
+    }
+
     fn accept(&mut self, event: Event) {
         if let EventKind::Begin { kind: MutationKind::UserMetadata, observed: Some(id), .. } =
             &event.kind

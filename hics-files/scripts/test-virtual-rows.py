@@ -536,6 +536,41 @@ def run(root, rtl, check_activation=False):
             raise RuntimeError("undo copy replaced the source")
         print("PASS AT-SPI undo copy preserves source and sibling", rtl, flush=True)
 
+        # Limit irreversible confirmation to this application's dialog.
+        application = table.get_application()
+        if not application or application.get_process_id() != app.pid:
+            raise RuntimeError("unexpected application for permanent deletion")
+
+        def trash_entries():
+            return set(trashed.parent.iterdir()) | set(receipt.parent.iterdir())
+
+        previous_trash = trash_entries()
+        for choice in ("Cancel", "Delete forever"):
+            menu_action(renamed, "Delete permanently…")
+            confirm = until(lambda: visible_named(application, button, "Delete forever"))
+            footer = confirm.get_parent()
+            cancel = until(lambda: visible_named(footer, button, "Cancel"))
+            until(lambda: cancel.get_state_set().contains(Atspi.StateType.FOCUSED))
+            verify_transfer(cut, False)
+            if renamed.stat().st_ino != original.st_ino or trash_entries() != previous_trash:
+                raise RuntimeError("file changed before permanent deletion was confirmed")
+            activate_named(footer, button, choice)
+            until(lambda: not visible_named(application, button, "Delete forever"))
+            if choice == "Cancel":
+                until(parent_rows)
+                verify_transfer(cut, False)
+                if renamed.stat().st_ino != original.st_ino or trash_entries() != previous_trash:
+                    raise RuntimeError("cancelling permanent deletion changed the source or trash")
+                print("PASS AT-SPI cancel permanent deletion", rtl, flush=True)
+
+        until(lambda: not renamed.exists() and single_row(destination))
+        if (set(destination.parent.iterdir()) != {destination}
+                or set(destination.iterdir()) != {cut} or cut.is_symlink()
+                or cut.stat().st_ino != identity or cut.read_bytes() != b"AT-SPI file"
+                or trash_entries() != previous_trash):
+            raise RuntimeError("permanent deletion affected a sibling or used the trash")
+        print("PASS AT-SPI permanent deletion bypasses trash", rtl, flush=True)
+
 
 for direction in (0,1):
     with tempfile.TemporaryDirectory() as tmp:

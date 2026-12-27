@@ -83,6 +83,17 @@ fn verify_ancestry(
     Ok(())
 }
 
+// A detached mount can also have a self-parenting top directory. Only the
+// process root can terminate a successful walk. Recheck it on each pass.
+fn verify_root(location: Location, directory: &Uri) -> Result<(), VfsError> {
+    let root = crate::namespace::open(b"/", directory)?;
+    let id = identity(&root, directory)?;
+    if location != (key(id), id.mount_id) {
+        return Err(VfsError::DestinationChanged { uri: directory.clone() });
+    }
+    Ok(())
+}
+
 fn trace_ancestry(
     mut current: File,
     directory: &Uri,
@@ -122,6 +133,7 @@ fn trace_ancestry(
         .map_err(|e| VfsError::from_io(e, directory))?;
         let parent_id = identity(&parent, directory)?;
         if location == (key(parent_id), parent_id.mount_id) {
+            verify_root(location, directory)?;
             return Ok(chain);
         }
         current = parent;
@@ -132,6 +144,31 @@ fn trace_ancestry(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_process_root_can_end_the_parent_walk() -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let uri = Uri::from_absolute_bytes(temp.path().as_os_str().as_encoded_bytes())?;
+        let leaf = identity(&File::open(temp.path())?, &uri)?;
+        assert!(
+            matches!(
+                verify_root((key(leaf), leaf.mount_id), &uri),
+                Err(VfsError::DestinationChanged { uri: changed }) if changed == uri
+            ),
+            "a self-parenting subtree must not be accepted as the process root"
+        );
+        let root = identity(&File::open("/")?, &uri)?;
+        verify_root((key(root), root.mount_id), &uri)?;
+        let other_mount = Some(root.mount_id.unwrap_or_default().wrapping_add(1));
+        assert!(
+            matches!(
+                verify_root((key(root), other_mount), &uri),
+                Err(VfsError::DestinationChanged { .. })
+            ),
+            "matching root device and inode must not hide a different mount"
+        );
+        Ok(())
+    }
 
     #[test]
     fn reparented_ancestor_changes_chain_even_with_same_leaf_and_depth()
