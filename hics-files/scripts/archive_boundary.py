@@ -55,6 +55,78 @@ def decoder(codec):
               in worker, key)
 
 
+def zip_workers():
+    import random
+    payload = random.Random(87).randbytes(2510000)
+
+    def bundle(name, data):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as writer:
+            writer.writestr(name, data)
+        return out.getvalue()
+
+    def traced(label, args, expected):
+        path = root / (label + ".trace")
+        result = subprocess.run(["/usr/bin/strace", "-ff", "-s512", "-o", path,
+                                 "-e", "execve", cli, *args], env=env,
+                                capture_output=True, timeout=30)
+        launches = [line for p in root.glob(path.name + ".*")
+                    for line in p.read_text().splitlines()
+                    if 'execve("/decoder"' in line and line.endswith("= 0")]
+        check(len(launches) == len(expected), (label, launches))
+        for mode in set(expected):
+            check(sum(f'"--internal-hics-archive-snapshot", "{mode}"' in line
+                      for line in launches) == expected.count(mode), (label, mode))
+        return result
+
+    src = root / "plain.zip"
+    url = "archive://" + quote(str(src)) + "!/x"
+    original = bundle("x", payload)
+    src.write_bytes(original)
+    read = traced("single", ["read", url], ["deflate"])
+    check(read.returncode == 0 and read.stdout == payload, "single member bytes")
+    target = root / "copied"
+    copy = traced("copy", ["--op", "copy", url, target, "--json"], ["deflate"])
+    check(copy.returncode == 0 and target.read_bytes() == payload and
+          b'"event":"committed"' in copy.stdout, "stream copy not committed")
+    src.write_bytes(bundle("x", b""))
+    empty = root / "empty"
+    copy = traced("empty", ["--op", "copy", url, empty, "--json"], ["deflate"])
+    check(copy.returncode == 0 and empty.read_bytes() == b"", "empty stream finish")
+    src.write_bytes(original)
+    dest = root / "published"
+    unpack = traced("publish", ["--op", "extract", src, dest, "--json"], ["deflate"])
+    check(unpack.returncode == 0 and (dest / "x").read_bytes() == payload, "extracted bytes")
+    src.write_bytes(bundle("inner.zip", original))
+    nested = "archive://archive%3A%2F%2F" + quote(str(src), safe="") + "!/inner.zip!/x"
+    read = traced("nested", ["read", nested], ["deflate", "deflate"])
+    check(read.returncode == 0 and read.stdout == payload, "nested bytes")
+    central = original.index(b"PK\x01\x02")
+    src.write_bytes(original[:central])
+    read = traced("salvage", ["read", url], ["recover", "deflate"])
+    check(read.returncode == 0 and read.stdout == payload, "recovered bytes")
+    # Invalid first Deflate block forces a worker error, independently of CRC.
+    malformed = bytearray(original)
+    malformed[31] |= 0x06  # local header + one byte filename, reserved BTYPE
+    src.write_bytes(malformed)
+    broken = root / "broken"
+    result = traced("broken", ["--op", "copy", url, broken, "--json"], ["deflate"])
+    check(result.returncode != 0 and not broken.exists() and
+          b'"event":"committed"' not in result.stdout, "worker failure published")
+    damaged = bytearray(original)
+    damaged[central + 16] ^= 1
+    src.write_bytes(damaged)
+    read = traced("crc", ["read", url], ["deflate"])
+    check(read.returncode != 0 and not read.stdout, "unverified output escaped")
+    bad_copy = root / "bad-copy"
+    copy = traced("copy-crc", ["--op", "copy", url, bad_copy, "--json"], ["deflate"])
+    check(copy.returncode != 0 and not bad_copy.exists() and
+          b'"event":"committed"' not in copy.stdout, "invalid stream committed")
+    bad = root / "bad-output"
+    unpack = traced("discard", ["--op", "extract", src, bad, "--json"], ["deflate"])
+    check(unpack.returncode != 0 and not bad.exists(), "corrupted output published")
+
+
 def extract(src, dest):
     return subprocess.run([cli, "--op", "extract", src, dest, "--json"],
                           env=env, capture_output=True, timeout=20)
@@ -106,6 +178,8 @@ with tempfile.TemporaryDirectory(prefix="archive-check-") as directory:
     for variant in (rar4, rar5):
         decoder(variant)
     print("PASS optional RAR4/5 sandbox and limits")
+    zip_workers()
+    print("PASS isolated ZIP, nested read, recovery and CRC refusal")
     modes()
     print("PASS unprivileged TAR modes and bytes")
     rejected()

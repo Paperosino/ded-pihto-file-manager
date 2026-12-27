@@ -24,6 +24,7 @@ use std::{
 enum DecodeState {
     Stored,
     Deflate(DeflateState),
+    Worker(super::archive_worker::MemberPipe),
 }
 
 struct DeflateState {
@@ -104,6 +105,9 @@ impl Archive {
         let state = match method {
             0 if declared_compressed == declared_size => DecodeState::Stored,
             0 => return invalid("inconsistent stored ZIP size"),
+            8 if super::archive_worker::registered() => {
+                DecodeState::Worker(super::archive_worker::MemberPipe::new(declared_compressed))
+            },
             8 => DecodeState::Deflate(DeflateState {
                 decoder: Decompress::new(false),
                 buffer: vec![0; self.chunk.min(MAX_STREAM_INPUT_BLOCK)],
@@ -151,6 +155,9 @@ impl MemberStream {
     pub(crate) fn fail(&mut self) {
         if self.verified.is_none() {
             self.failed = true;
+            if matches!(self.state, DecodeState::Worker(_)) {
+                self.state = DecodeState::Stored;
+            }
         }
     }
 
@@ -235,7 +242,9 @@ impl MemberStream {
         if self.position != self.declared_size {
             return invalid("archive entry size mismatch");
         }
-        if matches!(&self.state, DecodeState::Deflate(_)) {
+        if let DecodeState::Worker(pipe) = &mut self.state {
+            pipe.finish(&self.file, self.payload_start, self.declared_size, cx)?;
+        } else if matches!(&self.state, DecodeState::Deflate(_)) {
             self.finish_deflate(cx)?;
         }
         let computed =
@@ -283,6 +292,7 @@ impl MemberStream {
             DecodeState::Stored => {
                 read_stored(file, *payload_start, *declared_size, *position, want, cx)
             },
+            DecodeState::Worker(pipe) => pipe.read(file, *payload_start, *declared_size, want, cx),
             DecodeState::Deflate(deflate) => {
                 read_deflate(file, *payload_start, *position, deflate, want, cx)
             },

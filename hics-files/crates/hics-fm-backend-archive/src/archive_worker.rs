@@ -48,9 +48,18 @@ impl Write for Disk {
     }
 }
 
-/// Handle the private worker before Qt or the async runtime starts.
+// Only executables with the private entry point can re-exec themselves.
+// Both shipped entry points register before accepting any archive request.
+static REGISTERED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+
+pub(super) fn registered() -> bool {
+    REGISTERED.get().is_some()
+}
+
+/// Register and handle the private worker before Qt or the async runtime starts.
 #[must_use]
 pub fn archive_process() -> Option<bool> {
+    REGISTERED.get_or_init(|| ());
     (std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new(FLAG)))
         .then(|| decode().is_ok())
 }
@@ -78,6 +87,12 @@ fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(2);
     match args.next().as_deref() {
         None => decode_to(source, len, &mut out)?,
+        Some("recover") => {
+            let (rows, _) = super::recovery::scan_local(&mut { source }, None)?;
+            for row in rows {
+                out.write_all(&row.offset.to_le_bytes())?;
+            }
+        },
         Some("deflate") => {
             let start = args.next().ok_or("missing offset")?.parse()?;
             let compressed = args.next().ok_or("missing length")?.parse()?;
@@ -318,21 +333,179 @@ fn decode_member(
     })
 }
 
+// Nested ZIP offsets are relative to the inner snapshot. Never apply
+// those offsets to the original archive. Only stage the compressed range.
+pub(super) fn isolated_member(
+    reader: &mut dyn super::Input,
+    start: u64,
+    record: &super::Record,
+    ctx: Option<&super::OpContext>,
+    emit: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<()> {
+    if let Some(file) = reader.backing_file() {
+        return plain_member(file, start, record, ctx, emit);
+    }
+    let disk = stage_range(reader, record.compressed, ctx)?;
+    plain_member(&disk.file, 0, record, ctx, emit)
+}
+
+fn stage_range(
+    reader: &mut dyn super::Input,
+    mut left: u64,
+    ctx: Option<&super::OpContext>,
+) -> Result<Disk> {
+    let mut disk = private_disk()?;
+    let mut buf = vec![0; super::DEFAULT_CHUNK];
+    while left != 0 {
+        if let Some(cx) = ctx {
+            cx.check()?;
+        }
+        let count = usize::try_from(left.min(buf.len() as u64))?;
+        let part = buf.get_mut(..count).ok_or(super::Error::Invalid("invalid ZIP range"))?;
+        reader.read_exact(part)?;
+        disk.write_all(part)?;
+        left -= count as u64;
+    }
+    Ok(disk)
+}
+
+pub(super) fn recovery_offsets(
+    reader: &mut dyn super::Input,
+    len: u64,
+    ctx: Option<&super::OpContext>,
+) -> Result<Vec<u8>> {
+    let input = if let Some(file) = reader.backing_file() {
+        File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?
+    } else {
+        reader.rewind()?;
+        let disk = stage_range(reader, len, ctx)?;
+        File::open(format!("/proc/self/fd/{}", disk.file.as_raw_fd()))?
+    };
+    let mut child = decoder(input)?.arg("recover").spawn()?;
+    let mut offsets = Vec::new();
+    run(
+        &mut child,
+        |part| {
+            offsets.extend_from_slice(part);
+            Ok(())
+        },
+        8 * super::MAX_ARCHIVE_CONFIGURED_ENTRIES,
+        ctx,
+    )?;
+    Ok(offsets)
+}
+
 pub(super) fn plain_member(
     file: &File,
     start: u64,
     record: &super::Record,
-    ctx: &super::OpContext,
+    ctx: Option<&super::OpContext>,
     emit: impl FnMut(&[u8]) -> Result<()>,
 ) -> Result<()> {
+    let mut child = start_member(file, start, record.compressed, record.size)?;
+    run(&mut child, emit, record.size, ctx)
+}
+
+fn start_member(
+    file: &File,
+    start: u64,
+    compressed: u64,
+    size: u64,
+) -> Result<std::process::Child> {
     let input = File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
-    let mut child = decoder(input)?
+    Ok(decoder(input)?
         .arg("deflate")
         .arg(start.to_string())
-        .arg(record.compressed.to_string())
-        .arg(record.size.to_string())
-        .spawn()?;
-    run(&mut child, emit, record.size, Some(ctx))
+        .arg(compressed.to_string())
+        .arg(size.to_string())
+        .spawn()?)
+}
+
+// Pull-only cursor. Spawn on the first read, never at the declaration stage.
+// A paused copy retains at most a pipe of unread output and no staging file.
+pub(super) struct MemberPipe {
+    compressed: u64,
+    child: Option<std::process::Child>,
+}
+
+impl MemberPipe {
+    pub(super) fn new(compressed: u64) -> Self {
+        Self { compressed, child: None }
+    }
+
+    fn ensure(&mut self, file: &File, start: u64, size: u64) -> Result<&mut std::process::Child> {
+        if self.child.is_none() {
+            self.child = Some(start_member(file, start, self.compressed, size)?);
+        }
+        self.child.as_mut().ok_or(super::Error::Invalid("missing archive worker"))
+    }
+
+    pub(super) fn read(
+        &mut self,
+        file: &File,
+        start: u64,
+        size: u64,
+        want: usize,
+        cx: &super::OpContext,
+    ) -> Result<Vec<u8>> {
+        use rustix::event::{PollFd, PollFlags, Timespec, poll};
+        let child = self.ensure(file, start, size)?;
+        let pipe = child.stdout.as_mut().ok_or(super::Error::Invalid("missing archive pipe"))?;
+        let mut bytes = vec![0; want];
+        let began = std::time::Instant::now();
+        let tick = Timespec { tv_sec: 0, tv_nsec: 40_000_000 };
+        let mut filled = 0;
+        while filled < want {
+            cx.check()?;
+            if began.elapsed() >= std::time::Duration::from_secs(120) {
+                return invalid("archive worker timeout");
+            }
+            match poll(&mut [PollFd::new(&*pipe, PollFlags::IN)], Some(&tick)) {
+                Ok(0) | Err(rustix::io::Errno::INTR) => continue,
+                Err(error) => return Err(error.into()),
+                Ok(_) => {},
+            }
+            let n = pipe.read(
+                bytes.get_mut(filled..).ok_or(super::Error::Invalid("invalid stream range"))?,
+            )?;
+            if n == 0 {
+                return invalid("incomplete archive stream");
+            }
+            filled += n;
+        }
+        Ok(bytes)
+    }
+
+    pub(super) fn finish(
+        &mut self,
+        file: &File,
+        start: u64,
+        size: u64,
+        cx: &super::OpContext,
+    ) -> Result<()> {
+        // Even empty members must decode and terminate cleanly. No bytes
+        // beyond the declared length may be accepted during finish.
+        let child = self.ensure(file, start, size)?;
+        run(child, |_| invalid("excess ZIP member output"), 0, Some(cx))?;
+        self.child = None;
+        Ok(())
+    }
+}
+
+impl Drop for MemberPipe {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            drop(child.stdout.take());
+            if let Err(error) = child.kill() {
+                if error.kind() != io::ErrorKind::InvalidInput {
+                    eprintln!("archive worker termination failed: {error}");
+                }
+            }
+            if let Err(error) = child.wait() {
+                eprintln!("archive worker wait failed: {error}");
+            }
+        }
+    }
 }
 
 pub(super) fn snapshot(file: &File, cx: Option<&super::OpContext>) -> Result<File> {

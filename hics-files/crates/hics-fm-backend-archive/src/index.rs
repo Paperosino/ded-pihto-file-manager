@@ -6,8 +6,19 @@ use super::{
 use hics_fm_vfs::OpContext;
 use std::io::{Read, Seek, SeekFrom};
 
-pub(super) trait Input: Read + Seek + Send + Sync {}
-impl<T: Read + Seek + Send + Sync> Input for T {}
+pub(super) trait Input: Read + Seek + Send + Sync {
+    fn backing_file(&self) -> Option<&std::fs::File>;
+}
+impl Input for std::fs::File {
+    fn backing_file(&self) -> Option<&std::fs::File> {
+        Some(self)
+    }
+}
+impl<T: AsRef<[u8]> + Send + Sync> Input for std::io::Cursor<T> {
+    fn backing_file(&self) -> Option<&std::fs::File> {
+        None
+    }
+}
 
 pub(super) fn read_at(source: &mut dyn Input, offset: u64, len: usize) -> Result<Vec<u8>> {
     source.seek(SeekFrom::Start(offset))?;

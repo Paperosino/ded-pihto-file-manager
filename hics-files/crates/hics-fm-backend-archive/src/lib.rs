@@ -505,6 +505,18 @@ impl Archive {
                 }
             },
             0 => return invalid("inconsistent stored ZIP size"),
+            8 if archive_worker::registered() => {
+                let mut left = r.size;
+                archive_worker::isolated_member(reader, start, r, ctx, |bytes| {
+                    left = left
+                        .checked_sub(bytes.len() as u64)
+                        .ok_or(Error::Invalid("excess ZIP member output"))?;
+                    emit(bytes)
+                })?;
+                if left != 0 {
+                    return invalid("short ZIP member output");
+                }
+            },
             8 => inflate(reader, r.compressed, r.size, chunk, ctx, &mut emit)?,
             method => return Err(Error::Method(method)),
         }

@@ -7,11 +7,12 @@ use super::{
 use hics_fm_vfs::OpContext;
 use std::io::SeekFrom;
 
-fn candidate(src: &mut dyn Input, pos: u64, len: u64, work: &mut u64) -> Result<(Record, u64)> {
+fn header(src: &mut dyn Input, pos: u64, len: u64) -> Result<(Record, u64, u64)> {
     let h = read_at(src, pos, 30)?;
     let names = usize::from(word(&h, 26)?);
     let extra = usize::from(word(&h, 28)?);
-    if names == 0
+    if !h.starts_with(b"PK\x03\x04")
+        || names == 0
         || names > 1024
         || extra > 4096
         || word(&h, 6)? & !0x806 != 0
@@ -40,6 +41,11 @@ fn candidate(src: &mut dyn Input, pos: u64, len: u64, work: &mut u64) -> Result<
     if (r.dir && r.size != 0) || (r.method == 0 && r.compressed != r.size) {
         return invalid("invalid member size");
     }
+    Ok((r, start, end))
+}
+
+fn candidate(src: &mut dyn Input, pos: u64, len: u64, work: &mut u64) -> Result<(Record, u64)> {
+    let (r, start, end) = header(src, pos, len)?;
     let count = usize::try_from(r.size.min(4096))?;
     let mut sample = [0; 4096];
     if r.method == 0 {
@@ -71,6 +77,56 @@ fn candidate(src: &mut dyn Input, pos: u64, len: u64, work: &mut u64) -> Result<
 }
 
 pub(super) fn scan(src: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(Vec<Record>, u64)> {
+    let len = src.seek(SeekFrom::End(0))?;
+    if !super::archive_worker::registered() {
+        return scan_local(src, ctx);
+    }
+    let offsets = super::archive_worker::recovery_offsets(src, len, ctx)?;
+    from_offsets(src, len, &offsets, ctx)
+}
+
+// Only offsets cross the worker boundary. Re-read all names, sizes and
+// permissions from the pinned input and reject overlapping or forged ranges.
+fn from_offsets(
+    src: &mut dyn Input,
+    len: u64,
+    offsets: &[u8],
+    ctx: Option<&OpContext>,
+) -> Result<(Vec<Record>, u64)> {
+    if offsets.is_empty()
+        || offsets.len() % 8 != 0
+        || offsets.len() as u64 > MAX_ARCHIVE_CONFIGURED_ENTRIES * 8
+    {
+        return invalid("invalid recovery offset table");
+    }
+    let mut rows = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut next = 0;
+    let mut index_bytes = 0;
+    for bytes in offsets.chunks_exact(8) {
+        if let Some(cx) = ctx {
+            cx.check()?;
+        }
+        let at =
+            u64::from_le_bytes(bytes.try_into().map_err(|_| Error::Invalid("invalid offset"))?);
+        if at < next || len.saturating_sub(at) < 30 {
+            return invalid("invalid recovery offset");
+        }
+        let (record, _, end) = header(src, at, len)?;
+        next = end;
+        index_bytes += 46 + u64::try_from(record.raw.len())?;
+        if index_bytes > MAX_ARCHIVE_INDEX_BYTES || !seen.insert(record.path.clone()) {
+            return invalid("duplicate or oversized recovery index");
+        }
+        rows.push(record);
+    }
+    super::index::validated(rows, len, ctx)
+}
+
+pub(super) fn scan_local(
+    src: &mut dyn Input,
+    ctx: Option<&OpContext>,
+) -> Result<(Vec<Record>, u64)> {
     let len = src.seek(SeekFrom::End(0))?;
     let mut pos = 0;
     let mut rows = Vec::new();
@@ -128,4 +184,29 @@ pub(super) fn scan(src: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(Vec<
         return invalid("no recoverable ZIP members");
     }
     super::index::validated(rows, len, ctx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_forged_salvage_offsets() -> Result<()> {
+        let mut bytes = vec![0_u8; 31];
+        bytes[..4].copy_from_slice(b"PK\x03\x04");
+        bytes[26] = 1;
+        bytes[30] = b'x';
+        let mut input = std::io::Cursor::new(bytes);
+        let zero = 0_u64.to_le_bytes();
+        let (rows, _) = from_offsets(&mut input, 31, &zero, None)?;
+        assert_eq!(rows.len(), 1);
+        for bad in [vec![], vec![0; 7], vec![0; 16], vec![255; 8], 1_u64.to_le_bytes().to_vec()] {
+            assert!(
+                from_offsets(&mut input, 31, &bad, None).is_err(),
+                "accepted invalid offsets {bad:?}"
+            );
+        }
+        input.get_mut()[0] = 0;
+        assert!(from_offsets(&mut input, 31, &zero, None).is_err(), "accepted non-ZIP signature");
+        Ok(())
+    }
 }

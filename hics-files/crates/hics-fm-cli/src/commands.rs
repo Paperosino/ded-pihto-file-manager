@@ -420,7 +420,15 @@ pub(super) fn run(
         if matches!(job, Job::Search(..)) {
             hics_fm_search::limit_index_heap()?;
         }
-        let rt = factory(crate::RuntimeMode::Local)?;
+        // The archive provider schedules the pinned stream on the VFS blocking
+        // pool. Its admission task must run on a worker, not the command thread.
+        let mode = match &job {
+            Job::Files { sources, .. } if sources.iter().any(Uri::is_archive) => {
+                crate::RuntimeMode::Parallel
+            },
+            _ => crate::RuntimeMode::Local,
+        };
+        let rt = factory(mode)?;
         rt.block_on(async {
             let ctx = OpContext::new(DirGeneration(1));
             let token = ctx.cancellation.clone();

@@ -76,7 +76,7 @@ impl Archive {
                 if input.compression() != zip::CompressionMethod::Deflated {
                     return invalid("inconsistent ZIP compression");
                 }
-                super::archive_worker::plain_member(&self.file, start, r, ctx, emit)?;
+                super::archive_worker::plain_member(&self.file, start, r, Some(ctx), emit)?;
             } else {
                 if r.flags & 1 == 0
                     && (r.method != 0 || input.compression() != zip::CompressionMethod::Stored)

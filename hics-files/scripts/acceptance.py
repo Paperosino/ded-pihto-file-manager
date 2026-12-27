@@ -444,6 +444,7 @@ def audit_script(stage,text):
                           "PASS ISO SquashFS AppImage and deb"])
     elif stage=="script:archive-boundary":
         exact_lines(text,["PASS optional RAR4/5 sandbox and limits",
+                          "PASS isolated ZIP, nested read, recovery and CRC refusal",
                           "PASS unprivileged TAR modes and bytes",
                           "PASS ten unsafe ZIP refusals and intact sentinel"])
     elif stage=="script:archive-legacy":
