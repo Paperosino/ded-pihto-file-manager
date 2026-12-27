@@ -133,16 +133,22 @@ pub(super) fn body(
     size: u64,
     link: link::Link,
 ) -> reqwest::Body {
+    metered(tokio_util::io::ReaderStream::with_capacity(reader, link.chunk(256 * 1024)), size)
+}
+
+fn metered(
+    input: impl futures::Stream<Item = std::io::Result<tokio_util::bytes::Bytes>> + Send + 'static,
+    size: u64,
+) -> reqwest::Body {
     use futures::TryStreamExt;
     let meter = crate::progress::Meter::current();
     let mut done = 0;
-    let stream = tokio_util::io::ReaderStream::with_capacity(reader, link.chunk(256 * 1024))
-        .inspect_ok(move |bytes| {
-            done += bytes.len() as u64;
-            if let Some(meter) = &meter {
-                meter.record(done, Some(size));
-            }
-        });
+    let stream = input.inspect_ok(move |bytes| {
+        done += bytes.len() as u64;
+        if let Some(meter) = &meter {
+            meter.record(done, Some(size));
+        }
+    });
     reqwest::Body::wrap_stream(stream)
 }
 
@@ -180,19 +186,13 @@ pub(super) async fn stage_file(
         }
     }
     loop {
-        // Separate file cursor: an interrupted HTTP body can still have a read in flight.
-        let source =
-            src.try_clone().await.map_err(|_| crate::StorageError::Local)?.into_std().await;
-        let reader =
-            tokio::task::spawn_blocking(move || hics_fm_vfs::resolution::read_pin(&source))
-                .await
-                .map_err(|_| crate::StorageError::Local)?
-                .map_err(|_| crate::StorageError::Local)?;
-        let reader = tokio::fs::File::from_std(reader);
-        if identity(&reader.metadata().await.map_err(|_| crate::StorageError::Local)?) != stamp {
+        if identity(&src.metadata().await.map_err(|_| crate::StorageError::Local)?) != stamp {
             return Err(crate::StorageError::Changed);
         }
-        let stream = body(reader.take(size), size, retries.link);
+        let source =
+            src.try_clone().await.map_err(|_| crate::StorageError::Local)?.into_std().await;
+        let stream =
+            metered(positioned::chunks(source, size, retries.link.chunk(256 * 1024)), size);
         let mut request = client.put(tmp.clone()).header("If-None-Match", "*");
         if !options.status().is_success() || dav.is_empty() || size == 0 {
             request = request.header("Content-Length", size);

@@ -7,7 +7,6 @@ use super::*;
 use hics_fm_vfs::resolution::state_directory;
 use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
-use slot::owned;
 use std::os::unix::ffi::OsStringExt;
 
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
@@ -161,33 +160,29 @@ fn schema() -> Schema {
 }
 
 fn reopen(
+    directory: &fs::File,
     dir: &Path,
     params: &Record,
     background: bool,
     cancel: &impl Fn() -> bool,
 ) -> Result<(Index, Record, usize)> {
-    if !dir.symlink_metadata()?.is_dir() || !owned(dir) {
-        return Err("unsafe index".into());
+    match rustix::fs::statat(directory, RESCAN, rustix::fs::AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(_) => return Err("event stream lost; rebuild root".into()),
+        Err(rustix::io::Errno::NOENT) => {},
+        Err(e) => return Err(e.into()),
     }
-    if dir.join(RESCAN).try_exists()? {
-        return Err("event stream lost; rebuild root".into());
-    }
-    let directory = hics_fm_vfs::resolution::endpoint(
-        dir,
-        rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::RDONLY,
-    )?;
     if directory.metadata()?.mode() & 0o777 != 0o700 {
         directory.set_permissions(fs::Permissions::from_mode(0o700))?;
     }
     // Tantivy 0.22 reads the final eight bytes before checking the footer.
     // Reject truncated segments before any mmap or checksum inspection.
-    let index = Index::open(Catalog::new(&directory)?)?;
+    let index = Index::open(Catalog::new(directory)?)?;
     let active: std::collections::HashSet<_> =
         index.searchable_segment_metas()?.iter().flat_map(|m| m.list_files()).collect();
     let mut files = Vec::new();
-    for (name, meta) in slot::files(&directory)? {
+    for (name, meta) in slot::files(directory)? {
         if meta.mode() & 0o777 != 0o600 {
-            slot::make_private(&directory, &name)?;
+            slot::make_private(directory, &name)?;
         }
         // A killed writer can leave zero-length, uncommitted segment files.
         if !active.contains(Path::new(&name)) {
@@ -222,35 +217,25 @@ fn reopen(
     drop(previous);
     let mut record = record;
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
-    let replay = recovery::claim(&directory)?;
+    let replay = recovery::claim(directory)?;
     let changed = refresh(&index, dir, &mut record, background, cancel)?;
     if replay {
         if changed == 0 || record.cursor.is_some() || cancel() {
             return Err("interrupted pending refresh".into());
         }
-        recovery::acknowledge(&directory)?;
+        recovery::acknowledge(directory)?;
     }
     Ok((index, record, changed))
 }
 
 /// # Errors: returns an error when the operation fails.
-pub(super) fn purge(base: &Path) -> Result<()> {
-    let parent = state_directory(base, false)?;
-    // A crash before publication can leave a private staging directory.
-    // Never infer ownership from a prefix alone.
-    for entry in fs::read_dir(base)? {
-        let entry = entry?;
-        if entry.file_name().as_encoded_bytes().starts_with(b".catalog-")
-            && entry.file_type()?.is_dir()
-            && owned(&entry.path())
-        {
-            slot::remove(&parent, &entry.file_name())?;
+pub(super) fn purge(guard: &IndexLock) -> Result<()> {
+    slot::purge_staging(&guard.0)?;
+    for full in [false, true] {
+        recovery::clear_at(&guard.0, full)?;
+        if let Some(selected) = slot::existing(&guard.0, full)? {
+            slot::retire(&guard.0, slot::name(full), &selected)?;
         }
-    }
-    recovery::clear(base, false)?;
-    recovery::clear(base, true)?;
-    for slot in ["catalog-v3", "text-v3"] {
-        slot::remove(&parent, slot.as_ref())?;
     }
     Ok(())
 }
@@ -295,21 +280,21 @@ pub(super) fn obtain(
     let guard = exclusive(base)?;
     scope.verify()?;
     // A foreground request may have replaced the slot while we waited.
-    if background && previous_root(base, full)? != root {
+    if background && previous_at(&guard.0, full)? != root {
         return Err("background selection changed".into());
     }
     let result = build(&scope, base, respect, full, background, cancel, &guard);
     match result {
         Err(e) if recovery::is_io_fault(&e) => {
-            recovery::save(base, full, &scope, "error")?;
+            recovery::save(&guard.0, full, &scope, "error")?;
             Err(e)
         },
         Err(e) => Err(e),
         Ok((index, scan, mount, reused, resumed, refreshed)) => {
             scope.verify()?;
             if !scan.incomplete() {
-                recovery::clear(base, full)?;
-                if !quota::enforce(base, full, !background, quota::budget(base)?, &guard)? {
+                recovery::clear_at(&guard.0, full)?;
+                if !quota::enforce(full, !background, quota::budget(&guard)?, &guard)? {
                     return Err("index root exceeds quota".into());
                 }
             }
@@ -348,8 +333,9 @@ fn build(
         stamps: Vec::new(),
     };
     let allowed = !exclusions().iter().any(|p| root.starts_with(p)) && indexing_allowed(root)?;
-    let previous = if allowed {
-        match reopen(&dir, &params, background, cancel) {
+    let selected = slot::existing(&guard.0, full)?;
+    let previous = if let Some(pin) = selected.as_ref().filter(|_| allowed) {
+        match reopen(pin, &dir, &params, background, cancel) {
             Ok(snapshot) => Some(snapshot),
             Err(e) if recovery::is_io_fault(&e) => return Err(e),
             Err(_) => None,
@@ -365,14 +351,16 @@ fn build(
         pair
     } else {
         if allowed {
-            recovery::save(base, full, scope, "pending")?;
+            recovery::save(&guard.0, full, scope, "pending")?;
         }
         let parent = state_directory(base, false)?.metadata()?;
         let locked = guard.0.metadata()?;
         if (parent.dev(), parent.ino()) != (locked.dev(), locked.ino()) {
             return Err("index root changed".into());
         }
-        slot::remove(&guard.0, dir.file_name().ok_or("missing catalog leaf")?)?;
+        if let Some(pin) = selected {
+            slot::retire(&guard.0, slot::name(full), &pin)?;
+        }
         let created = slot::create(&guard.0, full)?;
         (Index::create(Catalog::new(&created)?, schema(), Default::default())?, params, 0)
     };
@@ -673,9 +661,8 @@ impl Changes {
     /// # Errors: returns an error when the operation fails.
     pub(super) fn attach(base: &Path, full: bool, cancel: &impl Fn() -> bool) -> Result<Self> {
         use notify::{RecursiveMode, Watcher};
-        let _lock = exclusive(base)?;
-        let slot = base.join(if full { "text-v3" } else { "catalog-v3" });
-        let watched_slot = state_directory(&slot, false)?;
+        let lock = exclusive(base)?;
+        let watched_slot = slot::existing(&lock.0, full)?.ok_or("missing watched slot")?;
         let index = Index::open(Catalog::new(&watched_slot)?)?;
         let record: Record =
             serde_json::from_str(&index.load_metas()?.payload.ok_or("missing payload")?)?;
@@ -801,22 +788,21 @@ impl Changes {
 /// # Errors: returns an error when the operation fails.
 /// Only resume explicit content indexing for an already enrolled local root.
 pub(super) fn previous_root(base: &Path, full: bool) -> Result<PathBuf> {
+    previous_at(&state_directory(base, false)?, full)
+}
+fn previous_at(base: &fs::File, full: bool) -> Result<PathBuf> {
     if let Some(path) = recovery::retry(base, full)? {
         return Ok(path);
     }
-    let record = root_record(base, full)?;
+    let record = root_record(&slot::existing(base, full)?.ok_or("missing slot")?, full)?;
     if !record.selected {
         return Err("root needs explicit selection".into());
     }
     Ok(record.binding()?.path)
 }
 
-fn root_record(base: &Path, full: bool) -> Result<Record> {
-    let slot = base.join(if full { "text-v3" } else { "catalog-v3" });
-    if !slot.symlink_metadata()?.is_dir() || !owned(&slot) {
-        return Err("missing slot".into());
-    }
-    let index = Index::open(Catalog::new(&state_directory(&slot, false)?)?)?;
+fn root_record(slot: &fs::File, full: bool) -> Result<Record> {
+    let index = Index::open(Catalog::new(slot)?)?;
     let record: Record =
         serde_json::from_str(&index.load_metas()?.payload.ok_or("missing snapshot")?)?;
     if record.content != full {
@@ -825,8 +811,19 @@ fn root_record(base: &Path, full: bool) -> Result<Record> {
     Ok(record)
 }
 
-/// # Errors: returns an error when the operation fails.
-pub(super) fn stored_root(base: &Path, full: bool) -> Result<PathBuf> {
+/// # Errors: refuses unmarked slots and malformed catalog records.
+pub(super) fn disk_usage(guard: &IndexLock) -> Result<std::collections::BTreeMap<PathBuf, u64>> {
+    let mut usage = std::collections::BTreeMap::<PathBuf, u64>::new();
+    for full in [false, true] {
+        let Some(slot) = slot::existing(&guard.0, full)? else {
+            continue;
+        };
+        let total = usage.entry(stored_root(&slot, full)?).or_default();
+        *total = total.saturating_add(slot::bytes(&slot)?);
+    }
+    Ok(usage)
+}
+fn stored_root(base: &fs::File, full: bool) -> Result<PathBuf> {
     let root = PathBuf::from(std::ffi::OsString::from_vec(root_record(base, full)?.root));
     if !root.is_absolute() {
         return Err("invalid stored root".into());
@@ -837,6 +834,49 @@ pub(super) fn stored_root(base: &Path, full: bool) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quota_recovery_and_purge_stay_with_owner_after_cache_swap() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path().join("original");
+        let cache = temp.path().join("cache");
+        let saved = temp.path().join("saved");
+        let other = temp.path().join("replacement");
+        for path in [&root, &cache, &other] {
+            fs::create_dir(path)?;
+        }
+        drop(obtain(&root, &cache, false, false, false, &|| false)?);
+        let lock = exclusive(&cache)?;
+        let usage = disk_usage(&lock)?;
+        assert!(usage.contains_key(&root), "missing original usage");
+        fs::rename(&cache, &saved)?;
+        fs::create_dir(&cache)?;
+        drop(obtain(&other, &cache, false, false, false, &|| false)?);
+        let replacement = exclusive(&cache)?;
+        let intact = disk_usage(&replacement)?;
+        assert!(intact.contains_key(&other), "missing replacement usage");
+        assert_eq!(disk_usage(&lock)?, usage);
+        recovery::save(&lock.0, false, &Scope::exact(&root)?, "error")?;
+        recovery::save(&replacement.0, false, &Scope::exact(&other)?, "pending")?;
+        assert_eq!(previous_at(&lock.0, false)?, root);
+        assert!(!quota::enforce(false, false, 0, &lock)?, "quota retained the old generation");
+        assert_eq!(recovery::retry(&lock.0, false)?, None);
+        let stage = saved.join(".catalog-123");
+        fs::create_dir(&stage)?;
+        fs::write(stage.join(MARK), b"")?;
+        let unrelated = saved.join(".catalog-foreign");
+        fs::create_dir(&unrelated)?;
+        fs::write(unrelated.join("keep"), b"private")?;
+        fs::create_dir(cache.join(".catalog-123"))?;
+        fs::write(cache.join(".catalog-123").join(MARK), b"")?;
+        purge(&lock)?;
+        assert_eq!(fs::read(unrelated.join("keep"))?, b"private");
+        assert_eq!(fs::read_dir(&saved)?.count(), 1);
+        assert_eq!(disk_usage(&replacement)?, intact);
+        assert_eq!(recovery::retry(&replacement.0, false)?, Some(other));
+        assert_eq!(fs::read(cache.join(".catalog-123").join(MARK))?, b"");
+        Ok(())
+    }
     mod boundaries {
         //! boundaries module for durable.
         use super::super::*;
@@ -996,7 +1036,7 @@ mod tests {
             fs::write(&marker, b"")?;
             fs::write(child.join("scopeword.txt"), b"scopeword")?;
             assert_eq!(count(&query(root.path(), cache.path(), false, true)?), Some(0));
-            let record = root_record(cache.path(), false)?;
+            let record = root_record(&fs::File::open(cache.path().join("catalog-v3"))?, false)?;
             assert!(!record.dirs.contains(child.as_os_str().as_bytes()), "private folder enrolled");
             assert_eq!(record.markers.len(), 1);
             assert_eq!(record.entries, 1);
@@ -1037,7 +1077,7 @@ mod tests {
             let cache = tempfile::tempdir()?;
             fs::write(root.path().join("scopeword"), b"file")?;
             query(root.path(), cache.path(), false, true)?;
-            let current = root_record(cache.path(), false)?;
+            let current = root_record(&fs::File::open(cache.path().join("catalog-v3"))?, false)?;
             let mut payload = serde_json::to_value(&current)?;
             payload.as_object_mut().ok_or("missing object")?.remove("inherited");
             let old: Record = serde_json::from_value(payload)?;

@@ -1,13 +1,12 @@
 //! Only a directory with a private empty ownership marker may be retired.
 use super::Result;
-use hics_fm_vfs::resolution::{retry, state_directory};
+use hics_fm_vfs::resolution::retry;
 use rustix::fs::{self, Mode, OFlags, RenameFlags, ResolveFlags};
 use std::{
     ffi::{CStr, CString, OsStr},
     fs::File,
     io,
     os::unix::{ffi::OsStrExt, fs::MetadataExt},
-    path::Path,
 };
 
 const DIR: OFlags = OFlags::DIRECTORY.union(OFlags::RDONLY);
@@ -34,25 +33,41 @@ pub(super) fn marker(dir: &File) -> io::Result<File> {
     }
     Ok(file)
 }
-pub(super) fn owned(path: &Path) -> bool {
-    state_directory(path, false).and_then(|dir| marker(&dir)).is_ok()
+pub(super) fn name(full: bool) -> &'static CStr {
+    if full { c"text-v3" } else { c"catalog-v3" }
 }
-pub(super) fn remove(base: &File, leaf: &OsStr) -> Result<()> {
-    let name = CString::new(leaf.as_bytes()).map_err(io::Error::other)?;
-    if !matches!(name.to_bytes(), b"text-v3" | b"catalog-v3")
-        && !name.to_bytes().starts_with(b".catalog-")
-    {
-        return Err("unexpected catalog name".into());
-    }
-    if name.to_bytes().contains(&b'/') {
-        return Err("invalid slot".into());
-    }
-    let slot = match child(base, &name, DIR, Mode::empty()) {
-        Ok(f) => f,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(e.into()),
+pub(super) fn existing(parent: &File, full: bool) -> io::Result<Option<File>> {
+    let dir = match child(parent, name(full), DIR, Mode::empty()) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        result => result?,
     };
-    retire(base, &name, &slot)
+    marker(&dir)?;
+    Ok(Some(dir))
+}
+pub(super) fn purge_staging(parent: &File) -> Result<()> {
+    for entry in fs::Dir::read_from(parent)? {
+        let entry = entry?;
+        let leaf = entry.file_name();
+        if !leaf.to_bytes().starts_with(b".catalog-") {
+            continue;
+        }
+        let dir = match child(parent, leaf, DIR, Mode::empty()) {
+            Ok(dir) => dir,
+            Err(e)
+                if matches!(
+                    e.raw_os_error(),
+                    Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP | libc::EXDEV)
+                ) =>
+            {
+                continue;
+            },
+            Err(e) => return Err(e.into()),
+        };
+        if marker(&dir).is_ok() {
+            retire(parent, leaf, &dir)?;
+        }
+    }
+    Ok(())
 }
 pub(super) fn files(dir: &File) -> io::Result<Vec<(std::ffi::OsString, std::fs::Metadata)>> {
     let mut entries = Vec::new();
@@ -74,6 +89,9 @@ pub(super) fn files(dir: &File) -> io::Result<Vec<(std::ffi::OsString, std::fs::
         entries.push((OsStr::from_bytes(name.to_bytes()).to_owned(), meta));
     }
     Ok(entries)
+}
+pub(super) fn bytes(dir: &File) -> io::Result<u64> {
+    Ok(files(dir)?.iter().fold(0_u64, |sum, (_, m)| sum.saturating_add(m.len())))
 }
 pub(super) fn retire(base: &File, name: &CStr, slot: &File) -> Result<()> {
     let _marker = marker(slot)?;
@@ -127,6 +145,7 @@ pub(super) fn make_private(dir: &File, name: &OsStr) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hics_fm_vfs::resolution::state_directory;
     #[test]
     fn catalog_retirement_refuses_alias_and_stays_with_locked_parent() -> Result<()> {
         let d = tempfile::tempdir()?;
@@ -140,10 +159,10 @@ mod tests {
         let sentinel = root.join("catalog-v3/keep");
         std::fs::write(&sentinel, b"survivor")?;
         std::os::unix::fs::symlink(&sentinel, saved.join("catalog-v3/link"))?;
-        remove(&parent, OsStr::new("catalog-v3"))?;
+        retire(&parent, name(false), &existing(&parent, false)?.ok_or("lost slot")?)?;
         assert_eq!(std::fs::read_dir(&saved)?.count(), 0);
         std::os::unix::fs::symlink(root.join("catalog-v3"), saved.join("text-v3"))?;
-        assert!(remove(&parent, OsStr::new("text-v3")).is_err(), "followed redirected slot");
+        assert!(existing(&parent, true).is_err(), "followed redirected slot");
         assert_eq!(std::fs::read(&sentinel)?, b"survivor");
         Ok(())
     }

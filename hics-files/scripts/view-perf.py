@@ -12,7 +12,7 @@ from view_profile import decline_telemetry
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False, socket=None):
+def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False, socket=None, opengl=False):
     with tempfile.TemporaryDirectory() as tmp:
         decline_telemetry(tmp)
         env = dict(HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, TMPDIR=tmp,
@@ -23,6 +23,9 @@ def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False
         env["XDG_CACHE_HOME"] = str(home.parent / "cache")
         if socket:
             env.update(QT_QPA_PLATFORM="wayland", WAYLAND_DISPLAY=str(socket))
+        if opengl:
+            del env["QT_QUICK_BACKEND"]
+            env["QSG_RHI_BACKEND"] = "opengl"
         if grid:
             if dense:
                 env["BENCH_DENSE_GRID"] = "1"
@@ -64,7 +67,11 @@ def main():
     parser.add_argument("--recycling", action="store_true", help="Only run the ten-minute 100k recycling sample")
     parser.add_argument("--warm-wayland", type=Path,
                         help="Measure warm startup and tabs on an isolated absolute Wayland socket")
+    parser.add_argument("--opengl", action="store_true", help="Request OpenGL and verify the actual renderer")
+    parser.add_argument("--strict-warm", action="store_true", help="Fail when warm medians exceed budgets")
     args = parser.parse_args()
+    if (args.opengl or args.strict_warm) and not args.warm_wayland:
+        parser.error("--opengl and --strict-warm require --warm-wayland")
     if args.warm_wayland and (args.recycling or not args.warm_wayland.is_absolute()
                               or not args.warm_wayland.is_socket()):
         parser.error("warm profile needs an absolute Wayland socket and no --recycling")
@@ -82,24 +89,41 @@ def main():
         empty.mkdir()
         if args.warm_wayland:
             samples = []
-            for count in (0, 10000):
-                for i in range(count):
-                    (home / f"entry-{i:06}").touch()
+            from view_perf_oracle import validate_warm
+
+            def sample(count, navigation):
+                return run(binary, probe, empty if navigation else home, count, 0,
+                           target=home if navigation else None, socket=args.warm_wayland,
+                           opengl=args.opengl)
+
+            for count, navigation in ((0, False), (10000, False), (10000, True)):
+                if not navigation:
+                    for i in range(count):
+                        (home / f"entry-{i:06}").touch()
                 warm_until = time.monotonic() + 3
                 while time.monotonic() < warm_until:
-                    run(binary, probe, home, count, 0, socket=args.warm_wayland)
+                    sample(count, navigation)
                 for _ in range(3 if args.quick else 30):
-                    samples.append(run(binary, probe, home, count, 0, socket=args.warm_wayland))
+                    samples.append(sample(count, navigation))
 
-            def warm_median(count, field):
-                return statistics.median(row[field] for row in samples if row["rows"] == count)
+            def warm_median(count, field, navigation=False):
+                return statistics.median(row[field] for row in samples
+                                         if row["rows"] == count and row["navigation"] == navigation)
 
             values = dict(startup_ms=warm_median(0, "swap_ms"),
                           interactive_ms=warm_median(0, "ready_ms"),
                           empty_tab_ms=warm_median(0, "tab_ms"),
-                          large_tab_ms=warm_median(10000, "tab_ms"))
-            print(json.dumps(dict(profile="wayland-software", reference=False, quick=args.quick,
-                                  samples=samples, values=values)))
+                          large_tab_ms=warm_median(10000, "tab_ms"),
+                          navigation_first_ms=warm_median(10000, "first_content_ms", True),
+                          navigation_full_ms=warm_median(10000, "tab_ms", True))
+            limits = dict(startup_ms=400, interactive_ms=400, empty_tab_ms=120, large_tab_ms=120)
+            report = dict(profile="wayland-opengl" if args.opengl else "wayland-software",
+                          reference=False, quick=args.quick, samples=samples, values=values,
+                          exceeded=sorted(k for k, v in limits.items() if values[k] > v))
+            validate_warm(report)
+            print(json.dumps(report))
+            if args.strict_warm and report["exceeded"]:
+                raise SystemExit(1)
             return
         if args.recycling:
             if args.quick:

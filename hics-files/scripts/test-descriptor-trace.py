@@ -28,6 +28,10 @@ CASES = {
             (r'unlinkat\(\d+, "catalog-v3", AT_REMOVEDIR\)',),
     },
     "storage": {
+        "native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement":
+            (r'pread64\(\d+, "ab", 2, 0\)', r'pread64\(\d+, "abcd", 4, 0\)'),
+        "native::auth::hosts::tests::pinned_lookup_matches_openssh_hashes_aliases_and_multiple_keys":
+            (r'pread64\(\d+, "# ignored.*", \d+, 0\)\s+= [1-9]',),
         "native::auth::hosts::tests::host_file_swaps_and_concurrent_creation_never_receive_an_append":
             (r'openat2\(\d+, "known_hosts", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',),
         "native::bridge::tests::lease::pinned_cleanup_ignores_replaced_runtime_and_mount":
@@ -69,9 +73,13 @@ with tempfile.TemporaryDirectory(prefix="fm-trace-") as directory:
         for test, expected in cases.items():
             output = subprocess.check_output(
                 ["strace", "-f", "-qq", "-s", "512", "-o", str(trace),
-                 "-e", "trace=open,openat,rename,unlink,openat2,renameat,renameat2,unlinkat,inotify_add_watch,faccessat2",
+                 "-e", "trace=pread64,open,openat,rename,unlink,openat2,renameat,renameat2,unlinkat,inotify_add_watch,faccessat2",
                  exe, "--exact", test], text=True, timeout=40)
             if f"test {test} ... ok" not in output.splitlines():
                 raise RuntimeError("no passing test: " + test)
-            check(trace.read_text(), expected)
+            log = trace.read_text()
+            if test.startswith(("native::auth::hosts::", "native::transfer::positioned::")) and re.search(
+                    r'open(?:at2?)?\([^\n]*"/proc/(?:thread-)?self/fd/\d+"', log):
+                raise RuntimeError("pinned input reopened by pathname")
+            check(log, expected)
             print("PASS descriptor", test, flush=True)

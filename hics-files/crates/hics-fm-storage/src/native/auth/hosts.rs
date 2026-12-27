@@ -3,8 +3,9 @@ use crate::{
     Result,
     StorageError::{HostKey, Invalid},
 };
-use hics_fm_vfs::resolution::{read_pin, retry, state_directory};
-use russh::keys::{self, PublicKey};
+use hics_fm_vfs::resolution::{retry, state_directory};
+use ring::hmac;
+use russh::keys::{self, PublicKey, ssh_key::known_hosts::HostPatterns};
 use rustix::{
     fs::{self, Mode, OFlags, ResolveFlags},
     io::Errno,
@@ -12,10 +13,7 @@ use rustix::{
 use std::{
     fs::{File, Metadata},
     io::Write,
-    os::{
-        fd::AsRawFd,
-        unix::fs::{FileExt, MetadataExt},
-    },
+    os::unix::fs::{FileExt, MetadataExt},
     path::{Path, PathBuf},
 };
 
@@ -68,24 +66,84 @@ impl Source {
     }
 
     fn matches(&self, host: &str, port: u16) -> Result<Vec<PublicKey>> {
-        // russh 0.60 accepts only paths and treats an open failure as an empty
-        // database. Check the same procfs route on both sides of the call.
-        // Never pass the original (replaceable) name to its parser.
+        // russh 0.60's path lookup treats failed opens as an empty database.
+        // Read exactly the bounded snapshot through the open file instead.
         let verify = || {
-            let reader = read_pin(&self.file).map_err(|_| HostKey)?;
-            let current = reader.metadata().map_err(|_| HostKey)?;
+            let current = self.file.metadata().map_err(|_| HostKey)?;
             if stamp(&current) != stamp(&self.before) {
                 return Err(HostKey);
             }
             Ok(())
         };
         verify()?;
-        let path = format!("/proc/thread-self/fd/{}", self.file.as_raw_fd());
-        let keys =
-            keys::known_hosts::known_host_keys_path(host, port, path).map_err(|_| HostKey)?;
+        let mut bytes = vec![0; usize::try_from(self.before.len()).map_err(|_| HostKey)?];
+        self.file.read_exact_at(&mut bytes, 0).map_err(|_| HostKey)?;
+        let text = std::str::from_utf8(&bytes).map_err(|_| HostKey)?;
+        let keys = parse_records(text, &endpoint(host, port))?;
         verify()?;
-        Ok(keys.into_iter().map(|(_, key)| key).collect())
+        Ok(keys)
     }
+}
+
+fn endpoint(host: &str, port: u16) -> String {
+    if port == 22 { host.to_owned() } else { format!("[{host}]:{port}") }
+}
+
+fn matches_name(names: &str, target: &str) -> Result<bool> {
+    for name in names.split(',') {
+        if name.starts_with('|') {
+            let HostPatterns::HashedName { salt, hash } =
+                name.parse::<HostPatterns>().map_err(|_| HostKey)?
+            else {
+                return Err(HostKey);
+            };
+            // OpenSSH |1| stores a 20-byte HMAC-SHA1. The SSH parser
+            // decodes into a fixed buffer, so reject truncated encodings.
+            if salt.is_empty()
+                || name
+                    .rsplit('|')
+                    .next()
+                    .is_none_or(|tag| tag.len() != 28 || !tag.ends_with('=') || tag.ends_with("=="))
+            {
+                return Err(HostKey);
+            }
+            let key = hmac::Key::new(hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY, &salt);
+            if hmac::verify(&key, target.as_bytes(), &hash).is_ok() {
+                return Ok(true);
+            }
+        } else if name == target {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn parse_records(text: &str, target: &str) -> Result<Vec<PublicKey>> {
+    let mut keys = Vec::new();
+    for line in text.lines() {
+        let mut fields = line.split_ascii_whitespace();
+        let Some(first) = fields.next() else { continue };
+        if first.starts_with('#') {
+            continue;
+        }
+        let marked = first.starts_with('@');
+        let names = if marked { fields.next().ok_or(HostKey)? } else { first };
+        if !matches_name(names, target)? {
+            continue;
+        }
+        // Never accept a revoked key or a CA as an ordinary server key.
+        if marked {
+            return Err(HostKey);
+        }
+        let algorithm = fields.next().ok_or(HostKey)?;
+        let raw = fields.next().ok_or(HostKey)?;
+        let key = keys::parse_public_key_base64(raw).map_err(|_| HostKey)?;
+        if key.algorithm().as_str() != algorithm {
+            return Err(HostKey);
+        }
+        keys.push(key);
+    }
+    Ok(keys)
 }
 
 fn lookup(local: Option<&Source>, ssh: &Path, host: &str, port: u16) -> Result<Vec<PublicKey>> {
@@ -138,7 +196,7 @@ fn remember(app: &Path, ssh: &Path, host: &str, port: u16, key: &PublicKey) -> R
     if !trusted.is_empty() {
         return if trusted.contains(key) { Ok(()) } else { Err(HostKey) };
     }
-    let endpoint = if port == 22 { host.to_owned() } else { format!("[{host}]:{port}") };
+    let endpoint = endpoint(host, port);
     let line = format!("{endpoint} {}\n", key.to_openssh().map_err(|_| HostKey)?);
     append(&dir, local.as_ref(), line.as_bytes())
 }
@@ -184,6 +242,53 @@ mod tests {
     type Check = std::result::Result<(), Box<dyn std::error::Error>>;
     fn key(byte: u8) -> PublicKey {
         PublicKey::new(KeyData::Ed25519(Ed25519PublicKey([byte; 32])), "")
+    }
+
+    #[test]
+    fn pinned_lookup_matches_openssh_hashes_aliases_and_multiple_keys() -> Check {
+        // Generated with ssh-keygen -H and checked with ssh-keygen -F '[server.test]:2222'.
+        let hashed = "|1|U/rzboxR024wn3iQ/k21z7/VLA4=|ihW7hnJZUjUytmbj3W3leLjEzQU=";
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join(NAME);
+        let text = format!(
+            "# ignored\n{hashed} {} comment\r\nother,server.test\t{}\nserver.test {}",
+            key(1).to_openssh()?,
+            key(2).to_openssh()?,
+            key(3).to_openssh()?,
+        );
+        disk::write(&path, text)?;
+        let file = Source::load(&File::open(temp.path())?)?.ok_or(HostKey)?;
+        assert_eq!(file.matches("server.test", 2222)?, vec![key(1)]);
+        assert_eq!(file.matches("server.test", 22)?, vec![key(2), key(3)]);
+        assert_eq!(file.matches("other", 22)?, vec![key(2)]);
+        assert!(file.matches("other", 2222)?.is_empty(), "port alias inherited a key");
+        disk::write(&path, b"")?;
+        assert_eq!(file.matches("server.test", 22), Err(HostKey));
+        Ok(())
+    }
+
+    #[test]
+    fn unreadable_or_invalid_trust_records_never_offer_first_use() -> Check {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join(NAME);
+        disk::write(&path, b"server.test ssh-ed25519 invalid")?;
+        let file = File::options().write(true).open(&path)?;
+        let source = Source { before: file.metadata()?, file };
+        assert_eq!(source.matches("server.test", 22), Err(HostKey));
+        let valid = key(1).to_openssh()?;
+        for entry in [
+            format!("@revoked server.test {valid}"),
+            format!("@cert-authority server.test {valid}"),
+            format!("|1|AAAA|AAAA {valid}"),
+            format!("server.test {valid}\nserver.test ssh-ed25519 invalid"),
+            format!("server.test {}", valid.replace("ssh-ed25519", "ssh-rsa")),
+            "server.test ssh-ed25519".to_owned(),
+        ] {
+            disk::write(&path, &entry)?;
+            assert_eq!(lookup(None, temp.path(), "server.test", 22), Err(HostKey));
+            assert_eq!(disk::read_to_string(&path)?, entry);
+        }
+        Ok(())
     }
 
     #[test]

@@ -279,7 +279,7 @@ mod tests {
             let (_dir, root) = tree()?;
             let scope = Scope::exact(&root)?;
             let cache = tempfile::tempdir()?;
-            recovery::save(cache.path(), true, &scope, status)?;
+            recovery::save(&fs::File::open(cache.path())?, true, &scope, status)?;
             assert_eq!(durable::previous_root(cache.path(), true)?, root);
             replace(&root)?;
             assert!(

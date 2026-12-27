@@ -716,6 +716,11 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
         names.update((
             "script:descriptor-trace",
+            "rust:hics-fm-storage:native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
+            "rust:hics-fm-storage:native::transfer::positioned::tests::bounded_put_rejects_short_source",
+            "rust:hics-fm-storage:native::auth::hosts::tests::pinned_lookup_matches_openssh_hashes_aliases_and_multiple_keys",
+            "rust:hics-fm-storage:native::auth::hosts::tests::unreadable_or_invalid_trust_records_never_offer_first_use",
+            "rust:hics-fm-search:durable::tests::quota_recovery_and_purge_stay_with_owner_after_cache_swap",
             "rust:hics-fm-backend-archive:drag::tests::drag_drop_stays_with_renamed_parent_and_refuses_substituted_offer",
             "rust:hics-fm-backend-archive:drag::tests::retained_drag_expires_without_following_external_links",
             "rust:hics-fm-ops:journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf",
@@ -952,6 +957,8 @@ def gate(current,base,root):
     print("PASS receipts:",*ids)
 
 DESCRIPTOR_MARKERS = (
+    "PASS descriptor native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
+    "PASS descriptor native::auth::hosts::tests::pinned_lookup_matches_openssh_hashes_aliases_and_multiple_keys",
     "PASS descriptor journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf",
     "PASS descriptor durable::directory::catalog_writes_and_mappings_survive_slot_replacement",
     "PASS descriptor watch::tests::registration_observes_pinned_directory_after_name_replacement",

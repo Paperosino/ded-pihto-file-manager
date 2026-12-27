@@ -160,3 +160,42 @@ def validate_actions(report, *, quick):
         if (not positive(result["value"]) or result["value"] != value or result["limit"] != limit
                 or result["unit"] != unit or result["exceeded"] is not (value > limit)):
             raise ValueError(f"invalid action result: {key}")
+
+
+def validate_warm(report):
+    """Distinguish same-directory tabs, fresh navigation and renderer fallback."""
+    quick = report["quick"]
+    profile = report["profile"]
+    if (type(quick) is not bool or report["reference"] is not False
+            or profile not in ("wayland-opengl", "wayland-software")):
+        raise ValueError("unverified Wayland profile")
+    n = 3 if quick else 30
+    rows = report["samples"]
+    members = [(0, False), (10000, False), (10000, True)]
+    if len(rows) != n * len(members):
+        raise ValueError("incomplete Wayland series")
+    groups = []
+    for i, (size, nav) in enumerate(members):
+        group = rows[n*i:n*(i+1)]
+        groups.append(group)
+        for row in group:
+            if (row["rows"] != size or row["navigation"] is not nav
+                    or row["graphics_api"] != profile.removeprefix("wayland-")
+                    or not all(positive(row[k]) for k in ("swap_ms", "ready_ms", "tab_ms"))
+                    or row["swap_ms"] > row["ready_ms"]
+                    or (nav and (not positive(row["first_content_ms"])
+                                 or row["first_content_ms"] > row["tab_ms"]))):
+                raise ValueError("invalid Wayland frame or renderer")
+    if profile == "wayland-opengl":
+        renderers = {row["gl_renderer"] for row in rows}
+        if len(renderers) != 1 or not next(iter(renderers)).strip():
+            raise ValueError("unknown or inconsistent OpenGL renderer")
+    values = {key: median(r[field] for r in groups[index]) for key, index, field in (
+        ("startup_ms", 0, "swap_ms"), ("interactive_ms", 0, "ready_ms"),
+        ("empty_tab_ms", 0, "tab_ms"), ("large_tab_ms", 1, "tab_ms"),
+        ("navigation_first_ms", 2, "first_content_ms"), ("navigation_full_ms", 2, "tab_ms"))}
+    if values != report["values"]:
+        raise ValueError("incorrect warm summary")
+    limits = dict(startup_ms=400, interactive_ms=400, empty_tab_ms=120, large_tab_ms=120)
+    if report["exceeded"] != sorted(k for k in limits if values[k] > limits[k]):
+        raise ValueError("hidden warm budget failure")

@@ -607,30 +607,16 @@ pub fn follow(
 /// Remove only the catalog slots owned by this version, under the writer lock.
 pub fn clear_index(paths: &SearchPaths) -> Result<()> {
     let cache = private_cache(paths)?;
-    let _guard = durable::exclusive(&cache)?;
-    durable::purge(&cache)
+    let guard = durable::exclusive(&cache)?;
+    durable::purge(&guard)
 }
 /// # Errors: returns an error when the operation fails.
 /// Logical bytes per root across the two published Tantivy catalogs.
 /// Called on a blocking worker, without resolving or mounting catalogued paths.
 pub fn index_usage(paths: &SearchPaths) -> Result<String> {
     let cache = private_cache(paths)?;
-    let _guard = durable::exclusive(&cache)?;
-    let mut usage = std::collections::BTreeMap::<PathBuf, u64>::new();
-    for (name, full) in [("catalog-v3", false), ("text-v3", true)] {
-        let slot = cache.join(name);
-        if !slot.try_exists()? {
-            continue;
-        }
-        let total = usage.entry(durable::stored_root(&cache, full)?).or_default();
-        for entry in fs::read_dir(slot)? {
-            let item = entry?;
-            if !item.file_type()?.is_file() {
-                return Err("unexpected catalog member".into());
-            }
-            *total = total.saturating_add(item.metadata()?.len());
-        }
-    }
+    let guard = durable::exclusive(&cache)?;
+    let usage = durable::disk_usage(&guard)?;
     let rows: Vec<_> = usage
         .into_iter()
         .map(|(root, size)| {
@@ -981,13 +967,16 @@ mod tests {
             durable::exclusive(cache.path()).is_err(),
             "active index allowed another exclusive writer"
         );
-        durable::purge(cache.path())?;
+        durable::purge(&guard)?;
         drop(guard);
         assert_eq!(fs::read_dir(cache.path())?.count(), 0);
         let foreign = cache.path().join("catalog-v3");
         fs::create_dir(&foreign)?;
         fs::write(foreign.join("keep"), b"outside")?;
-        assert!(durable::purge(cache.path()).is_err(), "active index allowed purge");
+        assert!(
+            durable::purge(&durable::exclusive(cache.path())?).is_err(),
+            "active index allowed purge"
+        );
         assert_eq!(fs::read(foreign.join("keep"))?, b"outside");
         Ok(())
     }

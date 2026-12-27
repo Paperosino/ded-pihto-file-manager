@@ -7,6 +7,7 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
+ring = { version = "~0.17.14", optional = true }
 tracing.workspace = true
 thiserror.workspace = true
 hics-fm-core.workspace = true
@@ -45,7 +46,7 @@ workspace = true
 
 [features]
 default = ["native-sftp"]
-native-sftp = ["dep:russh", "dep:russh-sftp"]
+native-sftp = ["dep:ring", "dep:russh", "dep:russh-sftp"]
 network-acceptance = []
 
 [[example]]

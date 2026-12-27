@@ -92,12 +92,8 @@ struct State {
 fn state_name(full: bool) -> &'static str {
     if full { ".text-v3.recovery" } else { ".catalog-v3.recovery" }
 }
-fn state_dir(base: &Path) -> io::Result<fs::File> {
-    Ok(hics_fm_vfs::resolution::endpoint(base, OFlags::DIRECTORY | OFlags::RDONLY)?)
-}
 /// # Errors: returns an error when the operation fails.
-pub(super) fn save(base: &Path, full: bool, scope: &Scope, status: &str) -> Result<()> {
-    let dir = state_dir(base)?;
+pub(super) fn save(dir: &fs::File, full: bool, scope: &Scope, status: &str) -> Result<()> {
     let bytes = serde_json::to_vec(&State {
         selected: true,
         root: scope.path.as_os_str().as_bytes().to_vec(),
@@ -105,20 +101,13 @@ pub(super) fn save(base: &Path, full: bool, scope: &Scope, status: &str) -> Resu
         identity: scope.id,
         status: status.to_owned(),
     })?;
-    crate::publication::publish(&dir, state_name(full), &bytes, || {
+    crate::publication::publish(dir, state_name(full), &bytes, || {
         Ok(rustix::fs::RenameFlags::empty())
     })?;
     dir.sync_all()?;
     Ok(())
 }
 /// # Errors: returns an error when the operation fails.
-pub(super) fn clear(base: &Path, full: bool) -> Result<()> {
-    let dir = match state_dir(base) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-        r => r?,
-    };
-    clear_at(&dir, full)
-}
 pub(super) fn clear_at(dir: &fs::File, full: bool) -> Result<()> {
     match rustix::fs::unlinkat(dir, state_name(full), AtFlags::empty()) {
         Ok(()) => dir.sync_all()?,
@@ -128,14 +117,12 @@ pub(super) fn clear_at(dir: &fs::File, full: bool) -> Result<()> {
     Ok(())
 }
 /// # Errors: returns an error when the operation fails.
-pub(super) fn retry(base: &Path, full: bool) -> Result<Option<PathBuf>> {
+pub(super) fn retry(dir: &fs::File, full: bool) -> Result<Option<PathBuf>> {
     use io::Read;
-    let file = match state_dir(base).and_then(|dir| {
-        hics_fm_backend_local::linux::open_report(
-            &dir,
-            std::ffi::CString::new(state_name(full))?.as_c_str(),
-        )
-    }) {
+    let file = match hics_fm_backend_local::linux::open_report(
+        dir,
+        std::ffi::CString::new(state_name(full)).map_err(io::Error::other)?.as_c_str(),
+    ) {
         Ok(f) => f,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
@@ -230,7 +217,7 @@ mod tests {
         let d = tempfile::tempdir()?;
         let root = d.path().join("catalog");
         fs::create_dir(&root)?;
-        let slot = state_dir(&root)?;
+        let slot = hics_fm_vfs::resolution::state_directory(&root, false)?;
         pending(&slot)?;
         assert!(claim(&slot)?, "missing pending claim");
         let moved = d.path().join("saved");

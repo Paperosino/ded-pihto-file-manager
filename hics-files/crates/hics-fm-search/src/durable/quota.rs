@@ -4,20 +4,19 @@ use super::*;
 use std::time::SystemTime;
 
 /// # Errors: returns an error when the operation fails.
-pub(super) fn budget(base: &Path) -> Result<u64> {
-    let stat = rustix::fs::statvfs(base)?;
+pub(super) fn budget(guard: &IndexLock) -> Result<u64> {
+    let stat = rustix::fs::fstatvfs(&guard.0)?;
     Ok((2_u64 << 30).min(stat.f_bavail.saturating_mul(stat.f_frsize) / 20))
 }
 
 #[derive(Default)]
 struct Usage {
-    slots: Vec<(bool, std::ffi::CString, fs::File, u64)>,
+    slots: Vec<(bool, fs::File, u64)>,
     last_seen: Option<SystemTime>,
 }
 
 /// # Errors: returns an error when the operation fails.
 pub(super) fn enforce(
-    base: &Path,
     active: bool,
     foreground: bool,
     limit: u64,
@@ -30,14 +29,12 @@ pub(super) fn enforce(
     }
     let mut groups = std::collections::BTreeMap::<PathBuf, Usage>::new();
     let mut total = 0_u64;
-    for (full, name) in [(false, "catalog-v3"), (true, "text-v3")] {
-        let dir = base.join(name);
-        if !dir.try_exists()? {
+    for full in [false, true] {
+        let Some(slot) = slot::existing(&guard.0, full)? else {
             continue;
-        }
-        let Ok(root) = stored_root(base, full) else { continue };
+        };
+        let Ok(root) = stored_root(&slot, full) else { continue };
         let group = groups.entry(root).or_default();
-        let slot = state_directory(&dir, false)?;
         let file = slot::marker(&slot)?;
         let mut stamp = file.metadata()?.modified()?;
         if active == full && foreground {
@@ -45,15 +42,9 @@ pub(super) fn enforce(
             file.set_modified(stamp)?;
         }
         group.last_seen = group.last_seen.max(Some(stamp));
-        let bytes =
-            slot::files(&slot)?.iter().fold(0_u64, |sum, (_, m)| sum.saturating_add(m.len()));
+        let bytes = slot::bytes(&slot)?;
         total = total.saturating_add(bytes);
-        group.slots.push((
-            full,
-            std::ffi::CString::new(name).map_err(std::io::Error::other)?,
-            slot,
-            bytes,
-        ));
+        group.slots.push((full, slot, bytes));
     }
     let mut order: Vec<_> = groups.into_values().collect();
     order.sort_by_key(|g| g.last_seen);
@@ -62,8 +53,8 @@ pub(super) fn enforce(
         if total <= limit {
             break;
         }
-        for (full, name, selected, freed) in group.slots {
-            slot::retire(&guard.0, &name, &selected)?;
+        for (full, selected, freed) in group.slots {
+            slot::retire(&guard.0, slot::name(full), &selected)?;
             recovery::clear_at(&guard.0, full)?;
             total = total.saturating_sub(freed);
             retained &= active != full;
@@ -96,7 +87,7 @@ mod tests {
         }
         fs::File::open(names.join(MARK))?.set_modified(SystemTime::UNIX_EPOCH)?;
         let guard = exclusive(&cache)?;
-        assert!(enforce(&cache, true, false, 10 << 20, &guard)?, "recent text root was evicted");
+        assert!(enforce(true, false, 10 << 20, &guard)?, "recent text root was evicted");
         assert!(
             names.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
                 && body.is_dir(),
@@ -109,7 +100,7 @@ mod tests {
         drop(obtain(&b, &cache, false, false, false, &|| false)?);
         fs::File::create_new(names.join("fixture"))?.set_len(6 << 20)?;
         let guard = exclusive(&cache)?;
-        assert!(!enforce(&cache, false, true, 10 << 20, &guard)?, "oversized root survived");
+        assert!(!enforce(false, true, 10 << 20, &guard)?, "oversized root survived");
         assert!(
             names.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
                 && body.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound),

@@ -32,6 +32,7 @@ pub(super) fn local_path(uri: &str) -> Result<PathBuf> {
     let value = hics_fm_core::Uri::parse(uri).map_err(|_| crate::StorageError::Invalid)?;
     Ok(PathBuf::from(OsStr::from_bytes(value.local_bytes())))
 }
+mod positioned;
 mod snapshot;
 use snapshot::dav_snapshot;
 

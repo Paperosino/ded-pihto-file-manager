@@ -16,6 +16,27 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_warm_renderer_budget_and_complete_frames(self):
+        def sample(count, nav):
+            return dict(rows=count, navigation=nav, graphics_api="opengl", gl_renderer="llvmpipe",
+                        swap_ms=200, ready_ms=300, tab_ms=185 if count else 30, first_content_ms=40)
+        rows = [sample(n, nav) for n, nav in ((0, False), (10000, False), (10000, True))
+                for _ in range(3)]
+        values = dict(startup_ms=200, interactive_ms=300, empty_tab_ms=30, large_tab_ms=185,
+                      navigation_first_ms=40, navigation_full_ms=185)
+        report = dict(quick=True, profile="wayland-opengl", reference=False, samples=rows,
+                      values=values, exceeded=["large_tab_ms"])
+        validate = cli.view_perf_oracle.validate_warm
+        validate(report)
+        for mutation in (dict(reference=True), dict(samples=rows[:-1]), dict(exceeded=[]),
+                         dict(values=values | dict(large_tab_ms=40)), dict(quick=False)):
+            with self.assertRaises(ValueError):
+                validate(report | mutation)
+        for change in (dict(navigation=False), dict(first_content_ms=195), dict(graphics_api="software"),
+                       dict(gl_renderer=""), dict(tab_ms=float("nan"))):
+            with self.assertRaises(ValueError):
+                validate(report | dict(samples=rows[:-1]+[rows[-1] | change]))
+
     def test_unsafe_inventory_tracks_sources(self):
         report = subprocess.check_output(
             [sys.executable, "-B", "scripts/check-unsafe-rationale.py"], cwd=cli.ROOT, text=True)

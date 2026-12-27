@@ -3,6 +3,9 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QQuickWindow>
+#include <QSGRendererInterface>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
 #include <QQuickItem>
 #include <QPointer>
 #include <QTest>
@@ -57,6 +60,9 @@ class Observer final : public QObject {
     qint64 movedAt = 0;
     QJsonArray denseSwaps;
     bool switched = false;
+    QString glRenderer;
+    std::atomic<bool> reportedGL{false};
+    std::atomic<bool> completeTab{false};
     int hits = 0, maxReady = 0, hundredFrames = 0;
     // Render-thread handoff. Do not query QML from the queued swap callback
     // to infer what was already present when that frame was synchronized.
@@ -66,6 +72,25 @@ class Observer final : public QObject {
 
     bool eventFilter(QObject *obj, QEvent *event) override {
         if (!window && event->type() == QEvent::Show && (window = qobject_cast<QQuickWindow*>(obj))) {
+            connect(window.data(), &QQuickWindow::afterSynchronizing, this, [this] {
+                // Capture the synchronized model, not a later queued GUI state.
+                if (!tab || !view || window->property("activeTab").toInt() != 1) return;
+                auto folder = window->property("folder").value<QObject*>();
+                completeTab.store(folder && !folder->property("busy").toBool()
+                    && view->isVisible() && view->property("count").toInt() == rows);
+            }, Qt::DirectConnection);
+            connect(window.data(), &QQuickWindow::beforeRendering, this, [this] {
+                if (reportedGL.load()) return;
+                if (auto context = QOpenGLContext::currentContext()) {
+                    auto name = context->functions()->glGetString(GL_RENDERER);
+                    if (name) {
+                        reportedGL.store(true);
+                        const auto renderer = QString::fromLatin1(reinterpret_cast<const char*>(name));
+                        QMetaObject::invokeMethod(this, [this,renderer] { glRenderer = renderer; },
+                                                  Qt::QueuedConnection);
+                    }
+                }
+            }, Qt::DirectConnection);
             if (!target.isEmpty() || startupContent) {
                 // During synchronization Qt blocks the GUI thread. This probe
                 // navigates from an empty tab, so no old delegate can qualify.
@@ -94,9 +119,11 @@ class Observer final : public QObject {
             connect(window.data(), &QQuickWindow::frameSwapped, this, [this] {
                 const auto t = now();
                 const bool content = synchronizedRows.exchange(false);
-                QMetaObject::invokeMethod(this, [this,t,content] {
+                const bool complete = completeTab.exchange(false);
+                QMetaObject::invokeMethod(this, [this,t,content,complete] {
                     if (!window || t <= qMax(tab,last)) return;
                     if (content && !firstContent) firstContent = t;
+                    if (tab && !complete) { window->update(); return; }
                     frame(t);
                 }, Qt::QueuedConnection);
             }, Qt::DirectConnection);
@@ -244,6 +271,10 @@ class Observer final : public QObject {
             {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
             {"p99_ms",bucket <= 10000 ? bucket/100. : 100. + (bucket-10000)/10.},
             {"p99_saturated",bucket == 19000}};
+        const auto api = window->rendererInterface()->graphicsApi();
+        report.insert("graphics_api", api == QSGRendererInterface::OpenGL ? "opengl" :
+                      api == QSGRendererInterface::Software ? "software" : "other");
+        report.insert("gl_renderer", glRenderer);
         if (!target.isEmpty()) {
             if (firstContent <= tab || firstContent > t) qFatal("no synchronized navigation frame");
             report.insert("first_content_ms", (firstContent-tab)/1e6);

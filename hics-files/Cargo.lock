@@ -2059,6 +2059,7 @@ dependencies = [
  "quick-xml",
  "rand 0.10.5",
  "reqwest",
+ "ring",
  "russh",
  "russh-sftp",
  "rustix 1.1.6",
