@@ -9,11 +9,6 @@ use std::{
 #[link(name = "acl")]
 unsafe extern "C" {
     fn acl_get_fd(fd: libc::c_int) -> *mut c_void;
-    fn acl_get_file(path: *const libc::c_char, kind: libc::c_uint) -> *mut c_void;
-    fn acl_set_file(path: *const libc::c_char, kind: libc::c_uint, acl: *mut c_void)
-    -> libc::c_int;
-    fn acl_get_entry(acl: *mut c_void, entry: libc::c_int, result: *mut *mut c_void)
-    -> libc::c_int;
     fn acl_set_fd(fd: libc::c_int, acl: *mut c_void) -> libc::c_int;
     fn acl_valid(acl: *mut c_void) -> libc::c_int;
     fn acl_equiv_mode(acl: *mut c_void, mode: *mut libc::mode_t) -> libc::c_int;
@@ -39,39 +34,6 @@ impl Acl {
         // SAFETY: live immutable ACL allocation; mode is a writable local out-parameter.
         let result = unsafe { acl_equiv_mode(self.0.as_ptr(), &mut mode) };
         if result < 0 { Err(io::Error::last_os_error()) } else { Ok(result != 0) }
-    }
-    pub(crate) fn is_empty(&self) -> io::Result<bool> {
-        let mut entry = std::ptr::null_mut();
-        // SAFETY: live immutable ACL allocation; entry is a writable out-parameter.
-        let count = unsafe { acl_get_entry(self.0.as_ptr(), 0, &mut entry) };
-        if count < 0 { Err(io::Error::last_os_error()) } else { Ok(count == 0) }
-    }
-    pub(crate) fn read_default(file: &File) -> io::Result<Self> {
-        let path = CString::new(format!("/proc/self/fd/{}", file.as_raw_fd()))
-            .map_err(io::Error::other)?;
-        // SAFETY: live descriptor path; ACL_TYPE_DEFAULT from installed sys/acl.h.
-        let ptr = unsafe { acl_get_file(path.as_ptr(), 0x4000) };
-        let acl = Self(NonNull::new(ptr).ok_or_else(io::Error::last_os_error)?);
-        let mut entry = std::ptr::null_mut();
-        // An empty default ACL is valid and means remove an inherited target default ACL.
-        // SAFETY: live owned ACL and writable entry pointer; ACL_FIRST_ENTRY is zero.
-        let count = unsafe { acl_get_entry(acl.0.as_ptr(), 0, &mut entry) };
-        // SAFETY: acl_valid(3) borrows the live, nonempty ACL returned by acl_get_file(3).
-        // POSIX default ACL validation is not available through std::fs permissions.
-        if count < 0 || (count > 0 && unsafe { acl_valid(acl.0.as_ptr()) } != 0) {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(acl)
-    }
-    pub(crate) fn apply_default(&self, file: &File) -> io::Result<()> {
-        let path = CString::new(format!("/proc/self/fd/{}", file.as_raw_fd()))
-            .map_err(io::Error::other)?;
-        // SAFETY: owned target fd via trusted procfs; validated or empty default ACL.
-        if unsafe { acl_set_file(path.as_ptr(), 0x4000, self.0.as_ptr()) } != 0 {
-            Err(io::Error::last_os_error())
-        } else {
-            Ok(())
-        }
     }
     pub(crate) fn apply(&self, file: &File) -> io::Result<()> {
         // SAFETY: live owned target FD and validated immutable libacl allocation.

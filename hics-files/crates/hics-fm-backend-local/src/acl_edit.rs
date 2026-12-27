@@ -203,7 +203,13 @@ fn set_checked(
         return Err(VfsError::InvalidInput("a default ACL requires a directory".into()));
     }
     crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, uri)?;
-    let file = path.open_held().map_err(|e| VfsError::from_io(e, uri))?;
+    let file = path.open_held(expected).map_err(|e| {
+        if e.raw_os_error() == Some(libc::ESTALE) {
+            VfsError::SourceChanged { uri: uri.clone() }
+        } else {
+            VfsError::from_io(e, uri)
+        }
+    })?;
     if !same_identity(&file, expected) {
         return Err(VfsError::SourceChanged { uri: uri.clone() });
     }

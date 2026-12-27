@@ -147,42 +147,17 @@ impl EntryPath {
         .map(File::from)
     }
 
-    /// Open the entry for an attribute read, which needs a real descriptor.
-    ///
-    /// `fgetxattr` rejects an `O_PATH` descriptor with `EBADF`, so the ACL lookup opens a
-    /// readable descriptor instead. `O_NOFOLLOW` still refuses to open a symlink (the kernel
-    /// answers `ELOOP`), which is the right refusal: the ACL of a link is not the ACL of its
-    /// target, and the caller reports "no ACL stored" for it rather than the target's.
-    fn open_entry_readable(&self) -> io::Result<File> {
-        crate::sys::open_at(
-            Some(&self.parent),
-            &self.name,
-            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK,
-            0,
-        )
-        .map(File::from)
-    }
-
-    /// A descriptor for a metadata change: not following, not blocking, not leaking.
-    ///
-    /// `O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC`, and each flag answers a measured
-    /// fact rather than a preference:
-    ///
-    /// * `O_PATH` is **not** enough: `fchmod` rejects an `O_PATH` descriptor with `EBADF`
-    ///   (kernel 6.x, see `permission_edit::tests::an_o_path_descriptor_cannot_be_chmoded`),
-    ///   so the descriptor has to be a real file description;
-    /// * a real `O_RDONLY` open of a FIFO with no writer blocks forever, `O_NONBLOCK` fails
-    ///   at once with `ENXIO` instead;
-    /// * `O_NOFOLLOW` makes a symbolic link `ELOOP` here rather than opening its target,
-    ///   which is what REQ-META-046/047 require.
-    pub(crate) fn open_held(&self) -> io::Result<File> {
-        crate::sys::open_at(
-            Some(&self.parent),
-            &self.name,
-            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
-            0,
-        )
-        .map(File::from)
+    /// Never issue an ordinary open before checking the selected object.
+    /// O_NONBLOCK alone would still call a substituted device's open handler.
+    /// The readable descriptor must come from this same pin, not the name.
+    pub(crate) fn open_held(&self, expected: hics_fm_vfs::LocalIdentity) -> io::Result<File> {
+        let pin = self.open_entry()?;
+        if !crate::linux::observed_identity(&pin)
+            .is_some_and(|actual| expected.matches_observation(actual))
+        {
+            return Err(io::Error::from_raw_os_error(libc::ESTALE));
+        }
+        crate::namespace::reopen_pin(&pin, false)
     }
 
     /// The `statx` view of the entry the descriptor pin is about.
@@ -216,38 +191,23 @@ fn observe(uri: &Uri, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
 fn read_acl(uri: &Uri, context: &OpContext) -> Result<AclSnapshot, VfsError> {
     let io_error = |error: io::Error| VfsError::from_io(error, uri);
     let path = EntryPath::new(uri.local_bytes()).map_err(io_error)?;
-    let entry = match path.open_entry_readable() {
+    let pin = path.open_entry().map_err(io_error)?;
+    let observed = super::sys::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, StatSync::Cached)
+        .map_err(io_error)?;
+    let projection = || AclSnapshot::mirrors_mode(observed.mode.unwrap_or_default());
+    if !matches!(observed.kind, hics_fm_vfs::EntryKind::File | hics_fm_vfs::EntryKind::Directory) {
+        // Never open devices, sockets, FIFOs or symlink targets for the ACL panel.
+        return Ok(projection());
+    }
+    context.check()?;
+    let entry = match crate::namespace::reopen_pin(&pin, false) {
         Ok(entry) => entry,
-        // A symbolic link cannot be opened without following it. Its own xattrs are empty
-        // on virtually every filesystem, and the caller shows the plain mode.
-        Err(error) if error.raw_os_error() == Some(libc::ELOOP) => {
-            let observed = path.observe(Follow::NoFollow, StatSync::Cached).map_err(io_error)?;
-            return Ok(AclSnapshot::mirrors_mode(observed.mode.unwrap_or_default()));
-        },
-        // O_RDONLY needs read permission a filesystem may deny while still allowing the
-        // listing. Falling back to the descriptor-less observation keeps the row correct
-        // instead of turning a permission rule into "no ACL" or into an error.
-        Err(error)
-            if matches!(error.kind(), std::io::ErrorKind::PermissionDenied)
-                || error.raw_os_error() == Some(libc::EACCES) =>
-        {
-            let observed = path.observe(Follow::NoFollow, StatSync::Cached).map_err(io_error)?;
-            return Ok(AclSnapshot::mirrors_mode(observed.mode.unwrap_or_default()));
-        },
+        // A mode-only projection for unreadable files must describe the
+        // original pin even if its directory entry has since been replaced.
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => return Ok(projection()),
         Err(error) => return Err(io_error(error)),
     };
-    match crate::acl::access_acl(&entry, context)? {
-        Some(snapshot) => Ok(snapshot),
-        // The mount stores no ACLs. "We did not look" is reported as the mode projection
-        // with the marker off, so a caller can still show the permissions it knows.
-        None => {
-            let observed =
-                super::sys::stat_at(entry.as_raw_fd(), b"", Follow::NoFollow, StatSync::Cached)
-                    .map_err(io_error)?;
-            let mode = observed.mode.unwrap_or_default();
-            Ok(AclSnapshot::mirrors_mode(mode))
-        },
-    }
+    Ok(crate::acl::access_acl(&entry, context)?.unwrap_or_else(projection))
 }
 
 #[cfg(test)]
@@ -255,6 +215,26 @@ mod tests {
     use super::*;
     use crate::blocking::SLOTS as STAT_SLOTS;
     use hics_fm_core::DirGeneration;
+
+    #[test]
+    fn socket_acl_uses_pinned_mode_without_opening_for_io() -> Result<(), Box<dyn std::error::Error>>
+    {
+        use std::os::unix::{fs::MetadataExt, net::UnixListener};
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("socket");
+        let _listener = UnixListener::bind(&path)?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let snapshot = read_acl(&uri, &OpContext::new(DirGeneration(1)))?;
+        let expected = AclSnapshot::mirrors_mode(path.metadata()?.mode());
+        assert_eq!(snapshot.entries, expected.entries, "socket mode projection");
+        assert_eq!(
+            (snapshot.owner, snapshot.group, snapshot.other),
+            (expected.owner, expected.group, expected.other),
+            "socket permissions"
+        );
+        assert!(!snapshot.extended, "unexpected device ACL");
+        Ok(())
+    }
 
     // Other runtimes share the real semaphore. A paused clock can expire
     // immediately while their blocking workers are still returning permits.

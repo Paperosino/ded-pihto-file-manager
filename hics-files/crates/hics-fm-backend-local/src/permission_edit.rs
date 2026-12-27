@@ -177,11 +177,11 @@ fn change_checked(
     // `EPERM` sentence after the call fails.
     let owner = observed.uid.is_some_and(caller_owns);
     let target = (mode & NORMAL_BITS) | if keep_special_bits { current & SPECIAL_BITS } else { 0 };
-    // The descriptor is opened without following a final link and without blocking on a
-    // FIFO that has no writer (`O_NONBLOCK`); `fchmod` needs only that much.
+    let expected = observed.local_identity.ok_or_else(|| failure(PermissionFailure::Changed))?;
     before_open().map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
-    let file =
-        path.open_held().map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
+    let file = path
+        .open_held(expected)
+        .map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
     // The descriptor was opened after the observation; a rename in between would make the
     // two describe different objects, and the change would land on the new one.
     let held = crate::linux::observed_identity(&file);
@@ -315,6 +315,33 @@ mod tests {
         for file in [path, saved] {
             assert_eq!(file.metadata()?.mode() & 0o777, 0o600, "unexpected chmod on {file:?}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn socket_swap_is_rejected_before_io_open() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("selected");
+        let saved = root.path().join("saved");
+        File::create(&path)?.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        let result = change_checked(
+            &uri_of(&path)?,
+            0o644,
+            false,
+            None,
+            || {
+                std::fs::rename(&path, &saved)?;
+                let _listener = std::os::unix::net::UnixListener::bind(&path)?;
+                Ok(())
+            },
+            &OpContext::new(hics_fm_core::DirGeneration(1)),
+        );
+        // An ordinary open of a socket would fail with ENXIO before the identity check.
+        assert!(
+            matches!(result, Err(VfsError::SourceChanged { .. })),
+            "unexpected swap result: {result:?}"
+        );
+        assert_eq!(saved.metadata()?.mode() & 0o777, 0o600);
         Ok(())
     }
 

@@ -1,5 +1,6 @@
 //! Bounded descriptor-only xattr snapshots and mature libacl access-ACL handling.
-use crate::sys::access::{Acl, set_attribute};
+use crate::sys::access::{Acl, remove_attribute, set_attribute};
+use crate::sys::acl_wire::{DEFAULT_ACL, read_attribute};
 
 fn read_optional_acl(read: impl FnOnce() -> std::io::Result<Acl>) -> std::io::Result<Option<Acl>> {
     match read() {
@@ -22,10 +23,55 @@ struct Attribute {
     name: CString,
     value: Vec<u8>,
 }
+/// libacl only offers path-based default ACL calls. On Linux the xattr
+/// wire format allows both ends to use the original directory descriptors.
+/// An absent default still requests removal of an inherited destination ACL.
+enum DefaultAcl {
+    Clear,
+    Install(Vec<u8>),
+}
+
+impl DefaultAcl {
+    fn read(file: &File) -> io::Result<Self> {
+        match read_attribute(file, DEFAULT_ACL)? {
+            Some(bytes) => Self::validated(bytes),
+            None => Ok(Self::Clear),
+        }
+    }
+
+    fn validated(bytes: Vec<u8>) -> io::Result<Self> {
+        // Decoding for display masks unknown permission bits. For copying
+        // reject lossy representations instead of silently normalizing them.
+        if crate::PosixAcl::parse(&bytes)?.encode()? != bytes {
+            return Err(io::Error::other("noncanonical default ACL"));
+        }
+        Ok(Self::Install(bytes))
+    }
+
+    fn apply(&self, target: &File) -> io::Result<()> {
+        let name = CString::new(DEFAULT_ACL).map_err(io::Error::other)?;
+        match self {
+            Self::Install(bytes) => set_attribute(target, &name, bytes),
+            Self::Clear => match remove_attribute(target, &name) {
+                // A filesystem without default ACLs has nothing to clear.
+                Err(e)
+                    if matches!(
+                        e.raw_os_error(),
+                        Some(libc::ENODATA | libc::EOPNOTSUPP | libc::ENOSYS)
+                    ) =>
+                {
+                    Ok(())
+                },
+                result => result,
+            },
+        }
+    }
+}
+
 pub(crate) struct Snapshot {
     attributes: Vec<Attribute>,
     acl: Option<Acl>,
-    default_acl: Option<Acl>,
+    default_acl: Option<DefaultAcl>,
     allow_warnings: bool,
     warnings: CopyWarnings,
 }
@@ -79,8 +125,7 @@ impl Snapshot {
         if options.preserve_acl {
             snapshot.acl = read_optional_acl(|| Acl::read(file)).map_err(fail)?;
             if file.metadata().map_err(fail)?.is_dir() {
-                snapshot.default_acl =
-                    read_optional_acl(|| Acl::read_default(file)).map_err(fail)?;
+                snapshot.default_acl = Some(DefaultAcl::read(file).map_err(fail)?);
             }
         }
         if !options.preserve_xattrs {
@@ -188,22 +233,7 @@ impl Snapshot {
     fn apply_acls(&self, target: &File, uri: &Uri, default_first: bool) -> Result<(), VfsError> {
         if default_first {
             if let Some(acl) = &self.default_acl {
-                let empty = acl.is_empty().map_err(|e| metadata_error(e, uri))?;
-                match acl.apply_default(target) {
-                    Ok(()) => {},
-                    // An empty default ACL only asks to remove inherited defaults and has
-                    // no rights entries to lose. Filesystems without default-ACL support
-                    // reject that removal with ENODATA/EOPNOTSUPP; keep going because
-                    // there is no ACL content being discarded. Non-empty ACL failures and
-                    // all access-ACL failures remain hard errors.
-                    Err(error)
-                        if empty
-                            && matches!(
-                                error.raw_os_error(),
-                                Some(libc::ENODATA | libc::EOPNOTSUPP | libc::ENOSYS)
-                            ) => {},
-                    Err(error) => return Err(metadata_error(error, uri)),
-                }
+                acl.apply(target).map_err(|e| metadata_error(e, uri))?;
             }
         }
         if let Some(acl) = &self.acl {
@@ -230,17 +260,7 @@ impl Snapshot {
         }
         if !default_first {
             if let Some(acl) = &self.default_acl {
-                let empty = acl.is_empty().map_err(|e| metadata_error(e, uri))?;
-                match acl.apply_default(target) {
-                    Ok(()) => {},
-                    Err(error)
-                        if empty
-                            && matches!(
-                                error.raw_os_error(),
-                                Some(libc::ENODATA | libc::EOPNOTSUPP | libc::ENOSYS)
-                            ) => {},
-                    Err(error) => return Err(metadata_error(error, uri)),
-                }
+                acl.apply(target).map_err(|e| metadata_error(e, uri))?;
             }
         }
         Ok(())
@@ -509,6 +529,30 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn default_acl_rejects_lossy_or_incomplete_attributes() -> io::Result<()> {
+        use crate::sys::acl_wire::{ACL_VERSION, TAG_GROUP_OBJ, TAG_OTHER, TAG_USER_OBJ};
+        let mut bytes = ACL_VERSION.to_le_bytes().to_vec();
+        for tag in [TAG_USER_OBJ, TAG_GROUP_OBJ, TAG_OTHER] {
+            bytes.extend_from_slice(&tag.to_le_bytes());
+            bytes.extend_from_slice(&5_u16.to_le_bytes());
+            bytes.extend_from_slice(&u32::MAX.to_le_bytes());
+        }
+        assert!(
+            matches!(DefaultAcl::validated(bytes.clone())?, DefaultAcl::Install(_)),
+            "valid default ACL was discarded"
+        );
+        for cut in 0..bytes.len() {
+            assert!(
+                DefaultAcl::validated(bytes.get(..cut).unwrap_or_default().to_vec()).is_err(),
+                "accepted truncated default ACL at {cut}"
+            );
+        }
+        *bytes.get_mut(6).ok_or_else(|| io::Error::other("fixture"))? = 0xff;
+        assert!(DefaultAcl::validated(bytes).is_err(), "discarded invalid permission bits");
+        Ok(())
+    }
+
+    #[test]
     fn directory_attribute_failure_does_not_grant_source_acl_permissions_early()
     -> Result<(), Box<dyn std::error::Error>> {
         use std::os::unix::{
@@ -528,7 +572,7 @@ mod tests {
         let context = OpContext::new(hics_fm_core::DirGeneration(1));
         let mut snapshot = snapshot(false, &["user.denied"])?;
         snapshot.acl = Some(Acl::read(&source)?);
-        snapshot.default_acl = Some(Acl::read_default(&source)?);
+        snapshot.default_acl = Some(DefaultAcl::read(&source)?);
         let result = snapshot.apply_with(&file, &uri, &context, true, |_, _| {
             assert_eq!(file.metadata()?.mode() & 0o777, 0o700);
             Err(io::Error::from_raw_os_error(libc::EIO))
