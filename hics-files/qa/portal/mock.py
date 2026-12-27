@@ -19,6 +19,9 @@ installed = os.environ.get('INSTALLED_TEST') == '1'
 markers = base/'home/.var/app/org.hics.Files/data/markers' if installed else base
 if installed:
     markers.mkdir(parents=True)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from view_profile import prepare_config
+prepare_config(markers.parents[1] / "config" if installed else base / "config")
 folder = base/'home/selected' if installed else base/'selected'
 folder.mkdir()
 doc = folder/'a b.txt'

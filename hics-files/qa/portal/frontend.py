@@ -3,6 +3,7 @@ import contextlib
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 import dbus
 import dbus.service
@@ -22,9 +23,9 @@ source = folder / 'a b.txt'
 source.write_bytes(b'portal proof')
 markers = base / 'home/.var/app' / app / 'data/markers'
 markers.mkdir(parents=True)
-config = markers.parents[1] / 'config/hics-fm/config.toml'
-config.parent.mkdir(parents=True)
-config.write_text("version=1\n[telemetry]\nenabled=false\n")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from view_profile import prepare_config
+prepare_config(markers.parents[1] / "config")
 calls = []
 opens = []
 iface = 'org.freedesktop.impl.portal.FileChooser'
