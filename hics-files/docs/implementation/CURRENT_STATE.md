@@ -734,3 +734,5 @@ REQ-API-022 и REQ-INT-191 приняты. 1818 met / 21 partial / 39 unassessed
 857b3214 · REQ-OPS-941 принят. 1821 met, 21 partial, 36 unassessed. Автоочистка через корзину только по доказанной связи с журналом, см. FILE_ACTIONS.md.
 
 e9577b14 · REQ-SEC-007 принят. 1822 met, 21 partial, 35 unassessed. Структура PNG проверяется до вывода и записи миниатюр.
+
+После REQ-KBD-133 — 1823 met, 21 partial, 34 unassessed. Реестр команд и локальные назначения проверены на 837f1677.

@@ -11518,9 +11518,25 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1132,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-133.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:KEYS",
+        "gui:PALETTE",
+        "gui:VIEWS",
+        "rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip",
+        "script:command-palette",
+        "script:keyboard",
+        "script:shortcut-matrix",
+        "script:shortcut-remap"
+      ]
     },
     {
       "id": "REQ-META-001",

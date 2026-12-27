@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-133",
+  "spec": "| REQ-KBD-133 | Все shortcuts переназначаемы; конфликт обнаруживается при назначении | MUST | §4/80 | назначить занятую комбинацию → предупреждение |",
+  "build": "837f1677, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Проверены назначения команд реестра, конфликт с адресом, сохранение и снятие старых клавиш. Системные сочетания композитора и внутренний ввод полей вне профиля.",
+  "criteria": [
+    {
+      "condition": "Все команды с сочетаниями доступны для переназначения",
+      "route": "Палитра → редактор, обход entries с defaults, проверка назначения и очистки каждой команды",
+      "expected": "Каждая команда имеет binding, шесть схем проходят проверку",
+      "observed": "Матрица проверила назначение Ctrl+Alt+F29 и пустой список на каждой строке с исходными клавишами, включая локальные команды.",
+      "check": "script:shortcut-matrix + gui:PALETTE + script:command-palette + script:keyboard",
+      "probes": [
+        "script:shortcut-matrix",
+        "gui:PALETTE",
+        "script:command-palette",
+        "script:keyboard"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "При назначении занятой клавиши появляется предупреждение",
+      "route": "В редакторе назначить показу скрытых файлов Ctrl+L",
+      "expected": "Владелец и сочетание видны до подтверждения, отмена сохраняет адрес",
+      "observed": "Отображены Folder path и Ctrl+L, выбранная строка остаётся в списке. Распознаны регистр, порядок модификаторов и Return/Enter.",
+      "check": "gui:KEYS + script:shortcut-remap + script:shortcut-matrix",
+      "probes": [
+        "gui:KEYS",
+        "script:shortcut-remap",
+        "script:shortcut-matrix"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Новое назначение действует сразу и после перезапуска",
+      "route": "Ctrl+Alt+J для скрытых файлов, затем повторный запуск с тем же профилем. Отдельно переназначить выделение всех строк",
+      "expected": "Старые комбинации не действуют, новые меняют модель и выделение",
+      "observed": "Проверены появление и исчезновение .secret, отключение Ctrl+H и Ctrl+Shift+H, замена Ctrl+A с выделением двух файлов.",
+      "check": "gui:VIEWS + script:shortcut-remap + script:shortcut-matrix + rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip",
+      "probes": [
+        "gui:VIEWS",
+        "script:shortcut-remap",
+        "script:shortcut-matrix",
+        "rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

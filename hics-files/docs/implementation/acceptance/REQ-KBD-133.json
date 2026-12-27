@@ -1,0 +1,148 @@
+{
+  "id": "REQ-KBD-133",
+  "schema": 2,
+  "sources": "71e921cd2cfa4cc106bfad4e56f0c6418493637e6e56c5bbc586071e4d85bd15",
+  "requirement": "cfbf363605438822d804213aa4a51f146b230376136a217d5cd2003639d902c4",
+  "matrix": "2a5d4217c1c97ebff584105f5a18e0935dab586d0ea462302aebc0df321e8787",
+  "spec": "c1e1699fa9b7c602a630592b9c6baef4becf3d4777d28f9eeaab314811333129",
+  "status": "PASS",
+  "mode": "development",
+  "base": "fe069d6ff003c19d02e8876b91c68532b2db68d7",
+  "binary": "ba7c5e3b841664d727b67ab79c7bce2273fd9d7fdd2a46e2072871ac1a7be8db",
+  "cli": "85ad3c52680d80d5b4be0bfeaf089273ae9cffee5695c4d7d1d5c2c66f2d9538",
+  "environment": "7a2a38819d4d27208328659c266009eabcb54ee2aaea3a2c55ba8e62c09ecd49",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cfdc767586cb192b57066a39d5647b016768d621d2301bc825db78424a8dc18d"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "ef9b5160082c37406edff378d7d28b6bdeffa5d9e2680cbe5f90fc8feb9e1d72",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9db3fc07798bb1189eda742b6d1f8cbac2ad9eaab614b1682f056a0f35409e7e",
+      "cacheKey": "f6f6dcd82b5a086d642a9651b640b66bf80f0424309b1beed9cf0c1ae449a47e",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d2d8fe0ecc4ccfb88bfc150813fc9612f9d0ebdfd45f6b735911a76c4f0e36ec",
+      "cacheKey": "11a49b3586c4d2cecc0fa9c39d96d1e8296da2475de636feddf403f4459049f7",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d3416f2c0ab5923c0f63eeecbd3896fb6396095d1a9a931e88021d073cd234b1",
+      "cacheKey": "9a5e47b4f488499fa5f800d41d1617b2e1febeed9c69cdce8f1d6a5ea14aed19",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2aa43a9b2a758c2d1e01c137f1ef38ac74415e6a290b8de52fc5ef94e1a03016",
+      "cacheKey": "3875b83f6825144a2364033dc4a3ddb0070f04b6868a945172eb165f414d89d9",
+      "reused": false
+    },
+    "script:command-palette": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "004959c16b746c2237f07f2e44d44f9174313f67556c64ae474b59155f5e9048"
+    },
+    "script:keyboard": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0657b79926daf0cd9984a932197c93c8b744b72700636f3264cc8f14f60fcc48"
+    },
+    "script:shortcut-matrix": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0af286ddf41cf2a38c09fb29a045c7f56cc7c1f5f13dcc536330b253756d4292"
+    },
+    "script:shortcut-remap": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a7b89611b8f9bfb39e65f104d865cd48f4bc4ae5123e5c887214ec1e38ce486"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5948471212011c7a76d06e9c6546caa68cd7086cbb267e037b6cf988738e3f08",
+      "cacheKey": "4331ba7b1237faa3ca92dfcf30cfd3083c660943365b3dcf5f086fdb4d75edde",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "601727ffa6a3a1da0878d72dd56deb78a68e60b10db5f596d364c21f1d3fa39e",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "4bee47559a92f4ac6bf016c11e5e97b2a2223f1f6da50c700967caafa42be4ab",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5f33ac59ed4620aa4a3980a090a96997e3d8a30d6dc0079dc3b02643dc5a089f",
+      "cacheKey": "b6e7f072f5eb5616770dfb7682439b4f432084634a4a29ebfae1b30e1a5edddd",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fca99b4340c64d70f780b9d1cd0eeaf46ce53368685ca472581c668701f2a3d3",
+      "cacheKey": "b9d45fe660111b23730b825ae3a6a7e7c05c7a2b812abc66b055eacea200c53f",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7c2c8c5094673f5b166c97cd1ac45895dc16b9e81e894a223b44a49b356c0207"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9778046137e031c6f25e923eee1f5150f5e7ba304d5d157587df5b0671ab9bce"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "99457badf13b0bc5a40c9ee7b13db04796c3122aa536dc1ae4e3b89694e240f5"
+    }
+  },
+  "frames": {
+    "KEYS": {
+      "path": "KEYS/frames/599318-7.png",
+      "png": "80d8ca8354df3f47aa8375d17b0fd51664fb71b3bd2a690f6049d3fe731d944b",
+      "observation": "В списке видны папка и два файла, заголовки таблицы и строка состояния разделены, панель мест не закрывает имена."
+    },
+    "PALETTE": {
+      "path": "PALETTE/frames/599350-26.png",
+      "png": "636fa47363acd09ca3bcf425b49686530c3331c358b81e25f2d779be0f7e0867",
+      "observation": "Палитра поверх дерева. Видны поле поиска, активная строка Дерево и команда изменения сочетаний, подписи внутри поверхности."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/599402-5.png",
+      "png": "c136fe4b8c2354b4f0948a3a9cadb6e8876ab4bf0ba867945b9cf4d9867f6d16",
+      "observation": "Переход списка к значкам с полупрозрачными старыми строками. Подсказка 32 px справа внизу не закрывает выделенный объект."
+    }
+  }
+}
