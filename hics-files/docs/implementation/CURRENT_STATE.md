@@ -744,3 +744,7 @@ e9577b14 · REQ-SEC-007 принят. 1822 met, 21 partial, 35 unassessed. Ст�
 ### REQ-A11Y-042 · 3dcead57
 
 1824 met / 23 partial / 31 unassessed. Qt и файловые эффекты проверены. Ручная приёмка Orca открыта.
+
+### REQ-META-127 · 5dca5c8f
+
+1824 met / 24 partial / 30 unassessed. Предупреждение NFS в отчёте копирования. Ограничения см. COPY.md.

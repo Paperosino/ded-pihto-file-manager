@@ -14083,9 +14083,22 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1795,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/copy/execute.rs",
+        "crates/hics-fm-backend-local/src/copy_metadata.rs",
+        "crates/hics-fm-ops/src/copy_policy.rs",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "qml/Hics/Files/CopyReportDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-127.json",
+        "docs/implementation/COPY.md",
+        "scripts/test-mounted-network.sh",
+        "crates/hics-fm-backend-local/examples/nfs_copy.rs",
+        "crates/hics-fm-qt/cpp/application.cpp"
+      ],
+      "remaining": "Провести отказ NFS через строгую запись xattr, ACL и аннотации, проверить сквозной показ в GUI при root_squash и исключить повторы."
     },
     {
       "id": "REQ-META-128",

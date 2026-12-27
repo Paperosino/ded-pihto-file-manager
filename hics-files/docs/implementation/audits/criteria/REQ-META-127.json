@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "REQ-META-127",
+  "spec": "| REQ-META-127 | `EPERM` от `chown`/`setxattr` на NFS с root-squash MUST показываться как ограничение сервера. | SHOULD | тест на стенде с `root_squash` |",
+  "build": "14f0578f + 5dca5c8f, Qt offscreen, KVM 7.4.0-3-cachyos",
+  "review": "Реальный отказ на NFS проверен отдельно от синтетических строк Qt. Нет единого прогона от NFS до интерфейса.",
+  "criteria": [
+    {
+      "condition": "Сохранение владельца на root_squash",
+      "route": "HICS_NFS_SQUASH=1 bash scripts/test-mounted-network.sh",
+      "expected": "Копия сохранена с предупреждением",
+      "observed": "uid/gid 65534, owner_denied и nfs_server_denied, байты совпали, один файл",
+      "probes": [],
+      "check": "HICS_NFS_SQUASH=1 bash scripts/test-mounted-network.sh",
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "Сериализация предупреждения",
+      "route": "nfs_denial_survives_journal_roundtrip",
+      "expected": "Оба флага после чтения",
+      "observed": "Оба флага вернулись, старые записи читаются",
+      "probes": [
+        "workspace"
+      ],
+      "check": "workspace",
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "Сообщение отчёта",
+      "route": "CopyReportDialog.fullText",
+      "expected": "NFS только при серверном флаге",
+      "observed": "Две синтетические записи с одинаковым ownerDenied различены",
+      "probes": [
+        "gui:REPORT"
+      ],
+      "check": "gui:REPORT",
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "Все пути записи атрибутов",
+      "route": "Теги, ACL, строгая копия",
+      "expected": "Отказ NFS виден в GUI",
+      "observed": "Прямой fsetxattr в госте дал EACCES, значение не изменилось",
+      "probes": [
+        "gui:REPORT"
+      ],
+      "check": "gui:REPORT",
+      "verdict": "NOT RUN",
+      "reason": "Нет сквозного теста пользовательских маршрутов и диагностики строгого отказа."
+    }
+  ]
+}
