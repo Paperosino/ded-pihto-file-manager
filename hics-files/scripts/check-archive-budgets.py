@@ -1,8 +1,10 @@
 """Recompute chapter 16 §12.1 from the published measurements, independently of Rust."""
+import hashlib
 import json
 import re
 import sys
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 
 def unique(pairs):
@@ -56,10 +58,30 @@ def check(report):
             and reference and report["errors"] == {} and report["passed"] is True)
 
 
+def published(raw, digest, junit):
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("published JSON differs from the original")
+    verdict = Path(junit).read_bytes()
+    if len(verdict) > 4096 or b"<!" in verdict:
+        raise ValueError("unexpected verdict format")
+    suite = ET.fromstring(verdict)
+    name = "files-archive-budgets"
+    if (suite.tag != "testsuite" or suite.attrib != dict(name=name, tests="1", failures="0")
+            or len(suite) != 1 or suite[0].tag != "testcase" or len(suite[0])
+            or suite[0].attrib != dict(classname=name, name="archive")):
+        raise ValueError("missing or failed archive job verdict")
+
+
 if __name__ == "__main__":
     try:
-        ok = check(json.loads(Path(sys.argv[1]).read_bytes(), object_pairs_hook=unique))
-    except (ValueError, KeyError, TypeError, OSError, RecursionError):
+        path, *args = sys.argv[1:]
+        raw = Path(path).read_bytes()
+        ok = check(json.loads(raw, object_pairs_hook=unique))
+        if args:
+            if len(args) != 3 or args[0] != "--published":
+                raise ValueError("invalid publication arguments")
+            published(raw, *args[1:])
+    except (ValueError, KeyError, TypeError, OSError, RecursionError, ET.ParseError):
         sys.exit("Invalid or missing archive benchmark report")
     print("\nArchive gate:", "PASS" if ok else "FAIL")
     sys.exit(0 if ok else 1)

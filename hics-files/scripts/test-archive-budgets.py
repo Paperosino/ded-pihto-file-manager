@@ -1,4 +1,5 @@
 """Independent boundary, completeness and gate sensitivity checks for §12.1."""
+import hashlib
 import json
 import os
 import re
@@ -158,6 +159,55 @@ class ArchiveBudgets(unittest.TestCase):
             self.assertEqual(ET.parse(xml).getroot().get("failures"), "1")
             self.assertEqual(json.loads(path.read_bytes()), report)
 
+    def test_downloaded_publication_is_bound_to_attempt_and_original(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root.parent / ".github/workflows/files-archive-budgets.yml").read_text()
+        self.assertIn("name: archive-budgets-${{ github.run_attempt }}", workflow)
+        self.assertIn("name: archive-budgets-${{ needs.archive.outputs.attempt }}", workflow)
+        self.assertIn("name: files-archive-budgets-archive-${{ needs.archive.outputs.attempt }}"
+                      "-0-${{ needs.archive.outputs.junit_dir }}", workflow)
+        verify = textwrap.dedent(workflow.split("  publication:\n")[1]
+                                 .split("run: |\n")[1].split("      - name: Record job verdict")[0])
+        junit = textwrap.dedent(workflow.split("id: junit")[1].split("run: |\n")[1]
+                                .split("      - name: Publish job verdict")[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            data = directory / "measurements/archive.json"
+            data.parent.mkdir()
+            xml = directory / "verdict/result.xml"
+            xml.parent.mkdir()
+            raw = json.dumps(bench.report("ext4", "/dev/nvme0n1", BOUNDARY, {})).encode()
+            data.write_bytes(raw)
+            env = dict(os.environ, RUNNER_TEMP=tmp, GITHUB_STEP_SUMMARY=str(directory / "summary"),
+                       GITHUB_OUTPUT=str(directory / "output"), CHECKSUM=hashlib.sha256(raw).hexdigest(),
+                       VERDICT="success")
+            subprocess.run(["bash", "-euc", junit], env=env, cwd=tmp, check=True, timeout=5)
+            original, = directory.glob("junit-*/result.xml")
+            good = original.read_bytes()
+
+            def run(expected):
+                proc = subprocess.run(["bash", "-euc", verify], env=env, cwd=root,
+                                      capture_output=True, timeout=5)
+                self.assertEqual(proc.returncode, expected, proc)
+                self.assertNotIn(b"Traceback", proc.stderr)
+
+            run(1)  # missing JUnit
+            xml.write_bytes(good)
+            run(0)
+            data.write_bytes(raw + b" ")  # still valid measurements but not the uploaded bytes
+            run(1)
+            data.write_bytes(raw)
+            for bad in (b"<", good.replace(b'failures="0"', b'failures="1"'),
+                        good.replace(b'name="archive"', b'name="other"'),
+                        good.replace(b"</testcase>", b"<skipped/></testcase>")):
+                xml.write_bytes(bad)
+                run(1)
+            xml.write_bytes(good)
+            failed = bench.report("ext4", "/dev/nvme0n1", BOUNDARY | {"store": 25_000_001}, {})
+            data.write_text(json.dumps(failed))
+            env["CHECKSUM"] = hashlib.sha256(data.read_bytes()).hexdigest()
+            run(1)
+
     def test_ci_rejects_bad_reports(self):
         report = bench.report("ext4", "/dev/nvme0n1", BOUNDARY, {})
         for data in ("", '{"passed":true,' + json.dumps(report)[1:], {},
@@ -175,6 +225,6 @@ class ArchiveBudgets(unittest.TestCase):
 
 if __name__ == "__main__":
     result = unittest.main(exit=False).result
-    if not result.wasSuccessful() or result.skipped or result.testsRun != 8:
+    if not result.wasSuccessful() or result.skipped or result.testsRun != 9:
         sys.exit(1)
     print("PASS ARCV-076 13 spec budgets, CLI overruns and CI verdict")
