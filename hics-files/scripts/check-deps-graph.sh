@@ -32,3 +32,4 @@ if "--staged" in sys.argv:
         raise SystemExit("new crate requires both architecture files in the staged diff")
 print("PASS architecture inventory and isolated corpus package")
 PY
+python3 -B scripts/dependency_graph.py

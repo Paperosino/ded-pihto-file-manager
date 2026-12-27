@@ -59,7 +59,11 @@ def audit_background_delivery(plans, text):
 
 
 def audit_script(stage,text):
-    if stage=="script:ux009-network":
+    if stage=="script:dependency-graph":
+        exact_lines(text,["PASS REQ-ARC-001 workspace and nine forbidden dependency mutations"])
+    elif stage=="script:minimal-build":
+        exact_lines(text,["PASS REQ-ENG-146 minimal workspace, preview only, no heavy ELF dependencies"])
+    elif stage=="script:ux009-network":
         from network_oracle import CASES
         exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
                           *("PASS network session: "+case for case in CASES)])
@@ -1291,6 +1295,8 @@ def commands(out,binary,cases,selected,base):
         "script:metadata-window":["bash","qa/listing/window.sh",binary,out/"metadata-window"],
         "script:listing-delivery":["bash","qa/listing/run.sh",binary,out/"listing-delivery"],
         "script:model-contracts":PY+["scripts/model_contracts.py",binary,out/"model-contracts"],
+        "script:dependency-graph":PY+["scripts/test_dependency_graph.py"],
+        "script:minimal-build":PY+["scripts/test-minimal-build.py"],
         "script:quality-routes":PY+["scripts/quality_routes.py"],
         "script:sway-views":PY+["scripts/sway-views.py",binary,out/"sway-views"],
         "script:delegate-reuse":PY+["scripts/inline-rename-smoke.py","--binary",binary,"--output",out/"delegate-reuse"],
@@ -1594,6 +1600,8 @@ def stages_for(plans):
     # Cargo integration tests for binary crates can relink target/debug/<bin>
     # with test features. Finish those before sealing the production hashes.
     binary_tests=sorted(s for s in stages if s.startswith(("rust:hics-fm-cli:", "rust:hics-fm-app:")))
+    if "script:minimal-build" in stages:
+        binary_tests.append("script:minimal-build")
     sequence=list(contract.COMMON)
     at=sequence.index("build")
     sequence[at:at]=binary_tests

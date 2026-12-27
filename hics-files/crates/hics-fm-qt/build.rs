@@ -101,7 +101,6 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     println!("cargo:rerun-if-changed=cpp/preview_decode.cpp");
     println!("cargo:rerun-if-changed=cpp/font_preview.h");
     println!("cargo:rerun-if-changed=cpp/png_rows.h");
-    println!("cargo:rerun-if-changed=cpp/media_preview.h");
     let qt =
         pkg_config::Config::new().cargo_metadata(false).atleast_version("6.9").probe("Qt6Gui")?;
     let fonts = pkg_config::Config::new().cargo_metadata(false).probe("freetype2")?;
@@ -147,26 +146,31 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
         return Err("image metadata helper compilation failed".into());
     }
     compiler.arg(facts);
-    let media = out.join("hics-fm-media");
-    if !Command::new(compiler.get_program())
-        .args(compiler.get_args())
-        .args([
-            "-DHICS_MEDIA",
-            "-lavformat",
-            "-lavcodec",
-            "-lavutil",
-            "-lswscale",
-            "-lpoppler-cpp",
-            "-lraw",
-            "-lgomp",
-            "-o",
-        ])
-        .arg(&media)
-        .status()?
-        .success()
-    {
-        return Err("media helper compilation failed".into());
-    }
+    #[cfg(feature = "media-preview")]
+    let media = {
+        println!("cargo:rerun-if-changed=cpp/media_preview.h");
+        let media = out.join("hics-fm-media");
+        if !Command::new(compiler.get_program())
+            .args(compiler.get_args())
+            .args([
+                "-DHICS_MEDIA",
+                "-lavformat",
+                "-lavcodec",
+                "-lavutil",
+                "-lswscale",
+                "-lpoppler-cpp",
+                "-lraw",
+                "-lgomp",
+                "-o",
+            ])
+            .arg(&media)
+            .status()?
+            .success()
+        {
+            return Err("media helper compilation failed".into());
+        }
+        media
+    };
     let status = compiler.arg("-o").arg(&helper).status()?;
     if !status.success() {
         return Err("preview helper compilation failed".into());
@@ -178,8 +182,11 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     let temporary = profile.join(format!(".hics-fm-preview-{}", std::process::id()));
     std::fs::copy(&helper, &temporary)?;
     std::fs::rename(&temporary, profile.join("hics-fm-preview"))?;
-    std::fs::copy(media, &temporary)?;
-    std::fs::rename(&temporary, profile.join("hics-fm-media"))?;
+    #[cfg(feature = "media-preview")]
+    {
+        std::fs::copy(media, &temporary)?;
+        std::fs::rename(&temporary, profile.join("hics-fm-media"))?;
+    }
     Ok(())
 }
 

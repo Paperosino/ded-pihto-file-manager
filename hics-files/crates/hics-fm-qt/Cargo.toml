@@ -54,5 +54,6 @@ workspace = true
 fuzz = []
 archive-rar = ["hics-fm-backend-archive/archive-rar"]
 gvfs = ["dep:hics-fm-backend-gvfs"]
-default = ["archive-rar", "native-sftp", "gvfs"]
+default = ["archive-rar", "native-sftp", "gvfs", "media-preview"]
+media-preview = []
 native-sftp = ["hics-fm-storage/native-sftp"]

@@ -24,7 +24,8 @@ workspace = true
 [features]
 archive-rar = ["hics-fm-qt/archive-rar"]
 gvfs = ["hics-fm-qt/gvfs"]
-default = ["archive-rar", "native-sftp", "gvfs"]
+default = ["archive-rar", "native-sftp", "gvfs", "media-preview"]
+media-preview = ["hics-fm-qt/media-preview"]
 native-sftp = ["hics-fm-qt/native-sftp"]
 
 [dev-dependencies]
