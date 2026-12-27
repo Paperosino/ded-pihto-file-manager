@@ -94,10 +94,21 @@
       ]
     },
     {
+      "condition": "Пустой контекст выделения",
+      "expected": "Пропустить создание URI только для пустого состояния",
+      "observed": "Якорь, курсор, выделение и предпросмотр требуют сверки. Пустое наблюдение завершено.",
+      "route": "crates/hics-fm-core/src/selection_context.rs",
+      "check": "rust:hics-fm-core:selection_context::tests::idle_listing_can_skip_receipts_but_cursors_and_previews_cannot",
+      "probes": [
+        "rust:hics-fm-core:selection_context::tests::idle_listing_can_skip_receipts_but_cursors_and_previews_cannot"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Открытие нового окна или вкладки: ≤120 мс",
       "verdict": "NOT RUN",
-      "reason": "Пустая вкладка 8,47 мс, 10 000 записей 228,07 мс при бюджете 120 мс. Debug offscreen. Требуется серия на эталоне под Wayland и обеих ФС."
+      "reason": "Пустая вкладка 25,15 мс, 10 000 записей 238,74 мс при бюджете 120 мс. Debug offscreen. Требуется серия на эталоне под Wayland и обеих ФС."
     }
   ],
-  "criteria_change": "Измерения и границы на e56016c4. Полный критерий оставлен открытым."
+  "criteria_change": "Диагностика df8c8b35. Исходные пороги и открытые условия сохранены."
 }

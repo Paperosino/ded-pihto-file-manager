@@ -188,10 +188,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Переименование после MNT_DETACH",
+      "expected": "Отказ при отделении родителей после их открытия",
+      "observed": "В приватном mount namespace получен DestinationChanged. Исходные байты сохранены, цель отсутствует. Для bind различаются обычные ID одного inode.",
+      "route": "crates/hics-fm-backend-local/src/ancestry.rs",
+      "check": "rust:hics-fm-backend-local:ancestry::tests::rename_rejects_detached_mount",
+      "probes": [
+        "rust:hics-fm-backend-local:ancestry::tests::rename_rejects_detached_mount"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том.",
       "verdict": "NOT RUN",
-      "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно. Остался сквозной тест с отсоединённым томом."
+      "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     }
   ],
-  "criteria_change": "Диагностика c00b5e8a. Полный критерий оставлен открытым."
+  "criteria_change": "Диагностика df8c8b35. Исходные пороги и открытые условия сохранены."
 }

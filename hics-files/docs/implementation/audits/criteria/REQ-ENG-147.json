@@ -9,12 +9,12 @@
       "condition": "Все четыре секции должны пройти",
       "route": "Cargo и история Git → проверка CI",
       "expected": "Положительный код допуска для каждого PR",
-      "observed": "Локально cargo-deny 23 → 18. advisories FAILED, bans ok, licenses ok, sources ok. docs/qa/deny-network-20261226.json",
+      "observed": "На df8c8b35 cargo deny --offline check, 18 RustSec. advisories FAILED, bans ok, licenses ok, sources ok. Исключения не добавлялись.",
       "check": "cargo deny check advisories bans licenses sources",
       "verdict": "FAIL",
       "probes": [],
       "reason": "В cargo-deny остаются 18 срабатываний RustSec. Требуется устранить их и повторить все четыре секции, включая CI на PR."
     }
   ],
-  "criteria_change": "Обновлены наблюдения после изменения графа, пороги сохранены."
+  "criteria_change": "Диагностика df8c8b35. Исходные пороги и открытые условия сохранены."
 }

@@ -9,12 +9,12 @@
       "condition": "Устранение либо документированное принятие RustSec",
       "route": "Cargo и история Git → проверка CI",
       "expected": "Не осталось неразобранных бюллетеней",
-      "observed": "Локально cargo-deny 23 → 18. advisories FAILED, bans ok, licenses ok, sources ok. docs/qa/deny-network-20261226.json",
+      "observed": "На df8c8b35 cargo deny --offline check, 18 RustSec. advisories FAILED, bans ok, licenses ok, sources ok. Исключения не добавлялись.",
       "check": "cargo deny check advisories bans licenses sources",
       "verdict": "FAIL",
       "probes": [],
       "reason": "Проверить оставшиеся 18 срабатываний cargo-deny, включая вновь появившийся ctutils 0.4.2 (RUSTSEC-2026-0385), и повторить независимый cargo-audit."
     }
   ],
-  "criteria_change": "Обновлены наблюдения после изменения графа, пороги сохранены."
+  "criteria_change": "Диагностика df8c8b35. Исходные пороги и открытые условия сохранены."
 }

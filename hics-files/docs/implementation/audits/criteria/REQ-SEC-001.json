@@ -42,10 +42,32 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Разбор TAR отдельным процессом",
+      "expected": "Выполнить tar-index в bwrap, отклонить повреждённый заголовок",
+      "observed": "strace CLI, прочитана жёсткая ссылка, повреждение остановило чтение.",
+      "route": "scripts/archive_boundary.py",
+      "check": "script:archive-boundary",
+      "probes": [
+        "script:archive-boundary"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Недоверенный ответ парсера",
+      "expected": "Отклонить подмену типа, размера, смещения и имени",
+      "observed": "Принят контрольный индекс. Все усечения, подмены и лишний байт отклонены.",
+      "route": "crates/hics-fm-backend-archive/src/tar_index.rs",
+      "check": "rust:hics-fm-backend-archive:tar_index::tests::rejects_forged_tar_index",
+      "probes": [
+        "rust:hics-fm-backend-archive:tar_index::tests::rejects_forged_tar_index"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все декодеры недоверенного контента (изображения, видео, PDF, архивы, шрифты, MIME-magic для больших файлов) MUST выполняться в отдельном процессе.",
       "verdict": "NOT RUN",
-      "reason": "Остаются шифрованные записи, центральный каталог ZIP, TAR, вызовы библиотеки без регистрации процесса и другие классы декодеров."
+      "reason": "Остаются шифрованные записи, центральный каталог ZIP, вызовы библиотеки без регистрации процесса и другие классы декодеров."
     }
   ],
-  "criteria_change": "Диагностика c00b5e8a. Полный критерий оставлен открытым."
+  "criteria_change": "Диагностика df8c8b35. Исходные пороги и открытые условия сохранены."
 }
