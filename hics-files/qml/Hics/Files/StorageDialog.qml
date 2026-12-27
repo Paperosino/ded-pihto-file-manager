@@ -8,6 +8,8 @@ import Hics.Native
 Dialog {
     id: dialog
     property Item owner
+    property PlacesModel favorites: null
+    property list<string> pinnedUris
     readonly property var nfsPlan: service.nfsPlan.length ? JSON.parse(service.nfsPlan) : null
     readonly property bool showNfs: !!nfsPlan && nfsPlan.address === address.text.trim() && !listing
     readonly property bool gvfsListing: listing?.scheme === "gvfs"
@@ -167,7 +169,7 @@ Dialog {
         remoteOpened(address.text.trim());
     }
     function tryAutoConnect() {
-        if (!autoConnectPending || !visible || service.busy || service.waiting)
+        if (!autoConnectPending || !opened || service.busy || service.waiting)
             return;
         autoConnectPending = false;
         connectServer("", true);
@@ -311,6 +313,8 @@ Dialog {
     onOpened: {
         mountRefreshPending = false;
         service.request("list", "");
+        // Wait for the initial mount refresh so it cannot clear a fast login failure.
+        Qt.callLater(dialog.tryAutoConnect);
         // REQ-A11Y-015/016: listing marks the address field disabled while the
         // request is in flight; focus an enabled control inside the dialog.
         if (address.visible && address.enabled)
@@ -434,6 +438,19 @@ Dialog {
                     border.color: address.activeFocus ? Theme.focusRingColor : Theme.outline
                     border.width: address.activeFocus ? Theme.focusStrokeWidth : 1
                 }
+            }
+            ToolbarButton {
+                readonly property string targetUri: dialog.favorites?.remoteFavorite(address.text.trim()) || ""
+                onClicked: dialog.favorites.pinFavorite(targetUri)
+                objectName: "pinServerFavorite"
+                compact: true
+                visible: !!dialog.favorites
+                enabled: !checked && targetUri.length > 0 && !address.inputMethodComposing
+                         && !!dialog.favorites?.ready && !dialog.favorites.busy
+                checked: dialog.pinnedUris.includes(targetUri)
+                text: checked ? qsTranslate("HicsFileManager", "Pinned to Favorites") :
+                                qsTranslate("HicsFileManager", "Pin to Favorites")
+                symbol: checked ? "bookmark" : "bookmark_add"
             }
             ToolbarButton {
                 onClicked: if (service.busy)

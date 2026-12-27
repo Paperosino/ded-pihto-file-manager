@@ -26,7 +26,8 @@ impl Journal {
         let mut terminal = std::collections::BTreeMap::new();
         for (index, event) in self.events.iter().enumerate() {
             let group = match event.kind {
-                EventKind::BatchBegin { undo_of: Some(id), .. } => *roots.get(&id).unwrap_or(&id),
+                EventKind::BatchBegin { folder_of: Some(id), .. }
+                | EventKind::BatchBegin { undo_of: Some(id), .. } => *roots.get(&id).unwrap_or(&id),
                 _ => *roots.get(&event.op).unwrap_or(&event.op),
             };
             let group = event.trash_chain.map_or(group, |[root, _]| root);

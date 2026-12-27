@@ -12,7 +12,10 @@ python3 -B scripts/view_profile.py "$d/config"
 g++ -shared -fPIC -o "$d/probe.so" qa/file-actions/probe.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 cd "$d/home"
 for mode in "${@:3}"; do
-    if [[ $mode == template-conflict ]]; then
+    if [[ $mode == group ]]; then
+        mv Templates "$d/unselected"
+        for n in {0..4}; do printf '%s.txt' "$n" > "$n.txt"; done
+    elif [[ $mode == template-conflict ]]; then
         printf 'existing file\n' > "$d/keep"
         cp "$d/keep" new.md
     elif [[ $mode == template-swap ]]; then
@@ -24,6 +27,10 @@ for mode in "${@:3}"; do
       FILES_ACTION_CASE="$mode" FILES_ACTION_FRAME="$d/$mode.png" FILES_PICKER_FRAME="$d/$mode-menu.png" "$binary"
     test -s "$d/$mode.png"
     case "$mode" in
+      group)
+        test ! -e box
+        for n in {0..4}; do test "$(cat "$n.txt")" = "$n.txt"; done
+        ;;
       template)
         cmp "$d/original" new.md
         cmp "$d/original" Templates/Note.md

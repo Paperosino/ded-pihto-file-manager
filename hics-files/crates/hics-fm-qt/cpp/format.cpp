@@ -517,6 +517,86 @@ bool FormatHelper::openWebDrop(const QString& raw) const
     return !safe.isEmpty() && QDesktopServices::openUrl(QUrl::fromEncoded(safe.toLatin1()));
 }
 
+// REQ-INT-123: independent windows run in separate processes. The MIME type
+// carries a transient capability, not a path. Avoid reading a foreign offer
+// synchronously from the GUI thread or interpreting a tab as a job to copy
+// its entire directory. The receiver requests the exact same URI over D-Bus.
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusVirtualObject>
+#include <QUuid>
+
+namespace {
+const auto tabPrefix = QStringLiteral("application/x-hics-tab-v1-");
+const auto tabInterface = QStringLiteral("org.hics.Files.Tab");
+const auto tabPath = QStringLiteral("/org/hics/Files/Tab/");
+
+bool tabUri(const QString& uri) {
+    if (uri.isEmpty() || uri.size() > 16384) return false;
+    const auto url = QUrl::fromEncoded(uri.toUtf8(), QUrl::StrictMode);
+    return url.isLocalFile() && url.authority().isEmpty() && url.path().startsWith('/')
+        && !url.hasFragment() && !url.hasQuery() && !url.path().contains(QChar::Null);
+}
+
+class TabOffer final : public QDBusVirtualObject {
+public:
+    explicit TabOffer(QObject* parent, const QString& uri)
+        : QDBusVirtualObject(parent), location(uri) {}
+    QString introspect(const QString&) const override { return {}; }
+    bool handleMessage(const QDBusMessage& request, const QDBusConnection& bus) override {
+        if (request.interface() != tabInterface || request.member() != QStringLiteral("Read")
+            || !request.arguments().isEmpty() || location.isEmpty()) return false;
+        const QString url = std::exchange(location, QString{});
+        return bus.send(request.createReply(QVariant(url)));
+    }
+private:
+    QString location;
+};
+}
+
+bool FormatHelper::dragTab(QObject* owner, const QString& uri, const QColor& surface, const QColor& ink)
+{
+    auto* window = qobject_cast<QWindow*>(owner);
+    if (!window || window != QGuiApplication::focusWindow() || !tabUri(uri)) return false;
+    auto bus = QDBusConnection::sessionBus();
+    const auto unique = bus.baseService();
+    if (!bus.isConnected() || !unique.startsWith(QStringLiteral(":1."))) return false;
+    const auto token = QUuid::createUuid().toString(QUuid::Id128);
+    QPointer<TabOffer> offer = new TabOffer(this, uri);
+    if (!bus.registerVirtualObject(tabPath + token, offer)) {
+        delete offer.data();
+        return false;
+    }
+    auto* drag = new QDrag(window);
+    auto* mime = new QMimeData;
+    mime->setData(tabPrefix + unique.mid(3) + '-' + token, uri.toUtf8() + "\r\n");
+    drag->setMimeData(mime);
+    QPixmap badge(QSize(116, 40) * window->devicePixelRatio());
+    badge.setDevicePixelRatio(window->devicePixelRatio());
+    badge.fill(Qt::transparent);
+    QPainter painter(&badge);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(surface);
+    painter.drawRoundedRect(QRectF(0,0,116,40),20,20);
+    painter.setPen(ink);
+    const auto name = QUrl(uri).fileName();
+    painter.drawText(QRectF(8,0,100,40), Qt::AlignCenter,
+                     painter.fontMetrics().elidedText(name.isEmpty() ? QStringLiteral("/") : name,
+                                                      Qt::ElideMiddle, 100));
+    painter.end();
+    drag->setPixmap(badge);
+    drag->setHotSpot(QPoint(-8,-8));
+    const auto result = drag->exec(Qt::CopyAction, Qt::CopyAction);
+    if (offer) {
+        if (result == Qt::IgnoreAction) offer->deleteLater();
+        else QTimer::singleShot(5000, offer.data(), &QObject::deleteLater);
+    }
+    return result == Qt::CopyAction;
+}
+
 bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink)
 {
     auto* window = QGuiApplication::focusWindow();
@@ -615,7 +695,7 @@ void FormatHelper::observeDragWindow(QObject* window)
     if (auto* surface = qobject_cast<QWindow*>(window)) surface->installEventFilter(this);
 }
 
-bool FormatHelper::eventFilter(QObject*, QEvent* event)
+bool FormatHelper::eventFilter(QObject* owner, QEvent* event)
 {
     switch (event->type()) {
     case QEvent::TouchEnd:
@@ -627,9 +707,45 @@ bool FormatHelper::eventFilter(QObject*, QEvent* event)
         break;
     case QEvent::DragEnter:
     case QEvent::DragMove:
-    case QEvent::Drop:
-        m_dragModifiers = static_cast<QDropEvent*>(event)->modifiers().toInt();
+    case QEvent::Drop: {
+        auto* drop = static_cast<QDropEvent*>(event);
+        m_dragModifiers = drop->modifiers().toInt();
+        if (!drop->mimeData()) break;
+        for (const auto& format : drop->mimeData()->formats()) {
+            if (!format.startsWith(tabPrefix)) continue;
+            drop->ignore();
+            // Always consume a tab marker. Even a malformed or stale one
+            // must never reach the ordinary folder or Trash drop handler.
+            static const QRegularExpression token(QStringLiteral("^([0-9]{1,10})-([a-f0-9]{32})$"));
+            if (m_receivingTab || format.size() > tabPrefix.size() + 43
+                || !drop->possibleActions().testFlag(Qt::CopyAction)
+                || !owner->property("canReceiveTab").toBool()) return true;
+            const auto match = token.match(format.mid(tabPrefix.size()));
+            if (!match.hasMatch()) return true;
+            auto bus = QDBusConnection::sessionBus();
+            const auto service = QStringLiteral(":1.") + match.captured(1);
+            if (!bus.isConnected() || service == bus.baseService()) return true;
+            drop->setDropAction(Qt::CopyAction);
+            drop->accept();
+            if (event->type() != QEvent::Drop) return true;
+            m_receivingTab = true;
+            m_dragModifiers = 0;
+            const auto call = QDBusMessage::createMethodCall(service, tabPath + match.captured(2),
+                                                              tabInterface, QStringLiteral("Read"));
+            auto* pending = new QDBusPendingCallWatcher(bus.asyncCall(call, 3000), this);
+            connect(pending, &QDBusPendingCallWatcher::finished, this,
+                    [this, target=QPointer<QObject>(owner)](QDBusPendingCallWatcher* watcher) {
+                m_receivingTab = false;
+                QDBusPendingReply<QString> reply = *watcher;
+                watcher->deleteLater();
+                if (target && target->property("canReceiveTab").toBool())
+                    emit tabDropped(target.data(), !reply.isError() && tabUri(reply.value())
+                                    ? reply.value() : QString{});
+            });
+            return true;
+        }
         break;
+    }
     case QEvent::DragLeave:
         m_dragModifiers = 0;
         break;

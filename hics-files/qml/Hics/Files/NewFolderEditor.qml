@@ -30,6 +30,7 @@ Rectangle {
     readonly property real fieldTop: fieldCenter.y - nameField.height / 2
     readonly property real fieldBottom: fieldCenter.y + nameField.height / 2
     property string templateKey: ""
+    property string groupingSnapshot: ""
     property bool fileMode: false
     property bool renameMode: false
     property bool galleryPlacement: false
@@ -226,6 +227,11 @@ Rectangle {
                 synchronousRenameRejected();
                 focusAfterError();
             }
+        } else if (!fileMode && groupingSnapshot.length) {
+            if (directoryModel.groupIntoFolder(groupingSnapshot, nameField.text))
+                cancelRequested();
+            else
+                focusAfterError();
         } else if (fileMode && templateKey.length)
             directoryModel.createFromTemplate(templateKey, nameField.text);
         else if (fileMode)

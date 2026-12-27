@@ -404,6 +404,7 @@ impl qobject::BatchRenameModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let mut restored = Vec::new();
+            let mut replayable = !group;
             let result = async {
                 let engine = crate::operations::engine().await?;
                 if creating {
@@ -421,7 +422,7 @@ impl qobject::BatchRenameModel {
                 let receipt=if undo || redo {
                     let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_undo", &[]).to_string()))?;
                     let (tx,mut rx)=tokio::sync::watch::channel(hics_fm_ops::BatchProgress::default());
-                    let work=async move {
+                    let work=async {
                         if redo {
                             engine.redo_batch_observed(id,context,tx).await
                         } else {
@@ -454,6 +455,14 @@ impl qobject::BatchRenameModel {
                 } else {
                     engine.rename_batch(entries, context).await
                 }?;
+                // A group that also removed its container cannot be replayed
+                // against that stale directory identity. Consult the committed head.
+                if group && undo {
+                    match engine.undo_state().await {
+                        Ok(state) => replayable = state.redo == Some(receipt.op),
+                        Err(error) => tracing::warn!(target:"hics_files", component="undo", %error, "cannot confirm redo"),
+                    }
+                }
                 Ok((receipt.op,receipt.entries.into_iter().flat_map(|e|[e.source,e.target]).collect::<Vec<_>>()))
             }
             .await;
@@ -492,7 +501,7 @@ impl qobject::BatchRenameModel {
                             rust.create_folder_undo=false;
                             rust.undo_id = (!undo).then_some(receipt_id);
                             // Removing a created object is not a replayable batch rename.
-                            rust.redo_id = (undo && !creating && (!moving || group)).then_some(receipt_id);
+                            rust.redo_id = (undo && replayable && !creating && (!moving || group)).then_some(receipt_id);
                             rust.can_undo = !undo;
                             rust.can_redo = rust.redo_id.is_some();
                             rust.entries.clear();
@@ -517,6 +526,16 @@ impl qobject::BatchRenameModel {
                             message(codes::BATCH_UNDO_CHANGED, &[uri.as_str()]);
                     },
                     Err(error) => {
+                        if let hics_fm_ops::OperationError::Backend(
+                            hics_fm_vfs::VfsError::Published { uri, .. }
+                        ) = &error {
+                            if let Ok((parent, _)) = split(uri) {
+                                model.as_mut().directory_changed(QString::from(parent.as_str()));
+                            }
+                            model.as_mut().directory_changed(QString::from(uri.as_str()));
+                            model.as_mut().rust_mut().can_undo = false;
+                            model.as_mut().restore_undo();
+                        }
                         model.as_mut().rust_mut().error = message(
                             if undo {
                                 if redo { codes::BATCH_RENAME_FAILED } else { codes::BATCH_RENAME_UNDO_FAILED }

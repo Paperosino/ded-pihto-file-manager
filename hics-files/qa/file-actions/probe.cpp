@@ -6,6 +6,22 @@
 #include <QFile>
 #include <cstdlib>
 
+#include <sys/stat.h>
+#include <array>
+
+static std::array<ino_t, 5> original;
+static void checkFiles(const QString& prefix, bool initial = false) {
+    for (int n = 0; n < 5; ++n) {
+        const auto leaf = QString::number(n) + ".txt";
+        QFile file(prefix + leaf);
+        struct stat st{};
+        if (!file.open(QIODevice::ReadOnly) || file.readAll() != leaf.toUtf8() ||
+            fstat(file.handle(), &st) != 0 || !S_ISREG(st.st_mode)) std::exit(41);
+        if (initial) original[n] = st.st_ino;
+        if (original[n] != st.st_ino || (!prefix.isEmpty() && QFile::exists(leaf))) std::exit(42);
+    }
+}
+
 static QQuickItem *visibleItem(QQuickItem *root, const QString &name) {
     if (!root || !root->isVisible()) return nullptr;
     if (root->objectName() == name && root->isEnabled()) return root;
@@ -48,7 +64,35 @@ static void run() {
                 finish();
                 std::exit(11);
             }
-            if (mode.startsWith("template")) {
+            if (mode == "group") {
+                auto *undo = w->findChild<QObject *>("batchRenameModel");
+                if (!undo || model->property("refreshing").toBool() ||
+                    model->property("trashing").toBool() || undo->property("busy").toBool()) return;
+                if (step == 0 && click("rowNameSlot")) {
+                    checkFiles("", true);
+                    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+                    ++step;
+                } else if (step == 1 && model->property("selectedCount").toInt() == 5 && click("rowNameSlot", true)) {
+                    ++step;
+                } else if (step == 2 && item("groupSelectionAction")) {
+                    w->grabWindow().save(QString::fromUtf8(qgetenv("FILES_PICKER_FRAME")));
+                    if (click("groupSelectionAction")) ++step;
+                } else if (step == 3 && item("newFolderName") && item("newFolderName")->hasActiveFocus()) {
+                    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+                    for (auto k : {Qt::Key_B, Qt::Key_O, Qt::Key_X}) QTest::keyClick(w, k);
+                    QTest::keyClick(w, Qt::Key_Return);
+                    ++step;
+                } else if (step == 4 && model->property("count").toInt() == 1 &&
+                           undo->property("canUndo").toBool() && undo->property("moveUndo").toBool()) {
+                    checkFiles("box/");
+                    QTest::keyClick(w, Qt::Key_Z, Qt::ControlModifier);
+                    ++step;
+                } else if (step == 5 && model->property("count").toInt() == 5 && !QFile::exists("box")) {
+                    if (undo->property("canRedo").toBool()) std::exit(43);
+                    checkFiles("");
+                    finish();
+                }
+            } else if (mode.startsWith("template")) {
                 if (step == 0 && click("folderView", true)) ++step;
                 else if (step == 1 && click("createTemplateAction")) ++step;
                 else if (step == 2 && item("templateChoice0")) {

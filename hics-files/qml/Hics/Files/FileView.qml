@@ -57,6 +57,11 @@ FocusScope {
     property bool newFolderEditing: false
     property bool newFileMode: false
     property string templateKey: ""
+    property string groupingSnapshot: ""
+    readonly property bool canGroupSelection: localTemplateTarget && !treeActive && selectionCount > 0
+                                              && !activeDirectoryModel.busy && !activeDirectoryModel.trashing
+                                              && !activeDirectoryModel.creatingDirectory
+                                              && !activeDirectoryModel.volumeReadOnly && !newFolderEditing
     readonly property bool localTemplateTarget: !!activeDirectoryModel &&
         activeDirectoryModel.localDestination(activeLocation).startsWith(activeDirectoryModel.rootLocation())
     property bool renamingEntry: false
@@ -1442,6 +1447,15 @@ FocusScope {
             text: qsTr("Rename")
             enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
                      !root.activeDirectoryModel.creatingDirectory
+        }
+        HicsMenuItem {
+            onTriggered: root.beginGroupSelection()
+            actionId: "groupSelection"
+            commands: root.contextCommands
+            symbol: "create_new_folder"
+            objectName: "groupSelectionAction"
+            text: qsTr("New folder with selection…")
+            enabled: root.canGroupSelection
         }
         HicsMenuItem {
             onTriggered: root.moveToRequested()
@@ -4108,7 +4122,17 @@ FocusScope {
     function beginNewFile() {
         beginCreation(true);
     }
-    function beginCreation(file, key = "", suggested = "") {
+    function beginGroupSelection() {
+        if (!canGroupSelection)
+            return;
+        const captured = selectionSourcesJson();
+        if (!captured || captured === "[]") {
+            transferProblem(qsTranslate("HicsFileManager", "The selection could not be captured. Select the files again."));
+            return;
+        }
+        beginCreation(false, "", "", captured);
+    }
+    function beginCreation(file, key = "", suggested = "", group = "") {
         const owner = activeDirectoryModel;
         const viewMode = mode;
         const tree = treeActive;
@@ -4128,6 +4152,7 @@ FocusScope {
         entryEditOwner = owner;
         renamingEntry = false;
         templateKey = key;
+        groupingSnapshot = group;
         newFileMode = file;
         newFolderEditing = true;
         creationEditor.text = suggested || (file ? qsTr("New file.txt") : qsTr("New folder"));
@@ -4283,6 +4308,7 @@ FocusScope {
         cancelPendingOpen(false);
     }
     onNewFolderEditingChanged: if (!newFolderEditing) {
+        groupingSnapshot = "";
                                    newFileMode = false;
                                    ++entryEditGeneration;
                                    outsideRenamePress = null;
@@ -4503,6 +4529,7 @@ FocusScope {
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
         templateKey: root.templateKey
+        groupingSnapshot: root.groupingSnapshot
         fileMode: root.newFileMode
         renameMode: root.renamingEntry
         galleryPlacement: root.galleryActive

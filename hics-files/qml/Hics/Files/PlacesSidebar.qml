@@ -709,8 +709,8 @@ Rectangle {
                     folderUri: folder && destination.model.uri.length ? folder.canonicalLocation(
                                                                             destination.model.uri) :
                                                                         ""
-                    enabled: destination.model.available && folderUri.length > 0 &&
-                             !sidebar.draggedId.length
+                    enabled: destination.model.available && !!folder &&
+                             folderUri.startsWith(folder.rootLocation()) && !sidebar.draggedId.length
                 }
                 Item {
                     id: dragPoint

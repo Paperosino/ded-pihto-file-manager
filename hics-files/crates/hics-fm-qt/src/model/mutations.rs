@@ -451,10 +451,51 @@ impl qobject::FolderModel {
         let sources = self.selected_sources_json();
         self.move_sources_to(&sources, destination);
     }
-    pub fn move_sources_to(
+    pub fn group_into_folder(mut self: Pin<&mut Self>, snapshot: &QString, name: &QString) -> bool {
+        let Some(parent) = self.rust().uri.clone() else { return false };
+        if !parent.is_local()
+            || self.rust().creating_directory
+            || self.rust().trashing
+            || self.rust().busy
+        {
+            self.set_creation_error(message(codes::DIRECTORY_BUSY, &[]));
+            return false;
+        }
+        let Ok(leaf) = EntryName::new(name.to_string().into_bytes()) else {
+            self.set_creation_error(message(codes::INVALID_ENTRY_NAME, &[]));
+            return false;
+        };
+        if leaf.contains_bidi_controls() {
+            self.set_creation_error(message(codes::INVALID_ENTRY_NAME, &[]));
+            return false;
+        }
+        let Ok(target) = child_uri(&parent, &leaf) else {
+            self.set_creation_error(message(codes::INVALID_DESTINATION, &[]));
+            return false;
+        };
+        let captured = snapshot.to_string();
+        let complete = destructive_sources(&captured).is_ok_and(|sources| {
+            !sources.is_empty()
+                && usize::try_from(self.rust().selected_count) == Ok(sources.len())
+                && sources.iter().all(|s| {
+                    s.expected.is_some() && navigation::parent_of(&s.uri).as_ref() == Some(&parent)
+                })
+        });
+        if !complete || captured != self.selected_sources_json().to_string() {
+            self.set_creation_error(message(codes::SOURCE_CHANGED, &[]));
+            return false;
+        }
+        self.as_mut().start_move(snapshot, &QString::from(target.as_str()), true);
+        self.rust().trashing
+    }
+    pub fn move_sources_to(self: Pin<&mut Self>, sources_json: &QString, destination: &QString) {
+        self.start_move(sources_json, destination, false);
+    }
+    fn start_move(
         mut self: Pin<&mut Self>,
         sources_json: &QString,
         destination: &QString,
+        create_folder: bool,
     ) {
         if self.rust().trashing || self.rust().busy {
             // Say why nothing happened instead of silently ignoring the request.
@@ -523,12 +564,17 @@ impl qobject::FolderModel {
             let mut review_op = None;
             let count = targets.len();
             let mut receipt = String::new();
-            if count > 1 {
+            if create_folder || count > 1 {
                 let mut cx=OpContext::new(DirGeneration(generation));
                 cx.cancellation=cancellation.child_token();
                 let inputs=targets.iter().map(|(uri,_,id)|(uri.clone(),*id)).collect::<Vec<_>>();
                 let group=async {
-                    crate::operations::engine().await?.try_move_group(&inputs,&destination_uri,cx).await
+                    let engine = crate::operations::engine().await?;
+                    if create_folder {
+                        engine.folder_with_selection(&inputs, &destination_uri, cx).await.map(Some)
+                    } else {
+                        engine.try_move_group(&inputs, &destination_uri, cx).await
+                    }
                 }.await;
                 match group {
                     Ok(Some(batch)) => {
@@ -541,7 +587,19 @@ impl qobject::FolderModel {
                     Err(error) => {
                         source_may_have_changed=true;
                         processed=i32::try_from(count).unwrap_or(i32::MAX);
-                        failures.push(message(codes::BATCH_RENAME_FAILED,&[&error.to_string()]).to_string());
+                        let detail = match &error {
+                            hics_fm_ops::OperationError::Backend(VfsError::Io { source, .. })
+                                if create_folder && source.kind() == std::io::ErrorKind::AlreadyExists =>
+                                    message(codes::DESTINATION_EXISTS, &[&destination_text]),
+                            hics_fm_ops::OperationError::Backend(problem) if create_folder =>
+                                vfs_guidance(problem),
+                            hics_fm_ops::OperationError::Uncertain { op, detail } => {
+                                review_op = Some(op.to_string());
+                                message(codes::NAMESPACE_UNCERTAIN, &[&op.to_string(), detail])
+                            },
+                            _ => message(codes::BATCH_RENAME_FAILED, &[&error.to_string()]),
+                        };
+                        failures.push(detail.to_string());
                         targets.clear();
                     }
                 }

@@ -85,7 +85,10 @@ impl Journal {
         }) else {
             return Ok(None);
         };
-        if !journal.is_forward_batch(parent)
+        // Undo removes the original directory. Replaying a move into a
+        // new inode would discard the persisted destination precondition.
+        if journal.folder_creation(parent).is_some()
+            || !journal.is_forward_batch(parent)
             || journal.state(parent) != Some(State::Committed)
             || !journal.batch_available(op)?
         {

@@ -65,8 +65,11 @@ impl PersistedEntry {
         })
     }
 }
+#[path = "folder_selection.rs"]
+mod folder_selection;
 #[path = "group_move.rs"]
 mod group_move;
+use folder_selection::NewFolder;
 use group_move::Pair;
 
 fn stage(source: &Uri, op: OpId, index: u64) -> Result<Uri, VfsError> {
@@ -141,6 +144,16 @@ impl OperationEngine {
         context: OpContext,
         progress: Option<tokio::sync::watch::Sender<BatchProgress>>,
     ) -> Result<BatchRenameReceipt, OperationError> {
+        self.admit_selection(entries, undo, context, progress, None).await
+    }
+    async fn admit_selection(
+        &self,
+        entries: Option<Vec<Pair>>,
+        undo: Option<(OpId, bool)>,
+        context: OpContext,
+        progress: Option<tokio::sync::watch::Sender<BatchProgress>>,
+        folder: Option<NewFolder>,
+    ) -> Result<BatchRenameReceipt, OperationError> {
         let context = context.child();
         let guard = CancelOnDrop(context.clone());
         self.ready()?;
@@ -156,7 +169,10 @@ impl OperationEngine {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         let jobs = Arc::clone(&self.0.spawner);
         jobs.start(Box::pin(async move {
-            let mut result = engine.run_batch(entries, undo, context, progress).await;
+            let mut result = match folder {
+                Some(folder) => engine.run_folder(folder, context).await,
+                None => engine.run_batch(entries, undo, context, progress, None).await,
+            };
             if let Err(OperationError::Uncertain { op, .. }) = &result {
                 let op = *op;
                 if let Err(error) = engine
@@ -183,12 +199,13 @@ impl OperationEngine {
         undo: Option<(OpId, bool)>,
         context: OpContext,
         progress: Option<tokio::sync::watch::Sender<BatchProgress>>,
+        folder_of: Option<OpId>,
     ) -> Result<BatchRenameReceipt, OperationError> {
         self.ready()?;
         let direction = undo;
         let undo = direction.map(|pair| pair.0);
-        let entries = if let Some(entries) = supplied {
-            entries
+        let (entries, remove_folder) = if let Some(entries) = supplied {
+            (entries, false)
         } else {
             let (original, redo) = direction.ok_or_else(|| invalid("missing undo operation"))?;
             self.journal(move |journal| {
@@ -212,7 +229,7 @@ impl OperationEngine {
                 if entries.is_empty() {
                     return Err(invalid("not a committed batch"));
                 }
-                Ok(entries)
+                Ok((entries, journal.folder_creation(original).is_some()))
             })
             .await?
         };
@@ -255,6 +272,11 @@ impl OperationEngine {
                 Uri::parse(&parent_key(&entry.source)?).map_err(|e| invalid(&e.to_string()))?;
             self.batch_observe(&parent, entry.expected_parent, &context).await?;
         }
+        let cleanup = if remove_folder {
+            Some(self.verify_folder_contents(&entries, &context).await?)
+        } else {
+            None
+        };
         // Probe the exact durability operation before durable intent or mutations:
         // Unsupported/read permission errors must not strand an otherwise valid batch.
         self.batch_sync_parents(&entries, &context).await?;
@@ -284,7 +306,7 @@ impl OperationEngine {
         self.journal(move |journal| {
             let mut records = vec![Event::new(
                 op,
-                EventKind::BatchBegin { count: durable.len() as u64, undo_of: undo },
+                EventKind::BatchBegin { count: durable.len() as u64, undo_of: undo, folder_of },
             )?];
             for (i, entry) in durable.into_iter().enumerate() {
                 records.push(Event::new(op, EventKind::BatchPlan { index: i as u64, entry })?);
@@ -319,7 +341,7 @@ impl OperationEngine {
                 op,
                 records.len() + 4 * plan_count(&records) + 1,
                 encoded.iter().sum::<usize>() + extra + 4096,
-                undo,
+                undo.or(folder_of),
             )?;
             for record in records {
                 if let Err(e) = journal.append(record) {
@@ -425,6 +447,9 @@ impl OperationEngine {
             .await
         {
             return Err(self.uncertain(op, e.to_string()));
+        }
+        if let Some(folder) = cleanup {
+            self.clean_folder(folder, &context).await?;
         }
         Ok(BatchRenameReceipt { op, entries: entries.into_iter().map(|pair| pair.row).collect() })
     }

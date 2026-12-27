@@ -151,6 +151,18 @@ struct Fault {
     cancel_after_first: Option<OpContext>,
 }
 impl VfsBackend for Fault {
+    fn mkdir_checked(
+        &self,
+        u: &Uri,
+        mode: u32,
+        parent: LocalIdentity,
+        c: OpContext,
+    ) -> ResultFuture<LocalIdentity> {
+        LocalBackend.mkdir_checked(u, mode, parent, c)
+    }
+    fn rmdir_checked(&self, u: &Uri, expected: LocalIdentity, c: OpContext) -> ResultFuture<()> {
+        LocalBackend.rmdir_checked(u, expected, c)
+    }
     fn sync_directory(
         &self,
         uri: &Uri,
@@ -272,7 +284,10 @@ fn incomplete_plan_is_visible_and_cannot_be_ready_or_committed() -> TestResult {
     let journal = dir.path().join("journal");
     let mut log = Journal::open(&journal, Limits::default())?;
     let op = OpId::new()?;
-    log.append(Event::new(op, EventKind::BatchBegin { count: 2, undo_of: None })?)?;
+    log.append(Event::new(
+        op,
+        EventKind::BatchBegin { count: 2, undo_of: None, folder_of: None },
+    )?)?;
     assert!(
         log.append(Event::new(op, EventKind::BatchReady)?).is_err(),
         "out-of-order BatchReady accepted"
@@ -633,3 +648,139 @@ async fn move_inverse_is_guarded_across_restart_conflict_and_parent_swap() -> Te
 
 #[path = "batch_rename/group_move.rs"]
 mod group_move;
+
+#[tokio::test]
+async fn folder_with_selection_undo_and_conflicts() -> TestResult {
+    use std::fs;
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    let folder = root.join("group");
+    let journal = root.join("state/journal");
+    let mut sources = Vec::new();
+    for index in 0..5 {
+        let path = root.join(index.to_string());
+        fs::write(&path, [index])?;
+        sources.push((uri(&path)?, identity(&path).await?));
+    }
+    let engine =
+        OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    fs::create_dir(&folder)?;
+    fs::write(folder.join("mine"), b"keep")?;
+    assert!(
+        engine.folder_with_selection(&sources, &uri(&folder)?, context()).await.is_err(),
+        "occupied folder reused"
+    );
+    assert_eq!(fs::read(folder.join("mine"))?, b"keep", "preexisting directory damaged");
+    fs::rename(&folder, root.join("saved"))?;
+    let op = engine.folder_with_selection(&sources, &uri(&folder)?, context()).await?.op;
+    close(engine).await;
+    assert_eq!(Journal::latest_batch(&journal)?, Some(op), "missing persisted undo offer");
+    let engine = OperationEngine::open(journal, Arc::new(LocalBackend), Limits::default()).await?;
+    for (index, (_, original)) in sources.iter().enumerate() {
+        hics_fm_test_fs::assert_absent!(root.join(index.to_string()));
+        assert_eq!(
+            identity(&folder.join(index.to_string())).await?,
+            *original,
+            "entry copied instead of moved"
+        );
+    }
+    fs::write(folder.join(".other"), b"outside")?;
+    assert!(engine.undo_batch(op, context()).await.is_err(), "unexpected child ignored");
+    assert_eq!(fs::read(folder.join(".other"))?, b"outside", "unexpected child changed");
+    fs::rename(folder.join(".other"), root.join("4"))?;
+    assert!(engine.undo_batch(op, context()).await.is_err(), "original name collision ignored");
+    assert_eq!(fs::read(root.join("4"))?, b"outside", "conflict overwritten");
+    fs::rename(root.join("4"), root.join("other"))?;
+    let undone = engine.undo_batch(op, context()).await?;
+    hics_fm_test_fs::assert_absent!(folder);
+    for (index, (_, original)) in sources.iter().enumerate() {
+        assert_eq!(
+            identity(&root.join(index.to_string())).await?,
+            *original,
+            "original inode missing after undo"
+        );
+    }
+    assert_eq!(engine.undo_state().await?.redo, None, "redo cannot restore a deleted inode");
+    assert!(engine.redo_batch(undone.op, context()).await.is_err(), "stale redo accepted");
+    close(engine).await;
+    Ok(())
+}
+
+#[tokio::test]
+async fn folder_with_selection_rollback_and_cancellation() -> TestResult {
+    use std::fs;
+    for cancel in [false, true] {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let folder = root.join("group");
+        let ctx = context();
+        let backend = Fault {
+            calls: AtomicUsize::new(0),
+            fail_at: 3,
+            foreign: None,
+            cancel_after_first: cancel.then(|| ctx.clone()),
+        };
+        let engine =
+            OperationEngine::open(root.join("state/journal"), Arc::new(backend), Limits::default())
+                .await?;
+        let mut sources = Vec::new();
+        for path in [root.join("a"), root.join("b")] {
+            fs::write(&path, b"text")?;
+            sources.push((uri(&path)?, identity(&path).await?));
+        }
+        let failure = engine.folder_with_selection(&sources, &uri(&folder)?, ctx).await;
+        assert!(
+            matches!(
+                failure,
+                Err(OperationError::Backend(VfsError::InvalidInput(_) | VfsError::Cancelled))
+            ),
+            "expected compensated error, got {failure:?}"
+        );
+        hics_fm_test_fs::assert_absent!(folder);
+        assert_eq!(fs::read_dir(root)?.count(), 3, "unexpected staging artifact");
+        for (index, name) in ["a", "b"].iter().enumerate() {
+            assert_eq!(
+                identity(&root.join(name)).await?,
+                sources[index].1,
+                "lost original during rollback"
+            );
+        }
+        close(engine).await;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn folder_with_selection_preserves_foreign_file_during_rollback() -> TestResult {
+    use std::fs;
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let folder = root.join("group");
+    let foreign = folder.join(".mine");
+    let backend = Fault {
+        calls: AtomicUsize::new(0),
+        fail_at: 3,
+        foreign: Some(foreign.clone()),
+        cancel_after_first: None,
+    };
+    let engine =
+        OperationEngine::open(root.join("state/journal"), Arc::new(backend), Limits::default())
+            .await?;
+    let mut sources = Vec::new();
+    for path in [root.join("a"), root.join("b")] {
+        fs::write(&path, b"text")?;
+        sources.push((uri(&path)?, identity(&path).await?));
+    }
+    let failure = engine.folder_with_selection(&sources, &uri(&folder)?, context()).await;
+    assert!(
+        matches!(failure, Err(OperationError::Backend(VfsError::Published { .. }))),
+        "folder left on disk must be reported, got {failure:?}"
+    );
+    assert_eq!(fs::read(foreign)?, b"foreign", "cleanup lost foreign file");
+    assert_eq!(fs::read_dir(folder)?.count(), 1, "rollback left extra entries");
+    for (index, name) in ["a", "b"].iter().enumerate() {
+        assert_eq!(identity(&root.join(name)).await?, sources[index].1, "lost original");
+    }
+    close(engine).await;
+    Ok(())
+}

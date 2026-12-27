@@ -1142,6 +1142,10 @@
             <translation>Создать из шаблона…</translation>
         </message>
         <message>
+            <source>New folder with selection…</source>
+            <translation>Новая папка с выделенными объектами…</translation>
+        </message>
+        <message>
             <source>Loading templates…</source>
             <translation>Загрузка шаблонов…</translation>
         </message>
@@ -1897,6 +1901,14 @@
             <translation>Показать отчёты о сбоях</translation>
         </message>
         <message>
+            <source>Pinned to Favorites</source>
+            <translation>В избранном</translation>
+        </message>
+        <message>
+            <source>Pin to Favorites</source>
+            <translation>Закрепить в избранном</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Галерея</translation>
         </message>
@@ -2077,6 +2089,10 @@
             <source>%1. %2</source>
             <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>%1. %2</translation>
+        </message>
+        <message>
+            <source>Drop the tab onto another Files window to open its folder.</source>
+            <translation>Перетащите вкладку в другое окно «Файлов», чтобы открыть её папку.</translation>
         </message>
         <message>
             <source>Choose a local folder</source>
@@ -2490,10 +2506,6 @@
         <message>
             <source>Move tab right</source>
             <translation>Переместить вкладку вправо</translation>
-        </message>
-        <message>
-            <source>Tabs can only be moved within this window.</source>
-            <translation>Вкладки можно перемещать только внутри этого окна.</translation>
         </message>
         <message>
             <source>Tab actions</source>

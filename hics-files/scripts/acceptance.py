@@ -664,6 +664,12 @@ def audit_script(stage,text):
         exact_lines(text,["PASS group header top and bottom","PASS tree band","PASS group tag and MIME","PASS restored MIME group","PASS collapse hides selected group","PASS restored folds filter empty undo and expand all","PASS folded refresh and criterion reset"])
     elif stage in ("script:template-swap","script:template-conflict"):
         exact_lines(text,["PASS file action "+stage.split(":")[1]])
+    elif stage=="script:group-selection":
+        exact_lines(text,["PASS file action group"])
+    elif stage=="script:pin-favorite":
+        exact_lines(text,["PASS Favorites: local archive SFTP restart and unavailable endpoint"])
+    elif stage=="script:tab-transfer":
+        exact_lines(text,["PASS tab drag: two instances, URI transfer, origin retained, no file mutation"])
     elif stage=="script:template-create":
         exact_lines(text,["PASS file action template"])
     elif stage=="script:automount-bus":
@@ -1359,6 +1365,9 @@ def commands(out,binary,cases,selected,base):
         "script:group-views":["bash","qa/group-views/run.sh",str(binary),str(out/"group-views")],
         "script:template-conflict":["bash","qa/file-actions/run.sh",binary,out/"template-conflict","template-conflict"],
         "script:template-swap":["bash","qa/file-actions/run.sh",binary,out/"template-swap","template-swap"],
+        "script:group-selection":["bash","qa/file-actions/run.sh",binary,out/"group-selection","group"],
+        "script:pin-favorite":["bash","qa/favorites/run.sh",binary,out/"pin-favorite"],
+        "script:tab-transfer":["bash","qa/tab-transfer/run.sh",binary,out/"tab-transfer"],
         "script:template-create":["bash","qa/file-actions/run.sh",binary,out/"template-create","template"],
         "script:automount-bus":PY+["qa/automount/probe.py",binary,out/"automount-bus"],
         "script:automount-option":["bash","qa/file-actions/run.sh",binary,out/"automount-option","enable","disable","verify"],

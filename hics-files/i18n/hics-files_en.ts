@@ -1130,6 +1130,10 @@
             <translation>Create from template…</translation>
         </message>
         <message>
+            <source>New folder with selection…</source>
+            <translation>New folder with selection…</translation>
+        </message>
+        <message>
             <source>Loading templates…</source>
             <translation>Loading templates…</translation>
         </message>
@@ -1884,6 +1888,14 @@
             <translation>Show crash reports</translation>
         </message>
         <message>
+            <source>Pinned to Favorites</source>
+            <translation>Pinned to Favorites</translation>
+        </message>
+        <message>
+            <source>Pin to Favorites</source>
+            <translation>Pin to Favorites</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Gallery</translation>
         </message>
@@ -2064,6 +2076,10 @@
             <source>%1. %2</source>
             <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>%1. %2</translation>
+        </message>
+        <message>
+            <source>Drop the tab onto another Files window to open its folder.</source>
+            <translation>Drop the tab onto another Files window to open its folder.</translation>
         </message>
         <message>
             <source>Choose a local folder</source>
@@ -2466,10 +2482,6 @@
         <message>
             <source>Move tab right</source>
             <translation>Move tab right</translation>
-        </message>
-        <message>
-            <source>Tabs can only be moved within this window.</source>
-            <translation>Tabs can only be moved within this window.</translation>
         </message>
         <message>
             <source>Tab actions</source>

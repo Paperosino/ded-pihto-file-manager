@@ -210,7 +210,26 @@ impl Journal {
             Uri::parse(text).map(|_| ()).map_err(|_| JournalError::Invalid("invalid local URI"))
         };
         match &event.kind {
-            EventKind::BatchBegin { count, undo_of } => {
+            EventKind::BatchBegin { count, undo_of, folder_of } => {
+                if let Some(id) = folder_of {
+                    if undo_of.is_some()
+                        || self.events.last().is_none_or(|e| e.op != *id)
+                        || self.state(*id) != Some(State::Committed)
+                        || !self.events.iter().any(|e| {
+                            e.op == *id
+                                && matches!(
+                                    e.kind,
+                                    EventKind::Begin {
+                                        kind: MutationKind::Mkdir,
+                                        mkdir: Some(_),
+                                        ..
+                                    }
+                                )
+                        })
+                    {
+                        return Err(JournalError::Invalid("missing checked group directory"));
+                    }
+                }
                 if *count == 0 || *count > 10_000 || self.states.contains_key(&event.op) {
                     return Err(JournalError::Invalid("invalid batch begin"));
                 }
@@ -226,6 +245,9 @@ impl Journal {
                 }
             },
             EventKind::BatchPlan { index, entry } => {
+                if let Some(id) = self.folder_creation(event.op) {
+                    self.validate_folder_pair(id, entry)?;
+                }
                 let count = self.events.iter().find_map(|e| {
                     if e.op == event.op {
                         if let EventKind::BatchBegin { count, .. } = e.kind {

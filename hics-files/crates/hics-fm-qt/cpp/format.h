@@ -31,6 +31,7 @@ public:
     Q_INVOKABLE QString webHost(const QString& raw) const;
     Q_INVOKABLE bool openWebDrop(const QString& raw) const;
     Q_INVOKABLE bool dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink);
+    Q_INVOKABLE bool dragTab(QObject* owner, const QString& uri, const QColor& surface, const QColor& ink);
     Q_INVOKABLE void observeDragWindow(QObject* window);
     Q_INVOKABLE double dragClockMs() const {
         using namespace std::chrono;
@@ -103,10 +104,12 @@ public:
     Q_INVOKABLE QString relativeTimeText(const QString& seconds, qint64 now = 0) const;
 
 signals:
+    void tabDropped(QObject* owner, const QString& uri);
     void touchScreenChanged();
     void clockChanged();
 
 private:
+    bool m_receivingTab = false;
     bool m_touchSeen = false;
     bool eventFilter(QObject*, QEvent*) override;
     int m_dragModifiers = 0;

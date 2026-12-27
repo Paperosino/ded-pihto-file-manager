@@ -1142,6 +1142,10 @@
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ƒŕóm ţémṕĺáţé…·······</translation>
         </message>
         <message>
+            <source>New folder with selection…</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵ ƒóĺđéŕ ŵíţĥ šéĺéĉţíóń…·········</translation>
+        </message>
+        <message>
             <source>Loading templates…</source>
             <translation>Ĥíĉš Fíĺéš: Ĺóáđíńĝ ţémṕĺáţéš…······</translation>
         </message>
@@ -1897,6 +1901,14 @@
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ĉŕášĥ ŕéṕóŕţš······</translation>
         </message>
         <message>
+            <source>Pinned to Favorites</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕíńńéđ ţó Ƒáṽóŕíţéš······</translation>
+        </message>
+        <message>
+            <source>Pin to Favorites</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕíń ţó Ƒáṽóŕíţéš·····</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Ĥíĉš Fíĺéš: Ĝáĺĺéŕý··</translation>
         </message>
@@ -2077,6 +2089,10 @@
             <source>%1. %2</source>
             <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1. %2··</translation>
+        </message>
+        <message>
+            <source>Drop the tab onto another Files window to open its folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Đŕóṕ ţĥé ţáƀ óńţó áńóţĥéŕ Ƒíĺéš ŵíńđóŵ ţó óṕéń íţš ƒóĺđéŕ.····················</translation>
         </message>
         <message>
             <source>Choose a local folder</source>
@@ -2490,10 +2506,6 @@
         <message>
             <source>Move tab right</source>
             <translation>Ĥíĉš Fíĺéš: Móṽé ţáƀ ŕíĝĥţ····</translation>
-        </message>
-        <message>
-            <source>Tabs can only be moved within this window.</source>
-            <translation>Ĥíĉš Fíĺéš: Ţáƀš ĉáń óńĺý ƀé móṽéđ ŵíţĥíń ţĥíš ŵíńđóŵ.··············</translation>
         </message>
         <message>
             <source>Tab actions</source>

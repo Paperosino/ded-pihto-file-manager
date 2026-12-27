@@ -232,6 +232,14 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "moveSelectionTo"]
         fn move_selection_to(self: Pin<&mut FolderModel>, destination: &QString);
+        /// One checked operation, never fall back to individual moves.
+        #[qinvokable]
+        #[cxx_name = "groupIntoFolder"]
+        fn group_into_folder(
+            self: Pin<&mut FolderModel>,
+            snapshot: &QString,
+            name: &QString,
+        ) -> bool;
         /// Emitted for a completely committed move. Only a single rename has one undo receipt.
         #[qsignal]
         #[cxx_name = "moveCommitted"]

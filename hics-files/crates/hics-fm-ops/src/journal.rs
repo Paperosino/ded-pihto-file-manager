@@ -175,6 +175,9 @@ pub enum EventKind {
         count: u64,
         /// Original committed group for an inverse operation.
         undo_of: Option<OpId>,
+        /// Checked creation immediately preceding a new-folder-with-selection group.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        folder_of: Option<OpId>,
     },
     /// One ordered pair, preserving raw URI bytes without oversized records.
     #[serde(rename = "batch.plan")]

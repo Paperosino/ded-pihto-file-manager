@@ -34,6 +34,12 @@ mod qobject {
         #[cxx_name = "importBookmarks"]
         fn import_bookmarks(self: Pin<&mut PlacesModel>);
         #[qinvokable]
+        #[cxx_name = "remoteFavorite"]
+        fn remote_favorite(self: &PlacesModel, uri: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "pinFavorite"]
+        fn pin_favorite(self: Pin<&mut PlacesModel>, uri: &QString);
+        #[qinvokable]
         #[cxx_name = "addBookmark"]
         fn add_bookmark(self: Pin<&mut PlacesModel>, uri: &QString, label: &QString);
         #[qinvokable]
@@ -140,8 +146,61 @@ fn local_path(uri: &str) -> Option<PathBuf> {
     let bytes = crate::model::local_uri_bytes(&uri).ok()?;
     Some(PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
 }
+// REQ-SRC-102. A routable server bookmark is not proof of connectivity.
+// Do not contact a server (or ask for credentials) during sidebar refresh.
+fn remote_target(text: &str) -> Option<String> {
+    let (scheme, tail) = text.split_once("://")?;
+    if matches!(scheme, "file" | "archive" | "search")
+        || !hics_fm_storage::valid_server_address(text)
+        || bookmarks::canonical_uri(text).is_err()
+    {
+        return None;
+    }
+    Some(format!("{}://{tail}", scheme.to_ascii_lowercase()))
+}
+
+fn archive_target(text: &str) -> bool {
+    text.starts_with("archive://")
+        && hics_fm_backend_archive::Address::parse(text, 2).is_ok()
+        && Uri::parse(text).is_ok()
+}
+
+fn favorite(text: &str) -> Option<Change> {
+    let address = bookmarks::canonical_uri(text).ok()?;
+    let (uri, title) = if address.starts_with("file://") || archive_target(&address) {
+        let local = Uri::parse(&address).ok()?;
+        let path = local.path_bytes();
+        let name = path.split(|&v| v == b'/').rfind(|leaf| !leaf.is_empty()).unwrap_or(b"/");
+        let name = if local.is_archive() && address.ends_with("!/") {
+            name.strip_suffix(b"!").unwrap_or(name)
+        } else {
+            name
+        };
+        let label = String::from_utf8_lossy(name).into_owned();
+        (address, label)
+    } else {
+        let server = remote_target(&address)?;
+        let (_, tail) = server.split_once("://")?;
+        let title = tail.trim_end_matches('/').to_owned();
+        (server, title)
+    };
+    let mut label = String::new();
+    for c in title.chars().filter(|c| !c.is_control()) {
+        if label.len() + c.len_utf8() > 256 {
+            break;
+        }
+        label.push(c);
+    }
+    if label.trim().is_empty() {
+        label = uri.chars().take(64).collect();
+    }
+    Some(Change::Add { uri, label })
+}
+
 fn row(id: &str, uri: &str, label: &str, icon: &str, group: &str, kind: &str) -> Value {
-    let available = local_path(uri).is_some_and(|path| path.is_dir());
+    let available = local_path(uri).is_some_and(|path| path.is_dir())
+        || archive_target(uri)
+        || remote_target(uri).is_some();
     let badge = if available {
         ""
     } else if uri.starts_with("file://") {
@@ -320,6 +379,16 @@ impl qobject::PlacesModel {
     fn import_bookmarks(self: Pin<&mut Self>) {
         self.start(Some(Change::Import));
     }
+    fn remote_favorite(&self, uri: &QString) -> QString {
+        remote_target(&uri.to_string()).map_or_else(QString::default, |s| QString::from(&s))
+    }
+    fn pin_favorite(mut self: Pin<&mut Self>, uri: &QString) {
+        if let Some(change) = favorite(&uri.to_string()) {
+            self.start(Some(change));
+        } else {
+            self.as_mut().set_error(QString::from("request"));
+        }
+    }
     fn add_bookmark(mut self: Pin<&mut Self>, uri: &QString, label: &QString) {
         self.as_mut().start(Some(Change::Add { uri: uri.to_string(), label: label.to_string() }));
     }
@@ -488,6 +557,48 @@ async fn watch(token: CancellationToken, notify: impl Fn()) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn favorite_routes_preserve_archive_and_remote_bytes() -> io::Result<()> {
+        assert!(
+            matches!(favorite("archive:///tmp/A%20B.zip!/"),
+            Some(Change::Add { label, .. }) if label == "A B.zip"),
+            "archive delimiter leaked into bookmark title"
+        );
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("bookmarks.toml");
+        let cases = [
+            ("/tmp/My Folder", "file:///tmp/My%20Folder"),
+            ("archive:///tmp/A%20B.zip!/sub/", "archive:///tmp/A%20B.zip!/sub/"),
+            ("SFTP://example.invalid/a%20b", "sftp://example.invalid/a%20b"),
+        ];
+        for (input, _) in cases {
+            bookmarks::change(&path, favorite(input).ok_or_else(|| io::Error::other(input))?)?;
+        }
+        let stored = bookmarks::load(&path)?;
+        assert_eq!(stored.len(), cases.len(), "a target was lost");
+        for (item, (_, expected)) in stored.iter().zip(cases) {
+            assert_eq!(item.uri, expected, "bookmark identity changed");
+            if !expected.starts_with("file:") {
+                assert_eq!(
+                    row("id", expected, "name", "", "bookmarks", "bookmark")["available"],
+                    true,
+                    "supported backend marked unavailable"
+                );
+            }
+        }
+        for uri in [
+            "sftp://name:secret@host/share",
+            "sftp://host/?auth=secret",
+            "sftp://host/%2E%2E/sub",
+            "sftp://name%40host/share",
+            "archive:///tmp/bad.zip!/../x",
+            "unknown://host/items",
+        ] {
+            assert!(favorite(uri).is_none(), "unsafe favorite accepted");
+        }
+        Ok(())
+    }
+
     #[test]
     fn xdg_bytes_defaults_localized_names_and_no_creation() {
         let rows = system_rows(Some(b"/nonexistent-home"), b"XDG_DOCUMENTS_DIR=\"$HOME/\xd0\x94\xd0\xbe\xd0\xba\xd1\x83\xd0\xbc\xd0\xb5\xd0\xbd\xd1\x82\xd1\x8b\"\nXDG_MUSIC_DIR=\"$HOME/\xff\"", b"ru_RU\n");

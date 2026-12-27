@@ -267,6 +267,21 @@ ApplicationWindow {
         trail(tabLocations.length);
         activateLocation(tabLocations.concat([uri]), jumpLists.slice(), tabLocations.length, 0);
     }
+    readonly property bool canReceiveTab: tabSessionReady && !anyModalOpen && !primaryFolder.busy &&
+                                           !primaryFolder.refreshing && !primaryFolder.creatingDirectory &&
+                                           !view.newFolderEditing && previewReturnTab < 0
+    Connections {
+        target: Format
+        function onTabDropped(owner, uri) {
+            if (owner !== window || !window.canReceiveTab)
+                return;
+            const target = primaryFolder.localDestination(uri);
+            if (target.length && target.startsWith(primaryFolder.rootLocation()))
+                window.openNewTab(target);
+            else
+                tabNotice.show();
+        }
+    }
     function switchTab(index) {
         if (primaryFolder.busy || previewReturnTab >= 0 || index < 0 || index >= tabLocations.length
                 || index === activeTab)
@@ -477,7 +492,18 @@ ApplicationWindow {
                 activeFileView.forceActiveFocus(Qt.ShortcutFocusReason);
         }
     }
+    function openRemoteFavorite(uri) {
+        const address = placesModel.remoteFavorite(uri);
+        if (!address)
+            return false;
+        if (placesDrawer.visible)
+            placesDrawer.close();
+        window.ensureStorageDialog().showAddress(window.activeFileView, address);
+        return true;
+    }
     function navigatePlace(uri) {
+        if (openRemoteFavorite(uri))
+            return;
         if (activeFileView.navigateTo(uri)) {
             if (placesDrawer.visible) {
                 placesDrawer.close();
@@ -486,6 +512,8 @@ ApplicationWindow {
         }
     }
     function openPlaceInNewTab(uri) {
+        if (openRemoteFavorite(uri))
+            return;
         if (!uri || !uri.length || folder.busy)
             return;
         if (placesDrawer.visible)
@@ -1410,7 +1438,7 @@ ApplicationWindow {
                             onModelChanged: positionViewAtBeginning()
                             objectName: "addressCrumbs"
                             anchors.left: parent.left
-                            anchors.right: editPath.left
+                            anchors.right: pinPath.visible ? pinPath.left : editPath.left
                             height: parent.height
                             clip: true
                             orientation: ListView.Horizontal
@@ -1484,6 +1512,20 @@ ApplicationWindow {
                                 }
                                 target: null
                             }
+                        }
+                        ToolbarButton {
+                            id: pinPath
+                            readonly property string targetUri: primaryFolder.canonicalLocation(pathBar.location)
+                            onClicked: placesModel.pinFavorite(targetUri)
+                            objectName: "pinCurrentFavorite"
+                            anchors.right: editPath.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            compact: true
+                            visible: targetUri.length > 0 && !targetUri.startsWith("search://")
+                            enabled: !checked && placesModel.ready && !placesModel.busy && !folder.busy
+                            checked: placesModel.pinnedUris.includes(targetUri)
+                            text: checked ? qsTr("Pinned to Favorites") : qsTr("Pin to Favorites")
+                            symbol: checked ? "bookmark" : "bookmark_add"
                         }
                         ToolbarButton {
                             id: editPath
@@ -2587,6 +2629,8 @@ ApplicationWindow {
     }
     PlacesModel {
         id: placesModel
+        readonly property list<string> pinnedUris: JSON.parse(entries || "[]").filter(
+                                                        row => !!row.bookmarkId).map(row => row.uri)
         readonly property string tagFolder: ready && (collapsed & 8) && (widePlaces.visible
                                                                          || placesDrawer.visible)
                                             ? widePlaces.currentUri : ""
@@ -3917,7 +3961,7 @@ ApplicationWindow {
                 radius: Theme.radiusMedium
                 color: Theme.secondaryContainer
             }
-            text: qsTr("Tabs can only be moved within this window.")
+            text: qsTr("Drop the tab onto another Files window to open its folder.")
             Timer {
                 id: hideTabNotice
                 onTriggered: tabNotice.visible = false
@@ -4010,24 +4054,52 @@ ApplicationWindow {
                         DragHandler {
                             id: tabDrag
                             property bool cancelled: false
+                            property bool exported: false
+                            property string pressedUri: ""
+                            property int pressedIndex: -1
+                            function startTransfer() {
+                                if (!active || cancelled || exported || !pressedUri.length)
+                                    return;
+                                const pt = locationTab.mapToItem(tabBar, centroid.position);
+                                // Allow vertical overshoot while reordering nearby tabs.
+                                if (pt.x >= 0 && pt.x <= tabBar.width && pt.y >= -tabBar.height * 1.5 &&
+                                        pt.y <= tabBar.height * 2.5)
+                                    return;
+                                exported = true;
+                                // A native drag dispatches a nested event loop. Never
+                                // reorder on release or reference the delegate afterwards.
+                                const uri = primaryFolder.localDestination(pressedUri);
+                                if (!window.canReceiveTab || !uri.length ||
+                                        !uri.startsWith(primaryFolder.rootLocation()) ||
+                                        window.tabLocations[pressedIndex] !== pressedUri ||
+                                        !Format.dragTab(window, uri, Theme.primaryContainer, Theme.onPrimaryContainer))
+                                    tabNotice.show();
+                            }
+                            onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
+                                                   startTransfer()
                             onCanceled: cancelled = true
                             onActiveChanged: {
                                 if (active) {
                                     cancelled = false;
+                                    exported = false;
+                                    pressedIndex = locationTab.index;
+                                    pressedUri = locationTab.modelData;
+                                    startTransfer();
                                     return;
                                 }
-                                if (cancelled)
+                                if (cancelled || exported)
                                     return;
                                 const point = locationTab.mapToItem(tabBar, centroid.position);
                                 const last = window.tabLocations.length - 1;
                                 const over = Math.max(0, Math.min(last, Math.floor(point.x * (last + 1)
                                                                                    / tabBar.width)));
-                                if (point.y < 0 || point.y > tabBar.height || point.x < 0 || point.x
-                                        > tabBar.width)
-                                    tabNotice.show();
                                 const dest = tabBar.mirrored ? last - over : over;
-                                const from = locationTab.index;
-                                Qt.callLater(() => window.arrangeTabs("move", from, dest));
+                                const from = pressedIndex;
+                                const uri = pressedUri;
+                                Qt.callLater(() => {
+                                    if (!tabDrag.cancelled && !tabDrag.exported && window.tabLocations[from] === uri)
+                                        window.arrangeTabs("move", from, dest);
+                                });
                             }
                             target: null
                             acceptedButtons: Qt.LeftButton
@@ -5036,6 +5108,8 @@ ApplicationWindow {
         id: storageLoader
         active: false
         sourceComponent: StorageDialog {
+            favorites: placesModel
+            pinnedUris: placesModel.pinnedUris
             onNavigate: uri => {
                 if (owner && owner.visible)
                     owner.navigateTo(uri);
@@ -5663,6 +5737,9 @@ ApplicationWindow {
                                                                  "create_new_folder",
                                                                  ["Ctrl+Shift+N", "F7"], busy, ()
                                                                  => activeFileView.beginNewFolder()),
+            action("groupSelection", qsTranslate("FileView", "New folder with selection…"),
+                   "create_new_folder", [], activeFileView.canGroupSelection ? "" :
+                   (needsSelection || qsTr("Choose a local folder")), () => activeFileView.beginGroupSelection()),
             action("createTemplate", qsTranslate("FileView", "Create from template…"), "note_add", [],
                    activeFileView.localTemplateTarget
                    ? busy : qsTr("Choose a local folder"), () => activeFileView.chooseTemplate()),
@@ -5925,7 +6002,7 @@ ApplicationWindow {
                 => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode,
                                                                     false))].concat(providerActions)
         function action(code, title, symbol, keys, reason, run) {
-            if (folder.volumeReadOnly && ["createTar", "extractHere", "newFolder", "newFile", "createTemplate",
+            if (folder.volumeReadOnly && ["createTar", "extractHere", "newFolder", "newFile", "createTemplate", "groupSelection",
                                           "rename", "batchRename", "cut", "paste", "pasteInto",
                                           "moveTo", "trash", "deletePermanent"].includes(code))
                 reason = qsTranslate("StorageDialog", "Read-only volume");
