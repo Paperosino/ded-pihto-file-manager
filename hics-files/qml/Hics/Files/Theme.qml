@@ -117,7 +117,7 @@ QtObject {
     readonly property int blobSmoothing: 32
     readonly property int blobLargeRadius: 28
     readonly property int blobMaxShapes: 16
-    readonly property list<int> iconSizes: [16, 24, 32, 48, 64]
+    readonly property list<int> iconSizes: [16, 24, 32, 40, 48, 64]
     // Lowest rows keep the mouse target minimum (24 px); icon zoom values stay stable
     // because view_store persists icon pixels, not scaled pixels.
     readonly property bool compactRows: typeof hicsPreferences !== "undefined" && hicsPreferences
@@ -126,6 +126,11 @@ QtObject {
     readonly property list<int> rowHeights: compactRows ? [36, 36, 40, 44, 56] : [44, 44, 48, 52,
                                                                                   64]
 
+    // Keep fixed control sizes independent from the number of file zoom steps.
+    readonly property list<int> fileRowHeights: compactRows ? [36, 36, 40, 44, 44, 56] :
+                                                             [44, 44, 48, 50, 52, 64]
+    // Legacy tab codes 3 and 4 must still restore 48 and 64 pixels.
+    readonly property list<int> tabZoomCodes: [0, 1, 2, 40, 3, 4]
     // Gallery supporting pane policy shared by adaptive composition.
     readonly property int galleryMetadataBreakpoint: 760
     readonly property int galleryMetadataWidth: 280

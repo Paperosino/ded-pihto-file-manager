@@ -977,6 +977,9 @@ mod tests {
         legacy.tab_views = json!([["icons", 4], ["list", 1]]);
         write_at(&path, &[], &ViewState::default(), &[], Some(&legacy))?;
         assert_eq!(read()?, legacy);
+        legacy.tab_views = json!([["icons", 3], ["list", 40]]);
+        write_at(&path, &[], &ViewState::default(), &[], Some(&legacy))?;
+        assert_eq!(read()?, legacy);
         for broken in [
             json!(false),
             json!([null]),

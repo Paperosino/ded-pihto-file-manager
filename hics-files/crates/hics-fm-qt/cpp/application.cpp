@@ -7040,14 +7040,14 @@ void SmokeProbe::check() {
         if (!address) { finishSmoke(109); return; }
         address->forceActiveFocus();
         key(Qt::Key_Equal);
-        if (!level(3,48,52) || !address->hasActiveFocus()) { finishSmoke(110); return; }
+        if (!level(3,40,50) || !address->hasActiveFocus()) { finishSmoke(110); return; }
         key(Qt::Key_0);
         if (!level(2,32,48)) { finishSmoke(111); return; }
         view->forceActiveFocus();
         key(Qt::Key_Equal);
-        if (!level(3,48,52)) { finishSmoke(99); return; }
+        if (!level(3,40,50)) { finishSmoke(99); return; }
         key(Qt::Key_Minus); key(Qt::Key_Plus,Qt::ControlModifier|Qt::KeypadModifier);
-        if (!level(3,48,52)) { finishSmoke(100); return; }
+        if (!level(3,40,50)) { finishSmoke(100); return; }
         key(Qt::Key_Minus,Qt::ControlModifier|Qt::KeypadModifier);
         if (!level(2,32,48)) { finishSmoke(109); return; }
         key(Qt::Key_0);
@@ -7058,17 +7058,19 @@ void SmokeProbe::check() {
             qWarning() << "Ctrl-wheel also scrolled the viewport"; finishSmoke(101); return;
         }
         wheel(60,Qt::ControlModifier);
-        if (!level(3,48,52)) { finishSmoke(102); return; }
+        if (!level(3,40,50)) { finishSmoke(102); return; }
         wheel(120,Qt::NoModifier);
-        if (!level(3,48,52)) { finishSmoke(103); return; }
+        if (!level(3,40,50)) { finishSmoke(103); return; }
         wheel(-240,Qt::ControlModifier);
         if (!level(1,24,44)) { finishSmoke(104); return; }
         auto* action=root->findChild<QObject*>("zoomInAction");
         if (!action || !QMetaObject::invokeMethod(action,"triggered") || !level(2,32,48)) { finishSmoke(105); return; }
+        if (!QMetaObject::invokeMethod(action,"triggered") || !level(3,40,50)) { finishSmoke(105); return; }
+        if (!QMetaObject::invokeMethod(action,"triggered") || !level(4,48,52)) { finishSmoke(105); return; }
         for (int n=0;n<10;++n) key(Qt::Key_Minus);
         if (!level(0,16,44)) { finishSmoke(106); return; }
         for (int n=0;n<10;++n) key(Qt::Key_Plus,Qt::ControlModifier|Qt::ShiftModifier);
-        if (!level(4,64,64)) { finishSmoke(107); return; }
+        if (!level(5,64,64)) { finishSmoke(107); return; }
         key(Qt::Key_0,Qt::ControlModifier|Qt::KeypadModifier);
         auto* notice = view->findChild<QQuickItem*>("zoomIndicator");
         if (!notice || !notice->isVisible() || !notice->property("text").toString().contains("32")) {

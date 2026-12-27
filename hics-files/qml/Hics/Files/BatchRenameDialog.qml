@@ -321,6 +321,7 @@ Dialog {
                                           cancelPaste()
                     onTextChanged: dialog.updatePreview()
                     objectName: "batchRenamePattern"
+                    onAccepted: if (!inputMethodComposing) dialog.submit()
                     Layout.fillWidth: true
                     visible: mode.currentIndex === 0
                     text: dialog.defaultPatternTemplate

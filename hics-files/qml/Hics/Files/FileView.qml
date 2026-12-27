@@ -278,7 +278,7 @@ FocusScope {
     property int zoomLevel: Theme.defaultZoom
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
     readonly property int rowHeight: Math.max(Theme.touchRowMinimum, Math.round(
-                                                  Theme.rowHeights[zoomLevel] * Theme.uiScale))
+                                                  Theme.fileRowHeights[zoomLevel] * Theme.uiScale))
     readonly property int rowIconWidth: Math.ceil(rowIconMetrics.advanceWidth)
     // Preserve every requested column on narrow panes; only the viewport shrinks.
     property string propertyId: ""
@@ -425,6 +425,7 @@ FocusScope {
         }
     }
     onActiveFocusChanged: {
+        keyboardSetRevision = null;
         if (activeFocus)
             activated();
         else {
@@ -2034,7 +2035,15 @@ FocusScope {
         return ((modifiers & Qt.ControlModifier) ? 1 : 0) | ((modifiers & Qt.ShiftModifier) ? 2 :
                                                                                               0);
     }
+    // Preserve a Ctrl+Space set while navigating until a new selection replaces it.
+    property var keyboardSetRevision: null
     function moveCursor(target, modifiers) {
+        if (keyboardSetRevision !== null) {
+            if (modifiers === Qt.NoModifier && keyboardSetRevision === activeDirectoryModel.selectionRevision)
+                modifiers = Qt.ControlModifier;
+            else
+                keyboardSetRevision = null;
+        }
         cancelRepresentationCursor();
         if (!activeDirectoryModel.count || activeDirectoryModel.busy || switching)
             return;
@@ -2912,7 +2921,13 @@ FocusScope {
         }
         if (!bandAvailable || typeInput.text.length || typeInput.inputMethodComposing)
             return false;
-        const scan = event.nativeScanCode;
+        // Virtual keyboards may lack a scan code. Keep physical layout authoritative.
+        const scan = event.nativeScanCode || ({
+            [Qt.Key_H]: 43, [Qt.Key_J]: 44, [Qt.Key_K]: 45, [Qt.Key_L]: 46,
+            [Qt.Key_G]: 42, [Qt.Key_R]: 27, [Qt.Key_D]: 40, [Qt.Key_Y]: 29,
+            [Qt.Key_Z]: 52, [Qt.Key_U]: 32, [Qt.Key_P]: 33, [Qt.Key_V]: 55,
+            [Qt.Key_N]: 49, [Qt.Key_Slash]: 61
+        })[event.key];
         if (event.key === Qt.Key_Shift)
             return false;
         const shift = !!(event.modifiers & Qt.ShiftModifier);
@@ -3137,6 +3152,8 @@ FocusScope {
             event.accepted = true;
             return;
         }
+        if (![Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Control, Qt.Key_Space].includes(event.key))
+            keyboardSetRevision = null;
         if (arrowRepeat.consume(event)) {
             event.accepted = true;
             return;
@@ -3245,6 +3262,8 @@ FocusScope {
                     activeDirectoryModel.anchorRange(currentIndex);
                 activeDirectoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier)
                                                ? 1 : 2);
+                keyboardSetRevision = event.modifiers === Qt.ControlModifier && selectionCount
+                        ? activeDirectoryModel.selectionRevision : null;
             }
             break;
         case Qt.Key_F8:
@@ -4314,6 +4333,7 @@ FocusScope {
         event.accepted = true;
     }
     onActiveLocationChanged: {
+        keyboardSetRevision = null;
         pendingPublication = null;
         resetVim();
         cancelPendingOpen(false);

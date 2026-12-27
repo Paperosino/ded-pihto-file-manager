@@ -202,13 +202,7 @@ Item {
                     bar.draftPending = true;
                     debounce.restart();
                 }
-                Keys.onEscapePressed: {
-                    if (text.length > 0) {
-                        bar.clear();
-                    } else {
-                        bar.close();
-                    }
-                }
+                Keys.onEscapePressed: if (!inputMethodComposing) bar.close()
                 objectName: "filterNeedle"
                 Accessible.name: filterPlaceholder.text
                 ContextMenu.menu: TextPasteMenu {

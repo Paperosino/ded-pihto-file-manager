@@ -263,7 +263,7 @@ bool WaylandClipboardReader::read() {
     Q_ASSERT(QThread::currentThread() == thread());
     if (busy() || m_reader.busy() || m_barrier.busy()) return false;
     m_state->updateSeat();
-    if (!m_state->display || !qGuiApp->focusWindow()) {
+    if (!qGuiApp->focusWindow()) {
         emit failed(tr("The Wayland file clipboard is unavailable. Focus the window and try pasting again."));return false;
     }
     m_lastReadReceipt.clear();
@@ -294,6 +294,15 @@ void WaylandClipboardReader::startBarrier() {
     if (m_request->load() || !qGuiApp->focusWindow()) { finish({},false,tr("Waiting for clipboard data was cancelled."));return; }
     const auto remaining = 5000 - m_elapsed.elapsed();
     if (remaining <= 0) { finish({},false,tr("The clipboard source timed out."));return; }
+    // No compositor offer exists on non-Wayland platforms. Only our own
+    // immutable snapshot can be consumed there, never foreign MIME data.
+    if (!m_state->display) {
+        if (ClipboardIntentTracker::instance().ownsPublished(m_copyBaseline) && m_copyBaseline->snapshot)
+            receiveOffer(static_cast<int>(remaining));
+        else
+            finish({},false,tr("The Wayland file clipboard is unavailable. Focus the window and try pasting again."));
+        return;
+    }
     // Collect Qt selection notifications before capturing the exact foreign MIME identity.
     if (!m_barrier.start(m_state->display,static_cast<int>(remaining))) finish({},false,tr("Could not request the current clipboard contents."));
 }

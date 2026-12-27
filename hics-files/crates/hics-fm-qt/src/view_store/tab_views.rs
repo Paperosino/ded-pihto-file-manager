@@ -18,7 +18,7 @@ pub(super) fn validated_views(
                         v.get(0).and_then(|x| x.as_str()),
                         Some("list" | "icons" | "gallery" | "tree" | "columns")
                     )
-                    && matches!(v.get(1).and_then(|x| x.as_u64()), Some(0..=4)))
+                    && matches!(v.get(1).and_then(|x| x.as_u64()), Some(0..=4 | 40)))
         })
     {
         return serde_json::Value::Null;

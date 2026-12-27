@@ -463,6 +463,9 @@ def audit_script(stage,text):
                           "PASS ten unsafe ZIP refusals and intact sentinel"])
     elif stage=="script:startup-orphans":
         exact_lines(text,["PASS GUI startup moved only expired journal-owned stage to trash"])
+    elif stage=="script:keyboard-routes":
+        cases=re.findall(r"^PASS (?:keyboard )?([0-9]+)(?: |$)", text, re.M)
+        require(sorted(map(int,cases))==list(range(1,21)), "expected keyboard routes 1 through 20 exactly once")
     elif stage=="script:shortcut-remap":
         exact_lines(text,["PASS GUI shortcut conflict and live hidden remap",
                           "PASS GUI persisted hidden remap and retired default"])
@@ -1336,6 +1339,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
         "script:archive-boundary":PY+["scripts/archive_boundary.py",binary.with_name("hics-fm-cli")],
         "script:startup-orphans":["bash","qa/archive-undo/startup.sh",binary,binary.with_name("hics-fm-cli"),out/"startup-orphans"],
+        "script:keyboard-routes":["bash","qa/keyboard/all.sh",binary,out/"keyboard-routes"],
         "script:shortcut-remap":["bash","qa/shortcut-remap/run.sh",binary,out/"shortcut-remap"],
         "script:shortcut-matrix":["bash","qa/shortcut-remap/matrix.sh",binary,out/"shortcut-matrix"],
         "script:table-view":["bash","qa/table-view/run.sh",binary,out/"table-view"],

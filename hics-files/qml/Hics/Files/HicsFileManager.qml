@@ -235,9 +235,9 @@ ApplicationWindow {
         }
         const views = tabLocations.map((_, i) => {
             if (i === activeTab)
-                return [view.mode, view.zoomLevel];
+                return [view.mode, Theme.tabZoomCodes[view.zoomLevel]];
             const layout = jumpLists[i]?.layout;
-            return layout ? [layout.mode, layout.zoom] : null;
+            return layout ? [layout.mode, Theme.tabZoomCodes[layout.zoom]] : null;
         });
         primaryFolder.rememberTabs(JSON.stringify([activeTab, tabLocations, views]));
     }
@@ -910,7 +910,7 @@ ApplicationWindow {
                     if (item)
                         trail(index).layout = {
                             mode: item[0],
-                            zoom: item[1]
+                            zoom: Theme.tabZoomCodes.indexOf(item[1])
                         };
                 });
         }
