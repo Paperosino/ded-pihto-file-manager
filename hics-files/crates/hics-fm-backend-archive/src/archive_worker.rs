@@ -1,5 +1,5 @@
-//! Run the archive decoders outside the GUI. Only a pinned container and an output pipe are
-//! passed. No filesystem paths from the container are opened.
+//! Run the archive decoders outside the GUI. Legacy imports use a private duplex socket
+//! in place of the usual output pipe, plus the same pinned container. No filesystem paths from the container are opened.
 use super::{Result, invalid};
 use std::fs::File;
 use std::io::{self, Read, Seek, Write};
@@ -68,7 +68,10 @@ fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
     use rustix::process::{Resource, Rlimit, setrlimit};
     let source = File::from(io::stdin().as_fd().try_clone_to_owned()?);
     let file = File::from(io::stdout().as_fd().try_clone_to_owned()?);
-    if !file.metadata()?.file_type().is_fifo() || !source.metadata()?.is_file() {
+    let legacy = std::env::args_os().nth(2).as_deref() == Some(std::ffi::OsStr::new("zip-legacy"));
+    let output = file.metadata()?.file_type();
+    let allowed = if legacy { output.is_socket() } else { output.is_fifo() };
+    if !allowed || !source.metadata()?.is_file() {
         return Err("invalid snapshot descriptors".into());
     }
     let len = source.metadata()?.len();
@@ -87,6 +90,10 @@ fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(2);
     match args.next().as_deref() {
         None => decode_to(source, len, &mut out)?,
+        Some("zip-legacy") => {
+            let secret = read_secret(out.get_ref())?;
+            super::protected::decode_legacy(source, &secret, |bytes| Ok(out.write_all(bytes)?))?;
+        },
         Some("zip-index") => super::index::wire::encode(&mut { source }, &mut out)?,
         Some("tar-index") => super::tar_index::encode(&mut { source }, len, &mut out)?,
         Some("recover") => {
@@ -212,13 +219,14 @@ impl Write for Member<'_> {
 // Keep the output descriptor in the parent. RLIMIT_FSIZE applies to files,
 // not the pipe, so it cannot truncate a valid snapshot above 64 MiB.
 fn collect(
+    mut pipe: impl Read + AsFd,
+    failure: &'static str,
     child: &mut std::process::Child,
     mut emit: impl FnMut(&[u8]) -> Result<()>,
     mut remaining: u64,
     cx: Option<&super::OpContext>,
 ) -> Result<()> {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
-    let mut pipe = child.stdout.take().ok_or_else(|| io::Error::from(io::ErrorKind::BrokenPipe))?;
     let mut buffer = vec![0; 256 * 1024];
     let tick = Timespec { tv_sec: 0, tv_nsec: 40_000_000 };
     let start = std::time::Instant::now();
@@ -245,13 +253,7 @@ fn collect(
     }
     loop {
         if let Some(status) = child.try_wait()? {
-            return if status.success() {
-                Ok(())
-            } else {
-                invalid(
-                    "invalid, unsupported or oversized compressed archive, or insufficient disk space",
-                )
-            };
+            return if status.success() { Ok(()) } else { invalid(failure) };
         }
         if let Some(context) = cx {
             context.check()?;
@@ -304,7 +306,25 @@ fn run(
     budget: u64,
     cx: Option<&super::OpContext>,
 ) -> Result<()> {
-    if let Err(error) = collect(child, emit, budget, cx) {
+    let result = child
+        .stdout
+        .take()
+        .ok_or_else(|| super::Error::Io(io::ErrorKind::BrokenPipe.into()))
+        .and_then(|pipe| {
+            collect(
+                pipe,
+                "invalid, unsupported or oversized compressed archive, or insufficient disk space",
+                child,
+                emit,
+                budget,
+                cx,
+            )
+        });
+    finish_worker(child, result)
+}
+
+fn finish_worker(child: &mut std::process::Child, result: Result<()>) -> Result<()> {
+    if let Err(error) = result {
         if let Err(kill) = child.kill() {
             if kill.kind() != io::ErrorKind::InvalidInput {
                 return Err(kill.into());
@@ -314,6 +334,48 @@ fn run(
         return Err(error);
     }
     Ok(())
+}
+
+// Send the credential only over a private preloaded socket. The stdin
+// descriptor remains the pinned archive. Bound the pre-spawn write, and
+// half-close it so the child sees EOF before reading any archive bytes.
+const MAX_SECRET: usize = 64 * 1024;
+fn read_secret(input: impl Read) -> Result<zeroize::Zeroizing<Vec<u8>>> {
+    let mut bytes = zeroize::Zeroizing::new(Vec::with_capacity(MAX_SECRET + 1));
+    input.take(MAX_SECRET as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.is_empty() || bytes.len() > MAX_SECRET {
+        return invalid("invalid ZIP credential length");
+    }
+    Ok(bytes)
+}
+
+pub(super) fn legacy(
+    file: &File,
+    password: &[u8],
+    budget: u64,
+    ctx: &super::OpContext,
+    emit: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<()> {
+    use std::{
+        net::Shutdown,
+        os::{fd::OwnedFd, unix::net::UnixStream},
+    };
+    if password.is_empty() || password.len() > MAX_SECRET {
+        return invalid("invalid ZIP credential length");
+    }
+    ctx.check()?;
+    let input = File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+    if !registered() {
+        return super::protected::decode_legacy(input, password, emit);
+    }
+    let (mut parent, worker) = UnixStream::pair()?;
+    parent.set_nonblocking(true)?;
+    parent.write_all(password)?;
+    parent.shutdown(Shutdown::Write)?;
+    parent.set_nonblocking(false)?;
+    let mut child = decoder(input)?.arg("zip-legacy").stdout(OwnedFd::from(worker)).spawn()?;
+    let result = collect(parent, super::protected::FAILED, &mut child, emit, budget, Some(ctx));
+    finish_worker(&mut child, result)
 }
 
 fn decode_member(
@@ -600,6 +662,16 @@ fn decode_rar(
 #[cfg(test)]
 mod member_tests {
     use super::*;
+
+    #[test]
+    fn bounded_credential_channel() -> Result<()> {
+        assert!(read_secret(std::io::empty()).is_err(), "empty credential accepted");
+        assert!(read_secret(std::io::repeat(1)).is_err(), "unbounded credential accepted");
+        let bytes = vec![1; MAX_SECRET];
+        let value = read_secret(bytes.as_slice())?;
+        assert!(value.as_slice() == bytes.as_slice(), "maximum credential truncated");
+        Ok(())
+    }
 
     #[test]
     fn deflate_worker_limits_reads_to_the_requested_member() -> Result<()> {

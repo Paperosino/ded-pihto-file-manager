@@ -2306,6 +2306,14 @@
             <translation>Ĥíĉš Fíĺéš: Ţĥé šéĺéĉţíóń ĉóúĺđ ńóţ ƀé ĉáṕţúŕéđ. Šéĺéĉţ ţĥé ƒíĺéš áĝáíń.·····················</translation>
         </message>
         <message>
+            <source>Balance panels</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĺáńĉé ṕáńéĺš····</translation>
+        </message>
+        <message>
+            <source>Drag or use arrow keys to resize. Double-click to reset.</source>
+            <translation>Ĥíĉš Fíĺéš: Đŕáĝ óŕ úšé áŕŕóŵ ķéýš ţó ŕéšížé. Đóúƀĺé-ĉĺíĉķ ţó ŕéšéţ.···················</translation>
+        </message>
+        <message>
             <source>Keep current panel: %1</source>
             <extracomment>%1 identifies the affected pane.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ķééṕ ĉúŕŕéńţ ṕáńéĺ: %1·······</translation>

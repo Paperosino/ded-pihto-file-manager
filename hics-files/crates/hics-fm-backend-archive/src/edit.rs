@@ -12,7 +12,7 @@ use std::{
     os::unix::fs::MetadataExt,
     path::Path,
 };
-use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
+use zip::{ZipWriter, write::SimpleFileOptions};
 
 /// One edit to a local archive. Creation never replaces an existing path.
 #[non_exhaustive]
@@ -203,65 +203,15 @@ fn reserve(names: &mut BTreeSet<String>, name: &str) -> Result<()> {
 }
 fn zip_edit(
     output: Checked<'_>,
-    mut old: Option<&mut File>,
+    old: Option<&mut File>,
     edit: &Edit<'_>,
     ctx: &OpContext,
 ) -> Result<()> {
-    if let (Some(input), Edit::Delete(name)) = (old.as_deref_mut(), edit) {
-        if compact::remove(input, output.0, name, ctx)? {
-            return Ok(());
-        }
+    if let Some(input) = old {
+        return compact::rewrite(input, output.0, edit, ctx);
     }
     let mut out = ZipWriter::new(io::BufWriter::with_capacity(crate::DEFAULT_CHUNK, output));
     let mut names = BTreeSet::new();
-    if let Some(input) = old {
-        let (records, boundary) = index::load(input, Some(ctx))?;
-        input.rewind()?;
-        let mut zip = ZipArchive::new(io::BufReader::with_capacity(crate::DEFAULT_CHUNK, input))?;
-        if zip.len() != records.len() || zip.offset() != 0 || !zip.comment().is_empty() {
-            return Err("ambiguous or extended ZIP".into());
-        }
-        let mut found = false;
-        for (i, r) in records.iter().enumerate() {
-            ctx.check()?;
-            let entry = zip.by_index_raw(i)?;
-            let name = std::str::from_utf8(&r.raw)?;
-            if r.special
-                || r.flags & 1 != 0
-                || !matches!(r.method, 0 | 8)
-                || entry.name_raw() != r.raw
-                || entry.name() != name
-                || entry.compressed_size() != r.compressed
-                || entry.data_start().checked_add(r.compressed).is_none_or(|end| end > boundary)
-            {
-                return Err("unsupported ZIP member".into());
-            }
-            let mut dest = name;
-            match edit {
-                Edit::Delete(n) if *n == name && !r.dir => {
-                    found = true;
-                    continue;
-                },
-                Edit::Rename(n, to) if *n == name && !r.dir => {
-                    valid(to)?;
-                    dest = to;
-                    found = true
-                },
-                Edit::Replace(n, path) if *n == name && !r.dir => {
-                    reserve(&mut names, name)?;
-                    add_zip(&mut out, name, path, ctx, true)?;
-                    found = true;
-                    continue;
-                },
-                _ => {},
-            }
-            reserve(&mut names, dest.strip_suffix('/').unwrap_or(dest))?;
-            out.raw_copy_file_rename(entry, dest)?;
-        }
-        if !found && !matches!(edit, Edit::Add(_)) {
-            return Err("regular member not found".into());
-        }
-    }
     for path in additions(edit) {
         let name = add_name(path)?;
         reserve(&mut names, name)?;

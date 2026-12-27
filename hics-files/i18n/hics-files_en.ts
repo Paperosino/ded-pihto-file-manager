@@ -2285,6 +2285,14 @@
             <translation>The selection could not be captured. Select the files again.</translation>
         </message>
         <message>
+            <source>Balance panels</source>
+            <translation>Balance panels</translation>
+        </message>
+        <message>
+            <source>Drag or use arrow keys to resize. Double-click to reset.</source>
+            <translation>Drag or use arrow keys to resize. Double-click to reset.</translation>
+        </message>
+        <message>
             <source>Keep current panel: %1</source>
             <extracomment>%1 identifies the affected pane.</extracomment>
             <translation>Keep current panel: %1</translation>

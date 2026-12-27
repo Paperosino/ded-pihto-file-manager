@@ -885,6 +885,7 @@ ApplicationWindow {
                 mode: initial.mode,
                 zoom: initial.zoom
             };
+        panelDivider.percent = primaryFolder.primaryPercent();
         secondaryLocation = primaryFolder.splitFolder();
         if (secondaryLocation.length) {
             restoringSplit = true;
@@ -4098,6 +4099,7 @@ ApplicationWindow {
                 Accessible.ignored: !visible
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.preferredWidth: window.splitOpen ? panelDivider.percent : -1
                 directoryModel: primaryFolder
                 externalModalOpen: window.anyModalOpen
                 contextCommands: window.contextCommands
@@ -4116,11 +4118,67 @@ ApplicationWindow {
                     z: 10
                 }
             }
+            MouseArea {
+                id: panelDivider
+                property int percent: 50
+                property int initialPercent: 50
+                property real initialX: 0
+                readonly property int direction: window.mirrored ? -1 : 1
+                function commit(value: int): void {
+                    percent = Math.max(20, Math.min(80, value));
+                    primaryFolder.rememberPrimaryPercent(percent);
+                }
+                onPressed: mouse => {
+                    initialX = mapToItem(panelRow, mouse.x, mouse.y).x;
+                    initialPercent = percent;
+                }
+                onPositionChanged: mouse => {
+                    if (pressed) {
+                        const dx = mapToItem(panelRow, mouse.x, mouse.y).x - initialX;
+                        const delta = Math.round(direction * dx * 100 / Math.max(1, view.width
+                                                                                 + secondaryLoader.width));
+                        percent = Math.max(20, Math.min(80, initialPercent + delta));
+                    }
+                }
+                onReleased: commit(percent)
+                onCanceled: percent = initialPercent
+                onDoubleClicked: commit(50)
+                Keys.onLeftPressed: commit(percent - direction * 5)
+                Keys.onRightPressed: commit(percent + direction * 5)
+                Keys.onSpacePressed: commit(50)
+                Keys.onReturnPressed: commit(50)
+                Keys.onEscapePressed: window.activeFileView.focusContent()
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Balance panels")
+                Accessible.description: qsTr(
+                                            "Drag or use arrow keys to resize. Double-click to reset.")
+                Accessible.onPressAction: commit(50)
+                objectName: "panelDivider"
+                visible: window.splitOpen
+                enabled: visible && !window.anyModalOpen
+                activeFocusOnTab: true
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: Qt.SplitHCursor
+                Layout.preferredWidth: Theme.touchTargetSize
+                Layout.fillHeight: true
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: panelDivider.pressed ? Theme.spaceS : Theme.spaceXS
+                    height: Math.min(parent.height, Theme.touchTargetSize)
+                    radius: Theme.radiusFull
+                    color: panelDivider.activeFocus ? Theme.focusRingColor :
+                                                      panelDivider.containsMouse
+                                                      || panelDivider.pressed ? Theme.primary :
+                                                                                Theme.mOutline
+                }
+            }
             // Two stable pane identities: split changes layout, never pane lifetime.
             Loader {
                 id: secondaryLoader
                 onLoaded: window.syncWatchActivity()
                 objectName: "secondaryPanelLoader"
+                Layout.preferredWidth: window.splitOpen ? 100 - panelDivider.percent : -1
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 active: window.secondaryCreated

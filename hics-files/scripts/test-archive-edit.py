@@ -89,6 +89,17 @@ def formats():
         check(damaged.read_bytes()==bad and not (root/'bad.tar.part').exists())
     print('PASS tar closure')
     path=root/'new.zip'
+    # Rewriting a surviving member must not silently strip its metadata.
+    for field in ("extra", "comment"):
+        rich = root / (field + ".zip")
+        with zipfile.ZipFile(rich, "w") as archive:
+            keep = zipfile.ZipInfo("keep")
+            setattr(keep, field, b"\xfe\xca\x03\x00abc")
+            archive.writestr(keep, b"keep")
+            archive.writestr("delete", b"delete")
+        original = rich.read_bytes()
+        run("archive", "delete", rich, "delete", ok=False)
+        check(rich.read_bytes() == original and not Path(str(rich) + ".part").exists())
     compressed=raw(path,'alpha')
     before=path.read_bytes()
     for dest in ['beta','../oops','a//b']:

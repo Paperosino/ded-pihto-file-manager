@@ -677,7 +677,18 @@ def plan(key, matrix, paths, strict=True):
     if key == "REQ-TEST-122":
         names.add("script:direction")
         cases.update(("COPY","VIEWS"))
+    if key == "REQ-SEC-001":
+        names.update((
+            "script:archive-edit",
+            "rust:hics-fm-backend-archive:legacy_zip_preflight_checks_all_members_before_publication",
+            "rust:hics-fm-backend-archive:protected::tests::encrypted_ranges_require_exact_sizes_and_crc",
+            "rust:hics-fm-backend-archive:archive_worker::member_tests::bounded_credential_channel",
+            "rust:hics-fm-backend-archive:edit::compact::tests::rewrite_preserves_payload_and_rejects_mismatched_names",
+            "rust:hics-fm-backend-archive:edit::compact::tests::zip64_fields_and_end_record",
+        ))
     if key == "REQ-TEST-080":
+        names.update(("script:virtual-rows",
+                      "rust:hics-fm-qt:view_store::tests::split_width_round_trips_and_rejects_bad_percentages"))
         names.update(("rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
                       "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"))
         cases.update(("SEARCH","BATCH"))

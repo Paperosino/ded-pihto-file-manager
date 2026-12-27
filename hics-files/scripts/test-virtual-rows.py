@@ -326,6 +326,50 @@ def native_controls(table, rtl, keyboard, pointer, home):
         raise RuntimeError("failed to restore table focus")
     until(focused)
     print("PASS AT-SPI double click folder and up", rtl, flush=True)
+    # M-15. The compositor only provides window-relative geometry. Stay
+    # fullscreen and resolve the handle by its accessible role and name.
+    split_button = until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, "Split view"))
+
+    def split():
+        # The same control changes its label to the active location on opening.
+        activate_named(frame, Atspi.Role.PUSH_BUTTON, split_button.get_name())
+
+    def balance():
+        return visible_named(frame, Atspi.Role.PUSH_BUTTON, "Balance panels")
+
+    def persisted():
+        data = json.loads((home.parent / "config/hics-fm/views.json").read_text())
+        return data.get("paneSession", {}).get("primary_percent", 50)
+
+    full = rect(table).width
+    split()
+    grip = rect(until(balance))
+    available = full - grip.width
+    until(lambda: abs(rect(table).width * 2 - available) <= 2)
+    if grip.width <= 0 or grip.height <= 0:
+        raise RuntimeError("empty split handle")
+    move(grip)
+    pointer("button 272 1")
+    try:
+        dx = round(available / 10) * (-1 if rtl else 1)
+        pointer(f"move {grip.x+grip.width//2+dx} {grip.y+grip.height//2}")
+        until(lambda: abs(rect(table).width - available * .60) <= 2)
+    finally:
+        pointer("button 272 0")
+    until(lambda: persisted() == 60)
+    print("PASS AT-SPI resize and persist panels", rtl, flush=True)
+    split()
+    until(lambda: not balance())
+    split()
+    until(lambda: balance() and abs(rect(table).width - available * .60) <= 2)
+    activate_named(frame, Atspi.Role.PUSH_BUTTON, "Balance panels")
+    until(lambda: abs(rect(table).width * 2 - available) <= 2 and persisted() == 50)
+    print("PASS AT-SPI retain and balance panels", rtl, flush=True)
+    if not table.get_child_at_index(0).do_action(actions.index("setFocus")):
+        raise RuntimeError("failed to restore primary pane focus")
+    until(focused)
+    split()
+    until(lambda: not balance() and rect(table).width == full and focused())
     key(87)
     until(lambda: geometry(1160))
 

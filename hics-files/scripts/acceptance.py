@@ -674,6 +674,7 @@ def audit_script(stage,text):
                             for check in ("AT-SPI startup folder focus", "AT-SPI folder preview and escape",
                                           "AT-SPI drop file on Home", "AT-SPI undo sidebar drop",
                                           "AT-SPI places tab and escape", "AT-SPI resize file viewport",
+                                          "AT-SPI resize and persist panels", "AT-SPI retain and balance panels",
                                           "AT-SPI double click auto fit", "AT-SPI drag size divider",
                                           "AT-SPI keyboard row traversal", "AT-SPI double click folder and up",
                                           "AT-SPI order","AT-SPI names","offscreen focus","menu selection","AT-SPI properties","AT-SPI discard rename","AT-SPI rename","AT-SPI trash restore",

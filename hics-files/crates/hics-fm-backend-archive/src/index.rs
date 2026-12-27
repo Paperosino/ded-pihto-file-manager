@@ -152,6 +152,7 @@ pub(super) struct Record {
     /// TAR headers are checksummed, but TAR has no member CRC.
     pub crc: Option<u32>,
     pub special: bool,
+    pub opaque_metadata: bool,
     pub modified: Option<i64>,
     pub mode: Option<u32>,
 }
@@ -198,6 +199,7 @@ fn parse_record(bytes: &[u8], local_time: bool) -> Result<(Record, usize)> {
     let path = sanitize(raw)?;
     let dir = matches!(raw.last(), Some(b'/' | b'\\'));
     let mut extra = bytes.get(name_end..end).ok_or(Error::Invalid("invalid archive range"))?;
+    let mut opaque_metadata = next != end;
     let mut zip64 = &[] as &[u8];
     let mut unicode = None;
     let mut modified = None;
@@ -205,6 +207,7 @@ fn parse_record(bytes: &[u8], local_time: bool) -> Result<(Record, usize)> {
         let tag = word(extra, 0)?;
         let n = usize::from(word(extra, 2)?);
         let value = extra.get(4..4 + n).ok_or(Error::Invalid("truncated extra field"))?;
+        opaque_metadata |= tag != 1;
         match tag {
             1 => zip64 = value,
             0x5455 if value.first().is_some_and(|flags| flags & 1 != 0) => {
@@ -254,6 +257,7 @@ fn parse_record(bytes: &[u8], local_time: bool) -> Result<(Record, usize)> {
             size,
             offset,
             special,
+            opaque_metadata,
             modified,
             mode: (word(bytes, 4)? >> 8 == 3).then_some((dword(bytes, 38)? >> 16) & 0o7777),
         },
@@ -283,7 +287,7 @@ pub(super) fn load(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(V
     validated(records, boundary, ctx)
 }
 
-fn load_local(
+pub(super) fn load_local(
     source: &mut dyn Input,
     ctx: Option<&OpContext>,
     mut dos_stamps: Option<&mut Vec<u32>>,

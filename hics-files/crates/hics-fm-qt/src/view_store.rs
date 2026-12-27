@@ -245,6 +245,8 @@ struct Session {
     #[serde(skip_serializing_if = "serde_json::Value::is_null")]
     tab_views: serde_json::Value,
     split: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    primary_percent: Option<i32>,
     use_modes: bool,
     trees: std::collections::BTreeMap<String, Vec<String>>,
 }
@@ -262,6 +264,7 @@ impl Session {
             valid_picker_entry(category, uri) && seen.insert(category.clone())
         });
         self.picker_folders.truncate(PICKER_LIMIT);
+        self.primary_percent = self.primary_percent.filter(|n| (20..=80).contains(n));
         self.window = self.window.filter(|geometry| geometry.valid());
         self.tabs = self.tabs.take().and_then(valid_tabs);
         self.tab_views = validated_views(&self.tabs, self.tab_views.take());
@@ -398,6 +401,27 @@ pub(crate) fn set_primary_folder(value: String) {
     let mut state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if state.session.primary != value {
         state.session.primary = value;
+        request_save();
+    }
+}
+
+pub(crate) fn primary_percent() -> i32 {
+    runtime_store()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .session
+        .primary_percent
+        .unwrap_or(50)
+}
+
+pub(crate) fn set_primary_percent(value: i32) {
+    if !(20..=80).contains(&value) {
+        return;
+    }
+    let mut state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let next = (value != 50).then_some(value);
+    if state.session.primary_percent != next {
+        state.session.primary_percent = next;
         request_save();
     }
 }
@@ -924,6 +948,17 @@ mod tests {
         fs::remove_dir(&dir)?;
         std::os::unix::fs::symlink(tmp.path(), &dir)?;
         assert!(secure_history_parent(&dir).is_err(), "followed a replaced history directory");
+        Ok(())
+    }
+
+    #[test]
+    fn split_width_round_trips_and_rejects_bad_percentages() -> serde_json::Result<()> {
+        for value in [None, Some(0), Some(19), Some(20), Some(57), Some(80), Some(81)] {
+            let session = Session { primary_percent: value, ..Session::default() };
+            let mut read: Session = serde_json::from_slice(&serde_json::to_vec(&session)?)?;
+            read.validate();
+            assert_eq!(read.primary_percent, value.filter(|v| (20..=80).contains(v)));
+        }
         Ok(())
     }
 

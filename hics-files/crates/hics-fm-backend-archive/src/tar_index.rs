@@ -87,6 +87,7 @@ fn parse_local(
                 offset,
                 crc: None,
                 special: false,
+                opaque_metadata: false,
                 modified,
                 mode,
             });
@@ -195,6 +196,7 @@ fn decode(mut bytes: &[u8], len: u64, ctx: Option<&OpContext>) -> Result<(Vec<Re
             offset,
             crc: None,
             special: false,
+            opaque_metadata: false,
             modified: (time >= 0).then_some(time),
             mode: (mode != u32::MAX).then_some(mode),
         });

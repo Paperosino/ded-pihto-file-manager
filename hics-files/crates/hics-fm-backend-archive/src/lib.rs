@@ -619,6 +619,7 @@ mod tests {
                 offset: 0,
                 crc: Some(crc32fast::hash(&data)),
                 special: false,
+                opaque_metadata: false,
                 modified: None,
                 mode: None,
             };
@@ -673,6 +674,7 @@ mod tests {
                 offset: 0,
                 crc: Some(0),
                 special: false,
+                opaque_metadata: false,
                 modified: None,
                 mode: None,
             };

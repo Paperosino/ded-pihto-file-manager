@@ -224,6 +224,12 @@ impl qobject::FolderModel {
         });
     }
 
+    pub fn primary_percent(&self) -> i32 {
+        crate::view_store::primary_percent()
+    }
+    pub fn remember_primary_percent(&self, value: i32) {
+        crate::view_store::set_primary_percent(value);
+    }
     pub fn split_folder(&self) -> QString {
         QString::from(crate::view_store::split_folder())
     }

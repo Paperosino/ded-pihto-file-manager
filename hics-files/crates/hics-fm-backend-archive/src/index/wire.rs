@@ -70,7 +70,7 @@ pub(crate) fn encode(source: &mut dyn Input, out: &mut impl Write) -> Result<()>
         out.write_all(&r.modified.unwrap_or(i64::MIN).to_le_bytes())?;
         out.write_all(&stamp.to_le_bytes())?;
         out.write_all(&r.mode.unwrap_or(u32::MAX).to_le_bytes())?;
-        out.write_all(&[u8::from(r.special)])?;
+        out.write_all(&[u8::from(r.special) | (u8::from(r.opaque_metadata) << 1)])?;
         out.write_all(&u16::try_from(r.raw.len())?.to_le_bytes())?;
         out.write_all(&u16::try_from(unicode.len())?.to_le_bytes())?;
         out.write_all(&r.raw)?;
@@ -136,7 +136,7 @@ fn decode(mut data: &[u8], len: u64, ctx: Option<&OpContext>) -> Result<(Vec<Rec
         let [special] = take(&mut data)?;
         let raw_len = u16::from_le_bytes(take(&mut data)?);
         let unicode_len = u16::from_le_bytes(take(&mut data)?);
-        if special > 1
+        if special > 3
             || (mode != u32::MAX && mode > 0o7777)
             || raw_len > 4096
             || unicode_len > 4096
@@ -176,7 +176,8 @@ fn decode(mut data: &[u8], len: u64, ctx: Option<&OpContext>) -> Result<(Vec<Rec
             compressed,
             offset,
             crc,
-            special: special != 0,
+            special: special & 1 != 0,
+            opaque_metadata: special & 2 != 0,
             modified,
             mode: (mode != u32::MAX).then_some(mode),
         });

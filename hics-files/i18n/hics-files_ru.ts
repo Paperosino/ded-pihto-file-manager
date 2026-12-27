@@ -2306,6 +2306,14 @@
             <translation>Не удалось зафиксировать выделение. Выберите файлы заново.</translation>
         </message>
         <message>
+            <source>Balance panels</source>
+            <translation>Выровнять панели</translation>
+        </message>
+        <message>
+            <source>Drag or use arrow keys to resize. Double-click to reset.</source>
+            <translation>Меняйте ширину перетаскиванием или стрелками. Двойной щелчок вернёт равную ширину.</translation>
+        </message>
+        <message>
             <source>Keep current panel: %1</source>
             <extracomment>%1 identifies the affected pane.</extracomment>
             <translation>Оставить текущую панель: %1</translation>

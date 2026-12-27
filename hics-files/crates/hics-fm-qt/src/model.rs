@@ -315,6 +315,12 @@ pub(crate) mod qobject {
         #[cxx_name = "restoreDirectory"]
         fn restore_directory(self: Pin<&mut FolderModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "primaryPercent"]
+        fn primary_percent(self: &FolderModel) -> i32;
+        #[qinvokable]
+        #[cxx_name = "rememberPrimaryPercent"]
+        fn remember_primary_percent(self: &FolderModel, value: i32);
+        #[qinvokable]
         #[cxx_name = "splitFolder"]
         fn split_folder(self: &FolderModel) -> QString;
         #[qinvokable]
