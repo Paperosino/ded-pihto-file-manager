@@ -1,4 +1,6 @@
 """Replay archived readings and CI decisions without running workloads."""
+import io
+from contextlib import redirect_stderr
 import json
 import os
 import subprocess
@@ -9,8 +11,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import chapter_ci
+import perf_gate
 from ci_reports import FOLDER, MARKER, render
-from major_gate import run, verify
+from major_gate import run, verify, verify_t7
 
 
 class Admission(unittest.TestCase):
@@ -49,24 +52,164 @@ class Admission(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(self.report | bad, self.sha)
 
+    def git(self, *args):
+        return self.sha if args == ("rev-parse", "HEAD") else ""
+
+    def cpu_fixture(self):
+        return dict(environment=dict(sha=self.sha, dirty=False),
+                    results={key: perf_gate.summarize([10]*20) for key in perf_gate.NAMES})
+
+    def test_cpu_binding(self):
+        data = self.cpu_fixture()
+        verify_t7(data, self.sha)
+        for key, value in (("sha", "foreign"), ("dirty", True)):
+            with self.assertRaisesRegex(ValueError, "revision"):
+                verify_t7(data | {"environment": data["environment"] | {key: value}}, self.sha)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            verify_t7(data | {"results": {}}, self.sha)
+        next(iter(data["results"].values()))["median_ns"] += 1
+        with self.assertRaisesRegex(ValueError, "invalid"):
+            verify_t7(data, self.sha)
+
     def test_sequence(self):
         self.green()
-        with tempfile.TemporaryDirectory() as tmp, patch("chapter_ci.git", return_value=self.sha):
-            path = Path(tmp) / "report"
-            with patch("subprocess.run", side_effect=subprocess.CalledProcessError(1, "test")) as call:
-                with self.assertRaises(subprocess.CalledProcessError):
-                    run(path, self.sha)
-                self.assertEqual(call.call_count, 1)
+        with tempfile.TemporaryDirectory() as tmp, patch("chapter_ci.git", side_effect=self.git):
+            path = Path(tmp) / "report.json"
+            calls = []
             def replay(command, *, cwd, check):
                 self.assertTrue(check)
+                calls.append(command)
+                if len(calls) == failing:
+                    raise subprocess.CalledProcessError(1, command)
                 if "scripts/run-chapter-ci.sh" in command:
                     path.write_text(json.dumps(self.report))
-            with patch("subprocess.run", side_effect=replay) as call, patch("builtins.print"):
+                if "scripts/major-budgets.sh" in command:
+                    path.with_name("report-t7.json").write_text(json.dumps(self.cpu_fixture()))
+                    path.with_name("report-archive.json").write_text('{"passed":true}')
+            with patch("subprocess.run", side_effect=replay), patch("builtins.print"):
+                for failing in range(1, 6):
+                    with self.subTest(failing=failing), self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                        calls.clear()
+                        path.unlink(missing_ok=True)
+                        run(path, self.sha)
+                    self.assertEqual(len(calls), failing if failing <= 3 else 5)
+                failing = None
+                calls.clear()
+                path.unlink()
                 run(path, self.sha)
-                self.assertEqual(call.call_count, 3)
-                self.assertIn("--workspace", call.call_args_list[1].args[0])
-                with self.assertRaises(ValueError):
+                self.assertEqual(len(calls), 5)
+                self.assertNotIn("--all-features", calls[1])
+                self.assertIn("--all-features", calls[2])
+                for cmd in calls[1:3]:
+                    for flag in ("--workspace", "--locked", "--offline"):
+                        self.assertIn(flag, cmd)
+                self.assertIn("scripts/major-budgets.sh", calls[-1])
+                with self.assertRaisesRegex(ValueError, "fresh output"):
                     run(path, self.sha)
+
+    def test_dirty_after_test_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("subprocess.run") as call, \
+                patch("chapter_ci.git", side_effect=[self.sha, "", self.sha, " M Cargo.lock"]):
+            with self.assertRaisesRegex(ValueError, "clean"):
+                run(Path(tmp)/"candidate.json", self.sha)
+            self.assertEqual(call.call_count, 1)
+
+    def test_forged_evidence(self):
+        self.green()
+        row = next(r for r in self.report["samples"] if r["name"] == chapter_ci.bench.SCROLL)
+        for value in (False, -1, 0.1):
+            row["missed"] = value
+            with self.assertRaisesRegex(ValueError, "missed frame"):
+                verify(self.report, self.sha)
+        with tempfile.TemporaryDirectory() as tmp, patch("chapter_ci.git", side_effect=self.git):
+            out = Path(tmp)/"report.json"
+            target = Path(tmp)/"foreign"
+            target.write_text("{}")
+            def replay(command, *, cwd, check):
+                if "scripts/run-chapter-ci.sh" in command:
+                    if link:
+                        out.symlink_to(target)
+                    else:
+                        out.write_text('{"status":"fail","status":"pass"}')
+            for link, marker in ((True, "regular"), (False, "duplicate")):
+                out.unlink(missing_ok=True)
+                with patch("subprocess.run", side_effect=replay), redirect_stderr(io.StringIO()) as err:
+                    with self.assertRaisesRegex(ValueError, "chapter"):
+                        run(out, self.sha)
+                    self.assertIn(marker, err.getvalue())
+
+    def test_supplementary_commands(self):
+        # Only the external build, CLI and CPU collector are simulated. The
+        # actual archive checker verifies all 13 time limits and the device.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"scripts").mkdir()
+            (root/"scripts/check-archive-budgets.py").symlink_to(
+                Path(__file__).resolve().with_name("check-archive-budgets.py"))
+            (root/"scripts/perf_gate.py").write_text(
+                'import sys,os\n'
+                'assert sys.argv[1:] == ["--check","--baseline",os.environ["HICS_PERF_BASELINE"]]\n'
+                'print("{}")\nsys.exit(int(os.environ["CPU_STATUS"]))\n')
+            cargo = root/"cargo"
+            cargo.write_text("#!/bin/sh\nexit 0\n")
+            cargo.chmod(0o700)
+            binary = root/"release/examples/hics-fm-bench"
+            binary.parent.mkdir(parents=True)
+            binary.write_text('#!/bin/sh\nset -eu\ntest "$1" = archive\n'
+                              'test "$TMPDIR" = "$HICS_CHAPTER_EXT4"\ncat payload.json\n'
+                              'exit "$ARCHIVE_STATUS"\n')
+            binary.chmod(0o700)
+            source = chapter_ci.ROOT/"docs/qa/archive-076-grouped-ext4-sata.json"
+            payload = json.loads(source.read_text())
+            # Simulated reference hardware; no suite claims these as live results.
+            payload.update(reference=True, nvme_node="nvme0n1", passed=True)
+            for i, (cpu, archive, missing) in enumerate(((0,0,False), (1,0,False), (0,1,False), (0,0,True))):
+                if missing:
+                    del payload["samples_ns"]["fuse"]
+                (root/"payload.json").write_text(json.dumps(payload))
+                output = root/f"result{i}.json"
+                env = dict(PATH=f"{root}:{os.defpath}", TMPDIR=tmp, HICS_CHAPTER_EXT4=str(root/"fixture"),
+                           HICS_PERF_BASELINE=str(root/"baseline"), CARGO_TARGET_DIR=tmp,
+                           CPU_STATUS=str(cpu), ARCHIVE_STATUS=str(archive))
+                command = ["bash", Path(__file__).resolve().with_name("major-budgets.sh"), output]
+                proc = subprocess.run(command, env=env, cwd=root, capture_output=True, timeout=10)
+                self.assertEqual(proc.returncode, int(bool(cpu or archive or missing)), proc)
+                self.assertTrue((root/f"result{i}-t7.json").stat().st_size)
+                self.assertTrue((root/f"result{i}-archive.json").stat().st_size)
+                self.assertNotEqual(subprocess.run(command, env=env, cwd=root, timeout=10).returncode, 0)
+
+    def test_dependency_inputs(self):
+        text = (FOLDER/"major-updates.yml").read_text()
+        diff = text.split("      - id: diff")[1].split(MARKER)[0]
+        for element in ("**/Cargo.lock", "**/Cargo.toml", "**/CMakeLists.txt", "**/build.rs",
+                        "vendor", ".cargo", "rust-toolchain.toml", "packaging/arch/PKGBUILD"):
+            self.assertIn("hics-files/"+element, diff)
+        self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', diff)
+        self.assertIn("if: always() && steps.privacy.outcome == 'success'", text)
+        self.assertIn('bash ci/check-artifacts.sh "$file"', text)
+
+    def test_report_privacy_step(self):
+        text = (FOLDER/"major-updates.yml").read_text()
+        command = textwrap.dedent(text.split("        id: privacy\n")[1]
+                                  .split("        run: |\n")[1].split("      - name:")[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            stem = Path(tmp)/"major-17-2"
+            env = dict(PATH=os.defpath, RUNNER_TEMP=tmp, GITHUB_RUN_ID="17", GITHUB_RUN_ATTEMPT="2")
+            def scan():
+                return subprocess.run(["bash", "-ec", command], env=env, cwd=chapter_ci.ROOT,
+                                      capture_output=True, timeout=5).returncode
+            stem.with_suffix(".json").write_text("{}")
+            self.assertEqual(scan(), 0)
+            for suffix in (".json", "-archive.json", "-t7.json"):
+                file = Path(str(stem)+suffix)
+                file.unlink(missing_ok=True)
+                file.symlink_to(stem.parent)
+                self.assertNotEqual(scan(), 0)
+                file.unlink()
+                file.write_text('{"private_token":"synthetic-failure"}')
+                self.assertNotEqual(scan(), 0)
+                file.write_text("{}")
+                self.assertEqual(scan(), 0)
 
     def test_workflow(self):
         path = FOLDER / "major-updates.yml"
