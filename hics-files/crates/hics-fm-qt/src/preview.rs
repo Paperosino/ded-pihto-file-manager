@@ -788,7 +788,7 @@ mod worker;
 use worker::*;
 fn parse_reply(bytes: Vec<u8>) -> Result<Prepared, &'static str> {
     if let Some(png) = bytes.strip_prefix(b"P\n") {
-        if !valid_png_header(png) || png.len() > MAX_OUTPUT - 2 {
+        if png.len() > MAX_OUTPUT - 2 || !hics_fm_backend_local::valid_preview_png(png) {
             return Err("invalid_reply");
         }
         return Ok(Prepared::Image(format!("data:image/png;base64,{}", base64(png))));

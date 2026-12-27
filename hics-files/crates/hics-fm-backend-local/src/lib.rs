@@ -16,7 +16,7 @@ pub use mime::{
 pub use thumbnails::{
     CacheError, FailPolicy, IncidentLog, PrivateThumbnailSession, SizeClass, Skip, ThumbnailCache,
     ThumbnailMeta, WriteOutcome, annotate_thumbnail, is_stale, parse_metadata, runtime_metadata,
-    should_write,
+    should_write, valid_preview_png,
 };
 mod batch_access;
 pub use batch_access::{batch_readable, readable_copy_window};

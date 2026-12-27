@@ -412,8 +412,8 @@ mod png;
 use png::crc32;
 use png::crc32_bytes;
 pub use png::is_stale;
-pub use png::parse_metadata;
 use png::png_fields;
+pub use png::{parse_metadata, valid_preview_png};
 
 #[cfg(test)]
 mod tests {

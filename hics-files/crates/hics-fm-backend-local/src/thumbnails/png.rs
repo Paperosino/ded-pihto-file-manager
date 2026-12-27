@@ -1,7 +1,8 @@
 use super::*;
 
 pub(super) fn crc32(bytes: &[u8]) -> u32 {
-    crc32_bytes(bytes.iter())
+    const CRC: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC);
+    CRC.checksum(bytes)
 }
 pub(super) fn crc32_bytes<'a>(bytes: impl Iterator<Item = &'a u8>) -> u32 {
     let mut crc = !0u32;
@@ -16,7 +17,19 @@ pub(super) fn crc32_bytes<'a>(bytes: impl Iterator<Item = &'a u8>) -> u32 {
 
 // Structural validation only. IDAT raster data must still be decoded by the sandbox helper.
 pub(super) fn png_fields(bytes: &[u8]) -> Option<Vec<(&str, &str)>> {
-    if bytes.len() > MAX_PNG_BYTES || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+    inspect(bytes, false)
+}
+
+/// Check the fixed PNG envelope returned by the sandbox without inflating IDAT.
+/// Shared TMS cache metadata and dimensions have a separate, unchanged policy.
+pub fn valid_preview_png(bytes: &[u8]) -> bool {
+    inspect(bytes, true).is_some()
+}
+
+fn inspect(bytes: &[u8], preview: bool) -> Option<Vec<(&str, &str)>> {
+    let (max_bytes, max_width, max_height) =
+        if preview { (32 * 1024 * 1024, 1600, 1200) } else { (MAX_PNG_BYTES, 1024, 1024) };
+    if bytes.len() > max_bytes || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return None;
     }
     let mut offset = 8usize;
@@ -41,6 +54,15 @@ pub(super) fn png_fields(bytes: &[u8]) -> Option<Vec<(&str, &str)>> {
         {
             return None;
         }
+        // Raster replies must not smuggle text, animation frames or unknown extensions.
+        if preview
+            && !matches!(
+                kind,
+                b"IHDR" | b"IDAT" | b"IEND" | b"pHYs" | b"iCCP" | b"sRGB" | b"gAMA" | b"cHRM"
+            )
+        {
+            return None;
+        }
         if !ihdr && kind != b"IHDR" {
             return None;
         }
@@ -54,7 +76,15 @@ pub(super) fn png_fields(bytes: &[u8]) -> Option<Vec<(&str, &str)>> {
                 };
                 let width = u32::from_be_bytes([a, b, c, d]);
                 let height = u32::from_be_bytes([e, f, g, h]);
-                if width == 0 || height == 0 || width > 1024 || height > 1024 || interlace > 1 {
+                if width == 0
+                    || height == 0
+                    || width > max_width
+                    || height > max_height
+                    || interlace > 1
+                {
+                    return None;
+                }
+                if preview && (depth != 8 || !matches!(color_type, 2 | 6) || interlace != 0) {
                     return None;
                 }
                 let valid = match color_type {

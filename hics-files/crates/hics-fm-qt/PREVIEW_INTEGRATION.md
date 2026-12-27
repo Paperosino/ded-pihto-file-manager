@@ -44,8 +44,15 @@ checked at most every 50 ms, output bounded to32 MiB. No root, network or system
 Helper uses QCoreApplication, not a GUI window. RLIMIT_AS1 GiB, CPU2s, FSIZE32 MiB, CORE0;
 QImageReader allocation128 MiB; PNG/JPEG/WebP/GIF/BMP raster only, first animation frame;
 input≤256 MiB and128 MP, fitted output≤1600×1200, sRGB conversion, output8-bit PNG.
-Parent checks PNG signature/IHDR dimensions before exposing a bounded data URI to asynchronous
-QML Image. Image output is always cleared before changing the selected name.
+For REQ-SEC-007 the parent gives the decoder a duplicate memfd as stdout. After child
+exit it seals against writes, growth, shrinkage and further seal changes, then checks
+the entire response length before reading (32 MiB for preview, 512 KiB for thumbnails).
+Image payloads must be non-interlaced RGB/RGBA PNG at 8 bits per channel. The parent
+checks dimensions, chunk boundaries, CRCs, contiguous nonempty IDAT data and final
+IEND without trailing bytes before handing a data URI to QML or publishing thumbnails.
+Both the 256 and optional 128 pixel classes are checked. Structural validation does
+not inflate IDAT or prove pixel decodability. Cached encoded images still pass
+through the isolated decoder. The private WebP/AVIF encoder has its own protocol. Image output is always cleared before changing the selected name.
 
 Text is mmap-based, bounded to the first 64 KiB or 40 lines (even when input is multi-gigabyte).
 Only valid UTF-8 plain text is supported in this initial slice; binary and unsupported encodings

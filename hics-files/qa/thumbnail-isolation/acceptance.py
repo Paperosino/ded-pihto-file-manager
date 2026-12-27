@@ -473,7 +473,7 @@ def failure_problems(preview: str, runtime: str, preview_raw: str,
         problems.append("parse_reply not found")
     else:
         problems.extend("parse_reply missing " + item for item in missing(parse, (
-            'valid_png_header(png)',
+            '!hics_fm_backend_local::valid_preview_png(png)',
             'Err("invalid_reply")',
             'MAX_TEXT',
             'String::from_utf8',
@@ -576,7 +576,7 @@ def failure_problems(preview: str, runtime: str, preview_raw: str,
 def self_tests(root: Path, report: Report) -> None:
     build = read_text(root / BUILD)
     preview_raw = read_text(root / PREVIEW) + "\n" + read_text(root / "crates/hics-fm-qt/src/preview/worker.rs")
-    runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
+    runtime_raw = read_text(root / THUMBNAIL_RUNTIME) + "\n" + read_text(root / "crates/hics-fm-qt/src/thumbnail_reply.rs")
     decode_raw = read_text(root / DECODE)
     linux_raw = read_text(root / LINUX)
     trace = read_text(root / TRACE)
@@ -627,6 +627,14 @@ def self_tests(root: Path, report: Report) -> None:
             any(issue.startswith("PNG header missing") for issue in altered),
             "invalid PNG dimension or offset rejected", str(altered),
         )
+
+    bad_reply = preview.replace("hics_fm_backend_local::valid_preview_png(png)", "valid_png_header(png)")
+    found = failure_problems(bad_reply, runtime, preview_raw, runtime_raw)
+    report.check(
+        "REQ-THM-152", "negative-control-header-only",
+        bad_reply != preview and any(issue.startswith("parse_reply missing") for issue in found),
+        "replacing full PNG validation with header-only acceptance is rejected", str(found),
+    )
 
     bad_decode_limit = decode_raw.replace(
         "limit(RLIMIT_AS, 1024 * 1024 * 1024)",
@@ -686,7 +694,7 @@ def self_tests(root: Path, report: Report) -> None:
 def run(root: Path, report: Report, run_self_test: bool) -> None:
     build_raw = read_text(root / BUILD)
     preview_raw = read_text(root / PREVIEW) + "\n" + read_text(root / "crates/hics-fm-qt/src/preview/worker.rs")
-    runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
+    runtime_raw = read_text(root / THUMBNAIL_RUNTIME) + "\n" + read_text(root / "crates/hics-fm-qt/src/thumbnail_reply.rs")
     decode_raw = read_text(root / DECODE)
     linux_raw = read_text(root / LINUX)
     trace = read_text(root / TRACE)

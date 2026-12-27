@@ -215,56 +215,9 @@ fn check_current(
         Ok(())
     }
 }
-fn dimensions(png: &[u8]) -> Option<(u32, u32)> {
-    if !valid_png_header(png) {
-        return None;
-    }
-    Some((
-        u32::from_be_bytes(png.get(16..20)?.try_into().ok()?),
-        u32::from_be_bytes(png.get(20..24)?.try_into().ok()?),
-    ))
-}
-fn fits_source(png: &[u8], source: (u32, u32)) -> bool {
-    dimensions(png).is_some_and(|(width, height)| {
-        width <= 256
-            && height <= 256
-            && width.max(height) <= source.0.max(source.1)
-            && width.min(height) <= source.0.min(source.1)
-    })
-}
-fn split_normal(bytes: &[u8]) -> Result<(Option<&[u8]>, &[u8]), &'static str> {
-    let Some(body) = bytes.strip_prefix(b"N:") else { return Ok((None, bytes)) };
-    let end = body.iter().take(7).position(|b| *b == b'\n').ok_or("invalid_reply")?;
-    let length = std::str::from_utf8(body.get(..end).ok_or("invalid_reply")?)
-        .ok()
-        .and_then(|n| n.parse::<usize>().ok())
-        .filter(|n| (1..=MAX_THUMB_OUTPUT).contains(n))
-        .ok_or("invalid_reply")?;
-    let (normal, rest) = body
-        .get(end + 1..)
-        .ok_or("invalid_reply")?
-        .split_at_checked(length)
-        .ok_or("invalid_reply")?;
-    Ok((Some(normal), rest))
-}
-fn source_reply(payload: &[u8]) -> Result<((u32, u32), &[u8]), &'static str> {
-    let end = payload.iter().position(|byte| *byte == b'\n').ok_or("invalid_reply")?;
-    if end > 32 {
-        return Err("invalid_reply");
-    }
-    let header = std::str::from_utf8(payload.get(..end).ok_or("invalid_reply")?)
-        .map_err(|_| "invalid_reply")?;
-    let (width, height) =
-        header.strip_prefix("D:").and_then(|text| text.split_once(':')).ok_or("invalid_reply")?;
-    let source = (
-        width.parse::<u32>().map_err(|_| "invalid_reply")?,
-        height.parse::<u32>().map_err(|_| "invalid_reply")?,
-    );
-    if source.0 == 0 || source.1 == 0 || u64::from(source.0) * u64::from(source.1) > 128_000_000 {
-        return Err("invalid_reply");
-    }
-    Ok((source, payload.get(end + 1..).ok_or("invalid_reply")?))
-}
+#[path = "thumbnail_reply.rs"]
+mod reply;
+use reply::{dimensions, fits_source, source_reply, split_normal};
 
 pub(super) fn record_unreadable(uri: &Uri) {
     let Some(roots) = ROOTS.as_ref() else { return };
@@ -490,7 +443,10 @@ fn prepare_at(
         if let Ok(output) = result {
             let (isolation, payload) = isolation_header(&output)?;
             if let Some(png) = payload.strip_prefix(b"P\n") {
-                if expected.is_none_or(|dims| fits_source(png, dims)) {
+                if dimensions(png).is_some_and(|(w, h)| w.max(h) <= 256)
+                    && expected.is_none_or(|dims| fits_source(png, dims))
+                {
+                    let prepared = parse_reply(payload.to_vec())?;
                     check_current(file, uri, before, cancel, deadline)?;
                     if let Some(size) = expected.filter(|_| {
                         matches!(meta.mime_type.as_str(), "image/jpeg" | "image/png" | "image/bmp")
@@ -499,7 +455,7 @@ fn prepare_at(
                     }
                     stats.cache_hits.fetch_add(1, Ordering::Relaxed);
                     return Ok(Some(PreparedReply {
-                        prepared: parse_reply(payload.to_vec()),
+                        prepared: Ok(prepared),
                         isolation: isolation.to_owned(),
                     }));
                 }
@@ -681,6 +637,11 @@ fn prepare_at(
     if png.len() > MAX_THUMB_OUTPUT - 2 || !fits_source(png, source) {
         return Err("invalid_reply");
     }
+    if normal.is_some_and(|small| !reply::valid_normal(small, source)) {
+        return Err("invalid_reply");
+    }
+    // Validate before clearing negative entries or writing to either cache.
+    let prepared = parse_reply(payload.to_vec())?;
     if let Some(cache) = &shared {
         cache_result("shared/fail", cache.clear_failure(uri.as_str()));
     }
@@ -736,7 +697,7 @@ fn prepare_at(
         }
     }
     check_current(file, uri, before, cancel, deadline)?;
-    Ok(PreparedReply { prepared: parse_reply(payload.to_vec()), isolation: isolation.to_owned() })
+    Ok(PreparedReply { prepared: Ok(prepared), isolation: isolation.to_owned() })
 }
 fn unix_seconds() -> i64 {
     std::time::SystemTime::now()
@@ -908,6 +869,17 @@ mod tests {
         push_png_chunk(&mut out, b"IDAT", &[120, 1, 1, 5, 0, 250, 255, 0, 0, 0, 0, 0, 0, 5, 0, 1]);
         push_png_chunk(&mut out, b"IEND", &[]);
         out
+    }
+
+    #[test]
+    fn normal_reply_requires_complete_png_before_cache_write() {
+        let png = png_1x1();
+        assert!(reply::valid_normal(&png, (1, 1)), "fixture should be valid");
+        assert!(!reply::valid_normal(&png[..33], (1, 1)), "accepted header only");
+        let mut wide = PNG.to_vec();
+        push_png_chunk(&mut wide, b"IHDR", &[0, 0, 0, 129, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+        wide.extend_from_slice(&png[33..]);
+        assert!(!reply::valid_normal(&wide, (256, 256)), "normal class exceeded 128 pixels");
     }
 
     #[test]
