@@ -120,9 +120,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Проверка чередующихся записей журнала пакетного копирования и подготовка F5",
+      "expected": "Сохранить Begin конкретной операции и все следующие события. Сохранить порядок и 64-битные идентификаторы, выдавать прогресс при ожидании.",
+      "observed": "Проверка проходит для перемежающихся операций. В трёх сериях 79 групп без fallback. Проверены порядок, идентификаторы и период таймера.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs + rust:hics-fm-qt:copy_job::batch::tests::pending_preflight_publishes_once_per_virtual_period + rust:hics-fm-qt:copy_sources::tests::large_selection_preserves_wire_identity_and_order",
+      "probes": [
+        "rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs",
+        "rust:hics-fm-qt:copy_job::batch::tests::pending_preflight_publishes_once_per_virtual_period",
+        "rust:hics-fm-qt:copy_sources::tests::large_selection_preserves_wire_identity_and_order"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала.",
+      "reason": "F5 normal 1725 мс при бюджете 250 мс. 159 синхронизаций журнала.",
       "observed": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -132,5 +145,5 @@
       ]
     }
   ],
-  "criteria_change": "Дополнение 677cbf26. Результаты проверены по журналам локального стенда. Условия полной приёмки сохранены."
+  "criteria_change": "Дополнение f7d5e293. Функциональные проверки и отдельные локальные измерения. Полный критерий остаётся открытым."
 }

@@ -17313,9 +17313,10 @@
         "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive",
         "rust:hics-fm-backend-local:advisory_window_declines_conflicts_missing_and_mixed_targets_without_writes",
         "rust:hics-fm-backend-local:copy::execute::tests::private_stage_checks_length_and_mode_with_partial_statx",
-        "rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths"
+        "rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths",
+        "rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs"
       ],
-      "remaining": "Release VFS 248,30 мс для 5000 файлов, 79 групп без fallback. Выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том."
+      "remaining": "VFS 251,68 мс, cp 132,21 мс. Превышены 120 мс и 1,5× cp. Не подтверждены реальные FAT/NTFS и зависший том."
     },
     {
       "id": "REQ-OPS-133",
@@ -18296,9 +18297,10 @@
         "script:operation-inventory",
         "script:copy-perf",
         "rust:hics-fm-backend-local:copy::execute::tests::private_stage_checks_length_and_mode_with_partial_statx",
-        "rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths"
+        "rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths",
+        "rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs"
       ],
-      "remaining": "Release VFS 248,30 мс, cp 130,20 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "VFS 251,68 мс, cp 132,21 мс. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-172",
@@ -18332,9 +18334,12 @@
         "script:copy-perf",
         "script:grouped-copy",
         "rust:hics-fm-backend-local:copy::execute::tests::private_stage_checks_length_and_mode_with_partial_statx",
-        "rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths"
+        "rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths",
+        "rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs",
+        "rust:hics-fm-qt:copy_job::batch::tests::pending_preflight_publishes_once_per_virtual_period",
+        "rust:hics-fm-qt:copy_sources::tests::large_selection_preserves_wire_identity_and_order"
       ],
-      "remaining": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала."
+      "remaining": "F5 normal 1725 мс при бюджете 250 мс. 159 синхронизаций журнала."
     },
     {
       "id": "REQ-PERF-173",
@@ -18489,9 +18494,10 @@
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
         "qa/listing/projection.cpp",
-        "script:tab-reuse"
+        "script:tab-reuse",
+        "script:live-window"
       ],
-      "remaining": "Ctrl+T на том же каталоге в бюджете. Нужен замер нового окна при работающем процессе. Переход из пустой вкладки к другому каталогу на 10 000 файлов занимает 234,63 / 248,87 мс до полной загрузки. Release, labwc, OpenGL, Btrfs / ext4, по 30 запусков. Нужен эталонный стенд."
+      "remaining": "Медианы первого кадра и готовности второго окна в мс. Пустая папка 790,38 / 867,33, 10 000 файлов 788,54 / 1234,96. Превышены 120 мс. Нужен эталонный стенд и повторный замер вкладок при смене каталога."
     },
     {
       "id": "REQ-PERF-201",
@@ -18522,9 +18528,10 @@
         "script:grouped-copy",
         "script:copy-perf",
         "rust:hics-fm-backend-local:copy::execute::tests::private_stage_checks_length_and_mode_with_partial_statx",
-        "rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths"
+        "rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths",
+        "rust:hics-fm-ops:journal::tests::interleaved_copy_validation_keeps_its_begin_without_rescanning_older_jobs"
       ],
-      "remaining": "Release VFS 248,30 мс при бюджете 120 мс. Пакеты по 64 файла, 79 групп без fallback."
+      "remaining": "VFS 251,68 мс, cp 132,21 мс. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-202",
@@ -20869,7 +20876,11 @@
         "rust:hics-fm-storage:native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
         "rust:hics-fm-backend-archive:archive_worker::member_tests::member_pipe_accepts_only_read_only_owned_input",
         "rust:hics-fm-backend-archive:stream_rejects_redirected_ancestor_even_when_it_still_names_the_pinned_inode",
-        "script:archive-boundary"
+        "script:archive-boundary",
+        "rust:hics-fm-backend-local:copy::source_check::tests::copy_size_probe_rejects_magic_parent_and_keeps_link_leaf",
+        "rust:hics-fm-backend-local:trash::location::tests::shared_trash_creation_stays_on_authorized_parent",
+        "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
+        "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf"
       ],
       "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется сквозная трассировка за пределами 11 сценариев. Сравнение inode и unlinkat остаются разными вызовами."
     },
@@ -20978,7 +20989,11 @@
         "rust:hics-fm-storage:native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
         "rust:hics-fm-backend-archive:archive_worker::member_tests::member_pipe_accepts_only_read_only_owned_input",
         "rust:hics-fm-backend-archive:stream_rejects_redirected_ancestor_even_when_it_still_names_the_pinned_inode",
-        "script:archive-boundary"
+        "script:archive-boundary",
+        "rust:hics-fm-backend-local:copy::source_check::tests::copy_size_probe_rejects_magic_parent_and_keeps_link_leaf",
+        "rust:hics-fm-backend-local:trash::location::tests::shared_trash_creation_stays_on_authorized_parent",
+        "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
+        "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf"
       ],
       "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется сквозная трассировка за пределами 11 сценариев. Сравнение inode и unlinkat остаются разными вызовами."
     },
@@ -31638,7 +31653,11 @@
         "rust:hics-fm-storage:native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
         "rust:hics-fm-backend-archive:archive_worker::member_tests::member_pipe_accepts_only_read_only_owned_input",
         "rust:hics-fm-backend-archive:stream_rejects_redirected_ancestor_even_when_it_still_names_the_pinned_inode",
-        "script:archive-boundary"
+        "script:archive-boundary",
+        "rust:hics-fm-backend-local:copy::source_check::tests::copy_size_probe_rejects_magic_parent_and_keeps_link_leaf",
+        "rust:hics-fm-backend-local:trash::location::tests::shared_trash_creation_stays_on_authorized_parent",
+        "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
+        "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf"
       ],
       "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется сквозная трассировка за пределами 11 сценариев. Сравнение inode и unlinkat остаются разными вызовами."
     },
@@ -31739,7 +31758,11 @@
         "rust:hics-fm-storage:native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
         "rust:hics-fm-backend-archive:archive_worker::member_tests::member_pipe_accepts_only_read_only_owned_input",
         "rust:hics-fm-backend-archive:stream_rejects_redirected_ancestor_even_when_it_still_names_the_pinned_inode",
-        "script:archive-boundary"
+        "script:archive-boundary",
+        "rust:hics-fm-backend-local:copy::source_check::tests::copy_size_probe_rejects_magic_parent_and_keeps_link_leaf",
+        "rust:hics-fm-backend-local:trash::location::tests::shared_trash_creation_stays_on_authorized_parent",
+        "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
+        "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf"
       ],
       "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется сквозная трассировка за пределами 11 сценариев. Сравнение inode и unlinkat остаются разными вызовами."
     },

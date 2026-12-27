@@ -415,10 +415,24 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Подмена каталога или файла профиля, каталог общей корзины, метаданные источника",
+      "expected": "Публикация через проверенный каталог, отказ при изменении файла, без перехода через magic link",
+      "observed": "Подменённый каталог не изменён. Подмена профиля отклонена. Для ссылки на отсутствующий объект прочитаны данные самой ссылки.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-backend-local:copy::source_check::tests::copy_size_probe_rejects_magic_parent_and_keeps_link_leaf + rust:hics-fm-backend-local:trash::location::tests::shared_trash_creation_stays_on_authorized_parent + rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents + rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::source_check::tests::copy_size_probe_rejects_magic_parent_and_keeps_link_leaf",
+        "rust:hics-fm-backend-local:trash::location::tests::shared_trash_creation_stays_on_authorized_parent",
+        "rust:hics-fm-backend-local:trash_mount_facts_follow_normal_links_but_refuse_magic_parents",
+        "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией.",
       "verdict": "NOT RUN",
       "reason": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется сквозная трассировка за пределами 11 сценариев. Сравнение inode и unlinkat остаются разными вызовами."
     }
   ],
-  "criteria_change": "Дополнение 677cbf26. Результаты проверены по журналам локального стенда. Условия полной приёмки сохранены."
+  "criteria_change": "Дополнение f7d5e293. Функциональные проверки и отдельные локальные измерения. Полный критерий остаётся открытым."
 }
