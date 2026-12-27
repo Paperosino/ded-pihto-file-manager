@@ -740,3 +740,7 @@ e9577b14 · REQ-SEC-007 принят. 1822 met, 21 partial, 35 unassessed. Ст�
 После REQ-KBD-092 — 1824 met, 21 partial, 33 unassessed. Все 20 маршрутов §15 прошли на a3a15b8d.
 
 После REQ-KBD-131 — 1824 met, 22 partial, 32 unassessed. У группировки есть прямые команды палитры, матрица §8.2 остаётся открытой.
+
+### REQ-A11Y-042 · 3dcead57
+
+1824 met / 23 partial / 31 unassessed. Qt и файловые эффекты проверены. Ручная приёмка Orca открыта.

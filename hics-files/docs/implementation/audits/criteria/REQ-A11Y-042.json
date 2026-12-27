@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-042",
+  "spec": "| REQ-A11Y-042 | Сценарий §5.3 MUST проходиться без визуального контроля и MUST быть частью релизного чек-листа. | MUST |",
+  "build": "3dcead57, Linux x86_64, Qt offscreen software, bwrap",
+  "review": "Диагностика Qt. Нет ручного протокола Orca.",
+  "criteria": [
+    {
+      "condition": "Доступные строки",
+      "route": "Фокус, фильтр, кнопки копирования и вставки",
+      "expected": "Роли, речь и реальная копия",
+      "observed": "en/ru PASS, исходник и копия file2.txt сверены",
+      "probes": [
+        "script:accessible-rows"
+      ],
+      "check": "script:accessible-rows",
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "§5.3 шаги 5–9 на двух файлах",
+      "route": "Ctrl+Space, Shift+Down, Ctrl+C, Ctrl+L, Ctrl+V",
+      "expected": "Объявления выделения, буфера, начала и конца",
+      "observed": "Получены количества 1 и 2, буфер 2, старт и финиш 2. Байты совпали.",
+      "probes": [
+        "script:keyboard-speech"
+      ],
+      "check": "script:keyboard-speech",
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "§5.3 перенос и отмена после закрытия отчёта",
+      "route": "Escape, Delete, Ctrl+Z",
+      "expected": "Подсказка отмены и число восстановленных",
+      "observed": "Получены Ctrl+Z и восстановление двух файлов. Проверены отсутствие и возврат данных.",
+      "probes": [
+        "script:keyboard-speech"
+      ],
+      "check": "script:keyboard-speech",
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "§5.3 переход 9 → 10",
+      "route": "После завершения сразу Delete",
+      "expected": "Без вспомогательных действий",
+      "observed": "Отчёт остаётся модальным",
+      "probes": [
+        "script:keyboard-speech"
+      ],
+      "check": "script:keyboard-speech",
+      "verdict": "FAIL",
+      "reason": "Требуется Escape"
+    },
+    {
+      "condition": "Полный §5.3 и протокол пункта 22",
+      "route": "docs/qa/ORCA.md",
+      "expected": "12 шагов без зрительного контроля",
+      "observed": "Нет протокола на этой сборке",
+      "probes": [
+        "script:accessible-rows"
+      ],
+      "check": "script:accessible-rows",
+      "verdict": "NOT RUN",
+      "reason": "Требуется ручная проверка с Orca. Qt не подтверждает речь Orca."
+    }
+  ]
+}

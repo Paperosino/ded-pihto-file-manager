@@ -719,9 +719,23 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 784,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/BatchUndoBar.qml",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-042.json",
+        "docs/qa/ORCA.md",
+        "docs/implementation/FILE_ACTIONS.md",
+        "qa/keyboard/speech.sh",
+        "scripts/test-accessible-rows.sh"
+      ],
+      "remaining": "Согласовать закрытие отчёта перед Delete без дополнительного Escape и пройти 12 шагов §5.3 с Orca без визуального контроля, приложить протокол к пункту 22."
     },
     {
       "id": "REQ-A11Y-141",
