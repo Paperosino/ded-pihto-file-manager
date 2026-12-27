@@ -23,14 +23,19 @@ fn known(magic: i64) -> Option<&'static [u8]> {
         _ => None,
     }
 }
-pub(super) fn mounted(file: &File) -> io::Result<hics_fm_vfs::mounts::VolumeKey> {
+pub(super) fn pinned_mount_id(file: &File) -> io::Result<u64> {
     let result =
         fs::statx(file, "", AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC, StatxFlags::MNT_ID)?;
     if result.stx_mask & StatxFlags::MNT_ID.bits() == 0 {
         return Err(io::ErrorKind::Unsupported.into());
     }
+    Ok(result.stx_mnt_id)
+}
+
+pub(super) fn mounted(file: &File) -> io::Result<hics_fm_vfs::mounts::VolumeKey> {
+    let mount_id = pinned_mount_id(file)?;
     let plan = hics_fm_vfs::mounts::cached_plan()?;
-    let volume = plan.volume(result.stx_mnt_id).ok_or(io::ErrorKind::NotFound)?;
+    let volume = plan.volume(mount_id).ok_or(io::ErrorKind::NotFound)?;
     Ok(volume.key.clone())
 }
 fn filesystem(file: &File) -> io::Result<Vec<u8>> {

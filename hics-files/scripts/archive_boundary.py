@@ -45,8 +45,13 @@ def decoder(codec):
                                               '--remount-ro')) and line.endswith("= 0")
               for log in traces for line in log.splitlines()), "missing sandbox")
     workers = [log.split('execve("/decoder"', 1)[1] for log in traces if 'execve("/decoder"' in log]
-    check(len(workers) == 1, "expected one decoder")
-    worker = workers[0]
+    check(len(workers) == 2 and sum('"tar-index"' in w for w in workers) == 1,
+          "expected snapshot and isolated TAR index")
+    for worker in workers:
+        check_limits(worker, root)
+
+
+def check_limits(worker, root):
     check(str(root) not in worker and "connect(" not in worker and
           not any(flag in worker for flag in ("O_WRONLY", "O_RDWR", "O_CREAT")), "worker access")
     for key, limit in dict(AS="524288*1024", FSIZE="65536*1024", CPU=10,
@@ -78,6 +83,24 @@ def zip_workers():
             check(sum(f'"--internal-hics-archive-snapshot", "{mode}"' in line
                       for line in launches) == expected.count(mode), (label, mode))
         return result
+
+    tar = root / "plain.tar"
+    with tarfile.open(tar, "w", format=tarfile.USTAR_FORMAT) as writer:
+        info = tarfile.TarInfo("x")
+        info.size = len(payload)
+        writer.addfile(info, io.BytesIO(payload))
+        link = tarfile.TarInfo("alias")
+        link.type = tarfile.LNKTYPE
+        link.linkname = "x"
+        writer.addfile(link)
+    member = "archive://" + quote(str(tar)) + "!/alias"
+    read = traced("tar-link", ["read", member], ["tar-index"])
+    check(read.returncode == 0 and read.stdout == payload, "TAR hard link")
+    with tar.open("r+b") as output:
+        output.write(b"!")
+    read = traced("tar-damaged", ["read", member], ["tar-index"])
+    check(read.returncode != 0 and not read.stdout, "bad TAR header")
+    print("PASS isolated TAR index, hard link and checksum refusal")
 
     src = root / "plain.zip"
     url = "archive://" + quote(str(src)) + "!/x"

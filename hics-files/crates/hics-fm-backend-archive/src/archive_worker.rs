@@ -87,6 +87,7 @@ fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(2);
     match args.next().as_deref() {
         None => decode_to(source, len, &mut out)?,
+        Some("tar-index") => super::tar_index::encode(&mut { source }, len, &mut out)?,
         Some("recover") => {
             let (rows, _) = super::recovery::scan_local(&mut { source }, None)?;
             for row in rows {
@@ -374,6 +375,16 @@ pub(super) fn recovery_offsets(
     len: u64,
     ctx: Option<&super::OpContext>,
 ) -> Result<Vec<u8>> {
+    index_bytes(reader, len, ctx, "recover", 8 * super::MAX_ARCHIVE_CONFIGURED_ENTRIES)
+}
+
+pub(super) fn index_bytes(
+    reader: &mut dyn super::Input,
+    len: u64,
+    ctx: Option<&super::OpContext>,
+    operation: &str,
+    limit: u64,
+) -> Result<Vec<u8>> {
     let input = if let Some(file) = reader.backing_file() {
         File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?
     } else {
@@ -381,7 +392,7 @@ pub(super) fn recovery_offsets(
         let disk = stage_range(reader, len, ctx)?;
         File::open(format!("/proc/self/fd/{}", disk.file.as_raw_fd()))?
     };
-    let mut child = decoder(input)?.arg("recover").spawn()?;
+    let mut child = decoder(input)?.arg(operation).spawn()?;
     let mut offsets = Vec::new();
     run(
         &mut child,
@@ -389,7 +400,7 @@ pub(super) fn recovery_offsets(
             offsets.extend_from_slice(part);
             Ok(())
         },
-        8 * super::MAX_ARCHIVE_CONFIGURED_ENTRIES,
+        limit,
         ctx,
     )?;
     Ok(offsets)

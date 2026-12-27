@@ -61,7 +61,16 @@ bad = trace("short", True)
 with tarfile.open(archive, "w", format=tarfile.USTAR_FORMAT) as tar:
     tar.add(item, arcname=item.name)
 native = trace("native")
-if any('execve("/usr/bin/bwrap"' in log or "libarchive.so" in log for log in bad + native):
-    raise AssertionError("fallback ran for native format or inconsistent CAB length")
+if any('execve("/usr/bin/bwrap"' in log or 'execve("/decoder"' in log for log in bad):
+    raise AssertionError("truncated CAB started a decoder")
+if any('execve("/usr/bin/bsdtar"' in log or "libarchive.so" in log for log in bad + native):
+    raise AssertionError("libarchive fallback ran for native format or inconsistent CAB length")
+launches = [line for log in native for line in log.splitlines() if line.startswith("execve(")]
+workers = [line for line in launches if line.startswith('execve("/decoder"')]
+sandboxes = [line for line in launches if line.startswith('execve("/usr/bin/bwrap"')]
+if (len(workers) != 1 or len(sandboxes) != 1 or '"--unshare-all"' not in sandboxes[0]
+        or '"--internal-hics-archive-snapshot", "tar-index"]' not in workers[0]
+        or not all(line.endswith("= 0") for line in workers + sandboxes)):
+    raise AssertionError("expected only the native TAR index sandbox")
 print("PASS native priority and truncated CAB")
 subprocess.run(["bash", "qa/archive-formats/run.sh", app, root / "gui", "cab"], check=True)
