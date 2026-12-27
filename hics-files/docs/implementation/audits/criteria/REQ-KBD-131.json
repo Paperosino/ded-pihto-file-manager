@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-131",
+  "spec": "| REQ-KBD-131 | Полная работа без мыши: любой сценарий §8.2 достижим с клавиатуры | MUST | §4/80 | прогон сценариев с отключённой мышью |",
+  "build": "b0be6697, Linux x86_64, Qt offscreen software, XDG и файловые фикстуры в bwrap",
+  "review": "Диагностический прогон. Не переносить результаты сценариев §15 на остальные маршруты §8.2 без отдельной проверки.",
+  "criteria": [
+    {
+      "condition": "§8.2.1 Смена представления и навигация",
+      "route": "Ctrl+3, Ctrl+4, Ctrl+5 и клавиши навигации",
+      "expected": "Пройти и вернуться в каждой проекции",
+      "observed": "Проверены пять колонок, раскрытие и сворачивание дерева, переход между двумя PPM и возврат.",
+      "probes": [
+        "script:keyboard-extended",
+        "gui:COLUMNS",
+        "gui:TREE",
+        "gui:GALLERY"
+      ],
+      "check": "script:keyboard-extended + gui:COLUMNS + gui:TREE + gui:GALLERY",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "§8.2.1 Группировка без сброса сортировки",
+      "route": "Палитра, Size и последовательный выбор десяти вариантов",
+      "expected": "При смене критерия сохраняется размер как ключ сортировки",
+      "observed": "После File extension порядок d.jpg c.jpg b.txt a.txt. После No grouping снова b.txt d.jpg c.jpg a.txt.",
+      "probes": [
+        "script:keyboard-extended",
+        "gui:PALETTE",
+        "gui:DISPLAY_DARK",
+        "gui:DISPLAY_LIGHT"
+      ],
+      "check": "script:keyboard-extended + gui:PALETTE + gui:DISPLAY_DARK + gui:DISPLAY_LIGHT",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "§8.2.2 Управление вкладками",
+      "route": "Ctrl+Enter, палитра Tab actions и выбор клавишами",
+      "expected": "Сохраняются правильные пути и активный индекс",
+      "observed": "Проверены дублирование, два смещения влево, закрытие слева от третьей из пяти и справа.",
+      "probes": [
+        "script:keyboard-extended",
+        "gui:PALETTE"
+      ],
+      "check": "script:keyboard-extended + gui:PALETTE",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "§8.2.5 Поиск с индексом и обходом",
+      "route": "Ctrl+Shift+F, needle, Enter, Tab до выдачи и открытие",
+      "expected": "Открывается вложенная папка, режим подтверждён",
+      "observed": "Оба пути привели в /work/home/child/needle. Проверены поле indexed и предупреждение об обходе.",
+      "probes": [
+        "script:keyboard-extended",
+        "gui:SEARCH"
+      ],
+      "check": "script:keyboard-extended + gui:SEARCH",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Базовые маршруты §15",
+      "route": "Двадцать последовательностей QTest в отдельных наборах",
+      "expected": "По одному подтверждению каждого номера",
+      "observed": "Получены все номера 1–20 без повторов.",
+      "probes": [
+        "script:keyboard-routes",
+        "script:keyboard",
+        "script:command-palette",
+        "gui:VIEWS"
+      ],
+      "check": "script:keyboard-routes + script:keyboard + script:command-palette + gui:VIEWS",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "§8.2.1–2 Остальные параметры представления, закладки и эквиваленты DnD",
+      "route": "",
+      "expected": "Завершить пользовательский сценарий без указателя с проверкой результата",
+      "observed": "",
+      "check": "",
+      "verdict": "NOT RUN",
+      "probes": []
+    },
+    {
+      "condition": "§8.2.3 Пауза, частичные отказы, шаблоны и остальные операции",
+      "route": "",
+      "expected": "Завершить пользовательский сценарий без указателя с проверкой результата",
+      "observed": "",
+      "check": "",
+      "verdict": "NOT RUN",
+      "probes": []
+    },
+    {
+      "condition": "§8.2.4 Авторизация, монтирование и архивные операции",
+      "route": "",
+      "expected": "Завершить пользовательский сценарий без указателя с проверкой результата",
+      "observed": "",
+      "check": "",
+      "verdict": "NOT RUN",
+      "probes": []
+    },
+    {
+      "condition": "§8.2.5 Сохранённые запросы, теги и пользовательские свойства",
+      "route": "",
+      "expected": "Завершить пользовательский сценарий без указателя с проверкой результата",
+      "observed": "",
+      "check": "",
+      "verdict": "NOT RUN",
+      "probes": []
+    },
+    {
+      "condition": "§8.2.6 Действия расширений, порталы и оставшиеся интеграции",
+      "route": "",
+      "expected": "Завершить пользовательский сценарий без указателя с проверкой результата",
+      "observed": "",
+      "check": "",
+      "verdict": "NOT RUN",
+      "probes": []
+    }
+  ]
+}

@@ -11516,9 +11516,18 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1130,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/CommandPalette.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-131.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "qa/keyboard/extended.sh",
+        "qa/keyboard/all.sh"
+      ],
+      "remaining": "Завершить сопоставление §8.2 с клавиатурными маршрутами. Проверить параметры вида, закладки, эквиваленты DnD, паузу, шаблоны и отказы, сеть и архивы, сохранённый поиск, теги, свойства, расширения и порталы."
     },
     {
       "id": "REQ-KBD-132",
