@@ -200,9 +200,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Анонимная публикация и уплотнение чередующихся записей",
+      "expected": "Не заменять висячую ссылку, сохранять точные байты истории",
+      "observed": "Проверены отказы linkat, 256 масок сохранения и 5000 передач FICLONE.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support + rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage + rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
+        "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
-      "reason": "VFS 241,13 мс, cp 133,39 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены.",
+      "reason": "VFS 239,46 мс, cp 133,02 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены.",
       "observed": "Release VFS 248,30 мс для 5000 файлов, 79 групп без fallback. Выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -213,5 +227,5 @@
       ]
     }
   ],
-  "criteria_change": "5c4be606. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "223b8d58. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

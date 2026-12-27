@@ -184,9 +184,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Анонимная публикация и уплотнение чередующихся записей",
+      "expected": "Не заменять висячую ссылку, сохранять точные байты истории",
+      "observed": "Проверены отказы linkat, 256 масок сохранения и 5000 передач FICLONE.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support + rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage + rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
+        "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "F5 normal 1519 мс при бюджете 250 мс, 87 синхронизаций журнала.",
+      "reason": "F5 normal 1479 мс при бюджете 250 мс, 87 синхронизаций журнала.",
       "observed": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -196,5 +210,5 @@
       ]
     }
   ],
-  "criteria_change": "5c4be606. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "223b8d58. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

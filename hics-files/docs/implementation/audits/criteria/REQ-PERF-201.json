@@ -171,9 +171,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Анонимная публикация и уплотнение чередующихся записей",
+      "expected": "Не заменять висячую ссылку, сохранять точные байты истории",
+      "observed": "Проверены отказы linkat, 256 масок сохранения и 5000 передач FICLONE.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support + rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage + rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
+        "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE`",
       "verdict": "FAIL",
-      "reason": "VFS 241,13 мс, cp 133,39 мс. Превышены 120 мс и 1,5× cp.",
+      "reason": "VFS 239,46 мс, cp 133,02 мс. Превышены 120 мс и 1,5× cp.",
       "observed": "Release VFS 248,30 мс при бюджете 120 мс. Пакеты по 64 файла, 79 групп без fallback.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -183,5 +197,5 @@
       ]
     }
   ],
-  "criteria_change": "5c4be606. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "223b8d58. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

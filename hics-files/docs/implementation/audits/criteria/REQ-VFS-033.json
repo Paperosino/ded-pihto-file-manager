@@ -470,10 +470,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Изменённый trashinfo и недопустимый хвост пути кэша",
+      "expected": "Отказать при расхождении записи и до создания префикса кэша",
+      "observed": "Пройдены регрессии записи и кэша, дополнительно 17 трассировок.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-backend-local:thumbnail_io::tests::invalid_cache_suffix_cannot_create_a_prefix + rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:thumbnail_io::tests::invalid_cache_suffix_cannot_create_a_prefix",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Открытия MUST использовать `openat2` с `RESOLVE_BENEATH\\|RESOLVE_NO_MAGICLINKS`; при `EAGAIN` — повтор (не более 3 раз).",
       "verdict": "NOT RUN",
       "reason": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     }
   ],
-  "criteria_change": "5c4be606. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "223b8d58. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

@@ -17323,9 +17323,12 @@
         "script:batch-trace",
         "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history",
         "rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs",
-        "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links"
+        "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
+        "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset"
       ],
-      "remaining": "VFS 241,13 мс, cp 133,39 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены."
+      "remaining": "VFS 239,46 мс, cp 133,02 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены."
     },
     {
       "id": "REQ-OPS-133",
@@ -18316,9 +18319,12 @@
         "script:batch-trace",
         "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history",
         "rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs",
-        "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links"
+        "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
+        "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset"
       ],
-      "remaining": "VFS 241,13 мс, cp 133,39 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "VFS 239,46 мс, cp 133,02 мс. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-172",
@@ -18364,9 +18370,12 @@
         "script:batch-trace",
         "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history",
         "rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs",
-        "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links"
+        "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
+        "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset"
       ],
-      "remaining": "F5 normal 1519 мс при бюджете 250 мс, 87 синхронизаций журнала."
+      "remaining": "F5 normal 1479 мс при бюджете 250 мс, 87 синхронизаций журнала."
     },
     {
       "id": "REQ-PERF-173",
@@ -18495,7 +18504,7 @@
         "rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls",
         "rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows"
       ],
-      "remaining": "Первый кадр 724,95 мс, интерактивность 785,82 мс. Превышены 400 мс, нужен эталонный стенд."
+      "remaining": "Первый кадр 735,39 мс, интерактивность 795,70 мс. Превышены 400 мс, нужен эталонный стенд."
     },
     {
       "id": "REQ-PERF-177",
@@ -18530,7 +18539,7 @@
         "rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls",
         "rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows"
       ],
-      "remaining": "Готовность нового окна 774,85 / 1131,76 мс для 0 / 10 000 файлов при бюджете 120 мс. Вкладки 18,75 / 28,97 мс."
+      "remaining": "Готовность нового окна 800,66 / 1160,86 мс для 0 / 10 000 файлов при бюджете 120 мс. Вкладки 30,75 / 29,23 мс."
     },
     {
       "id": "REQ-PERF-201",
@@ -18571,9 +18580,12 @@
         "script:batch-trace",
         "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history",
         "rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs",
-        "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links"
+        "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_link_retries_only_missing_flag_support",
+        "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
+        "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset"
       ],
-      "remaining": "VFS 241,13 мс, cp 133,39 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "VFS 239,46 мс, cp 133,02 мс. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-202",
@@ -20934,7 +20946,9 @@
         "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
         "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
         "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links",
-        "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf"
+        "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::invalid_cache_suffix_cannot_create_a_prefix",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info"
       ],
       "remaining": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
@@ -21059,7 +21073,9 @@
         "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
         "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
         "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links",
-        "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf"
+        "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::invalid_cache_suffix_cannot_create_a_prefix",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info"
       ],
       "remaining": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
@@ -30910,7 +30926,7 @@
         "rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls",
         "rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows"
       ],
-      "remaining": "Первый кадр 724,95 мс, интерактивность 785,82 мс. Превышены 400 мс, нужен эталонный стенд."
+      "remaining": "Первый кадр 735,39 мс, интерактивность 795,70 мс. Превышены 400 мс, нужен эталонный стенд."
     },
     {
       "id": "REQ-UX-002",
@@ -31738,7 +31754,9 @@
         "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
         "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
         "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links",
-        "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf"
+        "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::invalid_cache_suffix_cannot_create_a_prefix",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info"
       ],
       "remaining": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
@@ -31855,7 +31873,9 @@
         "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
         "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
         "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links",
-        "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf"
+        "rust:hics-fm-backend-local:namespace::observation::tests::rooted_ascent_clamps_links_and_rejects_replaced_leaf",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::invalid_cache_suffix_cannot_create_a_prefix",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info"
       ],
       "remaining": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
