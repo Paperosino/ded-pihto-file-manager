@@ -2264,43 +2264,33 @@ ApplicationWindow {
                                 objectName: "groupByMenu"
                                 GroupChoice {
                                     criterion: 0
-                                    text: qsTr("No grouping")
                                 }
                                 GroupChoice {
                                     criterion: 1
-                                    text: qsTr("Same as sort")
                                 }
                                 GroupChoice {
                                     criterion: 8
-                                    text: qsTr("Tag (first alphabetically)")
                                 }
                                 GroupChoice {
                                     criterion: 9
-                                    text: qsTr("MIME type")
                                 }
                                 GroupChoice {
                                     criterion: 2
-                                    text: qsTr("File extension")
                                 }
                                 GroupChoice {
                                     criterion: 3
-                                    text: qsTr("First letter")
                                 }
                                 GroupChoice {
                                     criterion: 4
-                                    text: qsTr("Size range")
                                 }
                                 GroupChoice {
                                     criterion: 5
-                                    text: qsTr("Modified day (UTC)")
                                 }
                                 GroupChoice {
                                     criterion: 6
-                                    text: qsTr("Modified month (UTC)")
                                 }
                                 GroupChoice {
                                     criterion: 7
-                                    text: qsTr("Modified year (UTC)")
                                 }
                                 HicsMenuItem {
                                     onTriggered: folder.foldGroup(-2)
@@ -3776,10 +3766,10 @@ ApplicationWindow {
     component GroupChoice: HicsMenuItem {
         required property int criterion
         onTriggered: {
-            activeFileView.forceActiveFocus();
-            folder.groupBy(criterion);
+            registry.dispatch("groupBy-" + criterion);
             checked = Qt.binding(() => folder.groupField === criterion);
         }
+        text: registry.groupTitles[criterion]
         objectName: "groupBy-" + criterion
         choice: true
         checkable: true
@@ -5624,6 +5614,25 @@ ApplicationWindow {
     }
     component ActionRegistry: QtObject {
         property var providerActions: []
+        // Indices match FolderModel.groupBy. Share captions and dispatch with the sort menu.
+        readonly property var groupTitles: [
+            qsTr("No grouping"),
+            qsTr("Same as sort"),
+            qsTr("File extension"),
+            qsTr("First letter"),
+            qsTr("Size range"),
+            qsTr("Modified day (UTC)"),
+            qsTr("Modified month (UTC)"),
+            qsTr("Modified year (UTC)"),
+            qsTr("Tag (first alphabetically)"),
+            qsTr("MIME type")
+        ]
+        readonly property var groupingActions: groupTitles.map((label, criterion) =>
+            action("groupBy-" + criterion, Format.pair(qsTr("%1: %2"), qsTr("Group by"), label), "view_list", [],
+                   busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => {
+                       activeFileView.focusContent();
+                       folder.groupBy(criterion);
+                   }))
         readonly property int actionCount: actions.length
         readonly property string unavailable: qsTr("Wait for the folder to finish loading")
         readonly property string selection: qsTr("Select a file or folder first")
@@ -6069,7 +6078,7 @@ ApplicationWindow {
                                                                                            true)), action(
                 "rememberView", qsTr("Remember view for this folder"), "folder", [], "", ()
                 => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode,
-                                                                    false))].concat(providerActions)
+                                                                    false))].concat(groupingActions, providerActions)
         function action(code, title, symbol, keys, reason, run) {
             if (folder.volumeReadOnly && ["createTar", "createAesZip", "extractHere", "newFolder", "newFile", "createTemplate", "groupSelection",
                                           "rename", "batchRename", "cut", "paste", "pasteInto",
