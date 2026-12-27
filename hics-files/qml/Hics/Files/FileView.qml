@@ -2597,7 +2597,10 @@ FocusScope {
                     objectName: "detailsHorizontalScrollBar"
                 }
                 delegate: FileDelegate {
+                    // A pooled delegate can retain its former scene coordinates.
                     controller: root
+                    ListView.onPooled: visible = false
+                    ListView.onReused: visible = true
                 }
                 WheelHandler {
                     onWheel: event => root.handleZoomWheel(event)
@@ -2652,7 +2655,10 @@ FocusScope {
                     id: gridScrollBar
                 }
                 delegate: FileDelegate {
+                    // A pooled delegate can retain its former scene coordinates.
                     controller: root
+                    GridView.onPooled: visible = false
+                    GridView.onReused: visible = true
                 }
                 WheelHandler {
                     onWheel: event => root.handleZoomWheel(event, point.scenePosition)
