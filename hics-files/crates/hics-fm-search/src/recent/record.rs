@@ -1,24 +1,29 @@
 //! Merge a local activation into the shared desktop history without serializing other clients' fields.
 use super::*;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+pub(super) use hics_fm_vfs::resolution::state_directory as directory;
+use std::{io, os::unix::fs::MetadataExt};
+const HISTORY: &str = "recently-used.xbel";
+
+pub(super) fn source(parent: &fs::File) -> io::Result<fs::File> {
+    hics_fm_backend_local::linux::open_report(parent, c"recently-used.xbel")
+}
 
 mod xml;
 use xml::update;
 
 fn merge(dir: &Path, uri: &Uri) -> Result<()> {
-    use rustix::fs::{FlockOperation, flock};
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = SERIAL.lock().map_err(|_| "history lock")?;
-    fs::DirBuilder::new().mode(0o700).recursive(true).create(dir)?;
-    let path = dir.join("recently-used.xbel");
+    let parent = directory(dir, true)?;
+    merge_at(&parent, uri)
+}
+
+fn merge_at(parent: &fs::File, uri: &Uri) -> Result<()> {
+    use rustix::fs::{FlockOperation, flock};
     let mut bytes = Vec::new();
     let stamp = |m: &fs::Metadata| (m.dev(), m.ino(), m.size(), m.ctime(), m.ctime_nsec());
     let mut held = None;
-    let original = match fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(&path)
-    {
+    let original = match source(parent) {
         Ok(file) => {
             let m = file.metadata()?;
             if !m.is_file()
@@ -49,17 +54,17 @@ fn merge(dir: &Path, uri: &Uri) -> Result<()> {
         .format_iso8601()
         .map_err(|_| "clock")?;
     let Some(data) = update(&bytes, uri, &now)? else { return Ok(()) };
-    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-    tmp.write_all(&data)?;
-    tmp.as_file().sync_all()?;
-    if let Some(old) = original {
-        if stamp(&path.symlink_metadata()?) != old {
-            return Err("history changed".into());
+    crate::publication::publish(parent, HISTORY, &data, || {
+        if let Some(old) = original {
+            if stamp(&source(parent)?.metadata()?) != old {
+                return Err("history changed".into());
+            }
+            Ok(rustix::fs::RenameFlags::empty())
+        } else {
+            Ok(rustix::fs::RenameFlags::NOREPLACE)
         }
-        tmp.persist(&path).map_err(|e| e.error)?;
-    } else {
-        tmp.persist_noclobber(&path).map_err(|e| e.error)?;
-    }
+    })?;
+    parent.sync_all()?;
     drop(held);
     Ok(())
 }
@@ -92,6 +97,31 @@ pub fn history_enabled(uri: &Uri) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn history_merge_survives_directory_swap_without_touching_replacement() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let root = d.path().join("data");
+        let saved = d.path().join("previous");
+        let dir = directory(&root, true)?;
+        let uri = Uri::parse("file:///folder/original")?;
+        merge_at(&dir, &uri)?;
+        fs::rename(&root, &saved)?;
+        fs::create_dir(&root)?;
+        fs::write(root.join(HISTORY), b"outside")?;
+        merge_at(&dir, &Uri::parse("file:///folder/next")?)?;
+        assert_eq!(fs::read(root.join(HISTORY))?, b"outside");
+        let text = fs::read_to_string(saved.join(HISTORY))?;
+        assert!(text.contains("original") && text.contains("next"), "lost earlier history");
+        assert_eq!(fs::read_dir(saved)?.count(), 1);
+        std::os::unix::fs::symlink(&root, d.path().join("alias"))?;
+        assert!(
+            merge(&d.path().join("alias/child"), &uri).is_err(),
+            "followed redirected history parent"
+        );
+        assert_eq!(fs::read_dir(root)?.count(), 1);
+        Ok(())
+    }
+
     #[test]
     fn merge_keeps_history_private_and_refuses_a_replaced_file() -> Result<()> {
         let d = tempfile::tempdir()?;

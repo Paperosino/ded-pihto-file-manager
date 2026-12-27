@@ -656,6 +656,9 @@ def audit_script(stage,text):
     elif stage=="script:folder-state":
         exact_lines(text,[f"PASS folder-state {fixture} {phase}" for fixture in ("columns","tabs","filters")
                           for phase in ("initial","restored")]+["PASS folder-state checkpoint restored"])
+    elif stage=="script:descriptor-trace":
+        actual=[line for line in text.splitlines() if line.startswith("PASS descriptor ")]
+        require(sorted(actual)==sorted(contract.DESCRIPTOR_MARKERS),"missing or duplicate descriptor trace")
     elif stage=="script:batch-trace":
         rows = re.findall(r"^PASS F5 (?:btrfs|ext4) windows=79 files=5000 FICLONE=(\d+) copy_file_range=(\d+)$",text,re.M)
         require(len(rows)==1 and sum(map(int,rows[0]))==5000, "missing or incomplete F5 trace")
@@ -1331,6 +1334,7 @@ def commands(out,binary,cases,selected,base):
         "script:tab-state":["bash","qa/folder-state/independent.sh",binary,out/"independent-tabs"],
         "script:folder-state":["bash","qa/folder-state/run.sh",str(binary),str(out/"folder-state")],
         "script:virtual-rows":["bash","scripts/test-virtual-rows.sh",str(binary),str(out/"atspi-failures")],
+        "script:descriptor-trace":PY+["scripts/test-descriptor-trace.py"],
         "script:batch-trace":PY+["qa/folder-state/batch-trace.py",binary,"--parent",out],
         "script:direction":PY+["scripts/visual/verify_direction.py",binary,out/"direction"],
         "script:accessible-rows":["bash","scripts/test-accessible-rows.sh",str(binary),str(out/"accessible-rows")],

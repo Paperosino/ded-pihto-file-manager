@@ -1,8 +1,13 @@
 //! Only a checkpoint referenced by a committed Tantivy generation may be resumed.
+mod directory;
 mod quota;
+use directory::Catalog;
+mod slot;
 use super::*;
+use hics_fm_vfs::resolution::state_directory;
 use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
+use slot::owned;
 use std::os::unix::ffi::OsStringExt;
 
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
@@ -131,7 +136,7 @@ impl Drop for IndexLock {
 
 /// # Errors: returns an error when the operation fails.
 pub(super) fn exclusive(base: &Path) -> Result<IndexLock> {
-    let guard = fs::File::open(base)?;
+    let guard = state_directory(base, false)?;
     flock(&guard, FlockOperation::NonBlockingLockExclusive)?;
     Ok(IndexLock(guard))
 }
@@ -167,30 +172,28 @@ fn reopen(
     if dir.join(RESCAN).try_exists()? {
         return Err("event stream lost; rebuild root".into());
     }
-    let directory = fs::File::open(dir)?;
+    let directory = hics_fm_vfs::resolution::endpoint(
+        dir,
+        rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::RDONLY,
+    )?;
     if directory.metadata()?.mode() & 0o777 != 0o700 {
         directory.set_permissions(fs::Permissions::from_mode(0o700))?;
     }
     // Tantivy 0.22 reads the final eight bytes before checking the footer.
     // Reject truncated segments before any mmap or checksum inspection.
-    let index = Index::open_in_dir(dir)?;
+    let index = Index::open(Catalog::new(&directory)?)?;
     let active: std::collections::HashSet<_> =
         index.searchable_segment_metas()?.iter().flat_map(|m| m.list_files()).collect();
     let mut files = Vec::new();
-    for entry in fs::read_dir(dir)? {
-        let entry = entry?;
-        if !entry.file_type()?.is_file() {
-            return Err("unexpected segment".into());
-        }
-        let meta = entry.metadata()?;
+    for (name, meta) in slot::files(&directory)? {
         if meta.mode() & 0o777 != 0o600 {
-            make_private(&entry)?;
+            slot::make_private(&directory, &name)?;
         }
         // A killed writer can leave zero-length, uncommitted segment files.
-        if !active.contains(Path::new(&entry.file_name())) {
+        if !active.contains(Path::new(&name)) {
             continue;
         }
-        files.push((entry.path(), stamp(&meta)));
+        files.push((dir.join(name), stamp(&meta)));
         if meta.len() < 8 {
             return Err("truncated segment".into());
         }
@@ -219,19 +222,20 @@ fn reopen(
     drop(previous);
     let mut record = record;
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
-    let replay = recovery::claim(dir)?;
+    let replay = recovery::claim(&directory)?;
     let changed = refresh(&index, dir, &mut record, background, cancel)?;
     if replay {
         if changed == 0 || record.cursor.is_some() || cancel() {
             return Err("interrupted pending refresh".into());
         }
-        recovery::acknowledge(dir)?;
+        recovery::acknowledge(&directory)?;
     }
     Ok((index, record, changed))
 }
 
 /// # Errors: returns an error when the operation fails.
 pub(super) fn purge(base: &Path) -> Result<()> {
+    let parent = state_directory(base, false)?;
     // A crash before publication can leave a private staging directory.
     // Never infer ownership from a prefix alone.
     for entry in fs::read_dir(base)? {
@@ -240,44 +244,30 @@ pub(super) fn purge(base: &Path) -> Result<()> {
             && entry.file_type()?.is_dir()
             && owned(&entry.path())
         {
-            remove_slot(&entry.path())?;
+            slot::remove(&parent, &entry.file_name())?;
         }
     }
     recovery::clear(base, false)?;
     recovery::clear(base, true)?;
     for slot in ["catalog-v3", "text-v3"] {
-        remove_slot(&base.join(slot))?;
+        slot::remove(&parent, slot.as_ref())?;
     }
     Ok(())
 }
 const MARK: &str = ".hics-index";
-fn owned(dir: &Path) -> bool {
-    let marker = dir.join(MARK);
-    marker.symlink_metadata().is_ok_and(|m| m.is_file() && m.len() == 0)
-}
-fn remove_slot(dir: &Path) -> Result<()> {
-    match dir.symlink_metadata() {
-        Ok(m) if m.is_dir() && owned(dir) => fs::remove_dir_all(dir)?,
-        Ok(_) => return Err("unexpected cache entry".into()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
-        Err(e) => return Err(e.into()),
-    }
-    Ok(())
-}
-
 // Leave time for the worst permitted per-document extraction before the
 // five second deadline. An interrupted incremental replacement cannot be
 // reused as a complete snapshot, even if its directory timestamp matches.
 const CHECKPOINT_INTERVAL: Duration = Duration::from_secs(2);
 
-fn interim(writer: &mut tantivy::IndexWriter, record: &mut Record, dir: &Path) -> Result<()> {
+fn interim(writer: &mut tantivy::IndexWriter, record: &mut Record) -> Result<()> {
     let version = std::mem::replace(&mut record.version, 0);
-    let result = commit(writer, record, dir);
+    let result = commit(writer, record);
     record.version = version;
     result
 }
 
-fn commit(writer: &mut tantivy::IndexWriter, record: &Record, dir: &Path) -> Result<()> {
+fn commit(writer: &mut tantivy::IndexWriter, record: &Record) -> Result<()> {
     let scope = record.binding()?;
     let payload = serde_json::to_string(record)?;
     let mut commit = writer.prepare_commit()?;
@@ -289,33 +279,6 @@ fn commit(writer: &mut tantivy::IndexWriter, record: &Record, dir: &Path) -> Res
         return Err("search policies changed during scan".into());
     }
     commit.commit()?;
-    protect(dir)
-}
-fn make_private(entry: &fs::DirEntry) -> std::io::Result<()> {
-    use std::os::unix::fs::OpenOptionsExt;
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(entry.path())?;
-    let meta = file.metadata()?;
-    if !meta.is_file() || meta.nlink() != 1 {
-        return Err(std::io::Error::other("unexpected index file"));
-    }
-    file.set_permissions(fs::Permissions::from_mode(0o600))?;
-    Ok(())
-}
-fn protect(dir: &Path) -> Result<()> {
-    for file in fs::read_dir(dir)? {
-        let file = file?;
-        if file.file_type()?.is_file() {
-            if let Err(error) = make_private(&file) {
-                // Tantivy can retire obsolete segments during a merge.
-                if error.kind() != std::io::ErrorKind::NotFound {
-                    return Err(error.into());
-                }
-            }
-        }
-    }
     Ok(())
 }
 
@@ -362,7 +325,7 @@ fn build(
     full: bool,
     background: bool,
     cancel: &impl Fn() -> bool,
-    _guard: &IndexLock,
+    guard: &IndexLock,
 ) -> Result<(Index, Scan, u64, bool, usize, usize)> {
     let dir = base.join(if full { "text-v3" } else { "catalog-v3" });
     let root = scope.path.as_path();
@@ -404,19 +367,14 @@ fn build(
         if allowed {
             recovery::save(base, full, scope, "pending")?;
         }
-        remove_slot(&dir)?;
-        let temp = tempfile::Builder::new().prefix(".catalog-").tempdir_in(base)?;
-        fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o700))?;
-        fs::File::create_new(temp.path().join(MARK))?;
-        rustix::fs::renameat_with(
-            rustix::fs::CWD,
-            temp.path(),
-            rustix::fs::CWD,
-            &dir,
-            rustix::fs::RenameFlags::NOREPLACE,
-        )
-        .map_err(crate::SearchError::Publish)?;
-        (Index::create_in_dir(&dir, schema())?, params, 0)
+        let parent = state_directory(base, false)?.metadata()?;
+        let locked = guard.0.metadata()?;
+        if (parent.dev(), parent.ino()) != (locked.dev(), locked.ino()) {
+            return Err("index root changed".into());
+        }
+        slot::remove(&guard.0, dir.file_name().ok_or("missing catalog leaf")?)?;
+        let created = slot::create(&guard.0, full)?;
+        (Index::create(Catalog::new(&created)?, schema(), Default::default())?, params, 0)
     };
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
     if reused && record.cursor.is_none() {
@@ -468,9 +426,9 @@ fn build(
             {
                 cache.drain(&mut record.markers)?;
                 if clean_prefix {
-                    commit(&mut writer, &record, &dir)?;
+                    commit(&mut writer, &record)?;
                 } else {
-                    interim(&mut writer, &mut record, &dir)?;
+                    interim(&mut writer, &mut record)?;
                 }
                 last = Instant::now();
             }
@@ -487,9 +445,8 @@ fn build(
     if scan.excluded || scan.errors > 0 || record.entries >= MAX_DOCS {
         record.version = 0;
     }
-    commit(&mut writer, &record, &dir)?;
+    commit(&mut writer, &record)?;
     writer.wait_merging_threads()?;
-    protect(&dir)?;
     Ok((index, scan, mount, false, resumed, refreshed))
 }
 
@@ -650,7 +607,7 @@ fn refresh(
                 cancel,
             )?)?;
             if last.elapsed() >= CHECKPOINT_INTERVAL {
-                interim(&mut writer, record, dir)?;
+                interim(&mut writer, record)?;
                 last = Instant::now();
             }
             Ok(true)
@@ -675,9 +632,8 @@ fn refresh(
     if cancel() {
         return Err("cancelled".into());
     }
-    commit(&mut writer, record, dir)?;
+    commit(&mut writer, record)?;
     writer.wait_merging_threads()?;
-    protect(dir)?;
     Ok(dirty.len())
 }
 
@@ -719,7 +675,8 @@ impl Changes {
         use notify::{RecursiveMode, Watcher};
         let _lock = exclusive(base)?;
         let slot = base.join(if full { "text-v3" } else { "catalog-v3" });
-        let index = Index::open_in_dir(&slot)?;
+        let watched_slot = state_directory(&slot, false)?;
+        let index = Index::open(Catalog::new(&watched_slot)?)?;
         let record: Record =
             serde_json::from_str(&index.load_metas()?.payload.ok_or("missing payload")?)?;
         if record.version != VERSION || record.cursor.is_some() {
@@ -733,7 +690,7 @@ impl Changes {
         let (tx, events) = std::sync::mpsc::sync_channel(1);
         let signal = tx.clone();
         let owner = std::thread::current();
-        let watched_slot = fs::File::open(&slot)?;
+
         let gap_slot = watched_slot.try_clone()?;
         let mut watcher =
             notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
@@ -859,7 +816,7 @@ fn root_record(base: &Path, full: bool) -> Result<Record> {
     if !slot.symlink_metadata()?.is_dir() || !owned(&slot) {
         return Err("missing slot".into());
     }
-    let index = Index::open_in_dir(slot)?;
+    let index = Index::open(Catalog::new(&state_directory(&slot, false)?)?)?;
     let record: Record =
         serde_json::from_str(&index.load_metas()?.payload.ok_or("missing snapshot")?)?;
     if record.content != full {

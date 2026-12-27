@@ -1,0 +1,77 @@
+"""Trace only synthetic filesystem fixtures. Never capture file contents."""
+import json
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+CASES = {
+    "backend-local": {
+        "watch::tests::registration_observes_pinned_directory_after_name_replacement":
+            (r'inotify_add_watch\(\d+, "/proc/thread-self/fd/\d+",',),
+    },
+    "ops": {
+        "journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf":
+            (r'renameat\((\d+), "\.journal-[^"]+", \1, "undo-',),
+    },
+    "search": {
+        "durable::directory::catalog_writes_and_mappings_survive_slot_replacement":
+            (r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "one",',
+             r'openat2\(\d+, "one", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH'),
+        "recent::tests::recent_reveal_checks_pinned_target_but_reports_symlink_identity":
+            (r'faccessat2\(\d+, "", R_OK, [^)]*AT_EMPTY_PATH',),
+        "recent::record::tests::history_merge_survives_directory_swap_without_touching_replacement":
+            (r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "recently-used.xbel", RENAME_NOREPLACE',),
+        "recovery::tests::replay_acknowledgement_stays_with_original_generation":
+            (r'unlinkat\(\d+, "\.replaying", 0\)',),
+        "durable::slot::tests::catalog_retirement_refuses_alias_and_stays_with_locked_parent":
+            (r'unlinkat\(\d+, "catalog-v3", AT_REMOVEDIR\)',),
+    },
+    "storage": {
+        "native::auth::hosts::tests::host_file_swaps_and_concurrent_creation_never_receive_an_append":
+            (r'openat2\(\d+, "known_hosts", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',),
+        "native::bridge::tests::lease::pinned_cleanup_ignores_replaced_runtime_and_mount":
+            (r'unlinkat\(\d+, "[^/"]+\.bridge", 0\)',),
+    },
+}
+
+
+def binary(package):
+    result = subprocess.run(["cargo", "test", "--offline", "--locked", "--lib",
+                             "--no-run", "--message-format=json", "-p", "hics-fm-" + package],
+                            stdout=subprocess.PIPE, text=True, timeout=600, check=True)
+    found = [row["executable"] for row in map(json.loads, result.stdout.splitlines())
+             if row.get("executable") and row["profile"]["test"] and
+             row["target"]["name"] == "hics_fm_" + package.replace("-", "_")]
+    if len(found) != 1:
+        raise RuntimeError(f"expected exactly one libtest for {package}")
+    return found[0]
+
+
+def check(log, patterns):
+    calls = log.splitlines()
+    for pattern in patterns:
+        if not any(re.search(pattern, line) and re.search(r' = [0-9]+$', line) for line in calls):
+            raise RuntimeError(f"missing successful call: {pattern}")
+    for line in calls:
+        if re.search(r'(?:rename|renameat2?|unlink|unlinkat|open|openat2?)\(.*?"/[^"]*/(?:\.journal-|\.hics-pending-)', line):
+            raise RuntimeError("absolute staging operation")
+        if re.search(r'rename(?:at2?)?\(.*?, (?:AT_FDCWD, )?"/[^"]*/recently-used\.xbel"', line):
+            raise RuntimeError("absolute history publication")
+        if re.search(r'(?:renameat2?|unlinkat)\(AT_FDCWD, "[^"]*/(?:\.hics-pending-|\.replaying|recently-used\.xbel)', line):
+            raise RuntimeError("absolute state mutation")
+
+
+with tempfile.TemporaryDirectory(prefix="fm-trace-") as directory:
+    trace = Path(directory) / "operations"
+    for package, cases in CASES.items():
+        exe = binary(package)
+        for test, expected in cases.items():
+            output = subprocess.check_output(
+                ["strace", "-f", "-qq", "-s", "512", "-o", str(trace),
+                 "-e", "trace=open,openat,rename,unlink,openat2,renameat,renameat2,unlinkat,inotify_add_watch,faccessat2",
+                 exe, "--exact", test], text=True, timeout=40)
+            if f"test {test} ... ok" not in output.splitlines():
+                raise RuntimeError("no passing test: " + test)
+            check(trace.read_text(), expected)
+            print("PASS descriptor", test, flush=True)

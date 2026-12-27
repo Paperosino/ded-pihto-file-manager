@@ -1,4 +1,5 @@
 //! retention module for journal.
+use super::opening::{check_named_file, open_leaf};
 use super::*;
 impl Journal {
     // Compact only independent, settled operations. Never discard recovery evidence,
@@ -179,18 +180,35 @@ impl Journal {
         if self.file.metadata()?.len() != self.bytes as u64 {
             return Err(JournalError::UnsafeFile);
         }
-        let mut replacement =
-            tempfile::NamedTempFile::new_in(self.path.parent().ok_or(JournalError::UnsafeFile)?)?;
-        rustix::fs::flock(
-            replacement.as_file(),
-            rustix::fs::FlockOperation::NonBlockingLockExclusive,
-        )
-        .map_err(std::io::Error::from)?;
-        replacement.write_all(&kept)?;
-        replacement.as_file().sync_all()?;
-        check_named_file(replacement.as_file(), replacement.path())?;
-        check_named_file(&self.file, &self.path)?;
-        self.file = replacement.persist(&self.path).map_err(|e| e.error)?;
+        use rustix::fs::{AtFlags, FlockOperation, OFlags, flock, renameat, unlinkat};
+        // The parent and both locks survive rotation. A renamed parent never
+        // redirects the temporary file, the commit, or the failure cleanup.
+        let stage = CString::new(format!(".journal-{}", OpId::new()?))
+            .map_err(|_| JournalError::UnsafeFile)?;
+        let mut replacement = open_leaf(
+            &self.directory,
+            &stage,
+            OFlags::RDWR | OFlags::APPEND | OFlags::CREATE | OFlags::EXCL,
+        )?;
+        let publish = (|| -> Result<(), JournalError> {
+            flock(&replacement, FlockOperation::NonBlockingLockExclusive)
+                .map_err(std::io::Error::from)?;
+            replacement.write_all(&kept)?;
+            replacement.sync_all()?;
+            check_named_file(&replacement, &self.directory, &stage)?;
+            check_named_file(&self.file, &self.directory, &self.name)?;
+            renameat(&self.directory, stage.as_c_str(), &self.directory, self.name.as_c_str())
+                .map_err(std::io::Error::from)?;
+            Ok(())
+        })();
+        if let Err(error) = publish {
+            if check_named_file(&replacement, &self.directory, &stage).is_ok() {
+                unlinkat(&self.directory, stage.as_c_str(), AtFlags::empty())
+                    .map_err(std::io::Error::from)?;
+            }
+            return Err(error);
+        }
+        self.file = replacement;
         self.bytes = kept.len();
         self.image = (kept.len() <= IMAGE_LIMIT).then_some(kept);
         self.events.retain(|e| !expired.contains(&e.op));
@@ -290,6 +308,39 @@ impl Journal {
 mod tests {
     use super::*;
     use hics_fm_vfs::{CopyFileOptions, LocalIdentity};
+
+    #[test]
+    fn rotation_keeps_directory_and_rejects_replaced_leaf() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let d = tempfile::tempdir()?;
+        let root = d.path().join("journal");
+        let saved = d.path().join("saved");
+        std::fs::create_dir(&root)?;
+        let leaf = std::ffi::OsStr::from_bytes(b"undo-\xff");
+        let mut log = Journal::open(&root.join(leaf), Limits::default())?;
+        let original = log.file.try_clone()?;
+        std::fs::rename(&root, &saved)?;
+        std::fs::create_dir(&root)?;
+        std::fs::write(root.join(leaf), b"other")?;
+        let purge = std::collections::BTreeSet::new();
+        log.compact(&purge, false)?;
+        assert_eq!(std::fs::read(root.join(leaf))?, b"other");
+        assert_ne!(original.metadata()?.ino(), log.file.metadata()?.ino());
+        assert_eq!(std::fs::metadata(saved.join(leaf))?.ino(), log.file.metadata()?.ino());
+        assert!(
+            Journal::open_existing(&saved.join(leaf), Limits::default()).is_err(),
+            "replacement lost writer lock"
+        );
+        std::fs::rename(saved.join(leaf), saved.join("moved"))?;
+        std::fs::write(saved.join(leaf), b"foreign")?;
+        assert!(
+            matches!(log.compact(&purge, false), Err(JournalError::UnsafeFile)),
+            "rotated a foreign leaf"
+        );
+        assert_eq!(std::fs::read(saved.join(leaf))?, b"foreign");
+        assert_eq!(std::fs::read_dir(&saved)?.count(), 2, "left a staging file");
+        Ok(())
+    }
 
     #[test]
     fn copy_window_reserves_whole_group_before_writing() -> Result<(), Box<dyn std::error::Error>> {

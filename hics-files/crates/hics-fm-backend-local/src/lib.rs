@@ -512,7 +512,7 @@ mod sys;
 pub use sys::fatal::install_native_report;
 pub use sys::launch::spawn_desktop;
 pub use sys::reactor::{ReactorFd, monitor_namespace};
-pub use sys::removal::remove_checked;
+pub use sys::removal::{purge_directory, remove_checked};
 pub use sys::{inotify, linux, sealed};
 /// Register the Linux syscall provider before the first VFS snapshot. No I/O here.
 pub fn install_mount_reader() {

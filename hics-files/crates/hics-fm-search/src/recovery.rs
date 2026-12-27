@@ -1,7 +1,7 @@
 //! Coalesce events per catalog generation, not per pathname. The record's root
 //! is the scope of the rescan. A new event never acknowledges an older claim.
 use super::*;
-use rustix::fs::{Mode, OFlags, openat};
+use rustix::fs::{AtFlags, Mode, OFlags, ResolveFlags, openat2};
 use std::io;
 
 const PENDING: &str = "pending";
@@ -9,12 +9,18 @@ const REPLAY: &str = ".replaying";
 
 /// # Errors: returns an error when the operation fails.
 pub(super) fn enqueue(slot: &fs::File, name: &str) -> io::Result<()> {
-    match openat(
-        slot,
-        name,
-        OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY | OFlags::NOFOLLOW,
-        Mode::RUSR | Mode::WUSR,
-    ) {
+    if !matches!(name, PENDING | ".rescan") {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    match hics_fm_vfs::resolution::retry(|| {
+        openat2(
+            slot,
+            name,
+            OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::RUSR | Mode::WUSR,
+            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
+        )
+    }) {
         Ok(fd) => {
             fs::File::from(fd).sync_all()?;
             slot.sync_all()
@@ -30,22 +36,32 @@ pub(super) fn pending(slot: &fs::File) -> io::Result<()> {
 }
 
 /// # Errors: returns an error when the operation fails.
-pub(super) fn claim(dir: &Path) -> io::Result<bool> {
-    let replay = dir.join(REPLAY);
-    match fs::rename(dir.join(PENDING), &replay) {
+pub(super) fn claim(dir: &fs::File) -> io::Result<bool> {
+    match rustix::fs::renameat(dir, PENDING, dir, REPLAY) {
         Ok(()) => {
-            fs::File::open(dir)?.sync_all()?;
+            dir.sync_all()?;
             Ok(true)
         },
-        Err(e) if e.kind() == io::ErrorKind::NotFound => replay.try_exists(),
-        Err(e) => Err(e),
+        Err(rustix::io::Errno::NOENT) => {
+            match rustix::fs::statat(dir, REPLAY, AtFlags::SYMLINK_NOFOLLOW) {
+                Ok(m)
+                    if rustix::fs::FileType::from_raw_mode(m.st_mode)
+                        == rustix::fs::FileType::RegularFile =>
+                {
+                    Ok(true)
+                },
+                Ok(_) => Err(io::ErrorKind::InvalidData.into()),
+                Err(rustix::io::Errno::NOENT) => Ok(false),
+                Err(e) => Err(e.into()),
+            }
+        },
+        Err(e) => Err(e.into()),
     }
 }
-
 /// # Errors: returns an error when the operation fails.
-pub(super) fn acknowledge(dir: &Path) -> io::Result<()> {
-    fs::remove_file(dir.join(REPLAY))?;
-    fs::File::open(dir)?.sync_all()
+pub(super) fn acknowledge(dir: &fs::File) -> io::Result<()> {
+    rustix::fs::unlinkat(dir, REPLAY, AtFlags::empty())?;
+    dir.sync_all()
 }
 
 pub(super) fn is_io_fault(error: &SearchError) -> bool {
@@ -73,32 +89,40 @@ struct State {
     identity: scope::Identity,
     status: String,
 }
-fn state_file(base: &Path, full: bool) -> PathBuf {
-    base.join(if full { ".text-v3.recovery" } else { ".catalog-v3.recovery" })
+fn state_name(full: bool) -> &'static str {
+    if full { ".text-v3.recovery" } else { ".catalog-v3.recovery" }
+}
+fn state_dir(base: &Path) -> io::Result<fs::File> {
+    Ok(hics_fm_vfs::resolution::endpoint(base, OFlags::DIRECTORY | OFlags::RDONLY)?)
 }
 /// # Errors: returns an error when the operation fails.
 pub(super) fn save(base: &Path, full: bool, scope: &Scope, status: &str) -> Result<()> {
-    let file = tempfile::NamedTempFile::new_in(base)?;
-    serde_json::to_writer(
-        file.as_file(),
-        &State {
-            selected: true,
-            root: scope.path.as_os_str().as_bytes().to_vec(),
-            mount: scope.mount,
-            identity: scope.id,
-            status: status.to_owned(),
-        },
-    )?;
-    file.as_file().sync_all()?;
-    file.persist(state_file(base, full))?;
-    fs::File::open(base)?.sync_all()?;
+    let dir = state_dir(base)?;
+    let bytes = serde_json::to_vec(&State {
+        selected: true,
+        root: scope.path.as_os_str().as_bytes().to_vec(),
+        mount: scope.mount,
+        identity: scope.id,
+        status: status.to_owned(),
+    })?;
+    crate::publication::publish(&dir, state_name(full), &bytes, || {
+        Ok(rustix::fs::RenameFlags::empty())
+    })?;
+    dir.sync_all()?;
     Ok(())
 }
 /// # Errors: returns an error when the operation fails.
 pub(super) fn clear(base: &Path, full: bool) -> Result<()> {
-    match fs::remove_file(state_file(base, full)) {
-        Ok(()) => fs::File::open(base)?.sync_all()?,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {},
+    let dir = match state_dir(base) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        r => r?,
+    };
+    clear_at(&dir, full)
+}
+pub(super) fn clear_at(dir: &fs::File, full: bool) -> Result<()> {
+    match rustix::fs::unlinkat(dir, state_name(full), AtFlags::empty()) {
+        Ok(()) => dir.sync_all()?,
+        Err(rustix::io::Errno::NOENT) => {},
         Err(e) => return Err(e.into()),
     }
     Ok(())
@@ -106,12 +130,12 @@ pub(super) fn clear(base: &Path, full: bool) -> Result<()> {
 /// # Errors: returns an error when the operation fails.
 pub(super) fn retry(base: &Path, full: bool) -> Result<Option<PathBuf>> {
     use io::Read;
-    use std::os::unix::fs::OpenOptionsExt;
-    let file = match fs::File::options()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(state_file(base, full))
-    {
+    let file = match state_dir(base).and_then(|dir| {
+        hics_fm_backend_local::linux::open_report(
+            &dir,
+            std::ffi::CString::new(state_name(full))?.as_c_str(),
+        )
+    }) {
         Ok(f) => f,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
@@ -202,15 +226,34 @@ mod tests {
     }
 
     #[test]
+    fn replay_acknowledgement_stays_with_original_generation() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let root = d.path().join("catalog");
+        fs::create_dir(&root)?;
+        let slot = state_dir(&root)?;
+        pending(&slot)?;
+        assert!(claim(&slot)?, "missing pending claim");
+        let moved = d.path().join("saved");
+        fs::rename(&root, &moved)?;
+        fs::create_dir(&root)?;
+        fs::write(root.join(REPLAY), b"new generation")?;
+        acknowledge(&slot)?;
+        assert_eq!(fs::read(root.join(REPLAY))?, b"new generation");
+        assert_eq!(fs::read_dir(moved)?.count(), 0);
+        assert!(enqueue(&slot, "../outside").is_err(), "marker escaped slot");
+        Ok(())
+    }
+
+    #[test]
     fn interrupted_claim_keeps_later_notification() -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let fd = fs::File::open(tmp.path())?;
         pending(&fd)?;
-        assert!(claim(tmp.path())?, "event was not claimed");
-        assert!(claim(tmp.path())?, "interrupted claim disappeared");
+        assert!(claim(&fd)?, "event was not claimed");
+        assert!(claim(&fd)?, "interrupted claim disappeared");
         pending(&fd)?;
-        acknowledge(tmp.path())?;
-        assert!(claim(tmp.path())?, "acknowledging a prior batch erased a new notification");
+        acknowledge(&fd)?;
+        assert!(claim(&fd)?, "acknowledging a prior batch erased a new notification");
         Ok(())
     }
 
@@ -243,7 +286,7 @@ mod tests {
             query().as_ref().is_err_and(is_io_fault),
             "disk error retried as an unindexed walk"
         );
-        let state = state_file(cache.path(), false);
+        let state = cache.path().join(state_name(false));
         let report: Json = serde_json::from_slice(&fs::read(&state)?)?;
         assert_eq!(report["status"], "error", "lost root failure state");
         FAULT.with(|v| *v.borrow_mut() = None);

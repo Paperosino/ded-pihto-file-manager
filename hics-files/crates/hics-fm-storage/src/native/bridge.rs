@@ -1,13 +1,11 @@
 //! A single explicitly selected SFTP handle is exported, never the credentials.
 use super::*;
-use rustix::fs::{FlockOperation, flock};
+use hics_fm_vfs::mounts::lease::Root;
+#[cfg(feature = "native-sftp")]
+use std::path::Path;
+use std::path::PathBuf;
 #[cfg(feature = "native-sftp")]
 use std::process::Stdio;
-use std::{
-    fs::{self, File, OpenOptions},
-    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
-    path::{Path, PathBuf},
-};
 #[cfg(feature = "native-sftp")]
 use tokio::{
     io::{AsyncSeekExt, AsyncWriteExt},
@@ -15,99 +13,40 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-fn private(dir: &Path) -> std::io::Result<()> {
-    let meta = dir.symlink_metadata()?;
-    if !meta.is_dir()
-        || meta.uid() != rustix::process::geteuid().as_raw()
-        || meta.mode() & 0o077 != 0
-    {
-        return Err(std::io::ErrorKind::PermissionDenied.into());
-    }
-    Ok(())
-}
-fn root() -> std::io::Result<PathBuf> {
+fn root(create: bool) -> std::io::Result<Root> {
     let base = crate::profile::paths()
         .map_err(std::io::Error::other)?
         .runtime
         .clone()
         .ok_or(std::io::ErrorKind::NotFound)?;
-    if !base.is_absolute() {
-        return Err(std::io::ErrorKind::InvalidInput.into());
-    }
-    private(&base)?;
-    let dir = base.join("hics-fm");
-    if let Err(e) = fs::DirBuilder::new().mode(0o700).create(&dir) {
-        if e.kind() != std::io::ErrorKind::AlreadyExists {
-            return Err(e);
-        }
-    }
-    private(&dir)?;
-    Ok(dir)
+    Root::open(&base, rustix::process::geteuid().as_raw(), create)
 }
-struct Mount {
-    path: PathBuf,
-    marker: PathBuf,
-    lock: File,
+
+fn marker_id(name: &str) -> Option<&str> {
+    let id = name.strip_suffix(".bridge")?;
+    (id.len() == 36
+        && id.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() }
+        }))
+    .then_some(id)
 }
-impl Drop for Mount {
-    fn drop(&mut self) {
-        hics_fm_vfs::mounts::lease::release_on_drop(&self.path, &self.marker, &self.lock);
-    }
+
+fn reap(dir: &Root) -> std::io::Result<()> {
+    dir.sweep(1024, marker_id)
 }
-fn reap(dir: &Path) -> std::io::Result<()> {
-    for entry in fs::read_dir(dir)?.take(1024) {
-        let entry = entry?;
-        let marker = entry.path();
-        let Some(id) =
-            marker.file_name().and_then(|s| s.to_str()).and_then(|s| s.strip_suffix(".bridge"))
-        else {
-            continue;
-        };
-        if id.len() != 36
-            || !id.bytes().enumerate().all(|(i, b)| {
-                if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() }
-            })
-        {
-            continue;
-        }
-        if !entry.file_type()?.is_file() {
-            continue;
-        }
-        let Ok(lock) = OpenOptions::new()
-            .read(true)
-            .custom_flags(
-                rustix::fs::OFlags::NOFOLLOW.bits() as i32
-                    | rustix::fs::OFlags::NONBLOCK.bits() as i32,
-            )
-            .open(&marker)
-        else {
-            continue;
-        };
-        let meta = lock.metadata()?;
-        if !meta.is_file()
-            || meta.uid() != rustix::process::geteuid().as_raw()
-            || meta.mode() & 0o077 != 0
-            || meta.nlink() != 1
-            || meta.len() != 0
-        {
-            continue;
-        }
-        if flock(&lock, FlockOperation::NonBlockingLockExclusive).is_ok() {
-            let path = dir.join(id);
-            drop(Mount { path, marker, lock });
-        }
-    }
-    Ok(())
-}
+
 /// Reap empty directories left after libfuse released a dead bridge.
 pub fn cleanup() {
-    if let Err(error) = root().and_then(|dir| reap(&dir)) {
-        tracing::warn!(kind = ?error.kind(), "bridge cleanup failed");
+    if let Err(error) = root(true).and_then(|dir| reap(&dir)) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            tracing::warn!(kind = ?error.kind(), "bridge cleanup failed");
+        }
     }
 }
+
 #[cfg(feature = "native-sftp")]
-fn allocate() -> std::io::Result<Mount> {
-    let dir = root()?;
+fn allocate() -> std::io::Result<hics_fm_vfs::mounts::lease::PinnedLease> {
+    let dir = root(true)?;
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).map_err(|_| std::io::ErrorKind::Other)?;
     let [_, _, _, _, _, _, version, _, variant, ..] = &mut bytes;
@@ -121,15 +60,7 @@ fn allocate() -> std::io::Result<Mount> {
         }
         write!(id, "{b:02x}").map_err(std::io::Error::other)?;
     }
-    let path = dir.join(&id);
-    let marker = dir.join(format!("{id}.bridge"));
-    let lock = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&marker)?;
-    flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
-    if !marker.exists() {
-        return Err(std::io::ErrorKind::Interrupted.into());
-    }
-    fs::DirBuilder::new().mode(0o700).create(&path)?;
-    Ok(Mount { path, marker, lock })
+    dir.reserve(&id, &format!("{id}.bridge"))
 }
 
 pub(super) struct Bridge(CancellationToken);
@@ -189,7 +120,7 @@ impl Browser {
         .map_err(|_| crate::StorageError::BridgeUnavailable)?
         .map_err(|_| crate::StorageError::BridgeUnavailable)?;
         let mut child = Command::new(exe)
-            .arg(&mount.path)
+            .arg(mount.path())
             .env_clear()
             .env("PATH", "/usr/bin")
             .stdin(Stdio::piped())
@@ -205,7 +136,7 @@ impl Browser {
         {
             return Err(crate::StorageError::BridgeUnavailable);
         }
-        let path = mount.path.join(label);
+        let path = mount.path().join(label);
         let cancel = CancellationToken::new();
         self.bridge = Some(Bridge(cancel.clone()));
         hics_fm_vfs::spawner::track_service(async move {
@@ -352,31 +283,99 @@ impl Browser {
 mod tests {
     mod lease {
         use super::super::*;
+        use rustix::fs::{FlockOperation, flock};
+        use std::{
+            fs::{self, OpenOptions},
+            os::unix::fs::{OpenOptionsExt, PermissionsExt, symlink},
+        };
+
+        fn runtime(base: &std::path::Path) -> std::io::Result<Root> {
+            Root::open(base, rustix::process::geteuid().as_raw(), true)
+        }
+
+        #[test]
+        fn pinned_cleanup_ignores_replaced_runtime_and_mount() -> std::io::Result<()> {
+            let temp = tempfile::Builder::new()
+                .permissions(fs::Permissions::from_mode(0o700))
+                .tempdir()?;
+            let base = temp.path();
+            let id = "00000000-0000-4000-8000-000000000001";
+            let marker = format!("{id}.bridge");
+            let lease = runtime(base)?.reserve(id, &marker)?;
+            let dir = base.join("hics-fm");
+            let old = base.join("old");
+            fs::rename(&dir, &old)?;
+            let replacement = runtime(base)?.reserve(id, &marker)?;
+            drop(lease);
+            hics_fm_test_fs::assert_absent!(old.join(id));
+            hics_fm_test_fs::assert_absent!(old.join(&marker));
+            assert!(
+                replacement.path().is_dir() && dir.join(&marker).is_file(),
+                "replacement lease was changed"
+            );
+            fs::rename(replacement.path(), dir.join("moved"))?;
+            fs::create_dir(replacement.path())?;
+            drop(replacement);
+            reap(&runtime(base)?)?;
+            assert!(dir.join(id).is_dir() && dir.join("moved").is_dir(), "substitute was removed");
+            Ok(())
+        }
+
+        #[test]
+        fn sweep_refuses_redirects_and_preserves_creation_collisions() -> std::io::Result<()> {
+            let temp = tempfile::Builder::new()
+                .permissions(fs::Permissions::from_mode(0o700))
+                .tempdir()?;
+            let base = temp.path();
+            let outside = tempfile::Builder::new()
+                .permissions(fs::Permissions::from_mode(0o700))
+                .tempdir()?;
+            let dir = base.join("hics-fm");
+            let id = "00000000-0000-4000-8000-000000000001";
+            let marker = format!("{id}.bridge");
+            symlink(outside.path(), &dir)?;
+            assert!(runtime(base).is_err(), "redirected runtime opened");
+            fs::remove_file(&dir)?;
+            let pin = runtime(base)?;
+            fs::create_dir(dir.join(id))?;
+            assert!(pin.reserve(id, &marker).is_err(), "claimed foreign directory");
+            hics_fm_test_fs::assert_absent!(dir.join(&marker));
+            let original = outside.path().join("marker");
+            drop(OpenOptions::new().write(true).create_new(true).mode(0o600).open(&original)?);
+            symlink(&original, dir.join(&marker))?;
+            reap(&runtime(base)?)?;
+            assert!(dir.join(id).is_dir() && original.is_file(), "symlink authorized cleanup");
+            assert!(dir.join(marker).is_symlink(), "marker symlink removed");
+            Ok(())
+        }
 
         #[test]
         fn sweep_keeps_locked_nonempty_and_substituted_leases() -> std::io::Result<()> {
-            let root = tempfile::tempdir()?;
+            let root = tempfile::Builder::new()
+                .permissions(fs::Permissions::from_mode(0o700))
+                .tempdir()?;
             let id = "00000000-0000-4000-8000-000000000001";
-            let path = root.path().join(id);
-            let marker = root.path().join(format!("{id}.bridge"));
+            let pin = runtime(root.path())?;
+            let path = root.path().join("hics-fm").join(id);
+            let marker = root.path().join("hics-fm").join(format!("{id}.bridge"));
             fs::create_dir(&path)?;
             let lock = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&marker)?;
             flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
-            reap(root.path())?;
+            reap(&pin)?;
             assert!(path.is_dir() && marker.is_file(), "locked lease lost");
             drop(lock);
             let data = path.join("data");
             fs::write(&data, b"preserve")?;
-            reap(root.path())?;
+            reap(&pin)?;
             assert_eq!(fs::read(&data)?, b"preserve");
             assert!(marker.is_file(), "nonempty mount lost marker");
             fs::remove_file(data)?;
             fs::write(&marker, b"not a marker")?;
-            reap(root.path())?;
+            reap(&pin)?;
             assert!(path.is_dir(), "foreign marker allowed cleanup");
             assert_eq!(fs::read(&marker)?, b"not a marker");
             fs::write(&marker, b"")?;
-            reap(root.path())?;
+            reap(&pin)?;
             hics_fm_test_fs::assert_absent!(path);
             hics_fm_test_fs::assert_absent!(marker);
             Ok(())

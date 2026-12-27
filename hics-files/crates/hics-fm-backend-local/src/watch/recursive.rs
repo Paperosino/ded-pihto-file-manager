@@ -6,8 +6,7 @@ use hics_fm_vfs::{PollPolicy, PollState, WatchMechanism};
 use std::{
     collections::BTreeSet,
     fs::{self, File},
-    os::unix::{ffi::OsStrExt, fs::MetadataExt},
-    path::Path,
+    os::unix::fs::MetadataExt,
     time::Instant as Clock,
 };
 
@@ -102,15 +101,13 @@ struct Scan {
     probes: Vec<Probe>,
 }
 impl Scan {
-    fn mark(&mut self, plan: &Plan, path: &Path) -> Result<(), VfsError> {
+    fn mark(&mut self, plan: &Plan, proc: &ProcDirectory, dir: &File) -> Result<(), VfsError> {
         let Some(native) = &mut self.native else { return Ok(()) };
         if native.marks.len() >= plan.budget {
             return Ok(());
         }
         let Some(permit) = reserve() else { return Ok(()) };
-        let name = CString::new(path.as_os_str().as_bytes())
-            .map_err(|_| VfsError::InvalidInput("invalid descriptor path".into()))?;
-        match add(&native.fd, &name, &plan.root) {
+        match add(&native.fd, proc, dir, &plan.root) {
             Ok(_) => native.marks.push(permit),
             Err(error) if fallback_error(&error) => (),
             Err(error) => return Err(error),
@@ -122,6 +119,7 @@ impl Scan {
         &mut self,
         plan: &Plan,
         cx: &OpContext,
+        proc: Option<&ProcDirectory>,
         parent: Option<&File>,
         name: CString,
         depth: u8,
@@ -158,9 +156,10 @@ impl Scan {
             ));
         }
         self.seen.insert(key);
-        let pinned = std::path::PathBuf::from(format!("/proc/self/fd/{}", dir.as_raw_fd()));
         let before = self.native.as_ref().map_or(0, |n| n.marks.len());
-        self.mark(plan, &pinned)?;
+        if let Some(proc) = proc {
+            self.mark(plan, proc, &dir)?;
+        }
         let marked = self.native.as_ref().is_some_and(|n| n.marks.len() > before);
         self.probes.push(Probe { depth, name, key, stamp: (!marked).then(|| Stamp::from(&m)) });
         let checkpoint = self.probes.len();
@@ -176,7 +175,14 @@ impl Scan {
                     continue;
                 }
                 if matches!(child.file_type(), FileType::Directory | FileType::Unknown) {
-                    self.visit(plan, cx, Some(&dir), child.file_name().to_owned(), depth + 1)?;
+                    self.visit(
+                        plan,
+                        cx,
+                        proc,
+                        Some(&dir),
+                        child.file_name().to_owned(),
+                        depth + 1,
+                    )?;
                 }
             }
         }
@@ -206,7 +212,21 @@ fn scan(plan: Plan, context: &OpContext) -> Job<Scan> {
         }
         let root = CString::new(plan.root.local_bytes())
             .map_err(|_| VfsError::InvalidInput("invalid watch root".into()))?;
-        scan.visit(&plan, &cx, None, root, 0)?;
+        // Validate the procfs anchor once per worker walk. Keep it out of
+        // Scan, which crosses threads, and avoid it entirely for pure polling.
+        let proc = if scan.native.is_some() {
+            match ProcDirectory::open().map_err(|e| VfsError::from_io(e, &plan.root)) {
+                Ok(dir) => Some(dir),
+                Err(e) if fallback_error(&e) => {
+                    scan.native = None;
+                    None
+                },
+                Err(e) => return Err(e),
+            }
+        } else {
+            None
+        };
+        scan.visit(&plan, &cx, proc.as_ref(), None, root, 0)?;
         Ok(scan)
     });
     Box::pin(async move {

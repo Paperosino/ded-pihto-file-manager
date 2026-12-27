@@ -149,11 +149,9 @@ pub(crate) fn verify_purge_target(parent: &File, name: &CStr, expected: &File) -
 /// Only for explicitly approved recursive purges. Each level holds an open
 /// directory until rmdir. Never cross a mount, including same-device binds.
 /// An error may follow partial progress. Linux cannot compare-and-unlink.
-pub(crate) fn purge_directory(
-    parent: &File,
-    name: &std::ffi::CStr,
-    selected: &File,
-) -> io::Result<()> {
+/// # Errors
+/// Refuses unverified roots, mount crossings, and deletion failures.
+pub fn purge_directory(parent: &File, name: &std::ffi::CStr, selected: &File) -> io::Result<()> {
     use rustix::fs::{AtFlags, Dir, Mode, OFlags, unlinkat};
     use std::ffi::CString;
 

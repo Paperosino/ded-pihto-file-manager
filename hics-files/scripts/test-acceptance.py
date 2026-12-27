@@ -14,6 +14,13 @@ import acceptance_contract as rules
 
 
 class Acceptance(unittest.TestCase):
+    def test_descriptor_trace_needs_every_distinct_route(self):
+        rows = list(rules.DESCRIPTOR_MARKERS)
+        cli.audit_script("script:descriptor-trace", "\n".join(rows))
+        for bad in (rows[:-1], rows + rows[:1], rows[1:] + rows[1:2]):
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:descriptor-trace", "\n".join(bad))
+
     def test_batch_trace_requires_full_unique_transfer_count(self):
         line = "PASS F5 ext4 windows=79 files=5000 FICLONE=0 copy_file_range=5000"
         cli.audit_script("script:batch-trace", line)

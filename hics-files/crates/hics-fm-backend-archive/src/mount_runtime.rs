@@ -1,139 +1,68 @@
 //! Private mount leases. Never traverse the mounted filesystem during startup.
-use rustix::fs::{FlockOperation, Mode, OFlags, ResolveFlags, flock};
+use hics_fm_vfs::mounts::lease::{PinnedLease, Root};
 use std::{
-    fs::{self, File},
     io,
-    os::unix::fs::{DirBuilderExt, MetadataExt},
     path::{Path, PathBuf},
 };
 
-fn root(create: bool) -> io::Result<PathBuf> {
+fn root(create: bool) -> io::Result<Root> {
     let base = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or(io::ErrorKind::NotFound)?);
-    if !base.is_absolute() {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let root = base.join("hics-fm");
-    for path in [&base, &root] {
-        if create && path == &root {
-            if let Err(e) = fs::DirBuilder::new().mode(0o700).create(path) {
-                if e.kind() != io::ErrorKind::AlreadyExists {
-                    return Err(e);
-                }
-            }
-        }
-        let m = fs::symlink_metadata(path)?;
-        if !m.is_dir() || m.uid() != rustix::process::getuid().as_raw() || m.mode() & 0o077 != 0 {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
-    }
-    Ok(root)
+    Root::open(&base, rustix::process::getuid().as_raw(), create)
 }
 
-/// Remove only empty, tagged, unlocked directories. An active mount itself
-/// prevents rmdir even in the short window while fusermount3 is exiting.
+fn marker_id(name: &str) -> Option<&str> {
+    let id = name.strip_prefix(".archive-")?;
+    ulid::Ulid::from_string(id).is_ok_and(|value| value.to_string() == id).then_some(id)
+}
+
+/// Remove only empty, tagged, unlocked directories.
+/// # Errors
+/// Returns errors opening and enumerating the private runtime directory.
 pub fn sweep() -> io::Result<()> {
     let base = match root(false) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
         result => result?,
     };
-    let gate = crate::namespace::entry(&base, OFlags::RDONLY | OFlags::DIRECTORY)?;
-    flock(&gate, FlockOperation::NonBlockingLockExclusive)?;
-    for item in fs::read_dir(&base)? {
-        let item = item?;
-        let name = item.file_name();
-        let Some(id) = name.to_str().and_then(|s| s.strip_prefix(".archive-")) else { continue };
-        if !ulid::Ulid::from_string(id).is_ok_and(|value| value.to_string() == id)
-            || !item.file_type()?.is_file()
-        {
-            continue;
-        }
-        let Ok(file) = crate::namespace::confined(
-            &gate,
-            name.as_os_str(),
-            OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOFOLLOW,
-            Mode::empty(),
-            ResolveFlags::NO_XDEV,
-        ) else {
-            continue;
-        };
-        let metadata = file.metadata()?;
-        if !metadata.is_file()
-            || metadata.uid() != rustix::process::getuid().as_raw()
-            || metadata.mode() & 0o077 != 0
-            || metadata.len() != 0
-            || metadata.nlink() != 1
-        {
-            continue;
-        }
-        if flock(&file, FlockOperation::NonBlockingLockExclusive).is_err() {
-            continue;
-        }
-        hics_fm_vfs::mounts::lease::release_on_drop(&base.join(id), &item.path(), &file);
-    }
-    Ok(())
+    base.sweep(usize::MAX, marker_id)
 }
 
 /// Held for the entire session, including teardown.
-pub struct Lease {
-    path: PathBuf,
-    marker: PathBuf,
-    lock: File,
-}
+pub struct Lease(PinnedLease);
 impl Lease {
     /// Reserve a fresh owner-only directory and a separate crash marker.
+    /// # Errors
+    /// Returns runtime or reservation failures.
     pub fn acquire() -> io::Result<Self> {
         let base = root(true)?;
-        sweep()?;
-        let gate = crate::namespace::entry(&base, OFlags::RDONLY | OFlags::DIRECTORY)?;
-        flock(&gate, FlockOperation::NonBlockingLockExclusive)?;
+        base.sweep(usize::MAX, marker_id)?;
         let id = ulid::Ulid::new().to_string();
-        let leaf = format!(".archive-{id}");
-        let marker = base.join(&leaf);
-        let path = base.join(&id);
-        let file = crate::namespace::confined(
-            &gate,
-            leaf.as_str(),
-            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW,
-            Mode::from_raw_mode(0o600),
-            ResolveFlags::NO_XDEV,
-        )?;
-        flock(&file, FlockOperation::NonBlockingLockExclusive)?;
-        if let Err(e) = rustix::fs::mkdirat(&gate, id.as_str(), Mode::from_raw_mode(0o700)) {
-            let fd = file.metadata()?;
-            let marker_stat =
-                rustix::fs::statat(&gate, leaf.as_str(), rustix::fs::AtFlags::SYMLINK_NOFOLLOW)?;
-            if (fd.dev(), fd.ino()) == (marker_stat.st_dev, marker_stat.st_ino) {
-                rustix::fs::unlinkat(&gate, leaf.as_str(), rustix::fs::AtFlags::empty())?;
-            }
-            return Err(e.into());
-        }
-        Ok(Self { path, marker, lock: file })
+        Ok(Self(base.reserve(&id, &format!(".archive-{id}"))?))
     }
     /// The mount directory. Never use as an output directory.
     #[must_use]
     pub fn path(&self) -> &Path {
-        &self.path
+        self.0.path()
     }
     /// Anonymous backing files live beside the lease, outside the mount.
     #[must_use]
     pub fn backing_root(&self) -> &Path {
-        self.path.parent().unwrap_or(&self.path)
-    }
-}
-impl Drop for Lease {
-    fn drop(&mut self) {
-        hics_fm_vfs::mounts::lease::release_on_drop(&self.path, &self.marker, &self.lock);
+        self.path().parent().unwrap_or(self.path())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::symlink;
+    use rustix::fs::{FlockOperation, flock};
+    use std::{
+        fs::{self, File},
+        os::unix::fs::{PermissionsExt, symlink},
+    };
 
     #[test]
     fn release_removes_only_empty_mount_and_matching_marker() -> io::Result<()> {
-        let root = tempfile::tempdir()?;
+        let root =
+            tempfile::Builder::new().permissions(fs::Permissions::from_mode(0o700)).tempdir()?;
         let marker = root.path().join(".archive-test");
         let path = root.path().join("test");
         fs::create_dir(&path)?;
@@ -162,13 +91,13 @@ mod tests {
     #[test]
     fn release_refuses_a_replaced_or_linked_marker() -> io::Result<()> {
         for link in [false, true] {
-            let root = tempfile::tempdir()?;
-            let marker = root.path().join(".archive-test");
-            let path = root.path().join("test");
-            fs::create_dir(&path)?;
-            let file = File::create_new(&marker)?;
-            flock(&file, FlockOperation::NonBlockingLockExclusive)?;
-            let lease = Lease { path: path.clone(), marker: marker.clone(), lock: file };
+            let root = tempfile::Builder::new()
+                .permissions(fs::Permissions::from_mode(0o700))
+                .tempdir()?;
+            let runtime = Root::open(root.path(), rustix::process::getuid().as_raw(), true)?;
+            let lease = Lease(runtime.reserve("test", ".archive-test")?);
+            let marker = lease.backing_root().join(".archive-test");
+            let path = lease.path().to_owned();
             let original = root.path().join("old");
             fs::rename(&marker, &original)?;
             if link {

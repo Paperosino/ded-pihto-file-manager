@@ -1,0 +1,150 @@
+//! Only a directory with a private empty ownership marker may be retired.
+use super::Result;
+use hics_fm_vfs::resolution::{retry, state_directory};
+use rustix::fs::{self, Mode, OFlags, RenameFlags, ResolveFlags};
+use std::{
+    ffi::{CStr, CString, OsStr},
+    fs::File,
+    io,
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+    path::Path,
+};
+
+const DIR: OFlags = OFlags::DIRECTORY.union(OFlags::RDONLY);
+const STRICT: ResolveFlags = ResolveFlags::BENEATH
+    .union(ResolveFlags::NO_MAGICLINKS)
+    .union(ResolveFlags::NO_SYMLINKS)
+    .union(ResolveFlags::NO_XDEV);
+
+pub(super) fn child(parent: &File, leaf: &CStr, flags: OFlags, mode: Mode) -> io::Result<File> {
+    Ok(File::from(retry(|| {
+        let access = if flags.contains(OFlags::PATH) { flags } else { flags | OFlags::NONBLOCK };
+        fs::openat2(parent, leaf, access | OFlags::CLOEXEC, mode, STRICT)
+    })?))
+}
+pub(super) fn marker(dir: &File) -> io::Result<File> {
+    let file = child(dir, CString::new(super::MARK)?.as_c_str(), OFlags::RDONLY, Mode::empty())?;
+    let m = file.metadata()?;
+    if !m.is_file()
+        || m.nlink() != 1
+        || m.len() != 0
+        || m.uid() != rustix::process::geteuid().as_raw()
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(file)
+}
+pub(super) fn owned(path: &Path) -> bool {
+    state_directory(path, false).and_then(|dir| marker(&dir)).is_ok()
+}
+pub(super) fn remove(base: &File, leaf: &OsStr) -> Result<()> {
+    let name = CString::new(leaf.as_bytes()).map_err(io::Error::other)?;
+    if !matches!(name.to_bytes(), b"text-v3" | b"catalog-v3")
+        && !name.to_bytes().starts_with(b".catalog-")
+    {
+        return Err("unexpected catalog name".into());
+    }
+    if name.to_bytes().contains(&b'/') {
+        return Err("invalid slot".into());
+    }
+    let slot = match child(base, &name, DIR, Mode::empty()) {
+        Ok(f) => f,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
+    retire(base, &name, &slot)
+}
+pub(super) fn files(dir: &File) -> io::Result<Vec<(std::ffi::OsString, std::fs::Metadata)>> {
+    let mut entries = Vec::new();
+    for row in fs::Dir::read_from(dir)? {
+        let row = row?;
+        let name = row.file_name();
+        if matches!(name.to_bytes(), b"." | b"..") {
+            continue;
+        }
+        let file = match child(dir, name, OFlags::PATH, Mode::empty()) {
+            Ok(file) => file,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
+        };
+        let meta = file.metadata()?;
+        if !meta.is_file() {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        entries.push((OsStr::from_bytes(name.to_bytes()).to_owned(), meta));
+    }
+    Ok(entries)
+}
+pub(super) fn retire(base: &File, name: &CStr, slot: &File) -> Result<()> {
+    let _marker = marker(slot)?;
+    hics_fm_backend_local::purge_directory(base, name, slot)?;
+    Ok(())
+}
+
+pub(super) fn create(base: &File, full: bool) -> Result<File> {
+    let name = format!(
+        ".catalog-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| "clock")?
+            .as_nanos()
+    );
+    let pending = CString::new(name).map_err(io::Error::other)?;
+    fs::mkdirat(base, &pending, Mode::RWXU)?;
+    let dir = child(base, &pending, DIR, Mode::empty())?;
+    let lock = child(
+        &dir,
+        c".hics-index",
+        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL,
+        Mode::RUSR | Mode::WUSR,
+    )?;
+    lock.sync_all()?;
+    dir.sync_all()?;
+    let original = dir.metadata()?;
+    let check = child(base, &pending, DIR, Mode::empty())?.metadata()?;
+    if (original.dev(), original.ino()) != (check.dev(), check.ino()) {
+        return Err("replaced index staging directory".into());
+    }
+    let dest = if full { "text-v3" } else { "catalog-v3" };
+    fs::renameat_with(base, &pending, base, dest, RenameFlags::NOREPLACE)
+        .map_err(crate::SearchError::Publish)?;
+    base.sync_all()?;
+    Ok(dir)
+}
+
+pub(super) fn make_private(dir: &File, name: &OsStr) -> io::Result<()> {
+    let name = CString::new(name.as_bytes())?;
+    let file = child(dir, &name, OFlags::RDONLY, Mode::empty())?;
+    let m = file.metadata()?;
+    if !m.is_file() || m.nlink() != 1 || m.uid() != rustix::process::geteuid().as_raw() {
+        return Err(io::Error::other("unexpected index file"));
+    }
+    fs::fchmod(file, Mode::RUSR | Mode::WUSR)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn catalog_retirement_refuses_alias_and_stays_with_locked_parent() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let root = d.path().join("base");
+        let parent = state_directory(&root, true)?;
+        create(&parent, false)?;
+        let saved = d.path().join("saved");
+        std::fs::rename(&root, &saved)?;
+        let replacement = state_directory(&root, true)?;
+        create(&replacement, false)?;
+        let sentinel = root.join("catalog-v3/keep");
+        std::fs::write(&sentinel, b"survivor")?;
+        std::os::unix::fs::symlink(&sentinel, saved.join("catalog-v3/link"))?;
+        remove(&parent, OsStr::new("catalog-v3"))?;
+        assert_eq!(std::fs::read_dir(&saved)?.count(), 0);
+        std::os::unix::fs::symlink(root.join("catalog-v3"), saved.join("text-v3"))?;
+        assert!(remove(&parent, OsStr::new("text-v3")).is_err(), "followed redirected slot");
+        assert_eq!(std::fs::read(&sentinel)?, b"survivor");
+        Ok(())
+    }
+}

@@ -125,6 +125,41 @@ pub fn endpoint(path: &Path, flags: OFlags) -> rustix::io::Result<File> {
     .map(File::from)
 }
 
+/// Pin the state directory, optionally creating missing components with mode 0700.
+/// # Errors
+/// Returns path validation, lookup, creation or parent sync failures.
+pub fn state_directory(path: &Path, create: bool) -> io::Result<File> {
+    use std::path::Component;
+    let flags = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC;
+    match endpoint(path, flags) {
+        Ok(dir) => return Ok(dir),
+        Err(rustix::io::Errno::NOENT) if create => {},
+        Err(e) => return Err(e.into()),
+    }
+    // endpoint has already rejected relative inputs and parent traversal.
+    let mut parent = fs::open("/", DIR, Mode::empty())?;
+    let resolve = WALK | ResolveFlags::NO_SYMLINKS;
+    for part in path.components() {
+        let Component::Normal(name) = part else { continue };
+        let child = || retry(|| fs::openat2(&parent, name, DIR, Mode::empty(), resolve));
+        parent = match child() {
+            Err(rustix::io::Errno::NOENT) => {
+                match fs::mkdirat(&parent, name, Mode::RWXU) {
+                    Ok(()) => File::from(retry(|| {
+                        fs::openat2(&parent, c".", flags, Mode::empty(), resolve)
+                    })?)
+                    .sync_all()?,
+                    Err(rustix::io::Errno::EXIST) => {},
+                    Err(e) => return Err(e.into()),
+                }
+                child()?
+            },
+            result => result?,
+        };
+    }
+    Ok(File::from(retry(|| fs::openat2(&parent, c".", flags, Mode::empty(), resolve))?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -39,24 +39,21 @@ impl Journal {
         let name = path.file_name().ok_or(JournalError::Invalid("missing file name"))?;
         let name = CString::new(name.as_bytes())
             .map_err(|_| JournalError::Invalid("invalid file name"))?;
-        let directory = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW)
-            .open(parent)?;
+        let directory = hics_fm_vfs::resolution::state_directory(parent, false)?;
         // SAFETY: geteuid is a side-effect-free process identity query.
         let owner = rustix::process::geteuid().as_raw();
         let directory_meta = directory.metadata()?;
         if directory_meta.uid() != owner || directory_meta.mode() & 0o022 != 0 {
             return Err(JournalError::UnsafeFile);
         }
-        use rustix::fs::{FlockOperation, Mode, OFlags, flock, openat};
+        use rustix::fs::{FlockOperation, OFlags, flock};
         let open = |exclusive| -> std::io::Result<File> {
-            let mut flags = OFlags::NOCTTY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK;
+            let mut flags = OFlags::NOCTTY | OFlags::NONBLOCK;
             flags |= if write_access { OFlags::RDWR | OFlags::APPEND } else { OFlags::RDONLY };
             if exclusive {
                 flags |= OFlags::CREATE | OFlags::EXCL;
             }
-            Ok(File::from(openat(&directory, name.as_c_str(), flags, Mode::RUSR | Mode::WUSR)?))
+            open_leaf(&directory, &name, flags)
         };
         let mut file = match open(create) {
             Err(e) if create && e.kind() == std::io::ErrorKind::AlreadyExists => open(false)?,
@@ -77,9 +74,7 @@ impl Journal {
         .map_err(std::io::Error::from)?;
         // A competing open may have obtained the old inode just before rotation.
         // After flock the name must still identify the descriptor we locked.
-        let pinned = PathBuf::from(format!("/proc/self/fd/{}", directory.as_raw_fd()))
-            .join(std::ffi::OsStr::from_bytes(name.as_bytes()));
-        check_named_file(&file, &pinned)?;
+        check_named_file(&file, &directory, &name)?;
         // Also sync on reopen: a prior creation may have failed its directory sync.
         if write_access {
             directory.sync_all()?;
@@ -95,7 +90,7 @@ impl Journal {
         let mut journal = Self {
             owner_pid: std::process::id(),
             directory,
-            path: pinned,
+            name,
             file,
             limits,
             bytes: bytes.len(),
@@ -131,4 +126,39 @@ impl Journal {
         journal.image = (write_access && bytes.len() <= IMAGE_LIMIT).then_some(bytes);
         Ok(journal)
     }
+}
+
+pub(super) fn open_leaf(
+    directory: &File,
+    name: &std::ffi::CStr,
+    flags: rustix::fs::OFlags,
+) -> std::io::Result<File> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+    let mode = if flags.contains(OFlags::CREATE) { Mode::RUSR | Mode::WUSR } else { Mode::empty() };
+    let resolve = ResolveFlags::BENEATH
+        | ResolveFlags::NO_MAGICLINKS
+        | ResolveFlags::NO_SYMLINKS
+        | ResolveFlags::NO_XDEV;
+    Ok(File::from(hics_fm_vfs::resolution::retry(|| {
+        openat2(directory, name, flags | OFlags::NOFOLLOW | OFlags::CLOEXEC, mode, resolve)
+    })?))
+}
+
+pub(super) fn check_named_file(
+    file: &File,
+    directory: &File,
+    name: &std::ffi::CStr,
+) -> Result<(), JournalError> {
+    let actual = file.metadata()?;
+    let named = open_leaf(directory, name, rustix::fs::OFlags::PATH)?.metadata()?;
+    if actual.uid() != rustix::process::geteuid().as_raw()
+        || actual.nlink() != 1
+        || actual.dev() != named.dev()
+        || actual.ino() != named.ino()
+        || !named.is_file()
+        || named.mode() & 0o077 != 0
+    {
+        return Err(JournalError::UnsafeFile);
+    }
+    Ok(())
 }

@@ -1,6 +1,6 @@
 //! Linux shallow inotify, bounded registration and cancellation-aware reactor waits.
 mod recursive;
-use crate::LocalBackend;
+use crate::{LocalBackend, namespace::ProcDirectory};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{
     OpContext, RescanReason, VfsError, WatchEvent, WatchMode, WatchSubscription, Watcher,
@@ -139,13 +139,13 @@ fn watch_with_budget(
         let observed = target.clone();
         let native = crate::blocking::run(context.clone(), move || {
             let target = observed;
-            let path = CString::new(target.local_bytes())
-                .map_err(|_| VfsError::InvalidInput("watch path contains NUL".into()))?;
+            let dir = pin_root(&target)?;
+            let proc = ProcDirectory::open().map_err(|e| VfsError::from_io(e, &target))?;
             let mark = recursive::reserve().ok_or_else(|| {
                 VfsError::from_io(io::Error::from_raw_os_error(libc::ENOSPC), &target)
             })?;
             let fd = instance(&target)?;
-            let wd = add(&fd, &path, &target)?;
+            let wd = add(&fd, &proc, &dir, &target)?;
             Ok(Native { fd, wd, _permit: permit, marks: vec![mark] })
         })
         .await;
@@ -249,8 +249,24 @@ impl WatchSubscription for AdaptiveSubscription {
 fn instance(target: &Uri) -> Result<OwnedFd, VfsError> {
     crate::inotify::open().map_err(|error| VfsError::from_io(error, target))
 }
-fn add(fd: &OwnedFd, path: &std::ffi::CStr, target: &Uri) -> Result<i32, VfsError> {
-    crate::inotify::add_mask(fd, path, MASK).map_err(|error| VfsError::from_io(error, target))
+fn pin_root(target: &Uri) -> Result<std::fs::File, VfsError> {
+    // Accept an ordinary user-selected alias, but never a magic link.
+    crate::namespace::entry(target.local_bytes(), libc::O_PATH | libc::O_DIRECTORY)
+        .map_err(|e| VfsError::from_io(e, target))
+}
+
+// Linux inotify_add_watch has no dirfd or AT_EMPTY_PATH argument. Keep a
+// verified thread-local procfs directory and the actual target descriptor
+// borrowed for the call. Only this decimal fd reaches the path-only API.
+fn add(
+    fd: &OwnedFd,
+    _proc: &ProcDirectory,
+    dir: &std::fs::File,
+    target: &Uri,
+) -> Result<i32, VfsError> {
+    let path = CString::new(format!("/proc/thread-self/fd/{}", dir.as_raw_fd()))
+        .map_err(|_| VfsError::InvalidInput("invalid watch descriptor".into()))?;
+    crate::inotify::add_mask(fd, &path, MASK).map_err(|error| VfsError::from_io(error, target))
 }
 fn fallback_error(error: &VfsError) -> bool {
     matches!(error, VfsError::Io { source, .. } if matches!(source.raw_os_error(), Some(libc::ENOSPC | libc::EMFILE | libc::ENFILE | libc::ENOMEM | libc::ENOSYS | libc::EOPNOTSUPP)))
@@ -384,6 +400,51 @@ mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
     use std::os::unix::ffi::OsStrExt;
+    #[test]
+    fn registration_observes_pinned_directory_after_name_replacement()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let initial = temp.path().join("initial");
+        let moved = temp.path().join("moved");
+        std::fs::create_dir(&initial)?;
+        let target = Uri::from_absolute_bytes(initial.as_os_str().as_bytes())?;
+        let dir = pin_root(&target)?;
+        std::fs::rename(&initial, &moved)?;
+        std::fs::create_dir(&initial)?;
+        let native = instance(&target)?;
+        let wd = add(&native, &ProcDirectory::open()?, &dir, &target)?;
+        drop(dir);
+        std::fs::write(initial.join("replacement"), b"other")?;
+        let mut bytes = [0; 4096];
+        assert_eq!(
+            crate::inotify::read(&native, &mut bytes).err().map(|e| e.kind()),
+            Some(io::ErrorKind::WouldBlock),
+            "replacement directory received the mark"
+        );
+        std::fs::write(moved.join("original"), b"watched")?;
+        let size = crate::inotify::read(&native, &mut bytes)?;
+        assert_eq!(
+            decode(&bytes[..size], wd)?.event,
+            Some(WatchEvent::Rescan { reason: RescanReason::Changed })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn root_watch_distinguishes_user_alias_from_kernel_magic_link()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let alias = temp.path().join("alias");
+        std::os::unix::fs::symlink(temp.path(), &alias)?;
+        let root = pin_root(&Uri::from_absolute_bytes(alias.as_os_str().as_bytes())?)?;
+        let magic = format!("/proc/thread-self/fd/{}", root.as_raw_fd());
+        assert!(
+            pin_root(&Uri::from_absolute_bytes(magic.as_bytes())?).is_err(),
+            "user-supplied magic link accepted as a watch root"
+        );
+        Ok(())
+    }
+
     fn record(wd: i32, mask: u32, name: &[u8]) -> Vec<u8> {
         let mut bytes = Vec::new();
         bytes.extend(wd.to_ne_bytes());

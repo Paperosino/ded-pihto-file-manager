@@ -32,6 +32,9 @@ pub(super) fn local_path(uri: &str) -> Result<PathBuf> {
     let value = hics_fm_core::Uri::parse(uri).map_err(|_| crate::StorageError::Invalid)?;
     Ok(PathBuf::from(OsStr::from_bytes(value.local_bytes())))
 }
+mod snapshot;
+use snapshot::dav_snapshot;
+
 fn pin(path: &Path, dir: bool) -> Result<File> {
     let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::RDONLY;
     let flags = if dir { flags | OFlags::DIRECTORY } else { flags };
@@ -265,11 +268,8 @@ impl Browser {
                     std::time::Duration::from_secs(10),
                     tokio::task::spawn_blocking(|| {
                         let root = &crate::profile::paths().map_err(std::io::Error::other)?.cache;
-                        if !root.is_absolute() {
-                            return Err(std::io::Error::other("cache"));
-                        }
-                        std::fs::create_dir_all(root)?;
-                        tempfile::tempfile_in(root)
+                        let dir = hics_fm_vfs::resolution::state_directory(root, true)?;
+                        dav_snapshot(&dir)
                     }),
                 )
                 .await

@@ -10,7 +10,6 @@ pub use record::record_recent;
 use std::{
     collections::BTreeMap,
     io::{Read, Write},
-    os::unix::fs::OpenOptionsExt,
 };
 
 const BYTES: u64 = 16 * 1024 * 1024;
@@ -140,11 +139,7 @@ pub fn recent(cancel: impl Fn() -> bool) -> Result<String> {
         return Err("cancelled".into());
     }
     let data = data_root()?;
-    let file = match fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(data.join("recently-used.xbel"))
-    {
+    let file = match record::directory(&data, false).and_then(|dir| record::source(&dir)) {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return parse(&[], &cancel),
         Err(e) => return Err(e.into()),
@@ -164,13 +159,8 @@ pub fn recent(cancel: impl Fn() -> bool) -> Result<String> {
 pub fn recent_target(address: &str) -> Result<String> {
     let uri = Uri::parse(address)?;
     let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
-    rustix::fs::accessat(
-        rustix::fs::CWD,
-        path,
-        rustix::fs::Access::READ_OK,
-        rustix::fs::AtFlags::EACCESS,
-    )?;
-    Ok(hit(path, &path.symlink_metadata()?)?.to_string())
+    let meta = hics_fm_backend_local::linux::recent_metadata(&uri)?;
+    Ok(hit(path, &meta)?.to_string())
 }
 
 fn data_root() -> Result<PathBuf> {
@@ -189,6 +179,25 @@ fn data_root() -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recent_reveal_checks_pinned_target_but_reports_symlink_identity() -> Result<()> {
+        use std::os::unix::fs::symlink;
+        let temp = tempfile::tempdir()?;
+        let target = temp.path().join("target");
+        let alias = temp.path().join("alias");
+        fs::write(&target, b"sample")?;
+        symlink("target", &alias)?;
+        let uri = Uri::from_absolute_bytes(alias.as_os_str().as_bytes())?;
+        let value: Json = serde_json::from_str(&recent_target(uri.as_str())?)?;
+        assert_eq!(value["identity"]["inode"], alias.symlink_metadata()?.ino().to_string());
+        fs::remove_file(target)?;
+        assert!(recent_target(uri.as_str()).is_err(), "dangling recent entry reported readable");
+        fs::remove_file(&alias)?;
+        symlink("/proc/self/fd/0", alias)?;
+        assert!(recent_target(uri.as_str()).is_err(), "magic link made a recent entry readable");
+        Ok(())
+    }
+
     #[test]
     fn truncated_xbel_keeps_complete_entries_in_time_order() -> Result<()> {
         let result: Json = serde_json::from_str(&parse(

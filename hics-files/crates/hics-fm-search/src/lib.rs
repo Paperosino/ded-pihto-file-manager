@@ -13,6 +13,7 @@
 //! assert!(saved.location().is_err());
 //! ```
 mod execution;
+mod publication;
 use execution::run;
 mod backend;
 mod background;
@@ -40,7 +41,7 @@ use std::{
     env, fs,
     os::unix::{
         ffi::OsStrExt,
-        fs::{DirBuilderExt, MetadataExt, PermissionsExt},
+        fs::{MetadataExt, PermissionsExt},
     },
     path::{Path, PathBuf},
     time::{Duration, Instant},
@@ -120,9 +121,10 @@ fn display(path: &Path) -> Result<String> {
         .into_owned())
 }
 fn settings(paths: &SearchPaths) -> Result<(bool, bool)> {
-    let cfg = paths.config.join("hics-fm/config.toml");
-    use std::{io::Read, os::unix::fs::OpenOptionsExt};
-    let file = match fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(cfg) {
+    use std::io::Read;
+    let file = match hics_fm_vfs::resolution::state_directory(&paths.config.join("hics-fm"), false)
+        .and_then(|dir| hics_fm_backend_local::linux::open_report(&dir, c"config.toml"))
+    {
         Ok(file) if file.metadata()?.is_file() => file,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((true, true)),
         _ => return Err("invalid config".into()),
@@ -154,8 +156,8 @@ fn private_cache(paths: &SearchPaths) -> Result<PathBuf> {
     let base = &paths.cache;
     let path = base.join("hics-fm/index");
     for dir in [base.join("hics-fm"), path.clone()] {
-        fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
-        let meta = fs::symlink_metadata(&dir)?;
+        let pin = hics_fm_vfs::resolution::state_directory(&dir, true)?;
+        let meta = pin.metadata()?;
         // SAFETY: geteuid reads only the effective id of this process.
         if !meta.is_dir()
             || meta.uid() != hics_fm_backend_local::linux::effective_uid()
@@ -163,8 +165,10 @@ fn private_cache(paths: &SearchPaths) -> Result<PathBuf> {
         {
             return Err("unsafe cache directory".into());
         }
+        if dir == path {
+            pin.set_permissions(fs::Permissions::from_mode(0o700))?;
+        }
     }
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o700))?;
     Ok(path)
 }
 mod scope;
@@ -514,7 +518,7 @@ fn result_key(path: &Path) -> (&[u8], &[u8]) {
 // A catalog entry is a candidate, never an access grant. Pin a metadata-only
 // descriptor so a FIFO cannot block the worker and device nodes are not opened.
 fn visible(root: &fs::File, relative: &Path, listing: &Listing) -> bool {
-    use rustix::fs::{Access, AtFlags, Mode, OFlags, ResolveFlags, accessat, openat2};
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
     let Ok(fd) = scope::resolve(|| {
         openat2(
             root,
@@ -529,14 +533,7 @@ fn visible(root: &fs::File, relative: &Path, listing: &Listing) -> bool {
     }) else {
         return false;
     };
-    // rustix 1.1 rejects AT_EMPTY_PATH on accessat. procfs resolves the live
-    // descriptor without another lookup of the user's path or a per-hit stat.
-    // The selection model separately verifies device/inode at reveal time.
-    use std::os::fd::AsRawFd;
-    let pinned = format!("/proc/self/fd/{}", fd.as_raw_fd());
-    let access =
-        if listing.directory { Access::READ_OK | Access::EXEC_OK } else { Access::READ_OK };
-    accessat(rustix::fs::CWD, pinned, access, AtFlags::EACCESS).is_ok()
+    hics_fm_backend_local::linux::check_readable(&fs::File::from(fd), listing.directory).is_ok()
 }
 
 // With no positive posting list, evaluate exclusions on the bounded walker.

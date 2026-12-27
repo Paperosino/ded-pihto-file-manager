@@ -11,7 +11,7 @@ pub(super) fn budget(base: &Path) -> Result<u64> {
 
 #[derive(Default)]
 struct Usage {
-    slots: Vec<(bool, PathBuf)>,
+    slots: Vec<(bool, std::ffi::CString, fs::File, u64)>,
     last_seen: Option<SystemTime>,
 }
 
@@ -21,7 +21,7 @@ pub(super) fn enforce(
     active: bool,
     foreground: bool,
     limit: u64,
-    _guard: &IndexLock,
+    guard: &IndexLock,
 ) -> Result<bool> {
     // Never evict on behalf of a schema that could instead drop stored text.
     let fields = schema();
@@ -37,33 +37,23 @@ pub(super) fn enforce(
         }
         let Ok(root) = stored_root(base, full) else { continue };
         let group = groups.entry(root).or_default();
-        let marker = dir.join(MARK);
-        let mut stamp = marker.symlink_metadata()?.modified()?;
+        let slot = state_directory(&dir, false)?;
+        let file = slot::marker(&slot)?;
+        let mut stamp = file.metadata()?.modified()?;
         if active == full && foreground {
-            use std::os::unix::fs::OpenOptionsExt;
-            let file = fs::File::options()
-                .write(true)
-                .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-                .open(marker)?;
-            if file.metadata()?.nlink() != 1 {
-                return Err("unexpected index marker".into());
-            }
             stamp = SystemTime::now();
             file.set_modified(stamp)?;
         }
         group.last_seen = group.last_seen.max(Some(stamp));
-        group.slots.push((full, dir.clone()));
-        for item in fs::read_dir(dir)? {
-            let item = item?;
-            if !item.file_type()?.is_file() {
-                return Err("unexpected index member".into());
-            }
-            match item.metadata() {
-                Ok(m) => total = total.saturating_add(m.len()),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
-                Err(e) => return Err(e.into()),
-            }
-        }
+        let bytes =
+            slot::files(&slot)?.iter().fold(0_u64, |sum, (_, m)| sum.saturating_add(m.len()));
+        total = total.saturating_add(bytes);
+        group.slots.push((
+            full,
+            std::ffi::CString::new(name).map_err(std::io::Error::other)?,
+            slot,
+            bytes,
+        ));
     }
     let mut order: Vec<_> = groups.into_values().collect();
     order.sort_by_key(|g| g.last_seen);
@@ -72,13 +62,9 @@ pub(super) fn enforce(
         if total <= limit {
             break;
         }
-        for (full, path) in group.slots {
-            let mut freed = 0_u64;
-            for item in fs::read_dir(&path)? {
-                freed = freed.saturating_add(item?.metadata()?.len());
-            }
-            remove_slot(&path)?;
-            recovery::clear(base, full)?;
+        for (full, name, selected, freed) in group.slots {
+            slot::retire(&guard.0, &name, &selected)?;
+            recovery::clear_at(&guard.0, full)?;
             total = total.saturating_sub(freed);
             retained &= active != full;
         }

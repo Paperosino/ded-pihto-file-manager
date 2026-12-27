@@ -5,16 +5,10 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     ffi::CString,
-    fs::{File, OpenOptions},
+    fs::File,
     io::{Read, Seek, SeekFrom, Write},
-    os::{
-        fd::AsRawFd,
-        unix::{
-            ffi::OsStrExt,
-            fs::{MetadataExt, OpenOptionsExt},
-        },
-    },
-    path::{Path, PathBuf},
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+    path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
 mod validation;
@@ -454,7 +448,7 @@ const IMAGE_LIMIT: usize = 2 * 1024 * 1024;
 pub struct Journal {
     owner_pid: u32,
     directory: File,
-    path: PathBuf,
+    name: CString,
     file: File,
     limits: Limits,
     bytes: usize,
@@ -641,20 +635,6 @@ impl Journal {
         self.events.push(event);
     }
 }
-fn check_named_file(file: &File, path: &Path) -> Result<(), JournalError> {
-    let actual = file.metadata()?;
-    let named = path.symlink_metadata()?;
-    if actual.nlink() != 1
-        || actual.dev() != named.dev()
-        || actual.ino() != named.ino()
-        || !named.is_file()
-        || named.mode() & 0o077 != 0
-    {
-        return Err(JournalError::UnsafeFile);
-    }
-    Ok(())
-}
-
 /// # Errors: returns an error when the operation fails.
 pub(crate) fn history_cutoff() -> Result<String, JournalError> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;

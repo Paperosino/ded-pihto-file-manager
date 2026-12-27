@@ -715,6 +715,29 @@ def plan(key, matrix, paths, strict=True):
         names.add("script:view-perf")
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
         names.update((
+            "script:descriptor-trace",
+            "rust:hics-fm-backend-archive:drag::tests::drag_drop_stays_with_renamed_parent_and_refuses_substituted_offer",
+            "rust:hics-fm-backend-archive:drag::tests::retained_drag_expires_without_following_external_links",
+            "rust:hics-fm-ops:journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf",
+            "rust:hics-fm-ops:retention_expires_completed_history_but_rejects_replaced_file",
+            "rust:hics-fm-storage:places::tests::place_writes_and_removal_stay_with_locked_directories",
+            "rust:hics-fm-storage:native::transfer::snapshot::snapshot_tests::dav_body_is_anonymous_before_first_write_after_cache_swap",
+            "rust:hics-fm-search:durable::directory::catalog_writes_and_mappings_survive_slot_replacement",
+            "rust:hics-fm-backend-local:watch::tests::registration_observes_pinned_directory_after_name_replacement",
+            "rust:hics-fm-search:recent::tests::recent_reveal_checks_pinned_target_but_reports_symlink_identity",
+            "rust:hics-fm-search:recent::record::tests::history_merge_survives_directory_swap_without_touching_replacement",
+            "rust:hics-fm-search:recovery::tests::replay_acknowledgement_stays_with_original_generation",
+            "rust:hics-fm-search:durable::slot::tests::catalog_retirement_refuses_alias_and_stays_with_locked_parent",
+            "rust:hics-fm-storage:native::auth::hosts::tests::host_file_swaps_and_concurrent_creation_never_receive_an_append",
+            "rust:hics-fm-storage:native::bridge::tests::lease::pinned_cleanup_ignores_replaced_runtime_and_mount",
+            "rust:hics-fm-storage:native::auth::hosts::tests::host_file_rejects_redirected_ancestors_oversize_and_invalid_reads",
+            "rust:hics-fm-storage:native::auth::hosts::tests::host_priority_read_only_fallback_and_persistent_nonstandard_port",
+            "rust:hics-fm-storage:native::bridge::tests::lease::sweep_refuses_redirects_and_preserves_creation_collisions",
+            "rust:hics-fm-backend-local:watch::tests::root_watch_distinguishes_user_alias_from_kernel_magic_link",
+            "rust:hics-fm-backend-archive:mount_runtime::tests::release_refuses_a_replaced_or_linked_marker",
+            "rust:hics-fm-backend-archive:mount_runtime::tests::release_removes_only_empty_mount_and_matching_marker",
+        ))
+        names.update((
             "rust:hics-fm-backend-local:namespace::tests::proc_directory_belongs_to_the_worker_and_rejects_stale_ownership",
             "rust:hics-fm-backend-local:namespace::tests::redirected_navigation_follows_raw_chains_and_refuses_magic_or_stale_parents",
             "rust:hics-fm-backend-local:namespace::tests::reopen_rejects_same_inode_with_mismatched_mount",
@@ -927,3 +950,15 @@ def gate(current,base,root):
     if errors:
         raise ValueError("\n".join(errors))
     print("PASS receipts:",*ids)
+
+DESCRIPTOR_MARKERS = (
+    "PASS descriptor journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf",
+    "PASS descriptor durable::directory::catalog_writes_and_mappings_survive_slot_replacement",
+    "PASS descriptor watch::tests::registration_observes_pinned_directory_after_name_replacement",
+    "PASS descriptor recent::tests::recent_reveal_checks_pinned_target_but_reports_symlink_identity",
+    "PASS descriptor recent::record::tests::history_merge_survives_directory_swap_without_touching_replacement",
+    "PASS descriptor recovery::tests::replay_acknowledgement_stays_with_original_generation",
+    "PASS descriptor durable::slot::tests::catalog_retirement_refuses_alias_and_stays_with_locked_parent",
+    "PASS descriptor native::auth::hosts::tests::host_file_swaps_and_concurrent_creation_never_receive_an_append",
+    "PASS descriptor native::bridge::tests::lease::pinned_cleanup_ignores_replaced_runtime_and_mount",
+)

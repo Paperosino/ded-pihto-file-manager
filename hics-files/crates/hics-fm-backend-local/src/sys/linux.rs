@@ -215,3 +215,51 @@ pub fn observed_identity(file: &std::fs::File) -> Option<hics_fm_vfs::LocalIdent
 
 /// Kernel-unique mount identity bit used by the search catalog.
 pub use hics_fm_vfs::UNIQUE_MOUNT_MASK;
+
+/// Check effective read permission on a pinned catalog hit, including search
+/// permission for directories. Never resolve a pathname or open a FIFO for I/O.
+/// # Errors
+/// Returns the kernel error, including ENOSYS when faccessat2 is unavailable.
+pub fn check_readable(file: &File, directory: bool) -> io::Result<()> {
+    let mode = if directory { libc::R_OK | libc::X_OK } else { libc::R_OK };
+    // SAFETY: file remains borrowed and the empty C string is static. Linux
+    // consumes both synchronously. rustix 1.1 rejects AT_EMPTY_PATH here.
+    let result = unsafe {
+        libc::syscall(
+            libc::SYS_faccessat2,
+            file.as_raw_fd(),
+            c"".as_ptr(),
+            mode,
+            libc::AT_EMPTY_PATH | libc::AT_EACCESS,
+        )
+    };
+    if result == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+}
+
+/// Return the identity of the selected leaf after checking target access.
+/// # Errors
+/// Rejects unreadable, stale, dangling and magic-link targets.
+pub fn recent_metadata(uri: &hics_fm_core::Uri) -> io::Result<std::fs::Metadata> {
+    use crate::namespace;
+    let (parent, name) = namespace::split(uri).map_err(|_| io::ErrorKind::InvalidInput)?;
+    let dir = namespace::entry(parent, libc::O_PATH | libc::O_DIRECTORY)?;
+    let pin = || namespace::opened(&dir, &name, libc::O_PATH | libc::O_NOFOLLOW, 0);
+    let leaf = pin()?;
+    let meta = leaf.metadata()?;
+    if meta.is_symlink() {
+        let target = File::from(namespace::observe_target(
+            &dir,
+            name.to_bytes(),
+            namespace::Observation::Follow,
+        )?);
+        check_readable(&target, target.metadata()?.is_dir())?;
+        use std::os::unix::fs::MetadataExt;
+        let current = pin()?.metadata()?;
+        if (current.dev(), current.ino()) != (meta.dev(), meta.ino()) {
+            return Err(io::Error::from_raw_os_error(libc::ESTALE));
+        }
+    } else {
+        check_readable(&leaf, meta.is_dir())?;
+    }
+    Ok(meta)
+}
