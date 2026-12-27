@@ -839,6 +839,41 @@ async fn corrupt_or_truncated_zip_fails_without_publishing_evidence() -> Test {
 }
 
 #[tokio::test]
+async fn stream_rejects_redirected_ancestor_even_when_it_still_names_the_pinned_inode() -> Test {
+    for at_finish in [false, true] {
+        let root = tempfile::tempdir()?;
+        let original = root.path().join("original");
+        let saved = root.path().join("saved");
+        fs::create_dir(&original)?;
+        let archive = original.join("member.tar");
+        let _ = write_tar_fixture(&archive, MEMBER, 1024, Pattern::Mixed, false)?;
+        let uri = member_uri(&archive, MEMBER)?;
+        let mut source = ArchiveBackend::default().open_stream_source(&uri, cx()).await?;
+        if at_finish {
+            assert_eq!(source.reader.read_next(1024, cx()).await?.len(), 1024);
+        }
+        let inode = fs::metadata(&archive)?.ino();
+        fs::rename(&original, &saved)?;
+        std::os::unix::fs::symlink(&saved, &original)?;
+        assert_eq!(fs::metadata(&archive)?.ino(), inode);
+        let result = if at_finish {
+            source.reader.finish(cx()).await.map(|_| ())
+        } else {
+            source.reader.read_next(1024, cx()).await.map(|_| ())
+        };
+        assert!(
+            matches!(result,Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::ESTALE)),
+            "accepted redirected ancestor (finish={at_finish})"
+        );
+        fs::remove_file(&original)?;
+        fs::rename(&saved, &original)?;
+        assert!(source.reader.finish(cx()).await.is_err(), "resumed a poisoned stream");
+        assert!(source.evidence.verified().is_none(), "published stale stream evidence");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn container_stamp_change_and_path_replacement_mid_stream_fail_typed_without_evidence() -> Test
 {
     for (label, replace) in [("container stamp change", false), ("archive path replacement", true)]

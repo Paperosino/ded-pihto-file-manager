@@ -1,4 +1,5 @@
 #include <QJsonArray>
+#include <QAbstractItemModel>
 // External Qt observer, loaded only into the isolated benchmark process.
 #include <QCoreApplication>
 #include <QFile>
@@ -50,6 +51,7 @@ class Observer final : public QObject {
     std::array<int,19001> bins{};
     std::array<int,10> minuteRss{};
     int minutes = 0;
+    int resets = 0, removed = 0, inserted = 0;
     int frames = 0, warmed = 0, moves = 0;
     qint64 warmStart = 0;
     int initial = 0, peak = 0, minIndex = INT_MAX, maxIndex = -1;
@@ -173,6 +175,13 @@ class Observer final : public QObject {
             ready = t;
             initial = rss();
             if (!grid && (rows < 100000 || !target.isEmpty())) {
+                auto model = qobject_cast<QAbstractItemModel*>(folder);
+                if (!model) qFatal("no live directory model");
+                connect(model, &QAbstractItemModel::modelReset, this, [this]{ ++resets; });
+                connect(model, &QAbstractItemModel::rowsRemoved, this,
+                        [this](const QModelIndex &, int a, int b){ removed += b-a+1; });
+                connect(model, &QAbstractItemModel::rowsInserted, this,
+                        [this](const QModelIndex &, int a, int b){ inserted += b-a+1; });
                 tab = now();
                 if (target.isEmpty()) {
                     QTest::keyClick(window.data(), Qt::Key_T, Qt::ControlModifier);
@@ -271,6 +280,9 @@ class Observer final : public QObject {
             {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
             {"p99_ms",bucket <= 10000 ? bucket/100. : 100. + (bucket-10000)/10.},
             {"p99_saturated",bucket == 19000}};
+        report.insert("tab_resets", resets);
+        report.insert("tab_removed", removed);
+        report.insert("tab_inserted", inserted);
         const auto api = window->rendererInterface()->graphicsApi();
         report.insert("graphics_api", api == QSGRendererInterface::OpenGL ? "opengl" :
                       api == QSGRendererInterface::Software ? "software" : "other");

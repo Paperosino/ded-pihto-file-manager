@@ -65,6 +65,26 @@ pub(super) fn private_window(
     Ok(results)
 }
 
+// A partial statx mask is never evidence of mode zero or of the correct
+// length. Read both fields together from the still-unpublished descriptor.
+fn private_mode(
+    output: &File,
+    snapshot: &hics_fm_vfs::StatxLike,
+    expected: u64,
+) -> io::Result<u32> {
+    let (size, mode) = match (snapshot.size, snapshot.mode) {
+        (Some(size), Some(mode)) => (size, mode),
+        _ => {
+            let metadata = output.metadata()?;
+            (snapshot.size.unwrap_or(metadata.size()), snapshot.mode.unwrap_or(metadata.mode()))
+        },
+    };
+    if size != expected {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "private copy length mismatch"));
+    }
+    Ok(mode & 0o7777)
+}
+
 fn execute(
     from: &Uri,
     to: &Uri,
@@ -262,6 +282,10 @@ fn execute(
             Err(error) => return Err(map_target(error)),
         }
     };
+    // Window requests always use private_data(): no metadata or sync step
+    // separates the final mode check from the publication identity lookup.
+    // Restrict the shortcut to anonymous files on the admitted local FS.
+    let private_stage = verified.is_some() && !direct && named_stage.is_none();
     let mut data_bytes = 0u64;
     let prepared = (|| -> Result<_, VfsError> {
         if let Some(progress) = &context.copy_progress {
@@ -292,8 +316,8 @@ fn execute(
             checkpoint(Checkpoint::CloneAttempted);
             context.check()?;
         }
+        let mut position = 0;
         if !cloned {
-            let mut position = 0;
             // copy_file_range may clone extents too. An independent copy
             // always materializes data through the bounded read/write path.
             let mut paths = TransferPaths {
@@ -372,7 +396,12 @@ fn execute(
             }
         }
         context.check()?;
-        output.set_len(initial.size()).map_err(map_target)?;
+        // FICLONE clones all file data. A successful transfer ending at
+        // EOF already established i_size too. Avoid dirtying the inode with
+        // a no-op truncate; sparse tails still need an explicit extension.
+        if !private_stage || (!cloned && position != size) {
+            output.set_len(initial.size()).map_err(map_target)?;
+        }
         if let Some(progress) = &context.copy_progress {
             if !cloned {
                 progress.advance_extent(initial.size(), 0);
@@ -457,7 +486,16 @@ fn execute(
             checkpoint(Checkpoint::PrivilegeBitsApplied);
             context.check()?;
         }
-        let actual_mode = output.metadata().map_err(map_target)?.mode() & 0o7777;
+        let observe_output = || {
+            crate::sys::stat_at(output.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+                .map_err(map_target)
+        };
+        let observed = private_stage.then(observe_output).transpose()?;
+        let actual_mode = if let Some(snapshot) = &observed {
+            private_mode(&output, snapshot, initial.size()).map_err(map_target)?
+        } else {
+            output.metadata().map_err(map_target)?.mode() & 0o7777
+        };
         let expected_mode = mode | special;
         if actual_mode != expected_mode {
             return Err(VfsError::InvalidInput(format!(
@@ -481,14 +519,10 @@ fn execute(
             checkpoint(Checkpoint::Synced);
             context.check()?;
         }
-        let published_identity = crate::sys::stat_at(
-            output.as_raw_fd(),
-            b"",
-            hics_fm_vfs::Follow::NoFollow,
-            hics_fm_vfs::StatSync::Refresh,
-        )
-        .map_err(map_target)?
-        .local_identity;
+        let published_identity = match observed {
+            Some(snapshot) => snapshot.local_identity,
+            None => observe_output()?.local_identity,
+        };
         checkpoint(Checkpoint::BeforePublish);
         context.blocking_copy_step()?;
         // A pause may have lasted arbitrarily long after the previous observation, so the
@@ -575,6 +609,35 @@ mod tests {
 
     fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
         Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())
+    }
+
+    #[test]
+    fn private_stage_checks_length_and_mode_with_partial_statx()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let file = tempfile::tempfile()?;
+        file.set_len(4096)?;
+        file.set_permissions(Permissions::from_mode(0o640))?;
+        let observed =
+            crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)?;
+        for (size, mode) in [(true, true), (false, true), (true, false), (false, false)] {
+            let mut snapshot = observed.clone();
+            if !size {
+                snapshot.size = None;
+            }
+            if !mode {
+                snapshot.mode = None;
+            }
+            assert_eq!(private_mode(&file, &snapshot, 4096)?, 0o640);
+            assert_eq!(
+                private_mode(&file, &snapshot, 4097).err().map(|e| e.kind()),
+                Some(io::ErrorKind::InvalidData)
+            );
+            assert_eq!(
+                private_mode(&file, &snapshot, 4095).err().map(|e| e.kind()),
+                Some(io::ErrorKind::InvalidData)
+            );
+        }
+        Ok(())
     }
 
     #[test]

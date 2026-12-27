@@ -476,17 +476,16 @@ pub(super) fn plain_member(
     ctx: Option<&super::OpContext>,
     emit: impl FnMut(&[u8]) -> Result<()>,
 ) -> Result<()> {
-    let mut child = start_member(file, start, record.compressed, record.size)?;
+    let mut child = start_member(read_pin(file)?, start, record.compressed, record.size)?;
     run(&mut child, emit, record.size, ctx)
 }
 
 fn start_member(
-    file: &File,
+    input: File,
     start: u64,
     compressed: u64,
     size: u64,
 ) -> Result<std::process::Child> {
-    let input = read_pin(file)?;
     Ok(decoder(input)?
         .arg("deflate")
         .arg(start.to_string())
@@ -498,32 +497,40 @@ fn start_member(
 // Pull-only cursor. Spawn on the first read, never at the declaration stage.
 // A paused copy retains at most a pipe of unread output and no staging file.
 pub(super) struct MemberPipe {
+    input: Option<File>,
     compressed: u64,
     child: Option<std::process::Child>,
 }
 
 impl MemberPipe {
-    pub(super) fn new(compressed: u64) -> Self {
-        Self { compressed, child: None }
+    pub(super) fn new(input: File, compressed: u64) -> Result<Self> {
+        use rustix::fs::{OFlags, fcntl_getfl};
+        if fcntl_getfl(&input)?.intersects(OFlags::RWMODE | OFlags::PATH)
+            || !input.metadata()?.is_file()
+        {
+            return invalid("archive worker requires read-only file");
+        }
+        Ok(Self { input: Some(input), compressed, child: None })
     }
 
-    fn ensure(&mut self, file: &File, start: u64, size: u64) -> Result<&mut std::process::Child> {
+    fn ensure(&mut self, start: u64, size: u64) -> Result<&mut std::process::Child> {
         if self.child.is_none() {
-            self.child = Some(start_member(file, start, self.compressed, size)?);
+            let input =
+                self.input.take().ok_or(super::Error::Invalid("archive worker already started"))?;
+            self.child = Some(start_member(input, start, self.compressed, size)?);
         }
         self.child.as_mut().ok_or(super::Error::Invalid("missing archive worker"))
     }
 
     pub(super) fn read(
         &mut self,
-        file: &File,
         start: u64,
         size: u64,
         want: usize,
         cx: &super::OpContext,
     ) -> Result<Vec<u8>> {
         use rustix::event::{PollFd, PollFlags, Timespec, poll};
-        let child = self.ensure(file, start, size)?;
+        let child = self.ensure(start, size)?;
         let pipe = child.stdout.as_mut().ok_or(super::Error::Invalid("missing archive pipe"))?;
         let mut bytes = vec![0; want];
         let began = std::time::Instant::now();
@@ -550,16 +557,10 @@ impl MemberPipe {
         Ok(bytes)
     }
 
-    pub(super) fn finish(
-        &mut self,
-        file: &File,
-        start: u64,
-        size: u64,
-        cx: &super::OpContext,
-    ) -> Result<()> {
+    pub(super) fn finish(&mut self, start: u64, size: u64, cx: &super::OpContext) -> Result<()> {
         // Even empty members must decode and terminate cleanly. No bytes
         // beyond the declared length may be accepted during finish.
-        let child = self.ensure(file, start, size)?;
+        let child = self.ensure(start, size)?;
         run(child, |_| invalid("excess ZIP member output"), 0, Some(cx))?;
         self.child = None;
         Ok(())
@@ -662,6 +663,32 @@ fn decode_rar(
 #[cfg(test)]
 mod member_tests {
     use super::*;
+
+    #[test]
+    fn member_pipe_accepts_only_read_only_owned_input() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("member");
+        let mut writer = File::create_new(&path)?;
+        writer.write_all(b"archive")?;
+        assert!(MemberPipe::new(writer, 7).is_err(), "worker accepted writable input");
+        let entry = super::super::namespace::VolumeEntry::new(&path)?;
+        assert!(
+            MemberPipe::new(entry.open(rustix::fs::OFlags::PATH)?, 7).is_err(),
+            "worker accepted metadata-only input"
+        );
+        let file = entry.open(rustix::fs::OFlags::RDONLY)?;
+        let mut pipe = MemberPipe::new(file, 7)?;
+        assert!(pipe.child.is_none(), "started decoder before first read");
+        std::fs::remove_file(&path)?;
+        std::fs::write(&path, b"foreign")?;
+        let mut input =
+            pipe.input.take().ok_or(super::super::Error::Invalid("missing owned input"))?;
+        let mut original = [0; 7];
+        input.read_exact(&mut original)?;
+        assert_eq!(&original, b"archive");
+        assert_eq!(input.write(b"x").err().and_then(|e| e.raw_os_error()), Some(libc::EBADF));
+        Ok(())
+    }
 
     #[test]
     fn bounded_credential_channel() -> Result<()> {

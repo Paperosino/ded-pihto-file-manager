@@ -13,12 +13,8 @@ use super::{
 use flate2::{Decompress, FlushDecompress, Status};
 use hics_fm_vfs::{OpContext, StreamCrcPolicy, StreamEvidence, VerifiedSourceIdentity, VfsError};
 use std::{
-    ffi::OsStr,
     fs::{File, Metadata},
-    os::unix::{
-        ffi::OsStrExt,
-        fs::{FileExt, MetadataExt},
-    },
+    os::unix::fs::{FileExt, MetadataExt},
 };
 
 enum DecodeState {
@@ -41,7 +37,7 @@ struct DeflateState {
 pub(crate) struct MemberStream {
     file: File,
     initial: Metadata,
-    path: Vec<u8>,
+    path: super::namespace::VolumeEntry,
     member_uri: String,
     declared_size: u64,
     declared_crc: Option<u32>,
@@ -67,7 +63,7 @@ impl Archive {
     ) -> Result<MemberStream> {
         cx.check()?;
         self.check()?;
-        let path = self.address.outer.local_bytes().to_vec();
+        let path = self.stream_entry.ok_or(Error::Invalid("missing archive stream root"))?;
         let selected = self.address.inner.clone();
         let mut matches = self.records.iter().filter(|record| record.path == selected);
         let record = match matches.next() {
@@ -102,11 +98,21 @@ impl Archive {
         let declared_crc = record.crc;
         let method = record.method;
         let payload_start = payload_cursor(&mut *self.input, record, self.boundary)?;
+        // The index reader is the last other owner of the input cursor.
+        // Transfer the original read-only file to the isolated worker. The
+        // parent keeps only an independent O_PATH pin for verification.
+        drop(self.input);
+        let mut file = self.file;
         let state = match method {
             0 if declared_compressed == declared_size => DecodeState::Stored,
             0 => return invalid("inconsistent stored ZIP size"),
             8 if super::archive_worker::registered() => {
-                DecodeState::Worker(super::archive_worker::MemberPipe::new(declared_compressed))
+                let pin = verified_name(&path, &self.initial)?;
+                let input = std::mem::replace(&mut file, pin);
+                DecodeState::Worker(super::archive_worker::MemberPipe::new(
+                    input,
+                    declared_compressed,
+                )?)
             },
             8 => DecodeState::Deflate(DeflateState {
                 decoder: Decompress::new(false),
@@ -121,7 +127,7 @@ impl Archive {
             other => return Err(Error::Method(other)),
         };
         let stream = MemberStream {
-            file: self.file,
+            file,
             initial: self.initial,
             path,
             member_uri,
@@ -170,10 +176,7 @@ impl MemberStream {
         if identity_stamp(&current) != identity_stamp(&self.initial) {
             return invalid("archive changed; reopen it");
         }
-        let named = std::fs::symlink_metadata(OsStr::from_bytes(&self.path))?;
-        if !named.is_file() || identity_stamp(&named) != identity_stamp(&self.initial) {
-            return invalid("archive changed; reopen it");
-        }
+        verified_name(&self.path, &self.initial)?;
         Ok(())
     }
 
@@ -243,7 +246,7 @@ impl MemberStream {
             return invalid("archive entry size mismatch");
         }
         if let DecodeState::Worker(pipe) = &mut self.state {
-            pipe.finish(&self.file, self.payload_start, self.declared_size, cx)?;
+            pipe.finish(self.payload_start, self.declared_size, cx)?;
         } else if matches!(&self.state, DecodeState::Deflate(_)) {
             self.finish_deflate(cx)?;
         }
@@ -292,7 +295,7 @@ impl MemberStream {
             DecodeState::Stored => {
                 read_stored(file, *payload_start, *declared_size, *position, want, cx)
             },
-            DecodeState::Worker(pipe) => pipe.read(file, *payload_start, *declared_size, want, cx),
+            DecodeState::Worker(pipe) => pipe.read(*payload_start, *declared_size, want, cx),
             DecodeState::Deflate(deflate) => {
                 read_deflate(file, *payload_start, *position, deflate, want, cx)
             },
@@ -475,6 +478,25 @@ fn read_deflate(
     }
     out.truncate(produced_total);
     Ok(out)
+}
+
+fn verified_name(path: &super::namespace::VolumeEntry, initial: &Metadata) -> Result<File> {
+    let pin = match path.open(rustix::fs::OFlags::PATH) {
+        Err(err)
+            if matches!(
+                err.raw_os_error(),
+                Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP | libc::EXDEV)
+            ) =>
+        {
+            return invalid("archive changed; reopen it");
+        },
+        other => other?,
+    };
+    let named = pin.metadata()?;
+    if !named.is_file() || identity_stamp(&named) != identity_stamp(initial) {
+        return invalid("archive changed; reopen it");
+    }
+    Ok(pin)
 }
 
 fn identity_stamp(metadata: &Metadata) -> (u64, u64, u64, i64, i64, i64, i64) {

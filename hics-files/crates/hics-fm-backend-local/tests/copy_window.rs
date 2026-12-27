@@ -197,3 +197,25 @@ async fn advisory_window_declines_conflicts_missing_and_mixed_targets_without_wr
     assert_eq!(fs::read_dir(out)?.count(), 1, "prefix was published during preflight");
     Ok(())
 }
+
+#[tokio::test]
+async fn private_window_preserves_empty_dense_and_trailing_hole_lengths() -> TestResult {
+    use std::os::unix::fs::MetadataExt;
+    let dir = tempfile::tempdir()?;
+    let (ctx, files) = fixture(dir.path())?;
+    fs::write(dir.path().join("a"), [])?;
+    fs::write(dir.path().join("b"), [0x5a; 4096])?;
+    fs::OpenOptions::new().write(true).open(dir.path().join("c"))?.set_len(262_144)?;
+    let results = LocalBackend.copy_private_window(&files, ctx).await?;
+    assert_eq!(results.len(), 3, "unexpected copy prefix: {results:?}");
+    for (name, result) in ["a", "b", "c"].into_iter().zip(results) {
+        let receipt = result?;
+        let target = dir.path().join("out").join(name);
+        let meta = fs::metadata(&target)?;
+        assert_eq!(meta.mode() & 0o7777, 0o600);
+        assert_eq!(receipt.logical_bytes, meta.len());
+        assert_eq!(receipt.published_identity.map(|id| id.inode), Some(meta.ino()));
+        assert_eq!(fs::read(target)?, fs::read(dir.path().join(name))?);
+    }
+    Ok(())
+}

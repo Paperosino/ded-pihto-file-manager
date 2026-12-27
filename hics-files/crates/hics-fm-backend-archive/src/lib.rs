@@ -223,6 +223,7 @@ fn inflate(
 /// Descriptor-pinned archive view. Consumers must call it outside the GUI thread.
 pub struct Archive {
     snapshot: bool,
+    stream_entry: Option<namespace::VolumeEntry>,
     truncated: bool,
     file: File,
     initial: Metadata,
@@ -292,10 +293,11 @@ impl Archive {
         if !(4096..=1048576).contains(&chunk) {
             return invalid("archive.io_chunk_bytes must be 4096..1048576");
         }
-        let file = namespace::entry(
-            std::path::Path::new(OsStr::from_bytes(address.outer.local_bytes())),
-            rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW,
-        )?;
+        let entry = namespace::VolumeEntry::new(std::path::Path::new(OsStr::from_bytes(
+            address.outer.local_bytes(),
+        )))?;
+        let file = entry.open(rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW)?;
+        let stream_entry = (!allow_snapshot).then_some(entry);
         let initial = file.metadata()?;
         if !initial.is_file() {
             return invalid("expected regular archive file");
@@ -317,6 +319,7 @@ impl Archive {
         };
         Ok(Self {
             snapshot: materialized,
+            stream_entry,
             truncated,
             file,
             initial,

@@ -315,10 +315,13 @@ ApplicationWindow {
                                    next.layout;
 
 
+        const reuse = !layout && !duplicate && index === tabLocations.length
+                      && !secondaryActive && view.mode === "list" && !view.renamingEntry
+                      && !view.pendingSearchHit && !view.pendingPublication;
         changingLocationTabs = true;
         const accepted = primaryFolder.activateLocationTab(locations[index], JSON.stringify(
                                                                [previous.key, next.key, duplicate,
-                                                                logs.map(entry => entry.key)]));
+                                                                logs.map(entry => entry.key), reuse]));
         changingLocationTabs = false;
         if (!accepted)
             return;
@@ -350,6 +353,8 @@ ApplicationWindow {
             } else {
                 view.appliedLocation = "";
                 view.reloadColumnWidths();
+                if (reuse && !primaryFolder.busy)
+                    view.startFreshTab();
             }
         }
         view.forceActiveFocus();

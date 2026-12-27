@@ -4,7 +4,7 @@ use rustix::fs::{self, Mode, OFlags, ResolveFlags};
 use std::{
     fs::File,
     io,
-    path::{Component, Path},
+    path::{Component, Path, PathBuf},
 };
 
 pub(super) use hics_fm_vfs::resolution::{read_pin, retry};
@@ -34,14 +34,35 @@ pub(super) fn confined(
 
 #[must_use = "use the pinned descriptor or propagate the lookup error"]
 pub(super) fn entry(path: &Path, flags: OFlags) -> io::Result<File> {
-    if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
-        return Err(io::ErrorKind::InvalidInput.into());
+    VolumeEntry::new(path)?.open(flags)
+}
+
+// Re-resolve the complete relative path on the same volume entry. Pinning
+// just the last directory would hide a rename of one of its ancestors.
+pub(super) struct VolumeEntry {
+    root: File,
+    relative: PathBuf,
+}
+impl VolumeEntry {
+    pub(super) fn new(path: &Path) -> io::Result<Self> {
+        if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let root = File::from(fs::open("/", DIR, Mode::empty())?);
+        let rel = path.strip_prefix("/").map_err(|_| io::ErrorKind::InvalidInput)?;
+        let relative = if rel.as_os_str().is_empty() { PathBuf::from(".") } else { rel.to_owned() };
+        Ok(Self { root, relative })
     }
-    let root = File::from(fs::open("/", DIR, Mode::empty())?);
-    let rel = path.strip_prefix("/").map_err(|_| io::ErrorKind::InvalidInput)?;
-    let rel = if rel.as_os_str().is_empty() { Path::new(".") } else { rel };
-    let flags = if flags.contains(OFlags::PATH) { flags } else { flags | OFlags::NONBLOCK };
-    Ok(confined(&root, rel, flags, Mode::empty(), ResolveFlags::empty())?)
+    pub(super) fn open(&self, flags: OFlags) -> io::Result<File> {
+        let flags = if flags.contains(OFlags::PATH) { flags } else { flags | OFlags::NONBLOCK };
+        Ok(confined(
+            &self.root,
+            self.relative.as_path(),
+            flags,
+            Mode::empty(),
+            ResolveFlags::empty(),
+        )?)
+    }
 }
 
 pub(super) fn link_anonymous(file: &File, parent: &File, leaf: &[u8]) -> crate::Result<()> {

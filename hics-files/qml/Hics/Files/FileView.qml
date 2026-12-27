@@ -2006,6 +2006,14 @@ FocusScope {
                                    && loader.item.currentIndex !== currentIndex)
                                loader.item.currentIndex = currentIndex
     property string appliedLocation: ""
+    function startFreshTab() {
+        cancelPendingOpen(false);
+        clearTypeAhead();
+        currentIndex = -1;
+        if (loader.item && loader.item.count > 0)
+            loader.item.positionViewAtIndex(0, ListView.Beginning);
+        Qt.callLater(root.applyPreferredMode);
+    }
     function applyPreferredMode() {
         if (!directoryModel || directoryModel.busy || !directoryModel.location.length
                 || appliedLocation === directoryModel.location)

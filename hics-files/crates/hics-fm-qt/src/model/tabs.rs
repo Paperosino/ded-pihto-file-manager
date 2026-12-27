@@ -34,14 +34,57 @@ impl Parked {
     }
 }
 
+impl FolderModelRust {
+    // Only the active model owns rows. A fresh tab with the same projection
+    // can take over the live model without withdrawing or reinserting rows.
+    fn reusable_listing(&self, uri: &Uri) -> bool {
+        if !uri.is_local()
+            || self.uri.as_ref() != Some(uri)
+            || !self.watching
+            || !self.watch_error.is_empty()
+            || !self.error.is_empty()
+            || !self.listing_failure.is_empty()
+            || self.sorting
+            || self.loading_projection
+            || self.pending_navigation.is_some()
+            || self.pending_created.is_some()
+            || self.creating_directory
+            || self.trashing
+            || self.rename_target.is_some()
+            || self.deletion_generation.is_some()
+            || self.type_ahead_searching
+            || self.type_ahead_pending.is_some()
+            || !self.filter.needle().is_empty()
+            || self.published_filter.is_some()
+            || !self.filter_error.is_empty()
+            || !self.restored_from.is_empty()
+            || self.selected_count != 0
+            || self.retained_selection_count != 0
+            || (self.selection_observation.is_some() && !self.refreshing)
+        {
+            return false;
+        }
+        let (path, important) = folder_state_key(uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let saved = crate::view_store::store(|store| store.resolve(&key));
+        saved.saved_filter.is_none()
+            && saved.sort_field == self.sort_field
+            && saved.sort_descending == self.sort_descending
+            && saved.show_hidden == self.show_hidden
+            && saved.group_field == self.group_field
+            && saved.secondary_sort == self.secondary_sort
+            && saved.collapsed_groups == self.collapsed_groups
+    }
+}
+
 impl qobject::FolderModel {
     pub fn activate_location_tab(
         mut self: Pin<&mut Self>,
         location: &QString,
         transition: &QString,
     ) -> bool {
-        let Ok((old, next, duplicate, live)) =
-            serde_json::from_str::<(u32, u32, u32, Vec<u32>)>(&transition.to_string())
+        let Ok((old, next, duplicate, live, allow_reuse)) =
+            serde_json::from_str::<(u32, u32, u32, Vec<u32>, bool)>(&transition.to_string())
         else {
             return false;
         };
@@ -60,6 +103,11 @@ impl qobject::FolderModel {
         };
         let Ok(uri) = uri else { return false };
         let model = self.rust();
+        let reuse = allow_reuse
+            && old != 0
+            && duplicate == 0
+            && !model.tabs.parked.contains_key(&next)
+            && model.reusable_listing(&uri);
         let kind = super::filter_mode_id(model.filter.mode());
         let view = {
             let mut settings = hics_fm_core::ViewState::default();
@@ -100,7 +148,19 @@ impl qobject::FolderModel {
             model.published_filter = Arc::default();
             model.highlights = None;
         }
-        self.as_mut().start_listing(uri);
+        if reuse {
+            // Keep the watcher, generation and row IDs together. Replacing
+            // published_filter above invalidates an in-flight refresh via
+            // Arc::ptr_eq; its completion schedules a scan for the new owner.
+            self.as_mut().rust_mut().history.visit(uri.clone());
+            self.as_mut().set_can_back(false);
+            self.as_mut().set_can_forward(false);
+            self.as_mut().clear_type_ahead();
+            self.as_mut().begin_selection_navigation(&QString::from(uri.as_str()));
+            self.as_mut().flush_refresh();
+        } else {
+            self.as_mut().start_listing(uri);
+        }
         self.as_mut().rust_mut().tabs.switching = false;
         true
     }

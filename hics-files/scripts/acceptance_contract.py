@@ -710,12 +710,16 @@ def plan(key, matrix, paths, strict=True):
                       "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"))
         cases.update(("SEARCH","BATCH"))
     if key == "REQ-PERF-177":
+        names.add("script:tab-reuse")
         names.add("rust:hics-fm-core:selection_context::tests::idle_listing_can_skip_receipts_but_cursors_and_previews_cannot")
     if key in {"REQ-PERF-176", "REQ-PERF-177", "REQ-UX-001"}:
         names.add("script:view-perf")
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
         names.update((
             "script:descriptor-trace",
+            "script:archive-boundary",
+            "rust:hics-fm-backend-archive:stream_rejects_redirected_ancestor_even_when_it_still_names_the_pinned_inode",
+            "rust:hics-fm-backend-archive:archive_worker::member_tests::member_pipe_accepts_only_read_only_owned_input",
             "rust:hics-fm-storage:native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
             "rust:hics-fm-storage:native::transfer::positioned::tests::bounded_put_rejects_short_source",
             "rust:hics-fm-storage:native::auth::hosts::tests::pinned_lookup_matches_openssh_hashes_aliases_and_multiple_keys",
@@ -768,6 +772,8 @@ def plan(key, matrix, paths, strict=True):
         names.update(("rust:hics-fm-backend-local:copy::execute::tests::private_window_never_inherits_local_status_for_procfs",
                       "rust:hics-fm-backend-local:copy::execute::tests::private_window_rechecks_parent_between_files_and_before_link"))
         names.add("rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps")
+        names.add("rust:hics-fm-backend-local:copy::execute::tests::private_stage_checks_length_and_mode_with_partial_statx")
+        names.add("rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths")
         names.add("script:batch-trace")
         names.add("rust:hics-fm-ops:journal::retention::tests::copy_window_reserves_whole_group_before_writing")
     if key == "REQ-OPS-132":

@@ -102,7 +102,15 @@ fn stat_with_mask(
     sync: StatSync,
     mask: u32,
 ) -> io::Result<StatxLike> {
-    let name = CString::new(bytes).map_err(io::Error::other)?;
+    // AT_EMPTY_PATH observations dominate descriptor validation during
+    // copy. Reuse a static terminator instead of allocating per observation.
+    let owned;
+    let name = if bytes.is_empty() {
+        c""
+    } else {
+        owned = CString::new(bytes).map_err(io::Error::other)?;
+        owned.as_c_str()
+    };
     let mut result = MaybeUninit::<libc::statx>::uninit();
     let flags = libc::AT_NO_AUTOMOUNT
         | if bytes.is_empty() { libc::AT_EMPTY_PATH } else { 0 }
