@@ -706,6 +706,20 @@ impl qobject::FolderModel {
             // before allocating even a single URI for provisional rows.
             if let Some(parent) = state.uri.as_ref() {
                 if state.entries.iter().all(|e| e.local_identity.is_some()) {
+                    // PERF: scripts/view-perf.py, Ctrl+T on 10k rows. An idle context
+                    // needs no per-row URI allocation. Consume the observation under
+                    // one lock, then release it before any Qt signal can re-enter.
+                    {
+                        let mut context = state
+                            .selection_context
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner);
+                        if !context.needs_observation_entries() {
+                            context.finish_observation(&observation, &[], true);
+                            drop(context);
+                            return self.sync_selection_context();
+                        }
+                    }
                     let receipts: Option<Vec<_>> = state
                         .entries
                         .iter()

@@ -5,6 +5,15 @@
         auto *quick = root->findChild<QObject*>("quickView");
         auto later=[this] { QTimer::singleShot(40,this,&SmokeProbe::check); };
         if(!view || !prefs || !props || !quick) { finishSmoke(670); return; }
+        // The entire probe (including a text preview) must avoid media-device setup.
+        auto *mediaLoader = root->findChild<QObject*>("quickViewMediaLoader");
+        if (!mediaLoader || mediaLoader->property("active").toBool()
+            || root->findChild<QObject*>("quickViewMedia")
+            || root->findChild<QObject*>("quickViewAudioOutput")) {
+            qWarning("unexpected multimedia initialization in non-media preview");
+            finishSmoke(670);
+            return;
+        }
         if(!prefs->property("ready").toBool() || model->property("busy").toBool()
             || model->property("count").toInt()!=3) { later(); return; }
         auto find=[&](QString name) {

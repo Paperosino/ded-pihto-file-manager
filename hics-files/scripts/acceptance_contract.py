@@ -588,7 +588,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-INT-080": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-082": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-083": ("script:desktop-progress","gui:COPY"),
-        "REQ-SEC-001": ("script:archive-legacy", "rust:hics-fm-backend-archive:recovery::tests::rejects_forged_salvage_offsets", "rust:hics-fm-backend-archive:archive_worker::member_tests::deflate_worker_limits_reads_to_the_requested_member"),
+        "REQ-SEC-001": ("script:archive-legacy", "rust:hics-fm-backend-archive:tar_index::tests::rejects_forged_tar_index", "rust:hics-fm-backend-archive:recovery::tests::rejects_forged_salvage_offsets", "rust:hics-fm-backend-archive:archive_worker::member_tests::deflate_worker_limits_reads_to_the_requested_member"),
         "REQ-SEC-047": ("script:archive-boundary","script:archive-decode","script:archive-large","script:cab"),
         "REQ-SEC-046": ("script:archive-legacy",),
         "REQ-ARCV-055": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
@@ -681,7 +681,12 @@ def plan(key, matrix, paths, strict=True):
         names.update(("rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
                       "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"))
         cases.update(("SEARCH","BATCH"))
+    if key == "REQ-PERF-177":
+        names.add("rust:hics-fm-core:selection_context::tests::idle_listing_can_skip_receipts_but_cursors_and_previews_cannot")
+    if key in {"REQ-PERF-176", "REQ-PERF-177", "REQ-UX-001"}:
+        names.add("script:view-perf")
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
+        names.add("rust:hics-fm-backend-local:ancestry::tests::rename_rejects_detached_mount")
         names.add("rust:hics-fm-backend-local:ancestry::tests::only_process_root_can_end_the_parent_walk")
     if key in {"REQ-OPS-132", "REQ-PERF-172", "REQ-PERF-201"}:
         names.add("rust:hics-fm-ops:journal::retention::tests::copy_window_reserves_whole_group_before_writing")

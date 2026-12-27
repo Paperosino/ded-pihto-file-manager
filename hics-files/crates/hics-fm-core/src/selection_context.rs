@@ -416,6 +416,17 @@ impl<I: Clone + Eq> SelectionContext<I> {
             revision: self.revision,
         }
     }
+    /// Even an empty selection can retain a cursor, range anchor or preview base.
+    /// Callers may omit receipt construction only while holding this same context
+    /// through completion of the observation.
+    #[must_use]
+    pub fn needs_observation_entries(&self) -> bool {
+        !self.current.items.is_empty()
+            || self.current.anchor.is_some()
+            || self.current.lead.is_some()
+            || self.preview.is_some()
+    }
+
     /// Reconcile live receipts and the preview base against a complete parent listing.
     /// `complete` must be false for failed, cancelled, truncated or filtered observations.
     /// A receipt chosen after admission is protected; older removed/replaced receipts are
@@ -433,11 +444,7 @@ impl<I: Clone + Eq> SelectionContext<I> {
             return;
         }
         self.observations.remove(&observation.parent);
-        if self.current.items.is_empty()
-            && self.current.anchor.is_none()
-            && self.current.lead.is_none()
-            && self.preview.is_none()
-        {
+        if !self.needs_observation_entries() {
             return;
         }
         let observed: BTreeMap<_, _> =
@@ -497,6 +504,26 @@ impl<I: Clone + Eq> SelectionContext<I> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn idle_listing_can_skip_receipts_but_cursors_and_previews_cannot() {
+        let mut ctx = SelectionContext::<u64>::default();
+        ctx.navigate("file:///a");
+        let observation = ctx.begin_observation("file:///a");
+        assert!(!ctx.needs_observation_entries(), "idle context requested receipts");
+        ctx.finish_observation(&observation, &[], true);
+        assert!(ctx.observations.is_empty(), "idle observation leaked");
+        assert!(ctx.begin_preview(false), "failed to start preview");
+        assert!(ctx.needs_observation_entries(), "preview base must be reconciled");
+        ctx.finish_preview(false);
+        ctx.anchor_if_absent("file:///a/x");
+        assert!(ctx.needs_observation_entries(), "anchor without selection");
+        ctx.clear();
+        ctx.move_lead("file:///a/x");
+        assert!(ctx.needs_observation_entries(), "cursor without selection");
+        ctx.select_all(&[item("file:///a/x", 1)]);
+        assert!(ctx.needs_observation_entries(), "live selection");
+    }
+
     #[test]
     fn navigation_and_reconciliation_move_receipts_without_cloning() {
         #[derive(Eq, PartialEq)]

@@ -210,6 +210,7 @@ Item {
                     }
                 }
                 objectName: "filterNeedle"
+                Accessible.name: filterPlaceholder.text
                 ContextMenu.menu: TextPasteMenu {
                     editor: needle
                     policy: filterPaste
@@ -226,6 +227,7 @@ Item {
                 clip: true
             }
             Label {
+                id: filterPlaceholder
                 anchors.fill: parent
                 anchors.leftMargin: Theme.spaceS
                 verticalAlignment: Text.AlignVCenter

@@ -571,6 +571,54 @@ def run(root, rtl, check_activation=False):
             raise RuntimeError("permanent deletion affected a sibling or used the trash")
         print("PASS AT-SPI permanent deletion bypasses trash", rtl, flush=True)
 
+        # Use the home breadcrumb (not the toolbar's Home action), then inspect
+        # virtual rows at both ends of a listing larger than the viewport.
+        hidden = home / ".secret.txt"
+        hidden.write_bytes(b"hidden fixture")
+        press("home")
+
+        def ordered(expected):
+            if table.get_child_count() != len(expected):
+                return False
+            for index, name in enumerate(expected):
+                item = table.get_child_at_index(index)
+                if not item or item.get_name().strip("\u2068\u2069") != name:
+                    return False
+            return True
+
+        until(lambda: ordered(names))
+        print("PASS AT-SPI home breadcrumb", rtl, flush=True)
+        for direction, order in (("descending", [names[0], *names[:0:-1]]), ("ascending", names)):
+            press("Name")
+            until(lambda: visible_named(desktop, button, "Sort: name, " + direction)
+                  and ordered(order))
+            print("PASS AT-SPI name sort", direction, rtl, flush=True)
+
+        for show in (True, False):
+            press("View: List")
+            activate_named(desktop, Atspi.Role.MENU_ITEM, "View options")
+            activate_named(desktop, Atspi.Role.MENU_ITEM, "Show hidden files")
+            until(lambda: not visible_menu(desktop))
+            if show:
+                until(lambda: table.get_child_count() > len(names) and named_row(hidden))
+            else:
+                until(lambda: ordered(names))
+            if hidden.read_bytes() != b"hidden fixture":
+                raise RuntimeError("visibility command changed hidden file")
+            print("PASS AT-SPI", "show hidden" if show else "hide hidden", rtl, flush=True)
+
+        press("Filter")
+        enter_text("Filter by name…", "", "FILE11")
+        until(lambda: ordered(names[-10:]) and visible_named(desktop, Atspi.Role.LABEL, "10 of 121"))
+        print("PASS AT-SPI filter by name", rtl, flush=True)
+        activate_named(desktop, Atspi.Role.CHECK_BOX, "Aa")
+        until(lambda: table.get_child_count() == 0 and visible_named(desktop, button, "Clear filter"))
+        print("PASS AT-SPI filter case sensitivity", rtl, flush=True)
+        press("Clear filter")
+        until(lambda: ordered(names) and not visible_named(desktop, button, "Clear filter"))
+        until(lambda: named_row(home / "folder").get_state_set().contains(Atspi.StateType.SELECTED))
+        print("PASS AT-SPI clear filter preserves selection", rtl, flush=True)
+
 
 for direction in (0,1):
     with tempfile.TemporaryDirectory() as tmp:

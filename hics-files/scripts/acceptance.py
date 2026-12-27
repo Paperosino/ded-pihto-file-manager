@@ -444,6 +444,7 @@ def audit_script(stage,text):
                           "PASS ISO SquashFS AppImage and deb"])
     elif stage=="script:archive-boundary":
         exact_lines(text,["PASS optional RAR4/5 sandbox and limits",
+                          "PASS isolated TAR index, hard link and checksum refusal",
                           "PASS isolated ZIP, nested read, recovery and CRC refusal",
                           "PASS unprivileged TAR modes and bytes",
                           "PASS ten unsafe ZIP refusals and intact sentinel"])
@@ -664,6 +665,7 @@ def audit_script(stage,text):
     elif stage=="script:virtual-rows":
         exact_lines(text,["PASS Wayland activation methods, forwarded CLI and tokenless request",
                           "PASS first swap before XDG watches","PASS first swap before entry statx","PASS virtual insertion ranges",
+                          "PASS attached Fatal model tester",
                           "PASS open expand","PASS open click",
                           *(f"PASS {check} {rtl}" for rtl in (0,1)
                             for check in ("AT-SPI order","AT-SPI names","offscreen focus","menu selection","AT-SPI properties","AT-SPI discard rename","AT-SPI rename","AT-SPI trash restore",
@@ -672,7 +674,16 @@ def audit_script(stage,text):
                                           "AT-SPI undo create folder","AT-SPI undo create file",
                                           "AT-SPI trash draft","AT-SPI cut and up","AT-SPI paste move",
                                           "AT-SPI undo move","AT-SPI empty search","AT-SPI recursive name search",
-                                          "AT-SPI reveal search result","AT-SPI return after search"))])
+                                          "AT-SPI reveal search result","AT-SPI return after search",
+                                          "AT-SPI selection all","AT-SPI selection Replace selection",
+                                          "AT-SPI selection Add","AT-SPI selection Subtract",
+                                          "AT-SPI selection invert","AT-SPI selection clear",
+                                          "AT-SPI copy undo awaits confirmation",
+                                          "AT-SPI undo copy preserves source and sibling",
+                                          "AT-SPI cancel permanent deletion","AT-SPI permanent deletion bypasses trash",
+                                          "AT-SPI home breadcrumb","AT-SPI name sort descending","AT-SPI name sort ascending",
+                                          "AT-SPI show hidden","AT-SPI hide hidden","AT-SPI filter by name",
+                                          "AT-SPI filter case sensitivity","AT-SPI clear filter preserves selection"))])
     elif stage=="script:accessible-rows":
         exact_lines(text,["PASS en accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
                           "PASS ru accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",

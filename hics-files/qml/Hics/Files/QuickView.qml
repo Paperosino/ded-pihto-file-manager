@@ -36,12 +36,13 @@ Dialog {
     readonly property bool mediaPreview: !directory && !preview.busy && (preview.kind === "video"
                                                                          || preview.kind
                                                                          === "audio")
-    readonly property bool mediaLoading: mediaPreview && !mediaFailed && mediaPlayer.mediaStatus
-                                         !== MediaPlayer.LoadedMedia && mediaPlayer.mediaStatus
-                                         !== MediaPlayer.BufferingMedia && mediaPlayer.mediaStatus
-                                         !== MediaPlayer.BufferedMedia && mediaPlayer.mediaStatus
-                                         !== MediaPlayer.StalledMedia && mediaPlayer.mediaStatus
-                                         !== MediaPlayer.EndOfMedia
+    readonly property MediaPlayer mediaPlayer: mediaLoader.item
+    readonly property bool mediaLoading: mediaPreview && !mediaFailed && mediaPlayer !== null
+                                         && mediaPlayer.mediaStatus !== MediaPlayer.LoadedMedia
+                                         && mediaPlayer.mediaStatus !== MediaPlayer.BufferingMedia
+                                         && mediaPlayer.mediaStatus !== MediaPlayer.BufferedMedia
+                                         && mediaPlayer.mediaStatus !== MediaPlayer.StalledMedia
+                                         && mediaPlayer.mediaStatus !== MediaPlayer.EndOfMedia
     readonly property string bodyText: directory ? qsTr("A folder. Open it to see what is inside.") :
                                                    (preview.busy || (preview.kind === "image"
                                                                      && image.status
@@ -138,8 +139,10 @@ Dialog {
         }
     }
     function stopMedia() {
-        mediaPlayer.stop();
-        mediaPlayer.source = "";
+        if (mediaPlayer) {
+            mediaPlayer.stop();
+            mediaPlayer.source = "";
+        }
         mediaFailed = false;
     }
     function reportMediaFailure() {
@@ -167,6 +170,7 @@ Dialog {
             if (isMediaUri(uri)) {
                 // Audio/video must reach QtMultimedia immediately; there is no
                 // thumbnail-first path for the MediaPlayer route (THM-073).
+                mediaLoader.active = true;
                 preview.inspectPlayback(uri);
             } else {
                 // Publish a cached TMS/L2 thumbnail first; the full decoder starts
@@ -553,31 +557,45 @@ Dialog {
         }
         target: cachedPreview
     }
-    AudioOutput {
-        id: audioOutput
-        objectName: "quickViewAudioOutput"
-    }
-    MediaPlayer {
-        id: mediaPlayer
-        onMediaStatusChanged: status => {
-            if (status === MediaPlayer.InvalidMedia)
-                quickView.reportMediaFailure();
+    // QtMultimedia can initialize GPU and audio devices at construction.
+    // Keep the first player for subsequent media, clearing its source on close.
+    Loader {
+        id: mediaLoader
+        objectName: "quickViewMediaLoader"
+        visible: false
+        active: false
+        sourceComponent: Component {
+            MediaPlayer {
+                onMediaStatusChanged: status => {
+                    if (status === MediaPlayer.InvalidMedia)
+                        quickView.reportMediaFailure();
+                }
+                onErrorOccurred: (error, errorString) => {
+                    if (error !== MediaPlayer.NoError)
+                        quickView.reportMediaFailure();
+                }
+                objectName: "quickViewMedia"
+                audioOutput: AudioOutput {
+                    objectName: "quickViewAudioOutput"
+                }
+                videoOutput: videoSurface.item
+                autoPlay: true
+            }
         }
-        onErrorOccurred: (error, errorString) => {
-            if (error !== MediaPlayer.NoError)
-                quickView.reportMediaFailure();
-        }
-        objectName: "quickViewMedia"
-        audioOutput: audioOutput
-        videoOutput: videoSurface.item
-        autoPlay: true
     }
     Connections {
         function onMediaSourceChanged() {
-            mediaPlayer.stop();
-            mediaPlayer.source = preview.mediaSource;
-            if (preview.mediaSource.length > 0)
+            if (preview.mediaSource.length > 0) {
                 quickView.mediaFailed = false;
+                mediaLoader.active = true;
+            }
+            const player = quickView.mediaPlayer;
+            if (player) {
+                player.stop();
+                player.source = preview.mediaSource;
+            } else if (preview.mediaSource.length > 0) {
+                quickView.reportMediaFailure();
+            }
         }
         target: preview
     }
