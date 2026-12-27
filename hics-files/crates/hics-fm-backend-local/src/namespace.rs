@@ -313,6 +313,39 @@ mod tests {
     }
 
     #[test]
+    fn regular_pin_requires_numeric_magic_link() -> io::Result<()> {
+        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("item");
+        fs::write(&path, b"old")?;
+        let pin = entry(path.as_os_str().as_bytes(), libc::O_PATH)?;
+        let descriptor = ProcPin::new(&pin)?;
+        fs::remove_file(&path)?;
+        let component = descriptor.component();
+        assert!(
+            component.bytes().all(|byte| byte.is_ascii_digit()),
+            "procfs component must be a decimal fd"
+        );
+        for flags in [ResolveFlags::BENEATH, ResolveFlags::NO_MAGICLINKS] {
+            let result = retry_resolution(|| {
+                openat2(
+                    &descriptor.directory,
+                    component.as_str(),
+                    OFlags::RDONLY | OFlags::CLOEXEC,
+                    Mode::empty(),
+                    flags,
+                )
+            });
+            assert!(
+                matches!(result, Err(rustix::io::Errno::XDEV | rustix::io::Errno::LOOP)),
+                "unexpected procfs lookup {result:?} for {flags:?}"
+            );
+        }
+        assert_eq!(reopen_pin(&pin, false)?.metadata()?.len(), 3);
+        Ok(())
+    }
+
+    #[test]
     fn reopening_survives_unlink_and_keeps_offsets_independent() -> io::Result<()> {
         use std::io::{Read, Write};
         let root = tempfile::tempdir()?;

@@ -1,5 +1,5 @@
 //! Bounded, read-only TAR snapshots. No extracted path is ever passed to the OS.
-use super::{Error, Input, OpContext, Result, invalid};
+use super::{Input, OpContext, Result, invalid};
 use std::io::{Read, Seek, SeekFrom, Write};
 
 pub(super) fn tar_snapshot(
@@ -20,11 +20,8 @@ pub(super) fn tar_snapshot(
         if length >= 512 && super::read_at(input, 257, 5)? == b"ustar" {
             return Ok(None);
         }
-        match super::index::load(input, cx) {
-            Ok(_) => return Ok(None),
-            Err(Error::Invalid("not a ZIP archive")) => {},
-            Err(error) => return Err(error),
-        }
+        // MSCF cannot match any accepted PK signature. Running the ZIP
+        // directory worker here would execute a decoder before CAB admission.
         input.seek(SeekFrom::Start(0))?;
     }
     let rar = signature == *b"Rar!";

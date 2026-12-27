@@ -106,47 +106,47 @@ def zip_workers():
     url = "archive://" + quote(str(src)) + "!/x"
     original = bundle("x", payload)
     src.write_bytes(original)
-    read = traced("single", ["read", url], ["deflate"])
+    read = traced("single", ["read", url], ["zip-index", "deflate"])
     check(read.returncode == 0 and read.stdout == payload, "single member bytes")
     target = root / "copied"
-    copy = traced("copy", ["--op", "copy", url, target, "--json"], ["deflate"])
+    copy = traced("copy", ["--op", "copy", url, target, "--json"], ["zip-index", "deflate"])
     check(copy.returncode == 0 and target.read_bytes() == payload and
           b'"event":"committed"' in copy.stdout, "stream copy not committed")
     src.write_bytes(bundle("x", b""))
     empty = root / "empty"
-    copy = traced("empty", ["--op", "copy", url, empty, "--json"], ["deflate"])
+    copy = traced("empty", ["--op", "copy", url, empty, "--json"], ["zip-index", "deflate"])
     check(copy.returncode == 0 and empty.read_bytes() == b"", "empty stream finish")
     src.write_bytes(original)
     dest = root / "published"
-    unpack = traced("publish", ["--op", "extract", src, dest, "--json"], ["deflate"])
+    unpack = traced("publish", ["--op", "extract", src, dest, "--json"], ["zip-index", "deflate"])
     check(unpack.returncode == 0 and (dest / "x").read_bytes() == payload, "extracted bytes")
     src.write_bytes(bundle("inner.zip", original))
     nested = "archive://archive%3A%2F%2F" + quote(str(src), safe="") + "!/inner.zip!/x"
-    read = traced("nested", ["read", nested], ["deflate", "deflate"])
+    read = traced("nested", ["read", nested], ["zip-index", "deflate", "zip-index", "deflate"])
     check(read.returncode == 0 and read.stdout == payload, "nested bytes")
     central = original.index(b"PK\x01\x02")
     src.write_bytes(original[:central])
-    read = traced("salvage", ["read", url], ["recover", "deflate"])
+    read = traced("salvage", ["read", url], ["zip-index", "recover", "deflate"])
     check(read.returncode == 0 and read.stdout == payload, "recovered bytes")
     # Invalid first Deflate block forces a worker error, independently of CRC.
     malformed = bytearray(original)
     malformed[31] |= 0x06  # local header + one byte filename, reserved BTYPE
     src.write_bytes(malformed)
     broken = root / "broken"
-    result = traced("broken", ["--op", "copy", url, broken, "--json"], ["deflate"])
+    result = traced("broken", ["--op", "copy", url, broken, "--json"], ["zip-index", "deflate"])
     check(result.returncode != 0 and not broken.exists() and
           b'"event":"committed"' not in result.stdout, "worker failure published")
     damaged = bytearray(original)
     damaged[central + 16] ^= 1
     src.write_bytes(damaged)
-    read = traced("crc", ["read", url], ["deflate"])
+    read = traced("crc", ["read", url], ["zip-index", "deflate"])
     check(read.returncode != 0 and not read.stdout, "unverified output escaped")
     bad_copy = root / "bad-copy"
-    copy = traced("copy-crc", ["--op", "copy", url, bad_copy, "--json"], ["deflate"])
+    copy = traced("copy-crc", ["--op", "copy", url, bad_copy, "--json"], ["zip-index", "deflate"])
     check(copy.returncode != 0 and not bad_copy.exists() and
           b'"event":"committed"' not in copy.stdout, "invalid stream committed")
     bad = root / "bad-output"
-    unpack = traced("discard", ["--op", "extract", src, bad, "--json"], ["deflate"])
+    unpack = traced("discard", ["--op", "extract", src, bad, "--json"], ["zip-index", "deflate"])
     check(unpack.returncode != 0 and not bad.exists(), "corrupted output published")
 
 

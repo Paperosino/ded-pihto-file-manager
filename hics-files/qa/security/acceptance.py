@@ -98,7 +98,8 @@ MUTATION_GUARDS = (
         "libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW",
     )),
     ("crates/hics-fm-backend-local/src/ancestry.rs", (
-        "rustix::fs::OFlags::PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::NOFOLLOW",
+        "crate::namespace::confined(", "ResolveFlags::NO_SYMLINKS",
+        "OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW",
     )),
     ("crates/hics-fm-backend-local/src/copy/nfs_stage.rs", (
         "libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW",

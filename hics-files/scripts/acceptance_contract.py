@@ -588,7 +588,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-INT-080": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-082": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-083": ("script:desktop-progress","gui:COPY"),
-        "REQ-SEC-001": ("script:archive-legacy", "rust:hics-fm-backend-archive:tar_index::tests::rejects_forged_tar_index", "rust:hics-fm-backend-archive:recovery::tests::rejects_forged_salvage_offsets", "rust:hics-fm-backend-archive:archive_worker::member_tests::deflate_worker_limits_reads_to_the_requested_member"),
+        "REQ-SEC-001": ("script:archive-boundary", "rust:hics-fm-backend-archive:index::wire::tests::rejects_forged_zip_index", "script:archive-legacy", "rust:hics-fm-backend-archive:tar_index::tests::rejects_forged_tar_index", "rust:hics-fm-backend-archive:recovery::tests::rejects_forged_salvage_offsets", "rust:hics-fm-backend-archive:archive_worker::member_tests::deflate_worker_limits_reads_to_the_requested_member"),
         "REQ-SEC-047": ("script:archive-boundary","script:archive-decode","script:archive-large","script:cab"),
         "REQ-SEC-046": ("script:archive-legacy",),
         "REQ-ARCV-055": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
@@ -691,6 +691,12 @@ def plan(key, matrix, paths, strict=True):
                       "rust:hics-fm-backend-local:permission_edit::tests::socket_swap_is_rejected_before_io_open"))
         names.update(("rust:hics-fm-backend-local:namespace::tests::navigation_relaxes_only_on_boundary_with_shared_retry_budget",
                       "rust:hics-fm-backend-local:namespace::tests::sibling_navigation_is_metadata_only_and_never_escapes_anchored_scans"))
+        names.update((
+            "rust:hics-fm-backend-local:ancestry::tests::confined_trace_rejects_replaced_and_redirected_components",
+            "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth",
+            "rust:hics-fm-backend-local:namespace::tests::regular_pin_requires_numeric_magic_link",
+            "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
+        ))
         names.add("rust:hics-fm-backend-local:ancestry::tests::rename_rejects_detached_mount")
         names.add("rust:hics-fm-backend-local:ancestry::tests::only_process_root_can_end_the_parent_walk")
     if key in {"REQ-OPS-132", "REQ-PERF-171", "REQ-PERF-172", "REQ-PERF-201"}:

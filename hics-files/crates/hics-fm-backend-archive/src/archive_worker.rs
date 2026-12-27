@@ -87,6 +87,7 @@ fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(2);
     match args.next().as_deref() {
         None => decode_to(source, len, &mut out)?,
+        Some("zip-index") => super::index::wire::encode(&mut { source }, &mut out)?,
         Some("tar-index") => super::tar_index::encode(&mut { source }, len, &mut out)?,
         Some("recover") => {
             let (rows, _) = super::recovery::scan_local(&mut { source }, None)?;

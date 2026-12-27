@@ -1,4 +1,6 @@
 //! Bounded central-directory parsing, including sentinel-selected ZIP64 fields.
+pub(super) mod wire;
+
 use super::{
     Error, MAX_ARCHIVE_CONFIGURED_ENTRIES, MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_INDEX_BYTES, Result,
     address::sanitize, invalid,
@@ -179,6 +181,10 @@ fn extend(n: u32, extra: &mut &[u8]) -> Result<u64> {
     Ok(value)
 }
 pub(super) fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
+    parse_record(bytes, true)
+}
+
+fn parse_record(bytes: &[u8], local_time: bool) -> Result<(Record, usize)> {
     if !bytes.starts_with(b"PK\x01\x02") {
         return invalid("bad central record");
     }
@@ -223,7 +229,7 @@ pub(super) fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
         }
         extra = extra.get(4 + n..).ok_or(Error::Invalid("invalid archive range"))?;
     }
-    if modified.is_none() {
+    if local_time && modified.is_none() {
         modified = dos_time(word(bytes, 14)?, word(bytes, 12)?);
     }
     let size = extend(dword(bytes, 24)?, &mut zip64)?;
@@ -270,6 +276,18 @@ pub(super) fn load(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(V
             return validated(records, len, ctx);
         }
     }
+    if super::archive_worker::registered() {
+        return wire::load(source, len, ctx);
+    }
+    let (records, boundary) = load_local(source, ctx, None)?;
+    validated(records, boundary, ctx)
+}
+
+fn load_local(
+    source: &mut dyn Input,
+    ctx: Option<&OpContext>,
+    mut dos_stamps: Option<&mut Vec<u32>>,
+) -> Result<(Vec<Record>, u64)> {
     let directory = locate(source, ctx)?;
     let data = read_at(source, directory.offset, usize::try_from(directory.size)?)?;
     let mut remaining = data.as_slice();
@@ -279,10 +297,13 @@ pub(super) fn load(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(V
             ctx.check()?;
         }
         let index = usize::try_from(i + 1)?;
-        let (entry, n) =
-            parse(remaining).map_err(|source| Error::Member { index, source: Box::new(source) })?;
+        let (entry, n) = parse_record(remaining, dos_stamps.is_none())
+            .map_err(|source| Error::Member { index, source: Box::new(source) })?;
         if entry.offset >= directory.offset {
             return invalid("local header outside data area");
+        }
+        if let Some(stamps) = dos_stamps.as_mut() {
+            stamps.push(dword(remaining, 12)?);
         }
         records.push(entry);
         remaining = remaining.get(n..).ok_or(Error::Invalid("invalid archive range"))?;
@@ -290,7 +311,7 @@ pub(super) fn load(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(V
     if !remaining.is_empty() {
         return invalid("directory entry count mismatch");
     }
-    validated(records, directory.offset, ctx)
+    Ok((records, directory.offset))
 }
 
 pub(super) fn validated(

@@ -27,6 +27,10 @@ cat > "$d/observe" <<'SH'
 #!/usr/bin/bash
 for arg in "$@"; do
     if [[ $arg == --internal-hics-archive-snapshot ]]; then
+        if [[ ${@: -2:1} == "$arg" && ${@: -1} == zip-index ]]; then
+            echo zip-index >>/work/decoder-launch
+            continue
+        fi
         [[ ${@: -4:1} == deflate && ${@: -3:1} =~ ^[0-9]+$ && ${@: -2:1} =~ ^[0-9]+$ && ${@: -1} == 75305 ]] || exit 78
         echo deflate >>/work/decoder-launch
     fi
@@ -44,6 +48,7 @@ timeout 45 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
 cmp "$d/item" "$d/home/bundle/item"
 cmp "$d/plain" "$d/home/bundle/plain"
 cmp "$d/stored" "$d/home/bundle/stored"
+grep -qx zip-index "$d/decoder-launch"
 grep -qx deflate "$d/decoder-launch"
 test -s "$d/challenge.png"
 test -s "$d/retry.png"

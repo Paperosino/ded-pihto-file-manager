@@ -113,14 +113,47 @@ fn verify_root(location: Location, directory: &Uri) -> Result<(), VfsError> {
 }
 
 fn trace_ancestry(
-    mut current: File,
+    current: File,
     directory: &Uri,
     forbidden: &HashSet<(u32, u32, u64)>,
     worker_context: &OpContext,
 ) -> Result<Vec<Location>, VfsError> {
+    worker_context.blocking_copy_step()?;
+    let pin =
+        crate::namespace::ProcPin::new(&current).map_err(|e| VfsError::from_io(e, directory))?;
+    let path = pin.path().map_err(|e| VfsError::from_io(e, directory))?;
+    let chain = trace_path(&current, &path, directory, forbidden, worker_context)?;
+    // A rename during the descent can keep the leaf attached to its old
+    // directory fd while moving a parent. Do not accept the stale spelling.
+    if pin.path().map_err(|e| VfsError::from_io(e, directory))? != path {
+        return Err(VfsError::DestinationChanged { uri: directory.clone() });
+    }
+    Ok(chain)
+}
+
+// A BENEATH lookup cannot ascend from the current descriptor. Instead walk
+// down from the process root, treating the observed kernel path as untrusted.
+// Never follow a redirect or act on a reopened descriptor. Only the original
+// pin is used for mutation. Both traces must reach that exact mount and inode.
+fn trace_path(
+    pinned: &File,
+    path: &std::path::Path,
+    directory: &Uri,
+    forbidden: &HashSet<(u32, u32, u64)>,
+    worker_context: &OpContext,
+) -> Result<Vec<Location>, VfsError> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags};
+    use std::{os::unix::ffi::OsStrExt, path::Component};
+    let changed = || VfsError::DestinationChanged { uri: directory.clone() };
+    let expected = locate(pinned, identity(pinned, directory)?, directory)?;
+    let mut components = path.components();
+    if components.next() != Some(Component::RootDir) {
+        return Err(changed());
+    }
+    let mut current = crate::namespace::open(b"/", directory)?;
     let mut chain = Vec::new();
     let mut seen = HashSet::new();
-    for _ in 0..=10_000 {
+    for depth in 0..=10_000 {
         worker_context.blocking_copy_step()?;
         let id = identity(&current, directory)?;
         // Ignore mount/birth here conservatively: aliases of one inode are unsafe too.
@@ -128,33 +161,34 @@ fn trace_ancestry(
             return Err(VfsError::DestinationInsideSource { uri: directory.clone() });
         }
         let location = locate(&current, id, directory)?;
+        if depth == 0 {
+            verify_root(location, directory)?;
+        }
         chain.push(location);
         if !seen.insert(location) {
             return Err(VfsError::InvalidInput("destination ancestry cycle".into()));
         }
-        // A parent walk deliberately ascends. BENEATH would reject "..".
-        // No user component is accepted here, and no link may be followed.
-        let parent = crate::namespace::retry_resolution(|| {
-            rustix::fs::openat2(
-                &current,
-                c"..",
-                rustix::fs::OFlags::PATH
-                    | rustix::fs::OFlags::DIRECTORY
-                    | rustix::fs::OFlags::NOFOLLOW
-                    | rustix::fs::OFlags::CLOEXEC,
-                rustix::fs::Mode::empty(),
-                rustix::fs::ResolveFlags::NO_MAGICLINKS | rustix::fs::ResolveFlags::NO_SYMLINKS,
-            )
-        })
-        .map(std::fs::File::from)
-        .map_err(std::io::Error::from)
-        .map_err(|e| VfsError::from_io(e, directory))?;
-        let parent_id = identity(&parent, directory)?;
-        if location == locate(&parent, parent_id, directory)? {
-            verify_root(location, directory)?;
+        let Some(component) = components.next() else {
+            if location != expected {
+                return Err(changed());
+            }
             return Ok(chain);
-        }
-        current = parent;
+        };
+        let Component::Normal(name) = component else { return Err(changed()) };
+        current = crate::namespace::confined(
+            &current,
+            name.as_bytes(),
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW,
+            Mode::empty(),
+            ResolveFlags::NO_SYMLINKS,
+        )
+        .map(File::from)
+        .map_err(|error| match error {
+            rustix::io::Errno::NOENT | rustix::io::Errno::NOTDIR | rustix::io::Errno::LOOP => {
+                changed()
+            },
+            other => VfsError::from_io(other.into(), directory),
+        })?;
     }
     Err(VfsError::InvalidInput("destination ancestry depth budget exceeded".into()))
 }
@@ -262,6 +296,45 @@ mod tests {
             ),
             "matching root device and inode must not hide a different mount"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn confined_trace_rejects_replaced_and_redirected_components()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::{fs, os::unix::fs::symlink};
+        let temp = tempfile::tempdir()?;
+        let base = temp.path().canonicalize()?;
+        let old = base.join("old");
+        let moved = base.join("moved");
+        let path = old.join("leaf");
+        fs::create_dir_all(&path)?;
+        let pinned = File::open(&path)?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let check = |candidate: &std::path::Path| {
+            trace_path(&pinned, candidate, &uri, &HashSet::new(), &context)
+        };
+        check(&path)?;
+        fs::rename(&old, &moved)?;
+        fs::create_dir_all(&path)?;
+        assert!(
+            matches!(check(&path), Err(VfsError::DestinationChanged { .. })),
+            "replacement inode accepted"
+        );
+        fs::remove_dir(&path)?;
+        fs::remove_dir(&old)?;
+        symlink(&moved, &old)?;
+        // The link resolves to precisely the right inode. It must still be rejected.
+        assert!(
+            matches!(check(&path), Err(VfsError::DestinationChanged { .. })),
+            "symlink to original inode accepted"
+        );
+        assert!(
+            matches!(check(&moved.join("../moved/leaf")), Err(VfsError::DestinationChanged { .. })),
+            "parent traversal accepted"
+        );
+        check(&moved.join("leaf"))?;
         Ok(())
     }
 

@@ -12,7 +12,7 @@ from view_profile import decline_telemetry
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False):
+def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False, socket=None):
     with tempfile.TemporaryDirectory() as tmp:
         decline_telemetry(tmp)
         env = dict(HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, TMPDIR=tmp,
@@ -21,6 +21,8 @@ def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False
         for name in ("DATA", "CACHE", "CONFIG", "STATE"):
             env[f"XDG_{name}_HOME"] = f"{tmp}/{name}"
         env["XDG_CACHE_HOME"] = str(home.parent / "cache")
+        if socket:
+            env.update(QT_QPA_PLATFORM="wayland", WAYLAND_DISPLAY=str(socket))
         if grid:
             if dense:
                 env["BENCH_DENSE_GRID"] = "1"
@@ -60,7 +62,12 @@ def main():
     parser.add_argument("--message-format", choices=["json"], default="json")
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--recycling", action="store_true", help="Only run the ten-minute 100k recycling sample")
+    parser.add_argument("--warm-wayland", type=Path,
+                        help="Measure warm startup and tabs on an isolated absolute Wayland socket")
     args = parser.parse_args()
+    if args.warm_wayland and (args.recycling or not args.warm_wayland.is_absolute()
+                              or not args.warm_wayland.is_socket()):
+        parser.error("warm profile needs an absolute Wayland socket and no --recycling")
     binary = args.binary.resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp:
         decline_telemetry(tmp)
@@ -73,6 +80,27 @@ def main():
         home.mkdir()
         empty = work / "empty"
         empty.mkdir()
+        if args.warm_wayland:
+            samples = []
+            for count in (0, 10000):
+                for i in range(count):
+                    (home / f"entry-{i:06}").touch()
+                warm_until = time.monotonic() + 3
+                while time.monotonic() < warm_until:
+                    run(binary, probe, home, count, 0, socket=args.warm_wayland)
+                for _ in range(3 if args.quick else 30):
+                    samples.append(run(binary, probe, home, count, 0, socket=args.warm_wayland))
+
+            def warm_median(count, field):
+                return statistics.median(row[field] for row in samples if row["rows"] == count)
+
+            values = dict(startup_ms=warm_median(0, "swap_ms"),
+                          interactive_ms=warm_median(0, "ready_ms"),
+                          empty_tab_ms=warm_median(0, "tab_ms"),
+                          large_tab_ms=warm_median(10000, "tab_ms"))
+            print(json.dumps(dict(profile="wayland-software", reference=False, quick=args.quick,
+                                  samples=samples, values=values)))
+            return
         if args.recycling:
             if args.quick:
                 parser.error("--recycling requires the full duration")
