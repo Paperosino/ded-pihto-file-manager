@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-941",
+  "spec": "| REQ-OPS-941 | При старте MUST выполняться очистка «сиротских» temp-файлов старше 24 ч, принадлежащих нашим `op_id`. | MUST |",
+  "build": "857b3214, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Проверен запуск отдельного процесса после ошибки распаковки. Синтетический сдвиг часов только в процессе приложения. Обрабатываются только подтверждённые op_id, без рекурсивного удаления и без сканирования пользовательских каталогов.",
+  "criteria": [
+    {
+      "condition": "Очистка при старте приложения",
+      "route": "Повреждённая вторая запись ZIP, запуск приложения спустя 25 часов в изолированном профиле",
+      "expected": "Неопубликованные данные в корзине, чужой каталог остаётся на месте",
+      "observed": "Сверены байты первого файла, trashinfo и терминальный commit для исходного пути.",
+      "check": "script:startup-orphans",
+      "probes": [
+        "script:startup-orphans"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Строго старше 24 часов и без активного владельца",
+      "route": "Проверка с фиксированным временем, занятой блокировкой и оборванным журналом",
+      "expected": "В 24 часа перенос запрещён, позже возможен с восстановлением",
+      "observed": "Проверены равенство границе, повторный запуск после восстановления и отказ на занятом и оборванном журнале.",
+      "check": "rust:hics-fm-ops:startup_orphans_respect_age_lock_and_preserve_payload",
+      "probes": [
+        "rust:hics-fm-ops:startup_orphans_respect_age_lock_and_preserve_payload"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Только свои временные данные с op_id",
+      "route": "Смена объекта, ссылка, обычный mkdir и возврат опубликованного каталога",
+      "expected": "Все исключены из автоматического переноса",
+      "observed": "Идентичность и журнал сохранены, ручная отмена прерванной распаковки работает.",
+      "check": "rust:hics-fm-ops:startup_orphans_reject_substitutions_and_published_stages + script:archive-interrupt",
+      "probes": [
+        "rust:hics-fm-ops:startup_orphans_reject_substitutions_and_published_stages",
+        "script:archive-interrupt"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

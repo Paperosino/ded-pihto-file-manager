@@ -17858,9 +17858,22 @@
       "source": "docs/spec/07-file-operations.md",
       "line": 510,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-ops/src/engine/startup.rs",
+        "crates/hics-fm-ops/src/engine/extraction_undo.rs",
+        "crates/hics-fm-ops/src/engine.rs",
+        "crates/hics-fm-qt/src/operations.rs",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-941.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "rust:hics-fm-ops:startup_orphans_reject_substitutions_and_published_stages",
+        "rust:hics-fm-ops:startup_orphans_respect_age_lock_and_preserve_payload",
+        "script:archive-interrupt",
+        "script:startup-orphans"
+      ]
     },
     {
       "id": "REQ-OPS-942",
