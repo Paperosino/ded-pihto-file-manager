@@ -953,6 +953,7 @@ pub struct FolderModelRust {
 
 #[path = "model/listing.rs"]
 mod listing;
+mod listing_pace;
 #[path = "model/mutations.rs"]
 mod mutations;
 #[path = "model/namespace_edits.rs"]

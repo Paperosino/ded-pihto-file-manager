@@ -85,10 +85,7 @@ fn detect_entry(
 ) -> Result<String, VfsError> {
     use std::{
         io::Read,
-        os::unix::{
-            ffi::OsStrExt,
-            fs::{MetadataExt, OpenOptionsExt},
-        },
+        os::unix::{ffi::OsStrExt, fs::MetadataExt},
     };
     context.check()?;
     match entry.kind {
@@ -123,11 +120,8 @@ fn detect_entry(
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(50);
     let child =
         entry.resolve_uri(uri).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    let Ok(mut file) = std::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(std::ffi::OsStr::from_bytes(child.local_bytes()))
-    else {
+    let path = std::path::Path::new(std::ffi::OsStr::from_bytes(child.local_bytes()));
+    let Ok(mut file) = hics_fm_backend_local::open_mime_input(path) else {
         return Ok(generic());
     };
     let Ok(before) = file.metadata() else { return Ok(generic()) };
@@ -189,8 +183,7 @@ fn detect_entry(
     }
     // The pinned FD may survive unlink/rename. Do not label its bytes with a path
     // which already denotes another inode (or a new symlink/FIFO).
-    let Ok(named) = std::fs::symlink_metadata(std::ffi::OsStr::from_bytes(child.local_bytes()))
-    else {
+    let Ok(named) = hics_fm_backend_local::current_mime_input(path) else {
         return Ok(generic());
     };
     if !named.is_file() || (named.dev(), named.ino()) != (after.dev(), after.ino()) {

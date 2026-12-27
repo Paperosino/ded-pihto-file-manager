@@ -20,8 +20,11 @@ import Hics.Files 1.0
 ApplicationWindow {
     visible: true
     width: 360; height: 100; color: Theme.surfaceContainer
-    property real radius: action.background.radius
-    property real layer: action.background.children[0].opacity
+    readonly property Item plate: action.background.item
+    readonly property bool painted: plate !== null && plate.visible &&
+        plate.width > 0 && plate.height > 0 && plate.children.length > 0
+    property real radius: painted ? plate.radius : -1
+    property real layer: painted ? plate.children[0].opacity : -1
     property real currentX: action.x
     property int duration: Motion.pressDuration
     property real peerX: peer.x
@@ -91,6 +94,8 @@ def main():
     window, = engine.rootObjects()
     if not isinstance(window,QQuickWindow) or not QTest.qWaitForWindowExposed(window, 2500):
         raise RuntimeError("no exposed test window")
+    if not window.property("painted"):
+        raise RuntimeError("no visible toolbar background or state layer")
     point = QPoint(85,50)
     report = {}
     errors = []

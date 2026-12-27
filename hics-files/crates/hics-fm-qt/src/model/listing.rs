@@ -183,6 +183,7 @@ impl qobject::FolderModel {
                     let total = entries.len();
                     let mut iter = entries.into_iter();
                     let mut next_delivery = None;
+                    let mut pace = super::listing_pace::Pace::default();
                     loop {
                         if cancellation.is_cancelled() {
                             return;
@@ -257,7 +258,7 @@ impl qobject::FolderModel {
                             tokio::select! {
                                 biased;
                                 _ = cancellation.cancelled() => return,
-                                _ = tokio::time::sleep_until(deadline) => {}
+                                _ = pace.wait(deadline) => {}
                             }
                         }
                         let (ack, received) = tokio::sync::oneshot::channel();

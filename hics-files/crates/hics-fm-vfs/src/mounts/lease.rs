@@ -90,7 +90,15 @@ impl Root {
     /// Returns directory enumeration or metadata errors.
     pub fn sweep(&self, limit: usize, parse: fn(&str) -> Option<&str>) -> io::Result<()> {
         let scan = child(&self.dir, ".", DIRECTORY, Mode::empty())?;
-        flock(&scan, LOCK)?;
+        // A concurrent window can own the scan or be between mkdir and
+        // locking its marker. Defer this opportunistic sweep without waiting.
+        match flock(&scan, LOCK) {
+            Err(Errno::AGAIN) => {
+                tracing::debug!("mount sweep deferred while runtime is busy");
+                return Ok(());
+            },
+            result => result?,
+        }
         for entry in fs::Dir::new(scan)?.take(limit.saturating_add(2)) {
             let entry = entry?;
             let Ok(marker) = entry.file_name().to_str() else { continue };

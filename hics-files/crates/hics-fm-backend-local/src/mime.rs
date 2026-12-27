@@ -620,6 +620,20 @@ pub fn matches_glob(pattern: &str, name: &str) -> bool {
 
 mod source;
 
+/// Open a regular MIME input under its checked parent without following the leaf.
+/// # Errors
+/// Returns an error for a redirected, replaced or unreadable input.
+pub fn open_input(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    source::Source::pin(path)?.open()
+}
+
+/// Observe the current leaf after a bounded MIME read.
+/// # Errors
+/// Fails when the original path can no longer be resolved.
+pub fn current_input(path: &std::path::Path) -> std::io::Result<std::fs::Metadata> {
+    Ok(source::Source::pin(path)?.metadata)
+}
+
 /// Resolve a regular file's type from its path, reading content only when the name gives no
 /// answer (REQ-META-026 "lazy: only for files without an extension").
 ///

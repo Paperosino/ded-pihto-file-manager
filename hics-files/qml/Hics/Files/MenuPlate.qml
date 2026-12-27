@@ -16,40 +16,48 @@ Rectangle {
     bottomLeftRadius: control.down ? Theme.radiusSmall : rowBackground.lastChoice
                                      || control.checked ? Theme.radiusMedium : Theme.radiusXS
     bottomRightRadius: bottomLeftRadius
-    Rectangle {
-        objectName: "menuItemStateLayer"
+    // Keep the plate geometry available for native menu positioning while
+    // hidden. Hover and focus layers are only needed while a row is showing.
+    Loader {
         anchors.fill: parent
-        radius: parent.radius
-        topLeftRadius: rowBackground.topLeftRadius
-        topRightRadius: rowBackground.topRightRadius
-        bottomLeftRadius: rowBackground.bottomLeftRadius
-        bottomRightRadius: rowBackground.bottomRightRadius
-        color: control.checked ? Theme.onTertiaryContainer : Theme.onSurface
-        opacity: !control.enabled ? 0 : control.down ? 0.1 : control.highlighted || control.hovered
-                                                       ? 0.08 : 0
-        Behavior on opacity {
-            enabled: Motion.effectsEnabled
-            NumberAnimation {
-                duration: Motion.hoverDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.hoverCurve
+        active: rowBackground.visible
+        sourceComponent: Item {
+            Rectangle {
+                objectName: "menuItemStateLayer"
+                anchors.fill: parent
+                radius: rowBackground.radius
+                topLeftRadius: rowBackground.topLeftRadius
+                topRightRadius: rowBackground.topRightRadius
+                bottomLeftRadius: rowBackground.bottomLeftRadius
+                bottomRightRadius: rowBackground.bottomRightRadius
+                color: control.checked ? Theme.onTertiaryContainer : Theme.onSurface
+                opacity: !control.enabled ? 0 : control.down ? 0.1 : control.highlighted
+                                                               || control.hovered ? 0.08 : 0
+                Behavior on opacity {
+                    enabled: Motion.effectsEnabled
+                    NumberAnimation {
+                        duration: Motion.hoverDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Motion.hoverCurve
+                    }
+                }
+            }
+            // An inset ring has the same surface on both sides of its stroke; the
+            // selected foreground keeps its contrast against the tertiary fill.
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: Theme.spaceXS
+                radius: Math.max(0, rowBackground.radius - Theme.spaceXS)
+                topLeftRadius: Math.max(0, rowBackground.topLeftRadius - Theme.spaceXS)
+                topRightRadius: Math.max(0, rowBackground.topRightRadius - Theme.spaceXS)
+                bottomLeftRadius: Math.max(0, rowBackground.bottomLeftRadius - Theme.spaceXS)
+                bottomRightRadius: Math.max(0, rowBackground.bottomRightRadius - Theme.spaceXS)
+                color: "transparent"
+                visible: control.enabled && control.activeFocus
+                border.width: Theme.focusStrokeWidth
+                border.color: control.checked ? Theme.onTertiaryContainer : Theme.focusRingColor
             }
         }
-    }
-    // An inset ring has the same surface on both sides of its stroke; the
-    // selected foreground keeps its contrast against the tertiary fill.
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: Theme.spaceXS
-        radius: Math.max(0, parent.radius - Theme.spaceXS)
-        topLeftRadius: Math.max(0, rowBackground.topLeftRadius - Theme.spaceXS)
-        topRightRadius: Math.max(0, rowBackground.topRightRadius - Theme.spaceXS)
-        bottomLeftRadius: Math.max(0, rowBackground.bottomLeftRadius - Theme.spaceXS)
-        bottomRightRadius: Math.max(0, rowBackground.bottomRightRadius - Theme.spaceXS)
-        color: "transparent"
-        visible: control.enabled && control.activeFocus
-        border.width: Theme.focusStrokeWidth
-        border.color: control.checked ? Theme.onTertiaryContainer : Theme.focusRingColor
     }
     Behavior on topLeftRadius {
         enabled: Motion.effectsEnabled

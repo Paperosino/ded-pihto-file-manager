@@ -60,7 +60,7 @@ class Observer final : public QObject {
     const bool grid = qEnvironmentVariableIsSet("BENCH_GRID");
     const bool dense = qEnvironmentVariableIsSet("BENCH_DENSE_GRID");
     qint64 movedAt = 0;
-    QJsonArray denseSwaps;
+    QJsonArray denseSwaps, arrivals;
     bool switched = false;
     QString glRenderer;
     std::atomic<bool> reportedGL{false};
@@ -181,7 +181,7 @@ class Observer final : public QObject {
                 connect(model, &QAbstractItemModel::rowsRemoved, this,
                         [this](const QModelIndex &, int a, int b){ removed += b-a+1; });
                 connect(model, &QAbstractItemModel::rowsInserted, this,
-                        [this](const QModelIndex &, int a, int b){ inserted += b-a+1; });
+                        [this](const QModelIndex &, int a, int b){ inserted += b-a+1; arrivals.append((now()-tab)/1e6); });
                 tab = now();
                 if (target.isEmpty()) {
                     QTest::keyClick(window.data(), Qt::Key_T, Qt::ControlModifier);
@@ -280,6 +280,7 @@ class Observer final : public QObject {
             {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
             {"p99_ms",bucket <= 10000 ? bucket/100. : 100. + (bucket-10000)/10.},
             {"p99_saturated",bucket == 19000}};
+        report.insert("batch_ms", arrivals);
         report.insert("tab_resets", resets);
         report.insert("tab_removed", removed);
         report.insert("tab_inserted", inserted);

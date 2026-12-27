@@ -39,8 +39,8 @@ pub(crate) fn open(parent: &[u8], uri: &Uri) -> Result<File, VfsError> {
     entry(parent, libc::O_PATH | libc::O_DIRECTORY).map_err(|error| VfsError::from_io(error, uri))
 }
 
-/// Absolute namespace entry only. Ordinary absolute symlinks are valid here.
-/// BENEATH starts at the acquired directory, never at the process cwd.
+/// Enter the process namespace through a pinned root. This is the only
+/// boundary where ordinary absolute symlinks may restart at that root.
 /// Caller-generated procfs reopenings of pinned fds are a separate operation.
 pub(crate) fn entry(path: &[u8], flags: i32) -> io::Result<File> {
     absolute(path, flags, 0).map(File::from)
@@ -51,14 +51,31 @@ pub(crate) fn absolute(path: &[u8], flags: i32, mode: u32) -> io::Result<std::os
     if !path.starts_with(b"/") {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    retry_resolution(|| {
+    if path.len() >= 4096 {
+        return Err(io::Error::from_raw_os_error(libc::ENAMETOOLONG));
+    }
+    // Trim only the leading separators. A trailing slash still requires
+    // a directory and neither '..' nor non-UTF-8 bytes may be normalized.
+    let mut path = path;
+    while let Some(tail) = path.strip_prefix(b"/") {
+        path = tail;
+    }
+    let path = if path.is_empty() { b".".as_slice() } else { path };
+    let root = File::from(retry_resolution(|| {
         openat2(
             CWD,
-            path,
-            OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC,
-            Mode::from_raw_mode(mode),
-            ResolveFlags::NO_MAGICLINKS,
+            c"/",
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
         )
+    })?);
+    let flags = OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC;
+    let mode = Mode::from_raw_mode(mode);
+    let mask = ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS;
+    retry_resolution(|| match openat2(&root, path, flags, mode, mask) {
+        Err(rustix::io::Errno::XDEV) => observation::enter(&root, path, flags, mode, mask),
+        result => result,
     })
     .map_err(io::Error::from)
 }
@@ -524,6 +541,80 @@ mod tests {
         fs::create_dir(&base)?;
         fs::write(base.join("file"), b"replacement")?;
         assert_eq!(std::io::read_to_string(opened(&dir, c"file", libc::O_RDONLY, 0)?)?, "original");
+        Ok(())
+    }
+
+    #[test]
+    fn root_entry_preserves_raw_absolute_chains_and_creation_flags() -> io::Result<()> {
+        use std::{ffi::OsStr, io::Write};
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let base = root.join("base");
+        fs::create_dir(&base)?;
+        let alias = root.join("alias");
+        symlink(&base, &alias)?;
+        symlink("../endpoint", base.join("via-parent"))?;
+        let raw = OsStr::from_bytes(b"target-\xff");
+        symlink(base.join(raw), root.join("endpoint"))?;
+        let path = alias.join(raw);
+        let create = libc::O_CREAT | libc::O_EXCL | libc::O_WRONLY;
+        let mut file = File::from(absolute(path.as_os_str().as_bytes(), create, 0o600)?);
+        file.write_all(b"kept")?;
+        assert_eq!(fs::read(base.join(raw))?, b"kept");
+        let link = alias.join("via-parent");
+        let name = link.as_os_str().as_bytes();
+        assert_eq!(io::read_to_string(entry(name, libc::O_RDONLY)?)?, "kept");
+        assert_eq!(
+            absolute(name, create, 0o600).err().and_then(|e| e.raw_os_error()),
+            Some(libc::EEXIST)
+        );
+        assert_eq!(
+            entry(name, libc::O_RDONLY | libc::O_NOFOLLOW).err().and_then(|e| e.raw_os_error()),
+            Some(libc::ELOOP)
+        );
+        let pin = entry(name, libc::O_PATH | libc::O_NOFOLLOW)?;
+        assert!(pin.metadata()?.is_symlink(), "leaf link was followed");
+        assert_eq!(
+            entry(&[name, b"/"].concat(), libc::O_RDONLY).err().and_then(|e| e.raw_os_error()),
+            Some(libc::ENOTDIR)
+        );
+        assert!(entry(b"///", libc::O_DIRECTORY | libc::O_PATH)?.metadata()?.is_dir(), "lost root");
+        Ok(())
+    }
+
+    #[test]
+    fn root_entry_rejects_redirected_magic_and_deep_links() -> io::Result<()> {
+        use std::os::fd::AsRawFd;
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let file = File::open(root)?;
+        let alias = root.join("alias");
+        symlink(root, &alias)?;
+        symlink(format!("/proc/thread-self/fd/{}", file.as_raw_fd()), root.join("magic"))?;
+        symlink(&alias, root.join("recursive"))?;
+        symlink(root.join("cycle"), root.join("cycle"))?;
+        for path in [alias.join("magic"), root.join("cycle")] {
+            assert_eq!(
+                entry(path.as_os_str().as_bytes(), libc::O_PATH)
+                    .err()
+                    .and_then(|e| e.raw_os_error()),
+                Some(libc::ELOOP)
+            );
+        }
+        let mut deep = root.to_path_buf();
+        for _ in 0..20 {
+            deep.push("recursive");
+        }
+        let flags = libc::O_PATH | libc::O_DIRECTORY;
+        assert!(
+            entry(deep.as_os_str().as_bytes(), flags)?.metadata()?.is_dir(),
+            "40 links refused"
+        );
+        deep.push("alias");
+        assert_eq!(
+            entry(deep.as_os_str().as_bytes(), flags).err().and_then(|e| e.raw_os_error()),
+            Some(libc::ELOOP)
+        );
         Ok(())
     }
 

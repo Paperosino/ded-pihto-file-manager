@@ -1,4 +1,4 @@
-//! Metadata-only navigation across an ordinary symlink. An EXDEV from
+//! Descriptor-relative navigation across ordinary symlinks. An EXDEV from
 //! BENEATH is not permission to repeat the lookup with a weaker mask.
 use super::ProcPin;
 use crate::listing_volume::pinned_mount_id;
@@ -65,18 +65,53 @@ pub(super) fn redirect(
     name: &[u8],
     mask: ResolveFlags,
 ) -> rustix::io::Result<OwnedFd> {
+    walk(parent, name, mask, None)
+}
+
+/// Resolve an absolute entry whose fast lookup crossed a symlink boundary.
+/// Keep the requested access and creation flags private to the terminal open.
+/// This route is never used for anchored directory operations.
+pub(super) fn enter(
+    root: &File,
+    path: &[u8],
+    flags: OFlags,
+    mode: Mode,
+    mask: ResolveFlags,
+) -> rustix::io::Result<OwnedFd> {
+    walk(root, path, mask, Some((flags, mode)))
+}
+
+fn walk(
+    parent: &File,
+    name: &[u8],
+    mask: ResolveFlags,
+    terminal: Option<(OFlags, Mode)>,
+) -> rustix::io::Result<OwnedFd> {
     let mut dir = parent.try_clone().map_err(errno)?;
     let mut remaining = name.to_vec();
     let mut links = 0;
     loop {
         let (part, suffix) = remaining
             .split_at(remaining.iter().position(|&b| b == b'/').unwrap_or(remaining.len()));
+        let leaf = if part.is_empty() { b".".as_slice() } else { part };
+        if let Some((flags, mode)) = terminal.filter(|_| suffix.is_empty()) {
+            let strict = mask | ResolveFlags::NO_SYMLINKS;
+            if part == b".." {
+                return openat2(ascend(&dir, mask)?, c".", flags, mode, strict);
+            }
+            // Let the kernel enforce CREATE|EXCL and NOFOLLOW before trying
+            // to expand a link. Never run a side effect through a new link.
+            match openat2(&dir, leaf, flags, mode, strict) {
+                Err(Errno::LOOP) if !flags.contains(OFlags::NOFOLLOW) => {},
+                result => return result,
+            }
+        }
         let next = if part == b".." {
             ascend(&dir, mask)?
         } else {
             File::from(openat2(
                 &dir,
-                if part.is_empty() { b".".as_slice() } else { part },
+                leaf,
                 OFlags::PATH | OFlags::CLOEXEC | OFlags::NOFOLLOW,
                 Mode::empty(),
                 mask,
@@ -96,7 +131,7 @@ pub(super) fn redirect(
                 return Err(Errno::NAMETOOLONG);
             }
             if target.starts_with(b"/") {
-                dir = root()?;
+                dir = if terminal.is_some() { parent.try_clone().map_err(errno)? } else { root()? };
             }
             target.extend_from_slice(suffix);
             remaining = target;
@@ -107,6 +142,11 @@ pub(super) fn redirect(
             dir = next;
             remaining = tail.to_vec();
         } else {
+            // The final link disappeared between ELOOP and the metadata
+            // probe. A caller requesting data must never receive O_PATH.
+            if terminal.is_some() {
+                return Err(Errno::STALE);
+            }
             return Ok(next.into());
         }
     }

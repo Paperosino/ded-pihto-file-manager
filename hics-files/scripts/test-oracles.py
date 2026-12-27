@@ -33,6 +33,7 @@ class Oracles(unittest.TestCase):
     def test_warm_renderer_budget_and_complete_frames(self):
         def sample(count, nav):
             return dict(rows=count, navigation=nav, graphics_api="opengl", gl_renderer="llvmpipe",
+                        batch_ms=list(range(16, 176, 16)) if nav else [],
                         swap_ms=200, ready_ms=300, tab_ms=185 if count else 30, first_content_ms=40)
         rows = [sample(n, nav) for n, nav in ((0, False), (10000, False), (10000, True))
                 for _ in range(3)]
@@ -43,6 +44,7 @@ class Oracles(unittest.TestCase):
         validate = cli.view_perf_oracle.validate_warm
         validate(report)
         for mutation in (dict(reference=True), dict(samples=rows[:-1]), dict(exceeded=[]),
+                         dict(samples=rows[:-1]+[dict(rows[-1], batch_ms=list(range(15,165,15)))]),
                          dict(values=values | dict(large_tab_ms=40)), dict(quick=False)):
             with self.assertRaises(ValueError):
                 validate(report | mutation)

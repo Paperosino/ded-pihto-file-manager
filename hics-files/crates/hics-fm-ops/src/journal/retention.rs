@@ -95,6 +95,18 @@ impl Journal {
         recent: &[OpId],
         incoming: usize,
     ) -> Result<(), JournalError> {
+        let (expired, contiguous) = self.copy_expiry(recent, incoming)?;
+        if expired.is_empty() {
+            return Ok(());
+        }
+        self.compact(&expired, contiguous)
+    }
+
+    fn copy_expiry(
+        &self,
+        recent: &[OpId],
+        incoming: usize,
+    ) -> Result<(std::collections::BTreeSet<OpId>, bool), JournalError> {
         self.writable()?;
         let limit = self.limits.operations;
         let len = self.states.len();
@@ -106,7 +118,7 @@ impl Journal {
             || self.image.is_none()
             || self.events.len() != len * 3
         {
-            return Ok(());
+            return Ok(Default::default());
         }
         let cutoff = history_cutoff()?;
         let contiguous = self.only_clean_copies(&cutoff);
@@ -123,15 +135,15 @@ impl Journal {
                     }
             })
         {
-            return Ok(());
+            return Ok(Default::default());
         }
         let ids =
             self.events.iter().filter(|e| matches!(e.kind, EventKind::Begin { .. })).map(|e| e.op);
         if !ids.eq(recent.iter().copied()) {
-            return Ok(());
+            return Ok(Default::default());
         }
         let expired = recent.iter().take(len + incoming - limit).copied().collect();
-        self.compact(&expired, contiguous)
+        Ok((expired, contiguous))
     }
 
     fn compact(
@@ -139,6 +151,22 @@ impl Journal {
         expired: &std::collections::BTreeSet<OpId>,
         prefix: bool,
     ) -> Result<(), JournalError> {
+        if !self.replace_segment(expired, prefix, &[], 0)? {
+            return Err(JournalError::Capacity);
+        }
+        self.sync_rotation()
+    }
+
+    // Include the next normal window's Begins in the replacement itself.
+    // The old segment stays live until the complete new image is synced.
+    // Return false on insufficient space without expiring any old event.
+    fn replace_segment(
+        &mut self,
+        expired: &std::collections::BTreeSet<OpId>,
+        prefix: bool,
+        intents: &[u8],
+        budget: usize,
+    ) -> Result<bool, JournalError> {
         // Preserve unknown compatible fields byte-for-byte. Refuse if the file was
         // altered outside our writer, rather than replacing someone else's records.
         use std::os::unix::fs::FileExt;
@@ -177,6 +205,10 @@ impl Journal {
                 return Err(JournalError::UnsafeFile);
             }
         }
+        if kept.len().checked_add(budget).is_none_or(|n| n > self.limits.bytes) {
+            return Ok(false);
+        }
+        kept.extend_from_slice(intents);
         if self.file.metadata()?.len() != self.bytes as u64 {
             return Err(JournalError::UnsafeFile);
         }
@@ -214,6 +246,10 @@ impl Journal {
         self.events.retain(|e| !expired.contains(&e.op));
         self.states.retain(|id, _| !expired.contains(id));
         self.last_steps.retain(|id, _| !expired.contains(id));
+        Ok(true)
+    }
+
+    fn sync_rotation(&mut self) -> Result<(), JournalError> {
         if let Err(error) = self.directory.sync_all() {
             self.poisoned = true;
             return Err(error.into());
@@ -227,12 +263,13 @@ impl Journal {
     /// queue declines to ordinary admission before writing anything.
     pub(crate) fn begin_copy_window(
         &mut self,
+        recent: &[OpId],
         requests: &[(hics_fm_core::Uri, hics_fm_core::Uri, hics_fm_vfs::CopyFileOptions, u64)],
     ) -> Result<std::collections::VecDeque<(OpId, ObjectIdentity)>, JournalError> {
         use std::collections::VecDeque;
-        self.writable()?;
+        let (expired, contiguous) = self.copy_expiry(recent, requests.len())?;
         if !(2..=64).contains(&requests.len())
-            || self.states.len() + requests.len() > self.limits.operations
+            || self.states.len() - expired.len() + requests.len() > self.limits.operations
             || !self.reservations.is_empty()
         {
             return Ok(VecDeque::new());
@@ -266,7 +303,7 @@ impl Journal {
                     symlink: None,
                 },
             )?;
-            self.validate(&begin)?;
+            self.validate_after_rotation(&begin, expired.len())?;
             let start = encoded.len();
             serde_json::to_writer(&mut encoded, &begin)
                 .map_err(|_| JournalError::Invalid("copy intent"))?;
@@ -287,18 +324,27 @@ impl Journal {
             records.push(begin);
             ids.push_back((op, observed));
         }
-        // Operation count was checked above. No other writer can consume
-        // capacity between this check and installation of the remaining slots.
-        if self.events.len() + records.len() * 3 > self.limits.events
-            || self.bytes.checked_add(budget).is_none_or(|n| n > self.limits.bytes)
-        {
+        // A planned rotation can only retire complete, settled copy triples.
+        if self.events.len() - expired.len() * 3 + records.len() * 3 > self.limits.events {
             return Ok(VecDeque::new());
         }
-        // Keep individual JSONL recovery records, including on a short write.
-        self.write_records(&encoded, true)?;
+        if expired.is_empty() {
+            if self.bytes.checked_add(budget).is_none_or(|n| n > self.limits.bytes) {
+                return Ok(VecDeque::new());
+            }
+            self.write_records(&encoded, true)?;
+        } else if !self.replace_segment(&expired, contiguous, &encoded, budget)? {
+            return Ok(VecDeque::new());
+        }
         self.reservations = remaining;
         for begin in records {
             self.accept(begin);
+        }
+        // The new name is visible, so mirror the exact pending intents even
+        // on a lost directory sync acknowledgement. Poison before returning
+        // an error; no copy may start before both barriers have succeeded.
+        if !expired.is_empty() {
+            self.sync_rotation()?;
         }
         Ok(ids)
     }
@@ -343,6 +389,85 @@ mod tests {
     }
 
     #[test]
+    fn rotation_includes_exact_window_intents_and_refuses_foreign_history()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        let limits = Limits { events: 9, operations: 3, ..Limits::default() };
+        let mut journal = Journal::open(&path, limits)?;
+        let mut options = CopyFileOptions::private_data();
+        options.expected_source = Some(LocalIdentity {
+            device_major: 1,
+            device_minor: 2,
+            inode: 3,
+            mount_id: None,
+            birth: None,
+        });
+        let source = Uri::parse("file:///source")?;
+        let requests = [
+            (source.clone(), Uri::parse("file:///first")?, options, 1),
+            (source.clone(), Uri::parse("file:///second")?, options, 1),
+            (source, Uri::parse("file:///third")?, options, 1),
+        ];
+        let previous = journal.begin_copy_window(&[], &requests)?;
+        assert_eq!(previous.len(), 3);
+        let mut recent = Vec::new();
+        for ((op, _), (_, target, _, _)) in previous.into_iter().zip(&requests) {
+            recent.push(op);
+            journal.append(Event::new(
+                op,
+                EventKind::StepDone {
+                    observed: None,
+                    step: 0,
+                    created: Some(target.to_string()),
+                    tmp: None,
+                    unsafe_direct: false,
+                },
+            )?)?;
+            journal.append(Event::new(
+                op,
+                EventKind::Commit { warnings: None, items: 1, bytes: 1 },
+            )?)?;
+        }
+        let requests = &requests[..2];
+        let old = std::fs::read(&path)?;
+        let old_inode = journal.file.metadata()?.ino();
+        recent.reverse();
+        assert!(journal.begin_copy_window(&recent, requests)?.is_empty(), "evicted unrelated job");
+        recent.reverse();
+        journal.limits.bytes = 16384;
+        assert!(
+            journal.begin_copy_window(&recent, requests)?.is_empty(),
+            "exceeded terminal budget"
+        );
+        journal.limits = limits;
+        assert_eq!(journal.file.metadata()?.ino(), old_inode);
+        assert_eq!(std::fs::read(&path)?, old, "declined windows cannot rotate");
+        let group = journal.begin_copy_window(&recent, requests)?;
+        assert_eq!(group.len(), 2);
+        assert_ne!(journal.file.metadata()?.ino(), old_inode);
+        assert_eq!(journal.reservations.len(), 2);
+        let contents = std::fs::read(&path)?;
+        assert_eq!(journal.image.as_deref(), Some(contents.as_slice()));
+        let mut lines = contents.split_inclusive(|byte| *byte == b'\n');
+        for retained in old.split_inclusive(|b| *b == b'\n').filter(|line| {
+            serde_json::from_slice::<Event>(line).is_ok_and(|event| event.op == recent[2])
+        }) {
+            assert_eq!(lines.next(), Some(retained), "changed retained copy");
+        }
+        assert_eq!(lines.count(), 2, "expected exactly two new Begin records");
+        drop(journal);
+        let reopened = Journal::open_existing(&path, limits)?;
+        assert_eq!(reopened.state(recent[0]), None);
+        assert_eq!(reopened.state(recent[1]), None);
+        assert_eq!(reopened.state(recent[2]), Some(State::Committed));
+        for (op, _) in group {
+            assert_eq!(reopened.state(op), Some(State::Pending));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn copy_window_reserves_whole_group_before_writing() -> Result<(), Box<dyn std::error::Error>> {
         let root = tempfile::tempdir()?;
         let path = root.path().join("undo.jsonl");
@@ -362,7 +487,7 @@ mod tests {
         for limits in [Limits { events: 5, ..Limits::default() }, Limits::new(16384, 8192, 6, 2)] {
             let mut journal = Journal::open(&path, limits)?;
             assert!(
-                journal.begin_copy_window(&requests)?.is_empty(),
+                journal.begin_copy_window(&[], &requests)?.is_empty(),
                 "insufficient terminal capacity must decline the entire window"
             );
             assert!(journal.reservations.is_empty(), "decline leaked a reservation");
@@ -370,7 +495,7 @@ mod tests {
         }
         let limits = Limits { events: 6, operations: 2, ..Limits::default() };
         let mut journal = Journal::open(&path, limits)?;
-        let ids = journal.begin_copy_window(&requests)?;
+        let ids = journal.begin_copy_window(&[], &requests)?;
         assert_eq!(ids.len(), 2, "exact event and operation capacity must suffice");
         let raw = std::fs::read(&path)?;
         assert_eq!(journal.image.as_deref(), Some(raw.as_slice()), "rotation image diverged");

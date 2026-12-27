@@ -179,6 +179,12 @@ def validate_warm(report):
         group = rows[n*i:n*(i+1)]
         groups.append(group)
         for row in group:
+            if nav:
+                times = row.get("batch_ms", [])
+                if (len(times) != 10 or not all(positive(t) for t in times)
+                        or times[-1] > row["tab_ms"]
+                        or any(b-a < 16 for a,b in zip(times,times[1:]))):
+                    raise ValueError("missing, early or late navigation batch")
             if (row["rows"] != size or row["navigation"] is not nav
                     or row["graphics_api"] != profile.removeprefix("wayland-")
                     or not all(positive(row[k]) for k in ("swap_ms", "ready_ms", "tab_ms"))

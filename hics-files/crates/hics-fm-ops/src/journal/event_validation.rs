@@ -31,6 +31,21 @@ impl Journal {
     }
 
     pub(super) fn validate(&self, event: &Event) -> Result<(), JournalError> {
+        self.validate_after_rotation(event, 0)
+    }
+
+    // Only the prechecked, complete triples removed by this same atomic
+    // replacement free slots. Identity checks still see the entire history.
+    pub(super) fn validate_after_rotation(
+        &self,
+        event: &Event,
+        retired: usize,
+    ) -> Result<(), JournalError> {
+        if retired != 0
+            && !matches!(event.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+        {
+            return Err(JournalError::Invalid("rotation requires a copy intent"));
+        }
         let history = self.validation_history(event);
         validation::copy_and_archive_event_valid(history, event)?;
         if let Some([root, member]) = event.trash_chain {
@@ -188,7 +203,7 @@ impl Journal {
                 "unknown version, invalid retirement intent or nil ID",
             ));
         }
-        if self.events.len() >= self.limits.events {
+        if self.events.len() - retired * 3 >= self.limits.events {
             return Err(JournalError::Capacity);
         }
         let uri = |text: &str| {
@@ -303,7 +318,7 @@ impl Journal {
                 if self.states.contains_key(&event.op) {
                     return Err(JournalError::Invalid("duplicate begin"));
                 }
-                if self.states.len() >= self.limits.operations {
+                if self.states.len() - retired >= self.limits.operations {
                     return Err(JournalError::Capacity);
                 }
                 if !matches!(

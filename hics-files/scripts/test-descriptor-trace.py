@@ -19,6 +19,8 @@ CASES = {
              r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "config\.toml", 0'),
     },
     "backend-local": {
+        "namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags":
+            (r'openat2\(\d+, "via-parent", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',),
         "mime::source::mime_probe_refuses_substitution_and_retains_parent":
             (r'openat2\(\d+, "item", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',),
         "trash::publish::claim_probes_and_rollback_stay_with_the_original_pair":
@@ -98,5 +100,8 @@ with tempfile.TemporaryDirectory(prefix="fm-trace-") as directory:
             if test.startswith(("native::auth::hosts::", "native::transfer::positioned::")) and re.search(
                     r'open(?:at2?)?\([^\n]*"/proc/(?:thread-)?self/fd/\d+"', log):
                 raise RuntimeError("pinned input reopened by pathname")
+            if test.startswith("namespace::tests::root_entry") and re.search(
+                    r'openat2\(AT_FDCWD, "/[^"]+', log):
+                raise RuntimeError("absolute entry bypassed the pinned root")
             check(log, expected)
             print("PASS descriptor", test, flush=True)

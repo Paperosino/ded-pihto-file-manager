@@ -69,33 +69,38 @@ Button {
             }
         }
     }
-    background: Rectangle {
-        color: control.checked ? Theme.primaryContainer : "transparent"
-        radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium :
-                                                                     Theme.radiusLarge
+    // Background geometry is owned by Button. Keep label measurements and
+    // keyboard/focus handling alive, but allocate paint and motion only on show.
+    background: Loader {
+        active: control.visible
+        sourceComponent: Rectangle {
+            color: control.checked ? Theme.primaryContainer : "transparent"
+            radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium :
+                                                                         Theme.radiusLarge
 
-        border.width: control.activeFocus ? Theme.focusStrokeWidth : 0
-        border.color: Theme.focusRingColor
-        Rectangle {
-            anchors.fill: parent
-            radius: parent.radius
-            color: control.contentColor
-            opacity: !control.enabled ? 0 : control.down ? 0.1 : control.hovered ? 0.08 : 0
-            Behavior on opacity {
-                enabled: Motion.effectsEnabled
-                NumberAnimation {
-                    duration: Motion.hoverDuration
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Motion.hoverCurve
+            border.width: control.activeFocus ? Theme.focusStrokeWidth : 0
+            border.color: Theme.focusRingColor
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: control.contentColor
+                opacity: !control.enabled ? 0 : control.down ? 0.1 : control.hovered ? 0.08 : 0
+                Behavior on opacity {
+                    enabled: Motion.effectsEnabled
+                    NumberAnimation {
+                        duration: Motion.hoverDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Motion.hoverCurve
+                    }
                 }
             }
-        }
-        Behavior on radius {
-            enabled: Motion.effectsEnabled
-            NumberAnimation {
-                duration: Motion.pressDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.pressCurve
+            Behavior on radius {
+                enabled: Motion.effectsEnabled
+                NumberAnimation {
+                    duration: Motion.pressDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Motion.pressCurve
+                }
             }
         }
     }

@@ -150,14 +150,14 @@ impl OperationEngine {
             let requests = if grouped || !recent.is_empty() {
                 let (requests, remaining) = engine
                     .journal(move |journal| {
-                        if !recent.is_empty() {
-                            journal.prepare_copy_slots(&recent, requests.len())?;
-                        }
                         let prepared = if grouped {
-                            journal.begin_copy_window(&requests)?
+                            journal.begin_copy_window(&recent, &requests)?
                         } else {
                             VecDeque::new()
                         };
+                        if prepared.is_empty() && !recent.is_empty() {
+                            journal.prepare_copy_slots(&recent, requests.len())?;
+                        }
                         Ok((requests, prepared))
                     })
                     .await?;

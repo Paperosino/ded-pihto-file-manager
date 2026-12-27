@@ -60,6 +60,33 @@ mod tests {
     };
 
     #[test]
+    fn concurrent_sweep_defers_and_next_scan_reaps_only_abandoned_marker() -> io::Result<()> {
+        let tmp =
+            tempfile::Builder::new().permissions(fs::Permissions::from_mode(0o700)).tempdir()?;
+        let root = Root::open(tmp.path(), rustix::process::getuid().as_raw(), true)?;
+        let dir = tmp.path().join("hics-fm");
+        let guard = File::open(&dir)?;
+        flock(&guard, FlockOperation::NonBlockingLockExclusive)?;
+        let id = ulid::Ulid::new().to_string();
+        let marker = dir.join(format!(".archive-{id}"));
+        let mount = dir.join(&id);
+        fs::create_dir(&mount)?;
+        fs::set_permissions(&mount, fs::Permissions::from_mode(0o700))?;
+        let held = File::create_new(&marker)?;
+        held.set_permissions(fs::Permissions::from_mode(0o600))?;
+        root.sweep(64, marker_id)?;
+        assert!(mount.is_dir() && marker.is_file(), "crossed another creator's lock");
+        flock(&held, FlockOperation::NonBlockingLockExclusive)?;
+        drop(guard);
+        root.sweep(64, marker_id)?;
+        assert!(mount.is_dir() && marker.is_file(), "reaped a live marker");
+        drop(held);
+        root.sweep(64, marker_id)?;
+        assert_eq!(fs::read_dir(dir)?.count(), 0);
+        Ok(())
+    }
+
+    #[test]
     fn release_removes_only_empty_mount_and_matching_marker() -> io::Result<()> {
         let root =
             tempfile::Builder::new().permissions(fs::Permissions::from_mode(0o700)).tempdir()?;

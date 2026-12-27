@@ -8,7 +8,8 @@ mod mime;
 mod thumbnail_io;
 mod thumbnails;
 pub use mime::{
-    MimeCache, ObjectKind, SNIFF_LIMIT, matches_glob as matches_mime_glob, mime_by_name,
+    MimeCache, ObjectKind, SNIFF_LIMIT, current_input as current_mime_input,
+    matches_glob as matches_mime_glob, mime_by_name, open_input as open_mime_input,
     resolve as resolve_mime, resolve_path as mime_for_path, search_paths as mime_search_paths,
     text_or_binary,
 };
