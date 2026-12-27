@@ -1564,9 +1564,26 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1124,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/view_provider.rs",
+        "crates/hics-fm-qt/src/lib.rs",
+        "qml/Hics/Files/ProviderColumns.qml",
+        "qml/Hics/Files/qmldir",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "examples/table-view/table.json"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-121.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:PALETTE",
+        "gui:VIEWS",
+        "rust:hics-fm-qt:model::view_provider::tests::loads_bounded_table_from_profile",
+        "rust:hics-fm-qt:model::view_provider::tests::rejects_incompatible_table_or_code",
+        "script:table-view"
+      ]
     },
     {
       "id": "REQ-API-122",

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "REQ-API-121",
+  "spec": "| REQ-API-121 | Публичный API режимов вида версионирован (SemVer), QML-модуль `Hics.Files 1.0`; сторонний вид подключается без патча ядра | MUST | G-07, F-06 | пример-плагин «таблица с произвольными колонками» в `examples/` |",
+  "build": "9ac6b5df, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Пользовательская таблица определяется данными, без загрузки стороннего кода. Одна таблица на профиль. Общая модель списка, выбор и возврат к штатному виду. Публичный формат в examples/table-view/README.md.",
+  "criteria": [
+    {
+      "condition": "Публичный SemVer API и QML-модуль Hics.Files 1.0",
+      "route": "Профиль с table.json 1.0.0 и второй профиль с 2.0.0",
+      "expected": "Совместимое описание доступно, недопустимое не заменяет штатные виды",
+      "observed": "Проверены ограничения схемы, размер и версия. Вторая сессия сохраняет список без пункта расширения и пустого промежутка.",
+      "check": "script:table-view + gui:VIEWS + rust:hics-fm-qt:model::view_provider::tests::loads_bounded_table_from_profile + rust:hics-fm-qt:model::view_provider::tests::rejects_incompatible_table_or_code",
+      "probes": [
+        "script:table-view",
+        "gui:VIEWS",
+        "rust:hics-fm-qt:model::view_provider::tests::loads_bounded_table_from_profile",
+        "rust:hics-fm-qt:model::view_provider::tests::rejects_incompatible_table_or_code"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Сторонний вид без патча ядра и пример таблицы с произвольными колонками",
+      "route": "Установка examples/table-view/table.json в отдельный профиль. Меню вида, My table, Ctrl+A, Список",
+      "expected": "Колонки в заданном порядке с настоящими значениями. Доступно выделение и переключение обратно.",
+      "observed": "В том же бинарнике появились Suffix и txt для a.txt, выделение и возврат в штатный список работают.",
+      "check": "gui:VIEWS + gui:PALETTE + script:table-view",
+      "probes": [
+        "gui:VIEWS",
+        "gui:PALETTE",
+        "script:table-view"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

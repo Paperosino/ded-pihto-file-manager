@@ -1,0 +1,135 @@
+{
+  "id": "REQ-API-121",
+  "schema": 2,
+  "sources": "0a0a0c65060d743f6ad86c174735d0fdb327b45711499d0234aa1737495d5e1c",
+  "requirement": "6e0436788d245c43ad58dadfbf860e4a1866ed4919d4a724748983b3ae8b4936",
+  "matrix": "a9385e39a6a11fc077d3b6dcf2a1f75ea2a3cf1f664efbab83de38929b6440bd",
+  "spec": "df2945138f76be83db9fef0ab597e9034554fa05ba47aaa849856331d8a3e656",
+  "status": "PASS",
+  "mode": "development",
+  "base": "7980688b12efaf6c84146f0a556308e1510eee08",
+  "binary": "c906a5b96a5de69310a22d69f6ae3c151a22d913722f1061cbeb2ee2006ca937",
+  "cli": "bed1a6382998a437cac7c6d730c7a814d0e59f95ee88c0170300634cfdc63c70",
+  "environment": "7a2a38819d4d27208328659c266009eabcb54ee2aaea3a2c55ba8e62c09ecd49",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2fa70b95c3eff4ef34322eff7eedfc2e8cac136c9d3b1fff5d2aaca8d4f3db1b"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "3e89d8cd667e391262e958ba5902634fabbfe5d903ae18cbf0056271514a0f5c",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "19581e43e5deb3e843383dc682ab1b76fc4f6e7d5ef72cfced33a2f3bc8c6f9f",
+      "cacheKey": "878a5195388be3ce3c7a8c56f3c09e881047c0b03d817d02d57f8d0b41376bef",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f15eb8eeda0180c340f75efbd283ccb7bc1af706ba437a74b378667c3f4c76",
+      "cacheKey": "6697037a5d9642268df4b683201d436f6b97a6577b3b2c515b2f22ec62901932",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4b55c1696847922b82a61c1dd02f4a3284bbd392f08f17307ad5a6425ffff91a",
+      "cacheKey": "a46936bdd626f3c7212c9cb1a1a7571ad7747e2cf0bfa3e0165196f2dd90e57e",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::view_provider::tests::loads_bounded_table_from_profile": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "68b5ba5facddbb96ecc4c30b1cce8609c02dfe8898716460ee3f258aa4054f0d",
+      "cacheKey": "209502807316d7b1f6f6d2cfd64f8d3220f0691f03657cd8b8b1c24c220f1468",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::view_provider::tests::rejects_incompatible_table_or_code": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "544f5b8cc40243b82946cd81c3f1e1849729049bd68eb5f6f8694b7308ee1591",
+      "cacheKey": "25ce39ccd6f3e35aece3860f9fe8c12aac1d966b33568f02de679ea4d818df1e",
+      "reused": false
+    },
+    "script:table-view": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5209a66061486ce4b1c9988ba67dc01c425e034447f66119cfad1a885532cd24"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5948471212011c7a76d06e9c6546caa68cd7086cbb267e037b6cf988738e3f08",
+      "cacheKey": "bf35573cc140d14c3b41d4dc64465ada26f9f8096000c4f98c66796df200b64d",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "949da107ce9faf76738869e68cd08f91ba05fd71454637d428f4d838b2d5e345",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2b30e6a4c31b396fb277dfbc33e1ba9b257745a997d0a23f761eedfa2d63216f",
+      "cacheKey": "e0d45dad6f4a36cc68c20e81bba935acfb5f61920ab08da79c802731cfae54a4",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5f33ac59ed4620aa4a3980a090a96997e3d8a30d6dc0079dc3b02643dc5a089f",
+      "cacheKey": "5f707de9c090488d3e05a0e2af143642a8c388578c0c2deda45d1c538d1b593e",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fca99b4340c64d70f780b9d1cd0eeaf46ce53368685ca472581c668701f2a3d3",
+      "cacheKey": "9bcd08062dad936a007c1f26bdaa6c7f2b28d962149f4e927e59501b559d280b",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3181e7127f1e00a032992c7e1d46d9f93375c55607bdd9cdd0e89d9922ed9629"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "300df550ecce9053dd074acd0e20fa4ee3f48af678265e3e4857db76be9f4768"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "529146c4f2b76d8c73f41eda3a720d932478951049860613dcd8c96164c34c57"
+    }
+  },
+  "frames": {
+    "PALETTE": {
+      "path": "PALETTE/frames/461240-25.png",
+      "png": "e2eb1d10985cb73d3cdba9308bf7b687b3431d21f2537e2c2f107c0127dd38b5",
+      "observation": "В светлой палитре фокус на Дерево, сочетание справа не наезжает на название. Поле поиска и закрытие разделены."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/461283-5.png",
+      "png": "1681b0579cf23e66b8a6fcfa48c48d5a9ec29f59df94340e6d79e61c147df99a",
+      "observation": "Сетка с тремя значками во время перехода от списка, уходящие подписи просвечивают. Индикатор размера полностью внутри панели."
+    }
+  }
+}
