@@ -416,10 +416,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Ремонт конфигурации после подмены родителя и файла",
+      "expected": "Данные и резервная копия остаются в закреплённом каталоге. Чужой файл не заменяется.",
+      "observed": "Подмена листа и magic link отклонены. strace подтвердил openat2, renameat2 и NOREPLACE для .bak.1.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-qt:preferences::persistence::config_and_backup_follow_pinned_parent + rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-qt:preferences::persistence::config_and_backup_follow_pinned_parent",
+        "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том.",
       "verdict": "NOT RUN",
-      "reason": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется сквозная трассировка за пределами 11 сценариев. Сравнение inode и unlinkat остаются разными вызовами."
+      "reason": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Требуется трассировка за пределами 12 сценариев. Чтение внешней символьной ссылки конфига допускает NO_MAGICLINKS без BENEATH. Проверка и замена существующего файла разделены."
     }
   ],
-  "criteria_change": "Дополнение f7d5e293. Функциональные проверки и отдельные локальные измерения. Полный критерий остаётся открытым."
+  "criteria_change": "8abbfd8f. Дополнительная диагностика без принятия требования. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

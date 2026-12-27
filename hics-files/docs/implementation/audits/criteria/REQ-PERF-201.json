@@ -120,9 +120,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Проверка прав анонимного файла и журнала Undo до публикации группы",
+      "expected": "Проверить коррекцию прав и исключить использование чужого резерва журнала",
+      "observed": "Проверены неизменённый режим и неэффективный chmod, повторное чтение группы, дубликат и нехватка резерва.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections + rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes + rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections",
+        "rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes",
+        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE`",
       "verdict": "FAIL",
-      "reason": "VFS 251,68 мс, cp 132,21 мс. Превышены 120 мс и 1,5× cp.",
+      "reason": "VFS 237,13 мс, cp 130,07 мс. Превышены 120 мс и 1,5× cp.",
       "observed": "Release VFS 248,30 мс при бюджете 120 мс. Пакеты по 64 файла, 79 групп без fallback.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -132,5 +145,5 @@
       ]
     }
   ],
-  "criteria_change": "Дополнение f7d5e293. Функциональные проверки и отдельные локальные измерения. Полный критерий остаётся открытым."
+  "criteria_change": "8abbfd8f. Дополнительная диагностика без принятия требования. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

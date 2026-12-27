@@ -133,9 +133,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Проверка прав анонимного файла и журнала Undo до публикации группы",
+      "expected": "Проверить коррекцию прав и исключить использование чужого резерва журнала",
+      "observed": "Проверены неизменённый режим и неэффективный chmod, повторное чтение группы, дубликат и нехватка резерва.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections + rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes + rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections",
+        "rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes",
+        "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "F5 normal 1725 мс при бюджете 250 мс. 159 синхронизаций журнала.",
+      "reason": "F5 normal 1703 мс при бюджете 250 мс, 159 синхронизаций журнала.",
       "observed": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -145,5 +158,5 @@
       ]
     }
   ],
-  "criteria_change": "Дополнение f7d5e293. Функциональные проверки и отдельные локальные измерения. Полный критерий остаётся открытым."
+  "criteria_change": "8abbfd8f. Дополнительная диагностика без принятия требования. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }
