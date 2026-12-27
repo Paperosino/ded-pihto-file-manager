@@ -608,10 +608,10 @@ show_in_places=true
         let rows = saved_rows(&profile.search)?;
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0]["uri"], "search:///.hics-saved/61");
-        assert!(rows[0].get("scope").is_none());
-        assert!(rows[0].get("query").is_none());
+        assert!(rows[0].get("scope").is_none(), "scope leaked to sidebar");
+        assert!(rows[0].get("query").is_none(), "query leaked to sidebar");
         assert_eq!(rows[0]["available"], true);
-        assert!(!cache.exists(), "sidebar started the index");
+        hics_fm_test_fs::assert_absent!(cache);
         fs::write(&path, "[[invalid")?;
         let (json, failed) = snapshot(&profile)?;
         assert!(failed, "malformed definition not reported");
