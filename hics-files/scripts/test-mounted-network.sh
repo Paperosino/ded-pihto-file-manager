@@ -4,6 +4,12 @@ set -euo pipefail
 umask 077
 source "$(dirname "$0")/network-guest-release.sh"
 v=$(network_guest_release)
+if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
+    [[ ${HICS_NFS_BENCH:-0} == 0 && ${HICS_NATIVE_ONLY:-0} == 0 ]] || {
+        echo 'NFS squash test requires a dedicated guest' >&2
+        exit 1
+    }
+fi
 rootdir=/var/tmp/dpfm
 [[ -O $rootdir && ! -L $rootdir && $(findmnt -n -o FSTYPE -T "$rootdir") == btrfs ]]
 export CARGO_TARGET_DIR="$rootdir/target-base" TMPDIR="$rootdir/tmp" CARGO_BUILD_JOBS=2
@@ -107,6 +113,11 @@ echo 'root:x:0:' >root/etc/group
 echo '127.0.0.1 localhost' >root/etc/hosts
 echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check)' >root/etc/exports
 touch root/etc/fstab root/export/probe
+if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
+    echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check,root_squash,anonuid=65534,anongid=65534)' >root/etc/exports
+    touch root/nfs-squash
+    mkdir -m 777 root/export/squash
+fi
 if [[ ${HICS_NFS_BENCH:-0} == 1 ]];then
     touch root/nfs-budget
     mkdir -m 777 root/export/budget
@@ -128,7 +139,7 @@ if [[ ! -f /native-only ]];then
 modprobe nfsd
 modprobe nfsv4
 mount -t nfsd nfsd /proc/fs/nfsd
-if [[ -f /nfs-budget ]];then
+if [[ -f /nfs-budget || -f /nfs-squash ]];then
     echo 10 >/proc/fs/nfsd/nfsv4leasetime
     echo 10 >/proc/fs/nfsd/nfsv4gracetime
 fi
@@ -143,7 +154,7 @@ check stale
 umount /mnt
 timeout 10 mount -i -t nfs -o addr=127.0.0.1,clientaddr=127.0.0.1,vers=4.2,hard,actimeo=0 127.0.0.1:/ /mnt
 stat /mnt/probe
-if [[ -f /nfs-budget ]];then
+if [[ -f /nfs-budget || -f /nfs-squash ]];then
     # Separate the server's state recovery period from the first read of the measured file.
     timeout 25 cat /mnt/probe >/dev/null
     timeout 40 nfs-copy
@@ -303,6 +314,9 @@ fi
 timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/modules/$v/vmlinuz -drive file=disk,if=virtio,format=raw -net none "${usb[@]}" -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
 
 grep '^PASS:' boot.log
+if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
+    grep -q '^PASS: NFS root_squash ' boot.log
+fi
 # The VM can reset before its serial console drains. Require durable guest completion.
 debugfs -R 'cat /completed' disk 2>/dev/null | grep -x 'MOUNTS-PASS' >/dev/null
 if [[ -n $mtp_package ]]; then

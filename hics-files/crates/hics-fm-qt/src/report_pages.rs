@@ -170,6 +170,7 @@ impl ReportPages {
                     ("capabilitiesDenied", "capabilities"),
                     ("xattrsUnsupported", "xattr"),
                     ("ownerDenied", "ownership"),
+                    ("nfsServerDenied", "nfs-server-restriction"),
                     ("specialBitsCleared", "special mode"),
                 ] {
                     if row.get("metadataWarnings").and_then(|v| v.get(key)).and_then(Value::as_bool)

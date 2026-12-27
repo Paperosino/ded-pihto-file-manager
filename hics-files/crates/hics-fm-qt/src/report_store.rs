@@ -214,13 +214,13 @@ fn validate(report: &Value) -> io::Result<String> {
             }
         }
         if let Some(flags) = row.get("metadataWarnings") {
-            // Reports saved before ownership warnings existed omit the last two
+            // Reports saved before ownership warnings existed omit the optional
             // fields. Their absence means false; if present, each must be boolean.
             if !flags.is_object()
                 || ["xattrsUnsupported", "selinuxDenied", "capabilitiesDenied"]
                     .iter()
                     .any(|key| !flags.get(*key).is_some_and(Value::is_boolean))
-                || ["ownerDenied", "specialBitsCleared"]
+                || ["ownerDenied", "specialBitsCleared", "nfsServerDenied"]
                     .iter()
                     .filter_map(|key| flags.get(*key))
                     .any(|value| !value.is_boolean())

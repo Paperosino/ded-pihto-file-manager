@@ -119,6 +119,7 @@ fn cli_exposes_committed_warnings_without_reclassifying_or_rewriting()
                 selinux_denied: false,
                 capabilities_denied: false,
                 owner_denied: false,
+                nfs_server_denied: false,
                 special_bits_cleared: false,
             }),
         },

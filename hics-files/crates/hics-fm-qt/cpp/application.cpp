@@ -7864,6 +7864,20 @@ void SmokeProbe::check() {
         if(m_copyReportStage==1) {if(!recovery->property("opened").toBool())return;m_copyReportStage=2;if(!click("lastCopyReportButton")){finishSmoke(380);return;}return;}
         if(m_copyReportStage==2) {
             if(!report->property("opened").toBool())return;
+            // Synthetic warning rows exercise the actual QML detail formatter.
+            // The NFS guest independently proves the underlying syscall refusal.
+            for (const bool denied : {false, true}) {
+                const QVariantMap flags{{"ownerDenied", true}, {"nfsServerDenied", denied}};
+                const QVariantMap row{{"uri", "file:///probe"}, {"metadataWarnings", flags}};
+                QVariant detail;
+                if (!QMetaObject::invokeMethod(report, "fullText", Q_RETURN_ARG(QVariant, detail),
+                                               Q_ARG(QVariant, QVariant(row)))
+                    || detail.toString().contains("NFS") != denied) {
+                    finishSmoke(925);
+                    return;
+                }
+            }
+            std::fprintf(stderr, "PASS: NFS and local ownership warning details differ\n");
             if (!m_copyReportPagesChecked && qEnvironmentVariableIntValue("HICS_FM_SMOKE_ERROR_EXPORT") == 1) {
                 if (!click("copyReportErrors")) { finishSmoke(922); return; }
                 const auto text = QGuiApplication::clipboard()->text();

@@ -613,6 +613,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-SEC-046": ("script:archive-legacy",),
         "REQ-ARCV-055": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
         "REQ-ARCV-056": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
+        "REQ-META-127": ("gui:REPORT",),
         "REQ-A11Y-042": ("script:keyboard-speech","script:accessible-rows","script:keyboard",
                          "gui:KEYS","gui:PASTE_CONFLICT","gui:TRASH","gui:BATCH"),
         "REQ-KBD-131": ("script:keyboard-extended","script:keyboard-routes","script:command-palette","script:keyboard",

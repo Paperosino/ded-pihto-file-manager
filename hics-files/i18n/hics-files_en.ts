@@ -601,6 +601,10 @@
             <translation>Unavailable</translation>
         </message>
         <message>
+            <source>The NFS server restricts changes to file metadata.</source>
+            <translation>The NFS server restricts changes to file metadata.</translation>
+        </message>
+        <message>
             <source>Extended attributes were not preserved: the filesystem does not support them.</source>
             <translation>Extended attributes were not preserved: the filesystem does not support them.</translation>
         </message>

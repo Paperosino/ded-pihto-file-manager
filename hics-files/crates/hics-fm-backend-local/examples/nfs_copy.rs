@@ -1,4 +1,4 @@
-//! Guest-only frozen-server exercise launched by scripts/test-mounted-network.sh.
+//! Guest-only NFS exercises launched by scripts/test-mounted-network.sh.
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::{CopyFileOptions, OpContext, VfsBackend, VfsError, mounts::MountPlan};
@@ -13,6 +13,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     if std::path::Path::new("/nfs-budget").is_file() {
         return runtime.block_on(benchmark());
+    }
+    if std::path::Path::new("/nfs-squash").is_file() {
+        return runtime.block_on(root_squash());
     }
     let result = runtime.block_on(async {
         let mounts = MountPlan::load().await;
@@ -48,6 +51,55 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     runtime.shutdown_background();
     result
+}
+
+/// REQ-META-127. The client and the server share a guest, so the direct
+/// ext4 view is an independent oracle for identities, bytes and xattrs.
+async fn root_squash() -> Result<(), Box<dyn std::error::Error>> {
+    use rustix::fs::{XattrFlags, fgetxattr, fsetxattr};
+    use std::{
+        fs,
+        os::unix::fs::{MetadataExt, PermissionsExt},
+    };
+    let payload = b"root-owned source";
+    let key = "user.hics-test";
+    // Create as guest root: mkfs -d imports the host builder's uid.
+    let original = "/export/root-probe";
+    fs::write(original, payload)?;
+    fs::set_permissions(original, fs::Permissions::from_mode(0o644))?;
+    let server = fs::File::open(original)?;
+    assert_eq!(server.metadata()?.uid(), 0);
+    fsetxattr(&server, key, b"before", XattrFlags::empty())?;
+    let client = fs::File::open("/mnt/root-probe")?;
+    let mut buffer = [0; 32];
+    let size = fgetxattr(&client, key, buffer.as_mut_slice())?;
+    assert_eq!(&buffer[..size], b"before");
+    let denial = fsetxattr(&client, key, b"after", XattrFlags::empty());
+    assert!(
+        matches!(denial, Err(rustix::io::Errno::PERM | rustix::io::Errno::ACCESS)),
+        "{denial:?}"
+    );
+    let size = fgetxattr(&server, key, buffer.as_mut_slice())?;
+    assert_eq!(&buffer[..size], b"before");
+
+    let mounts = MountPlan::load().await;
+    let input = Uri::parse("file:///export/root-probe")?;
+    let target = Uri::parse("file:///mnt/squash/copied")?;
+    let context = mounts.copy_context(&input, &target, &OpContext::new(DirGeneration(1)));
+    assert!(context.deadline.is_some());
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_owner = true;
+    options.allow_metadata_warnings = true;
+    let receipt = LocalBackend.copy_file(&input, &target, options, context).await?;
+    assert!(receipt.warnings.owner_denied && receipt.warnings.nfs_server_denied, "{receipt:?}");
+    let copy = "/export/squash/copied";
+    let metadata = fs::metadata(copy)?;
+    assert_eq!((metadata.uid(), metadata.gid()), (65534, 65534));
+    assert_eq!(fs::read(copy)?, payload);
+    assert_eq!(fs::read(original)?, payload);
+    assert_eq!(fs::read_dir("/export/squash")?.count(), 1);
+    println!("PASS: NFS root_squash owner_denied nfs_server_denied uid/gid=65534 xattr={denial:?}");
+    Ok(())
 }
 
 async fn benchmark() -> Result<(), Box<dyn std::error::Error>> {

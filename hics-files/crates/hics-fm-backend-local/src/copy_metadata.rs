@@ -284,6 +284,8 @@ impl Snapshot {
         for attribute in &self.attributes {
             context.check()?;
             if let Err(error) = set(&attribute.name, &attribute.value) {
+                let denied = matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES));
+                warnings.nfs_server_denied |= denied && nfs_target(target);
                 let error = metadata_error(error, uri);
                 if !degrade(&error, &attribute.name, self.allow_warnings, &mut warnings) {
                     return Err(error);
@@ -296,6 +298,12 @@ impl Snapshot {
         }
         Ok(warnings)
     }
+}
+
+/// Query only a denied write's actual target, never a pathname or the source.
+/// A client cannot infer the server's export configuration from EPERM alone.
+pub(crate) fn nfs_target(target: &File) -> bool {
+    rustix::fs::fstatfs(target).is_ok_and(|stat| stat.f_type == 0x6969)
 }
 
 fn degrade(error: &VfsError, name: &CString, allowed: bool, warnings: &mut CopyWarnings) -> bool {
@@ -482,6 +490,7 @@ mod tests {
                 selinux_denied: true,
                 capabilities_denied: true,
                 owner_denied: false,
+                nfs_server_denied: false,
                 special_bits_cleared: false
             }
         );

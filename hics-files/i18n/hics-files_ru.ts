@@ -608,6 +608,10 @@
             <translation>Недоступно</translation>
         </message>
         <message>
+            <source>The NFS server restricts changes to file metadata.</source>
+            <translation>Сервер NFS ограничивает изменение метаданных файла.</translation>
+        </message>
+        <message>
             <source>Extended attributes were not preserved: the filesystem does not support them.</source>
             <translation>Расширенные атрибуты не сохранены: файловая система их не поддерживает.</translation>
         </message>

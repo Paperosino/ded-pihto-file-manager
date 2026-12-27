@@ -512,6 +512,7 @@ fn execute(
         checkpoint(Checkpoint::MetadataApplied);
         context.check()?;
         warnings.owner_denied |= owner_denied;
+        warnings.nfs_server_denied |= owner_denied && crate::copy_metadata::nfs_target(&output);
         warnings.special_bits_cleared |= special_bits_cleared;
         if !source_unchanged(
             from,

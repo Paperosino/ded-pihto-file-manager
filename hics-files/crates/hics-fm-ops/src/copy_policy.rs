@@ -57,6 +57,9 @@ pub struct MetadataWarnings {
     /// The source uid/gid could not be preserved.
     #[serde(default)]
     pub owner_denied: bool,
+    /// NFS refused an ownership or extended attribute write.
+    #[serde(default)]
+    pub nfs_server_denied: bool,
     /// S_ISUID/S_ISGID were removed because ownership differs.
     #[serde(default)]
     pub special_bits_cleared: bool,
@@ -68,6 +71,7 @@ impl From<hics_fm_vfs::CopyWarnings> for MetadataWarnings {
             selinux_denied: value.selinux_denied,
             capabilities_denied: value.capabilities_denied,
             owner_denied: value.owner_denied,
+            nfs_server_denied: value.nfs_server_denied,
             special_bits_cleared: value.special_bits_cleared,
         }
     }
@@ -81,6 +85,7 @@ impl MetadataWarnings {
             && !self.selinux_denied
             && !self.capabilities_denied
             && !self.owner_denied
+            && !self.nfs_server_denied
             && !self.special_bits_cleared
     }
 }
@@ -88,6 +93,19 @@ impl MetadataWarnings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn nfs_denial_survives_journal_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+        let flags = hics_fm_vfs::CopyWarnings {
+            owner_denied: true,
+            nfs_server_denied: true,
+            ..Default::default()
+        };
+        let persisted = MetadataWarnings::from(flags);
+        let restored: MetadataWarnings = serde_json::from_slice(&serde_json::to_vec(&persisted)?)?;
+        assert!(restored.owner_denied && restored.nfs_server_denied);
+        Ok(())
+    }
+
     #[test]
     fn legacy_commit_warnings_default_new_categories_to_false()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -98,7 +116,7 @@ mod tests {
         });
         let restored: MetadataWarnings = serde_json::from_value(legacy)?;
         assert!(
-            !restored.owner_denied && !restored.special_bits_cleared,
+            !restored.owner_denied && !restored.special_bits_cleared && !restored.nfs_server_denied,
             "older commit warnings must read as no ownership or privilege-bit loss: {restored:?}"
         );
         Ok(())

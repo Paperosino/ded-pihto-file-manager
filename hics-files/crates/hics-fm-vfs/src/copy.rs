@@ -82,6 +82,8 @@ pub struct CopyWarnings {
     pub capabilities_denied: bool,
     /// The requested source uid/gid could not be applied. File ownership differs.
     pub owner_denied: bool,
+    /// NFS refused an ownership or extended attribute write.
+    pub nfs_server_denied: bool,
     /// The final owner differs from the source, so S_ISUID/S_ISGID were removed.
     pub special_bits_cleared: bool,
 }
@@ -93,6 +95,7 @@ impl CopyWarnings {
             && !self.selinux_denied
             && !self.capabilities_denied
             && !self.owner_denied
+            && !self.nfs_server_denied
             && !self.special_bits_cleared
     }
 }

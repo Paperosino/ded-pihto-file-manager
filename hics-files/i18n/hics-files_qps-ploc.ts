@@ -608,6 +608,10 @@
             <translation>Ĥíĉš Fíĺéš: Úńáṽáíĺáƀĺé···</translation>
         </message>
         <message>
+            <source>The NFS server restricts changes to file metadata.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŃƑŠ šéŕṽéŕ ŕéšţŕíĉţš ĉĥáńĝéš ţó ƒíĺé méţáđáţá.·················</translation>
+        </message>
+        <message>
             <source>Extended attributes were not preserved: the filesystem does not support them.</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţéńđéđ áţţŕíƀúţéš ŵéŕé ńóţ ṕŕéšéŕṽéđ: ţĥé ƒíĺéšýšţém đóéš ńóţ šúṕṕóŕţ ţĥém.··························</translation>
         </message>
