@@ -1,4 +1,6 @@
 #pragma once
+#include <array>
+#include <variant>
 #include <QStringList>
 #include "deferred_files.h"
 #include <QMetaObject>
@@ -64,16 +66,36 @@ signals:
 private:
     QMetaObject::Connection m_selectionToOwner, m_selectionFromOwner;
     struct Description {
-        QString kindId, mime, icon, linkBadge, typeDescription;
+        QString kindId, mime, icon, linkBadge, typeDescription, nameHex, prefix;
         bool operator==(const Description& other) const {
             return kindId == other.kindId && mime == other.mime && icon == other.icon
-                && linkBadge == other.linkBadge && typeDescription == other.typeDescription;
+                && linkBadge == other.linkBadge && typeDescription == other.typeDescription
+                && nameHex == other.nameHex && prefix == other.prefix;
         }
     };
     struct BatchText;
     struct CachedRow {
-        QString name, uri, nameHex;
+        struct Literal { QString name, uri; };
+        struct Leaf {
+            std::array<char, 15> bytes{};
+            quint8 size = 0;
+            QString text() const { return QString::fromLatin1(bytes.data(), size); }
+        };
+        // Keep short, already encoded leaves inline. All other paths retain
+        // their exact display and URI strings independently.
+        using Label = std::variant<std::shared_ptr<const Literal>, Leaf>;
+        Label label;
         std::shared_ptr<const Description> description;
+        QString name() const {
+            if (const auto* leaf = std::get_if<Leaf>(&label))
+                return QChar(0x2068) + leaf->text() + QChar(0x2069);
+            return std::get<0>(label)->name;
+        }
+        QString uri() const {
+            if (const auto* leaf = std::get_if<Leaf>(&label))
+                return description->prefix + leaf->text();
+            return std::get<0>(label)->uri;
+        }
         quint64 id;
         qint64 size, modified, allocated;
         quint32 modifiedNsec;

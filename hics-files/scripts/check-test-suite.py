@@ -435,6 +435,16 @@ def model_access_problems(data: str, header: str, sorting: str) -> list[str]:
                "m_rows.at", "QVariant::fromValue", "QString", "QString::number"}
     calls = set(re.findall(r"([a-zA-Z_][\w.:]*)\s*\(", data))
     problems = []
+    if calls & {"row.name", "row.uri"}:
+        # Audit the entire inline projection, including the nested leaf decoder.
+        cached = header.partition("struct CachedRow {")[2].partition("QVector<CachedRow> m_rows;")
+        helpers = set(re.findall(r"([a-zA-Z_][\w.:]*(?:<\w+>)?)\s*\(", cached[0]))
+        reviewed = {"text", "QString::fromLatin1", "bytes.data", "name", "uri",
+                    "if", "std::get_if<Leaf>", "QChar", "std::get<0>"}
+        if cached[1] and helpers == reviewed:
+            allowed.update({"row.name", "row.uri"})
+        else:
+            problems.append(f"PERF-014 review cached row decoders: {sorted(helpers ^ reviewed)}")
     if not data or "m_rows.at" not in calls or calls - allowed:
         problems.append(f"PERF-014 uncached data() call or missing row access: {sorted(calls - allowed)}")
     if not re.search(r"int\s+count\(\)\s*const\s*\{\s*return static_cast<int>\(m_rows.size\(\)\);\s*\}", header):

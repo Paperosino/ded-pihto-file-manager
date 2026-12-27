@@ -349,6 +349,12 @@ assert!(false, r#"message with a comma, and brackets )"#);
     def test_model_role_access_is_bounded_to_cached_calls(self):
         header = "int count() const { return static_cast<int>(m_rows.size()); }"
         body = "const auto& row=m_rows.at(index.row()); return row.name;"
+        actual = (audit.CRATES / "hics-fm-qt/cpp/folder_model_shim.h").read_text()
+        decoded = body.replace("row.name;", "row.name() + row.uri();")
+        self.assertEqual(audit.model_access_problems(decoded, actual, ""), [])
+        for token in ("leaf->text()", "bytes.data()", "description->prefix"):
+            injected = actual.replace(token, "readDirectory()")
+            self.assertTrue(audit.model_access_problems(decoded, injected, ""), token)
         self.assertEqual(audit.model_access_problems(body, header, ""), [])
         for extra in ["bridge.fetch(row);", "readFile(row);", "q.read(row);"]:
             with self.subTest(extra=extra):

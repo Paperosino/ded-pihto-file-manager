@@ -53,9 +53,9 @@ struct FolderModelShim::BatchText {
         return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
     }
 
-    std::shared_ptr<const Description> describe(const UiRow& row) {
+    std::shared_ptr<const Description> describe(const UiRow& row, QString prefix) {
         Description candidate{kind(row.kind_id), mime(row.mime), icon(row.icon),
-                              badge(row.link_badge), type(row.type_description)};
+                              badge(row.link_badge), type(row.type_description), text(row.name_hex), std::move(prefix)};
         for (const auto& saved : recent)
             if (saved && *saved == candidate) return saved;
         auto& next = recent[cursor++ % recent.size()];
@@ -64,7 +64,28 @@ struct FolderModelShim::BatchText {
     }
 
     CachedRow project(const UiRow& row) {
-        return {text(row.name), text(row.uri), text(row.name_hex), describe(row),
+        auto name = text(row.name);
+        auto path = text(row.uri);
+        // Share only after proving an exact round trip.
+        const auto slash = path.lastIndexOf(u'/');
+        const bool compact = row.name_hex.size() == 0 && slash >= 0 && name.size() > 2
+            && name.front() == QChar(0x2068) && name.back() == QChar(0x2069)
+            && QStringView(name).sliced(1, name.size() - 2) == QStringView(path).sliced(slash + 1);
+        CachedRow::Label label;
+        QString prefix;
+        CachedRow::Leaf leaf;
+        // Only ASCII between the two three-byte isolates has exactly four extra bytes.
+        if (compact && row.name.size() == static_cast<size_t>(name.size()) + 4
+            && row.name.size() - 6 <= leaf.bytes.size()) {
+            leaf.size = static_cast<quint8>(row.name.size() - 6);
+            std::copy_n(row.name.data() + 3, leaf.size, leaf.bytes.begin());
+            label = leaf;
+            prefix = path.left(slash + 1);
+        } else {
+            label = std::make_shared<const CachedRow::Literal>(
+                CachedRow::Literal{std::move(name), std::move(path)});
+        }
+        return {std::move(label), describe(row, std::move(prefix)),
                 row.id, row.size, row.modified, row.allocated, row.modified_nsec,
                 row.directory, row.modified_available, false};
     }
@@ -221,12 +242,13 @@ void FolderModelShim::queueClipboard(ClipboardKind kind) {
     for (const auto& row : m_rows) if (row.selected) {
         const bool files = kind == ClipboardKind::Files || kind == ClipboardKind::CutFiles;
         const qsizetype multiplier = files ? 3 : 2;
-        const bool overflowing = row.uri.size() > (4 * 1024 * 1024 - bytes - 8) / multiplier;
-        uris.append(row.uri);
+        const auto uri = row.uri();
+        const bool overflowing = uri.size() > (4 * 1024 * 1024 - bytes - 8) / multiplier;
+        uris.append(uri);
         // Match shared admission exactly. Retain its first overflowing record so it
         // rejects the entire operation rather than publishing a truncated selection.
         if (overflowing) break;
-        bytes += row.uri.size() * multiplier + (files ? 4 : 2);
+        bytes += uri.size() * multiplier + (files ? 4 : 2);
     }
     queueClipboardSnapshot(uris, kind);
 }
@@ -335,10 +357,10 @@ QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     const auto& row = m_rows.at(index.row());
     switch (role) {
     case Qt::DisplayRole:
-    case NameRole: return row.name;
+    case NameRole: return row.name();
     case IsDirectoryRole: return row.directory;
     case IdentityRole: return QVariant::fromValue(row.id);
-    case UriRole: return row.uri;
+    case UriRole: return row.uri();
     case SelectedRole: return row.selected;
     case SizeRole: return QVariant::fromValue(row.size);
     case SizeBytesRole: return row.size < 0 ? QString() : QString::number(row.size);
@@ -349,7 +371,7 @@ QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     case AllocatedRole: return QVariant::fromValue(row.allocated);
     case AllocatedBytesRole: return row.allocated < 0 ? QString() : QString::number(row.allocated);
     case ClassRole: return row.description->kindId;
-    case NameHexRole: return row.nameHex;
+    case NameHexRole: return row.description->nameHex;
     case MimeRole: return row.description->mime;
     case TypeDescriptionRole: return row.description->typeDescription;
     case IconRole: return row.description->icon;
@@ -426,9 +448,12 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
             current = value;
             roles.append(role);
         };
-        replace(cached.name, BatchText::text(entry.name), NameRole);
+        auto projected = shared.project(entry);
+        const bool uriChanged = cached.uri() != projected.uri();
+        if (cached.name() != projected.name()) roles.append(NameRole);
         if (roles.contains(NameRole)) roles.append(Qt::DisplayRole);
-        replace(cached.uri, BatchText::text(entry.uri), UriRole);
+        if (uriChanged) roles.append(UriRole);
+        cached.label = std::move(projected.label);
         replace(cached.directory, entry.directory, IsDirectoryRole);
         if (cached.size != entry.size) {
             cached.size = entry.size;
@@ -443,8 +468,8 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
             cached.allocated = entry.allocated;
             roles.append(AllocatedRole); roles.append(AllocatedBytesRole);
         }
-        replace(cached.nameHex, BatchText::text(entry.name_hex), NameHexRole);
-        auto next = shared.describe(entry);
+        auto next = std::move(projected.description);
+        if (cached.description->nameHex != next->nameHex) roles.append(NameHexRole);
         const auto& old = *cached.description;
         if (old.kindId != next->kindId) roles.append(ClassRole);
         if (old.mime != next->mime) roles.append(MimeRole);

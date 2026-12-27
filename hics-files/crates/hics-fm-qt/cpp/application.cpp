@@ -803,6 +803,22 @@ bool projection_patch_contract() {
     QObject::connect(&cache, &QAbstractItemModel::modelReset, &cache, [&resets] { ++resets; });
     auto row = [](const char* name, uint64_t id) { return smokeRow(name, "file:///fixture", id); };
     const UiRow initial[] = {row("a",1), row("b",2), row("c",3), row("d",4), row("e",5)};
+    {
+        FolderModelShim paths;
+        const auto first = smokeRow("\u2068leaf\u2069", "file:///a/leaf", 1);
+        paths.append_rows({&first, 1});
+        const QPersistentModelIndex idx(paths.index(0, 0));
+        auto matches = [&](const char* uri, const char* hex) {
+            return idx.isValid() && idx.data(FolderModelShim::UriRole).toString() == uri
+                && idx.data(FolderModelShim::NameHexRole).toString() == hex;
+        };
+        RowInsertion literal[] = {{0, smokeRow("\u2068leaf\u2069", "file:///a/%FF", 1)}};
+        literal[0].entry.name_hex = ::rust::String("FF");
+        const RowInsertion moved[] = {{0, smokeRow("\u2068leaf\u2069", "file:///b/leaf", 1)}};
+        if (!matches("file:///a/leaf", "") || !paths.update_rows({literal, 1})
+            || !matches("file:///a/%FF", "FF") || !paths.update_rows({moved, 1})
+            || !matches("file:///b/leaf", "")) return false;
+    }
     cache.append_rows({initial,5});
     if (qEnvironmentVariableIsSet("HICS_FM_TEST_DATA_IO")) {
         const auto roles = cache.roleNames().keys();

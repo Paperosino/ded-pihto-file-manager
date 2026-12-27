@@ -10,8 +10,8 @@ Dialog {
 
     // REQ-A11Y-016: the name a screen reader hears when the dialog takes focus.
     readonly property string accessibleName: qsTr("Properties")
-    readonly property AnnotationDialog annotationDialog: annotationEditor
-    readonly property AclEditorDialog aclDialog: aclEditor
+    readonly property AnnotationDialog annotationDialog: annotationLoader.item
+    readonly property AclEditorDialog aclDialog: aclLoader.item
     property Item returnFocusItem
     readonly property var extra: metadata.inspection.length ? JSON.parse(metadata.inspection) : ({})
     readonly property var own: extra.own || ({})
@@ -51,12 +51,16 @@ Dialog {
         open();
     }
 
+    onAboutToShow: {
+        annotationLoader.active = true;
+        aclLoader.active = true;
+    }
     onAboutToHide: octalPaste.invalidateScope()
     onClosed: {
         octalPaste.invalidateScope();
         extensions.close();
-        annotationEditor.close();
-        aclEditor.close();
+        annotationDialog?.close();
+        aclDialog?.close();
         metadata.cancel();
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
@@ -747,7 +751,7 @@ Dialog {
                         visible: metadata.kind === 1 || metadata.kind === 2
                         ToolbarButton {
                             id: editAclButton
-                            onClicked: aclEditor.open()
+                            onClicked: dialog.aclDialog.open()
                             objectName: "editAclButton"
                             text: qsTr("Edit ACL…")
                             symbol: "edit"
@@ -1161,7 +1165,7 @@ Dialog {
         }
         ToolbarButton {
             id: editMetadata
-            onClicked: annotationEditor.open()
+            onClicked: dialog.annotationDialog.open()
             objectName: "editMetadata"
             anchors.right: closeButton.left
             anchors.rightMargin: Theme.spaceS
@@ -1213,19 +1217,27 @@ Dialog {
 
         objectName: "propertiesModel"
     }
-    AnnotationDialog {
-        id: annotationEditor
-        objectName: "annotationEditor"
-        metadata: metadata
-        values: dialog.annotations
-        trigger: editMetadata
+    // Keep each editor alive after first use. Pending writes and focus restoration
+    // must survive closing the parent while an editor is active.
+    Loader {
+        id: annotationLoader
+        active: false
+        sourceComponent: AnnotationDialog {
+            objectName: "annotationEditor"
+            metadata: metadata
+            values: dialog.annotations
+            trigger: editMetadata
+        }
     }
-    AclEditorDialog {
-        id: aclEditor
-        metadata: metadata
-        hostDialog: dialog
-        returnFocusItem: editAclButton
-        objectName: "aclEditor"
+    Loader {
+        id: aclLoader
+        active: false
+        sourceComponent: AclEditorDialog {
+            metadata: metadata
+            hostDialog: dialog
+            returnFocusItem: editAclButton
+            objectName: "aclEditor"
+        }
     }
     Dialog {
         id: extensions
