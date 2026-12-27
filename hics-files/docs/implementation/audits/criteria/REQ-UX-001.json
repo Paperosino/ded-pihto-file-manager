@@ -94,10 +94,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Конкурирующая очистка и публикация после пропущенного срока",
+      "expected": "Отложить очистку при занятой блокировке, сохранить минимум 16 мс между порциями",
+      "observed": "Следующий обход удаляет только брошенную запись. Проверены повторные сроки и регистрация порций.",
+      "route": "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+      "check": "rust:hics-fm-backend-archive:mount_runtime::tests::concurrent_sweep_defers_and_next_scan_reaps_only_abandoned_marker + rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls + script:view-perf",
+      "probes": [
+        "rust:hics-fm-backend-archive:mount_runtime::tests::concurrent_sweep_defers_and_next_scan_reaps_only_abandoned_marker",
+        "rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls",
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Приложение MUST запускаться и быть интерактивным ≤ 400 мс на референсном железе (тёплый старт).",
       "verdict": "NOT RUN",
-      "reason": "Повторная серия, первый кадр 729,79 мс, интерактивность 789,69 мс. Локальный стенд выше 400 мс. Требуется эталонный стенд."
+      "reason": "Первый кадр 712,99 мс, интерактивность 775,16 мс. Превышены 400 мс, нужен эталонный стенд."
     }
   ],
-  "criteria_change": "6ac19af3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "038509e6. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

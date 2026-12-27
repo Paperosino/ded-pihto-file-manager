@@ -159,9 +159,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Ротация с намерениями и отказ от одной группы копирования",
+      "expected": "Сохранить чужую историю, повторно допускать только разрешённые группы",
+      "observed": "Тест ротации и отказа прошёл. В отдельной трассе F5 79 групп на 5000 файлов.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history + rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs + script:batch-trace",
+      "probes": [
+        "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history",
+        "rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs",
+        "script:batch-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "F5 normal 1547 мс при бюджете 250 мс, 159 синхронизаций журнала.",
+      "reason": "F5 normal 1823 мс при бюджете 250 мс, 87 синхронизаций журнала.",
       "observed": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
@@ -171,5 +184,5 @@
       ]
     }
   ],
-  "criteria_change": "6ac19af3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "038509e6. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

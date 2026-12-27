@@ -460,10 +460,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Вход от корня через цепочки ссылок и создание по сырому пути",
+      "expected": "Сохранить флаги создания и отклонить magic links и слишком глубокие цепочки",
+      "observed": "Пройдены обе проверки и 17 трассировок с контролем openat2.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags + rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links + script:descriptor-trace",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links",
+        "script:descriptor-trace"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией.",
       "verdict": "NOT RUN",
-      "reason": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
+      "reason": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     }
   ],
-  "criteria_change": "6ac19af3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "038509e6. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
 }

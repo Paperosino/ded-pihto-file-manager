@@ -17320,9 +17320,11 @@
         "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
         "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
         "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
-        "script:batch-trace"
+        "script:batch-trace",
+        "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history",
+        "rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs"
       ],
-      "remaining": "VFS 238,33 мс, cp 129,95 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены."
+      "remaining": "VFS 252,76 мс, cp 136,00 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены."
     },
     {
       "id": "REQ-OPS-133",
@@ -18310,9 +18312,11 @@
         "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
         "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
         "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
-        "script:batch-trace"
+        "script:batch-trace",
+        "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history",
+        "rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs"
       ],
-      "remaining": "VFS 238,33 мс, cp 129,95 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "VFS 252,76 мс, cp 136,00 мс. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-172",
@@ -18355,9 +18359,11 @@
         "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
         "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
         "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
-        "script:batch-trace"
+        "script:batch-trace",
+        "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history",
+        "rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs"
       ],
-      "remaining": "F5 normal 1547 мс при бюджете 250 мс, 159 синхронизаций журнала."
+      "remaining": "F5 normal 1823 мс при бюджете 250 мс, 87 синхронизаций журнала."
     },
     {
       "id": "REQ-PERF-173",
@@ -18481,9 +18487,11 @@
         "docs/implementation/audits/criteria/REQ-PERF-176.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
-        "qa/listing/projection.cpp"
+        "qa/listing/projection.cpp",
+        "rust:hics-fm-backend-archive:mount_runtime::tests::concurrent_sweep_defers_and_next_scan_reaps_only_abandoned_marker",
+        "rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls"
       ],
-      "remaining": "Повторная серия, первый кадр 729,79 мс, интерактивность 789,69 мс. Локальный стенд выше 400 мс. Требуется эталонный стенд."
+      "remaining": "Первый кадр 712,99 мс, интерактивность 775,16 мс. Превышены 400 мс, нужен эталонный стенд."
     },
     {
       "id": "REQ-PERF-177",
@@ -18513,9 +18521,11 @@
         "script:view-perf",
         "qa/listing/projection.cpp",
         "script:tab-reuse",
-        "script:live-window"
+        "script:live-window",
+        "rust:hics-fm-backend-archive:mount_runtime::tests::concurrent_sweep_defers_and_next_scan_reaps_only_abandoned_marker",
+        "rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls"
       ],
-      "remaining": "Окно, первый кадр / готовность. Пустая папка 708,13 / 782,43 мс, 10 000 файлов 706,10 / 1144,34 мс. Вкладки 31,11 / 32,27 мс. Окно превышает 120 мс."
+      "remaining": "Готовность нового окна 779,04 / 1137,66 мс для 0 / 10 000 файлов при бюджете 120 мс. Вкладки 19,10 / 29,37 мс."
     },
     {
       "id": "REQ-PERF-201",
@@ -18553,9 +18563,11 @@
         "rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes",
         "rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows",
         "rust:hics-fm-ops:strict_copy_still_fences_each_publication",
-        "script:batch-trace"
+        "script:batch-trace",
+        "rust:hics-fm-ops:journal::retention::tests::rotation_includes_exact_window_intents_and_refuses_foreign_history",
+        "rust:hics-fm-qt:copy_job::batch::window::tests::decline_is_bounded_and_never_enables_excluded_jobs"
       ],
-      "remaining": "VFS 238,33 мс, cp 129,95 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "VFS 252,76 мс, cp 136,00 мс. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-202",
@@ -20913,9 +20925,11 @@
         "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
         "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
         "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
-        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets"
+        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links"
       ],
-      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
+      "remaining": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
     {
       "id": "REQ-SEC-021",
@@ -21035,9 +21049,11 @@
         "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
         "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
         "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
-        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets"
+        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links"
       ],
-      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
+      "remaining": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
     {
       "id": "REQ-SEC-022",
@@ -30881,9 +30897,11 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-001.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf"
+        "script:view-perf",
+        "rust:hics-fm-backend-archive:mount_runtime::tests::concurrent_sweep_defers_and_next_scan_reaps_only_abandoned_marker",
+        "rust:hics-fm-qt:model::listing_pace::repeated_deadlines_do_not_burst_after_stalls"
       ],
-      "remaining": "Повторная серия, первый кадр 729,79 мс, интерактивность 789,69 мс. Локальный стенд выше 400 мс. Требуется эталонный стенд."
+      "remaining": "Первый кадр 712,99 мс, интерактивность 775,16 мс. Превышены 400 мс, нужен эталонный стенд."
     },
     {
       "id": "REQ-UX-002",
@@ -31708,9 +31726,11 @@
         "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
         "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
         "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
-        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets"
+        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links"
       ],
-      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
+      "remaining": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
     {
       "id": "REQ-VFS-033",
@@ -31822,9 +31842,11 @@
         "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
         "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
         "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
-        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets"
+        "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_preserves_raw_absolute_chains_and_creation_flags",
+        "rust:hics-fm-backend-local:namespace::tests::root_entry_rejects_redirected_magic_and_deep_links"
       ],
-      "remaining": "Остаются числовые ссылки procfs для inotify, mmap Tantivy и повторного открытия O_PATH. Нужно покрытие за пределами 16 трассировок, включая общий вход namespace::absolute. Сверка и замена существующего файла разделены."
+      "remaining": "Открыты исключения procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
     {
       "id": "REQ-VFS-034",
