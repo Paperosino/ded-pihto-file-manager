@@ -18454,7 +18454,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Первый кадр в Release под labwc, медианы Btrfs и ext4 650.09 и 693.38 мс при бюджете 400 мс. Требуется эталон Hyprland и оба тома на NVMe."
+      "remaining": "Первый кадр в Release под labwc, медианы Btrfs и ext4 728.24 и 738.51 мс при бюджете 400 мс. Требуется эталон Hyprland и оба тома на NVMe."
     },
     {
       "id": "REQ-PERF-177",
@@ -18484,7 +18484,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Вкладка на 10 000 файлов в Release под labwc, медианы Btrfs и ext4 219.54 и 225.24 мс при бюджете 120 мс. Требуется эталон Hyprland и оба тома на NVMe."
+      "remaining": "Вкладка на 10 000 файлов в Release под labwc, медианы Btrfs и ext4 222.92 и 222.05 мс при бюджете 120 мс. Требуется эталон Hyprland и оба тома на NVMe."
     },
     {
       "id": "REQ-PERF-201",
@@ -20633,7 +20633,7 @@
         "script:archive-boundary",
         "script:cab"
       ],
-      "remaining": "Повторный разбор ZIP в edit.rs и protected.rs, вызовы библиотеки без регистрации процесса и остальные классы недоверенного контента требуют проверки и изоляции."
+      "remaining": "Нужна полная проверка всех классов недоверенного контента, включая сторонние декодеры. В библиотеке без регистрации worker остаётся локальный путь. Проверка локальных заголовков и диапазонов остаётся у родителя."
     },
     {
       "id": "REQ-SEC-002",
@@ -26737,7 +26737,7 @@
         "rust:hics-fm-ops:undo_creation_rechecks_content_parent_and_identity_after_restart",
         "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object"
       ],
-      "remaining": "Нужны перенос между окнами в обеих раскладках, разделитель панелей и перевод остальных координатных сценариев §9.2 на AT-SPI2."
+      "remaining": "Остались перенос между окнами и перевод остальных координатных сценариев §9.2 на AT-SPI2."
     },
     {
       "id": "REQ-TEST-081",
@@ -30756,7 +30756,7 @@
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Интерактивность в Release под labwc, медианы Btrfs и ext4 704.71 и 755.80 мс при бюджете 400 мс. Требуется эталон Hyprland и оба тома на NVMe."
+      "remaining": "Интерактивность в Release под labwc, медианы Btrfs и ext4 789.22 и 801.97 мс при бюджете 400 мс. Требуется эталон Hyprland и оба тома на NVMe."
     },
     {
       "id": "REQ-UX-002",

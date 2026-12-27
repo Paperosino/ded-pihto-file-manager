@@ -94,10 +94,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "M-15. Разделитель панелей",
+      "expected": "Изменение ширины, сохранение и сброс в LTR и RTL",
+      "observed": "AT-SPI2 обнаруживает разделитель. Перетаскивание 50 → 60, проверка сохранения, закрытие и повторный вход, доступное действие сброса.",
+      "route": "scripts/test-virtual-rows.py",
+      "check": "script:virtual-rows + rust:hics-fm-qt:view_store::tests::split_width_round_trips_and_rejects_bad_percentages",
+      "probes": [
+        "script:virtual-rows",
+        "rust:hics-fm-qt:view_store::tests::split_width_round_trips_and_rejects_bad_percentages"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "UI-сценарии MUST работать через AT-SPI2, без записи координат кликов в коде теста.",
       "verdict": "NOT RUN",
-      "reason": "Нужны перенос между окнами в обеих раскладках, разделитель панелей и перевод остальных координатных сценариев §9.2 на AT-SPI2."
+      "reason": "Остались перенос между окнами и перевод остальных координатных сценариев §9.2 на AT-SPI2."
     }
   ],
-  "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 9dc32f28. Исходные пороги и открытые условия сохранены."
 }

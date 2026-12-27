@@ -76,10 +76,37 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Распаковка смешанного ZipCrypto",
+      "expected": "Передача пароля через отдельный канал, ограничение данных, отказ при ошибке",
+      "observed": "GUI требует zip-index, zip-legacy и deflate. Ошибочный пароль не публикует данные, после повторного ввода содержимое сверено. Проверены длина, CRC и граница секрета.",
+      "route": "crates/hics-fm-backend-archive/src/protected.rs",
+      "check": "script:archive-legacy + rust:hics-fm-backend-archive:legacy_zip_preflight_checks_all_members_before_publication + rust:hics-fm-backend-archive:protected::tests::encrypted_ranges_require_exact_sizes_and_crc + rust:hics-fm-backend-archive:archive_worker::member_tests::bounded_credential_channel",
+      "probes": [
+        "script:archive-legacy",
+        "rust:hics-fm-backend-archive:legacy_zip_preflight_checks_all_members_before_publication",
+        "rust:hics-fm-backend-archive:protected::tests::encrypted_ranges_require_exact_sizes_and_crc",
+        "rust:hics-fm-backend-archive:archive_worker::member_tests::bounded_credential_channel"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Редактирование по проверенному индексу",
+      "expected": "Не декодировать исходные сжатые данные и не терять неподдержанные поля",
+      "observed": "Независимый читатель проверил содержимое ZIP, сохранение сжатого диапазона и отказ для комментария и неизвестного поля. Проверены ZIP64 и несовпадение имени.",
+      "route": "crates/hics-fm-backend-archive/src/edit/compact.rs",
+      "check": "script:archive-edit + rust:hics-fm-backend-archive:edit::compact::tests::rewrite_preserves_payload_and_rejects_mismatched_names + rust:hics-fm-backend-archive:edit::compact::tests::zip64_fields_and_end_record",
+      "probes": [
+        "script:archive-edit",
+        "rust:hics-fm-backend-archive:edit::compact::tests::rewrite_preserves_payload_and_rejects_mismatched_names",
+        "rust:hics-fm-backend-archive:edit::compact::tests::zip64_fields_and_end_record"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все декодеры недоверенного контента (изображения, видео, PDF, архивы, шрифты, MIME-magic для больших файлов) MUST выполняться в отдельном процессе.",
       "verdict": "NOT RUN",
-      "reason": "Повторный разбор ZIP в edit.rs и protected.rs, вызовы библиотеки без регистрации процесса и остальные классы недоверенного контента требуют проверки и изоляции."
+      "reason": "Нужна полная проверка всех классов недоверенного контента, включая сторонние декодеры. В библиотеке без регистрации worker остаётся локальный путь. Проверка локальных заголовков и диапазонов остаётся у родителя."
     }
   ],
-  "criteria_change": "Дополнительные пробы 52a7b04b. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 9dc32f28. Исходные пороги и открытые условия сохранены."
 }
