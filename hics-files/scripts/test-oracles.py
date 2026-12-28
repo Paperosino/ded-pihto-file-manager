@@ -25,7 +25,24 @@ class Oracles(unittest.TestCase):
         clicks = "\n".join(f"PASS mounted readdir cancel before release and retry mode {i}" for i in [1,2])
         with self.assertRaisesRegex(ValueError, "automatic timeout"):
             cli.audit_script("script:mounted-cancel", clicks)
-        cases = ["PASS mkdir cancelled after parent check before authorisation",
+        cases = ["PASS mounted archive list stat read stream and stale finish",
+                 *[f"PASS application annotation xattr {case}" for case in ("success","deny","stale","swap")],
+                 *[f"PASS supervised annotation {case}" for case in (
+                     "success", "denied", "before-cancel", "before-timeout", "after-cancel", "after-timeout")],
+                 *[f"PASS supervised GIO {case}" for case in ("local","answer","cancel","stall")],
+                 "PASS mounted archive blocked stat pid=123 cancel=true peer closed",
+                 "PASS mounted archive blocked stat pid=456 cancel=false peer closed",
+                 "PASS: two tabs, one GOA recheck after 1.002s for 61s validity",
+                 "PASS local inspect ACL trash 100 and panel without worker exec",
+                 "PASS supervised portable query cancel",
+                 "PASS supervised portable query timeout",
+                 "PASS local query after mounted query cancellation and timeout",
+                 "PASS portable query exact limit overflow and final link",
+                 "PASS search rejected direct and aliased mounted scope before lookup"]
+        for marker in cases:
+            with self.subTest(marker=marker), self.assertRaisesRegex(ValueError, "GIO|archive|GOA|query|trash|scope|annotation"):
+                cli.audit_script("script:mounted-mkdir", "\n".join(x for x in cases if x != marker))
+        cases += ["PASS mkdir cancelled after parent check before authorisation",
                  *[f"PASS mkdir {case} backing directory and reopened journal"
                    for case in ("success", "sync-error", "cancel")]]
         with self.assertRaisesRegex(ValueError, "timeout"):
@@ -89,6 +106,7 @@ class Oracles(unittest.TestCase):
                        "direct ok verified",
                        "direct full verified",
                        "tree size root cancelled and child timed out during local navigation",
+                       "properties, access ACL and fields cancelled and timed out, retry identity preserved",
                        "direct late verified"):
             with self.assertRaisesRegex(ValueError, "mounted " + result):
                 cli.audit_script("script:mounted-mkdir", "\n".join(cases))

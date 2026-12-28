@@ -139,6 +139,49 @@ where
     Ok(DirStream::new(receiver, stream_context, worker))
 }
 
+/// Prepare a listing asynchronously before taking a blocking slot. In particular,
+/// loading a saved query must not wait for a second slot inside a blocking job.
+/// # Errors
+/// Returns an error for an expired context or missing Tokio runtime.
+pub fn prepared_dir_stream<T, P, F>(
+    context: OpContext,
+    prepare: impl FnOnce(OpContext) -> P + Send + 'static,
+    produce: F,
+) -> Result<DirStream, VfsError>
+where
+    T: Send + 'static,
+    P: Future<Output = Result<T, VfsError>> + Send + 'static,
+    F: FnOnce(&OpContext, T) -> Result<Vec<DirectoryBatch>, VfsError> + Send + 'static,
+{
+    context.check()?;
+    let runtime = tokio::runtime::Handle::try_current()
+        .map_err(|_| VfsError::InvalidInput("listing requires a running Tokio runtime".into()))?;
+    let stream = context.child();
+    let cx = stream.clone();
+    let (sender, receiver) = tokio::sync::mpsc::channel(1);
+    let worker = runtime.spawn(async move {
+        let work = async {
+            let input = prepare(cx.child()).await?;
+            let batches = run(cx.child(), move |worker| produce(&worker, input)).await?;
+            for batch in batches {
+                sender.send(Ok(batch)).await.map_err(|_| VfsError::Cancelled)?;
+            }
+            Ok::<_, VfsError>(())
+        };
+        tokio::select! {
+            biased;
+            () = cx.cancellation.cancelled() => (),
+            () = wait_deadline(cx.deadline) => (),
+            result = work => if let Err(error) = result {
+                if sender.send(Err(error)).await.is_err() {
+                    tracing::debug!(target:"hics_files", "Prepared stream closed before error delivery");
+                }
+            },
+        }
+    });
+    Ok(DirStream::new(receiver, stream, worker))
+}
+
 async fn wait_deadline(deadline: Option<Instant>) {
     match deadline {
         Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,

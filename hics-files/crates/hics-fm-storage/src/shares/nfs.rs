@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 const OPTIONS: &str =
     "vers=4.2,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,nconnect=4,noatime,actimeo=30";
 
-fn source(input: &str) -> Result<String> {
+pub(crate) fn source(input: &str) -> Result<String> {
     let (host, export) = input
         .strip_prefix("nfs://")
         .and_then(|v| v.split_once('/'))

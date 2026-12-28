@@ -28,7 +28,7 @@ mod handle;
 mod mounted_read;
 pub use copy::batch_directory;
 pub use mounted_read::{
-    mounted_read_process, mounted_read_with_fields,
+    local_annotation, mounted_read_process, mounted_read_with_fields,
     properties::{FieldReader, inspect_fields},
 };
 mod checksum;

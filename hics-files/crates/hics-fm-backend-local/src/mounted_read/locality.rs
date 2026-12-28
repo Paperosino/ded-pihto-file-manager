@@ -69,3 +69,9 @@ pub(super) fn panel(home_only: bool) -> bool {
 pub(super) fn original(p: &Path) -> bool {
     cached_plan().is_ok_and(|plan| check(&plan, p, false))
 }
+
+pub(super) fn annotation(uri: &Uri, cache: &Path) -> bool {
+    uri.try_local_bytes().is_some()
+        && cached_plan()
+            .is_ok_and(|plan| check(&plan, path(uri), false) && check(&plan, cache, true))
+}

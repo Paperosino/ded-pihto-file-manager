@@ -2,7 +2,7 @@
 use gio::{
     AskPasswordFlags as Flags, MountOperation, MountOperationResult as Reply, glib, prelude::*,
 };
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
 /// Response transiently owned by the requesting mount.
@@ -25,7 +25,10 @@ pub struct Challenge {
     pub reply: oneshot::Sender<Answer>,
 }
 
-pub(crate) fn operation(tx: mpsc::Sender<Challenge>, cancel: gio::Cancellable) -> MountOperation {
+pub(crate) fn operation(
+    submit: impl Fn(Challenge) -> bool + 'static,
+    cancel: gio::Cancellable,
+) -> MountOperation {
     let op = MountOperation::new();
     op.connect_ask_password(move |op, _, default_user, default_domain, flags| {
         op.stop_signal_emission_by_name("ask-password");
@@ -38,7 +41,7 @@ pub(crate) fn operation(tx: mpsc::Sender<Challenge>, cancel: gio::Cancellable) -
         let password = flags.contains(Flags::NEED_PASSWORD);
         let domain = flags.contains(Flags::NEED_DOMAIN);
         if (!username && !password && !domain)
-            || tx.try_send(Challenge { username, password, domain, reply }).is_err()
+            || !submit(Challenge { username, password, domain, reply })
         {
             op.reply(Reply::Aborted);
             return;

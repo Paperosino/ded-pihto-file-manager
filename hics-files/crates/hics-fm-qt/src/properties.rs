@@ -129,7 +129,7 @@ mod qobject {
     impl cxx_qt::Threading for DetailColumns {}
     impl cxx_qt::Threading for PropertiesModel {}
 }
-mod annotations;
+pub(crate) mod annotations;
 #[path = "detail_columns.rs"]
 mod details;
 mod extensions;

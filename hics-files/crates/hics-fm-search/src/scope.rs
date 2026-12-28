@@ -1,4 +1,5 @@
 //! Keep the selected directory alive across policy checks and catalog publication.
+mod admission;
 use super::*;
 pub(super) use hics_fm_vfs::resolution::retry as resolve;
 use rustix::fs::{AtFlags, Mode, OFlags, ResolveFlags, StatxFlags, openat2, statx};
@@ -25,15 +26,7 @@ impl Scope {
         if !path.is_absolute() {
             return Err("absolute search root required".into());
         }
-        let file = fs::File::from(resolve(|| {
-            openat2(
-                rustix::fs::CWD,
-                path,
-                OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-                Mode::empty(),
-                ResolveFlags::NO_MAGICLINKS,
-            )
-        })?);
+        let file = admission::select(path)?;
         let path = hics_fm_vfs::resolution::path_hint(&file)?;
         if !path.is_absolute()
             || path == Path::new("/")

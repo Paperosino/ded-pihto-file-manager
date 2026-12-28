@@ -2,6 +2,7 @@
 mod admission;
 pub mod automount;
 mod connection;
+mod gio_worker;
 pub mod metrics;
 pub mod progress;
 pub mod protocol;
@@ -258,6 +259,16 @@ fn mount_interactive(
     if cancel.is_cancelled() {
         return Err(crate::StorageError::Cancelled);
     }
+    gio_worker::run(text, scheme, cancel, prompt)
+}
+
+// Only the supervised worker may enter the GLib main loop or issue query_info.
+fn mount_in_worker(
+    text: &str,
+    scheme: &str,
+    cancel: &Cancellable,
+    prompt: Option<std::os::unix::net::UnixStream>,
+) -> Result<Value> {
     let context = glib::MainContext::new();
     context
         .with_thread_default(|| {
@@ -273,7 +284,12 @@ fn mount_interactive(
             let outcome = std::rc::Rc::new(std::cell::Cell::new(None));
             let success = outcome.clone();
             let done = loop_.clone();
-            let operation = prompt.map(|tx| mount_prompt::operation(tx, cancel.clone()));
+            let operation = prompt.map(|socket| {
+                mount_prompt::operation(
+                    move |challenge| gio_worker::ask(&socket, challenge).is_ok(),
+                    cancel.clone(),
+                )
+            });
             file.mount_enclosing_volume(
                 gio::MountMountFlags::NONE,
                 operation.as_ref(),

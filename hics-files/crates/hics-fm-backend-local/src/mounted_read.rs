@@ -48,6 +48,13 @@ static FIELDS: std::sync::OnceLock<properties::FieldReader> = std::sync::OnceLoc
 static REGISTERED: AtomicBool = AtomicBool::new(false);
 static CHILDREN: Semaphore = Semaphore::const_new(4);
 
+/// Check both the edited object and its metadata cache on a blocking worker.
+/// Unknown mounts and redirects require the supervised editor.
+#[must_use]
+pub fn local_annotation(uri: &Uri, cache: &std::path::Path) -> bool {
+    locality::annotation(uri, cache)
+}
+
 // O_PATH on fd 0 yields POLLNVAL during Rust startup. The runtime opens
 // an extra /dev/null, which must not be whitelisted by clean_descriptors.
 // Queue exactly one pinned directory before exec on a fresh socket pair.

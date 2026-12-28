@@ -177,6 +177,9 @@ pub(super) fn registered() -> bool {
 #[must_use]
 pub fn archive_process() -> Option<bool> {
     REGISTERED.get_or_init(|| ());
+    if let Some(result) = super::backend::mounted::process() {
+        return Some(result);
+    }
     (std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new(FLAG)))
         .then(|| decode().is_ok())
 }

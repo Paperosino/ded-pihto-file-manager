@@ -74,7 +74,9 @@ pub use view_store::ImportantPlacesWatch;
 /// Dispatch supervised metadata reads before starting the Qt runtime.
 #[must_use]
 pub fn mounted_read_process() -> Option<std::process::ExitCode> {
-    hics_fm_backend_local::mounted_read_with_fields(Some(properties::read_user_fields))
+    properties::annotations::process().or_else(|| {
+        hics_fm_backend_local::mounted_read_with_fields(Some(properties::read_user_fields))
+    })
 }
 
 /// Load persistent folder preferences on a blocking worker before creating QML.

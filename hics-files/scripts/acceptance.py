@@ -615,7 +615,22 @@ def audit_script(stage,text):
     elif stage=="script:address-web":
         exact_lines(text,["PASS address web escape","PASS address web space"])
     elif stage=="script:mounted-mkdir":
-        exact_lines(text, ["PASS local inspect ACL trash 100 and panel without worker exec"])
+        exact_lines(text, ["PASS mounted archive list stat read stream and stale finish",
+                           *[f"PASS application annotation xattr {case}" for case in ("success","deny","stale","swap")],
+                           *[f"PASS supervised annotation {case}" for case in (
+                               "success", "denied", "before-cancel", "before-timeout", "after-cancel", "after-timeout")],
+                           *[f"PASS supervised GIO {case}" for case in ("local","answer","cancel","stall")]])
+        for cancel in ("true", "false"):
+            require(re.search(rf"^PASS mounted archive blocked stat pid=[1-9]\d* cancel={cancel} peer closed$", text, re.M),
+                    f"missing mounted archive cancel={cancel} termination")
+        require(re.search(r"^PASS: two tabs, one GOA recheck after \d+\.\d+s for 61s validity$", text, re.M),
+                "missing private GOA bus recheck")
+        exact_lines(text, ["PASS local inspect ACL trash 100 and panel without worker exec",
+                           "PASS supervised portable query cancel",
+                           "PASS supervised portable query timeout",
+                           "PASS local query after mounted query cancellation and timeout",
+                           "PASS portable query exact limit overflow and final link",
+                           "PASS search rejected direct and aliased mounted scope before lookup"])
         exact_lines(text, ["PASS mkdir cancelled after parent check before authorisation",
                            *[f"PASS mkdir {case} backing directory and reopened journal"
                              for case in ("success", "sync-error", "cancel", "timeout")]])
@@ -1587,7 +1602,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-recovery":["bash","qa/archive-recovery/run.sh",str(binary),str(out/"archive-recovery")],
         "script:fixed-paste":["bash","qa/fixed-paste/run.sh",str(binary),str(out/"fixed-paste")],
         "script:gvfs-deadline":["bash","scripts/test-gvfs-deadline.sh",str(binary),str(out/"gvfs-deadline")],
-        "script:mounted-mkdir":["bash","qa/mounted-mkdir/run.sh",str(out/"mounted-mkdir")],
+        "script:mounted-mkdir":["bash","qa/mounted-mkdir/run.sh",str(out/"mounted-mkdir"),binary],
         "script:mounted-read":PY+["scripts/test-mounted-pread.py",binary],
         "script:mount-probe-app":["bash","scripts/test-mount-probe-app.sh",str(binary)],
         "script:atlas-scene":["bash","qa/atlas/scene.sh",str(out/"atlas-scene")],

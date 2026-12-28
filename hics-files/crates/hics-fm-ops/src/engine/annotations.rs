@@ -2,6 +2,9 @@
 use super::{OpContext, OperationEngine, OperationError, Ordering, Uri};
 use crate::{MetadataRefusal, metadata_edit::Intent};
 use std::fs::Metadata;
+mod worker;
+type Outcome = Result<(), Option<MetadataRefusal>>;
+type Handler = fn(&[u8], &mut dyn FnMut(&Metadata) -> bool) -> Outcome;
 
 impl OperationEngine {
     /// # Errors: returns an error when the operation fails.
@@ -19,6 +22,52 @@ impl OperationEngine {
             + Send
             + 'static,
     {
+        self.annotation(uri, context, move |_, admit| {
+            Ok(worker(&mut |meta| Intent::observe(meta).is_ok_and(&mut *admit)))
+        })
+        .await
+    }
+
+    /// Dispatch an application-owned annotation callback in an isolated child.
+    /// This must run at startup before installing the GUI or runtime.
+    #[must_use]
+    pub fn metadata_process(handler: Handler) -> Option<std::process::ExitCode> {
+        worker::process(handler)
+    }
+
+    /// Run an edit on an untrusted mount with a private request and one-shot grant.
+    /// # Errors
+    /// Before the grant a failed exchange cannot have edited the file. After the
+    /// grant only a verified receipt can settle the intent; transport loss pauses writes.
+    pub async fn edit_mounted_metadata(
+        &self,
+        uri: Uri,
+        mut context: OpContext,
+        expected: (u32, u32, u64),
+        request: Vec<u8>,
+    ) -> Result<Result<(), MetadataRefusal>, OperationError> {
+        let limit = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        context.deadline = Some(context.deadline.map_or(limit, |at| at.min(limit)));
+        self.annotation(uri, context, move |cx, admit| {
+            worker::exchange(cx, expected, request, admit)
+        })
+        .await
+    }
+
+    async fn annotation<F>(
+        &self,
+        uri: Uri,
+        context: OpContext,
+        worker: F,
+    ) -> Result<Result<(), MetadataRefusal>, OperationError>
+    where
+        F: FnOnce(
+                &OpContext,
+                &mut dyn FnMut(crate::ObjectIdentity) -> bool,
+            ) -> Result<Outcome, OperationError>
+            + Send
+            + 'static,
+    {
         self.admitted(context, move |engine, context| async move {
             let state = engine.clone();
             engine
@@ -29,25 +78,25 @@ impl OperationEngine {
                         return Err(OperationError::RecoveryRequired);
                     }
                     let mut pending = None;
-                    let result = worker(&mut |meta| {
+                    let result = worker(&context, &mut |meta| {
                         if pending.is_some() {
                             return false;
                         }
                         pending =
                             Some(context.check().map_err(OperationError::from).and_then(|()| {
-                                Intent::begin(journal, &uri, meta).map_err(Into::into)
+                                Intent::begin_observed(journal, &uri, meta).map_err(Into::into)
                             }));
                         matches!(pending, Some(Ok(_)))
                     });
                     let Some(intent) = pending else {
-                        return match result {
+                        return match result? {
                             Err(Some(reason)) => Ok(Err(reason)),
                             _ => Err(OperationError::Worker("missing metadata admission".into())),
                         };
                     };
                     let intent = intent?;
                     let op = intent.op;
-                    let settled = match result {
+                    let settled = match result.unwrap_or(Err(None)) {
                         Ok(()) => intent.commit(journal).map(|()| Ok(())),
                         Err(Some(reason)) => intent.refuse(journal, reason).map(|()| Err(reason)),
                         Err(None) => {

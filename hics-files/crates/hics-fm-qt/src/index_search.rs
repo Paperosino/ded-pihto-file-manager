@@ -138,27 +138,19 @@ impl qobject::SearchModel {
                 _=token.cancelled()=>return,
                 Ok(permit)=WORK.acquire()=>permit,
             };
-            let worker = token.clone();
-            let result = runtime
-                .spawn_blocking(move || {
-                    use std::os::unix::ffi::OsStrExt;
-                    let _permit = permit;
-                    if worker.is_cancelled() {
-                        return None;
-                    }
-                    let uri = hics_fm_core::Uri::parse(&raw).ok()?;
-                    let bytes = crate::model::local_uri_bytes(&uri).ok()?;
-                    let path = std::path::Path::new(std::ffi::OsStr::from_bytes(bytes));
-                    let saved = hics_fm_search::saved::portable(path).ok()?;
-                    if worker.is_cancelled() {
-                        return None;
-                    }
-                    let root = saved.location().ok()?.to_string();
-                    Some((saved.name, root, saved.query))
-                })
-                .await
-                .ok()
-                .flatten();
+            let result = async {
+                use std::os::unix::ffi::OsStrExt;
+                let _permit = permit;
+                let uri = hics_fm_core::Uri::parse(&raw).ok()?;
+                let bytes = crate::model::local_uri_bytes(&uri).ok()?;
+                let path = std::path::Path::new(std::ffi::OsStr::from_bytes(bytes));
+                let mut cx = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(0));
+                cx.cancellation = token.child_token();
+                let saved = hics_fm_search::saved::portable_checked(path, cx).await.ok()?;
+                let root = saved.location().ok()?.to_string();
+                Some((saved.name, root, saved.query))
+            }
+            .await;
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {

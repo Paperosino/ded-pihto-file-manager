@@ -122,10 +122,14 @@ impl Intent {
         uri: &Uri,
         meta: &Metadata,
     ) -> Result<Self, JournalError> {
-        if !(meta.is_file() || meta.is_dir()) || !uri.is_local() {
+        Self::begin_observed(journal, uri, Self::observe(meta)?)
+    }
+
+    pub(crate) fn observe(meta: &Metadata) -> Result<ObjectIdentity, JournalError> {
+        if !(meta.is_file() || meta.is_dir()) {
             return Err(JournalError::Invalid("invalid annotation request"));
         }
-        let observed = ObjectIdentity {
+        Ok(ObjectIdentity {
             device_major: libc::major(meta.dev()),
             device_minor: libc::minor(meta.dev()),
             inode: meta.ino(),
@@ -134,7 +138,17 @@ impl Intent {
                 .ok()
                 .and_then(|b| b.duration_since(std::time::UNIX_EPOCH).ok())
                 .and_then(|t| Some((t.as_secs().try_into().ok()?, t.subsec_nanos()))),
-        };
+        })
+    }
+
+    pub(crate) fn begin_observed(
+        journal: &mut Journal,
+        uri: &Uri,
+        observed: ObjectIdentity,
+    ) -> Result<Self, JournalError> {
+        if !uri.is_local() {
+            return Err(JournalError::Invalid("invalid annotation request"));
+        }
         let op = OpId::new()?;
         let begin = Event::new(
             op,

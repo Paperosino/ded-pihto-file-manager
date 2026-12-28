@@ -120,6 +120,65 @@ pub fn saved_id(uri: &Uri) -> Option<String> {
     (valid_identifier(&id) && crate::hex(id.as_bytes()) == encoded).then_some(id)
 }
 
+/// Load a portable definition through the supervised file backend.
+/// # Errors
+/// Returns I/O, cancellation, deadline or definition validation errors.
+pub async fn portable_checked(
+    path: &Path,
+    cx: hics_fm_vfs::OpContext,
+) -> std::result::Result<SavedSearch, hics_fm_vfs::VfsError> {
+    let bytes = definition(path, cx.child()).await?;
+    hics_fm_vfs::blocking::run(cx, move |_| decode(&bytes, None)).await
+}
+
+pub(super) async fn definition(
+    path: &Path,
+    mut cx: hics_fm_vfs::OpContext,
+) -> std::result::Result<Vec<u8>, hics_fm_vfs::VfsError> {
+    use hics_fm_vfs::{VfsBackend, VfsError};
+    use std::os::unix::ffi::OsStrExt;
+    cx.check()?;
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    cx.deadline = Some(cx.deadline.map_or(until, |d| d.min(until)));
+    let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())
+        .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+    let file = hics_fm_backend_local::LocalBackend.open_read(&uri, cx.child()).await?;
+    let mut bytes = Vec::new();
+    loop {
+        let offset = bytes.len() as u64;
+        if offset > MAX {
+            return Err(VfsError::InvalidInput("saved searches exceed size limit".into()));
+        }
+        let count = u32::try_from((MAX + 1 - offset).min(MAX))
+            .map_err(|_| VfsError::InvalidInput("invalid search size".into()))?;
+        let chunk = file.read_at(offset, count, cx.child()).await?;
+        if chunk.is_empty() {
+            return Ok(bytes);
+        }
+        bytes.extend(chunk);
+    }
+}
+
+pub(super) fn decode(
+    bytes: &[u8],
+    sidebar: Option<(&str, &Uri)>,
+) -> std::result::Result<SavedSearch, hics_fm_vfs::VfsError> {
+    use hics_fm_vfs::VfsError;
+    let invalid = || VfsError::InvalidInput("invalid saved search TOML".into());
+    let doc = std::str::from_utf8(bytes).map_err(|_| invalid())?.parse().map_err(|_| invalid())?;
+    let mut entries = rows(&doc).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+    if let Some((id, uri)) = sidebar {
+        return entries
+            .into_iter()
+            .find(|row| row.id == id && row.show_in_places)
+            .ok_or_else(|| VfsError::NotFound { uri: uri.clone() });
+    }
+    if entries.len() != 1 {
+        return Err(VfsError::InvalidInput("expected one saved search".into()));
+    }
+    entries.pop().ok_or_else(invalid)
+}
+
 fn read(path: &Path) -> Result<DocumentMut> {
     let file = OpenOptions::new()
         .read(true)

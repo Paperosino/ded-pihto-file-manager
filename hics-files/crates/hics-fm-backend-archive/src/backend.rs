@@ -15,6 +15,8 @@ use hics_fm_vfs::{
 };
 use std::{future::Future, io, os::unix::fs::MetadataExt, pin::Pin, sync::Arc};
 
+pub(super) mod mounted;
+
 const MAX_VFS_READ: usize = 1024 * 1024;
 
 /// Read-only archive backend registered under the `archive` scheme.
@@ -99,6 +101,83 @@ impl ArchiveBackend {
             .map_err(|error| map_error(error, uri, op))
     }
 
+    fn declare(
+        &self,
+        uri: &Uri,
+        worker: &OpContext,
+    ) -> Result<(MemberStream, ArchiveSourceIdentity, StreamEvidence), VfsError> {
+        worker.check()?;
+        let address = self.address(uri, "open_stream_source")?;
+        if !address.chain.is_empty() {
+            return Err(VfsError::Unsupported {
+                op: "open_stream_source",
+                scheme: ArchiveBackend::SCHEME,
+            });
+        }
+        let archive = Archive::open_top_level(address, self.chunk, worker)
+            .map_err(|error| map_error(error, uri, "open_stream_source"))?;
+        let stamp = ContainerStamp {
+            device_major: libc::major(archive.initial.dev()),
+            device_minor: libc::minor(archive.initial.dev()),
+            inode: archive.initial.ino(),
+            size: archive.initial.len(),
+            mtime_sec: archive.initial.mtime(),
+            mtime_nsec: archive.initial.mtime_nsec(),
+            ctime_sec: archive.initial.ctime(),
+            ctime_nsec: archive.initial.ctime_nsec(),
+        };
+        let evidence = StreamEvidence::new();
+        let stream = archive
+            .into_stream(uri.as_str().to_owned(), evidence.clone(), worker)
+            .map_err(|error| map_error(error, uri, "open_stream_source"))?;
+        let size = stream.declared_size();
+        let identity = ArchiveSourceIdentity {
+            container_device_major: stamp.device_major,
+            container_device_minor: stamp.device_minor,
+            container_inode: stamp.inode,
+            container_size: stamp.size,
+            container_mtime_sec: stamp.mtime_sec,
+            container_mtime_nsec: stamp.mtime_nsec,
+            container_ctime_sec: stamp.ctime_sec,
+            container_ctime_nsec: stamp.ctime_nsec,
+            member_uri: uri.as_str().to_owned(),
+            member_size: size,
+            member_crc32: stream.declared_crc(),
+        };
+        worker.check()?;
+        Ok((stream, identity, evidence))
+    }
+    fn member_stat(&self, uri: &Uri, worker: &OpContext) -> Result<StatxLike, VfsError> {
+        worker.check()?;
+        let mut address = self.address(uri, "stat")?;
+        let selected = address.select_parent();
+        let archive = Archive::open_with_chunk(address, self.chunk)
+            .map_err(|error| map_error(error, uri, "stat"))?;
+        let metadata = if let Some(name) = selected {
+            let entries = archive.list().map_err(|error| map_error(error, uri, "stat"))?;
+            let entry = entries
+                .into_iter()
+                .find(|entry| entry.name.as_bytes() == name)
+                .ok_or_else(|| VfsError::NotFound { uri: uri.clone() })?;
+            selected_stat(&entry)
+        } else {
+            root_stat()
+        };
+        worker.check()?;
+        Ok(metadata)
+    }
+    fn list_entries(
+        &self,
+        uri: &Uri,
+        address: &Address,
+    ) -> Result<(Arc<str>, Vec<Entry>), VfsError> {
+        let archive = Archive::open_with_chunk(address.clone(), self.chunk)
+            .map_err(|error| map_error(error, uri, "list"))?;
+        let (len, sec, ns, _, _) = super::stamp(&archive.initial);
+        let key = format!("{}|{len}|{sec}|{ns}", archive.address.outer).into();
+        let entries = archive.list().map_err(|error| map_error(error, uri, "list"))?;
+        Ok((key, entries))
+    }
     fn open_bytes(
         &self,
         uri: &Uri,
@@ -225,7 +304,11 @@ impl VfsBackend for ArchiveBackend {
         let backend = self.clone();
         let uri = uri.clone();
         let request = hics_fm_vfs::blocking::run(cx, move |worker| {
-            let (bytes, _) = backend.open_bytes(&uri, &worker, "open_read")?;
+            let bytes = if mounted::needed(&backend.address(&uri, "open_read")?) {
+                mounted::bytes(&backend, &uri, &worker)?
+            } else {
+                backend.open_bytes(&uri, &worker, "open_read")?.0
+            };
             Ok(FileHandle::new(ArchiveFile { bytes }))
         });
         hics_fm_vfs::telemetry::ListingScheme::Archive
@@ -236,45 +319,11 @@ impl VfsBackend for ArchiveBackend {
         let backend = self.clone();
         let uri = uri.clone();
         let request = hics_fm_vfs::blocking::run(cx, move |worker| {
-            worker.check()?;
-            let address = backend.address(&uri, "open_stream_source")?;
-            if !address.chain.is_empty() {
-                return Err(VfsError::Unsupported {
-                    op: "open_stream_source",
-                    scheme: ArchiveBackend::SCHEME,
-                });
+            if mounted::needed(&backend.address(&uri, "open_stream_source")?) {
+                return mounted::stream(&backend, &uri, &worker);
             }
-            let archive = Archive::open_top_level(address, backend.chunk, &worker)
-                .map_err(|error| map_error(error, &uri, "open_stream_source"))?;
-            let stamp = ContainerStamp {
-                device_major: libc::major(archive.initial.dev()),
-                device_minor: libc::minor(archive.initial.dev()),
-                inode: archive.initial.ino(),
-                size: archive.initial.len(),
-                mtime_sec: archive.initial.mtime(),
-                mtime_nsec: archive.initial.mtime_nsec(),
-                ctime_sec: archive.initial.ctime(),
-                ctime_nsec: archive.initial.ctime_nsec(),
-            };
-            let evidence = StreamEvidence::new();
-            let stream = archive
-                .into_stream(uri.as_str().to_owned(), evidence.clone(), &worker)
-                .map_err(|error| map_error(error, &uri, "open_stream_source"))?;
-            let size = stream.declared_size();
-            let identity = ArchiveSourceIdentity {
-                container_device_major: stamp.device_major,
-                container_device_minor: stamp.device_minor,
-                container_inode: stamp.inode,
-                container_size: stamp.size,
-                container_mtime_sec: stamp.mtime_sec,
-                container_mtime_nsec: stamp.mtime_nsec,
-                container_ctime_sec: stamp.ctime_sec,
-                container_ctime_nsec: stamp.ctime_nsec,
-                member_uri: uri.as_str().to_owned(),
-                member_size: size,
-                member_crc32: stream.declared_crc(),
-            };
-            worker.check()?;
+            let (stream, identity, evidence) = backend.declare(&uri, &worker)?;
+            let size = identity.member_size;
             Ok(StreamSource {
                 reader: StreamCursor::new(ArchiveStream { stream, uri }),
                 identity: SourceIdentity::Archive(identity),
@@ -296,23 +345,10 @@ impl VfsBackend for ArchiveBackend {
         let backend = self.clone();
         let uri = uri.clone();
         let request = hics_fm_vfs::blocking::run(context, move |worker| {
-            worker.check()?;
-            let mut address = backend.address(&uri, "stat")?;
-            let selected = address.select_parent();
-            let archive = Archive::open_with_chunk(address, backend.chunk)
-                .map_err(|error| map_error(error, &uri, "stat"))?;
-            let metadata = if let Some(name) = selected {
-                let entries = archive.list().map_err(|error| map_error(error, &uri, "stat"))?;
-                let entry = entries
-                    .into_iter()
-                    .find(|entry| entry.name.as_bytes() == name)
-                    .ok_or_else(|| VfsError::NotFound { uri: uri.clone() })?;
-                selected_stat(&entry)
-            } else {
-                root_stat()
-            };
-            worker.check()?;
-            Ok(metadata)
+            if mounted::needed(&backend.address(&uri, "stat")?) {
+                return mounted::stat(&backend, &uri, &worker);
+            }
+            backend.member_stat(&uri, &worker)
         });
         hics_fm_vfs::telemetry::ListingScheme::Archive
             .measure_request(hics_fm_vfs::telemetry::RequestOperation::Stat, request)
@@ -339,12 +375,11 @@ impl VfsBackend for ArchiveBackend {
             let address = backend.address(&uri, "list")?;
             hics_fm_vfs::blocking::dir_stream(context, move |worker| {
                 worker.check()?;
-                let archive = Archive::open_with_chunk(address, backend.chunk)
-                    .map_err(|error| map_error(error, &uri, "list"))?;
-                let (len, sec, ns, _, _) = super::stamp(&archive.initial);
-                let key: std::sync::Arc<str> =
-                    format!("{}|{len}|{sec}|{ns}", archive.address.outer).into();
-                let entries = archive.list().map_err(|error| map_error(error, &uri, "list"))?;
+                let (key, entries) = if mounted::needed(&address) {
+                    mounted::listing(&backend, &uri, worker)?
+                } else {
+                    backend.list_entries(&uri, &address)?
+                };
                 worker.check()?;
                 let mut children = Vec::new();
                 let mut next_id = 0u64;
@@ -363,8 +398,7 @@ impl VfsBackend for ArchiveBackend {
                     } else {
                         EntryKind::File
                     };
-                    let target = archive
-                        .address
+                    let target = address
                         .child_uri(&entry.name)
                         .map_err(|error| map_error(error, &uri, "list"))?;
                     let mut child = DirEntry::new(EntryId(next_id), entry.name, kind);

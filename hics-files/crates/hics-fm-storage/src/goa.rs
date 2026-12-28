@@ -1,5 +1,6 @@
 //! GOA owns OAuth and all secrets. The only credential-related reply this
 //! module accepts is EnsureCredentials' remaining lifetime in seconds.
+mod transport;
 use super::*;
 use std::{
     sync::{Arc, LazyLock, Mutex, Weak},
@@ -12,7 +13,6 @@ const SERVICE_NAME: &str = "org.gnome.OnlineAccounts";
 const FILES: &str = "org.gnome.OnlineAccounts.Files";
 const ACCOUNT: &str = "org.gnome.OnlineAccounts.Account";
 static ACTIVE: LazyLock<Mutex<BTreeMap<String, Weak<Schedule>>>> = LazyLock::new(Mutex::default);
-static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
 type Schedule = tokio::sync::Mutex<Option<Instant>>;
 
 fn schedule(id: &str) -> Option<Arc<Schedule>> {
@@ -59,10 +59,11 @@ fn matching_account(
     hits.next().is_none().then_some(only)
 }
 
-fn resolve(folder: &Path, stop: &Cancellable) -> Option<String> {
-    let bus = gio::bus_get_sync(gio::BusType::Session, Some(stop)).ok()?;
-    let objects = bus
-        .call_sync(
+async fn accounts() -> Option<Variant> {
+    gio::bus_get_future(gio::BusType::Session)
+        .await
+        .ok()?
+        .call_future(
             Some(SERVICE_NAME),
             "/org/gnome/OnlineAccounts",
             "org.freedesktop.DBus.ObjectManager",
@@ -71,9 +72,12 @@ fn resolve(folder: &Path, stop: &Cancellable) -> Option<String> {
             None,
             gio::DBusCallFlags::NO_AUTO_START,
             3000,
-            Some(stop),
         )
-        .ok()?;
+        .await
+        .ok()
+}
+
+fn resolve(folder: &Path, objects: Variant) -> Option<String> {
     let (objects,) = objects.get::<(Objects,)>()?;
     matching_account(&objects, folder, |s| {
         if !matches!(
@@ -87,10 +91,11 @@ fn resolve(folder: &Path, stop: &Cancellable) -> Option<String> {
     })
 }
 
-fn ensure(id: &str, stop: &Cancellable) -> Option<i32> {
-    let bus = gio::bus_get_sync(gio::BusType::Session, Some(stop)).ok()?;
-    let reply = bus
-        .call_sync(
+async fn ensure(id: &str) -> Option<Variant> {
+    gio::bus_get_future(gio::BusType::Session)
+        .await
+        .ok()?
+        .call_future(
             Some(SERVICE_NAME),
             id,
             ACCOUNT,
@@ -99,30 +104,9 @@ fn ensure(id: &str, stop: &Cancellable) -> Option<i32> {
             None,
             gio::DBusCallFlags::NO_AUTO_START,
             5000,
-            Some(stop),
         )
-        .ok()?;
-    let (remaining,) = reply.get::<(i32,)>()?;
-    Some(remaining)
-}
-
-async fn call<T: Send + 'static>(
-    token: &CancellationToken,
-    run: impl FnOnce(&Cancellable) -> Option<T> + Send + 'static,
-) -> Option<T> {
-    let cancel = Cancellable::new();
-    let work = cancel.clone();
-    tokio::select! {
-        biased;
-        _=token.cancelled()=>{cancel.cancel();None}
-        result=async move{
-            let permit=SLOTS.acquire().await.ok()?;
-            tokio::task::spawn_blocking(move||{
-                let _slot=permit;
-                run(&work)
-            }).await.ok().flatten()
-        }=>result
-    }
+        .await
+        .ok()
 }
 
 /// One timer per active account, shared by tabs and tied to folder lifetime.
@@ -131,7 +115,11 @@ pub async fn watch(folder: impl AsRef<std::path::Path>, token: CancellationToken
     if !cloud_mount(folder.as_os_str().as_bytes()) {
         return;
     }
-    let Some(id) = call(&token, move |stop| resolve(&folder, stop)).await else {
+    let Some(id) = transport::call(&token, Duration::from_secs(3), accounts, move |reply| {
+        resolve(&folder, reply)
+    })
+    .await
+    else {
         return;
     };
     watch_account(&id, token).await;
@@ -151,7 +139,13 @@ async fn watch_account(id: &str, token: CancellationToken) {
         let now = Instant::now();
         if now >= at {
             let account = id.to_owned();
-            let result = call(&token, move |stop| ensure(&account, stop)).await;
+            let result = transport::call(
+                &token,
+                Duration::from_secs(5),
+                move || async move { ensure(&account).await },
+                |reply| reply.get::<(i32,)>().map(|(seconds,)| seconds),
+            )
+            .await;
             if token.is_cancelled() {
                 return;
             }

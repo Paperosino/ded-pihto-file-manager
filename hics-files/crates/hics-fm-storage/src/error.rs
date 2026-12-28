@@ -8,6 +8,9 @@ macro_rules! storage_errors {
             $(#[doc = concat!("Storage failure code `", $code, "`.")] #[error($code)] $name,)*
         }
         impl StorageError {
+            pub(crate) fn from_code(code: &str) -> Option<Self> {
+                match code { $($code => Some(Self::$name),)* _ => None }
+            }
             /// Stable key used for localization and operation telemetry.
             #[must_use]
             pub const fn code(self) -> &'static str {

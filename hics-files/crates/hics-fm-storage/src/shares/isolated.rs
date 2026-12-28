@@ -65,7 +65,11 @@ fn inspect(id: u64) -> Result<u8> {
 #[must_use]
 pub fn mounted_probe_process() -> Option<ExitCode> {
     let mut args = std::env::args_os().skip(1);
-    if args.next().as_deref() != Some(std::ffi::OsStr::new(FLAG)) {
+    let flag = args.next();
+    if flag.as_deref() == Some(std::ffi::OsStr::new(crate::gio_worker::FLAG)) {
+        return Some(crate::gio_worker::entry(args));
+    }
+    if flag.as_deref() != Some(std::ffi::OsStr::new(FLAG)) {
         REGISTERED.store(true, Ordering::Release);
         return None;
     }
@@ -121,7 +125,11 @@ fn accept_exit(code: i32, cancel: &Cancellable, elapsed: Duration, limit: Durati
     }
 }
 
-fn supervise(cmd: Command, cancel: &Cancellable, limit: Duration) -> Result<i32> {
+pub(crate) fn registered() -> bool {
+    REGISTERED.load(Ordering::Acquire)
+}
+
+pub(crate) fn supervise(cmd: Command, cancel: &Cancellable, limit: Duration) -> Result<i32> {
     let started = Instant::now();
     if cancel.is_cancelled() {
         return Err(StorageError::Cancelled);

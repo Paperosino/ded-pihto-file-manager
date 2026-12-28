@@ -11,6 +11,8 @@
 
 static int root;
 static const struct { const char *path, *flag; } stalled[] = {
+    {"/query-cancel.hicsquery", "--hics-mounted-open"},
+    {"/query-timeout.hicsquery", "--hics-mounted-open"},
     {"/open-cancel", "--hics-mounted-activate"},
     {"/choose-timeout", "--hics-mounted-chooser"},
     {"/pin-cancel", "--hics-mounted-document"},
@@ -129,6 +131,12 @@ static const char *component(const char *path) {
 static int directory_probe(const char *name, const char *flag);
 static int attributes(const char *path, struct stat *st,
                       struct fuse_file_info *fi) {
+  if (!strcmp(path, "/forbidden-scope")) {
+    int fd = openat(root, "scope-lookup", O_CREAT | O_WRONLY | O_NOFOLLOW, 0600);
+    if (fd < 0) return -errno;
+    close(fd);
+    return -EIO;
+  }
   (void)fi;
   const char *name = component(path);
   if (!name)

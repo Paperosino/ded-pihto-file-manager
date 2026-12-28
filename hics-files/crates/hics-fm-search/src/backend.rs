@@ -66,93 +66,105 @@ impl VfsBackend for SearchBackend {
         let query_path = saved_path(uri)?;
         let uri = uri.clone();
         let configured = self.paths.clone();
-        blocking::dir_stream(context, move |worker| {
-            worker.check()?;
-            let paths = match configured.clone() {
-                Some(paths) => paths,
-                None => crate::SearchPaths::from_environment()
-                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
-            };
-            // Never interpret a stale, hidden or malformed sidebar address as a disk path.
-            let saved = if query_path.starts_with("/.hics-saved") {
-                let id = crate::saved::saved_id(&uri)
-                    .ok_or_else(|| VfsError::InvalidInput("invalid saved search address".into()))?;
-                crate::saved::list(&paths)
-                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?
-                    .into_iter()
-                    .find(|search| search.id == id && search.show_in_places)
-                    .ok_or_else(|| VfsError::NotFound { uri: uri.clone() })?
-            } else {
-                crate::saved::portable(&query_path)
-                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?
-            };
-            let root_uri =
-                saved.location().map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-            let token = worker.cancellation.clone();
-            let report = crate::search_with_strategy(
-                &paths,
-                root_uri.as_str(),
-                &saved.query,
-                crate::SearchStrategy::SavedDirectory,
-                || token.is_cancelled(),
-            )
-            .map_err(|error| match error {
-                crate::SearchError::Cancelled => VfsError::Cancelled,
-                error => VfsError::InvalidInput(error.to_string()),
-            })?;
-            let parsed: serde_json::Value = serde_json::from_str(&report)
-                .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-            if parsed["rootUnavailable"] == true {
-                return Err(VfsError::NotFound { uri: root_uri });
-            }
-            let rows = parsed.get("rows").and_then(|value| value.as_array()).into_iter().flatten();
-            let mut children = Vec::new();
-            let mut next_id = 0u64;
-            for row in rows {
-                worker.check()?;
-                let Some(target_text) = row.get("uri").and_then(|value| value.as_str()) else {
-                    continue;
+        blocking::prepared_dir_stream(
+            context,
+            move |cx| async move {
+                let paths = match configured {
+                    Some(paths) => paths,
+                    None => crate::SearchPaths::from_environment()
+                        .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
                 };
-                let Ok(target) = Uri::parse(target_text) else { continue };
-                let Some(bytes) = target.try_local_bytes() else { continue };
-                let Some(name_bytes) = bytes.rsplit(|byte| *byte == b'/').next() else { continue };
-                let Ok(name) = EntryName::new(name_bytes.to_vec()) else { continue };
-                if !options.include_hidden && name.is_hidden() {
-                    continue;
+                let (path, id) = if query_path.starts_with("/.hics-saved") {
+                    let id = crate::saved::saved_id(&uri).ok_or_else(|| {
+                        VfsError::InvalidInput("invalid saved search address".into())
+                    })?;
+                    (paths.config.join("hics-fm/searches.toml"), Some(id))
+                } else {
+                    (query_path, None)
+                };
+                let bytes =
+                    crate::saved::definition(&path, cx).await.map_err(|error| match error {
+                        VfsError::NotFound { .. } if id.is_some() => {
+                            VfsError::NotFound { uri: uri.clone() }
+                        },
+                        other => other,
+                    })?;
+                Ok((paths, bytes, id, uri))
+            },
+            move |worker, (paths, bytes, id, uri)| {
+                worker.check()?;
+                let saved = crate::saved::decode(&bytes, id.as_deref().map(|name| (name, &uri)))?;
+                let root_uri =
+                    saved.location().map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+                let token = worker.cancellation.clone();
+                let report = crate::search_with_strategy(
+                    &paths,
+                    root_uri.as_str(),
+                    &saved.query,
+                    crate::SearchStrategy::SavedDirectory,
+                    || token.is_cancelled(),
+                )
+                .map_err(|error| match error {
+                    crate::SearchError::Cancelled => VfsError::Cancelled,
+                    error => VfsError::InvalidInput(error.to_string()),
+                })?;
+                let parsed: serde_json::Value = serde_json::from_str(&report)
+                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+                if parsed["rootUnavailable"] == true {
+                    return Err(VfsError::NotFound { uri: root_uri });
                 }
-                next_id = next_id
-                    .checked_add(1)
-                    .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
-                let directory =
-                    row.get("directory").and_then(|value| value.as_bool()).unwrap_or(false);
-                let kind = if directory { EntryKind::Directory } else { EntryKind::File };
-                let mut entry = DirEntry::new(EntryId(next_id), name, kind);
-                entry.uri_override = Some(target);
-                entry.size = row.get("size").and_then(|value| {
-                    value.as_str().and_then(|text| text.parse().ok()).or_else(|| value.as_u64())
-                });
-                children.push(entry);
-            }
-            if children.is_empty() {
-                return Ok(vec![DirectoryBatch::new(worker.generation, Vec::new(), true)]);
-            }
-            let mut batches = Vec::new();
-            let mut pending = children.into_iter().peekable();
-            loop {
-                let mut batch = Vec::with_capacity(options.batch_max);
-                for _ in 0..options.batch_max {
-                    match pending.next() {
-                        Some(entry) => batch.push(entry),
-                        None => break,
+                let rows =
+                    parsed.get("rows").and_then(|value| value.as_array()).into_iter().flatten();
+                let mut children = Vec::new();
+                let mut next_id = 0u64;
+                for row in rows {
+                    worker.check()?;
+                    let Some(target_text) = row.get("uri").and_then(|value| value.as_str()) else {
+                        continue;
+                    };
+                    let Ok(target) = Uri::parse(target_text) else { continue };
+                    let Some(bytes) = target.try_local_bytes() else { continue };
+                    let Some(name_bytes) = bytes.rsplit(|byte| *byte == b'/').next() else {
+                        continue;
+                    };
+                    let Ok(name) = EntryName::new(name_bytes.to_vec()) else { continue };
+                    if !options.include_hidden && name.is_hidden() {
+                        continue;
+                    }
+                    next_id = next_id
+                        .checked_add(1)
+                        .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
+                    let directory =
+                        row.get("directory").and_then(|value| value.as_bool()).unwrap_or(false);
+                    let kind = if directory { EntryKind::Directory } else { EntryKind::File };
+                    let mut entry = DirEntry::new(EntryId(next_id), name, kind);
+                    entry.uri_override = Some(target);
+                    entry.size = row.get("size").and_then(|value| {
+                        value.as_str().and_then(|text| text.parse().ok()).or_else(|| value.as_u64())
+                    });
+                    children.push(entry);
+                }
+                if children.is_empty() {
+                    return Ok(vec![DirectoryBatch::new(worker.generation, Vec::new(), true)]);
+                }
+                let mut batches = Vec::new();
+                let mut pending = children.into_iter().peekable();
+                loop {
+                    let mut batch = Vec::with_capacity(options.batch_max);
+                    for _ in 0..options.batch_max {
+                        match pending.next() {
+                            Some(entry) => batch.push(entry),
+                            None => break,
+                        }
+                    }
+                    let complete = pending.peek().is_none();
+                    batches.push(DirectoryBatch::new(worker.generation, batch, complete));
+                    if complete {
+                        return Ok(batches);
                     }
                 }
-                let complete = pending.peek().is_none();
-                batches.push(DirectoryBatch::new(worker.generation, batch, complete));
-                if complete {
-                    return Ok(batches);
-                }
-            }
-        })
+            },
+        )
     }
 }
 

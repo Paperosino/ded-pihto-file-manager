@@ -1,6 +1,6 @@
 # REQ-VFS-105 и REQ-VFS-107. Исполнители
 
-Срез 3f7640ae с изменениями locality и local_routes. Основание — 01-competitive-analysis.md, строки 1092 и 1094, research/facts.md F-08. Строки объединяют операции с одним механизмом исполнения. Таймаут ожидания ответа сам по себе не доказывает остановку системного вызова.
+Срез 090bbff9 с изменениями ArchiveBackend, SearchBackend, GIO и GOA. Основание — 01-competitive-analysis.md, строки 1092 и 1094, research/facts.md F-08. Строки объединяют операции с одним механизмом исполнения. Таймаут ожидания ответа сам по себе не доказывает остановку системного вызова.
 
 Обозначения для таблицы. Л — локальный доверенный том, не классифицирован как неограниченно блокирующий, внутрипроцессный пул с OpContext, без принудительного убийства потока. И — возможна неограниченная блокировка, отдельный mounted_read, отмена по контексту или сбросу запроса, SIGKILL и сбор процесса. Для D-state сигнал не гарантирует немедленного выхода из ядра. Срок bounded — до 10 с с учётом более раннего deadline. М — проверки qa/mounted-mkdir/run.sh и MOUNT_PROBE_WORKER.md. Для мутаций после разрешения публикации остановка не означает отката.
 
@@ -14,11 +14,13 @@
 | trash_checked, resolve_trashed, restore_trash_checked, purge_trash_checked | Л или И, учитываются каталоги корзины | bounded для receipt, протокол мутации для записи | М, local_routes измеряет помещение |
 | panel_entries, panel_size | Л для проверенных корней, И для смешанных томов | bounded | recycled_view.rs, М |
 | inspect_file, access_acl, чтение пользовательских полей | Л или И с учётом профиля | bounded, у Qt общий срок свойств 5 с | properties.rs, М |
-| ArchiveBackend list/stat/open_read/open_stream_source | внешний контейнер может лежать на NFS, открытие в процессе | нет принудительной остановки open | namespace.rs, lib.rs:224, нужен зависший том |
-| SearchBackend list, saved query, Scope | чтение .hicsquery и открытие корня до проверки типа ФС в процессе, возможна блокировка | нет остановки начатого syscall, stat синтетический | backend.rs:77, saved.rs:123, scope.rs:24 |
+| PropertiesModel.edit_annotation → OperationEngine.edit_metadata / edit_mounted_metadata | Л при локальном объекте и кэше, иначе процесс с приватным сокетом | общий срок 10 с, токен, остановка по pidfd, отдельный сбор процесса. Родитель проверяет идентичность и журналирует Begin до разрешения изменения | mounted_annotation и qa/mounted-mkdir/annotation.py, отдельные проверки журнала и xattr |
+| ArchiveBackend list/stat/open_read/open_stream_source | Л для известной локальной цепочки монтирования, иначе отдельная группа процессов, 2 места | 30 с на запрос, read_next и finish либо более ранний срок. Токен, SIGKILL группе и kill_on_drop | mounted_container, cf261. Реальный ZIP и re-exec, синтетическая таблица, остановленный дочерний stat, контроль EOF. Регрессия VFS-086 устранена до интеграции, сохранены ENAMETOOLONG, EROFS, read_rar, solid_over_limit |
+| SearchBackend list, Qt load_portable | .hicsquery и файл боковой панели через LocalBackend.open_read и read_at, Л или И. stat виртуальный | 10 с на всё чтение с момента запроса, включая очередь, токен, SIGKILL для И | cf260 и cf263, mounted_query, зависший getattr на FUSE, затем открытие локального файла. cf249, четыре теста backend |
+| Scope::select | только локальные корни поиска. Проверка цепочки по cached_plan до openat2, ссылки раскрываются через закреплённые дескрипторы по компонентам | отказ до обращения к неподдерживаемой ФС, нет сетевого исполнителя | scope/admission.rs, cf251 и cf263. Реальный FUSE, прямой путь и ссылка отклонены без getattr, затем контрольный stat создал маркер |
 | GVFS mounts/stat/list | внешний демон, возможна задержка | 30 с либо раньше по контексту, drop запроса, демон общий и не убивается | GVFS_DBUS.md, 30,152 с и повторное открытие |
-| GIO connect, MTP/FUSE open | потенциально зависающий GLib в blocking | 30/4 с, GCancellable, нет kill для loop_.run/query_info | RUNTIME_CANCELLATION.md, не подтверждён возврат двух слотов при игнорировании отмены |
-| GOA получение учётных записей | D-Bus в процессе | вызовы 3/5 с с отменой, bus_get_sync без доказанного предела и kill | storage/src/goa.rs |
+| GIO connect, NFS fallback, cloud, MTP/FUSE open | потенциально зависающий GLib в процессе gio_worker | 30 с, MTP 4 с, FUSE 4 с на открытие, Cancellable, pidfd SIGKILL, сбор процесса | cf257, gio_mount_acceptance. Настоящий вход, отдельный имитатор диалога и зависания. Проверены отмена и повторный доступ к двум слотам |
+| GOA получение учётных записей и EnsureCredentials | асинхронный клиент внешнего D-Bus на выделенном GLib-контексте | 3/5 с с очередью, подключением и ответом, drop GioFuture с отменой запроса. Внешняя служба остаётся жива | cf251, остановленный AUTH, EOF и возврат 4 слотов. cf257, scripts/test-goa.py на закрытой шине. Локальное сопоставление URI из Variant в blocking, его задача не убивается |
 | UDisks2 list/mount/unmount/eject, automount | отдельная служба | 5/25 с, общий 30 с, auto 35 с, отмена ожидания, нет убийства службы | storage/src/lib.rs, automount.rs |
 | Проверка доступности NFS, FUSE и готовых точек | возможна блокировка, отдельный процесс | 30 с, FUSE 4 с, отмена, kill и wait | shares/isolated.rs, MOUNT_PROBE_WORKER.md |
 
@@ -31,7 +33,7 @@ StorageModel::remote_task задаёт для последующих строк 
 | S3 | HTTP connect 5/10 с, запрос 30/60 с, list 10 с | select, drop HTTP, синхронный parser не убивается, leave.rs, ranges.rs, s3_race |
 | SFTP | session 10/20 с, запись блока 8/16 с | закрытие соединения, без убийства потока, sftp_acceptance READDIR/READ |
 | DAV(S) | connect 8/16 с, HTTP 20/40 с, quota 3 с | drop HTTP, ожидание parser 10 с без kill, leave.rs, dav_acceptance |
-| MTP | attach и обмен 4 с, discovery в blocking | camera 1 с до kill, export 4 с и kill_on_drop, discovery без kill, test-mtp-batch.sh |
+| MTP | чтение ID_MTP_DEVICE и busnum/devnum из локальных udev/sysfs в camera::present. Обмен USB через hics-fm-mtp, attach и обмен 4 с | camera 1 с до kill, export 4 с и kill_on_drop, test-mtp-batch.sh. Для локального перечисления см. mtp.rs:18–37, проверка исходников |
 | FUSE bridge | дочерний процесс, ready 5 с, lookup/read 4/19 с | отдельный токен, wait 2 с затем kill, test-bridge.sh |
 
 ## Цена локального помещения

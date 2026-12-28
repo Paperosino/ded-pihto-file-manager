@@ -13,7 +13,8 @@ tempfile.workspace = true
 hics-fm-core.workspace = true
 hics-fm-vfs.workspace = true
 tracing.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-util", "process"] }
+serde_json.workspace = true
 libc.workspace = true
 rustix = { version = "~1.1.2", features = ["fs", "rand", "process", "event"] }
 thiserror.workspace = true

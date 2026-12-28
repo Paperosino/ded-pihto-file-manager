@@ -1863,6 +1863,7 @@ dependencies = [
  "pbkdf2 0.12.2",
  "rar-reader",
  "rustix 1.1.6",
+ "serde_json",
  "sevenz-rust",
  "sha1 0.10.7",
  "tar",
