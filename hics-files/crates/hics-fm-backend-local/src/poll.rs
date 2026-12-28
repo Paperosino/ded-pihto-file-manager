@@ -140,7 +140,9 @@ mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
     use std::os::unix::ffi::OsStrExt;
-    #[tokio::test(start_paused = true)]
+    // Real stat workers can queue behind a different runtime. Auto-advancing
+    // virtual time while awaiting a shared permit can expire the I/O deadline.
+    #[tokio::test]
     async fn directory_stamp_observes_raw_namespace_missing_return_and_paused_cancel()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;

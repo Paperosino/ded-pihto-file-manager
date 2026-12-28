@@ -174,6 +174,10 @@ mod tests {
             .custom_flags(libc::O_NOFOLLOW)
             .open(&path)
             .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
+        // Exercise a known group class even under a restrictive launcher umask.
+        use std::os::unix::fs::PermissionsExt;
+        held.set_permissions(std::fs::Permissions::from_mode(0o644))
+            .map_err(|error| VfsError::worker_failure("local.acl.fixture", error))?;
         let before = access_acl(&held, &context())?;
         let Some(before) = before else {
             // The filesystem of the temporary directory stores no ACLs; nothing to prove.

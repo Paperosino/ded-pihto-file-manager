@@ -467,6 +467,8 @@ mod tests {
             rustix::fs::Mode::from_bits_retain(0o644),
         )
         .map_err(io::Error::from)?;
+        // The precondition must differ from the requested mode even with umask 077.
+        std::fs::set_permissions(&fifo, std::fs::Permissions::from_mode(0o644))?;
         let refused = change_for(&fifo, 0o600, false);
         assert!(
             matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::Unsupported { .. }))),
