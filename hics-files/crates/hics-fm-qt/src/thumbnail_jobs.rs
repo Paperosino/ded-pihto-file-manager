@@ -31,6 +31,7 @@ pub(super) async fn request(
     cancel: &CancellationToken,
     deadline: Instant,
     mode: super::PreviewMode,
+    revision: &str,
 ) -> Reply {
     // Refuse automatic reads before opening the source, including mounts
     // exposed as file: by sshfs/GVfs. Explicit full previews remain available.
@@ -42,7 +43,22 @@ pub(super) async fn request(
         super::PreviewMode::Prefetch => Priority::Prefetch,
         _ => Priority::Visible,
     };
-    run(uri, cancel, deadline, lane, move |uri, token| prepare(&uri, &token, deadline, mode)).await
+    run(uri, cancel, deadline, lane, revision, move |uri, token| {
+        prepare(&uri, &token, deadline, mode)
+    })
+    .await
+}
+
+// Never attach a recycled delegate to a decode started before a row change.
+// This snapshot partitions subscribers only. Backend validation still owns file identity.
+fn flight_key(uri: &str, lane: Priority, revision: &str) -> String {
+    if lane == Priority::Background {
+        format!("cached:{uri}")
+    } else if revision.is_empty() {
+        uri.to_owned()
+    } else {
+        format!("row:{}:{revision}:{uri}", revision.len())
+    }
 }
 
 async fn run(
@@ -50,13 +66,10 @@ async fn run(
     cancel: &CancellationToken,
     deadline: Instant,
     lane: Priority,
+    revision: &str,
     work: impl FnOnce(Uri, CancellationToken) -> Reply + Send + 'static,
 ) -> Reply {
-    let key = if lane == Priority::Background {
-        format!("cached:{}", uri.as_str())
-    } else {
-        uri.as_str().to_owned()
-    };
+    let key = flight_key(uri.as_str(), lane, revision);
     let (mut rx, leader) = subscribe(&mut *JOBS.lock().map_err(|_| "worker_failed")?, &key)?;
     if leader {
         let tx =
@@ -159,7 +172,7 @@ mod tests {
             let (started, pid) = tokio::sync::oneshot::channel();
             let (done, result) = tokio::sync::oneshot::channel();
             let task = tokio::spawn(async move {
-                run(uri, &cancel, deadline, lane, move |_, token| {
+                run(uri, &cancel, deadline, lane, "", move |_, token| {
                     let reply = super::super::run_helper_observed(
                         &input,
                         &helper,
@@ -200,7 +213,7 @@ mod tests {
         let first = uri.clone();
         let (started, ready) = tokio::sync::oneshot::channel();
         let (release, wait) = std::sync::mpsc::channel();
-        let leader = run(first, &token, deadline, Priority::Visible, move |_, _| {
+        let leader = run(first, &token, deadline, Priority::Visible, "", move |_, _| {
             started.send(()).map_err(|()| "start")?;
             wait.recv().map_err(|_| "test aborted")?;
             Err("original")
@@ -221,8 +234,8 @@ mod tests {
         }
         let token = CancellationToken::new();
         let (a, b, released) = tokio::join!(
-            run(uri.clone(), &token, deadline, Priority::Visible, |_, _| Err("duplicate")),
-            run(uri, &token, deadline, Priority::Visible, |_, _| Err("duplicate")),
+            run(uri.clone(), &token, deadline, Priority::Visible, "", |_, _| Err("duplicate")),
+            run(uri, &token, deadline, Priority::Visible, "", |_, _| Err("duplicate")),
             async {
                 tokio::task::yield_now().await;
                 release.send(())
@@ -250,6 +263,19 @@ mod tests {
             "directory a budget did not reset at 60 seconds"
         );
     }
+    #[test]
+    fn row_revision_separates_inflight_decodes() -> Result<(), &'static str> {
+        let mut jobs = Flights::new();
+        let key = |rev| flight_key("file:///same.png", Priority::Visible, rev);
+        let (old, first) = subscribe(&mut jobs, &key("42:1"))?;
+        let (new, changed) = subscribe(&mut jobs, &key("42:2"))?;
+        let (peer, duplicate) = subscribe(&mut jobs, &key("42:2"))?;
+        assert!(first && changed && !duplicate);
+        assert!(new.same_channel(&peer));
+        assert!(!old.same_channel(&new));
+        Ok(())
+    }
+
     #[test]
     fn three_subscriptions_one_dispatch() -> Result<(), &'static str> {
         let mut jobs = Flights::new();

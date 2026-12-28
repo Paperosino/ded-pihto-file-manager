@@ -520,6 +520,15 @@ def audit_script(stage,text):
                           ("file","directory","keyboard","copy","link","move","cut")])
     elif stage=="script:gvfs-deadline":
         exact_lines(text,["PASS GVfs cancelled, shared deadline and successful reopen","PASS GVfs released both cancelled and timed-out Enumerate senders"])
+    elif stage=="script:atlas-scene":
+        exact_lines(text, ["PASS atlas draw meter controls (1, 4, 5, software refused, null refused)",
+                           *[f"PASS atlas slots and pixels scale={scale}" for scale in ("1","1.5","2")]])
+        peaks=re.findall(r"^100 thumbnail nodes: two pixel checks, peak (\d+)$",text,re.M)
+        require(len(peaks)==3 and all(0<int(p)<=4 for p in peaks),"invalid thumbnail layer draw count")
+    elif stage=="script:atlas-window":
+        exact_lines(text,[f"ATLAS_APP stage={i} images=2 samples=18" for i in range(3)])
+        peaks=re.findall(r"^ATLAS_WINDOW peak=(\d+)$",text,re.M)
+        require(len(peaks)==1 and int(peaks[0])>0,"missing window measurement")
     elif stage=="script:listing-cancel":
         exact_lines(text,[f"PASS listing cancellation mode {mode}" for mode in (1,2,3,4)])
     elif stage=="script:trash-cancel":
@@ -1384,6 +1393,8 @@ def commands(out,binary,cases,selected,base):
         "script:fixed-paste":["bash","qa/fixed-paste/run.sh",str(binary),str(out/"fixed-paste")],
         "script:gvfs-deadline":["bash","scripts/test-gvfs-deadline.sh",str(binary),str(out/"gvfs-deadline")],
         "script:mount-probe-app":["bash","scripts/test-mount-probe-app.sh",str(binary)],
+        "script:atlas-scene":["bash","qa/atlas/scene.sh",str(out/"atlas-scene")],
+        "script:atlas-window":["bash","qa/atlas/application.sh",str(binary),str(out/"atlas-window")],
         "script:listing-cancel":["bash","qa/listing-cancel/run.sh",str(binary),str(out/"listing-cancel")],
         "script:trash-cancel":["bash","qa/trash-cancel/run.sh",str(binary),str(out/"trash-cancel")],
         "script:address-reject":["bash","qa/address-web/reject.sh",str(binary),str(out/"address-reject")],

@@ -52,6 +52,7 @@
 #include "messages.h"
 #include "menu_control.h"
 #include "passive_tap_observer.h"
+#include "thumbnail_item.h"
 #include "filename_paste_policy.h"
 #include "filename_clipboard_reader.h"
 #include <QGuiApplication>
@@ -485,6 +486,7 @@ void load_ui(QQmlApplicationEngine& engine) {
     // Keep inherited Qt template revisions available in the internal module.
     qmlRegisterRevision<QQuickPopup, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
     qmlRegisterRevision<QQuickMenu, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
+    qmlRegisterType<hics::ThumbnailItem>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "ThumbnailItem");
     qmlRegisterType<hics::MenuControl>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "MenuControl");
     qmlRegisterRevision<QQuickPointerHandler, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
     qmlRegisterRevision<QQuickPointerDeviceHandler, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);

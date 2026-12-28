@@ -619,6 +619,8 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-backend-local:volume::tests::remount_and_expiry_prevent_stale_probe_hits"),
         "REQ-VFS-107": ("script:mount-probe-app","gui:STORAGE"),
         "REQ-KBD-001": ("script:address-web","script:address-reject","gui:FILTER","gui:KEYS","gui:PALETTE"),
+        "REQ-THM-066": ("script:atlas-scene","script:atlas-window",
+            "rust:hics-fm-qt:preview::thumbnail_jobs::tests::row_revision_separates_inflight_decodes"),
         "REQ-UX-003": ("script:listing-cancel","script:trash-cancel","gui:TRASH",
             "rust:hics-fm-qt:trash_model::tests::purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup"),
         "REQ-VFS-105": ("script:gvfs-deadline","gui:STORAGE",

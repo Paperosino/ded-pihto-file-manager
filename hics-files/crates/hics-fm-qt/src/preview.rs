@@ -34,6 +34,9 @@ mod qobject {
         #[cxx_name = "inspectThumbnail"]
         fn inspect_thumbnail(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "inspectRowThumbnail"]
+        fn inspect_row_thumbnail(self: Pin<&mut PreviewModel>, uri: &QString, revision: &QString);
+        #[qinvokable]
         #[cxx_name = "inspectFacts"]
         fn inspect_facts(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
@@ -215,7 +218,18 @@ impl qobject::PreviewModel {
     pub fn inspect_cached(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::CacheOnly);
     }
-    fn inspect_mode(mut self: Pin<&mut Self>, uri: &QString, mode: PreviewMode) {
+    pub fn inspect_row_thumbnail(self: Pin<&mut Self>, uri: &QString, revision: &QString) {
+        self.inspect_revision(uri, PreviewMode::Thumbnail, revision.to_string());
+    }
+    fn inspect_mode(self: Pin<&mut Self>, uri: &QString, mode: PreviewMode) {
+        self.inspect_revision(uri, mode, String::new());
+    }
+    fn inspect_revision(
+        mut self: Pin<&mut Self>,
+        uri: &QString,
+        mode: PreviewMode,
+        revision: String,
+    ) {
         self.as_mut().cancel();
         // cancel() already cleared the old payload before publishing this URI.
         self.as_mut().set_requested_uri(uri.clone());
@@ -272,7 +286,7 @@ impl qobject::PreviewModel {
                 } else if mode == PreviewMode::Full {
                     full_preview(parsed, &cancellation, deadline).await
                 } else {
-                    thumbnail_jobs::request(parsed, &cancellation, deadline, mode).await
+                    thumbnail_jobs::request(parsed, &cancellation, deadline, mode, &revision).await
                 }?;
                 Ok((reply,lease))
             };

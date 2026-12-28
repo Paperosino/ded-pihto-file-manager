@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "REQ-THM-066",
+  "spec": "| REQ-THM-066 | Сетка и список MUST использовать atlas 2048×2048 и собственный `QQuickItem` со `QSGSimpleTextureNode`. | MUST | `QSG_RENDERER_DEBUG=render` показывает ≤ 4 draw call на кадр сетки. |",
+  "build": "57b1349d + 2ce89092, Qt 6.12.1 offscreen OpenGL",
+  "review": "Замеры слоя миниатюр и всего окна раздельны. Бюджет поддерева сетки пока не доказан.",
+  "criteria": [
+    {
+      "condition": "Ячейки и масштаб",
+      "route": "Qt Quick, 1×, 1.5×, 2×",
+      "expected": "100 изображений, корректное повторное использование 128 мест, до четырёх команд на слой",
+      "observed": "Пик 2, проверены повторные привязки и ожидание 129-й миниатюры",
+      "probes": [
+        "script:atlas-scene"
+      ],
+      "check": "script:atlas-scene",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Пользовательский маршрут",
+      "route": "Пустой кэш, список, Ctrl+1, атомарная замена",
+      "expected": "После обновления правильные изображения у обоих URI",
+      "observed": "Три кадра, по 18 образцов цвета, активные слоты в обоих видах",
+      "probes": [
+        "script:atlas-window"
+      ],
+      "check": "script:atlas-window",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Разделение ревизий",
+      "route": "Подписка на изменённый URI",
+      "expected": "Новые данные не присоединяются к старому запросу",
+      "observed": "Одна версия разделяет канал, разные версии получают разные каналы",
+      "probes": [
+        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::row_revision_separates_inflight_decodes"
+      ],
+      "check": "rust:hics-fm-qt:preview::thumbnail_jobs::tests::row_revision_separates_inflight_decodes",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Бюджет сетки",
+      "route": "Измерение команд рендеринга сетки",
+      "expected": "Не более 4 на кадр сетки",
+      "observed": "У окна вместе с панелями 67, у отдельного слоя 2.",
+      "reason": "Не измерена сетка со всеми делегатами отдельно от оболочки окна.",
+      "verdict": "NOT RUN",
+      "probes": [],
+      "check": "Раздельный счётчик сетки"
+    }
+  ]
+}

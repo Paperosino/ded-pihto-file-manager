@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 Rectangle {
     id: row
@@ -162,7 +163,7 @@ Rectangle {
         // look like a document.
         MaterialIcon {
             id: iconSlot
-            visible: !selectionBox.active
+            visible: !selectionBox.active && !thumbnail.item?.ready
             // REQ-META-027: the icon follows the MIME type, from the same table the
             // type column uses.
             symbol: row.iconSymbol
@@ -172,6 +173,13 @@ Rectangle {
             color: Theme.primary
             font.pixelSize: Math.min(Theme.iconStandard, row.controller.rowHeight
                                      - Theme.rowIconInset)
+        }
+        Item {
+            id: listIconSlot
+            anchors.centerIn: iconSlot
+            width: Math.min(iconSlot.width, iconSlot.font.pixelSize)
+            height: width
+            visible: !selectionBox.active
         }
         // A single row TapHandler owns the gesture. Keep the indicator passive so
         // a click cannot both toggle membership and activate a single-click row.
@@ -449,12 +457,118 @@ Rectangle {
             elide: Text.ElideMiddle
         }
     }
+    // A single renderer per delegate. The list checkbox still owns the icon
+    // slot while hovered or selected. Neither slot changes layout or input.
+    Loader {
+        id: thumbnail
+        readonly property Flickable viewport: row.controller.icons ? row.GridView.view : row.ListView.view
+        readonly property real iconLeft: parent?.parent ? row.x + parent.x + parent.parent.x : 0
+        readonly property bool wanted: row.visible && row.index >= 0 && !!viewport && row.kindId === "file"
+                && row.entryUri.startsWith("file:") && /[.](png|jpe?g|gif|bmp|webp)$/i.test(row.entryUri)
+                && !!parent && viewport.width > 0 && viewport.height > 0
+                && iconLeft + parent.width > viewport.contentX && iconLeft < viewport.contentX + viewport.width
+                && row.y + row.height > viewport.contentY && row.y < viewport.contentY + viewport.height
+        // Loader can defer deletion and detach bindings during unloading.
+        // Release the worker lease while the old item is still addressable.
+        onWantedChanged: {
+            if (!wanted && item)
+                item.cancelPreview();
+            active = wanted;
+        }
+        parent: row.controller.icons ? gridIconSlot : listIconSlot
+        anchors.fill: parent
+        asynchronous: true
+        active: false
+        sourceComponent: Component {
+            Item {
+                id: thumbnailSlot
+                readonly property bool ready: picture.ready
+                // Reused delegates must drop old pixels even for edits at the same URI.
+                readonly property string generation: JSON.stringify([row.entryUri,
+                                                                     row.sizeBytes,
+                                                                     row.modified,
+                                                                     row.modifiedNsec])
+                property bool initialized: false
+                function cancelPreview() {
+                    settle.stop();
+                    cached.cancel();
+                }
+                onGenerationChanged: if (initialized) {
+                                         cancelPreview();
+                                         settle.restart();
+                                     }
+                Component.onCompleted: {
+                    initialized = true;
+                    settle.start();
+                }
+                Component.onDestruction: if (cached)
+                                             cached.cancel()
+                PreviewModel {
+                    id: cached
+                    onImageStaged: row.controller.queueImage()
+                    batchImages: true
+                }
+                Connections {
+                    function onThumbnailsBatchChanged() {
+                        if (cached.hasStagedImage())
+                            cached.publishStagedImage();
+                    }
+                    target: row.controller.directoryModel
+                }
+                Timer {
+                    id: settle
+                    onTriggered: if (thumbnail.wanted)
+                                     cached.inspectRowThumbnail(row.entryUri, thumbnailSlot.generation)
+                    interval: 80
+                }
+                ThumbnailItem {
+                    id: picture
+                    function reveal() {
+                        revealAnimation.stop();
+                        opacity = ready ? 1 : 0.01;
+                        if (ready && Motion.effectsEnabled)
+                            revealAnimation.start();
+                    }
+                    onReadyChanged: reveal()
+                    objectName: row.controller.icons ? "gridCachedThumbnail" : "listCachedThumbnail"
+                    anchors.fill: parent
+                    entryId: row.entryUri
+                    textureKey: thumbnail.wanted && cached.requestedUri === row.entryUri
+                                ? cached.imageSource : ""
+                    thumbClass: Math.min(256, Math.max(1, Math.ceil(Math.max(width, height)
+                                                                  * Screen.devicePixelRatio)))
+                    Accessible.ignored: true
+                    // A zero-opacity item is culled before it can synchronize its
+                    // first texture. An empty node paints no pixels while waiting.
+                    opacity: 0.01
+                    NumberAnimation {
+                        id: revealAnimation
+                        target: picture
+                        property: "opacity"
+                        from: 0.01
+                        to: 1
+                        duration: Motion.thumbnailDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Motion.thumbnailCurve
+                    }
+                    Connections {
+                        function onReducedChanged() {
+                            if (Motion.reduced)
+                                picture.reveal();
+                        }
+                        target: Motion
+                    }
+                }
+            }
+        }
+    }
     ColumnLayout {
         visible: row.controller.icons
         anchors.fill: parent
         anchors.margins: Theme.small
         spacing: Theme.spaceXS
         Item {
+            id: gridIconSlot
             Layout.alignment: Qt.AlignHCenter
             Layout.fillHeight: true
             Layout.preferredWidth: row.controller.iconSize
@@ -464,64 +578,7 @@ Rectangle {
                 symbol: row.iconSymbol
                 color: Theme.primary
                 font.pixelSize: row.controller.iconSize
-                visible: !gridThumb.item?.ready
-            }
-            Loader {
-                id: gridThumb
-                readonly property GridView viewport: row.GridView.view
-                asynchronous: true
-                anchors.fill: parent
-                active: row.controller.icons && row.visible && !!viewport && row.index >= 0
-                        && row.y + row.height > viewport.contentY && row.y < viewport.contentY
-                        + viewport.height && row.kindId === "file" && row.entryUri.startsWith(
-                            "file:") && /[.](png|jpe?g|gif|bmp|webp)$/i.test(row.entryUri)
-                sourceComponent: Component {
-                    Item {
-                        id: cellPreview
-                        readonly property bool ready: picture.status === Image.Ready
-                        // Reused delegates must drop old pixels even for edits at the same URI.
-                        readonly property string generation: JSON.stringify([row.entryUri,
-                                                                             row.sizeBytes,
-                                                                             row.modified,
-                                                                             row.modifiedNsec])
-                        property bool initialized: false
-                        onGenerationChanged: if (initialized) {
-                                                 cached.cancel();
-                                                 settle.restart();
-                                             }
-                        Component.onCompleted: {
-                            initialized = true;
-                            settle.start();
-                        }
-                        Component.onDestruction: if (cached)
-                                                     cached.cancel()
-                        PreviewModel {
-                            id: cached
-                            onImageStaged: row.controller.queueImage()
-                            batchImages: true
-                        }
-                        Connections {
-                            function onThumbnailsBatchChanged() {
-                                if (cached.hasStagedImage())
-                                    cached.publishStagedImage();
-                            }
-                            target: row.controller.directoryModel
-                        }
-                        Timer {
-                            id: settle
-                            onTriggered: cached.inspectCached(row.entryUri)
-                            interval: 80
-                        }
-                        ViewportImage {
-                            id: picture
-                            objectName: "gridCachedThumbnail"
-                            anchors.fill: parent
-                            inViewport: gridThumb.active
-                            thumbnailSource: cached.imageSource
-                            Accessible.ignored: true
-                        }
-                    }
-                }
+                visible: !thumbnail.item?.ready
             }
         }
         Label {

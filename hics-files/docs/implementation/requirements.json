@@ -29663,9 +29663,19 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1312,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/thumbnail_item.cpp",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/FileDelegate.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-066.json",
+        "qa/atlas/README.md",
+        "qa/atlas/items.cpp",
+        "qa/atlas/application.cpp"
+      ],
+      "remaining": "Отдельно измерить сетку приложения с делегатами и подтвердить не более четырёх команд на кадр. Прокрутка и повторное использование строк на реальном GPU остаются открытыми."
     },
     {
       "id": "REQ-THM-067",

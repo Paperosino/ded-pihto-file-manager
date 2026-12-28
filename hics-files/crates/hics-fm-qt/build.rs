@@ -352,6 +352,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qrc("../../qml/ui.qrc")
         .qobject_header("cpp/folder_model_shim.h")
         .qobject_header("cpp/application.h")
+        .qobject_header("cpp/thumbnail_item.h")
         .qobject_header(cxx_qt_build::QObjectHeaderOpts::from("cpp/menu_control.h").moc_arguments(
             cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone()),
         ))
@@ -399,6 +400,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/folder_model_shim.cpp")
                 .file("cpp/application.cpp")
                 .file("cpp/preview_texture.cpp")
+                .file("cpp/thumbnail_item.cpp")
                 .file("cpp/virtual_rows.cpp")
                 .file("cpp/menu_control.cpp")
                 .file("cpp/passive_tap_observer.cpp")
