@@ -1,0 +1,105 @@
+#!/bin/bash
+set -eu
+[[ $EUID == 0 ]] && grep -qw hics_ownership_test=1 /proc/cmdline || exit 1
+grep -q " $(cat /sys/class/block/vda/dev) / / .* - ext4 " /proc/self/mountinfo
+grep -q 'QEMU' /sys/class/dmi/id/sys_vendor
+trap 'echo b >/proc/sysrq-trigger' EXIT
+export SYSTEMD_COLORS=0
+echo START_OWNERSHIP
+sleep 1
+pkaction --action-id org.hics.files.chown --verbose
+busctl --system --no-pager --json=short --match="interface='org.freedesktop.PolicyKit1.Authority',sender='org.hics.Files.Helper1'" monitor >/run/trace &
+if [[ -f /accounts-mode ]]; then
+    busctl --system --no-pager --json=short --match="type='method_return',sender='org.freedesktop.PolicyKit1'" monitor >/run/decisions &
+fi
+sleep .2
+finish() {
+    sleep .2
+    grep -E '"member":"(CheckAuthorization|CancelCheckAuthorization)"' /run/trace || true
+    if [[ -f /accounts-mode ]]; then
+        grep -F '"type":"(bba{ss})"' /run/decisions || true
+    fi
+    echo b >/proc/sysrq-trigger
+}
+trap finish EXIT
+d=/var/tmp/ownership-fixture
+if [[ -f /accounts-mode ]]; then
+    mkdir "$d"
+    touch "$d/refuse"
+    chown -R caller:caller "$d"
+    before=$(stat -c %d:%i:%u:%g:%z "$d/refuse")
+    {
+        for database in passwd group; do
+            log=$d/agent-$database.log
+            for attempt in {1..300}; do
+                if [[ -f $log ]] && grep -q 'Password:' "$log"; then break; fi
+                sleep .1
+            done
+            grep -q 'Password:' "$log" || exit 1
+            # Only the disposable ext4 guest contains this fixture account.
+            entries=$(cat "/etc/$database")
+            grep -q '^recipient:x:2102:' <<<"$entries" || exit 1
+            printf '%s\n' "${entries/recipient:x:2102:/replacement:x:2102:}" >"/etc/$database"
+            grep -q '^replacement:x:2102:' "/etc/$database" || exit 1
+            echo "PASS renamed $database during challenge" >&2
+            cat /root/secret
+        done
+    } | XDG_SEAT=seat0 XDG_VTNR=1 timeout 80 runuser -u caller -- /session
+    [[ $(stat -c %d:%i:%u:%g:%z "$d/refuse") == "$before" ]]
+    echo OWNERSHIP_ACCOUNTS_PASS
+    exit
+fi
+if [[ -f /revoke-mode ]]; then
+    mkdir -p "$d/revoke"
+    chown -R caller:caller "$d"
+    {
+        for attempt in {1..900}; do
+            if [[ -f $d/agent-4.log ]] && grep -q 'Password:' "$d/agent-4.log"; then
+                cat /root/secret
+                break
+            fi
+            sleep .1
+        done
+    } | XDG_SEAT=seat0 XDG_VTNR=1 runuser -u caller -- /session
+    [[ $(stat -c %u:%g "$d/revoke") == 2101:2101 ]]
+    echo OWNERSHIP_REVOKE_PASS
+    exit
+fi
+mkdir -p "$d/tree" "$d/large"
+touch "$d"/{plain,refuse,tree/item,neighbor}
+ln -s ../neighbor "$d/tree/trap"
+chown -R caller:caller "$d"
+chmod 755 "$d" "$d/tree" "$d/large"
+touch "$d/foreign"
+ln "$d/neighbor" "$d/alias"
+setpriv --reuid=2101 --regid=2101 --clear-groups ownership-guest-client deny "$d/refuse" 2102 2102
+# Only the disposable guest has this random shadow entry.
+{
+    for i in bad 1 2 3; do
+        for attempt in {1..450}; do
+            if [[ -f $d/agent-$i.log ]] && grep -q 'Password:' "$d/agent-$i.log"; then
+                [[ $i != 1 || -f $d/other-sender ]] && break
+            fi
+            sleep .1
+        done
+        grep -q 'Password:' "$d/agent-$i.log" || exit 1
+        if [[ $i == bad ]]; then
+            echo invalid-guest-answer
+        else
+            cat /root/secret
+        fi
+    done
+    sleep 1
+} | XDG_SEAT=seat0 XDG_VTNR=1 runuser -u caller -- /session
+for item in plain tree tree/item; do
+    [[ $(stat -c %u:%g "$d/$item") == 2102:2102 ]]
+done
+for item in neighbor refuse; do
+    [[ $(stat -c %u:%g "$d/$item") == 2101:2101 ]]
+done
+[[ $(stat -c %u:%g "$d/foreign") == 0:0 ]]
+[[ $(stat -c %h "$d/neighbor") == 2 ]]
+setpriv --reuid=2101 --regid=2101 --clear-groups ownership-guest-client count "$d/large" 2102 2102
+[[ -f $d/other-sender ]]
+echo PASS other-sender-cannot-cancel
+echo OWNERSHIP_GUEST_PASS

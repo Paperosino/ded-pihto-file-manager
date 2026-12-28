@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """REQ-TEST-114: security tests run unprivileged; privileged ones need a separate job."""
+import hashlib
 import json
 import os
 import re
@@ -9,6 +10,17 @@ from pathlib import Path
 from acceptance_contract import security_inventory
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+# ebff428c moved these two tests. Only the original SEC-022 matrix
+# references their former names. Never rewrite a new or edited matrix.
+SEC_022_SHA256 = "3ae5c0ceeb44f25ce50d3f46eb950c226734b9223488612ed92c5019bae02c5b"
+SEC_022_MOVES = {
+    "rust:hics-fm-vfs:mounts::volume::device_alias_uses_path_handle":
+        "rust:hics-fm-vfs:mounts::volume::tests::device_alias_uses_path_handle",
+    "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name":
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::recorded_parent_follows_descriptor_not_old_name",
+}
 
 
 def security_probes(root=ROOT):
@@ -34,7 +46,9 @@ def security_probes(root=ROOT):
     missing = {row["id"] for row in rows if row["id"].startswith("REQ-SEC-") and row["status"] == "met"}
     found = set(legacy.values())
     for path in sorted((root / "docs/implementation/audits/criteria").glob("REQ-SEC-*.json")):
-        matrix = json.loads(path.read_text(encoding="utf-8"))
+        raw = path.read_bytes()
+        matrix = json.loads(raw.decode("utf-8"))
+        moved = path.stem == "REQ-SEC-022" and hashlib.sha256(raw).hexdigest() == SEC_022_SHA256
         if matrix["id"] != path.stem:
             raise ValueError(f"{path.name}: mismatched security matrix")
         if any(c.get("verdict") == "PASS" and c.get("probes") for c in matrix["criteria"]):
@@ -45,7 +59,7 @@ def security_probes(root=ROOT):
             for probe in item.get("probes", []):
                 if not isinstance(probe, str) or not probe:
                     raise ValueError(f"{path.name}: invalid probe {probe!r}")
-                found.add(probe)
+                found.add(SEC_022_MOVES.get(probe, probe) if moved else probe)
     if missing != set(legacy):
         raise ValueError(f"review historical SEC mappings: {sorted(missing ^ set(legacy))}")
     if not found:

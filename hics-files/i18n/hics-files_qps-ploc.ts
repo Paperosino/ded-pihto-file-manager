@@ -2911,6 +2911,10 @@
             <translation>Ĥíĉš Fíĺéš: Đéţéĉţ ţýṕé···</translation>
         </message>
         <message>
+            <source>Change owner and group…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝé óŵńéŕ áńđ ĝŕóúṕ…········</translation>
+        </message>
+        <message>
             <source>Default ACL</source>
             <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ ÁĈĹ···</translation>
         </message>
@@ -8002,6 +8006,106 @@ Details: %2</source>
         <message>
             <source>Archive password</source>
             <translation>Ĥíĉš Fíĺéš: Áŕĉĥíṽé ṕáššŵóŕđ·····</translation>
+        </message>
+    </context>
+    <context>
+        <name>OwnershipDialog</name>
+        <message>
+            <source>Change owner and group</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝé óŵńéŕ áńđ ĝŕóúṕ·······</translation>
+        </message>
+        <message>
+            <source>Stopping…</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕṕíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Waiting for authorization or changes…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵáíţíńĝ ƒóŕ áúţĥóŕížáţíóń óŕ ĉĥáńĝéš…············</translation>
+        </message>
+        <message>
+            <source>Ownership changed.</source>
+            <translation>Ĥíĉš Fíĺéš: Óŵńéŕšĥíṕ ĉĥáńĝéđ.······</translation>
+        </message>
+        <message>
+            <source>Some items could not be changed.</source>
+            <translation>Ĥíĉš Fíĺéš: Šómé íţémš ĉóúĺđ ńóţ ƀé ĉĥáńĝéđ.···········</translation>
+        </message>
+        <message>
+            <source>Authorization denied.</source>
+            <translation>Ĥíĉš Fíĺéš: Áúţĥóŕížáţíóń đéńíéđ.·······</translation>
+        </message>
+        <message>
+            <source>Stopped. Completed changes were kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕṕéđ. Ĉómṕĺéţéđ ĉĥáńĝéš ŵéŕé ķéṕţ.············</translation>
+        </message>
+        <message>
+            <source>The traversal limit was reached. Some items were skipped.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ţŕáṽéŕšáĺ ĺímíţ ŵáš ŕéáĉĥéđ. Šómé íţémš ŵéŕé šķíṕṕéđ.···················</translation>
+        </message>
+        <message>
+            <source>The ownership service is unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé óŵńéŕšĥíṕ šéŕṽíĉé íš úńáṽáíĺáƀĺé.············</translation>
+        </message>
+        <message>
+            <source>Could not change ownership. Check the file and account IDs.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉĥáńĝé óŵńéŕšĥíṕ. Ĉĥéĉķ ţĥé ƒíĺé áńđ áĉĉóúńţ ÍĐš.····················</translation>
+        </message>
+        <message>
+            <source>Current owner and group: %1</source>
+            <extracomment>%1 is the current owner and group shown in Properties.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉúŕŕéńţ óŵńéŕ áńđ ĝŕóúṕ: %1·········</translation>
+        </message>
+        <message>
+            <source>You may lose access. Special permissions and file capabilities may be cleared. Stopping does not undo changes.</source>
+            <translation>Ĥíĉš Fíĺéš: Ýóú máý ĺóšé áĉĉéšš. Šṕéĉíáĺ ṕéŕmíššíóńš áńđ ƒíĺé ĉáṕáƀíĺíţíéš máý ƀé ĉĺéáŕéđ. Šţóṕṕíńĝ đóéš ńóţ úńđó ĉĥáńĝéš.······································</translation>
+        </message>
+        <message>
+            <source>Enter existing numeric IDs from 1 to 4294967294.</source>
+            <translation>Ĥíĉš Fíĺéš: Éńţéŕ éẋíšţíńĝ ńúméŕíĉ ÍĐš ƒŕóm 1 ţó 4294967294.················</translation>
+        </message>
+        <message>
+            <source>New owner (UID)</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵ óŵńéŕ (ÚÍĐ)·····</translation>
+        </message>
+        <message>
+            <source>New group (GID)</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵ ĝŕóúṕ (ĜÍĐ)·····</translation>
+        </message>
+        <message>
+            <source>Include folder contents (100,000 items total)</source>
+            <translation>Ĥíĉš Fíĺéš: Íńĉĺúđé ƒóĺđéŕ ĉóńţéńţš (100,000 íţémš ţóţáĺ)···············</translation>
+        </message>
+        <message>
+            <source>%1
+Changed: %2. Errors: %3.
+Visited: %4. Skipped: %5.</source>
+            <extracomment>%1 is the outcome. Counts are changed, failed, visited and skipped.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1
+Ĉĥáńĝéđ: %2. Éŕŕóŕš: %3.
+Ṽíšíţéđ: %4. Šķíṕṕéđ: %5.··················</translation>
+        </message>
+        <message>
+            <source>%1
+Changed: %2. Errors: %3.</source>
+            <extracomment>%1 is the outcome, %2 the count of changed items and %3 the error count.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1
+Ĉĥáńĝéđ: %2. Éŕŕóŕš: %3.·········</translation>
+        </message>
+        <message>
+            <source>Stop</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕ·</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
         </message>
     </context>
 </TS>

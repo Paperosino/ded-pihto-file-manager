@@ -79,6 +79,7 @@ mod qobject {
         #[qproperty(bool, special_bits, cxx_name = "specialBits")]
         // REQ-META-047: a symbolic link has no permissions of its own, so the field is
         // disabled — and the reason is carried, not guessed in QML.
+        #[qproperty(QString, ownership_identity, cxx_name = "ownershipIdentity")]
         #[qproperty(bool, mode_editable, cxx_name = "modeEditable")]
         // REQ-META-048: why the last change failed, already localized; empty otherwise.
         #[qproperty(QString, mode_error, cxx_name = "modeError")]
@@ -196,6 +197,7 @@ pub struct PropertiesModelRust {
     kind: i32,
     mode: u32,
     special_bits: bool,
+    ownership_identity: QString,
     mode_editable: bool,
     mode_error: QString,
     annotation_status: i32,
@@ -418,6 +420,7 @@ impl qobject::PropertiesModel {
         self.as_mut().rust_mut().sniff_target = None;
         self.as_mut().set_mode(0);
         self.as_mut().set_special_bits(false);
+        self.as_mut().set_ownership_identity(QString::default());
         self.as_mut().set_mode_editable(false);
         self.as_mut().set_mode_error(QString::default());
         self.as_mut().set_saving(false);
@@ -662,6 +665,22 @@ impl qobject::PropertiesModel {
                         // kernel would refuse or, worse, apply to another object.
                         let mode = meta.mode.unwrap_or_default() & 0o7777;
                         model.as_mut().rust_mut().inspected_identity = meta.local_identity;
+                        let ownership_target = meta.local_identity.filter(|_| {
+                            matches!(meta.kind, EntryKind::File | EntryKind::Directory)
+                                && model.rust().uri.as_ref().is_some_and(Uri::is_local)
+                        });
+                        if let Some(hics_fm_vfs::LocalIdentity {
+                            device_major,
+                            device_minor,
+                            inode,
+                            mount_id: Some(mount),
+                            birth: Some((sec, ns)),
+                        }) = ownership_target
+                        {
+                            let key =
+                                format!("{device_major}:{device_minor}:{inode}:{mount}:{sec}:{ns}");
+                            model.as_mut().set_ownership_identity(QString::from(&key));
+                        }
                         let local_file = meta.kind == EntryKind::File
                             && meta.local_identity.is_some()
                             && model.rust().uri.as_ref().is_some_and(Uri::is_local);

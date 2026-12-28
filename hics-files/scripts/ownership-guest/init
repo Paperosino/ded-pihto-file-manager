@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+[[ $$ == 1 && $EUID == 0 ]]
+export PATH=/usr/bin
+mount -t proc proc /proc
+grep -qw hics_ownership_test=1 /proc/cmdline
+chown -R 0:0 /etc /usr /var /init /exercise /session
+chmod 1777 /tmp /var/tmp
+chown polkitd:polkitd /var/lib/polkit-1
+umask 077
+chmod 700 /root
+cat /proc/sys/kernel/random/uuid >/root/secret
+printf 'root:%s:19000:0:99999:7:::\n' "$(openssl passwd -6 -stdin </root/secret)" >/etc/shadow
+chmod 600 /etc/shadow
+umask 022
+exec /usr/lib/systemd/systemd

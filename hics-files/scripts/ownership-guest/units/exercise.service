@@ -1,0 +1,9 @@
+[Unit]
+DefaultDependencies=no
+Wants=systemd-logind.service polkit.service helper.service polkit-agent-helper.socket
+After=systemd-logind.service polkit.service helper.service polkit-agent-helper.socket
+[Service]
+ExecStart=/exercise
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0

@@ -1,0 +1,9 @@
+Detected virtualization kvm.
+GUI before 65024:1894 2101:2101
+PASS active-local-session
+PASS ownership guest GUI 2102:2102
+PASS GUI partial trap
+GUI after 65024:1894 2102:2102
+OWNERSHIP_GUI_PASS
+{"type":"method_call","endian":"l","flags":0,"version":1,"cookie":4,"timestamp-realtime":1798420733445964,"sender":":1.11","destination":":1.3","path":"/org/hics/Files/Helper1","interface":"org.hics.Files.Helper1","member":"Chown","payload":{"type":"huub","data":[{"fd":5,"path":"/var/tmp/ownership-fixture/home/tree","stat":{"dev":{"major":254,"minor":0},"inode":1894,"type":"dir","mode":"0755","linkCount":2,"uid":2101,"gid":2101,"size":4096,"blockSize":4096,"blocks":8},"mountId":27,"fileHandle":{"type":1,"handle":"ZgcAAFu46uk="}},2102,2102,true]}}
+{"type":"method_call","endian":"l","flags":0,"version":1,"cookie":8,"timestamp-realtime":1798420733447500,"sender":":1.3","destination":"org.freedesktop.PolicyKit1","path":"/org/freedesktop/PolicyKit1/Authority","interface":"org.freedesktop.PolicyKit1.Authority","member":"CheckAuthorization","payload":{"type":"(sa{sv})sa{ss}us","data":[["system-bus-name",{"name":{"type":"s","data":":1.11"}}],"org.hics.files.chown",{"gid":"2102","recursive":"1","uid":"2102"},1,"161afbe7-4649-46a4-b72d-76935836be55"]}}

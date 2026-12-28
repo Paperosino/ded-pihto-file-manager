@@ -733,6 +733,38 @@ class Oracles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.audit_script("script:security-tests", bad)
 
+    def test_security_moves_are_limited_to_the_recorded_matrix(self):
+        import runpy
+        check = runpy.run_path(str(Path(__file__).with_name("check-security-tests.py")))
+        actual = check["security_probes"]()
+        self.assertEqual(actual, rules.security_inventory())
+        moves = check["SEC_022_MOVES"]
+        self.assertTrue(set(moves.values()) <= actual)
+        self.assertFalse(set(moves) & actual)
+        # Reproduce the input with a byte change, then with a new probe.
+        # Neither case may silently inherit an exception for the old names.
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path("docs/implementation")
+            source = check["ROOT"] / folder
+            target = Path(work) / folder
+            criteria = Path("audits/criteria")
+            (target / criteria).mkdir(parents=True)
+            (target / "requirements.json").symlink_to(source / "requirements.json")
+            for path in (source / criteria).glob("REQ-SEC-*.json"):
+                if path.stem != "REQ-SEC-022":
+                    (target / criteria / path.name).symlink_to(path)
+            name = criteria / "REQ-SEC-022.json"
+            original = (source / name).read_bytes()
+            (target / name).write_bytes(original + b" ")
+            changed = check["security_probes"](Path(work))
+            self.assertTrue(set(moves) <= changed)
+            self.assertNotEqual(changed, actual)
+            matrix = json.loads(original)
+            item = next(c for c in matrix["criteria"] if c.get("verdict") == "PASS")
+            item["probes"].append("script:unclassified-probe")
+            (target / name).write_text(json.dumps(matrix))
+            self.assertIn("script:unclassified-probe", check["security_probes"](Path(work)))
+
     def test_security_plan_runs_every_mapped_probe(self):
         plan=rules.plan("REQ-TEST-114",{"criteria":[dict(probes=["contrast"],verdict="PASS")]},[])
         actual=set(plan["stages"])|{"gui:"+case for case in plan["cases"]}

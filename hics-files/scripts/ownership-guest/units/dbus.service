@@ -1,0 +1,9 @@
+[Unit]
+DefaultDependencies=no
+Requires=dbus.socket
+After=dbus.socket
+[Service]
+Sockets=dbus.socket
+ExecStart=/usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile
+StandardError=tty
+TTYPath=/dev/ttyS0

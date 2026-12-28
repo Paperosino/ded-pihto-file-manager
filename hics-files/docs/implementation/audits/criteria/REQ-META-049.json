@@ -1,0 +1,33 @@
+{
+  "id": "REQ-META-049",
+  "version": 1,
+  "spec": "| REQ-META-049 | Смена владельца MUST NOT выполняться в основном процессе приложения. | MUST | code review: нет `chown` вне `hics-fm-helper` |",
+  "build": "2b0c78f5288bfd83f9ff9eb397d0b18e8701b731, helper 7ae1dfda86b0dc7dff2bb15596d4b7e524ba6c1976d261b1880e0fe0f679df6c, app af77d56a4e286c6010fe813db5d7abe45ca51f692c16194ede5f55b65efecab9",
+  "review": "Сверка кода и гостевых наблюдений в docs/implementation/audits/OWNERSHIP-10a85cf2.md. Отдельная техническая проверка KVM без выпуска общего протокола.",
+  "criteria": [
+    {
+      "condition": "Смена владельца выбранного объекта выполняется помощником",
+      "route": "crates/hics-fm-qt/cpp/ownership_client.cpp → native/ownership/helper.h → walk.cpp",
+      "expected": "Клиент адресует Chown отдельной службе, полномочия остаются у помощника",
+      "observed": "Непривилегированный процесс 2101 передал fd службе :1.3. Файл сохранил inode и содержимое, владелец стал 2102:2102. В редакторе нет резервного системного вызова.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "check": "python3 -B ci/check-ownership.py --live --requirements REQ-META-049",
+      "probes": [
+        "script:ownership-kvm-file"
+      ]
+    },
+    {
+      "condition": "Отсутствие всех вариантов chown вне помощника",
+      "route": "crates/hics-fm-backend-local/src/sys/copy_io.rs, owner",
+      "expected": "В основном процессе отсутствуют вызовы семейства chown",
+      "observed": "Отдельный путь сохранения метаданных копии вызывает fchown. Его перенос требует сохранения поведения EPERM и SGID по META-075 и META-077.",
+      "verdict": "BLOCKED",
+      "reason": "Отдельный путь сохранения метаданных копии вызывает fchown. Его перенос требует сохранения поведения EPERM и SGID по META-075 и META-077.",
+      "basis": "",
+      "check": "Требуется отдельная проверка",
+      "probes": []
+    }
+  ]
+}

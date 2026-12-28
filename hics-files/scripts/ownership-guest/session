@@ -1,0 +1,77 @@
+#!/bin/bash
+set -eu
+[[ $EUID == 2101 ]] && grep -qw hics_ownership_test=1 /proc/cmdline || exit 1
+echo
+session=$(loginctl show-session "$XDG_SESSION_ID" -p Active -p Remote -p LockedHint -p User -p Seat)
+for property in Active=yes Remote=no LockedHint=no User=2101 Seat=seat0; do
+    grep -Fxq "$property" <<<"$session"
+done
+echo PASS active-local-session
+cd /var/tmp/ownership-fixture
+# Register the agent for the exact process which will exec the test client.
+authorized() (
+    exec 4<&0
+    i=$1
+    pid=$BASHPID
+    mkfifo "ready-$i"
+    {
+        if [[ $i == stop ]]; then sleep 10
+        else
+            IFS= read -r answer
+            printf '%s\n' "$answer"
+            sleep 4
+        fi
+    } <&4 |
+        script -qec "pkttyagent --process $pid --notify-fd 3 3>ready-$i" /dev/null >"agent-$i.log" 2>&1 &
+    timeout 4 cat "ready-$i"
+    if [[ $i == gui ]]; then
+        export HOME="$PWD/home" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+        export QT_QPA_GENERIC_PLUGINS=ownershipguest LANG=en_US.UTF-8 QT_FORCE_STDERR_LOGGING=1
+        export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/no-session-bus
+        exec hics-fm-app </dev/null 4<&-
+    fi
+    exec "$client" "$2" "$PWD/$3" 2102 2102
+)
+if [[ -x /usr/bin/hics-fm-app ]]; then
+    authorized gui
+    exit
+fi
+client=ownership-guest-client
+session_lock() {
+    busctl --system call org.freedesktop.login1 /org/freedesktop/login1/session/self \
+        org.freedesktop.login1.Session SetLockedHint b "$1"
+    [[ $(loginctl show-session "$XDG_SESSION_ID" -p LockedHint --value) == "$2" ]]
+}
+if [[ -f /accounts-mode ]]; then
+    authorized passwd deny refuse
+    authorized group deny refuse
+    exit
+fi
+if [[ -f /revoke-mode ]]; then
+    "$client" seed "$PWD/revoke" 2102 2102
+    authorized 4 revoke revoke
+    [[ $(loginctl show-session "$XDG_SESSION_ID" -p LockedHint --value) == yes ]]
+    session_lock false no
+    echo PASS unlocked-after-revoke
+    exit
+fi
+"$client" path "$PWD/refuse" 2102 2102
+session_lock true yes
+"$client" deny "$PWD/refuse" 2102 2102
+session_lock false no
+echo PASS locked-session
+"$client" deny "$PWD/foreign" 2102 2102
+"$client" deny "$PWD/alias" 2102 2102
+"$client" deny "$PWD/refuse" 4294967295 2102
+"$client" deny "$PWD/refuse" 2102 4294967295
+"$client" deny "$PWD/refuse" 4294967294 2102
+"$client" deny "$PWD/refuse" 0 2102
+"$client" deny "$PWD/refuse" 2102 0
+"$client" deny "$PWD/refuse" 2102 2102
+"$client" cancel "$PWD/refuse" 2102 2102
+authorized bad deny refuse
+authorized stop prompt-cancel refuse
+authorized 1 allow plain
+authorized 2 recursive tree
+"$client" seed "$PWD/large" 2102 2102
+authorized 3 large large

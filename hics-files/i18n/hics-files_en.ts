@@ -2883,6 +2883,10 @@
             <translation>Detect type</translation>
         </message>
         <message>
+            <source>Change owner and group…</source>
+            <translation>Change owner and group…</translation>
+        </message>
+        <message>
             <source>Default ACL</source>
             <translation>Default ACL</translation>
         </message>
@@ -7954,6 +7958,106 @@ Details: %2</translation>
         <message>
             <source>Archive password</source>
             <translation>Archive password</translation>
+        </message>
+    </context>
+    <context>
+        <name>OwnershipDialog</name>
+        <message>
+            <source>Change owner and group</source>
+            <translation>Change owner and group</translation>
+        </message>
+        <message>
+            <source>Stopping…</source>
+            <translation>Stopping…</translation>
+        </message>
+        <message>
+            <source>Waiting for authorization or changes…</source>
+            <translation>Waiting for authorization or changes…</translation>
+        </message>
+        <message>
+            <source>Ownership changed.</source>
+            <translation>Ownership changed.</translation>
+        </message>
+        <message>
+            <source>Some items could not be changed.</source>
+            <translation>Some items could not be changed.</translation>
+        </message>
+        <message>
+            <source>Authorization denied.</source>
+            <translation>Authorization denied.</translation>
+        </message>
+        <message>
+            <source>Stopped. Completed changes were kept.</source>
+            <translation>Stopped. Completed changes were kept.</translation>
+        </message>
+        <message>
+            <source>The traversal limit was reached. Some items were skipped.</source>
+            <translation>The traversal limit was reached. Some items were skipped.</translation>
+        </message>
+        <message>
+            <source>The ownership service is unavailable.</source>
+            <translation>The ownership service is unavailable.</translation>
+        </message>
+        <message>
+            <source>Could not change ownership. Check the file and account IDs.</source>
+            <translation>Could not change ownership. Check the file and account IDs.</translation>
+        </message>
+        <message>
+            <source>Current owner and group: %1</source>
+            <extracomment>%1 is the current owner and group shown in Properties.</extracomment>
+            <translation>Current owner and group: %1</translation>
+        </message>
+        <message>
+            <source>You may lose access. Special permissions and file capabilities may be cleared. Stopping does not undo changes.</source>
+            <translation>You may lose access. Special permissions and file capabilities may be cleared. Stopping does not undo changes.</translation>
+        </message>
+        <message>
+            <source>Enter existing numeric IDs from 1 to 4294967294.</source>
+            <translation>Enter existing numeric IDs from 1 to 4294967294.</translation>
+        </message>
+        <message>
+            <source>New owner (UID)</source>
+            <translation>New owner (UID)</translation>
+        </message>
+        <message>
+            <source>New group (GID)</source>
+            <translation>New group (GID)</translation>
+        </message>
+        <message>
+            <source>Include folder contents (100,000 items total)</source>
+            <translation>Include folder contents (100,000 items total)</translation>
+        </message>
+        <message>
+            <source>%1
+Changed: %2. Errors: %3.
+Visited: %4. Skipped: %5.</source>
+            <extracomment>%1 is the outcome. Counts are changed, failed, visited and skipped.</extracomment>
+            <translation>%1
+Changed: %2. Errors: %3.
+Visited: %4. Skipped: %5.</translation>
+        </message>
+        <message>
+            <source>%1
+Changed: %2. Errors: %3.</source>
+            <extracomment>%1 is the outcome, %2 the count of changed items and %3 the error count.</extracomment>
+            <translation>%1
+Changed: %2. Errors: %3.</translation>
+        </message>
+        <message>
+            <source>Stop</source>
+            <translation>Stop</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
         </message>
     </context>
 </TS>

@@ -1,0 +1,57 @@
+{
+  "id": "REQ-SEC-061",
+  "version": 1,
+  "spec": "| REQ-SEC-061 | Операции, требующие прав (монтирование, смена владельца, запись в системные каталоги), MUST идти через `polkit`/`udisks2`. | MUST |",
+  "build": "2b0c78f5288bfd83f9ff9eb397d0b18e8701b731, helper 7ae1dfda86b0dc7dff2bb15596d4b7e524ba6c1976d261b1880e0fe0f679df6c, app af77d56a4e286c6010fe813db5d7abe45ca51f692c16194ede5f55b65efecab9",
+  "review": "Сверка кода и гостевых наблюдений в docs/implementation/audits/OWNERSHIP-10a85cf2.md. Отдельная техническая проверка KVM без выпуска общего протокола.",
+  "criteria": [
+    {
+      "condition": "Смена владельца требует решения polkit для точной операции",
+      "route": "OwnershipClient::send → Helper::execute → authorize",
+      "expected": "Решение касается запрошенных UID, GID и режима рекурсии",
+      "observed": "Chown с целью 2102:2102 и recursive=false сопоставлен с CheckAuthorization того же отправителя и параметров. Гостевой файл изменён.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "check": "python3 -B ci/check-ownership.py --live --requirements REQ-SEC-061",
+      "probes": [
+        "script:ownership-kvm-file"
+      ]
+    },
+    {
+      "condition": "При отказе отсутствует привилегированный обход",
+      "route": "native/ownership/helper.h, Helper::execute",
+      "expected": "Отказ политики исключает мутацию",
+      "observed": "Проверены неверный пароль, отсутствие агента и блокировка сеанса. Контрольный файл остался 2101:2101.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "check": "python3 -B ci/check-ownership.py --live --requirements REQ-SEC-061",
+      "probes": [
+        "script:ownership-kvm-policy"
+      ]
+    },
+    {
+      "condition": "Монтирование через udisks2 или polkit",
+      "route": "Отдельный путь работы с устройствами",
+      "expected": "Сверить полномочия и отказ при монтировании",
+      "observed": "Стенд смены владельца не проверяет операции с устройствами.",
+      "verdict": "NOT RUN",
+      "reason": "Стенд смены владельца не проверяет операции с устройствами.",
+      "basis": "",
+      "check": "Требуется отдельная проверка",
+      "probes": []
+    },
+    {
+      "condition": "Запись в системные каталоги через разрешённый механизм",
+      "route": "Отдельный путь файловых операций",
+      "expected": "Проверить отказ и полномочия в изолированном системном каталоге",
+      "observed": "Для этого пути нужны собственные положительные и отрицательные пробы.",
+      "verdict": "NOT RUN",
+      "reason": "Для этого пути нужны собственные положительные и отрицательные пробы.",
+      "basis": "",
+      "check": "Требуется отдельная проверка",
+      "probes": []
+    }
+  ]
+}

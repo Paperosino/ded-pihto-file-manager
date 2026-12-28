@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Populate an unmounted ext4 image. No networking, host mounts or system bus.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+source scripts/network-guest-release.sh
+release=$(network_guest_release)
+base=/var/tmp/dpfm/ownership-10a85cf2
+[[ $EUID != 0 && $TMPDIR == "$base/tmp" && $(realpath "$TMPDIR") == "$TMPDIR" && -O $TMPDIR ]]
+[[ $(findmnt -T "$base" -no FSTYPE) == btrfs && -r /dev/kvm && -w /dev/kvm ]]
+[[ $# == 0 || ( $# == 1 && $1 =~ ^--(gui|gui-partial|revoke|accounts)$ ) ]] || exit 2
+out=${OWNERSHIP_OUTPUT:-$base}
+[[ $out == "$base" || ( $out =~ ^/var/tmp/dpfm/ownership-10a85cf2/tmp/ci-[[:alnum:]_]{8}$ &&
+     -d $out && -O $out && $(realpath "$out") == "$out" && $(stat -c %a "$out") == 700 ) ]]
+scratch=$TMPDIR
+if [[ $out != "$base" ]]; then scratch=$out; fi
+work=$(mktemp -d "$scratch/kvm-XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+r=$work/root
+mkdir -p "$r"/{sys,proc,dev,run,tmp,root,var/{tmp,lib/{dbus,polkit-1}},etc/{pam.d,systemd/system,polkit-1/rules.d},usr/{bin,lib/{systemd,security,polkit-1},share/{dbus-1/system.d,polkit-1/{actions,rules.d}}}}
+for i in bin sbin lib lib64; do ln -s "usr/${i%64}" "$r/$i"; done
+ln -s bin "$r/usr/sbin"
+cp "$base/native/native/ownership/"{hics-fm-helper,ownership-guest-client} "$r/usr/bin/"
+cp native/ownership/org.hics.files.chown.policy.in "$r/usr/share/polkit-1/actions/org.hics.files.chown.policy"
+cp -L /usr/bin/{bash,pkaction,mount,mkfifo,cat,chmod,chown,mkdir,ln,touch,stat,grep,sleep,runuser,setpriv,script,pkttyagent,openssl,dbus-daemon,busctl,systemctl,loginctl,timeout,tty,id,head} "$r/usr/bin/"
+install -m 0755 /usr/bin/unix_chkpwd "$r/usr/bin/unix_chkpwd"
+ln -s bash "$r/usr/bin/sh"
+cp -L /usr/lib/systemd/{systemd,systemd-executor,systemd-logind,systemd-user-runtime-dir,libsystemd-shared-*.so} "$r/usr/lib/systemd/"
+cp -L /usr/lib/security/pam_{unix,systemd,permit,rootok}.so "$r/usr/lib/security/"
+cp -L /usr/lib/polkit-1/{polkitd,polkit-agent-helper-1} "$r/usr/lib/polkit-1/"
+cp /usr/share/dbus-1/system.conf "$r/usr/share/dbus-1/"
+cp /usr/share/dbus-1/system.d/org.freedesktop.{PolicyKit1,login1,systemd1}.conf "$r/usr/share/dbus-1/system.d/"
+result=$out/guest.log
+size=768M
+memory=384
+plugins=()
+if [[ ${1:-} == --accounts ]]; then
+    result=$out/guest-accounts.log
+    touch "$r/accounts-mode"
+fi
+if [[ ${1:-} == --revoke ]]; then
+    result=$out/guest-revoke.log
+    touch "$r/revoke-mode"
+fi
+if [[ ${1:-} == --gui || ${1:-} == --gui-partial ]]; then
+    checks=()
+    if [[ $1 == --gui-partial ]]; then
+        touch "$r/gui-partial"
+        checks=(--partial)
+    fi
+    result=$out/guest${1#-}.log
+    size=1536M
+    memory=896
+    cp "$base/debug/hics-fm-app" "$r/usr/bin/"
+    sha256sum "$r/usr/bin/hics-fm-app"
+    cp -a --parents /usr/lib/qt6/qml/{QtQuick,QtQml,QtMultimedia,QML,QtCore,Qt5Compat} \
+        /usr/lib/qt6/plugins/{platforms/libqoffscreen.so,iconengines,imageformats/libqsvg.so} \
+        /usr/share/fonts/TTF/DejaVuSans{,-Bold}.ttf "$r/"
+    mkdir -p "$r/etc/fonts" "$r/usr/lib/qt6/plugins/generic"
+    echo '<fontconfig><dir>/usr/share/fonts/TTF</dir><cachedir>/tmp/fonts</cachedir></fontconfig>' >"$r/etc/fonts/fonts.conf"
+    # Reuse only within this job's private output directory.
+    driver=$work/libownershipguest.so
+    if [[ $out != "$base" ]]; then driver=$out/libownershipguest.so; fi
+    if [[ ! -f $driver ]]; then
+        cp scripts/ownership-guest/gui.cpp "$work/"
+        (
+            cd "$work"
+            echo '{"Keys":["ownershipguest"]}' >gui.json
+            /usr/lib/qt6/moc gui.cpp -o gui.moc
+            c++ -fPIC -shared -std=c++20 gui.cpp -o "$driver" $(pkg-config --cflags --libs Qt6Quick)
+        )
+    fi
+    cp "$driver" "$r/usr/lib/qt6/plugins/generic/"
+    mapfile -t plugins < <(find "$r/usr/lib/qt6" -type f -name '*.so')
+fi
+for i in "${plugins[@]}" "$r"/usr/{bin/*,lib/{security,polkit-1,systemd}/*}; do ldd "$i"; done |
+    awk '/=> \// && !/libsystemd-shared/{print $3}' | sort -u | xargs -r cp -L -t "$r/usr/lib/"
+mkdir "$r/usr/lib/locale"
+cp -r /usr/lib/locale/C.utf8 "$r/usr/lib/locale/"
+cp -L /lib64/ld-linux-x86-64.so.2 "$r/usr/lib/"
+cp scripts/ownership-guest/{init,exercise,session} "$r/"
+cp scripts/ownership-guest/units/* "$r/etc/systemd/system/"
+ln -s ownership.target "$r/etc/systemd/system/default.target"
+cat >"$r/etc/passwd" <<'GUEST'
+root:x:0:0:Administrator:/root:/bin/bash
+dbus:x:81:81:System bus:/:/bin/false
+polkitd:x:102:102:Authorization:/var/lib/polkit-1:/bin/false
+caller:x:2101:2101:Caller:/var/tmp/ownership-fixture:/bin/bash
+recipient:x:2102:2102:Recipient:/:/bin/false
+nobody:x:65534:65534:Nobody:/:/bin/false
+GUEST
+awk -F: '{print $1":x:"$4":"}' "$r/etc/passwd" >"$r/etc/group"
+printf 'tty:x:5:\nwheel:x:10:\n' >>"$r/etc/group"
+printf 'NAME=OwnershipGuest\nID=ownership\n' >"$r/etc/os-release"
+printf 'passwd: files\ngroup: files\nshadow: files\nhosts: files\n' >"$r/etc/nsswitch.conf"
+printf 'auth required pam_rootok.so\naccount required pam_permit.so\nsession required pam_systemd.so class=user-light type=tty\n' >"$r/etc/pam.d/runuser"
+printf 'auth required pam_unix.so\naccount required pam_unix.so\n' >"$r/etc/pam.d/polkit-1"
+cat >"$r/usr/share/dbus-1/system.d/org.hics.Files.Helper1.conf" <<'GUEST'
+<busconfig>
+  <policy user="root"><allow own="org.hics.Files.Helper1"/></policy>
+  <policy context="default">
+    <allow send_destination="org.hics.Files.Helper1" send_interface="org.hics.Files.Helper1" send_member="Chown"/>
+    <allow send_destination="org.hics.Files.Helper1" send_interface="org.hics.Files.Helper1" send_member="Cancel"/>
+  </policy>
+</busconfig>
+GUEST
+if [[ ${1:-} == --gui || ${1:-} == --gui-partial ]]; then
+    cp scripts/ownership-guest/gui-exercise "$r/exercise"
+    cp /usr/bin/sync "$r/usr/bin/"
+fi
+chmod -R a+rX "$r"
+chmod 755 "$r"/{init,exercise,session}
+mkfs.ext4 -q -F -N 225000 -d "$r" "$work/disk" "$size"
+log=$work/boot.log
+status=0
+timeout 150 qemu-system-x86_64 -no-user-config -nodefaults -accel kvm -cpu host -smp 1 -m "$memory" \
+  -kernel "/lib/modules/$release/vmlinuz" -drive "file=$work/disk,if=virtio,format=raw" \
+  -nic none -display none -serial stdio -no-reboot \
+  -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1 hics_ownership_test=1 systemd.log_color=no systemd.log_target=console systemd.show_status=no' >"$log" 2>&1 || status=$?
+tr -d '\r' <"$log" >"$result"
+if [[ $status != 0 ]]; then
+    tail -25 "$result" >&2
+    exit "$status"
+fi
+if [[ ${1:-} == --gui || ${1:-} == --gui-partial ]]; then
+    debugfs -R "dump /var/tmp/ownership-fixture/gui-result.png $work/gui.png" "$work/disk"
+    [[ -s $work/gui.png ]]
+    mv "$work/gui.png" "${result%.log}.png"
+    python3 -B scripts/ownership-guest/test_gui_verify.py "$result" "${checks[@]}"
+    python3 -B scripts/ownership-guest/gui_verify.py "$result" "${checks[@]}"
+elif [[ ${1:-} == --revoke ]]; then
+    python3 -B scripts/ownership-guest/revoke_verify.py "$result"
+elif [[ ${1:-} == --accounts ]]; then
+    python3 -B scripts/ownership-guest/accounts_verify.py "$result"
+else
+    python3 -B scripts/ownership-guest/verify.py "$result"
+    python3 -B scripts/ownership-guest/test_verify.py "$result"
+fi

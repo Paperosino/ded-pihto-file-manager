@@ -67,3 +67,9 @@ if(HICS_INSTALL_FILECHOOSER)
             DESTINATION "${CMAKE_INSTALL_DATADIR}/dbus-1/services" COMPONENT FileChooser)
     install(FILES data/hicsfiles.portal DESTINATION "${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal/portals" COMPONENT FileChooser)
 endif()
+
+# Separate build only. Never install a privileged service with the desktop app.
+option(HICS_BUILD_OWNERSHIP "Build isolated fd-only ownership helper and tests" OFF)
+if(HICS_BUILD_OWNERSHIP)
+    add_subdirectory(native/ownership)
+endif()

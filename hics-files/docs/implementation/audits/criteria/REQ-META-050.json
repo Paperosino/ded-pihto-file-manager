@@ -1,0 +1,48 @@
+{
+  "id": "REQ-META-050",
+  "version": 1,
+  "spec": "| REQ-META-050 | Хелпер MUST проверять polkit-action `org.hics.files.chown` и MUST NOT принимать произвольные `uid`/`gid` без повторной валидации. | MUST | тест: вызов без авторизации → отказ |",
+  "build": "2b0c78f5288bfd83f9ff9eb397d0b18e8701b731, helper 7ae1dfda86b0dc7dff2bb15596d4b7e524ba6c1976d261b1880e0fe0f679df6c, app af77d56a4e286c6010fe813db5d7abe45ca51f692c16194ede5f55b65efecab9",
+  "review": "Сверка кода и гостевых наблюдений в docs/implementation/audits/OWNERSHIP-10a85cf2.md. Отдельная техническая проверка KVM без выпуска общего протокола.",
+  "criteria": [
+    {
+      "condition": "Разрешение org.hics.files.chown относится к действительному отправителю",
+      "route": "native/ownership/auth.cpp, detail::challenge",
+      "expected": "Без агента и при неверном ответе права не меняются",
+      "observed": "Для шести запросов сверены отправитель, действие, параметры и флаг взаимодействия. Отказ PAM и отсутствие агента оставили файл без изменений.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "check": "python3 -B ci/check-ownership.py --live --requirements REQ-META-050",
+      "probes": [
+        "script:ownership-kvm-policy"
+      ]
+    },
+    {
+      "condition": "Целевые UID и GID проверяются до обращения к polkit",
+      "route": "native/ownership/auth.h, detail::check и auth.cpp, accounts",
+      "expected": "Недопустимые идентификаторы отклонены до запроса полномочий",
+      "observed": "UID и GID 0 и UINT_MAX, а также неизвестный UID отклонены. Для этих отправителей отсутствуют запросы CheckAuthorization.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "check": "python3 -B ci/check-ownership.py --live --requirements REQ-META-050",
+      "probes": [
+        "script:ownership-kvm-policy"
+      ]
+    },
+    {
+      "condition": "После разрешения заново проверяются обе записи NSS",
+      "route": "native/ownership/auth.cpp, accounts → native/ownership/auth.h, detail::check",
+      "expected": "Изменённая во время запроса привязка имени к UID или GID приводит к отказу",
+      "observed": "После изменения имени при сохранении номера 2102 оба запроса получили положительный ответ polkit и отказ помощника. У файла сохранились владелец, группа, inode и ctime.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "check": "python3 -B ci/check-ownership.py --live --requirements REQ-META-050",
+      "probes": [
+        "script:ownership-kvm-accounts"
+      ]
+    }
+  ]
+}

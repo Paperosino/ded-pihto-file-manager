@@ -1,0 +1,12 @@
+[Unit]
+DefaultDependencies=no
+Wants=dbus.service
+After=dbus.service
+[Service]
+Type=dbus
+BusName=org.freedesktop.login1
+ExecStart=/usr/lib/systemd/systemd-logind
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+TimeoutStartSec=10

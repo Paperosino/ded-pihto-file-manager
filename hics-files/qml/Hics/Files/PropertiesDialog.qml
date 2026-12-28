@@ -60,6 +60,7 @@ Dialog {
         octalPaste.invalidateScope();
         extensions.close();
         annotationDialog?.close();
+        ownershipLoader.item?.dismiss();
         aclDialog?.close();
         metadata.cancel();
         if (returnFocusItem)
@@ -417,6 +418,38 @@ Dialog {
                         objectName: "propertiesOwnerField"
                         label: qsTr("Owner and group")
                         value: metadata.owner || qsTr("Unavailable")
+                    }
+                    ToolbarButton {
+                        id: changeOwner
+                        function revealOwnerAction() {
+                            if (!activeFocus || !visible)
+                                return;
+                            const view = scroll.contentItem;
+                            view.cancelFlick();
+                            const top = mapToItem(view, 0, 0).y;
+                            const bottom = top + height;
+                            if (top < 0)
+                                view.contentY += top;
+                            else if (bottom > view.height)
+                                view.contentY += bottom - view.height + Theme.spaceS;
+                        }
+                        onClicked: {
+                            ownershipLoader.active = true;
+                            ownershipLoader.item.open();
+                        }
+                        onActiveFocusChanged: if (activeFocus)
+                                                  Qt.callLater(changeOwner.revealOwnerAction)
+                        onYChanged: if (activeFocus)
+                                        Qt.callLater(changeOwner.revealOwnerAction)
+                        objectName: "changeOwner"
+                        text: qsTr("Change owner and group…")
+                        symbol: "edit"
+                        wrapText: true
+                        Layout.maximumWidth: parent.width
+                        visible: metadata.ownershipIdentity.length > 0 && !metadata.cloudFolder
+                                 && (metadata.kind === 1 || metadata.kind === 2)
+                        enabled: !metadata.busy && !metadata.saving && !metadata.aclSaving
+                                 && metadata.annotationStatus !== 1 && !ownershipLoader.item?.pending
                     }
                     PropertyField {
                         Layout.fillWidth: true
@@ -1227,6 +1260,21 @@ Dialog {
             metadata: metadata
             values: dialog.annotations
             trigger: editMetadata
+        }
+    }
+    Loader {
+        id: ownershipLoader
+        active: false
+        sourceComponent: OwnershipDialog {
+            onRefreshRequested: {
+                if (dialog.opened) {
+                    metadata.inspect(metadata.requestedUri, metadata.displayName);
+                    closeButton.forceActiveFocus();
+                }
+            }
+            metadata: metadata
+            trigger: changeOwner
+            objectName: "ownershipEditor"
         }
     }
     Loader {

@@ -534,12 +534,12 @@ pub fn apply_mode(f: &std::fs::File, mode: u32) -> std::io::Result<()> {
 
 ```text
 UI (диалог «Свойства → Владелец»)
-  │  D-Bus: org.hics.Files.Helper1.Chown(paths, uid, gid, recursive)
+  │  D-Bus: org.hics.Files.Helper1.Chown(fd, uid, gid, recursive) — только huub, без путей (§20)
   ▼
-polkit-хелпер (отдельный бинарь, root через systemd/D-Bus activation)
-  │  проверка polkit action org.hics.files.chown
-  │  openat2(RESOLVE_BENEATH|RESOLVE_NO_SYMLINKS)
-  │  fchown по fd
+polkit-хелпер (отдельный процесс, системная шина, без setuid)
+  │  активная локальная сессия отправителя, polkit org.hics.files.chown по sender, повторная проверка UID/GID
+  │  вложенные записи через openat2(RESOLVE_BENEATH|RESOLVE_NO_SYMLINKS|RESOLVE_NO_XDEV)
+  │  fchownat по fd, отмена только от того же sender, до 100 000 объектов с корнем
   ▼
 ответ: список успехов/ошибок, без вывода errno наружу как строки
 ```

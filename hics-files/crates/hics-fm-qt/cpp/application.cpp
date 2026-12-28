@@ -2,6 +2,7 @@
 #include "model_io_guard.h"
 #endif
 #include <unistd.h>
+#include "ownership_client.h"
 #include "desktop_progress.h"
 #include "portal_provider.h"
 #include <QFontDatabase>
@@ -480,6 +481,7 @@ void load_ui(QQmlApplicationEngine& engine) {
     else if (nativeRtl || qEnvironmentVariableIntValue("HICS_FM_FORCE_RTL") == 1)
         QGuiApplication::setLayoutDirection(Qt::RightToLeft);
     register_blob_types();
+    qmlRegisterType<hics::OwnershipClient>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "OwnershipClient");
     qmlRegisterType<hics::BatchRenameModel>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "BatchRenameModel");
     qmlRegisterType<hics::SearchModel>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "SearchModel");
     qmlRegisterType<hics::StorageModel>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "StorageModel");
@@ -8409,7 +8411,7 @@ void SmokeProbe::check() {
             auto* projection = qobject_cast<QAbstractItemModel*>(model);
             const int uriRole = projection->roleNames().key("entryUri");
             int selected = 1, previous = 2;
-            if (qEnvironmentVariableIsSet("HICS_FM_TEST_ANNOTATION")) {
+            if (qEnvironmentVariableIsSet("HICS_FM_TEST_ANNOTATION") || qEnvironmentVariableIsSet("HICS_FM_TEST_OWNERSHIP")) {
                 selected = previous = -1;
                 for (int row = 0; row < projection->rowCount(); ++row) {
                     const auto name = QUrl(projection->data(projection->index(row, 0), uriRole).toString()).fileName();
@@ -8433,6 +8435,7 @@ void SmokeProbe::check() {
             return;
         }
         if (metadata->property("busy").toBool() || !dialog->property("opened").toBool()) return;
+#include "smoke_ownership.inc"
 #include "smoke_annotations.inc"
 #include "smoke_extensions.inc"
         if (m_propertiesStage == 4

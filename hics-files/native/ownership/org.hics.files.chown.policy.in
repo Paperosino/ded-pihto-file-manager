@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Review fixture only. No installation rule and no retained authorization. -->
+<policyconfig>
+  <action id="org.hics.files.chown">
+    <description>Change ownership of selected local files</description>
+    <description xml:lang="ru">Сменить владельца выбранных локальных файлов</description>
+    <message>Administrator authentication is required to change ownership to UID $(uid) and GID $(gid). Recursive request: $(recursive).</message>
+    <message xml:lang="ru">Подтвердите права администратора для смены владельца на UID $(uid) и GID $(gid). Рекурсивный запрос: $(recursive).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

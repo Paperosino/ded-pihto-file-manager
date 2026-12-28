@@ -15,6 +15,7 @@
 <file alias="MetadataTip.qml">Hics/Files/MetadataTip.qml</file>
 <file alias="PropertyField.qml">Hics/Files/PropertyField.qml</file>
 <file alias="PropertySection.qml">Hics/Files/PropertySection.qml</file>
+<file alias="OwnershipDialog.qml">Hics/Files/OwnershipDialog.qml</file>
 <file alias="PropertiesDialog.qml">Hics/Files/PropertiesDialog.qml</file>
         <file alias="PropertyColumnDialog.qml">Hics/Files/PropertyColumnDialog.qml</file>
         <file alias="AnnotationDialog.qml">Hics/Files/AnnotationDialog.qml</file>
