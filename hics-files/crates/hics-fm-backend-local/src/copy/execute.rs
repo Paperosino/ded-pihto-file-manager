@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn copy_inner(
+pub(crate) fn copy_inner(
     from: &Uri,
     to: &Uri,
     options: CopyFileOptions,
@@ -275,6 +275,16 @@ fn execute(
             return Err(VfsError::DestinationChanged { uri: to.clone() });
         }
     }
+    // A worker can pin its own parent instead of receiving a batch fd.
+    // In both cases the captured name must still resolve to the selected directory.
+    let verify_parent = || -> Result<(), VfsError> {
+        if let Some(expected) = options.expected_target_parent.or_else(|| shared.map(|(_, id)| id))
+        {
+            check_directory(target_parent, expected, to)?;
+            context.check()?;
+        }
+        Ok(())
+    };
     let decision = match decision {
         Some(decision) => decision,
         None => {
@@ -305,6 +315,9 @@ fn execute(
         if !context.direct_copy_confirmed {
             return Err(VfsError::insufficient_space(to, decision.needed_bytes));
         }
+        checkpoint(Checkpoint::BeforeDirect);
+        verify_parent()?;
+        context.check()?;
         opened(
             target,
             &target_name,
@@ -605,6 +618,7 @@ fn execute(
         checkpoint(Checkpoint::SourceRevalidated);
         context.check()?;
         if direct {
+            verify_parent()?;
             let current = crate::sys::stat_at(
                 target.as_raw_fd(),
                 target_name.to_bytes(),
@@ -642,10 +656,7 @@ fn execute(
         // The forced refresh above may have blocked on a hard NFS mount.
         // A deadline or cancellation observed here still precedes publication.
         context.check()?;
-        if let Some((_, expected)) = shared {
-            check_directory(target_parent, expected, to)?;
-            context.check()?;
-        }
+        verify_parent()?;
         let via_proc = || descriptors.publish(&output, target, &target_name);
         if named_stage.is_none() {
             use rustix::fs::{AtFlags, linkat};

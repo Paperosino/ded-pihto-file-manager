@@ -25,6 +25,14 @@ static const char *component(const char *path) {
       return path + 1;
   if (!strcmp(path, "/"))
     return ".";
+  if (!strncmp(path, "/copy-", 6)) {
+    const char *suffix = path + 6;
+    if (!strcmp(suffix, "ok") || !strcmp(suffix, "cancel") ||
+        !strcmp(suffix, "timeout") || !strcmp(suffix, "pause") ||
+        !strcmp(suffix, "swap") || !strcmp(suffix, "batch") ||
+        !strcmp(suffix, "conflict") || !strcmp(suffix, "grant"))
+      return path + 1;
+  }
   if (!strcmp(path, "/meta-source")) return path + 1;
   if (!strncmp(path, "/meta-", 6) || !strncmp(path, "/mode-", 6) || !strncmp(path, "/acls-", 6)) {
     const char *suffix = path + 6;
@@ -170,6 +178,22 @@ static int directory_probe(const char *name, const char *flag) {
   close(fd);
   return acknowledge(name, !strcmp(name + 5, "ok") ? "ok" : "cancel");
 }
+static int read_source(const char *path, char *data, size_t count,
+                       off_t offset, struct fuse_file_info *fi) {
+  (void)fi;
+  const char *name = component(path);
+  if (!name || strncmp(name, "copy-", 5)) return -EIO;
+  if (!offset) {
+    int rc = directory_probe(name, "--hics-mounted-copy");
+    if (rc) return rc;
+  }
+  int fd = openat(root, name, O_RDONLY | O_NOFOLLOW);
+  if (fd < 0) return -errno;
+  int n = (int)pread(fd, data, count, offset);
+  int result = n < 0 ? -errno : n;
+  close(fd);
+  return result;
+}
 static int remove_entry(const char *path, int directory) {
   const char *name = component(path);
   if (!name || strncmp(name, directory ? "dir-" : "del-", 4))
@@ -290,6 +314,7 @@ int main(int argc, char **argv) {
     return 1;
   const struct fuse_operations ops = {.init = configure,
                                       .getattr = attributes,
+                                      .read = read_source,
                                       .chmod = change_mode,
                                       .getxattr = read_acl,
                                       .setxattr = write_acl,

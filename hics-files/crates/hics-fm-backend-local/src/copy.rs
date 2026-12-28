@@ -18,7 +18,8 @@ const MAX_EXTENTS: usize = 1_000_000;
 const CHUNK: usize = 1024 * 1024;
 const BUFFER: usize = 256 * 1024;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Checkpoint {
+pub(crate) enum Checkpoint {
+    BeforeDirect,
     SourcePinned,
     SourceOpened,
     StageOpened,
@@ -51,7 +52,7 @@ mod targets;
 use source_check::{source_unchanged, unchanged_strictly};
 
 mod execute;
-use execute::copy_inner;
+pub(crate) use execute::copy_inner;
 fn capability_error(error: &io::Error) -> bool {
     matches!(
         error.raw_os_error(),

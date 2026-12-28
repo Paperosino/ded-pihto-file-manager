@@ -8,31 +8,58 @@ pub(crate) fn copy(
     context: OpContext,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send + Sync>>
 {
-    if context.portal_sources.is_none()
-        && context.batch_directory.as_ref().is_some_and(|(directory, _)| {
-            crate::namespace::split_entry(&to)
-                .is_ok_and(|(parent, _)| parent == directory.local_bytes())
-        })
-    {
-        // Keep size, destination capacity and publication on one worker.
-        // Never reuse a previous file's decision or infer direct-copy consent.
-        return crate::blocking::run_mutation(context, move |context| {
-            copy_inner(&from, &to, options, None, context, |_| {})
-        });
-    }
     Box::pin(async move {
-        // REQ-OPS-944: measure before the blocking worker starts, because choosing the mode
-        // is an ordinary await and the worker cannot wait on the filesystem it is about to
-        // write to.
-        // The size is read before the worker so the decision describes the real data: a zero
-        // here would let a large copy pass the check on a full disk.
-        let source_size = preflight(&from, &to, options, &context).await?;
-        let decision = crate::space_mode::decide_for(&to, source_size, &context).await?;
-        crate::blocking::run_mutation(context, move |context| {
-            copy_inner(&from, &to, options, decision, context, |_| {})
+        let batch = context.portal_sources.is_none()
+            && context.batch_directory.as_ref().is_some_and(|(directory, _)| {
+                crate::namespace::split_entry(&to)
+                    .is_ok_and(|(parent, _)| parent == directory.local_bytes())
+            });
+        let decision = if batch {
+            None
+        } else {
+            let size = preflight(&from, &to, options, &context).await?;
+            Some(crate::space_mode::decide_for(&to, size, &context).await?)
+        };
+        let pair = [from.clone(), to.clone()];
+        let local = crate::blocking::run_mutation(context.child(), move |cx| {
+            if isolated(&pair, cx)? {
+                return Ok(None);
+            }
+            let [from, to] = pair;
+            copy_inner(&from, &to, options, decision, cx, |_| {}).map(Some)
         })
-        .await
+        .await?;
+        if let Some(receipt) = local {
+            return Ok(receipt);
+        }
+        crate::mounted_read::transfer::copy(from, to, options, context).await
     })
+}
+
+// A local destination alone cannot authorize an in-process batch. A source
+// may be on a different mount or reached through a symlink in a parent.
+fn isolated(pair: &[Uri; 2], cx: &OpContext) -> Result<bool, VfsError> {
+    if !crate::mounted_read::registered() {
+        return Ok(false);
+    }
+    if crate::mounted_read::isolate(pair) {
+        return Ok(true);
+    }
+    let [from, to] = pair;
+    if let Some(grants) = &cx.portal_sources {
+        if grants.get(from).is_none_or(crate::mounted_read::remote) {
+            return Ok(true);
+        }
+    } else if !local_path(from.local_bytes()) {
+        return Ok(true);
+    }
+    let (parent, _) = crate::namespace::split_entry(to)?;
+    Ok(!local_path(parent))
+}
+
+fn local_path(path: &[u8]) -> bool {
+    crate::namespace::local_entry(path, libc::O_PATH | libc::O_NOFOLLOW)
+        .is_ok_and(|f| f.is_some_and(|f| !crate::mounted_read::remote(&f)))
 }
 
 async fn preflight(
@@ -132,7 +159,18 @@ impl crate::LocalBackend {
         if !targets::unique(files.iter().map(|(_, _, name)| name.as_bytes())) {
             return Ok(Vec::new());
         }
-        crate::blocking::run_mutation(context, move |cx| execute::private_window(files, cx, |_| {}))
-            .await
+        crate::blocking::run_mutation(context, move |cx| {
+            if crate::mounted_read::registered() {
+                let paths: Vec<_> =
+                    files.iter().flat_map(|(from, to, _)| [from.clone(), to.clone()]).collect();
+                if crate::mounted_read::isolate(&paths)
+                    || files.iter().any(|(from, _, _)| !local_path(from.local_bytes()))
+                {
+                    return Ok(Vec::new());
+                }
+            }
+            execute::private_window(files, cx, |_| {})
+        })
+        .await
     }
 }

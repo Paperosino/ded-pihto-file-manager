@@ -24,6 +24,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     links(true).await?;
     activation().await?;
+    transfer().await?;
     for op in ["mode", "acls", "meta"] {
         access(op).await?;
     }
@@ -966,6 +967,154 @@ async fn activation() -> Result<(), Box<dyn std::error::Error>> {
             "unexpected publication"
         );
         println!("PASS activation {name} isolated and local folder ready");
+    }
+    Ok(())
+}
+
+async fn transfer() -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{CopyFileOptions, CopyProgress, CopyStage};
+    use std::os::unix::fs::MetadataExt;
+    let base = std::path::PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
+    let backing = base.join("backing");
+    let uri = |path: &std::path::Path| Uri::from_absolute_bytes(path.as_os_str().as_bytes());
+    let fresh = || OpContext::new(DirGeneration(1));
+    let bytes = vec![0x47; 524_299];
+    let size = u64::try_from(bytes.len())?;
+    for case in ["ok", "grant", "pause", "cancel", "timeout", "conflict", "batch", "swap"] {
+        let name = format!("copy-{case}");
+        std::fs::write(backing.join(&name), &bytes)?;
+        let from = uri(&base.join("mount").join(&name))?;
+        let parent = base.join(format!("destination-{case}"));
+        std::fs::create_dir(&parent)?;
+        let path = parent.join("received");
+        let to = uri(&path)?;
+        let mut cx = fresh();
+        let progress = Arc::new(CopyProgress::default());
+        cx.copy_progress = Some(progress.clone());
+        let pause = Arc::new(CopyPause::default());
+        cx.copy_pause = Some(pause.clone());
+        let mut options = CopyFileOptions::private_data();
+        options.reflink = false;
+        options.preserve_sparse = false;
+        options.strict_durability = true;
+        options.expected_target_parent = LocalBackend
+            .stat(&uri(&parent)?, Follow::NoFollow, StatSync::Refresh, fresh())
+            .await?
+            .local_identity;
+        let (pin, id) = LocalBackend.pin_document(from.clone(), fresh()).await?;
+        options.expected_source = Some(id);
+        if case == "grant" {
+            cx.portal_sources =
+                Some(Arc::new(std::collections::HashMap::from([(from.clone(), pin)])));
+        }
+        if case == "batch" {
+            let mut batch = fresh();
+            batch.batch_directory = Some((uri(&parent)?, Arc::new(std::fs::File::open(&parent)?)));
+            let first = parent.join("first");
+            let requests = [(uri(&backing.join(&name))?, uri(&first)?), (from.clone(), to.clone())];
+            let results = LocalBackend.copy_private_window(&requests, batch.child()).await?;
+            assert!(
+                results.is_empty() && !first.try_exists()? && !path.try_exists()?,
+                "partially executed mixed window"
+            );
+            cx.batch_directory = batch.batch_directory;
+        }
+        let marker = backing.join(format!("entered-{name}"));
+        let release = backing.join(format!("release-{name}"));
+        cx.deadline =
+            Some(Instant::now() + Duration::from_secs(if case == "timeout" { 2 } else { 7 }));
+        let mut work = LocalBackend.copy_file(&from, &to, options, cx.child());
+        if case != "ok" {
+            timeout(Duration::from_secs(3), async {
+                while !marker.try_exists()? {
+                    tokio::select! {
+                        result=&mut work=>return Err(format!("early {name} {result:?}").into()),
+                        ()=sleep(Duration::from_millis(10))=>{}
+                    }
+                }
+                Ok::<_, Box<dyn std::error::Error>>(())
+            })
+            .await??;
+            assert_eq!(progress.snapshot().total_bytes, Some(size));
+            assert!(!path.try_exists()?, "{name} prematurely visible");
+            match case {
+                "cancel" => cx.cancellation.cancel(),
+                "pause" | "swap" => pause.request(true),
+                "conflict" => std::fs::write(&path, b"competitor")?,
+                _ => {},
+            }
+            if !matches!(case, "cancel" | "timeout") {
+                std::fs::write(&release, b"")?;
+            }
+            if matches!(case, "pause" | "swap") {
+                timeout(Duration::from_secs(2), async {
+                    while pause.status() != PauseStatus::Paused {
+                        tokio::select! {
+                            result=&mut work=>return Err(format!("unpaused {name} {result:?}")),
+                            ()=sleep(Duration::from_millis(10))=>{}
+                        }
+                    }
+                    Ok::<_, String>(())
+                })
+                .await??;
+                assert!(!path.try_exists()?, "publication while paused");
+                if case == "swap" {
+                    std::fs::rename(&parent, base.join("displaced"))?;
+                    std::fs::create_dir(&parent)?;
+                }
+                pause.request(false);
+            }
+        }
+        let outcome =
+            timeout(Duration::from_secs(if case == "cancel" { 1 } else { 4 }), work).await;
+        if matches!(case, "cancel" | "timeout") {
+            std::fs::write(&release, b"")?;
+        }
+        let result = outcome?;
+        assert!(marker.try_exists()?, "missing copy process evidence");
+        match case {
+            "cancel" | "timeout" => {
+                assert!(
+                    matches!(
+                        (case, &result),
+                        ("cancel", Err(VfsError::Cancelled)) | ("timeout", Err(VfsError::Timeout))
+                    ),
+                    "{name}: {result:?}"
+                );
+                assert!(!path.try_exists()?, "stopped copy published");
+            },
+            "swap" => {
+                assert!(
+                    matches!(result, Err(VfsError::DestinationChanged { .. })),
+                    "parent replacement {result:?}"
+                );
+                assert!(
+                    !path.try_exists()? && !base.join("displaced/received").try_exists()?,
+                    "published to replaced parent"
+                );
+            },
+            "conflict" => {
+                assert!(
+                    matches!(result,Err(VfsError::Io{source,..}) if source.kind()==std::io::ErrorKind::AlreadyExists),
+                    "lost collision"
+                );
+                assert_eq!(std::fs::read(&path)?, b"competitor");
+            },
+            _ => {
+                let receipt = result?;
+                assert_eq!(receipt.logical_bytes, size);
+                assert_eq!(
+                    receipt.published_identity.ok_or("no receipt")?.inode,
+                    path.metadata()?.ino()
+                );
+                assert_eq!(std::fs::read(&path)?, bytes);
+                let snapshot = progress.snapshot();
+                assert_eq!(snapshot.logical_bytes, size);
+                assert_eq!(snapshot.data_bytes, Some(size));
+                assert_eq!(snapshot.stage, CopyStage::Finalizing);
+            },
+        }
+        println!("PASS mounted transfer {case} worker, progress and publication");
     }
     Ok(())
 }

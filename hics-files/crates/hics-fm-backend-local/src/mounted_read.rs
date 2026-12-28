@@ -7,6 +7,7 @@ pub(crate) mod links;
 pub(crate) mod mkdir;
 pub(crate) mod remove;
 pub(crate) mod rename;
+pub(crate) mod transfer;
 pub(super) use entries::{observe, width};
 mod mutation_wire;
 mod open;
@@ -99,6 +100,12 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if operation == transfer::FLAG {
+        if kind != FileType::Socket || offset != 0 || length != transfer::LIMIT {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return transfer::serve(&input, &mut output);
+    }
     if matches!(
         operation,
         activation::OPEN | activation::EXTERNAL | activation::PIN | activation::SIZE
@@ -244,6 +251,7 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | links::SOFT
             | links::META
             | directory::SYNC
+            | transfer::FLAG
             | activation::OPEN
             | activation::EXTERNAL
             | activation::PIN

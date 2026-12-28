@@ -264,7 +264,7 @@ pub(crate) async fn dispatch(
     }
 }
 
-fn warnings(bytes: &[u8], allow: bool) -> io::Result<CopyWarnings> {
+pub(super) fn warnings(bytes: &[u8], allow: bool) -> io::Result<CopyWarnings> {
     let [x, s, c, u, n, b] = bytes else { return Err(invalid()) };
     if bytes.iter().any(|v| *v > 1 || (*v != 0 && !allow)) {
         return Err(invalid());

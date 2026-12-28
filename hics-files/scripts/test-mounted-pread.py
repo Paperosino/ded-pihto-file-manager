@@ -479,6 +479,67 @@ def check_entries(app, work):
     print("PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches")
 
 
+def check_transfer(app, work):
+    src = os.fsencode(work) + b"/transfer-\xff"
+    size = 16 * 1024 * 1024
+    with open(src, "xb") as stream:
+        stream.write(b"content")
+        stream.truncate(size)
+    os.chmod(src, 0o640)
+    os.setxattr(src, "user.hics-test", b"proof")
+    for case in ("invalid", "reject", "race", "commit"):
+        dst = os.fsencode(work) + b"/copy-" + case.encode()
+        sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child:
+            sender.settimeout(4)
+            # No optional identities, no clone, require sparse, mode, xattrs and sync.
+            packet = bytes([0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0])
+            sender.send(src)
+            sender.send(dst)
+            sender.send(packet + b"!" if case == "invalid" else packet)
+            with subprocess.Popen([app, "--hics-mounted-copy", str(os.getpid()), "0", "512"],
+                                  stdin=child, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  cwd="/", env={}) as proc:
+                try:
+                    if case != "invalid":
+                        for _ in range(64):
+                            signal = sender.recv(40)
+                            if os.path.lexists(dst) or signal[:1] not in (b"\1", b"\3", b"\4"):
+                                raise SystemExit(f"premature or direct publication {case}")
+                            if signal[0] == 4:
+                                _, total, covered, measured, written, final = struct.unpack("<BQQBQB", signal[1:])
+                                if (total, covered, measured, final) != (size, size, 1, 1) or not 7 <= written < size:
+                                    raise SystemExit("lost sparse logical/data split")
+                                if case == "race":
+                                    with open(dst, "xb") as other:
+                                        other.write(b"keep")
+                                sender.send(b"\2" if case == "reject" else signal[:1])
+                                break
+                            sender.send(signal[:1])
+                        else:
+                            raise SystemExit("missing publication gate")
+                    reply, _ = proc.communicate(timeout=4)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+        if case in ("invalid", "reject"):
+            if os.path.lexists(dst) or reply.startswith(bytes(5)):
+                raise SystemExit(f"accepted {case} publication")
+        elif case == "race":
+            if Path(os.fsdecode(dst)).read_bytes() != b"keep" or reply.startswith(bytes(5)):
+                raise SystemExit("overwrote competitor")
+        else:
+            st = os.stat(dst)
+            if (proc.returncode != 47 or not reply.startswith(bytes(5)) or st.st_size != size
+                    or st.st_blocks * 512 >= size or st.st_mode & 0o777 != 0o640
+                    or os.getxattr(dst, "user.hics-test") != b"proof"):
+                raise SystemExit(f"wrong sparse receipt or metadata {reply!r}")
+            with open(dst, "rb") as stream:
+                if stream.read(8) != b"content\x00" or os.pread(stream.fileno(), 1, size-1) != bytes(1):
+                    raise SystemExit("sparse bytes mismatch")
+    print("PASS mounted copy: publication gate, collision, sparse progress, mode, xattr and bytes")
+
+
 def check_activation(app, work):
     import fcntl
 
@@ -795,6 +856,7 @@ def check_space_path(app, work):
 
 def main(app):
     with tempfile.TemporaryDirectory() as work:
+        check_transfer(app, work)
         check_activation(app, work)
         check_open(app, work)
         check_entries(app, work)
