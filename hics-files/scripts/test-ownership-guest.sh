@@ -5,12 +5,13 @@ umask 077
 cd "$(dirname "$0")/.."
 source scripts/network-guest-release.sh
 release=$(network_guest_release)
-base=/var/tmp/dpfm/ownership-10a85cf2
+base=${HICS_OWNERSHIP_BUILD:?set private ownership build directory}
+[[ $base =~ ^/var/tmp/dpfm/ownership-[a-zA-Z0-9_-]+$ && -O $base && $(realpath "$base") == "$base" ]]
 [[ $EUID != 0 && $TMPDIR == "$base/tmp" && $(realpath "$TMPDIR") == "$TMPDIR" && -O $TMPDIR ]]
 [[ $(findmnt -T "$base" -no FSTYPE) == btrfs && -r /dev/kvm && -w /dev/kvm ]]
 [[ $# == 0 || ( $# == 1 && $1 =~ ^--(gui|gui-partial|revoke|accounts)$ ) ]] || exit 2
 out=${OWNERSHIP_OUTPUT:-$base}
-[[ $out == "$base" || ( $out =~ ^/var/tmp/dpfm/ownership-10a85cf2/tmp/ci-[[:alnum:]_]{8}$ &&
+[[ $out == "$base" || ( $out =~ ^"$base"/tmp/ci-[[:alnum:]_]{8}$ &&
      -d $out && -O $out && $(realpath "$out") == "$out" && $(stat -c %a "$out") == 700 ) ]]
 scratch=$TMPDIR
 if [[ $out != "$base" ]]; then scratch=$out; fi

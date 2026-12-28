@@ -404,3 +404,16 @@ CI. До интеграции потребуется ревью отдельно
     6e4bd231e5a6ff946f7bba952e5c8a3a183d1c3fe48b7ae00d7c4c5d18ccddc7 guest-revoke.log
     85c68446b806f27889ff54137d9abb96c611c17435013f06e5fcea23010ef192 guest-gui.log
     6169b09def8cfb46a79eb6d1c27d9e8e11c2702f748f52b308aa81b5e27cfa7c guest-gui-partial.log
+
+## Интеграция в общую ветку
+
+Для живого прогона необходимо явно задать HICS_OWNERSHIP_BUILD.
+Используйте новый приватный каталог /var/tmp/dpfm/ownership-<SHA>
+с подкаталогами tmp, debug, native, правами 0700 и актуальными бинарниками.
+Соберите в native проект CMake с HICS_BUILD_OWNERSHIP=ON, включая
+ownership-guest-client. Поместите в debug проверяемый hics-fm-app.
+Укажите установленный HICS_FM_TEST_GUEST_RELEASE и выполните
+`python3 -B ci/check-ownership.py --live`. Команда берёт qa.lock сама.
+Без выбора сборки запуск отклоняется, чтобы исключить случайное повторное
+использование бинарников ветки 10a85cf2. Режим --replay проверяет только
+архивные журналы и не подтверждает работоспособность текущей сборки.

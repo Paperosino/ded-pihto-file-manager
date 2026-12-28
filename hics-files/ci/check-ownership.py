@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import agent_work as work
 from acceptance_contract import probes
 
-BASE = Path("/var/tmp/dpfm/ownership-10a85cf2")
+BASE = Path(os.environ.get("HICS_OWNERSHIP_BUILD", ""))
 PREFIX = "script:ownership-kvm-"
 # Fixed execution floor. Matrix strings are data, never shell commands.
 ROUTES = {
@@ -68,6 +68,8 @@ def digest(path):
 
 
 def live(selected):
+    if BASE.parent != Path("/var/tmp/dpfm") or not BASE.name.startswith("ownership-"):
+        raise SystemExit("Require a private ownership build under /var/tmp/dpfm")
     tmp = BASE / "tmp"
     if (os.geteuid() == 0 or tmp.resolve() != tmp or tmp.stat().st_uid != os.getuid()
             or tmp.stat().st_mode & 0o022 or BASE.stat().st_uid != os.getuid()
@@ -81,12 +83,12 @@ def live(selected):
                "-p", "MemoryMax=3G", "-p", "CPUQuota=125%",
                "flock", "-w", "900", "/var/tmp/dpfm/qa.lock",
                "env", "-i", "PATH=/usr/bin:/bin", "LANG=C.UTF-8",
-               f"TMPDIR={tmp}", "CARGO_INCREMENTAL=0", "CARGO_BUILD_JOBS=1",
+               f"TMPDIR={tmp}", f"HICS_OWNERSHIP_BUILD={BASE}", "CARGO_INCREMENTAL=0", "CARGO_BUILD_JOBS=1",
                "HICS_FM_TEST_GUEST_RELEASE=" + os.environ.get("HICS_FM_TEST_GUEST_RELEASE", "")]
     with tempfile.TemporaryDirectory(prefix="ci-", dir=tmp) as folder:
         command += [f"HOME={folder}", f"OWNERSHIP_OUTPUT={folder}", "bash", "-ec", """
             umask 077
-            base=/var/tmp/dpfm/ownership-10a85cf2
+            base="$HICS_OWNERSHIP_BUILD"
             sha256sum "$base/native/native/ownership/"{hics-fm-helper,ownership-guest-client}
             for mode do
                 echo "KVM ${mode:-policy}"
