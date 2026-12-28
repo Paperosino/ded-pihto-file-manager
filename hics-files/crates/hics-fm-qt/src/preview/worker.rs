@@ -63,6 +63,11 @@ pub(super) fn run_helper_observed(
             ]
             .iter()
             .any(|magic| data.starts_with(magic)));
+    // Cargo keeps siblings from previous feature sets in the profile directory.
+    // A minimal build must never execute a stale full-build decoder.
+    if heavy && !cfg!(feature = "media-preview") {
+        return Err("unsupported");
+    }
     let media = helper.with_file_name("hics-fm-media");
     let _slot = if heavy { Some(MEDIA.lock().map_err(|_| "helper_failed")?) } else { None };
     if cancellation.is_cancelled() {
@@ -199,4 +204,30 @@ pub(super) fn run_helper_observed(
             }
         }
     }
+}
+
+#[cfg(all(test, not(feature = "media-preview")))]
+#[test]
+fn minimal_profile_rejects_stale_media_helper() -> Result<(), Box<dyn std::error::Error>> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir()?;
+    let helper = dir.path().join("hics-fm-preview");
+    let stale = dir.path().join("hics-fm-media");
+    std::fs::write(&stale, b"#!/bin/sh\nexit 1\n")?;
+    std::fs::set_permissions(&stale, std::fs::Permissions::from_mode(0o700))?;
+    let source = dir.path().join("fixture.pdf");
+    std::fs::write(&source, b"%PDF-1.7")?;
+    let mut started = false;
+    let result = run_helper_observed(
+        &File::open(source)?,
+        &helper,
+        &CancellationToken::new(),
+        Instant::now() + Duration::from_secs(5),
+        false,
+        &[],
+        |_| started = true,
+    );
+    assert!(!started, "minimal application launched the stale decoder");
+    assert_eq!(result, Err("unsupported"));
+    Ok(())
 }
