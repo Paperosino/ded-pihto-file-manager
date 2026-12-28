@@ -273,7 +273,8 @@ mod tests {
             child.write_all(&bytes)?;
             child.shutdown(Shutdown::Write)?;
             assert!(
-                matches!(relay(host,None,&Cancellable::new()),Err(e) if e.kind()==io::ErrorKind::InvalidData)
+                matches!(relay(host,None,&Cancellable::new()),Err(e) if e.kind()==io::ErrorKind::InvalidData),
+                "malformed GIO frame was not rejected as InvalidData"
             );
         }
         Ok(())
@@ -301,16 +302,22 @@ mod tests {
             ask(&child, Challenge { username: true, password: false, domain: false, reply })?;
             let result = rx.blocking_recv();
             if aborted {
-                assert!(result.is_err());
+                assert!(result.is_err(), "aborted challenge received credentials");
             } else {
-                assert!(result.is_ok_and(|a| a.user == "test" && a.password.is_empty()));
+                assert!(
+                    result.is_ok_and(|a| a.user == "test" && a.password.is_empty()),
+                    "retry lost username or forwarded an unrequested password"
+                );
             }
         }
         let mut out = &child;
         out.write_all(&[OPEN])?;
         write_field(&mut out, "file:///gvfs")?;
-        assert!(answers.join().is_ok());
-        assert!(matches!(relay.join(),Ok(Ok(Ok(v))) if v==json!({"open":"file:///gvfs"})));
+        assert!(answers.join().is_ok(), "challenge responder panicked");
+        assert!(
+            matches!(relay.join(),Ok(Ok(Ok(v))) if v==json!({"open":"file:///gvfs"})),
+            "relay did not return the final open URI"
+        );
         Ok(())
     }
 }

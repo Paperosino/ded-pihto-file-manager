@@ -117,7 +117,10 @@ mod tests {
         std::os::unix::fs::symlink("unavailable", &alias)?;
         for name in [missing.clone(), alias] {
             let result = walk(&name.join("child"), |p| p != missing);
-            assert!(matches!(result,Err(e) if e.kind()==io::ErrorKind::Unsupported));
+            assert!(
+                matches!(result,Err(e) if e.kind()==io::ErrorKind::Unsupported),
+                "remote component admitted via {name:?}"
+            );
         }
         Ok(())
     }

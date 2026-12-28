@@ -321,7 +321,8 @@ mod tests {
         for op in ["read_rar", "solid_over_limit", "list"] {
             let code = worker::wire_code(VfsError::Unsupported { op, scheme: "archive" });
             assert!(
-                matches!(wire_error(code,"list",&uri),VfsError::Unsupported{op:actual,scheme:"archive"} if actual==op)
+                matches!(wire_error(code,"list",&uri),VfsError::Unsupported{op:actual,scheme:"archive"} if actual==op),
+                "lost archive operation {op} for wire code {code:?}"
             );
         }
         Ok(())
