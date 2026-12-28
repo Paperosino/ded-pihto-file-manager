@@ -141,7 +141,7 @@ if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     echo 'rpc:x:32:' >>root/etc/group
     cp "$OLDPWD/qa/nfs/editor.sh" root/nfs-editor
     touch root/nfs-squash
-    mkdir -m 777 root/export/squash
+    mkdir -m 777 root/export/squash root/export/mkdir-probe
     # The copy client drops to uid 65534. Permit traversal in this private
     # guest image only. Its enclosing host directory stays mode 0700.
     chmod 755 root
@@ -366,6 +366,7 @@ grep '^PASS:' boot.log
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     grep -q '^PASS: NFS stat saturation, independent local metadata, cancellation and reap' boot.log
     grep -q '^PASS: NFS listing 130 sizes, 132 identities and both symlink states' boot.log
+    grep -q '^PASS: NFS mkdir checked parent, durable identity, collision and plain create' boot.log
     grep -q '^PASS: NFS listing open, local directory, cancellation, deadline and reap' boot.log
     grep -q '^PASS: NFS ACL server refusal and unchanged mode' boot.log
     grep -q '^PASS: NFS unprivileged copy owner denial' boot.log

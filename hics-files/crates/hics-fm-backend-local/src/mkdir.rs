@@ -8,21 +8,7 @@ pub(crate) fn create(
     mode: u32,
     context: OpContext,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>> {
-    crate::blocking::run_mutation(context, move |context| {
-        if mode & !0o777 != 0 {
-            return Err(VfsError::InvalidInput(
-                "mkdir mode must contain only rwx permission bits".into(),
-            ));
-        }
-        let (parent, name) = crate::namespace::split(&uri)?;
-        let parent = crate::namespace::open(parent, &uri)?;
-        crate::name_policy::check(&parent, name.as_bytes(), &uri)?;
-        context.check()?;
-        // SAFETY: parent owns a live directory FD; name is a validated single
-        // NUL-terminated component. mkdirat neither follows nor replaces a leaf symlink.
-        crate::sys::mkdir_at(parent.as_raw_fd(), &name, mode)
-            .map_err(|error| crate::name_policy::leaf_error(error, &parent, name.as_bytes(), &uri))
-    })
+    hics_fm_vfs::boxed_request(async move { dispatch(uri, mode, None, context).await.map(|_| ()) })
 }
 
 /// Parent precondition and strict durability for recursive-copy directory creation.
@@ -38,15 +24,61 @@ pub(crate) fn create_checked(
             + Sync,
     >,
 > {
-    crate::blocking::run_mutation(context, move |context| {
-        if mode & !0o777 != 0 {
-            return Err(VfsError::InvalidInput(
-                "mkdir mode must contain only rwx permission bits".into(),
-            ));
+    hics_fm_vfs::boxed_request(async move {
+        dispatch(uri.clone(), mode, Some(expected_parent), context).await?.ok_or_else(|| {
+            VfsError::Published { uri, source: std::io::Error::other("missing mkdir identity") }
+        })
+    })
+}
+
+type Identity = hics_fm_vfs::LocalIdentity;
+
+async fn dispatch(
+    uri: Uri,
+    mode: u32,
+    expected: Option<Identity>,
+    context: OpContext,
+) -> Result<Option<Identity>, VfsError> {
+    context.check()?;
+    if mode & !0o777 != 0 {
+        return Err(VfsError::InvalidInput(
+            "mkdir mode must contain only rwx permission bits".into(),
+        ));
+    }
+    let target = uri.clone();
+    let local = crate::blocking::run_mutation(context.child(), move |cx| {
+        let (path, _) = crate::namespace::split_entry(&target)?;
+        if crate::mounted_read::isolate(std::slice::from_ref(&target)) {
+            return Ok(None);
         }
-        let (path, name) = crate::namespace::split(&uri)?;
-        let parent = crate::namespace::open(path, &uri)?;
-        crate::name_policy::check(&parent, name.as_bytes(), &uri)?;
+        let Some(parent) = crate::namespace::local_entry(path, libc::O_PATH | libc::O_DIRECTORY)
+            .map_err(|error| VfsError::from_io(error, &target))?
+        else {
+            return Ok(None);
+        };
+        if crate::mounted_read::remote(&parent) {
+            return Ok(None);
+        }
+        perform(target, parent, mode, expected, || cx.blocking_copy_step()).map(Some)
+    })
+    .await?;
+    match local {
+        Some(result) => Ok(result),
+        None => crate::mounted_read::mkdir::request(uri, mode, expected, context).await,
+    }
+}
+
+/// Same pinned parent and publication rules for local execution and the isolated worker.
+pub(crate) fn perform(
+    uri: Uri,
+    parent: std::fs::File,
+    mode: u32,
+    expected: Option<Identity>,
+    authorize: impl FnOnce() -> Result<(), VfsError>,
+) -> Result<Option<Identity>, VfsError> {
+    let (_, name) = crate::namespace::split(&uri)?;
+    crate::name_policy::check(&parent, name.as_bytes(), &uri)?;
+    let sync_parent = if let Some(expected_parent) = expected {
         let actual = crate::sys::stat_at(
             parent.as_raw_fd(),
             b"",
@@ -59,38 +91,41 @@ pub(crate) fn create_checked(
         {
             return Err(VfsError::DestinationChanged { uri });
         }
-        let sync_parent =
+        Some(
             crate::namespace::opened(&parent, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0)
-                .map_err(|error| VfsError::from_io(error, &uri))?;
-        context.blocking_copy_step()?;
-        // SAFETY: held directory fd and validated single-component C name; no replacement.
-        crate::sys::mkdir_at(parent.as_raw_fd(), &name, mode).map_err(|error| {
-            crate::name_policy::leaf_error(error, &parent, name.as_bytes(), &uri)
-        })?;
-        // Publication has happened. Never reinterpret any later failure as no mutation.
-        let finish = || -> std::io::Result<hics_fm_vfs::LocalIdentity> {
-            let child = crate::namespace::opened(
-                &parent,
-                &name,
-                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW,
-                0,
-            )?;
-            let observed = crate::sys::stat_at(
-                child.as_raw_fd(),
-                b"",
-                hics_fm_vfs::Follow::NoFollow,
-                hics_fm_vfs::StatSync::Refresh,
-            )?;
-            if observed.kind != hics_fm_vfs::EntryKind::Directory {
-                return Err(std::io::Error::other("created directory type changed"));
-            }
-            let identity = observed
-                .local_identity
-                .ok_or_else(|| std::io::Error::other("created directory identity unavailable"))?;
-            child.sync_all()?;
-            sync_parent.sync_all()?;
-            Ok(identity)
-        };
-        finish().map_err(|source| VfsError::Published { uri, source })
-    })
+                .map_err(|error| VfsError::from_io(error, &uri))?,
+        )
+    } else {
+        None
+    };
+    authorize()?;
+    // SAFETY: held directory fd and validated single-component C name; no replacement.
+    crate::sys::mkdir_at(parent.as_raw_fd(), &name, mode)
+        .map_err(|error| crate::name_policy::leaf_error(error, &parent, name.as_bytes(), &uri))?;
+    let Some(sync_parent) = sync_parent else { return Ok(None) };
+    // Publication has happened. Never reinterpret any later failure as no mutation.
+    let finish = || -> std::io::Result<hics_fm_vfs::LocalIdentity> {
+        let child = crate::namespace::opened(
+            &parent,
+            &name,
+            libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+            0,
+        )?;
+        let observed = crate::sys::stat_at(
+            child.as_raw_fd(),
+            b"",
+            hics_fm_vfs::Follow::NoFollow,
+            hics_fm_vfs::StatSync::Refresh,
+        )?;
+        if observed.kind != hics_fm_vfs::EntryKind::Directory {
+            return Err(std::io::Error::other("created directory type changed"));
+        }
+        let identity = observed
+            .local_identity
+            .ok_or_else(|| std::io::Error::other("created directory identity unavailable"))?;
+        child.sync_all()?;
+        sync_parent.sync_all()?;
+        Ok(identity)
+    };
+    finish().map(Some).map_err(|source| VfsError::Published { uri, source })
 }

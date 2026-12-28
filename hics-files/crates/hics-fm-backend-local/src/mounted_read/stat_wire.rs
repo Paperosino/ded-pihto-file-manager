@@ -90,6 +90,20 @@ impl Wire for LocalIdentity {
     }
 }
 
+pub(super) fn put_identity(id: Option<LocalIdentity>) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    id.put(&mut bytes)?;
+    Ok(bytes)
+}
+
+pub(super) fn get_identity(mut input: &[u8]) -> io::Result<Option<LocalIdentity>> {
+    let id = Option::<LocalIdentity>::get(&mut input)?;
+    if !input.is_empty() {
+        return Err(invalid());
+    }
+    Ok(id)
+}
+
 pub(super) fn encode(value: &StatxLike) -> io::Result<Vec<u8>> {
     let mut out = Vec::with_capacity(MAX_BYTES);
     value.mask.put(&mut out)?;

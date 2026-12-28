@@ -1,0 +1,233 @@
+//! Two-phase mounted mkdir. The worker cannot enter mkdirat until the caller
+//! accepts its pinned parent. Once authorised, loss of a reply is ambiguous.
+use super::{CHILDREN, launch, open, stat_wire};
+use hics_fm_core::Uri;
+use hics_fm_vfs::{LocalIdentity, OpContext, VfsError};
+use std::{
+    io::{self, Write},
+    os::unix::net::UnixDatagram,
+};
+
+pub(super) const FLAG: &str = "--hics-mounted-mkdir";
+pub(super) const MAX_REPLY: usize = 64;
+const READY: &[u8] = b"ready";
+const CREATE: &[u8] = b"mkdir";
+
+fn invalid() -> io::Error {
+    io::ErrorKind::InvalidData.into()
+}
+
+fn authorize(input: &io::Stdin) -> io::Result<()> {
+    let peer = UnixDatagram::from(rustix::io::dup(input)?);
+    peer.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
+    if peer.send(READY)? != READY.len() {
+        return Err(invalid());
+    }
+    let mut reply = [0; 6];
+    let len = peer.recv(&mut reply)?;
+    if reply.get(..len) != Some(CREATE) {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
+pub(super) fn serve(input: &io::Stdin, out: &mut impl Write, mode: u64) -> io::Result<()> {
+    let mode = u32::try_from(mode).map_err(|_| invalid())?;
+    if mode & !0o777 != 0 {
+        return Err(invalid());
+    }
+    let name = open::receive_name(input)?;
+    let uri = Uri::from_absolute_bytes(&name).map_err(|_| invalid())?;
+    let mut packet = vec![0; MAX_REPLY];
+    open::receive_packet(input, &mut packet)?;
+    let expected = stat_wire::get_identity(&packet)?;
+    let result = (|| {
+        let (path, _) = crate::namespace::split_entry(&uri)?;
+        let parent = crate::namespace::open(path, &uri)?;
+        crate::mkdir::perform(uri, parent, mode, expected, || {
+            authorize(input).map_err(|source| VfsError::Io { source, uri: None })
+        })
+    })();
+    out.write_all(&0_i32.to_le_bytes())?;
+    match result {
+        Ok(id) => {
+            out.write_all(&[0])?;
+            out.write_all(&stat_wire::put_identity(id)?)?;
+        },
+        Err(VfsError::DestinationChanged { .. }) => out.write_all(&[1])?,
+        Err(VfsError::Published { source, .. }) => {
+            out.write_all(&[2])?;
+            out.write_all(&source.raw_os_error().unwrap_or(libc::EIO).to_le_bytes())?;
+        },
+        Err(VfsError::NameTooLong { max, .. }) => {
+            out.write_all(&[3])?;
+            out.write_all(&max.unwrap_or(0).to_le_bytes())?;
+        },
+        Err(VfsError::InvalidInput(key)) if key == "rename.reserved_device" => {
+            out.write_all(&[4])?
+        },
+        Err(VfsError::InvalidInput(key)) if key == "rename.forbidden_character" => {
+            out.write_all(&[5])?
+        },
+        Err(error) => {
+            let code = match error {
+                VfsError::PermissionDenied { .. } => libc::EACCES,
+                VfsError::NotFound { .. } => libc::ENOENT,
+                VfsError::Io { source, .. }
+                | VfsError::ReadOnly { source, .. }
+                | VfsError::NoSpace { source, .. } => source.raw_os_error().unwrap_or(libc::EIO),
+                _ => libc::EIO,
+            };
+            out.write_all(&[6])?;
+            out.write_all(&code.to_le_bytes())?;
+        },
+    }
+    out.flush()
+}
+
+fn uncertain(uri: &Uri) -> VfsError {
+    // Engine::ambiguous_backend_error keeps this operation pending for recovery.
+    VfsError::Io {
+        uri: Some(uri.clone()),
+        source: io::Error::other("mounted mkdir outcome unknown"),
+    }
+}
+
+fn decode(
+    data: &[u8],
+    uri: &Uri,
+    sent: bool,
+    checked: bool,
+) -> Result<Option<LocalIdentity>, VfsError> {
+    let unknown = || uncertain(uri);
+    match data {
+        [0, bytes @ ..] if sent => {
+            let id = stat_wire::get_identity(bytes).map_err(|_| unknown())?;
+            if checked != id.is_some() {
+                return Err(unknown());
+            }
+            Ok(id)
+        },
+        [1] if !sent && checked => Err(VfsError::DestinationChanged { uri: uri.clone() }),
+        [tag @ (2 | 6), bytes @ ..] => {
+            let code = i32::from_le_bytes(bytes.try_into().map_err(|_| unknown())?);
+            if code <= 0 {
+                return Err(unknown());
+            }
+            let source = io::Error::from_raw_os_error(code);
+            if *tag == 6 {
+                Err(VfsError::from_write(source, uri))
+            } else if sent {
+                Err(VfsError::Published { uri: uri.clone(), source })
+            } else {
+                Err(unknown())
+            }
+        },
+        [3, bytes @ ..] => {
+            let max = u64::from_le_bytes(bytes.try_into().map_err(|_| unknown())?);
+            Err(VfsError::NameTooLong {
+                uri: uri.clone(),
+                max: (max != 0).then_some(max),
+                source: io::Error::from_raw_os_error(libc::ENAMETOOLONG),
+            })
+        },
+        [4] if !sent => Err(VfsError::InvalidInput("rename.reserved_device".into())),
+        [5] if !sent => Err(VfsError::InvalidInput("rename.forbidden_character".into())),
+        _ => Err(unknown()),
+    }
+}
+
+pub(crate) async fn request(
+    uri: Uri,
+    mode: u32,
+    expected: Option<LocalIdentity>,
+    context: OpContext,
+) -> Result<Option<LocalIdentity>, VfsError> {
+    let cx = crate::handle::bounded(context.child());
+    let deadline =
+        cx.deadline.ok_or_else(|| VfsError::InvalidInput("missing mkdir deadline".into()))?;
+    let mut sent = false;
+    let operation = async {
+        let permit = CHILDREN
+            .acquire()
+            .await
+            .map_err(|e| VfsError::worker_failure("mounted.mkdir.admit", e))?;
+        let map = |e| VfsError::from_io(e, &uri);
+        let (parent, child) = open::channel(uri.local_bytes()).map_err(map)?;
+        let packet = stat_wire::put_identity(expected).map_err(map)?;
+        if parent.send(&packet).map_err(map)? != packet.len() {
+            return Err(map(invalid()));
+        }
+        let peer = tokio::net::UnixDatagram::from_std(parent).map_err(map)?;
+        let child = launch(permit, FLAG, u64::from(mode), MAX_REPLY, move || Ok(child));
+        tokio::pin!(child);
+        let mut buf = [0; 6];
+        let result = tokio::select! {
+            result=&mut child => result,
+            reply=peer.recv(&mut buf) => {
+                if buf.get(..reply.map_err(map)?) != Some(READY) {
+                    return Err(map(invalid()));
+                }
+                cx.copy_step().await?;
+                peer.writable().await.map_err(map)?;
+                cx.check()?;
+                if peer.try_send(CREATE).map_err(map)? != CREATE.len() {
+                    return Err(map(invalid()));
+                }
+                sent = true;
+                child.await
+            }
+        };
+        let data = result.map_err(|_| uncertain(&uri))?;
+        decode(&data, &uri, sent, expected.is_some())
+    };
+    tokio::select! {
+        biased;
+        result=operation => result,
+        ()=cx.cancellation.cancelled()=>Err(if sent {uncertain(&uri)}else{VfsError::Cancelled}),
+        ()=tokio::time::sleep_until(deadline.into())=>Err(if sent {uncertain(&uri)}else{VfsError::Timeout}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_inconsistent_and_truncated_commit_receipts() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let target = Uri::parse("file:///share/new")?;
+        let id = LocalIdentity {
+            device_major: 1,
+            device_minor: 2,
+            inode: 3,
+            mount_id: Some(4),
+            birth: Some((5, 6)),
+        };
+        let mut bytes = vec![0];
+        bytes.extend(stat_wire::put_identity(Some(id))?);
+        assert_eq!(decode(&bytes, &target, true, true)?, Some(id));
+        for n in 0..bytes.len() {
+            assert!(
+                matches!(decode(&bytes[..n], &target, true, true), Err(VfsError::Io { .. })),
+                "truncated mkdir response accepted at byte {n}"
+            );
+        }
+        for (sent, checked) in [(false, true), (true, false)] {
+            assert!(
+                matches!(decode(&bytes, &target, sent, checked), Err(VfsError::Io { .. })),
+                "invalid authorisation or identity accepted"
+            );
+        }
+        bytes.push(0);
+        assert!(
+            matches!(decode(&bytes, &target, true, true), Err(VfsError::Io { .. })),
+            "trailing bytes in mkdir response accepted"
+        );
+        assert!(
+            matches!(decode(&[1], &target, true, true), Err(VfsError::Io { .. })),
+            "post-authorisation response claimed parent refusal"
+        );
+        Ok(())
+    }
+}

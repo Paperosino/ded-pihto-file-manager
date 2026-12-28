@@ -154,6 +154,10 @@ async fn root_squash() -> Result<(), Box<dyn std::error::Error>> {
     if !status.success() {
         return Err(format!("unprivileged NFS client failed: {status}").into());
     }
+    for leaf in ["created", "plain"] {
+        let created = fs::metadata(std::path::Path::new("/export/mkdir-probe").join(leaf))?;
+        assert!(created.is_dir() && created.uid() == 65534, "missing server mkdir {leaf}");
+    }
     let mounts = MountPlan::load().await;
     let copy = "/export/squash/copied";
     let metadata = fs::metadata(copy)?;
@@ -202,6 +206,7 @@ async fn mounted_entries() -> Result<(), Box<dyn std::error::Error>> {
 
 async fn ordinary_copy() -> Result<(), Box<dyn std::error::Error>> {
     mounted_entries().await?;
+    mounted_mkdir().await?;
     let mounts = MountPlan::load().await;
     let input = Uri::parse("file:///export/root-probe")?;
     let target = Uri::parse("file:///mnt/squash/copied")?;
@@ -520,5 +525,37 @@ async fn frozen_listing(alias: &str) -> Result<(), Box<dyn std::error::Error>> {
         })
         .await??;
     }
+    Ok(())
+}
+
+async fn mounted_mkdir() -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{Follow, StatSync};
+    let cx = || OpContext::new(DirGeneration(24));
+    let parent = Uri::parse("file:///mnt/mkdir-probe")?;
+    let expected = LocalBackend
+        .stat(&parent, Follow::NoFollow, StatSync::Refresh, cx())
+        .await?
+        .local_identity
+        .ok_or("no parent identity")?;
+    let target = Uri::parse("file:///mnt/mkdir-probe/created")?;
+    let mut wrong = expected;
+    wrong.inode ^= 1;
+    assert!(
+        matches!(
+            LocalBackend.mkdir_checked(&target, 0o700, wrong, cx()).await,
+            Err(VfsError::DestinationChanged { .. })
+        ),
+        "wrong parent accepted"
+    );
+    let id = LocalBackend.mkdir_checked(&target, 0o700, expected, cx()).await?;
+    let actual = LocalBackend.stat(&target, Follow::NoFollow, StatSync::Refresh, cx()).await?;
+    assert_eq!(actual.local_identity, Some(id), "server identity changed");
+    assert!(
+        matches!(LocalBackend.mkdir(&target,0o700,cx()).await,
+        Err(VfsError::Io{source,..}) if source.kind()==std::io::ErrorKind::AlreadyExists),
+        "existing folder replaced"
+    );
+    LocalBackend.mkdir(&Uri::parse("file:///mnt/mkdir-probe/plain")?, 0o700, cx()).await?;
+    println!("PASS: NFS mkdir checked parent, durable identity, collision and plain create");
     Ok(())
 }

@@ -240,6 +240,7 @@ def audit_script(stage,text):
             "PASS: NFS unprivileged copy owner denial",
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            "PASS: NFS mkdir checked parent, durable identity, collision and plain create",
             "PASS: NFS listing 130 sizes, 132 identities and both symlink states",
             "PASS: NFS listing open, local directory, cancellation, deadline and reap",
             *[f"PASS: NFS Qt {op} denied, server values preserved"
@@ -603,9 +604,14 @@ def audit_script(stage,text):
         exact_lines(text,["PASS rejected address credentials","PASS rejected address multiple"])
     elif stage=="script:address-web":
         exact_lines(text,["PASS address web escape","PASS address web space"])
+    elif stage=="script:mounted-mkdir":
+        exact_lines(text, ["PASS mkdir cancelled after parent check before authorisation",
+                           *[f"PASS mkdir {case} backing directory and reopened journal"
+                             for case in ("success", "sync-error", "cancel", "timeout")]])
     elif stage=="script:mounted-read":
         exact_lines(text, [
             "PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches",
+            "PASS mounted mkdir: raw name, pinned parent and invalid authorisation",
             "PASS mounted listing open: raw name, pinned cursor, symlink policy and packet refusal",
             "PASS mounted open: pinned raw name, descriptor, packet limits, errno, invalid requests",
             "PASS mounted stat: raw names, symlink modes, metadata mask, errno, invalid requests",
@@ -1493,6 +1499,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-recovery":["bash","qa/archive-recovery/run.sh",str(binary),str(out/"archive-recovery")],
         "script:fixed-paste":["bash","qa/fixed-paste/run.sh",str(binary),str(out/"fixed-paste")],
         "script:gvfs-deadline":["bash","scripts/test-gvfs-deadline.sh",str(binary),str(out/"gvfs-deadline")],
+        "script:mounted-mkdir":["bash","qa/mounted-mkdir/run.sh",str(out/"mounted-mkdir")],
         "script:mounted-read":PY+["scripts/test-mounted-pread.py",binary],
         "script:mount-probe-app":["bash","scripts/test-mount-probe-app.sh",str(binary)],
         "script:atlas-scene":["bash","qa/atlas/scene.sh",str(out/"atlas-scene")],

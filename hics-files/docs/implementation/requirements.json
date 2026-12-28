@@ -33625,7 +33625,9 @@
         "crates/hics-fm-backend-local/src/listing.rs",
         "crates/hics-fm-backend-local/src/mounted_read/entries.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
-        "crates/hics-fm-qt/src/refresh.rs"
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-backend-local/src/mkdir.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/mkdir.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-105.json",
@@ -33639,9 +33641,12 @@
         "docs/implementation/MOUNT_PROBE_WORKER.md",
         "qa/listing-cancel/run.sh",
         "qa/listing-cancel/stall.c",
-        "crates/hics-fm-qt/cpp/smoke_listing_cancel.inc"
+        "crates/hics-fm-qt/cpp/smoke_listing_cancel.inc",
+        "qa/mounted-mkdir/run.sh",
+        "qa/mounted-mkdir/server.c",
+        "crates/hics-fm-ops/examples/mounted_mkdir.rs"
       ],
-      "remaining": "Проверить дедлайны прочих сетевых операций и безопасное завершение мутаций, включая неопределённый результат после передачи запроса серверу."
+      "remaining": "Проверить дедлайны и прерывание прочих операций, включая создание файла, rename, удаление, корзину, копирование и запись метаданных. Учитывать неопределённый результат на сервере."
     },
     {
       "id": "REQ-VFS-106",
@@ -33672,7 +33677,9 @@
         "crates/hics-fm-backend-local/src/listing.rs",
         "crates/hics-fm-backend-local/src/mounted_read/entries.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
-        "crates/hics-fm-qt/src/refresh.rs"
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-backend-local/src/mkdir.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/mkdir.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-107.json",
@@ -33684,9 +33691,12 @@
         "crates/hics-fm-backend-local/examples/nfs_copy.rs",
         "qa/listing-cancel/run.sh",
         "qa/listing-cancel/stall.c",
-        "crates/hics-fm-qt/cpp/smoke_listing_cancel.inc"
+        "crates/hics-fm-qt/cpp/smoke_listing_cancel.inc",
+        "qa/mounted-mkdir/run.sh",
+        "qa/mounted-mkdir/server.c",
+        "crates/hics-fm-ops/examples/mounted_mkdir.rs"
       ],
-      "remaining": "Проверить дедлайны прочих сетевых операций и безопасное завершение мутаций, включая неопределённый результат после передачи запроса серверу."
+      "remaining": "Проверить дедлайны и прерывание прочих операций, включая создание файла, rename, удаление, корзину, копирование и запись метаданных. Учитывать неопределённый результат на сервере."
     },
     {
       "id": "REQ-VFS-201",

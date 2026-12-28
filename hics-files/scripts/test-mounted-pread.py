@@ -43,6 +43,43 @@ def check_pinned_stat(app, fd, original):
             raise SystemExit("directory stat followed a replacement")
 
 
+def check_mkdir(app, work):
+    # Test the packaged dispatch independently of the Rust client.
+    directory = Path(work) / "mkdir"
+    directory.mkdir()
+    target = os.fsencode(directory) + b"/raw-\xff"
+    for permit in (b"no", b"mkdir!", b"mkdir"):
+        sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child:
+            sender.settimeout(4)
+            sender.send(target)
+            sender.send(b"\x00")  # no expected parent
+            args = [app, "--hics-mounted-mkdir", str(os.getpid()), "448", "64"]
+            with subprocess.Popen(args, env={}, cwd="/", stdin=child,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                try:
+                    if sender.recv(32) != b"ready" or os.path.lexists(target):
+                        raise SystemExit("mkdir published before authorisation")
+                    if permit == b"mkdir":
+                        directory.rename(directory.with_name("pinned"))
+                        directory.mkdir()
+                    sender.send(permit)
+                    data, _ = proc.communicate(timeout=5)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+                if os.path.lexists(target) or proc.returncode != 47:
+                    raise SystemExit("mkdir escaped its original parent or worker failed")
+                if permit == b"mkdir":
+                    original = os.fsencode(Path(work) / "pinned") + b"/raw-\xff"
+                    if data != bytes(6) or not os.path.isdir(original):
+                        raise SystemExit("mkdir lost pinned directory or raw name")
+                elif len(data) != 9 or data[:5] != bytes(4) + b"\x06":
+                    raise SystemExit("invalid authorisation accepted")
+    print("PASS mounted mkdir: raw name, pinned parent and invalid authorisation")
+
+
 def check_entries(app, work):
     # Independent wire oracle. The directory is replaced before the worker starts.
     original = Path(work) / "rows"
@@ -348,6 +385,7 @@ def main(app):
     with tempfile.TemporaryDirectory() as work:
         check_open(app, work)
         check_entries(app, work)
+        check_mkdir(app, work)
         check_stat(app, work)
         check_space_path(app, work)
         path = Path(work) / "original"

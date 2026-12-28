@@ -19,12 +19,17 @@ class Oracles(unittest.TestCase):
     def test_isolated_directory_requires_protocol_and_stopped_server(self):
         for key in ("REQ-VFS-105", "REQ-VFS-107"):
             plan = rules.plan(key, {"criteria": []}, [])
-            self.assertTrue({"script:mounted-read", "script:mounted-cancel", "script:nfs-squash"}.issubset(plan["stages"]))
+            self.assertTrue({"script:mounted-read", "script:mounted-mkdir", "script:mounted-cancel", "script:nfs-squash"}.issubset(plan["stages"]))
         with self.assertRaisesRegex(ValueError, "mode 2"):
             cli.audit_script("script:mounted-cancel", "PASS mounted readdir cancel before release and retry mode 1")
         clicks = "\n".join(f"PASS mounted readdir cancel before release and retry mode {i}" for i in [1,2])
         with self.assertRaisesRegex(ValueError, "automatic timeout"):
             cli.audit_script("script:mounted-cancel", clicks)
+        cases = ["PASS mkdir cancelled after parent check before authorisation",
+                 *[f"PASS mkdir {case} backing directory and reopened journal"
+                   for case in ("success", "sync-error", "cancel")]]
+        with self.assertRaisesRegex(ValueError, "timeout"):
+            cli.audit_script("script:mounted-mkdir", "\n".join(cases))
         incomplete = "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF"
         with self.assertRaisesRegex(ValueError, "mounted listing open"):
             cli.audit_script("script:mounted-read", incomplete)
@@ -86,6 +91,7 @@ class Oracles(unittest.TestCase):
             'PASS: NFS root_squash owner_denied nfs_server_denied uid/gid=65534 xattr=Err(Os { code: 13, kind: PermissionDenied, message: "Permission denied" })',
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            "PASS: NFS mkdir checked parent, durable identity, collision and plain create",
             "PASS: NFS listing 130 sizes, 132 identities and both symlink states",
             "PASS: NFS listing open, local directory, cancellation, deadline and reap",
             *[f"PASS: NFS Qt {op} denied, server values preserved"
