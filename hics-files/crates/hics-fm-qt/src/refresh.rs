@@ -258,7 +258,12 @@ impl qobject::FolderModel {
         self.as_mut().set_manual_refresh_active(manual);
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
-            let result = async {
+            let result = crate::worker::recover_worker("folder.refresh", async {
+                #[cfg(test)]
+                if manual && crate::trash_model::panic_probe_enabled() {
+                    tokio::task::yield_now().await;
+                    std::panic::resume_unwind(Box::new("private payload"));
+                }
                 let ticket = hics_fm_vfs::view_cache::generation();
                 let incoming =
                     collect(&uri, context.child(), sort, true, Arc::clone(&mime_rows)).await?;
@@ -385,8 +390,11 @@ impl qobject::FolderModel {
                 })
                 .await
                 .map_err(|error| VfsError::worker_failure("qt.refresh.join", error))?
-            }
-            .await;
+            })
+            .await
+            .unwrap_or_else(|()| {
+                Err(VfsError::worker_failure("qt.refresh", std::io::Error::other("interrupted")))
+            });
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled()

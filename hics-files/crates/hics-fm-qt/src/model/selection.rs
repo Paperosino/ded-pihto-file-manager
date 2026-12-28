@@ -62,10 +62,11 @@ impl qobject::FolderModel {
             let _permit = permit;
             let mut context = OpContext::new(DirGeneration(generation));
             context.cancellation = cancellation;
-            let listed = crate::worker::recover_worker(
-                "tree.children",
-                crate::model::list_tree_children(&uri, context, true),
-            )
+            let listed = crate::worker::recover_worker("tree.children", async {
+                #[cfg(test)]
+                crate::worker::progress_fault().await;
+                crate::model::list_tree_children(&uri, context, true).await
+            })
             .await;
             // The Qt thread delivers the result; the model is not touched from here.
             crate::delivery(qt.queue(move |mut model| {
@@ -376,7 +377,11 @@ impl qobject::FolderModel {
         let pattern = pattern.to_string();
         let qt = self.qt_thread();
         runtime.spawn_blocking(move || {
-            let result = (|| {
+            let result = crate::worker::catch_blocking("selection.pattern", || {
+                #[cfg(test)]
+                if crate::trash_model::panic_probe_enabled() {
+                    std::panic::resume_unwind(Box::new("private payload"));
+                }
                 let glob = hics_fm_core::NameGlob::compile(&pattern, sensitive).map_err(|_| 1)?;
                 let mut matches = Vec::new();
                 for (encoded, id) in &order {
@@ -391,7 +396,8 @@ impl qobject::FolderModel {
                     }
                 }
                 Ok(matches)
-            })();
+            })
+            .unwrap_or(Err(2));
             if cancel.is_cancelled() {
                 return;
             }

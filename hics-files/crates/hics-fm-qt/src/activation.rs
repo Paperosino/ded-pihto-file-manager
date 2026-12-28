@@ -252,7 +252,9 @@ impl qobject::FileActivation {
         let token = self.rust().cancellation.clone();
         let qt = self.qt_thread();
         runtime.spawn_blocking(move || {
-            let result = choices.launch(file, index, remember, action, &token);
+            let result = crate::worker::recover_blocking("activation.choice", || {
+                choices.launch(file, index, remember, action, &token)
+            });
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
@@ -320,7 +322,9 @@ impl qobject::FileActivation {
         let token = self.rust().cancellation.clone();
         let qt = self.qt_thread();
         runtime.spawn_blocking(move || {
-            let result = desktop::launch_executable(&file, &path);
+            let result = crate::worker::recover_blocking("activation.launch", || {
+                desktop::launch_executable(&file, &path)
+            });
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
@@ -390,7 +394,11 @@ impl qobject::FileActivation {
         self.as_mut().rust_mut().cancellation = cancellation.clone();
         self.as_mut().set_preparing(true);
         let qt = self.qt_thread();
-        runtime.spawn(async move {
+        let failed = qt.clone();
+        let stopped = cancellation.clone();
+        let work = async move {
+            #[cfg(test)]
+            crate::worker::progress_fault().await;
             let result = if external {
                 LocalBackend.prepare_external_file(&uri, context).await
             } else {
@@ -538,6 +546,21 @@ impl qobject::FileActivation {
                         "action_open",
                         &[&error.to_string()],
                     )),
+                }
+            }));
+        };
+        runtime.spawn(async move {
+            if crate::worker::recover_worker("activation.prepare", work).await.is_ok() {
+                return;
+            }
+            crate::delivery(failed.queue(move |mut model| {
+                crate::require_gui_thread();
+                if stopped.is_cancelled() || model.rust().generation != generation {
+                    return;
+                }
+                model.as_mut().set_preparation_error(crate::model::message("vfs.worker", &[]));
+                if !stopped.is_cancelled() && model.rust().generation == generation {
+                    model.set_preparing(false);
                 }
             }));
         });

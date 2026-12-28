@@ -69,7 +69,9 @@ impl qobject::PropertiesModel {
             let mut context = OpContext::new(DirGeneration(generation));
             context.deadline = Some(Instant::now() + Duration::from_secs(10));
             context.cancellation = cancel.child_token();
-            let result = async {
+            let result = crate::worker::recover_worker("properties.annotation", async {
+                #[cfg(test)]
+                crate::worker::progress_fault().await;
                 crate::operations::engine()
                     .await?
                     .edit_metadata(uri.clone(), context, move |admit| {
@@ -98,8 +100,9 @@ impl qobject::PropertiesModel {
                         })
                     })
                     .await
-            }
-            .await;
+            })
+            .await
+            .unwrap_or(Err(OperationError::RecoveryRequired));
             let status = match result {
                 Ok(Ok(())) => Status::Saved,
                 Ok(Err(MetadataRefusal::NfsMetadataDenied)) => Status::NfsMetadataDenied,

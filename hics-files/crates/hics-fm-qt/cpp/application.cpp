@@ -8896,17 +8896,23 @@ void SmokeProbe::check() {
                 QCoreApplication::sendEvent(window, &release);
                 return true;
             };
-            auto scrollToAclButton = [&] {
-                auto* scroll = findVisual(window->contentItem(), QStringLiteral("propertiesScroll"));
-                if (!scroll) return false;
-                auto* content = scroll->property("contentItem").value<QQuickItem*>();
-                if (!content) return false;
-                const auto y = editButton->mapToItem(content, QPointF(0, 0)).y();
-                if (y > content->property("contentY").toDouble() + scroll->height() - 40
-                    || y < content->property("contentY").toDouble())
-                    content->setProperty("contentY", qMax(0.0, y - 20));
-                return editButton->mapRectToScene(editButton->boundingRect())
-                    .intersects(QRectF(0, 0, window->width(), window->height()));
+            auto aclButtonReady = [&] {
+                auto* scroll = root->findChild<QObject*>("propertiesScroll");
+                auto* view = scroll ? scroll->property("contentItem").value<QQuickItem*>() : nullptr;
+                if (!view || !view->isAncestorOf(editButton) || !editButton->isVisible()
+                    || editButton->width() <= 0 || editButton->height() <= 0
+                    || view->height() < editButton->height()) return false;
+                // mapRectToItem already accounts for contentY. Wait for a later
+                // layout pass before clicking, including after a wrapped label reflows.
+                const auto rect = editButton->mapRectToItem(view, editButton->boundingRect());
+                const auto viewport = view->boundingRect();
+                if (viewport.contains(rect)) return true;
+                const auto origin = view->property("originY").toReal();
+                const auto extent = view->property("contentHeight").toReal() - view->height();
+                const auto desired = view->property("contentY").toReal()
+                    + rect.center().y() - viewport.center().y();
+                view->setProperty("contentY", qBound(origin, desired, origin + qMax(0., extent)));
+                return false;
             };
             auto toggle = [&](const char* name) {
                 auto* bit = findVisual(window->contentItem(), QString::fromLatin1(name));
@@ -8922,14 +8928,14 @@ void SmokeProbe::check() {
             case 0:
                 if (!editButton->isEnabled()) { finishSmoke(931); return; }
                 if (pointerMode) {
-                    if (!scrollToAclButton()) { finishSmoke(932); return; }
-                    m_aclEditorStage = 10;
+                    if (aclButtonReady()) m_aclEditorStage = 10;
                     return;
                 }
                 if (!QMetaObject::invokeMethod(editButton, "clicked")) { finishSmoke(932); return; }
                 m_aclEditorStage = 1;
                 return;
             case 10:
+                if (!aclButtonReady()) return;
                 if (!pointerClick(editButton)) { finishSmoke(932); return; }
                 m_aclEditorStage = 1;
                 return;
@@ -8980,7 +8986,12 @@ void SmokeProbe::check() {
                         finishSmoke(939); return;
                     }
                 }
-                if (!QMetaObject::invokeMethod(editButton, "clicked")) { finishSmoke(940); return; }
+                if (pointerMode) {
+                    if (!aclButtonReady()) return;
+                    if (!pointerClick(editButton)) { finishSmoke(940); return; }
+                } else if (!QMetaObject::invokeMethod(editButton, "clicked")) {
+                    finishSmoke(940); return;
+                }
                 m_aclEditorStage = 5;
                 return;
             case 5:

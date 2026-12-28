@@ -426,6 +426,8 @@ impl qobject::BatchRenameModel {
             let mut restored = Vec::new();
             let mut replayable = !group;
             let work = async {
+                #[cfg(test)]
+                crate::worker::progress_fault().await;
                 let engine = crate::operations::engine().await?;
                 if creating {
                     let id = op.ok_or_else(|| hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_undo", &[]).to_string()))?;

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ARC-024",
   "spec": "| REQ-ARC-024 | Любая паника в фоновой задаче MUST логироваться и MUST NOT оставлять «висящий» прогресс в UI. | MUST |",
-  "build": "1a52a112 + исправления FolderModel, run157",
-  "review": "Диагностическая проверка 14 этапов на общем дереве. Остаются непроверенные маршруты, перечисленные в последнем условии.",
+  "build": "1970c13d + проверка 20 фаз на живых объектах Qt, cf163",
+  "review": "Проверены перехват раскрутки, завершение сигналов, прерывание блокирующей функции, сведения на диске и поздние доставки. Реальный panic hook проверяется в дочернем процессе отдельно от инъекций resume_unwind. Карта механизмов в audits/arc024-20261228.md.",
   "criteria": [
     {
       "condition": "Отчёт о панике рабочего потока без содержимого исключения",
@@ -12,7 +12,8 @@
       "expected": "Отчёт о панике рабочего потока без содержимого исключения",
       "observed": "Приложение пережило панику, отчёт имеет режим 0600, секрет отсутствует.",
       "probes": [
-        "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload"
+        "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
+        "gui:CRASH_REPORTS"
       ],
       "verdict": "PASS"
     },
@@ -23,7 +24,8 @@
       "expected": "Завершение таймера и отмена дочерних операций",
       "observed": "Таймер остановлен, дочерний токен отменён.",
       "probes": [
-        "rust:hics-fm-qt:copy_job::controller::tests::copy_panic_stops_presentation_and_cancels_children"
+        "rust:hics-fm-qt:copy_job::controller::tests::copy_panic_stops_presentation_and_cancels_children",
+        "gui:COPY"
       ],
       "verdict": "PASS"
     },
@@ -32,7 +34,7 @@
       "route": "crates/hics-fm-qt/src/model/mutations.rs → qa/restore-progress/panic_progress.qml, cpp/smoke_panic_boundary.inc",
       "check": "cargo test --locked --offline -p hics-fm-qt --lib panic",
       "expected": "Индикатор исчезает, при снятии занятости доступна ошибка без payload, повторный запуск работает, поздний прогресс не меняет счётчики.",
-      "observed": "Изначально код 15 на пятой фазе. После подключения spawn_mutation проходят три последовательные операции FolderModel и четыре фазы TrashModel и Properties. Доставлены и отвергнуты три поздних обновления. Проверены байты исходного файла и пустое назначение.",
+      "observed": "Сигналы снятия занятости, сброс отмены и ошибки модели подтверждены в окне. Отвергнуты четыре поздних отчёта после мутаций и сообщения копирования до и во время следующей задачи.",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-qt:model::extraction::tests::extraction_panic_ends_progress_without_claiming_publication",
@@ -41,13 +43,79 @@
         "rust:hics-fm-qt:trash_model::tests::panic_after_stop_keeps_committed_count_and_reports_failure",
         "rust:hics-fm-qt:worker::tests::panic_after_yield_releases_gate_and_reports_failure",
         "rust:hics-fm-qt:copy_job::controller::tests::panic_boundary_qt",
-        "rust:hics-fm-qt:trash_model::tests::panic_progress_qt"
+        "rust:hics-fm-qt:trash_model::tests::panic_progress_qt",
+        "gui:COPY",
+        "gui:MOVE",
+        "gui:TRASH",
+        "gui:ACL",
+        "gui:PROPERTIES"
       ]
     },
     {
-      "condition": "Подтвердить исчезновение прогресса на живых объектах Qt при панике и отсутствие позднего обновления во всех маршрутах, включая интеграцию с параллельными изменениями.",
-      "verdict": "NOT RUN",
-      "reason": "Живые индикаторы распаковки и пакетного переименования, сбой раскрытия дерева и завершение проверки остальных фоновых маршрутов с индикацией. Для операций FolderModel подтверждён сбой до изменения диска, остаётся сбой после частичной публикации."
+      "condition": "Сбой после первого перемещения в корзину",
+      "expected": "Из двух объектов обработан один, счётчики согласованы с файлами и .trashinfo",
+      "observed": "Один исходник сохранён, второй перемещён. Имена, исходный путь, байты и счётчики 1/1/2 совпали.",
+      "route": "qa/restore-progress/panic_progress.qml, crates/hics-fm-qt/src/worker.rs и trash_model.rs",
+      "check": "cargo test --locked --offline -p hics-fm-qt --lib panic",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:trash_model::tests::panic_progress_qt",
+        "gui:TRASH"
+      ]
+    },
+    {
+      "condition": "Распаковка и массовое переименование",
+      "expected": "Снята занятость, исход не объявлен успешным, нет ложного Undo",
+      "observed": "Получен uncertain без папки и op. После применения предпросмотра сняты busy, canApply, canUndo и canRedo.",
+      "route": "qa/restore-progress/panic_progress.qml, crates/hics-fm-qt/src/worker.rs и trash_model.rs",
+      "check": "cargo test --locked --offline -p hics-fm-qt --lib panic",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:trash_model::tests::panic_progress_qt",
+        "gui:ARCHIVE_FOLDER",
+        "gui:BATCH"
+      ]
+    },
+    {
+      "condition": "Управление каталогами и выделение",
+      "expected": "Завершить первичное чтение, F5, раскрытие и запрос по маске при сбое",
+      "observed": "Первичное чтение вернуло other, F5 сохранил предыдущую строку, ветка failed без loading, patternFinished получил 2.",
+      "route": "qa/restore-progress/panic_progress.qml, crates/hics-fm-qt/src/worker.rs и trash_model.rs",
+      "check": "cargo test --locked --offline -p hics-fm-qt --lib panic",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:trash_model::tests::panic_progress_qt",
+        "gui:TREE",
+        "gui:VIEWS"
+      ]
+    },
+    {
+      "condition": "Действия с файлом и подключениями",
+      "expected": "Запросы свойств, запуска, устройств и вставки выходят из ожидания с ошибкой",
+      "observed": "Расширения вернули error, аннотация Review, подготовка запуска прервана, устройства backendUnavailable, вставка phase 5 без prepared.",
+      "route": "qa/restore-progress/panic_progress.qml, crates/hics-fm-qt/src/worker.rs и trash_model.rs",
+      "check": "cargo test --locked --offline -p hics-fm-qt --lib panic",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:trash_model::tests::panic_progress_qt",
+        "gui:PROPERTIES",
+        "gui:STORAGE",
+        "gui:PASTE_CONFLICT"
+      ]
+    },
+    {
+      "condition": "Паника блокирующего обработчика не раскрывает данные и не блокирует доставку результата",
+      "expected": "Возвращена ошибка без исходной строки исключения",
+      "observed": "Синхронная граница вернула worker interrupted, асинхронная позволила следующему владельцу получить блокировку.",
+      "route": "qa/restore-progress/panic_progress.qml, crates/hics-fm-qt/src/worker.rs и trash_model.rs",
+      "check": "cargo test --locked --offline -p hics-fm-qt --lib panic",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:worker::tests::blocking_panic_discards_payload",
+        "rust:hics-fm-qt:worker::tests::panic_after_yield_releases_gate_and_reports_failure",
+        "gui:PROPERTIES"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Общее условие о живых индикаторах и поздних сигналах разложено по маршрутам. К проверке копирования и четырёх поздних сообщений добавлены частичная публикация с контролем диска, распаковка, переименование, каталог, свойства, активация, устройства, вставка, маска и блокирующие вызовы. Условия исходного ТЗ сохранены."
 }

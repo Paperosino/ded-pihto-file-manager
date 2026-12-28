@@ -750,6 +750,8 @@ impl qobject::StorageModel {
         let qt = self.qt_thread();
         self.as_mut().set_busy(true);
         self.spawn_storage(&runtime, token.clone(), async move {
+            #[cfg(test)]
+            crate::worker::progress_fault().await;
             let cancel = hics_fm_storage::Cancellable::new();
             let work = cancel.clone();
             let (tx,mut rx)=tokio::sync::mpsc::channel::<hics_fm_storage::mount_prompt::Challenge>(1);

@@ -444,6 +444,8 @@ impl qobject::PasteJob {
         let prompt_qt = self.qt_thread();
         let progress_qt = self.qt_thread();
         self.spawn_paste(&runtime, serial, cut, async move {
+            #[cfg(test)]
+            crate::worker::progress_fault().await;
             let mut requested=0;
             let mut published=Vec::new();
             let mut receipt_id = String::new();

@@ -1,0 +1,246 @@
+{
+  "id": "REQ-ARC-024",
+  "schema": 2,
+  "sources": "30e660671196a37c31e613c6a36526dbec836bdbd4455f17431325f25656e54f",
+  "requirement": "12504b55f6954a52be534b2acd86c75ddea5eb1dd4157747d79875478c064ee0",
+  "matrix": "6143a85fb186d3545e4b57be9fdc5968b18d0366954df8893c613b48a6b66462",
+  "spec": "070d4607193fb3d3fd33d206a0345fd11f71c34fb43d69bc34c187a9599074aa",
+  "status": "PASS",
+  "mode": "development",
+  "base": "1970c13d39d80445d9456b5ad60cbbe6aa6fd170",
+  "binary": "31982440603e5fdab399218789d56ca50693d56f7baf134eb37739dbc62497c1",
+  "cli": "ee5180e0b923f6c35686063c196f6c8d5cf64553136702c62669924dc65aa2db",
+  "environment": "34654c237e83da367db272956d48f273fbf80489d11ad85ed1739e51594b99a3",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9cffb8903988d820c7436f479ebccab9f6acc24fe36604717545837145e39e26"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "ef5b98b4adfcb2370af7328d33e3bfd7589fb24aba4e4c0619e6c01863c67a19",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a0f79c523ea492b62744aae53d57f018247e2ff1e83dcc2c19df58915d0b295d",
+      "cacheKey": "73f4c2d76e485711919c19218ad80a1b7efc1e277ed1ef985b5abf6a03edeff9",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "64215e4db92a4a7533c5098d24431f64bc31faf85af11126e9a043ba8d8ecd78",
+      "cacheKey": "2e464244fea7f547b441b83208f52ac4f101f0c75a9043ecea5369e46e0e438e",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5951faff3b48c29a318a67e709bd674cf12bb08611b58cdcfb463134b671f4f2",
+      "cacheKey": "8d916bb91e85b5aca23c00fd13b67af747cce9188724b92f576f9da4ca5df6e4",
+      "reused": false
+    },
+    "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4429f58764a4ea121d3b6ef86a44a473b0a01a6d19f16f802139e37f14a29234",
+      "cacheKey": "9d2ae91eecd89ff63b4f30c955eb93bb434ad047835c717a0f8f05372299d76b",
+      "reused": true
+    },
+    "rust:hics-fm-qt:batch_rename::tests::batch_panic_ends_rollback_and_invalidates_receipts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8cd969d6891b2c714cbfc77be0617362fd08aa030e35a5370539378a733209a1",
+      "cacheKey": "b1af45a397bdd7707485a73c777da7ea0a46116e089c36e9d4b827d9d1cb24a1",
+      "reused": true
+    },
+    "rust:hics-fm-qt:copy_job::controller::tests::copy_panic_stops_presentation_and_cancels_children": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "85b14d65e4278f5a15506a4a4b72c13191491813abc583bda7123a67805fa490",
+      "cacheKey": "700a8f559168496f503d709901a01498c0978edc33b5a2c8fd1b3eafe3beceaf",
+      "reused": true
+    },
+    "rust:hics-fm-qt:copy_job::controller::tests::panic_boundary_qt": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "63db3e16af0a57e0203e580840d4e514498f08dd5ea8e7fc84c1673c5a924079",
+      "cacheKey": "b01e1e230a299979ff21815539034b336dd848db9102eb8921e4f9d9159ea3e5",
+      "reused": true
+    },
+    "rust:hics-fm-qt:model::extraction::tests::extraction_panic_ends_progress_without_claiming_publication": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "911d7eccc37f1229bcb8bf587070bc873b6ed487e55a5c0028a97df3368edb08",
+      "cacheKey": "79d20cde64fdf5e36af10e901afb4bcbab0b47e9dc27beee4e4e7665645ac7d9",
+      "reused": true
+    },
+    "rust:hics-fm-qt:properties::tests::save_panic_after_stop_is_delivered_as_worker_failure": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f11df4364aeda21cdbf9f6fd951354f5fc8465273f8ecf68f8d042e8d5002c42",
+      "cacheKey": "a9456a833d4cc9fbaad45900fccd8919eb35b022ea5fd8e6618db9c31509d878",
+      "reused": true
+    },
+    "rust:hics-fm-qt:trash_model::tests::panic_after_stop_keeps_committed_count_and_reports_failure": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f6391b0ef7d4a16cf562ae990e4ab2592c991936ec2f48d40830c51018f5a1e2",
+      "cacheKey": "8895681109ba9ebefb1d31ec4773ddc3a4860410f9b6b059f0557026a8714460",
+      "reused": true
+    },
+    "rust:hics-fm-qt:trash_model::tests::panic_progress_qt": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4352bd9c56f6eabcb1d90db57c312473ab93fd48d7aa165b1b8dfc5d5c278e40",
+      "cacheKey": "d304faf7deb0e5f2ace154af17bca1fabff3d50dfc423d61ccf80e1bb66d5176",
+      "reused": true
+    },
+    "rust:hics-fm-qt:worker::tests::blocking_panic_discards_payload": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a3bbf7d0f477c2364a6e41a2ee0410831487f8f670da7e80735d2bcbdf8ce5ca",
+      "cacheKey": "25004004bedca5a0c8f28905992d19191e261914919f9c36a8b9db0c4507ac24",
+      "reused": true
+    },
+    "rust:hics-fm-qt:worker::tests::panic_after_yield_releases_gate_and_reports_failure": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7e99cdda43156360e063a322aa8ffe0ff516d8919a7282a42d5bc9e4df1e1538",
+      "cacheKey": "1ee0f3eb93262617db6c89f91e20c61348d9717e5010f7b82281dcdb63d4be11",
+      "reused": true
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "969899bf76052afb92a0316e7e1059415adf85b270230224b1c683d25b31f05b",
+      "cacheKey": "f7b9b85179c00f1401328dc9b553fdb4747c92b7b57042a274b0196b4b05dedd",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "559018ec8221e7550762133002e0fcb7079c6eb923882e32abda137069e05a56",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e28209ef33fed63413ede8ecf1a4008877b26ff6667dba4c3949f365bbf45801",
+      "cacheKey": "415f8d22ae16209987afca302493470f2b4ddf336f75f7eb9482ba3421c57f78",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "39573f8b0ea88254f0d75aa056323c3b04271a5f8cb71c3c81a6ac02c86fc34a",
+      "cacheKey": "a87bf8776043050d9d43a755a93c788867788d37c33ed177f61cedf4ae2cc923",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4160b91795226ae622e6b15323a9db4b7837c4b66a2db8e7f21d5e734ee7d8e5",
+      "cacheKey": "d5e32a763c1fbf14c8ae58f362cb39f2fe38b9b15a8e38055951479ad7b909f9",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7e460680fafc77bf346fd82733b900082bf55b3aed89e4d3fe4c4cdcaa54552b"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "abd60f0cb276d7a8945ee44d8e3d6a1c698757362cbdb687550fd6339c060995"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fbf07bdb6e661c380256534bb786ecfd782a27b93d6bf78e3b1c4c7aed45f79c"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "115fbc1079a6af26945008c00280bb5710c637a30cc5d1e0fa7add4603f1f367"
+    },
+    "pointer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "788f52e926963393b044a90da58e380eeafef4746dfee28966934b25ea30a9cd"
+    },
+    "revisions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d48b6a4b9e4f1a4e8483f5758841ffabe39dce2223ed255a356c704cd7330e6d"
+    }
+  },
+  "frames": {
+    "ACL": {
+      "path": "ACL/frames/56699-13.png",
+      "png": "c1cc7dbfb07cda5fc981a6259ec49403d477fee4a28985445038a827909b05e5",
+      "observation": "Доступ, строки nobody и 12345, поле ID и кнопки в пределах диалога, идёт применение прав."
+    },
+    "ARCHIVE_FOLDER": {
+      "path": "ARCHIVE_FOLDER/frames/56741-18.png",
+      "png": "f3e9540674c084e2bcf76ba2fb44f9519317d9de02ff70dcb7528c02cd1a7d63",
+      "observation": "Два результата txt в sample.tar, отображается предупреждение о режиме чтения архива."
+    },
+    "BATCH": {
+      "path": "BATCH/frames/56791-19.png",
+      "png": "4dd960e9f1252e6a2ba6465c2e01ded3d0dceeda70e205e8b674dec37c15a778",
+      "observation": "Виден итог отмены всех переименований. У края прокрутки заметны верхние границы следующего ряда полей."
+    },
+    "COPY": {
+      "path": "COPY/frames/56865-17.png",
+      "png": "45b2040666bbe4dd33f769faa0d03e5e819d940a16ad37f1434b8965caefee01",
+      "observation": "В списке отмечены три строки, нижняя сводка показывает три из трёх и 21 Б."
+    },
+    "CRASH_REPORTS": {
+      "path": "CRASH_REPORTS/frames/56927-5.png",
+      "png": "56bfafbfe5034ab00fbe452f65183b931a098a87085517dc6b5c9f7a75a64433",
+      "observation": "Тёмный диалог показывает локальные отчёты Rust и нативного кода, внизу кнопка закрытия."
+    },
+    "MOVE": {
+      "path": "MOVE/frames/57032-6.png",
+      "png": "d4a6d6589f660209c5cebf844a6c750b4af275094fa82bcc14bbe1840735bdcf",
+      "observation": "После переноса одного объекта видны Undo, обработано 1, не обработано 0 и ошибок 0."
+    },
+    "PASTE_CONFLICT": {
+      "path": "PASTE_CONFLICT/frames/57088-9.png",
+      "png": "2504bf9b22d37bdc93d5082222caf181c6675d92a47bf11e1c8d7b30513bfe71",
+      "observation": "Сообщение о занятой цели file2.txt со счётчиком одного пропуска и кнопкой сравнения внутри окна."
+    },
+    "PROPERTIES": {
+      "path": "PROPERTIES/frames/57122-18.png",
+      "png": "a287d2be82fdc25591d81fc43619e619ad7bef2af62094f784ed9ab1daaac139",
+      "observation": "Видна прокрученная область прав и хранения. Отображается итог подсчёта места без повторного учёта ссылок."
+    },
+    "STORAGE": {
+      "path": "STORAGE/frames/57176-48.png",
+      "png": "2242d5643727dbd2359912fa6193d41b1856da91461c4b19badec80f001f5f26",
+      "observation": "Ожидание ответа с кнопкой отмены над рамкой Test volume. Действия над томом в пределах карточки."
+    },
+    "TRASH": {
+      "path": "TRASH/frames/57239-23.png",
+      "png": "08845291a7e879535cc8084af002b1212ef02f7f42b119587325882159a69692",
+      "observation": "Подтверждение очистки над записью file2.txt, акцент на кнопке удаления и доступна отмена."
+    },
+    "TREE": {
+      "path": "TREE/frames/57278-4.png",
+      "png": "2e65cd96adcb3f2352f38d5c02bfc02c75642a32fe4d0a975125f03ed54b3374",
+      "observation": "Список перед сменой вида, рамка фокуса вокруг folder. Раскрытие до четырёх строк проверено в probe.log."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/57302-5.png",
+      "png": "b2be854f86bc1c3e20f2204520091872ea87f0abaae1e9fc55dd59cfcf4fc1c3",
+      "observation": "Три объекта в сетке, сообщение о размере 32 px внизу справа над строкой состояния."
+    }
+  }
+}

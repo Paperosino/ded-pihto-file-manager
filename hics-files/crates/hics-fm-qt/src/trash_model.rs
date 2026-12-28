@@ -768,16 +768,25 @@ mod tests {
         if !super::panic_probe_enabled() {
             let fixture = tempfile::tempdir()?;
             let page = fixture.path().join("Progress.qml");
+            let pair = fixture.path().join("pair");
+            std::fs::create_dir(fixture.path().join("broken"))?;
+            std::fs::create_dir(fixture.path().join("data"))?;
+            std::fs::create_dir(&pair)?;
+            for name in ["alpha", "beta"] {
+                std::fs::write(pair.join(name), name)?;
+            }
+            std::fs::create_dir_all(fixture.path().join("tree/child"))?;
             let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../qa/restore-progress/panic_progress.qml");
             std::fs::copy(source, &page)?;
             let inputs = fixture.path().join("inputs");
             std::fs::create_dir(&inputs)?;
-            std::fs::write(inputs.join("keep"), b"original")?;
+            std::fs::write(inputs.join("keep.zip"), b"original")?;
             std::fs::create_dir(fixture.path().join("destination"))?;
             let output = std::process::Command::new(std::env::current_exe()?)
                 .args(["--exact", "trash_model::tests::panic_progress_qt", "--test-threads=1"])
                 .env("HICS_FM_PROGRESS_QT_CHILD", page)
+                .env("QT_FORCE_STDERR_LOGGING", "1")
                 .env("XDG_DATA_HOME", fixture.path().join("data"))
                 .env("XDG_CACHE_HOME", fixture.path().join("cache"))
                 .env("XDG_CONFIG_HOME", fixture.path().join("config"))
@@ -789,7 +798,7 @@ mod tests {
                 .env("QT_QUICK_BACKEND", "software")
                 .env("QML_DISABLE_DISK_CACHE", "1")
                 .output()?;
-            assert_eq!(std::fs::read(inputs.join("keep"))?, b"original");
+            assert_eq!(std::fs::read(inputs.join("keep.zip"))?, b"original");
             assert_eq!(std::fs::read_dir(fixture.path().join("destination"))?.count(), 0);
             let stdout = String::from_utf8_lossy(&output.stdout);
             assert!(
@@ -797,13 +806,33 @@ mod tests {
                 "Qt child failed: {stdout} {}",
                 String::from_utf8_lossy(&output.stderr)
             );
+            let trash = fixture.path().join("data/Trash");
+            assert_eq!(std::fs::read_dir(&pair)?.count(), 1);
+            assert_eq!(std::fs::read_dir(trash.join("files"))?.count(), 1);
+            for name in ["alpha", "beta"] {
+                let original = pair.join(name);
+                let moved = trash.join("files").join(name);
+                assert_ne!(original.exists(), moved.exists());
+                if moved.exists() {
+                    assert_eq!(std::fs::read(moved)?, name.as_bytes());
+                    let info = trash.join("info").join(format!("{name}.trashinfo"));
+                    assert!(
+                        std::fs::read_to_string(info)?.contains(&format!("/pair/{name}\n")),
+                        "trash metadata lost original pair member {name}"
+                    );
+                } else {
+                    assert_eq!(std::fs::read(original)?, name.as_bytes());
+                }
+            }
             return Ok(());
         }
         let page = std::env::var("HICS_FM_PROGRESS_QT_CHILD")?;
         let url = cxx_qt_lib::QUrl::from_local_file(&super::QString::from(&page));
         let runtime =
             tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
-        let status = crate::with_runtime(&runtime, |_| {
+        let profile = crate::QtProfile::from_environment()?;
+        crate::install_trash_data_home(std::env::var("XDG_DATA_HOME")?)?;
+        let status = crate::with_profile(&runtime, &profile, |_| {
             let mut app = cxx_qt_lib::QGuiApplication::new();
             let mut engine = cxx_qt_lib::QQmlApplicationEngine::new();
             engine.pin_mut().load(&url);
@@ -814,7 +843,7 @@ mod tests {
         })
         .ok_or("failed to bind the Qt runtime")?;
         assert_eq!(status, 0, "Qt progress probe failed");
-        assert_eq!(super::LATE_PROGRESS.load(std::sync::atomic::Ordering::Acquire), 3);
+        assert_eq!(super::LATE_PROGRESS.load(std::sync::atomic::Ordering::Acquire), 4);
         Ok(())
     }
 

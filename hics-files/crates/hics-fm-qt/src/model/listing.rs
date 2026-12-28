@@ -230,7 +230,14 @@ impl qobject::FolderModel {
         let collapsed = self.rust().collapsed_groups.clone();
         let show_hidden = self.rust().show_hidden;
         let cancellation = context.cancellation.clone();
-        runtime.spawn(async move {
+        let failure_target = qt_thread.clone();
+        let work = async move {
+            #[cfg(test)]
+            if crate::trash_model::panic_probe_enabled() && uri.local_bytes().ends_with(b"/broken")
+            {
+                tokio::task::yield_now().await;
+                std::panic::resume_unwind(Box::new("private payload"));
+            }
             use hics_fm_vfs::view_cache;
             if retired.0.len() > 1024 {
                 if tokio::task::spawn_blocking(move || drop(retired)).await.is_err() {
@@ -324,7 +331,9 @@ impl qobject::FolderModel {
                                 ambiguous |=
                                     entry.archive_names.as_ref().is_some_and(|n| n.uncertain);
                                 visibility.push((
-                                    entry.id, entry.name.is_hidden(), sort.folded(entry, &collapsed),
+                                    entry.id,
+                                    entry.name.is_hidden(),
+                                    sort.folded(entry, &collapsed),
                                 ));
                                 make_row(&uri, entry, &mime_rows)
                             })
@@ -477,7 +486,9 @@ impl qobject::FolderModel {
                                     );
                                 }
                             }
-                            if model.rust().generation != generation { return; }
+                            if model.rust().generation != generation {
+                                return;
+                            }
                             model.as_mut().finish_listing(generation);
                             if model.rust().generation != generation {
                                 return;
@@ -528,6 +539,22 @@ impl qobject::FolderModel {
                     }));
                 },
             }
+        };
+        runtime.spawn(async move {
+            if crate::worker::recover_worker("folder.list", work).await.is_ok() {
+                return;
+            }
+            crate::delivery(failure_target.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().generation != generation || !model.rust().busy {
+                    return;
+                }
+                model.as_mut().set_listing_failure(QString::from("other"));
+                if model.rust().generation == generation {
+                    model.as_mut().set_error(message("vfs.worker", &[]));
+                    model.as_mut().finish_listing(generation);
+                }
+            }));
         });
     }
 }

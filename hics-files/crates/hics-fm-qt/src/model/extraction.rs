@@ -111,6 +111,8 @@ impl qobject::FolderModel {
             let token = ctx.cancellation.clone();
             let mut destination_uri = None;
             let work = async {
+                #[cfg(test)]
+                crate::worker::progress_fault().await;
                 let child = ctx.child();
                 let details = Arc::clone(&report);
                 let (plan, damaged, target) =

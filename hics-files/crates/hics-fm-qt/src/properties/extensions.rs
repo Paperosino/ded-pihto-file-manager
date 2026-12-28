@@ -69,6 +69,8 @@ impl qobject::PropertiesModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let work = async {
+                #[cfg(test)]
+                crate::worker::progress_fault().await;
                 if let Ok(i) = usize::try_from(index) {
                     if let Some(session) = snapshot {
                         let result = session.execute(i).await;
@@ -98,9 +100,15 @@ impl qobject::PropertiesModel {
                 }
                 (None, "error".to_owned())
             };
-            let (session, result) =
-                tokio::select! { _=token.cancelled()=>return, answer=work=>answer };
-            let rows = session.as_ref().map(Session::rows).unwrap_or_default();
+            let guarded = crate::worker::recover_worker("properties.extensions", async {
+                let (session, result) = work.await;
+                let rows = session.as_ref().map(Session::rows).unwrap_or_default();
+                (session, result, rows)
+            });
+            let (session, result, rows) = tokio::select! {
+                _ = token.cancelled() => return,
+                answer = guarded => answer.unwrap_or_else(|()| (None, "error".to_owned(), String::new())),
+            };
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {

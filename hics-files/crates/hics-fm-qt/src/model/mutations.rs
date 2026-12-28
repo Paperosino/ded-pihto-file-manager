@@ -173,11 +173,16 @@ impl qobject::FolderModel {
                         break;
                     },
                 }
-                let report = (done, failures.join("\n"));
+                let report = (done, processed, failures.join("\n"));
                 crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                     crate::require_gui_thread();
                     model.as_mut().apply_trash_progress(serial, report);
                 }));
+                #[cfg(test)]
+                if crate::trash_model::panic_probe_enabled() && done == 1 {
+                    tokio::task::yield_now().await;
+                    std::panic::resume_unwind(Box::new("private payload"));
+                }
             }
             let backend = LocalBackend;
             let mut successor = None;
@@ -693,13 +698,14 @@ impl qobject::FolderModel {
         });
     }
 
-    fn apply_trash_progress(mut self: Pin<&mut Self>, serial: u64, report: (i32, String)) {
+    fn apply_trash_progress(mut self: Pin<&mut Self>, serial: u64, report: (i32, i32, String)) {
         if self.rust().trash_serial != serial || !*self.trashing() {
             return;
         }
+        self.as_mut().set_trash_processed(report.1);
         self.as_mut().set_trash_done(report.0);
-        if !report.1.is_empty() {
-            self.as_mut().set_trash_error(QString::from(&report.1));
+        if !report.2.is_empty() {
+            self.as_mut().set_trash_error(QString::from(&report.2));
         }
     }
 
@@ -712,10 +718,12 @@ impl qobject::FolderModel {
         work: impl std::future::Future<Output = ()> + Send + 'static,
     ) {
         let qt = self.qt_thread();
+        #[cfg(test)]
+        let partial_trash = operation == "trash" && *self.trash_total() == 2;
         runtime.spawn(async move {
             #[cfg(test)]
             let work = async move {
-                if crate::trash_model::panic_probe_enabled() {
+                if crate::trash_model::panic_probe_enabled() && !partial_trash {
                     tokio::task::yield_now().await;
                     std::panic::resume_unwind(Box::new("private payload"));
                 }
@@ -740,7 +748,7 @@ impl qobject::FolderModel {
                 if crate::trash_model::panic_probe_enabled() {
                     crate::delivery(model.qt_thread().queue(move |mut target| {
                         crate::require_gui_thread();
-                        target.as_mut().apply_trash_progress(serial, (99, "stale".into()));
+                        target.as_mut().apply_trash_progress(serial, (99, 99, "stale".into()));
                         crate::trash_model::LATE_PROGRESS
                             .fetch_add(1, std::sync::atomic::Ordering::Release);
                     }));
