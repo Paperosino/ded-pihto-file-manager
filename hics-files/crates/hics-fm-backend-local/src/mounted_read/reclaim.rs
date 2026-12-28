@@ -1,4 +1,4 @@
-//! A single-copy worker may die before Stage::drop. Keep one bounded record
+//! A worker may die before cleaning up its private stage. Keep one bounded record
 //! on a private socket, with the original objects pinned against inode reuse.
 use super::{Command, File, Stdio, io, open, receive_descriptor, send_descriptor};
 use std::{
@@ -55,6 +55,44 @@ pub(crate) fn record(label: &str, parent: &File, dir: &File, payload: &File) -> 
     Ok(())
 }
 
+// A size scan can refresh many roots, but writes exactly one cache at a time.
+// The temporary name is reserved even before an anonymous file gets linked.
+pub(crate) fn cache(label: &str, dir: &File, file: &File) -> io::Result<()> {
+    let Some((writer, _)) = CHANNEL.get() else { return Ok(()) };
+    if writer.send(label.as_bytes())? != label.len() {
+        return Err(io::ErrorKind::WriteZero.into());
+    }
+    send_descriptor(writer, dir)?;
+    send_descriptor(writer, file)
+}
+
+fn recover_cache(dir: &File, label: &str, file: File) -> io::Result<()> {
+    use rustix::fs::{AtFlags, statat, unlinkat};
+    use std::os::unix::fs::MetadataExt;
+    let suffix = label
+        .strip_prefix(".directorysizes.")
+        .and_then(|v| v.strip_suffix(".tmp"))
+        .ok_or(io::ErrorKind::InvalidData)?;
+    if suffix.len() != 32 || !suffix.bytes().all(|v| v.is_ascii_hexdigit()) {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let held = file.metadata()?;
+    let named = match statat(dir, label, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(meta) => meta,
+        Err(rustix::io::Errno::NOENT) => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    if !held.is_file()
+        || held.mode() & 0o077 != 0
+        || named.st_nlink != 1
+        || (held.dev(), held.ino()) != (named.st_dev, named.st_ino)
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    drop(file);
+    unlinkat(dir, label, AtFlags::empty()).map_err(Into::into)
+}
+
 // The reaper never reads until wait(). Discarding ancillary data closes
 // the queued pins before NFS unlink, avoiding a hidden .nfs* silly rename.
 pub(crate) fn release() -> io::Result<()> {
@@ -79,6 +117,9 @@ pub(super) fn serve(input: &io::Stdin) -> io::Result<()> {
     let label = String::from_utf8(bytes).map_err(|_| io::ErrorKind::InvalidData)?;
     let parent = File::from(receive_descriptor(input)?);
     let dir = File::from(receive_descriptor(input)?);
+    if label.starts_with(".directorysizes.") {
+        return recover_cache(&parent, &label, dir);
+    }
     let payload = File::from(receive_descriptor(input)?);
     crate::copy::nfs_stage::recover(&parent, dir, label, payload)
 }

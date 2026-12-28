@@ -17,7 +17,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     let op = std::env::args().nth(1);
-    if matches!(op.as_deref(), Some("--ordinary-copy" | "--frozen-stat")) {
+    if matches!(
+        op.as_deref(),
+        Some("--ordinary-copy" | "--frozen-stat" | "--freeze-cleanup" | "--freeze-close")
+    ) {
         if !std::path::Path::new("/nfs-squash").is_file()
             || rustix::process::getuid().as_raw() != 65534
             || rustix::process::getgid().as_raw() != 65534
@@ -26,6 +29,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         if op.as_deref() == Some("--frozen-stat") {
             return runtime.block_on(frozen_stat());
+        }
+        if matches!(op.as_deref(), Some("--freeze-cleanup" | "--freeze-close")) {
+            return runtime.block_on(async {
+                let mounts = MountPlan::load().await;
+                interrupted_stage(&mounts, &Uri::parse("file:///export/probe")?, op.as_deref())
+                    .await
+            });
         }
         return runtime.block_on(ordinary_copy());
     }
@@ -215,12 +225,81 @@ async fn mounted_entries() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+async fn frozen_close() -> Result<(), Box<dyn std::error::Error>> {
+    use tokio::time::{sleep, timeout};
+    let mut listing = LocalBackend.list(
+        &Uri::parse("file:///etc")?,
+        hics_fm_vfs::ListOptions::default(),
+        OpContext::new(DirGeneration(18)),
+    )?;
+    let batch =
+        timeout(Duration::from_secs(1), listing.next()).await?.ok_or("no local batch")??;
+    assert!(!batch.entries.is_empty());
+    assert_eq!(probe_children(None)?, 1, "NFS worker not observed");
+    timeout(Duration::from_secs(30), async {
+        while probe_children(None)? != 0 || !std::path::Path::new("/run/nfs-resumed").is_file() {
+            sleep(Duration::from_millis(25)).await;
+        }
+        Ok::<_, std::io::Error>(())
+    })
+    .await
+    .map_err(|_| "NFS close not reaped after resume")??;
+    println!("PASS: NFSv4 interrupted close, local listing and reap after resume");
+    Ok(())
+}
+
+async fn frozen_cleanup() -> Result<(), Box<dyn std::error::Error>> {
+    use tokio::time::{sleep, timeout};
+    let op = Some(b"--hics-mounted-reclaim".as_slice());
+    timeout(Duration::from_secs(3), async {
+        while probe_children(op)? != 1 {
+            sleep(Duration::from_millis(10)).await;
+        }
+        Ok::<_, std::io::Error>(())
+    })
+    .await
+    .map_err(|_| {
+        format!(
+            "missing cleanup process, children={:?}, copy={:?}",
+            probe_children(None),
+            probe_children(Some(b"--hics-mounted-copy"))
+        )
+    })??;
+    let start = Instant::now();
+    let mut listing = LocalBackend.list(
+        &Uri::parse("file:///etc")?,
+        hics_fm_vfs::ListOptions::default(),
+        OpContext::new(DirGeneration(17)),
+    )?;
+    let batch = timeout(Duration::from_secs(1), listing.next())
+        .await
+        .map_err(|_| "local listing blocked")?
+        .ok_or("no local listing")??;
+    assert!(!batch.entries.is_empty());
+    assert_eq!(probe_children(op)?, 1, "reaper did not overlap local listing");
+    timeout(Duration::from_secs(4), async {
+        while probe_children(None)? != 0 {
+            sleep(Duration::from_millis(20)).await;
+        }
+        Ok::<_, std::io::Error>(())
+    })
+    .await
+    .map_err(|_| "timeout waiting for cleanup exit")??;
+    assert!(start.elapsed() >= Duration::from_secs(1), "cleanup did not stall");
+    assert!(!std::path::Path::new("/export/check-cleanup/interrupted").try_exists()?);
+    println!("PASS: NFS frozen cleanup, concurrent local listing and bounded reap");
+    Ok(())
+}
+
 async fn interrupted_stage(
     mounts: &MountPlan,
     input: &Uri,
+    freeze: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     use std::{fs, future::poll_fn, sync::Arc, task::Poll};
-    let target = Uri::parse("file:///mnt/squash/interrupted")?;
+    let cleanup = freeze == Some("--freeze-cleanup");
+    let base = if cleanup { "/acl/check-cleanup" } else { "/mnt/squash" };
+    let target = Uri::parse(&format!("file://{base}/interrupted"))?;
     let mut context = mounts.copy_context(input, &target, &OpContext::new(DirGeneration(1)));
     let progress = Arc::new(hics_fm_vfs::CopyProgress::default());
     context.copy_progress = Some(progress.clone());
@@ -235,7 +314,7 @@ async fn interrupted_stage(
     })
     .await?;
     let stages = || -> std::io::Result<Vec<_>> {
-        fs::read_dir("/mnt/squash")?.map(|e| e.map(|e| e.path())).collect()
+        fs::read_dir(base)?.map(|e| e.map(|e| e.path())).collect()
     };
     let before = stages()?;
     let stage = before
@@ -243,6 +322,17 @@ async fn interrupted_stage(
         .find(|p| p.file_name().is_some_and(|n| n.as_encoded_bytes().starts_with(b".hics-copy-")))
         .ok_or("missing private stage")?;
     assert!(stage.join("data").is_file());
+    if let Some(mode) = freeze {
+        fs::write(format!("/var/tmp/dpfm/nfs/scratch/{mode}"), b"ready")?;
+        tokio::time::timeout(Duration::from_secs(6), async {
+            while !std::path::Path::new("/run/nfs-offline").is_file() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await?;
+        drop(copy);
+        return if cleanup { frozen_cleanup().await } else { frozen_close().await };
+    }
     drop(copy);
     let start = Instant::now();
     while stage.try_exists()? {
@@ -263,7 +353,7 @@ async fn ordinary_copy() -> Result<(), Box<dyn std::error::Error>> {
     mounted_mkdir().await?;
     let mounts = MountPlan::load().await;
     let input = Uri::parse("file:///export/root-probe")?;
-    interrupted_stage(&mounts, &input).await?;
+    interrupted_stage(&mounts, &input, None).await?;
     let target = Uri::parse("file:///mnt/squash/copied")?;
     let context = mounts.copy_context(&input, &target, &OpContext::new(DirGeneration(1)));
     assert!(context.deadline.is_some());

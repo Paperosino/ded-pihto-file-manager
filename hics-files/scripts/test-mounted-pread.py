@@ -479,6 +479,51 @@ def check_entries(app, work):
     print("PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches")
 
 
+def check_cache_recovery(app, work):
+    for case in ("linked", "published", "replacement", "extra-link", "malformed"):
+        root = Path(work) / ("cache-" + case)
+        root.mkdir()
+        target = root / "directorysizes"
+        target.write_bytes(b"old")
+        label = ".directorysizes." + ("invalid" if case == "malformed" else "0" * 32) + ".tmp"
+        temporary = root / label
+        temporary.write_bytes(b"new")
+        temporary.chmod(0o600)
+        sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child:
+            sender.send(os.fsencode(label))
+            for path in (root, temporary):
+                fd = os.open(path, os.O_PATH | os.O_NOFOLLOW)
+                try:
+                    socket.send_fds(sender, [b"S"], [fd])
+                finally:
+                    os.close(fd)
+            if case == "published":
+                temporary.replace(target)
+            elif case == "replacement":
+                temporary.unlink()
+                temporary.write_bytes(b"foreign")
+                temporary.chmod(0o600)
+            elif case == "extra-link":
+                os.link(temporary, root / "other")
+            result = subprocess.run(
+                [app, "--hics-mounted-reclaim", str(os.getpid()), "0", "0"],
+                stdin=child, capture_output=True, timeout=5, cwd="/", env={}, check=False)
+        success = case in ("linked", "published")
+        if result.returncode != (47 if success else 1):
+            raise SystemExit(f"unexpected cache recovery result: {case}")
+        if target.read_bytes() != (b"new" if case == "published" else b"old"):
+            raise SystemExit(f"damaged published cache: {case}")
+        if success:
+            if list(root.iterdir()) != [target]:
+                raise SystemExit(f"unexpected cache residue: {case}")
+        elif temporary.read_bytes() != (b"foreign" if case == "replacement" else b"new"):
+            raise SystemExit(f"damaged foreign cache: {case}")
+        if case == "extra-link" and (root / "other").read_bytes() != b"new":
+            raise SystemExit("lost hard link")
+    print("PASS mounted cache recovery: linked, published, replacement, extra link, invalid label")
+
+
 def check_reclaim(app, work):
     for case in ("label", "swapped", "missing-pin", "ok"):
         root = Path(work) / ("recover-" + case)
@@ -894,6 +939,9 @@ def main(app):
     with tempfile.TemporaryDirectory() as work:
         check_transfer(app, work)
         check_reclaim(app, work)
+        check_cache_recovery(app, work)
+        recover = Path(__file__).resolve().parents[1] / "qa/trash-cache/recover.py"
+        subprocess.run([sys.executable, "-B", str(recover), app], timeout=20, check=True)
         check_activation(app, work)
         check_open(app, work)
         check_entries(app, work)

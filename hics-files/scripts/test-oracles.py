@@ -156,6 +156,8 @@ class Oracles(unittest.TestCase):
             "PASS: NFS ACL server refusal and unchanged mode",
             "PASS: NFS unprivileged copy owner denial",
             "PASS: NFS interrupted worker stage removed without publication",
+            "PASS: NFS frozen cleanup, concurrent local listing and bounded reap",
+            "PASS: NFSv4 interrupted close, local listing and reap after resume",
             'PASS: NFS root_squash owner_denied nfs_server_denied uid/gid=65534 xattr=Err(Os { code: 13, kind: PermissionDenied, message: "Permission denied" })',
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",

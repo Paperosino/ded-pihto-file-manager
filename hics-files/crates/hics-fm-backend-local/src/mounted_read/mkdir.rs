@@ -1,6 +1,6 @@
 //! Two-phase creation. The worker cannot create a file or directory until the caller
 //! accepts its pinned parent. Once authorised, loss of a reply is ambiguous.
-use super::{CHILDREN, launch, open, stat_wire};
+use super::{CHILDREN, launch_with, open, stat_wire};
 use crate::mkdir::Creation;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{LocalIdentity, OpContext, VfsError};
@@ -193,6 +193,10 @@ pub(super) async fn exchange(
                 return Err(map(invalid()));
             }
         }
+        let recovery = (flag == super::deposit::FLAG)
+            .then(|| super::reclaim::channel(&parent))
+            .transpose()
+            .map_err(map)?;
         let peer = tokio::net::UnixDatagram::from_std(parent).map_err(map)?;
         let limit = if matches!(
             flag,
@@ -204,7 +208,15 @@ pub(super) async fn exchange(
         } else {
             MAX_REPLY
         };
-        let child = launch(permit, flag, u64::from(mode), limit, move || Ok(child));
+        let child = launch_with(
+            permit,
+            flag,
+            u64::from(mode),
+            limit,
+            move || Ok(child),
+            move |pipe| super::receive(pipe, limit),
+            recovery,
+        );
         tokio::pin!(child);
         let mut buf = [0; 6];
         let result = tokio::select! {

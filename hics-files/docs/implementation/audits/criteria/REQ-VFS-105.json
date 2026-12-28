@@ -44,11 +44,13 @@
       "route": "docs/implementation/audits/PATH-17b16dd7.md",
       "check": "scripts/test-path-boundaries.py и адресные libtest из отчёта",
       "expected": "Вернуть Timeout до освобождения рабочего потока и сохранить более ранний срок и отмену.",
-      "observed": "98a658d4. Локально проверен разбор фикстур. Rust-тесты ожидают интеграционную сборку.",
-      "verdict": "NOT RUN",
-      "probes": [],
-      "basis": "",
-      "reason": "Для запуска требуются libtest общей интеграционной сборки."
+      "observed": "cf219, b43a8301. Управляемые часы Tokio. Timeout до разблокировки работника, сохранён ранний срок, отменённый запрос отклонён. В handle.rs открытие и чтение применяют общий bounded перед запуском. Отдельно проверено завершение зависшего дочернего процесса.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:handle::tests::stalled_read_times_out_before_worker_returns",
+        "rust:hics-fm-backend-local:handle::tests::earlier_deadline_and_cancellation_survive_read_limit"
+      ],
+      "basis": ""
     },
     {
       "condition": "Открытие каталога и определение его идентичности в отдельном процессе",
@@ -411,6 +413,29 @@
       "probes": [
         "script:nfs-squash",
         "script:mounted-read"
+      ]
+    },
+    {
+      "condition": "Остановка сервера на стадии завершения запроса",
+      "route": "KVM, два hard-монтирования, NFSv3 и NFSv4.2",
+      "expected": "Локальный каталог доступен за секунду, нет итогового имени. Ограничено ожидание обработчика очистки.",
+      "observed": "cf221. На NFSv3 виден работающий reclaim при выдаче локального каталога, дети завершились при выключенном сервере. На NFSv4.2 каталог выдан при наличии дочернего процесса, после возврата сервера детей нет.",
+      "check": "HICS_NFS_SQUASH=1 bash scripts/test-mounted-network.sh",
+      "verdict": "PASS",
+      "probes": [
+        "script:nfs-squash"
+      ]
+    },
+    {
+      "condition": "Очистка именованного временного файла кэша корзины",
+      "route": "Изолированный подсчёт размера, SIGKILL при rename, запуск reclaim с сохранённой записью",
+      "expected": "Старый кэш сохранён, собственное временное имя удалено. Замена и файл с лишней ссылкой сохранены.",
+      "observed": "cf224. Реальная запись исполнителя и пять отдельных проверок протокола. cf223 проверил FUSE и 12 сценариев trash_sizes.",
+      "check": "scripts/test-mounted-pread.py и qa/trash-cache/recover.py",
+      "verdict": "PASS",
+      "probes": [
+        "script:mounted-read",
+        "script:mounted-mkdir"
       ]
     }
   ],

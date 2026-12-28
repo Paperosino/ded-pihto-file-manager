@@ -141,7 +141,7 @@ if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     echo 'rpc:x:32:' >>root/etc/group
     cp "$OLDPWD/qa/nfs/editor.sh" root/nfs-editor
     touch root/nfs-squash
-    mkdir -m 777 root/export/squash root/export/mkdir-probe
+    mkdir -m 777 root/export/squash root/export/mkdir-probe root/export/check-cleanup
     # The copy client drops to uid 65534. Permit traversal in this private
     # guest image only. Its enclosing host directory stays mode 0700.
     chmod 755 root
@@ -200,12 +200,25 @@ if [[ -f /nfs-budget || -f /nfs-squash ]];then
         mkdir /acl
         timeout 10 mount -i -t nfs -o addr=127.0.0.1,vers=3,proto=tcp,port=2049,mountport=20048,mountproto=tcp,nolock,actimeo=0 127.0.0.1:/export /acl
         timeout 15 nfs-copy --acl
-        umount /acl
         bash /nfs-editor
         # The guest uses a hard NFS mount. Leave the host network untouched.
+        timeout -k 2 40 setpriv --reuid=65534 --regid=65534 --clear-groups nfs-copy --freeze-close &
+        close_pid=$!
+        timeout -k 2 18 setpriv --reuid=65534 --regid=65534 --clear-groups nfs-copy --freeze-cleanup &
+        cleanup_pid=$!
+        timeout 10 bash -c 'until [[ -f /var/tmp/dpfm/nfs/scratch/--freeze-close && -f /var/tmp/dpfm/nfs/scratch/--freeze-cleanup ]]; do sleep 0.05; done'
         rpc.nfsd 0
+        [[ $(cat /proc/fs/nfsd/threads) == 0 ]]
+        touch /run/nfs-offline
+        wait "$cleanup_pid"
+        [[ ! -e /export/squash/interrupted && ! -L /export/squash/interrupted ]]
         timeout -k 2 24 setpriv --reuid=65534 --regid=65534 --clear-groups nfs-copy --frozen-stat
-        rpc.nfsd -N 3 4
+        rpc.nfsd 4
+        touch /run/nfs-resumed
+        wait "$close_pid"
+        for path in /export/{squash,check-cleanup}/interrupted; do
+            [[ ! -e $path && ! -L $path ]]
+        done
     fi
     echo MOUNTS-PASS > /completed
     sync
@@ -372,6 +385,8 @@ if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     grep -q '^PASS: NFS ACL server refusal and unchanged mode' boot.log
     grep -q '^PASS: NFS unprivileged copy owner denial' boot.log
     grep -q '^PASS: NFS interrupted worker stage removed without publication' boot.log
+    grep -q '^PASS: NFS frozen cleanup, concurrent local listing and bounded reap' boot.log
+    grep -q '^PASS: NFSv4 interrupted close, local listing and reap after resume' boot.log
     grep -q '^PASS: NFS root_squash ' boot.log
     grep -q '^PASS: NFS metadata CLI and Qt refused, original values preserved' boot.log
     for action in tag-add field-update rating comment; do

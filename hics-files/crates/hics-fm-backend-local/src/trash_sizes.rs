@@ -176,6 +176,7 @@ fn write_at(
     };
     let mut named = !anonymous;
     let mut publish = || -> std::io::Result<()> {
+        crate::mounted_read::reclaim::cache(&temporary, dir, &file)?;
         file.write_all(body.as_bytes())?;
         file.sync_all()?;
         if anonymous {
@@ -186,7 +187,11 @@ fn write_at(
         rustix::fs::renameat(dir, temporary.as_str(), dir, FILE_NAME)?;
         Ok(())
     };
-    if let Err(error) = publish() {
+    let published = publish();
+    if let Err(error) = crate::mounted_read::reclaim::release() {
+        tracing::warn!(kind=?error.kind(), "trash cache recovery channel failed");
+    }
+    if let Err(error) = published {
         if !named {
             return Err(io_error(error, &target));
         }

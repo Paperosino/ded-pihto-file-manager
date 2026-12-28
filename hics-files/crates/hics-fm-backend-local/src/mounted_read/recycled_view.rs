@@ -184,6 +184,7 @@ pub(super) fn serve(
 ) -> io::Result<()> {
     receipt::receive_home(input)?;
     if operation == SIZE {
+        super::reclaim::install(input)?;
         return out.write_all(&size(home_only).map_err(io::Error::other)?.to_le_bytes());
     }
     let mut buffer = io::BufWriter::new(out);
@@ -205,8 +206,10 @@ async fn run<T: Send + 'static>(
         let permit = CHILDREN.acquire().await.map_err(|_| io::ErrorKind::Interrupted)?;
         let home = trash::data_home();
         let path = home.as_deref().map_or(&[0][..], |p| p.as_os_str().as_bytes());
-        let (_parent, child) = open::channel(path)?;
-        launch_with(permit, flag, u64::from(home_only), 0, move || Ok(child), decode, None).await
+        let (parent, child) = open::channel(path)?;
+        let recovery = (flag == SIZE).then(|| super::reclaim::channel(&parent)).transpose()?;
+        launch_with(permit, flag, u64::from(home_only), 0, move || Ok(child), decode, recovery)
+            .await
     };
     tokio::select! {
     biased;

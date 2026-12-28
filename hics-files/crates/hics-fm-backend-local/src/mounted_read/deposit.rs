@@ -121,6 +121,7 @@ pub(super) fn serve(input: &io::Stdin, out: &mut impl Write) -> io::Result<()> {
     open::receive_packet(input, &mut bytes)?;
     let expected = stat_wire::get_identity(&bytes)?.ok_or_else(invalid)?;
     receipt::receive_home(input)?;
+    super::reclaim::install(input)?;
     let cx = OpContext::new(DirGeneration(0));
     let result = local(&source, expected, &cx, || {
         mkdir::authorize(input, TOKEN).map_err(|source| VfsError::Io { source, uri: None })
