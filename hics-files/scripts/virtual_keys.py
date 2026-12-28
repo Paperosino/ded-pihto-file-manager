@@ -257,7 +257,31 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find, record=None
         key(108, shift)
     until(lambda: [i for i in range(3) if row(i).get_state_set().contains(Atspi.StateType.SELECTED)] == [0, 1, 2])
     selection = selected()
-    key(46, ctrl)
+    # Observe publication in the source view before changing the address.
+    # An acknowledged key event alone does not establish clipboard ownership.
+    published = []
+    def on_copy(event, *_):
+        if event.any_data == "Copied 3 items to the clipboard" and event.source.get_application() == app:
+            published.append(event.any_data)
+
+    def publication_seen():
+        context = GLib.MainContext.default()
+        while context.pending():
+            context.iteration(False)
+        return bool(published)
+
+    listener = Atspi.EventListener.new(on_copy)
+    with ExitStack() as subscriptions:
+        for signal in ("object:property-change:accessible-name", "object:announcement"):
+            if not listener.register(signal):
+                raise RuntimeError(("cannot observe clipboard publication", signal))
+            subscriptions.callback(listener.deregister, signal)
+        key(46, ctrl)
+        # --keys keeps the immediate navigation regression. Only the recorded
+        # K-08 suite waits for the separate accessible publication receipt.
+        if record is not None:
+            until(publication_seen)
+            print("PASS AT-SPI range clipboard publication", rtl, flush=True)
     target = parent / 'dir2'
     visit(target)
     until(lambda: table.get_child_count() == 0)
@@ -265,7 +289,8 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find, record=None
     copied = paste(target, 3)
     if copied['target'] != {name: data.hex() for name, data in files.items()}:
         raise RuntimeError("range copy changed the payload")
-    report("K-08", selected=selection, source=contents(source), **copied)
+    if record is not None:
+        report("K-08", publication=published[0], selected=selection, source=contents(source), **copied)
     print("PASS AT-SPI keyboard range paste", rtl, flush=True)
     (target / '.hidden').write_bytes(b'hidden')
 

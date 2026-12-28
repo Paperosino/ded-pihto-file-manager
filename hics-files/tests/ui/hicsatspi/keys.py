@@ -23,7 +23,7 @@ EXPECTED = {
                  confirmed=True, restore="Restore from Trash", selected=list(TRASH), source={}, rows=0,
                  trashed=TRASH, metadata=[name + ".trashinfo" for name in TRASH]),
     "K-07": dict(restored=TRASH, rows=4, same_identity=True, trash={}, metadata=[]),
-    "K-08": dict(selected=list(PARTS), source=PARTS, target=PARTS, closed=True),
+    "K-08": dict(publication="Copied 3 items to the clipboard", selected=list(PARTS), source=PARTS, target=PARTS, closed=True),
     "K-09": dict(before=HOME, filtered=["file117.txt"], restored=HOME, rows=121, filter_open=False),
     "K-10": dict(sessions=[None, [1, 2], [0, 2], [1, 2], None], final_rows=121),
     "K-13": dict(command="Copy", target={"part0": PARTS["part0"]}),

@@ -313,6 +313,7 @@ class Results(unittest.TestCase):
     def test_incomplete_or_wrong_state(self):
         for case, changes in (
             ("K-01", dict(focused=1)), ("K-08", dict(phases=["Copy finished"])),
+            ("K-08", dict(publication="Copied 1 item to the clipboard")),
             ("K-09", dict(restored=[])), ("K-02", dict(ordinal=6)),
             ("K-06", dict(confirmed=False)), ("K-12", dict(contents=[])), ("M-06", dict(device="X11")),
             ("M-09", dict(after=90)), ("M-10", dict(rows=9999)),
