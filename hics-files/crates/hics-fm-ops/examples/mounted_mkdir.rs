@@ -24,6 +24,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     links(true).await?;
     activation().await?;
+    receipt().await?;
     transfer().await?;
     for op in ["mode", "acls", "meta"] {
         access(op).await?;
@@ -1116,5 +1117,87 @@ async fn transfer() -> Result<(), Box<dyn std::error::Error>> {
         }
         println!("PASS mounted transfer {case} worker, progress and publication");
     }
+    Ok(())
+}
+
+async fn receipt() -> Result<(), Box<dyn std::error::Error>> {
+    use std::fs;
+    let base = std::path::PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
+    let backing = base.join("backing");
+    let mount = base.join("mount");
+    hics_fm_backend_local::trash::install_data_home(&mount)?;
+    fs::create_dir_all(backing.join("Trash/info"))?;
+    fs::create_dir_all(backing.join("Trash/files"))?;
+    let body = b"[Trash Info]\nPath=original%FF\nDeletionDate=2026-03-01T04:05:06\n";
+    let sidecar = backing.join("Trash/info/receipt.trashinfo");
+    let file = backing.join("Trash/files/receipt");
+    fs::write(&sidecar, body)?;
+    fs::write(&file, b"retained")?;
+    let uri = |path: &std::path::Path| Uri::from_absolute_bytes(path.as_os_str().as_bytes());
+    let payload = uri(&mount.join("Trash/files/receipt"))?;
+    let original = uri(&mount)?.join(b"original\xff")?;
+    let info = uri(&mount.join("Trash/info/receipt.trashinfo"))?;
+    let cx = || OpContext::new(DirGeneration(1));
+    let identity = LocalBackend
+        .stat(&info, Follow::NoFollow, StatSync::Refresh, cx())
+        .await?
+        .local_identity
+        .ok_or("no info identity")?;
+    for case in ["receipt-cancel", "receipt-timeout"] {
+        let marker = backing.join(format!("entered-{case}"));
+        let arm = backing.join(format!("arm-{case}"));
+        fs::write(&arm, b"")?;
+        let expires = case.ends_with("timeout");
+        let mut context = cx();
+        context.deadline = Some(Instant::now() + Duration::from_secs(if expires { 2 } else { 6 }));
+        let mut lookup =
+            LocalBackend.resolve_trashed(&payload, &original, identity, context.child());
+        timeout(Duration::from_secs(3), async {
+            while !marker.try_exists()? {
+                tokio::select! {
+                    result=&mut lookup=>return Err(format!("early {case} {result:?}").into()),
+                    ()=sleep(Duration::from_millis(10))=>{}
+                }
+            }
+            Ok::<_, Box<dyn std::error::Error>>(())
+        })
+        .await??;
+        let home = uri(&base)?;
+        let ready =
+            timeout(Duration::from_secs(1), LocalBackend.prepare_open(&home, cx())).await??;
+        assert!(matches!(ready, hics_fm_backend_local::PreparedOpen::Directory(_)));
+        if !expires {
+            context.cancellation.cancel();
+        }
+        let result = timeout(Duration::from_secs(if expires { 3 } else { 1 }), lookup).await;
+        fs::remove_file(arm)?;
+        fs::write(backing.join(format!("release-{case}")), b"")?;
+        let result = result?;
+        assert!(
+            matches!(
+                (expires, &result),
+                (true, Err(VfsError::Timeout)) | (false, Err(VfsError::Cancelled))
+            ),
+            "{case} {result:?}"
+        );
+        println!("PASS mounted {case} while local folder ready");
+    }
+    let entry = LocalBackend.resolve_trashed(&payload, &original, identity, cx()).await?;
+    assert_eq!(entry.deletion_date, "2026-03-01T04:05:06");
+    assert_eq!(uri(&entry.original)?, original);
+    assert_eq!(uri(&entry.info_path)?, info);
+    assert_eq!(uri(&entry.object_path)?, payload);
+    assert_eq!(entry.info_identity.1, identity.inode);
+    let mut stale = identity;
+    stale.inode ^= 1;
+    for (path, id) in [(&original, stale), (&payload, identity)] {
+        assert!(matches!(
+            LocalBackend.resolve_trashed(&payload, path, id, cx()).await,
+            Err(VfsError::SourceChanged { .. })
+        ));
+    }
+    assert_eq!(fs::read(&file)?, b"retained");
+    assert_eq!(fs::read(&sidecar)?, body);
+    println!("PASS mounted receipt exact bytes, stale identity and wrong original");
     Ok(())
 }

@@ -5,6 +5,7 @@ pub(crate) mod directory;
 mod entries;
 pub(crate) mod links;
 pub(crate) mod mkdir;
+pub(crate) mod receipt;
 pub(crate) mod remove;
 pub(crate) mod rename;
 pub(crate) mod transfer;
@@ -100,6 +101,12 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if operation == receipt::FLAG {
+        if kind != FileType::Socket || offset != 0 || length != receipt::LIMIT {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return receipt::serve(&input, &mut output);
+    }
     if operation == transfer::FLAG {
         if kind != FileType::Socket || offset != 0 || length != transfer::LIMIT {
             return Err(io::ErrorKind::InvalidInput.into());
@@ -259,6 +266,7 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | access::MODE
             | access::ACL
             | directory::TREE
+            | receipt::FLAG
             | remove::FILE
             | remove::DIR
             | entries::FLAG

@@ -315,34 +315,12 @@ impl VfsBackend for LocalBackend {
         >,
     > {
         {
-            let future = {
-                let payload = payload.clone();
-                let original = original.clone();
-                blocking::run(context.child(), move || {
-                    use std::os::unix::ffi::OsStrExt;
-                    context.check()?;
-                    let path =
-                        std::path::Path::new(std::ffi::OsStr::from_bytes(payload.local_bytes()));
-                    for location in trash::discover_all_with_context(&context)? {
-                        if path.parent() != Some(location.root.join("files").as_path()) {
-                            continue;
-                        }
-                        let (entries, _) = trash::list_with_context(&location, &context)?;
-                        for entry in entries {
-                            context.check()?;
-                            if entry.object_path != path
-                                || entry.original.as_os_str().as_bytes() != original.local_bytes()
-                            {
-                                continue;
-                            }
-                            if trash::matches_receipt(&entry, info, &payload)? {
-                                return Ok(entry);
-                            }
-                        }
-                    }
-                    Err(VfsError::SourceChanged { uri: payload })
-                })
-            };
+            let future = hics_fm_vfs::boxed_request(mounted_read::receipt::resolve(
+                payload.clone(),
+                original.clone(),
+                info,
+                context,
+            ));
             hics_fm_vfs::telemetry::ListingScheme::File
                 .measure_request(hics_fm_vfs::telemetry::RequestOperation::ResolveTrashed, future)
         }

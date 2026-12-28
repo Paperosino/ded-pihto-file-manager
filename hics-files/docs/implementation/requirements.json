@@ -33744,7 +33744,9 @@
         "crates/hics-fm-backend-local/src/mounted_read/activation.rs",
         "crates/hics-fm-backend-local/src/copy/execute.rs",
         "crates/hics-fm-backend-local/src/mounted_read/transfer.rs",
-        "crates/hics-fm-backend-local/src/mounted_read/transfer/wire.rs"
+        "crates/hics-fm-backend-local/src/mounted_read/transfer/wire.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/receipt.rs",
+        "crates/hics-fm-backend-local/src/trash.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-105.json",
@@ -33765,7 +33767,7 @@
         "crates/hics-fm-ops/tests/create_file.rs",
         "crates/hics-fm-backend-local/tests/ancestry.rs"
       ],
-      "remaining": "Проверить корзину, именованную стадию NFS при принудительном завершении, прямую запись при нехватке места на подключённом томе и остальные потенциально блокирующие маршруты."
+      "remaining": "Проверить изменение и перечисление корзины, включая Qt, именованную стадию NFS при принудительном завершении, прямую запись при нехватке места на подключённом томе и остальные потенциально блокирующие маршруты."
     },
     {
       "id": "REQ-VFS-106",
@@ -33820,7 +33822,9 @@
         "crates/hics-fm-backend-local/src/mounted_read/activation.rs",
         "crates/hics-fm-backend-local/src/copy/execute.rs",
         "crates/hics-fm-backend-local/src/mounted_read/transfer.rs",
-        "crates/hics-fm-backend-local/src/mounted_read/transfer/wire.rs"
+        "crates/hics-fm-backend-local/src/mounted_read/transfer/wire.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/receipt.rs",
+        "crates/hics-fm-backend-local/src/trash.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-107.json",
@@ -33839,7 +33843,7 @@
         "crates/hics-fm-ops/tests/create_file.rs",
         "crates/hics-fm-backend-local/tests/ancestry.rs"
       ],
-      "remaining": "Проверить корзину, именованную стадию NFS при принудительном завершении, прямую запись при нехватке места на подключённом томе и остальные потенциально блокирующие маршруты."
+      "remaining": "Проверить изменение и перечисление корзины, включая Qt, именованную стадию NFS при принудительном завершении, прямую запись при нехватке места на подключённом томе и остальные потенциально блокирующие маршруты."
     },
     {
       "id": "REQ-VFS-201",

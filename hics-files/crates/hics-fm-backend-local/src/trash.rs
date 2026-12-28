@@ -577,6 +577,52 @@ fn recorded_source(parent: &File, leaf: &std::ffi::CStr, uri: &Uri) -> Result<Pa
     Ok(path.join(OsStr::from_bytes(leaf.to_bytes())))
 }
 
+/// Resolve only the requested receipt. Discovery would probe every mount, and
+/// listing the entire trash would also touch unrelated children and sidecars.
+pub(crate) fn resolve_receipt(
+    payload: &Uri,
+    original: &Uri,
+    expected: LocalIdentity,
+) -> Result<TrashEntry, VfsError> {
+    let changed = || VfsError::SourceChanged { uri: payload.clone() };
+    let path = Path::new(OsStr::from_bytes(payload.local_bytes()));
+    let name = path.file_name().ok_or_else(changed)?;
+    let root = path.parent().and_then(Path::parent).ok_or_else(changed)?;
+    if root.components().any(|c| c == Component::ParentDir)
+        || root.join("files").join(name).as_os_str().as_bytes() != payload.local_bytes()
+    {
+        return Err(changed());
+    }
+    // Even an absolute Path in the sidecar must belong to a real home or
+    // mount-scoped trash. Never treat a caller-supplied directory as trusted.
+    let base = relative_base(root).ok_or_else(changed)?;
+    let pinned = location::checked_root(root, current_uid())?;
+    let files = child_directory(&pinned, c"files", path)?;
+    let info = child_directory(&pinned, c"info", root)?;
+    let mut sidecar = name.to_owned();
+    sidecar.push(OsStr::from_bytes(INFO_SUFFIX));
+    let info_path = root.join("info").join(sidecar);
+    let file = open_info(&info, &info_path).map_err(|_| changed())?;
+    let record = read_record(&file, &info_path, Some(&base)).map_err(|_| changed())?;
+    if record.original.as_os_str().as_bytes() != original.local_bytes() {
+        return Err(changed());
+    }
+    rustix::fs::statat(&files, name, rustix::fs::AtFlags::SYMLINK_NOFOLLOW)
+        .map_err(|_| changed())?;
+    let entry = TrashEntry {
+        name: name.to_owned(),
+        original: record.original,
+        deletion_date: record.date,
+        info_path,
+        object_path: path.to_owned(),
+        info_identity: record.identity,
+    };
+    if !matches_receipt(&entry, expected, payload)? {
+        return Err(changed());
+    }
+    Ok(entry)
+}
+
 mod manage;
 pub(crate) use manage::matches_receipt;
 pub use manage::original_path_of;

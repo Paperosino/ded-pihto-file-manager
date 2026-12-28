@@ -23,6 +23,9 @@ static const char *component(const char *path) {
   for (int i = 0; stalled[i].path; ++i)
     if (!strcmp(path, stalled[i].path))
       return path + 1;
+  if (!strcmp(path, "/Trash") || !strcmp(path, "/Trash/files") ||
+      !strcmp(path, "/Trash/info") || !strcmp(path, "/Trash/files/receipt") ||
+      !strcmp(path, "/Trash/info/receipt.trashinfo")) return path + 1;
   if (!strcmp(path, "/"))
     return ".";
   if (!strncmp(path, "/copy-", 6)) {
@@ -182,8 +185,19 @@ static int read_source(const char *path, char *data, size_t count,
                        off_t offset, struct fuse_file_info *fi) {
   (void)fi;
   const char *name = component(path);
-  if (!name || strncmp(name, "copy-", 5)) return -EIO;
-  if (!offset) {
+  if (!name) return -EIO;
+  if (!strcmp(name, "Trash/info/receipt.trashinfo")) {
+    if (worker("--hics-mounted-trash-receipt")) return -EPERM;
+    if (!offset && !faccessat(root, "arm-receipt-cancel", F_OK, 0)) {
+      int rc = directory_probe("receipt-cancel", "--hics-mounted-trash-receipt");
+      if (rc) return rc;
+    }
+    if (!offset && !faccessat(root, "arm-receipt-timeout", F_OK, 0)) {
+      int rc = directory_probe("receipt-timeout", "--hics-mounted-trash-receipt");
+      if (rc) return rc;
+    }
+  } else if (strncmp(name, "copy-", 5)) return -EIO;
+  else if (!offset) {
     int rc = directory_probe(name, "--hics-mounted-copy");
     if (rc) return rc;
   }
