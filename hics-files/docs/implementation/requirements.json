@@ -1943,9 +1943,22 @@
       "source": "docs/spec/04-architecture.md",
       "line": 458,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/build.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "qml/ui.qrc",
+        "qml/Hics/Files/qmldir",
+        "scripts/qml_tooling.py",
+        "CMakeLists.txt"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARC-041.json",
+        "scripts/check-qml-type-inventory.py",
+        "scripts/test-qml-exports.sh",
+        "scripts/test-qml-tooling-install.py",
+        "docs/implementation/CI_AND_VISUAL_GUIDE.md"
+      ]
     },
     {
       "id": "REQ-ARC-042",
@@ -9365,9 +9378,17 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 150,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/check-capture-policy.py",
+        "../.github/workflows/qml-source-contracts.yml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-125.json",
+        "docs/implementation/PORTAL_AND_INSTALL.md",
+        "docs/implementation/audits/int125-0849.md",
+        "scripts/test-oracles.py"
+      ]
     },
     {
       "id": "REQ-INT-126",
@@ -26672,9 +26693,18 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 291,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-core/src/lib.rs",
+        "crates/hics-fm-core/src/variants.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-027.json",
+        "scripts/check-core-examples.py",
+        "docs/implementation/audits/test027-0849.md",
+        "docs/implementation/audits/core-receivers0949.md",
+        "docs/implementation/audits/core-review1010.md"
+      ]
     },
     {
       "id": "REQ-TEST-028",

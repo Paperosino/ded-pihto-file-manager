@@ -6,7 +6,9 @@ cd "$(dirname "$0")/.."
 build=$(mktemp -d "${TMPDIR:?set TMPDIR to disk storage}/qml-export.XXXXXXXX")
 trap 'python3 -B -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$build"' EXIT
 cmake -S . -B "$build"
-cargo build --offline --locked --workspace --message-format=json-render-diagnostics |
+# Keep the acceptance build's feature graph. --workspace can relink the
+# GUI with different features between fingerprinting and visual capture.
+cargo build --locked --offline -p hics-fm-app -p hics-fm-cli --message-format=json-render-diagnostics |
     python3 -B scripts/check-qml-type-inventory.py --strict --self-test --cargo-json \
         --destination "$build/qml-tooling"
 ctest --test-dir "$build" --no-tests=error -V -R '^qml-tooling-install$'

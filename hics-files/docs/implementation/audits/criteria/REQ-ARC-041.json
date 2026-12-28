@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "REQ-ARC-041",
+  "spec": "| REQ-ARC-041 | Все типы, видимые в QML, MUST иметь `QML_ELEMENT`/`QML_NAMED_ELEMENT` и попадать в `qmldir`. | MUST |",
+  "build": "fe111510 · Linux x86_64",
+  "review": "Для CXX-Qt 0.7.3 проверяется раскрытие QML_NAMED_ELEMENT в Qt 6.12.1. Псевдонимы моделей проверяются в обоих модулях.",
+  "criteria": [
+    {
+      "condition": "Компоненты QML и ресурсы",
+      "route": "Манифест файлов и qrc, запуск представлений",
+      "expected": "Каждый компонент с правильным singleton и путём",
+      "observed": "67 компонентов сверены с qrc и qmldir. Проба VIEWS загружает приложение.",
+      "probes": [
+        "script:qml-exports",
+        "gui:VIEWS"
+      ],
+      "check": "script:qml-exports, gui:VIEWS",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Имена нативных типов",
+      "route": "Проверка регистраций, заголовков и метаданных модулей",
+      "expected": "Без пропусков, повторов или чужих имён",
+      "observed": "14 классов CXX-Qt проверены по QML.Element. Три класса Blobs и пять Native используют макросы, ещё три Native — псевдонимы моделей.",
+      "probes": [
+        "script:qml-exports",
+        "gui:VIEWS"
+      ],
+      "check": "script:qml-exports, gui:VIEWS",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Установка метаданных",
+      "route": "Чистый DESTDIR и повторная установка без Native/plugin.qmltypes",
+      "expected": "25 экспортов, повреждённая установка отвергнута",
+      "observed": "Сверены 14 + 3 + 8 экспортов. После изъятия описания Native получен отказ по отсутствующему файлу.",
+      "probes": [
+        "script:qml-exports",
+        "gui:VIEWS"
+      ],
+      "check": "script:qml-exports, gui:VIEWS",
+      "verdict": "PASS"
+    }
+  ]
+}

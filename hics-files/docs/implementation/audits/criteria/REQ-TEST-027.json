@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-027",
+  "spec": "| REQ-TEST-027 | Каждый публичный API-пункт `hics-fm-core` MUST иметь хотя бы один doc-тест (`cargo test --doc`). | SHOULD |",
+  "build": "fe111510 · Linux x86_64",
+  "review": "Групповые примеры проверяют несколько методов. Перегрузки, поля и реализации трейтов дополнительно сверены вручную. Отрицательные примеры не заменяют исполняемые.",
+  "criteria": [
+    {
+      "condition": "Покрытие публичного API",
+      "route": "Перечень имён, сопоставление получателей, проверка типов и вариантов",
+      "expected": "Все публичные операции представлены в выполняемых блоках",
+      "observed": "Сверены имена функций и полей, одноимённые методы и варианты. Дополнены Glob, Fuzzy, Display, Default, Error, ранги и поля идентификаторов.",
+      "probes": [
+        "script:core-examples"
+      ],
+      "check": "script:core-examples",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Запуск rustdoc",
+      "route": "cargo test --locked --offline --doc -p hics-fm-core",
+      "expected": "Число успешных тестов совпадает с инвентаризацией, пропусков нет",
+      "observed": "50 выполняемых блоков и два compile_fail в инвентаризации, пропуски и фильтры запрещены.",
+      "probes": [
+        "script:core-examples"
+      ],
+      "check": "script:core-examples",
+      "verdict": "PASS"
+    }
+  ]
+}

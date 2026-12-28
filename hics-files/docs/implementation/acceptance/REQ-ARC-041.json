@@ -1,0 +1,116 @@
+{
+  "id": "REQ-ARC-041",
+  "schema": 2,
+  "sources": "28cccffd11bb182c886969d73574638f526caba14d0237c38a7eeb9d2114b8cd",
+  "requirement": "7f44297404f8436cf2e080710add86bc51a93dbe9f230d0e225bd5cd20bd6d8a",
+  "matrix": "98f6e97e7c4b3432c012d0a8402041a15672eba12978de70440f7f51ca4556ed",
+  "spec": "0f515b77a36eb021465aa74b95e2d259ca4149182714c3012633d0ff9063cb5c",
+  "status": "PASS",
+  "mode": "development",
+  "base": "8986eaaf11f02a8e98703c333f9c9584dfe01258",
+  "binary": "8c7246094a0383586f7ebd1a2fc3cb325ab83940fc310ed848b43a39d3828836",
+  "cli": "c8748df4504e6d61e1e70fca7329630f437fd8caabc2a76a56bd35dc2674fc3e",
+  "environment": "34654c237e83da367db272956d48f273fbf80489d11ad85ed1739e51594b99a3",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aad85613a6810a12d552ecd8cb96c6b8e9d19cbcf51b764c9a81272677955425"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "a00847489a093074776f09fd716f58bb7945889d0dee5c087d4ecc98fd68a4bc",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "620bb6f9e40812c2d9f234d1f560432f38f7cf8dc2a12b17991c8a31669a3a28",
+      "cacheKey": "26f64362040c8ea1aeadaa0739e49b30d5cf8110df91dafe37d72be0966ee832",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7af8b4df21ef4ac0d569b1720e8e48054fbf555a94cac2ff2830784b96f7b86f",
+      "cacheKey": "91d39788841299e5357cc6e549e17a5c30e9a46d3b271f49b8c89ef254ea7c95",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "30e8a076e26a931dad44c2064ee288824489a10f25104fb8e1cf748c2983a04e",
+      "cacheKey": "3a53ba0477a51326a1549e612418dc710cc06002ec2ff6c6317ce71c28bf34b9",
+      "reused": false
+    },
+    "script:qml-exports": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cc3ae2ca098a4cfe14eef507ee4f8f1d8daa90aa2c88e6586227206257ae3da6"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "969899bf76052afb92a0316e7e1059415adf85b270230224b1c683d25b31f05b",
+      "cacheKey": "484bdaa67ad4f4cdbd5fe3a0b40abe86dfc91aeffc44f743f1516e1e1321c5b3",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "882ebe76377dd69ec279e82b75ac84f879cf02a808268a3abdb5e439e3108b88",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "18021e0ce9898de3f719a122e6218fbea4f213eb5291467fdaf74cfc7371e41f",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "39573f8b0ea88254f0d75aa056323c3b04271a5f8cb71c3c81a6ac02c86fc34a",
+      "cacheKey": "1f9413224c5cca81f2ac2ef3a86f541353eac391b9ab6227d35fa2ead8a270df",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "51821fb5934ade965c0eb688eb36769eed465ead68b9026ac6eb70fb485210c3",
+      "cacheKey": "30fc41302f407d1742368b3e39211909717c0f606ecaae2bf61e514004dfa831",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1191db5d196b8b6d990bcb26e78c3cb91b2f5d91423e533823574d8d4c410c29"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3f3d75873bb9c7f8dd0d3cc097aef16f79688cdcd77e7042abb9e05ed8a04cc"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "933945b61d95e09b8ea2dfa4a23c89479bd775bcef8287d5a0e6d6623339b304"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/3071673-5.png",
+      "png": "728f01a731620e61ba702a46ece1dec5dc91b9721d6f77f2b25967d19de97176",
+      "observation": "Светлая тема, домашняя папка. В режиме «Значки» видны folder, file2.txt и file10.txt с типами, подсказка размера 32 px и счётчик 1 из 3. Ещё заметен затухающий список. Кадр подтверждает загрузку представления, завершение анимации по нему не оценивалось."
+    }
+  }
+}
