@@ -88,6 +88,7 @@ class Oracles(unittest.TestCase):
                        "direct occupied verified",
                        "direct ok verified",
                        "direct full verified",
+                       "tree size root cancelled and child timed out during local navigation",
                        "direct late verified"):
             with self.assertRaisesRegex(ValueError, "mounted " + result):
                 cli.audit_script("script:mounted-mkdir", "\n".join(cases))
@@ -164,6 +165,7 @@ class Oracles(unittest.TestCase):
             "PASS: NFS empty file identity, exclusive create and symlink preserved",
             "PASS: NFS mkdir checked parent, durable identity, collision and plain create",
             "PASS: NFS listing 130 sizes, 132 identities and both symlink states",
+            "PASS: NFS pinned tree size, hidden file, hardlink and external symlink",
             "PASS: NFS listing open, local directory, cancellation, deadline and reap",
             *[f"PASS: NFS Qt {op} denied, server values preserved"
               for op in ("tag-add", "field-update", "rating", "comment")],

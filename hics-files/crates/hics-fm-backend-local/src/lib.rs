@@ -679,20 +679,7 @@ impl LocalBackend {
                 .await?;
             let root_id =
                 root.local_identity.ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
-            let root_uri = uri.clone();
-            let anchor = blocking::run(context.child(), move || {
-                let bytes = root_uri.local_bytes();
-                let len = bytes.iter().rposition(|b| *b != b'/').map_or(1, |i| i + 1);
-                let file = namespace::entry(
-                    bytes
-                        .get(..len)
-                        .ok_or_else(|| VfsError::InvalidInput("invalid root path".into()))?,
-                    libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
-                )
-                .map_err(|e| VfsError::from_io(e, &root_uri))?;
-                Ok((std::sync::Arc::new(file), len))
-            })
-            .await?;
+            let anchor = mounted_read::pin_tree(&uri, &context).await?;
             let mount = root_id.mount_id.or(root.mnt_id);
             let mut visited = std::collections::HashSet::from([(mount, root_id.inode)]);
             let root_path = uri.clone();

@@ -147,6 +147,10 @@ async fn root_squash() -> Result<(), Box<dyn std::error::Error>> {
     let size = fgetxattr(&server, key, buffer.as_mut_slice())?;
     assert_eq!(&buffer[..size], b"before");
 
+    fs::create_dir_all("/export/size-tree/sub/deep")?;
+    fs::write("/export/size-tree/sub/deep/.file", b"1234567")?;
+    fs::hard_link("/export/size-tree/sub/deep/.file", "/export/size-tree/other")?;
+    std::os::unix::fs::symlink("../../rows", "/export/size-tree/sub/outside")?;
     let directory = std::path::Path::new("/export/rows");
     fs::create_dir(directory)?;
     for index in 1..=130 {
@@ -350,6 +354,19 @@ async fn interrupted_stage(
 
 async fn ordinary_copy() -> Result<(), Box<dyn std::error::Error>> {
     mounted_entries().await?;
+    let tree = Uri::parse("file:///mnt/size-tree/")?;
+    let tally = tokio::time::timeout(
+        Duration::from_secs(5),
+        LocalBackend.directory_size(&tree, OpContext::new(DirGeneration(25))),
+    )
+    .await??;
+    assert_eq!((tally.entries(), tally.duplicates(), tally.skipped), (5, 1, 0));
+    let expected = 7
+        + std::fs::metadata("/mnt/size-tree/sub")?.len()
+        + std::fs::metadata("/mnt/size-tree/sub/deep")?.len()
+        + std::fs::symlink_metadata("/mnt/size-tree/sub/outside")?.len();
+    assert_eq!(tally.logical(), expected);
+    println!("PASS: NFS pinned tree size, hidden file, hardlink and external symlink");
     mounted_mkdir().await?;
     let mounts = MountPlan::load().await;
     let input = Uri::parse("file:///export/root-probe")?;

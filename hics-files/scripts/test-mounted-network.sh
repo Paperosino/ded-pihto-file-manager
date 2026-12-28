@@ -379,6 +379,7 @@ grep '^PASS:' boot.log
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     grep -q '^PASS: NFS stat saturation, independent local metadata, cancellation and reap' boot.log
     grep -q '^PASS: NFS listing 130 sizes, 132 identities and both symlink states' boot.log
+    grep -q '^PASS: NFS pinned tree size, hidden file, hardlink and external symlink' boot.log
     grep -q '^PASS: NFS mkdir checked parent, durable identity, collision and plain create' boot.log
     grep -q '^PASS: NFS empty file identity, exclusive create and symlink preserved' boot.log
     grep -q '^PASS: NFS listing open, local directory, cancellation, deadline and reap' boot.log

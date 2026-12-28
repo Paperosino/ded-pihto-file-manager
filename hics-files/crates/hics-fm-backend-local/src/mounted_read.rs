@@ -23,7 +23,7 @@ use hics_fm_vfs::{
     OpContext, ReadRequest, VfsError,
     child_guard::{Kill, clean_descriptors},
 };
-pub(super) use open::{list_remote, open_remote};
+pub(super) use open::{list_relative, list_remote, open_remote, pin_tree};
 use rustix::process::{Pid, Signal};
 pub(super) use stat::{remote_stat, space_path};
 use std::{
@@ -207,7 +207,10 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         }
         return stat::serve(&input, &mut output, offset);
     }
-    if matches!(operation, open::OPEN | open::LIST | open::GUARDED) {
+    if matches!(
+        operation,
+        open::OPEN | open::LIST | open::GUARDED | open::TREE_ROOT | open::TREE_CHILD
+    ) {
         if kind != FileType::Socket || offset != 0 || length != 0 {
             return Err(io::ErrorKind::InvalidInput.into());
         }
@@ -278,6 +281,8 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | DIRECTORY
             | open::OPEN
             | open::LIST
+            | open::TREE_ROOT
+            | open::TREE_CHILD
             | open::GUARDED
             | mkdir::FLAG
             | mkdir::FILE

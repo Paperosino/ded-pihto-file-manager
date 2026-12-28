@@ -701,10 +701,12 @@ def check_open(app, work):
     parent = str(os.getpid())
     args = (parent, "0", "0")
 
-    def request(packet, error=0, argv=args, extra=(), operation="--hics-mounted-open", folder=None):
+    def request(packet, error=0, argv=args, extra=(), operation="--hics-mounted-open", folder=None, anchor=None):
         client, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         with client, child:
             client.send(packet)
+            if anchor is not None:
+                socket.send_fds(client, [b"S"], [anchor])
             result = subprocess.run(
                 [app, operation, *argv], env={}, cwd="/", stdin=child,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10,
@@ -790,6 +792,29 @@ def check_open(app, work):
                 request(via_link + suffix, errno.ENOTDIR, operation=op)
             else:
                 request(via_link + suffix, operation=op, folder=folder)
+    root_op = "--hics-mounted-tree-root"
+    request(via_link + b"///", errno.ENOTDIR, operation=root_op)
+    sub = "--hics-mounted-tree-child"
+    request(b".", None, operation=sub)
+    base = Path(work) / "pinned-tree"
+    base.mkdir()
+    branch = base / os.fsdecode(b"branch-\xff")
+    branch.mkdir()
+    (branch / "sentinel").touch()
+    (base / "redirect").symlink_to(branch.name)
+    root_fd = os.open(base, os.O_DIRECTORY | os.O_PATH)
+    try:
+        moved = base.with_name("old-tree")
+        base.rename(moved)
+        base.mkdir()
+        (base / branch.name).mkdir()
+        request(os.fsencode(branch.name), operation=sub, folder=moved / branch.name, anchor=root_fd)
+        request(b"redirect", errno.ELOOP, operation=sub, anchor=root_fd)
+        for packet in (b"../outside", b"/etc", b"dir/../x", b".\x00", b"a"*4096):
+            request(packet, None, operation=sub, anchor=root_fd)
+    finally:
+        os.close(root_fd)
+    print("PASS mounted tree: pinned ancestor, raw name, missing descriptor, link and traversal")
     print("PASS mounted listing open: raw name, pinned cursor, symlink policy and packet refusal")
     print("PASS mounted open: pinned raw name, descriptor, packet limits, errno, invalid requests")
 

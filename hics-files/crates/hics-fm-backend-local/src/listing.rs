@@ -226,22 +226,28 @@ pub(super) fn list_directory(
     };
     // Ordinary navigation may select a directory symlink. Resolve that once
     // with O_PATH, then enumerate "." relative to the pinned directory.
+    let mut remote_anchor = None;
     let local_pin = if let Some((root, prefix)) = anchor {
         use rustix::fs::{Mode, OFlags, ResolveFlags};
         let suffix =
             path.get(*prefix..).ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
         let suffix = suffix.strip_prefix(b"/").unwrap_or(suffix);
         let relative = if suffix.is_empty() { b".".as_slice() } else { suffix };
-        match namespace::confined(
-            root.as_ref(),
-            OsStr::from_bytes(relative),
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-            Mode::empty(),
-            ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
-        ) {
-            Ok(fd) => Some(std::fs::File::from(fd)),
+        if crate::mounted_read::remote(root) {
+            remote_anchor = Some((root, relative));
+            None
+        } else {
+            match namespace::confined(
+                root.as_ref(),
+                OsStr::from_bytes(relative),
+                OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+                Mode::empty(),
+                ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
+            ) {
+                Ok(fd) => Some(std::fs::File::from(fd)),
 
-            Err(e) => return Err(VfsError::from_io(e.into(), uri)),
+                Err(e) => return Err(VfsError::from_io(e.into(), uri)),
+            }
         }
     } else if crate::mounted_read::isolate(std::slice::from_ref(uri)) {
         None
@@ -266,6 +272,8 @@ pub(super) fn list_directory(
             )
             .map_err(|error| VfsError::from_io(error, uri))?,
         )
+    } else if let Some((root, relative)) = remote_anchor {
+        crate::mounted_read::list_relative(uri, root, relative, context)?
     } else {
         // Never re-resolve the name in this process after a remote or ambiguous
         // lookup. The worker returns the opened directory, not just its path.

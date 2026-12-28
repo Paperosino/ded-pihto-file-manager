@@ -246,6 +246,7 @@ def audit_script(stage,text):
             "PASS: NFS empty file identity, exclusive create and symlink preserved",
             "PASS: NFS mkdir checked parent, durable identity, collision and plain create",
             "PASS: NFS listing 130 sizes, 132 identities and both symlink states",
+            "PASS: NFS pinned tree size, hidden file, hardlink and external symlink",
             "PASS: NFS listing open, local directory, cancellation, deadline and reap",
             *[f"PASS: NFS Qt {op} denied, server values preserved"
               for op in ("tag-add", "field-update", "rating", "comment")],
@@ -656,6 +657,7 @@ def audit_script(stage,text):
                            "PASS mounted direct occupied verified",
                            "PASS mounted direct ok verified",
                            "PASS mounted direct full verified",
+                           "PASS mounted tree size root cancelled and child timed out during local navigation",
                            "PASS mounted direct late verified"])
         exact_lines(text, [f"PASS mounted transfer {case} worker, progress and publication"
                            for case in ("ok", "grant", "pause", "cancel", "timeout", "conflict", "batch", "swap")])
@@ -676,6 +678,7 @@ def audit_script(stage,text):
             "PASS mounted rename: raw link, pinned parents, both guards, wrong token, target race",
             "PASS mounted mkdir: raw name, pinned parent and invalid authorisation",
             "PASS mounted listing open: raw name, pinned cursor, symlink policy and packet refusal",
+            "PASS mounted tree: pinned ancestor, raw name, missing descriptor, link and traversal",
             "PASS mounted open: pinned raw name, descriptor, packet limits, errno, invalid requests",
             "PASS mounted stat: raw names, symlink modes, metadata mask, errno, invalid requests",
             "PASS mounted space path: raw names, fstatvfs, final symlink, errno, invalid requests",

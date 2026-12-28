@@ -10,6 +10,8 @@ use std::{
     process::Stdio,
 };
 
+pub(super) const TREE_ROOT: &str = "--hics-mounted-tree-root";
+pub(super) const TREE_CHILD: &str = "--hics-mounted-tree-child";
 pub(super) const LIST: &str = "--hics-mounted-list-open";
 pub(super) const GUARDED: &str = "--hics-mounted-list-guarded";
 pub(super) const OPEN: &str = "--hics-mounted-open";
@@ -51,16 +53,45 @@ pub(super) fn serve_open(
     input: &io::Stdin,
     output: &mut impl Write,
 ) -> io::Result<()> {
-    let name = receive_name(input)?;
+    let name = if operation == TREE_CHILD {
+        let mut bytes = vec![0; 4096];
+        receive_packet(input, &mut bytes)?;
+        if bytes.len() >= 4096
+            || bytes.starts_with(b"/")
+            || bytes.contains(&0)
+            || bytes.split(|c| *c == b'/').any(|part| part == b"..")
+        {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        bytes
+    } else {
+        receive_name(input)?
+    };
     let opened = match operation {
         OPEN => crate::handle::open_file(&name),
         LIST => crate::namespace::entry(&name, libc::O_RDONLY | libc::O_DIRECTORY),
-        GUARDED => {
+        TREE_CHILD => {
+            use rustix::fs::{Mode, OFlags, ResolveFlags};
+            use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+            let root = receive_descriptor(input)?;
+            crate::namespace::confined(
+                &root,
+                OsStr::from_bytes(&name),
+                OFlags::RDONLY | OFlags::DIRECTORY,
+                Mode::empty(),
+                ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
+            )
+            .map(File::from)
+            .map_err(io::Error::from)
+        },
+        GUARDED | TREE_ROOT => {
             // A trailing separator otherwise makes the link an intermediate component.
             let end = name.iter().rposition(|b| *b != b'/').map_or(1, |i| i + 1);
             crate::namespace::entry(
                 &name[..end],
-                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+                (if operation == TREE_ROOT { libc::O_PATH } else { libc::O_RDONLY })
+                    | libc::O_DIRECTORY
+                    | libc::O_NOFOLLOW,
             )
         },
         _ => return Err(io::ErrorKind::InvalidInput.into()),
@@ -88,28 +119,75 @@ pub(super) fn channel(path: &[u8]) -> io::Result<(UnixDatagram, Stdio)> {
     Ok((parent, Stdio::from(OwnedFd::from(child))))
 }
 
-async fn acquire(operation: &'static str, path: &[u8]) -> io::Result<File> {
+async fn acquire(
+    operation: &'static str,
+    path: &[u8],
+    anchor: Option<(&File, &[u8])>,
+) -> io::Result<File> {
     let permit = CHILDREN.acquire().await.map_err(|_| io::ErrorKind::Interrupted)?;
-    let (parent, child) = channel(path)?;
+    let (parent, child) = channel(anchor.map_or(path, |(_, name)| name))?;
+    if let Some((root, _)) = anchor {
+        send_descriptor(&parent, root)?;
+    }
     launch(permit, operation, 0, 0, move || Ok(child)).await?;
     receive_descriptor(&parent).map(File::from)
 }
 
 pub(crate) async fn open_remote(uri: &Uri, cx: &OpContext) -> Result<File, VfsError> {
-    bounded_open(OPEN, uri, cx).await
+    bounded_open(OPEN, uri, cx, None).await
 }
 
 pub(crate) fn list_remote(uri: &Uri, guarded: bool, cx: &OpContext) -> Result<File, VfsError> {
     let runtime = tokio::runtime::Handle::try_current()
         .map_err(|e| VfsError::worker_failure("mounted.list.open", e))?;
     let cx = crate::handle::bounded(cx.child());
-    runtime.block_on(bounded_open(if guarded { GUARDED } else { LIST }, uri, &cx))
+    runtime.block_on(bounded_open(if guarded { GUARDED } else { LIST }, uri, &cx, None))
+}
+
+pub(crate) async fn pin_tree(
+    uri: &Uri,
+    cx: &OpContext,
+) -> Result<(std::sync::Arc<File>, usize), VfsError> {
+    let cx = crate::handle::bounded(cx.child());
+    let bytes = uri.local_bytes();
+    let len = bytes.iter().rposition(|b| *b != b'/').map_or(1, |i| i + 1);
+    let target = uri.clone();
+    let pin = crate::blocking::run_read(cx.child(), move |_| {
+        if super::isolate(std::slice::from_ref(&target)) {
+            return Ok(None);
+        }
+        let path = target
+            .local_bytes()
+            .get(..len)
+            .ok_or_else(|| VfsError::InvalidInput("invalid root path".into()))?;
+        crate::namespace::local_entry(path, libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW)
+            .map_err(|e| VfsError::from_io(e, &target))
+    })
+    .await?;
+    let file = match pin {
+        Some(file) => file,
+        None => bounded_open(TREE_ROOT, uri, &cx, None).await?,
+    };
+    Ok((std::sync::Arc::new(file), len))
+}
+
+pub(crate) fn list_relative(
+    uri: &Uri,
+    root: &File,
+    relative: &[u8],
+    cx: &OpContext,
+) -> Result<File, VfsError> {
+    let runtime = tokio::runtime::Handle::try_current()
+        .map_err(|e| VfsError::worker_failure("mounted.tree.open", e))?;
+    let cx = crate::handle::bounded(cx.child());
+    runtime.block_on(bounded_open(TREE_CHILD, uri, &cx, Some((root, relative))))
 }
 
 async fn bounded_open(
     operation: &'static str,
     uri: &Uri,
     cx: &OpContext,
+    anchor: Option<(&File, &[u8])>,
 ) -> Result<File, VfsError> {
     cx.check()?;
     let deadline =
@@ -118,7 +196,7 @@ async fn bounded_open(
         biased;
         () = cx.cancellation.cancelled() => Err(VfsError::Cancelled),
         () = tokio::time::sleep_until(deadline.into()) => Err(VfsError::Timeout),
-        result = acquire(operation, uri.local_bytes()) => {
+        result = acquire(operation, uri.local_bytes(),anchor) => {
             cx.check()?;
             result.map_err(|e| if operation == OPEN {
                 crate::handle::open_error(e, uri)

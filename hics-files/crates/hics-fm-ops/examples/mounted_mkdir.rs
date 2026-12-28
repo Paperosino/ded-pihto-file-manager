@@ -23,6 +23,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 #[path = "mounted_mkdir/direct.rs"]
 mod direct;
+#[path = "mounted_mkdir/tree_size.rs"]
+mod tree_size;
 
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     links(true).await?;
@@ -30,6 +32,7 @@ async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     receipt().await?;
     transfer().await?;
     direct::exercise().await?;
+    tree_size::exercise().await?;
     for op in ["mode", "acls", "meta"] {
         access(op).await?;
     }

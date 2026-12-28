@@ -54,6 +54,7 @@ static int length_change(const char *path,off_t size,struct fuse_file_info *fi) 
   return result;
 }
 static const char *component(const char *path) {
+  if (!strcmp(path, "/size-root") || !strcmp(path, "/size-child")) return path+1;
   for (int i = 0; stalled[i].path; ++i)
     if (!strcmp(path, stalled[i].path))
       return path + 1;
@@ -135,6 +136,10 @@ static int attributes(const char *path, struct stat *st,
     if (!strcmp(path, "/grant-cancel") && faccessat(root, "grant-ready", F_OK, 0))
       break;
     int rc = directory_probe(name, stalled[i].flag);
+    if (rc) return rc;
+  }
+  if (!strcmp(name,"size-root") && !worker("--hics-mounted-tree-root")) {
+    int rc = directory_probe(name,"--hics-mounted-tree-root");
     if (rc) return rc;
   }
   if (!strcmp(name, "put-before") && !faccessat(root,"arm-put-before",F_OK,0)) {
@@ -224,6 +229,12 @@ static int directory_probe(const char *name, const char *flag) {
     return -errno;
   close(fd);
   return acknowledge(name, !strcmp(name + 5, "ok") ? "ok" : "cancel");
+}
+static int tree_open(const char *path, struct fuse_file_info *fi) {
+  (void)fi;
+  if (!strcmp(path,"/size-child"))
+    return directory_probe("size-child","--hics-mounted-tree-child");
+  return 0;
 }
 static int panel_read(const char *path, void *buf, fuse_fill_dir_t fill,
                       off_t offset, struct fuse_file_info *fi,
@@ -446,6 +457,7 @@ int main(int argc, char **argv) {
                                       .write = write_info,
                                       .statfs = capacity,
                                       .truncate = length_change,
+                                      .opendir = tree_open,
                                       .readdir = panel_read,
                                       .chmod = change_mode,
                                       .getxattr = read_acl,
