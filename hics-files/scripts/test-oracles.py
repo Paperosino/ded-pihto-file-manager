@@ -16,6 +16,17 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_explicit_decision_required(self):
+        plan = rules.plan("REQ-RISK-004", {"criteria": []}, [])
+        stage = "script:risk-decisions"
+        self.assertIn(stage, plan["stages"])
+        marker = "PASS RISK-004 decisions R-P01"
+        cli.audit_script(stage, marker)
+        for bad in ("", "PASS RISK-004", marker + " R-P02", marker + "\n" + marker):
+            with self.assertRaises(ValueError):
+                cli.audit_script(stage, bad)
+
+
     def test_keymap_requires_both_routes_and_isolated_keys(self):
         plan = rules.plan("REQ-TEST-073", {"criteria": []}, [])
         for stage, markers in (

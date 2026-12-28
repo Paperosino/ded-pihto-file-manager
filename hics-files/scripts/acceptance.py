@@ -211,6 +211,9 @@ def audit_script(stage,text):
                           ("ENG-120", "ENG-123", "ENG-125", "ENG-128", "ENG-130",
                            "ENG-131", "ENG-132", "ENG-142", "ENG-187", "SEC-124")])
         require("Traceback" not in text, "integration policy exception")
+    elif stage=="script:risk-decisions":
+        decisions = [row for row in text.splitlines() if row.startswith("PASS RISK-004")]
+        require(decisions == ["PASS RISK-004 decisions R-P01"], "missing or unexpected risk decision")
     elif stage=="script:milestone-gate":
         exact_lines(text, ["PASS "+key for key in
                           ("PLAN-001", "PLAN-002", "PLAN-004", "PLAN-005", "PLAN-007",
@@ -1388,6 +1391,7 @@ def commands(out,binary,cases,selected,base):
         "script:ci-reports":PY+["scripts/test-ci-reports.py"],
         "script:quality":PY+["scripts/test-quality.py"],
         "script:integration-policy":PY+["scripts/test-integration-policy.py"],
+        "script:risk-decisions":PY+["scripts/test-milestone-gate.py"],
         "script:milestone-gate":PY+["scripts/test-milestone-gate.py","--output",out/"milestones"],
         "script:task-gate":PY+["scripts/test-task-gate.py"],
         "script:release-policy":PY+["qa/release/acceptance.py"],

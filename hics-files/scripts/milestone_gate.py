@@ -107,6 +107,36 @@ def schedule(docs):
     return plans
 
 
+def critical_decisions(docs):
+    """Match each maximum exposure to an explicit disposition in chapter 26."""
+    from datetime import date
+
+    plans = schedule(docs)
+    risks = docs[RISK]
+    high = {r[0] for r in rows(risks)
+            if r[0] in plans and r[1] != plans[r[0]][0] and r[-1] == "9"}
+    decisions = {}
+    section = risks.partition("## Решения по рискам с экспозицией 9\n")[2].split("\n## ", 1)[0]
+    for row in rows(section):
+        if row[0] == "Дата" or row[0].startswith("---"):
+            continue
+        require(len(row) == 4, "RISK-004", "malformed decision")
+        day, risk, status, reason = row
+        try:
+            date.fromisoformat(day)
+        except ValueError as error:
+            raise ValueError("RISK-004: invalid date") from error
+        require(status in ("Принят заказчиком", "Снят") and len(reason) >= 30,
+                "RISK-004", risk)
+        unique(decisions, risk, (day, status, reason), "RISK-004")
+    require(decisions.get("R-P01") == (
+        "2026-12-28", "Принят заказчиком",
+        "Разрешена глубокая кастомизация уровня Dolphin без количественного лимита и заморозки новых настроек."),
+        "RISK-004", "R-P01 requires an explicit customer decision")
+    require(high == decisions.keys(), "RISK-004", f"unmatched risks: {high ^ decisions.keys()}")
+    return decisions
+
+
 def review_changes(before, after):
     changes = {name for name in before.keys() | after.keys() if name != RISK
                and before.get(name, "").split() != after.get(name, "").split()}

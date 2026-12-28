@@ -19253,9 +19253,17 @@
       "source": "docs/spec/26-risks.md",
       "line": 241,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/spec/26-risks.md",
+        "scripts/milestone_gate.py",
+        "AGENTS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-RISK-004.json",
+        "scripts/test-milestone-gate.py",
+        "scripts/test-oracles.py"
+      ]
     },
     {
       "id": "REQ-RISK-005",

@@ -71,6 +71,18 @@ def main():
     print("PASS RISK-001")
     invalid("RISK-002", dict(retro=retro | {"R-P01": retro["R-P01"] | dict(trigger="old")}))
     print("PASS RISK-002")
+    decisions = gate.critical_decisions(docs)
+    decision, = [line for line in docs[gate.RISK].splitlines()
+                 if line.startswith("| 2026-12-28 | R-P01 |")]
+    for invalid_decision in ("", decision + "\n" + decision,
+                             decision.replace("Принят заказчиком", "Ожидает ответа"),
+                             decision.replace("2026-12-28", "2026-02-31"),
+                             decision.replace(decisions["R-P01"][2], "TODO")):
+        reject("RISK-004", gate.critical_decisions,
+               docs | {gate.RISK: docs[gate.RISK].replace(decision, invalid_decision)})
+    escalated = docs[gate.RISK].replace("| 2 | 3 | 6 |", "| 3 | 3 | 9 |", 1)
+    reject("RISK-004", gate.critical_decisions, docs | {gate.RISK: escalated})
+    print("PASS RISK-004 decisions", *sorted(decisions))
     changed = docs | {"new.md": "decision"}
     reject("RISK-003", gate.review_changes, docs, changed)
     change = "| new.md | R-T01 | Keep current model based on throughput |"
