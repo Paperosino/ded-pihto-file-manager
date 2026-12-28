@@ -738,6 +738,8 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-SEC-104","REQ-API-030","REQ-INT-167","REQ-API-005"}:
         names.update(("script:actions","script:action-permissions"))
         cases.add("EXTENSIONS")
+    if key == "REQ-PERF-006":
+        names.add("script:chapter-profiles")
     if key in {"REQ-PERF-001","REQ-PERF-010"}:
         names.update(("script:chapter-ci","script:ci-reports"))
     if key == "REQ-TEST-090":

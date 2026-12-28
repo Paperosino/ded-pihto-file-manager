@@ -403,6 +403,9 @@ def audit_script(stage,text):
                 and r["scroll_ms"]>=600000 and r["frames"]>=30 and len(r["minute_rss_kib"])==10
                 and min(r["minute_rss_kib"])>0 and 0<r["final_kib"]<=r["warm_kib"],
                 "incomplete recycling or increased RSS after ten minutes")
+    elif stage=="script:chapter-profiles":
+        require(len(re.findall(r"^PASS 59 chapter profiles [0-9a-f]{64}$",text,re.M))==1,
+                "missing verified chapter profiles")
     elif stage=="script:chapter-ci":
         exact_lines(text,["PASS 59 measured chapter budgets"])
         require(re.search(r"^Measured [0-9a-f]{40} exceeded ([0-9]|[1-5][0-9])$",text,re.M),"missing measured digest")
@@ -1504,6 +1507,9 @@ def commands(out,binary,cases,selected,base):
             "--artifacts",str(out/"thumbnail-render-space/evidence"),"--mode","space"],
         "script:view-budgets":PY+["scripts/test-view-budgets.py"],
         "script:view-recycling":PY+["scripts/view-perf.py",binary,"--recycling"],
+        "script:chapter-profiles":PY+["scripts/chapter_profiles.py","--check",
+            os.environ.get("HICS_CHAPTER_REPORT","missing-chapter-report"),
+            os.environ.get("HICS_CHAPTER_GRAPHS","missing-chapter-graphs")],
         "script:chapter-ci":PY+["scripts/chapter_ci.py","--verify"],
         "script:chapter-routes":PY+["scripts/check-chapter-routes.py"],
         "script:view-actions":PY+["scripts/view_actions.py",binary,"--quick"],

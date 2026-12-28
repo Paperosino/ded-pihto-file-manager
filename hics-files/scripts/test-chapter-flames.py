@@ -4,6 +4,9 @@ import tempfile
 import unittest
 
 import chapter_ci
+import chapter_profiles
+import json
+from unittest.mock import patch
 from chapter_flames import load_report, plan, verify
 
 
@@ -45,6 +48,54 @@ class Attachments(unittest.TestCase):
         path.symlink_to(self.entries[1]["file"])
         with self.assertRaisesRegex(ValueError, "regular SVG"):
             verify(self.report, self.directory)
+
+    def test_replay_publish_and_cleanup(self):
+        routes = {}
+        for entry in self.entries:
+            routes.setdefault(entry["route"], []).append(entry["name"])
+        seen = []
+
+        def capture(names, work):
+            seen.append(names)
+            path = work / "stacks"
+            path.write_text("test;work 15")
+            return path
+
+        def draw(path, entry, folder):
+            self.assertTrue(path.is_file())
+            (folder / entry["file"]).write_text(graph(entry["title"]))
+
+        target = self.directory / "result"
+        with patch.object(chapter_ci, "environment", return_value=self.report["profile"]), \
+                patch.object(chapter_profiles, "record", capture), \
+                patch.object(chapter_profiles, "render", draw):
+            chapter_profiles.collect(self.report, target, self.directory)
+            manifest = json.loads((target / "manifest.json").read_text())
+            self.assertEqual(list(routes.values()), seen)
+            self.assertEqual(len(manifest["graphs"]), 59)
+            self.assertEqual(set(manifest["routes"]), set(routes))
+            self.assertEqual(chapter_profiles.check_bundle(self.report, target),
+                             manifest["report_sha256"])
+            manifest["routes"].popitem()
+            (target / "manifest.json").write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "coverage"):
+                chapter_profiles.check_bundle(self.report, target)
+            with self.assertRaisesRegex(ValueError, "new profile"):
+                chapter_profiles.collect(self.report, target, self.directory)
+
+        failed = self.directory / "failure"
+        before = set(self.directory.iterdir())
+        with patch.object(chapter_ci, "environment", return_value=self.report["profile"]), \
+                patch.object(chapter_profiles, "record", capture), \
+                patch.object(chapter_profiles, "render", side_effect=ValueError("broken renderer")):
+            with self.assertRaisesRegex(ValueError, "broken renderer"):
+                chapter_profiles.collect(self.report, failed, self.directory)
+        self.assertEqual(set(self.directory.iterdir()), before)
+
+    def test_stale_machine(self):
+        with patch.object(chapter_ci, "environment", return_value={}):
+            with self.assertRaisesRegex(ValueError, "machine changed"):
+                chapter_profiles.collect(self.report, self.directory / "out", self.directory)
 
     def test_revision_and_coverage(self):
         self.report["profile"]["sha"] = "1" * 40

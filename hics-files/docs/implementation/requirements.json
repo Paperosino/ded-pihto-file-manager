@@ -18438,9 +18438,18 @@
       "source": "docs/spec/19-performance.md",
       "line": 239,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/chapter_profiles.py",
+        "scripts/chapter_flames.py",
+        "scripts/acceptance_contract.py",
+        "scripts/acceptance.py"
+      ],
+      "verification_evidence": [
+        "scripts/test-chapter-flames.py",
+        "docs/implementation/audits/perf006-0901.md"
+      ],
+      "remaining": "Нужны реальные профили всех 59 бюджетов из CI на актуальной ревизии и проверка комплекта. На локальном хосте нет perf, FlameGraph и стенда ext4."
     },
     {
       "id": "REQ-PERF-010",

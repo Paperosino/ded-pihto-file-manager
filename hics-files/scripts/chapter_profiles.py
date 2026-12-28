@@ -1,0 +1,109 @@
+"""Replay each §4 route with user-space perf, then publish verified attachments."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import chapter_ci
+from chapter_flames import load_report, plan, verify
+
+
+def record(names, work):
+    data = work / "perf.data"
+    command = [sys.executable, "-B", str(Path(__file__).with_name("chapter_bench.py"))]
+    for name in names:
+        command.extend(["--run", name])
+    subprocess.run(["perf", "record", "-e", "cpu-clock:u", "-F", "99", "--call-graph",
+                    "dwarf,8192", "--no-buildid-cache", "-o", data, "--", *command],
+                   check=True, timeout=3600)
+    trace = work / "trace"
+    with trace.open("xb") as out:
+        subprocess.run(["perf", "script", "-i", data], stdout=out, check=True, timeout=600)
+    folded = work / "folded"
+    with folded.open("xb") as out:
+        subprocess.run(["stackcollapse-perf.pl", trace], stdout=out, check=True, timeout=300)
+    if not folded.stat().st_size:
+        raise ValueError("empty CPU profile")
+    return folded
+
+
+def render(folded, entry, folder):
+    with (folder / entry["file"]).open("xb") as out:
+        subprocess.run(["flamegraph.pl", "--title", entry["title"], folded],
+                       stdout=out, check=True, timeout=120)
+
+
+def collect(report, destination, root):
+    entries = plan(report)["graphs"]
+    if chapter_ci.environment(root) != report["profile"]:
+        raise ValueError("benchmark checkout or machine changed")
+    if destination.exists() or destination.is_symlink():
+        raise ValueError("use a new profile directory")
+    routes = {}
+    for entry in entries:
+        routes.setdefault(entry["route"], []).append(entry)
+    # Sibling staging keeps partial sets out of the workflow artifact glob.
+    with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
+        folder = Path(stage) / "graphs"
+        folder.mkdir()
+        sources = {}
+        for route, group in routes.items():
+            print("PROFILE", route, flush=True)
+            with tempfile.TemporaryDirectory(dir=root) as work:
+                names = [entry["name"] for entry in group]
+                folded = record(names, Path(work))
+                with folded.open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                sources[route] = dict(names=names, folded_sha256=digest)
+                for entry in group:
+                    render(folded, entry, folder)
+        manifest = verify(report, folder)
+        if chapter_ci.environment(root) != report["profile"]:
+            raise ValueError("environment changed during replay")
+        manifest.update(routes=sources, mode="route replay, cpu-clock:u 99 Hz, DWARF 8192")
+        (folder / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n")
+        folder.rename(destination)
+    print(f"PASS {len(entries)} graphs from {len(routes)} route replays")
+
+
+def check_bundle(report, folder):
+    saved = load_report(folder / "manifest.json")
+    verified = verify(report, folder)
+    if any(saved.get(key) != value for key, value in verified.items()):
+        raise ValueError("manifest does not match report and rendered profiles")
+    expected = {}
+    for entry in verified["graphs"]:
+        expected.setdefault(entry["route"], []).append(entry["name"])
+    if set(expected) != set(saved["routes"]):
+        raise ValueError("incomplete replay coverage")
+    for route, names in expected.items():
+        source = saved["routes"][route]
+        if source["names"] != names or not re.fullmatch("[0-9a-f]{64}", source["folded_sha256"]):
+            raise ValueError("invalid replay mapping")
+    return verified["report_sha256"]
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    if args.check:
+        report = load_report(args.report)
+        digest = check_bundle(report, args.destination)
+        if report["profile"]["sha"] != chapter_ci.git("rev-parse", "HEAD") or chapter_ci.git(
+                "diff", "--name-only", "HEAD", "--", ".", ":(exclude)docs/implementation",
+                "../.github/workflows/chapter-budgets.yml"):
+            parser.error("profiles from a different revision")
+        print("PASS 59 chapter profiles", digest)
+        raise SystemExit(0)
+    for tool in ("perf", "stackcollapse-perf.pl", "flamegraph.pl"):
+        if not shutil.which(tool):
+            parser.error(f"missing profiling dependency: {tool}")
+    collect(load_report(args.report), args.destination, chapter_ci.bench.disk_root())
