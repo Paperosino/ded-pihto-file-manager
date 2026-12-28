@@ -74,6 +74,7 @@ pub(super) fn run(factory: crate::RuntimeFactory, mut args: Vec<OsString>) -> Ex
             Err(e) => {
                 use hics_fm_ops::MetadataRefusal;
                 let cause = match &e {
+                    Error::NfsMetadataDenied => MetadataRefusal::NfsMetadataDenied,
                     Error::Conflict => MetadataRefusal::Conflict,
                     Error::Invalid(_) => MetadataRefusal::Invalid,
                     Error::Io(error) => MetadataRefusal::from(error),

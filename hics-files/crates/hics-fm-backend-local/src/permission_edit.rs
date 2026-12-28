@@ -22,7 +22,12 @@
 use crate::metadata::EntryPath;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{Follow, OpContext, PermissionChange, StatSync, VfsError};
-use std::{future::Future, io, os::unix::fs::MetadataExt, pin::Pin};
+use std::{
+    future::Future,
+    io,
+    os::{fd::AsRawFd, unix::fs::MetadataExt},
+    pin::Pin,
+};
 
 /// The permission bits a person can set from the dialog: the nine `rwx` bits.
 pub(crate) const NORMAL_BITS: u32 = 0o777;
@@ -184,24 +189,23 @@ fn change_checked(
         .map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
     // The descriptor was opened after the observation; a rename in between would make the
     // two describe different objects, and the change would land on the new one.
-    let held = crate::linux::observed_identity(&file);
-    if !observed
-        .local_identity
-        .zip(held)
-        .is_some_and(|(expected, actual)| expected.matches_observation(actual))
+    // Identity alone does not detect an intervening owner change or a
+    // revoked setgid bit on the same inode. Never restore stale special bits.
+    let held = crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        .map_err(|error| failure(PermissionFailure::from_io(error, owner)))?;
+    if !held.local_identity.is_some_and(|actual| expected.matches_observation(actual))
+        || held.kind != observed.kind
+        || held.uid.is_none()
+        || held.uid != observed.uid
+        || held.gid.is_none()
+        || held.gid != observed.gid
+        || held.mode != Some(current)
+        || selected
+            .is_some_and(|(_, previous)| previous.is_some_and(|bits| bits != (current & 0o7777)))
     {
         return Err(failure(PermissionFailure::Changed));
     }
-    if let Some((_, Some(previous))) = selected {
-        let held_mode = file
-            .metadata()
-            .map_err(|error| failure(PermissionFailure::from_io(error, owner)))?
-            .mode()
-            & 0o7777;
-        if held_mode != previous || current & 0o7777 != previous {
-            return Err(failure(PermissionFailure::Changed));
-        }
-    }
+    crate::sys::removal::preflight(held.attributes, held.attributes_mask, uri)?;
     // REQ-META-046: `fchmod` on the held descriptor, never `chmod(path)`. The descriptor
     // was opened with `O_NOFOLLOW`, so it cannot refer to a symbolic link whose target the
     // kernel would silently change instead.
@@ -285,6 +289,27 @@ mod tests {
             0o600,
             "replacement must remain private"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn revoked_setgid_is_not_reapplied_to_the_same_inode() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("selected");
+        let file = File::create(&path)?;
+        file.set_permissions(std::fs::Permissions::from_mode(0o2750))?;
+        assert_eq!(file.metadata()?.mode() & 0o7777, 0o2750);
+        let result = change_checked(
+            &uri_of(&path)?,
+            0o755,
+            true,
+            None,
+            || file.set_permissions(std::fs::Permissions::from_mode(0o750)),
+            &OpContext::new(hics_fm_core::DirGeneration(1)),
+        );
+        assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+        assert_eq!(file.metadata()?.mode() & 0o7777, 0o750);
         Ok(())
     }
 

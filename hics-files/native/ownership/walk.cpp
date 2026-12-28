@@ -5,7 +5,7 @@
 #include <fcntl.h>
 #include <linux/magic.h>
 #include <linux/openat2.h>
-#include <sys/xattr.h>
+#include <linux/xattr.h>
 #include <string>
 #include <memory>
 #include <string_view>
@@ -28,16 +28,41 @@ struct File {
     ~File() { if (fd >= 0) close(fd); }
 };
 
-bool trustedMount(int fd)
+constexpr auto strict = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+
+int beneath(int parent, const char* name, unsigned flags,
+            unsigned resolve = strict | RESOLVE_NO_XDEV)
+{
+    open_how how{};
+    how.flags = flags | O_CLOEXEC;
+    how.resolve = resolve;
+    for (unsigned attempt = 0;; ++attempt) {
+        const int fd = static_cast<int>(syscall(SYS_openat2, parent, name, &how, sizeof(how)));
+        if (fd >= 0 || errno != EAGAIN || attempt == 3) return fd;
+    }
+}
+
+int descriptorTable(int root)
+{
+    File proc(beneath(root, "proc", O_PATH | O_DIRECTORY, strict));
+    struct statfs fs{};
+    if (proc.fd < 0 || fstatfs(proc.fd, &fs) || fs.f_type != PROC_SUPER_MAGIC) return -1;
+    // thread-self is an ordinary kernel symlink. Remain on this procfs.
+    return beneath(proc.fd, "thread-self/fd", O_PATH | O_DIRECTORY,
+                   RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV);
+}
+
+bool trustedMount(int root, int fd)
 {
     // Reject descriptors from private/idmapped mounts, even on the same device.
     struct statx source{};
     if (statx(fd, "", AT_EMPTY_PATH | AT_STATX_DONT_SYNC, STATX_MNT_ID_UNIQUE, &source)
         || !(source.stx_mask & STATX_MNT_ID_UNIQUE))
         return false;
-    for (const char* anchor : {"/", "/home", "/var/tmp"}) {
+    for (const char* anchor : {".", "home", "var/tmp"}) {
+        File dir(beneath(root, anchor, O_PATH | O_DIRECTORY, strict));
         struct statx mount{};
-        if (statx(AT_FDCWD, anchor, AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT,
+        if (dir.fd < 0 || statx(dir.fd, "", AT_EMPTY_PATH | AT_STATX_DONT_SYNC,
                   STATX_MNT_ID_UNIQUE | STATX_TYPE, &mount)
             || !(mount.stx_mask & STATX_MNT_ID_UNIQUE) || !S_ISDIR(mount.stx_mode)
             || mount.stx_mnt_id != source.stx_mnt_id)
@@ -50,7 +75,7 @@ bool trustedMount(int fd)
     return false;
 }
 
-int validate(int fd, uid_t caller, struct stat& st)
+int validate(int table, int fd, uid_t caller, struct stat& st)
 {
     if (fstat(fd, &st))
         return errno;
@@ -58,22 +83,17 @@ int validate(int fd, uid_t caller, struct stat& st)
         || (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))
         || !st.st_nlink || (S_ISREG(st.st_mode) && st.st_nlink != 1))
         return EPERM;
-    // Linux rejects getxattrat(AT_EMPTY_PATH) on O_PATH. Query the pinned
-    // descriptor through the helper's own procfs link. Never readlink,
-    // reopen the file, or resolve any name supplied by the sender.
-    const auto link = "/proc/self/fd/" + std::to_string(fd);
-    if (getxattr(link.c_str(), "security.capability", nullptr, 0) >= 0)
-        return EPERM;
+    // AT_EMPTY_PATH cannot read attributes from O_PATH. Inspect the
+    // kernel-generated link in this task's pinned table, then query only
+    // this live numeric descriptor. No sender-controlled path or reopen.
+    const auto number = std::to_string(fd);
+    File link(beneath(table, number.c_str(), O_PATH | O_NOFOLLOW));
+    struct stat entry{};
+    if (link.fd < 0 || fstat(link.fd, &entry) || !S_ISLNK(entry.st_mode)) return EPERM;
+    xattr_args args{};
+    if (syscall(SYS_getxattrat, table, number.c_str(), 0, "security.capability",
+                &args, sizeof(args)) >= 0) return EPERM;
     return errno == ENODATA ? 0 : errno;
-}
-
-int beneath(int parent, const char* name, unsigned flags)
-{
-    open_how how{};
-    how.flags = flags | O_CLOEXEC;
-    how.resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS
-                  | RESOLVE_NO_XDEV;
-    return static_cast<int>(syscall(SYS_openat2, parent, name, &how, sizeof(how)));
 }
 
 struct Traversal {
@@ -82,6 +102,8 @@ struct Traversal {
     bool recursive;
     const std::function<bool()>& stop;
     Result result{};
+    File root{open("/", O_PATH | O_DIRECTORY | O_CLOEXEC)};
+    File table{descriptorTable(root.fd)};
 
     void fail(int error)
     {
@@ -139,7 +161,7 @@ struct Traversal {
     void visit(int fd, unsigned depth)
     {
         struct stat st{};
-        if (int error = validate(fd, caller, st))
+        if (int error = validate(table.fd, fd, caller, st))
             return fail(error);
         if (recursive && S_ISDIR(st.st_mode)) {
             if (depth >= maxDepth)
@@ -152,7 +174,7 @@ struct Traversal {
             ++result.skipped;
             return;
         }
-        if (int error = validate(fd, caller, st))
+        if (int error = validate(table.fd, fd, caller, st))
             return fail(error);
         if (st.st_uid == uid && st.st_gid == gid) {
             ++result.skipped;
@@ -174,10 +196,12 @@ struct Traversal {
 
 bool eligible(int fd, uid_t caller)
 {
+    File root(open("/", O_PATH | O_DIRECTORY | O_CLOEXEC));
+    File table(descriptorTable(root.fd));
     const int flags = fcntl(fd, F_GETFL);
     struct stat st{};
     return caller && caller != uid_t(-1) && flags >= 0 && (flags & O_PATH)
-        && trustedMount(fd) && !validate(fd, caller, st);
+        && table.fd >= 0 && trustedMount(root.fd, fd) && !validate(table.fd, fd, caller, st);
 }
 
 #ifdef HICS_OWNERSHIP_TEST
@@ -194,7 +218,8 @@ Result walk(
     ++traversal.result.visited;
     const int flags = fcntl(fd, F_GETFL);
     if (!uid || !gid || !caller || caller == uid_t(-1) || uid == uid_t(-1) || gid == gid_t(-1)
-        || flags < 0 || !(flags & O_PATH) || !trustedMount(fd))
+        || flags < 0 || !(flags & O_PATH) || traversal.table.fd < 0
+        || !trustedMount(traversal.root.fd, fd))
         traversal.fail(EPERM);
     else
         traversal.visit(fd, 0);

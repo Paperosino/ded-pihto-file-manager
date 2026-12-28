@@ -120,6 +120,14 @@ pub struct PasteJobRust {
     decision: Option<tokio::sync::oneshot::Sender<bool>>,
     cancellation: CancellationToken,
 }
+impl PasteJobRust {
+    // Check at delivery time. A queued worker result may outlive cancel(),
+    // and busyChanged can synchronously start another lookup.
+    fn accepts_lookup(&self, serial: u64) -> bool {
+        self.serial == serial && !self.busy && !self.cancellation.is_cancelled()
+    }
+}
+
 impl Drop for PasteJobRust {
     fn drop(&mut self) {
         self.drop_probe.cancel();
@@ -381,21 +389,22 @@ impl qobject::PasteJob {
             })
             .await
             .unwrap_or_else(|()| Err(crate::model::internal_state("paste_target").to_string()));
-            let cancelled = context.check().is_err();
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 if job.rust().serial != serial {
                     return;
                 }
                 job.as_mut().set_busy(false);
-                if cancelled {
+                if !job.rust().accepts_lookup(serial) {
                     return;
                 }
                 match result {
                     Ok(target) => {
                         job.as_mut().rust_mut().target = Some(target);
                         job.as_mut().set_prepared(true);
-                        job.prepared_for_read();
+                        if job.rust().accepts_lookup(serial) && *job.prepared() {
+                            job.prepared_for_read();
+                        }
                     },
                     Err(error) => job.as_mut().set_snapshot(QString::from(&failure(error))),
                 }
@@ -672,6 +681,24 @@ impl qobject::PasteJob {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn paste_lookup_checks_cancellation_when_delivered() {
+        let mut job = PasteJobRust::default();
+        let worker = job.cancellation.clone();
+        let deliver = |state: &PasteJobRust| state.accepts_lookup(0);
+        assert!(!worker.is_cancelled());
+        assert!(deliver(&job));
+        job.cancellation.cancel();
+        job.busy = false;
+        assert!(!deliver(&job));
+        job.serial = 2;
+        job.cancellation = CancellationToken::new();
+        assert!(!deliver(&job));
+        assert!(job.accepts_lookup(2));
+        job.busy = true;
+        assert!(!job.accepts_lookup(2));
+    }
+
     #[test]
     fn only_fully_committed_cut_consumes_the_receipt() {
         assert!(

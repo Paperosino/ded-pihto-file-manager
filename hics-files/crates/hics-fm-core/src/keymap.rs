@@ -288,6 +288,20 @@ pub enum Violation {
 /// Check every invariant the spec states about bindings.
 ///
 /// Returns every violation rather than the first, so a whole table can be fixed at once.
+///
+/// Check the default copy binding and diagnose an unsupported replacement.
+///
+/// ```
+/// use hics_fm_core::{Binding, Chord, Command, DEFAULT_BINDINGS, Violation, chord_for, validate_keymap};
+/// assert!(validate_keymap(DEFAULT_BINDINGS).is_empty());
+/// let copy = chord_for(Command::Copy).unwrap();
+/// assert_eq!(copy.primary.text, "Ctrl+C");
+/// assert!(copy.primary.ctrl && !copy.primary.alt && !copy.primary.shift && !copy.primary.meta);
+/// assert_eq!(copy.alternative, Some(Chord::new("Ctrl+Insert")));
+/// assert!(Chord::new("Ctrl+Alt+V").is_ctrl_alt());
+/// let bad = Binding { command: copy.command, primary: Chord::new("Meta+C"), alternative: None };
+/// assert_eq!(validate_keymap(&[bad]), vec![Violation::MetaUsed(Command::Copy, "Meta+C")]);
+/// ```
 #[must_use]
 pub fn validate(bindings: &[Binding]) -> Vec<Violation> {
     let mut violations = Vec::new();
@@ -578,6 +592,18 @@ pub enum EscapeLayer {
 }
 
 /// What is currently open, from the interface's point of view.
+///
+/// Dismiss one layer per keypress.
+///
+/// ```
+/// use hics_fm_core::{EscapeLayer, EscapeState};
+/// let state = EscapeState { filter: false, quick_view: false, dialog: true, menu: true,
+///     rename: false, new_folder: false, type_ahead: false, selection: true };
+/// assert_eq!(state.depth(), 3);
+/// assert_eq!(state.next_layer(), EscapeLayer::Dialog);
+/// assert_eq!(state.dismiss().next_layer(), EscapeLayer::Menu);
+/// assert_eq!(state.dismiss().dismiss().next_layer(), EscapeLayer::Selection);
+/// ```
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct EscapeState {
     /// The filter field has text.

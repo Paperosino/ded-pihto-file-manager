@@ -28,7 +28,9 @@ jobs:
             ':(glob)hics-files/**/Cargo.lock' ':(glob)hics-files/**/Cargo.toml' \
             ':(glob)hics-files/**/CMakeLists.txt' ':(glob)hics-files/**/build.rs' \
             hics-files/.cargo hics-files/vendor hics-files/rust-toolchain.toml \
-            hics-files/packaging/arch/PKGBUILD || status=$?
+            hics-files/packaging/arch/PKGBUILD hics-files/rust-toolchain \
+            ':(glob)hics-files/**/.cargo/**' ':(glob)hics-files/**/*.cmake' \
+            .cargo rust-toolchain.toml rust-toolchain .gitmodules || status=$?
           case "$status" in
             0) echo required=false >> "$GITHUB_OUTPUT" ;;
             1) echo required=true >> "$GITHUB_OUTPUT" ;;
@@ -70,7 +72,9 @@ jobs:
       HICS_CHAPTER_EXT4: /var/tmp/dpfm/ext4
       HICS_PERF_BASELINE: /var/tmp/dpfm/reference/t7.json
       CARGO_TARGET_DIR: /var/tmp/dpfm/target-pr
-      CARGO_BUILD_JOBS: 2
+      CARGO_BUILD_JOBS: 1
+      CARGO_NET_OFFLINE: "true"
+      HICS_PR_BASE: ${{ github.event.pull_request.base.sha }}
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_PROFILE_TEST_DEBUG: 0

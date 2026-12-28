@@ -82,6 +82,10 @@ jobs:
           fi
           python3 -B scripts/network_oracle.py
       - run: python3 -B scripts/check-requirements.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --only-binary=':all:' numpy==2.2.6 Pillow==11.3.0
       - name: Validate new claims against the actual change range
         env:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -138,6 +142,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Provide native dependencies for offscreen Qt Quick
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0
       - run: python -m pip install --only-binary=':all:' PySide6-Essentials==6.10.1
       - name: Check real QML geometry, theme roles and mouse input
         working-directory: hics-files
@@ -194,6 +202,11 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.candidate || github.sha }}
       - run: python3 -B scripts/visual/fields.py
+      - name: Provide Qt Gui headers for the production palette probe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config qt6-base-dev
+          pkg-config --modversion Qt6Gui
       - run: python3 -B scripts/check-contrast.py
       - uses: actions/setup-python@v5
         with:
@@ -247,6 +260,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Provide native dependencies for offscreen Qt Quick
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0
       - run: python -m pip install --only-binary=':all:' PySide6-Essentials==6.10.1 numpy==2.2.6 Pillow==11.3.0
       - run: python -B scripts/visual/test_extended.py
       - run: python -B scripts/visual/test_policy.py

@@ -32,6 +32,9 @@ pub enum Error {
     /// The file was modified, but verification or indexing did not finish.
     #[error("attribute written, check file before retrying: {0}")]
     Written(#[source] Box<Error>),
+    /// The NFS server refused an attribute write before publication.
+    #[error("The NFS server restricts changes to file metadata.")]
+    NfsMetadataDenied,
     /// Local filesystem failure.
     #[error(transparent)]
     Io(#[from] std::io::Error),

@@ -53,6 +53,7 @@ impl VolumeEntry {
         let relative = if rel.as_os_str().is_empty() { PathBuf::from(".") } else { rel.to_owned() };
         Ok(Self { root, relative })
     }
+    #[must_use = "check the confined open result before using an archive"]
     pub(super) fn open(&self, flags: OFlags) -> io::Result<File> {
         let flags = if flags.contains(OFlags::PATH) { flags } else { flags | OFlags::NONBLOCK };
         Ok(confined(

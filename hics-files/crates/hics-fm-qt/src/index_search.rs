@@ -163,14 +163,21 @@ impl qobject::SearchModel {
                 _=token.cancelled()=>return,
                 Ok(permit)=WORK.acquire()=>permit,
             };
+            let worker = token.clone();
             let result = runtime
                 .spawn_blocking(move || {
                     use std::os::unix::ffi::OsStrExt;
                     let _permit = permit;
+                    if worker.is_cancelled() {
+                        return None;
+                    }
                     let uri = hics_fm_core::Uri::parse(&raw).ok()?;
                     let bytes = crate::model::local_uri_bytes(&uri).ok()?;
                     let path = std::path::Path::new(std::ffi::OsStr::from_bytes(bytes));
                     let saved = hics_fm_search::saved::portable(path).ok()?;
+                    if worker.is_cancelled() {
+                        return None;
+                    }
                     let root = saved.location().ok()?.to_string();
                     Some((saved.name, root, saved.query))
                 })
@@ -406,7 +413,9 @@ impl qobject::SearchModel {
                     "search",
                     crate::index_worker::run(&paths, Some(request), &token, |snapshot| {
                         let current = token.clone();
-                        let pages = paginate(snapshot);
+                        let Some(pages) = paginate(snapshot, || current.is_cancelled()) else {
+                            return false;
+                        };
                         updates
                             .queue(move |mut model| {
                                 crate::require_gui_thread();
@@ -428,13 +437,20 @@ impl qobject::SearchModel {
                     return;
                 }
                 r#"{"failed":true,"rows":[]}"#.to_owned()
-            } else if matches!(
-                tokio::task::spawn_blocking(move || hics_fm_search::clear_index(&paths)).await,
-                Ok(Ok(()))
-            ) {
-                r#"{"cleared":true}"#.to_owned()
             } else {
-                r#"{"failed":true,"rows":[]}"#.to_owned()
+                let worker = token.clone();
+                let cleared = tokio::task::spawn_blocking(move || {
+                    !worker.is_cancelled() && hics_fm_search::clear_index(&paths).is_ok()
+                })
+                .await;
+                if token.is_cancelled() {
+                    return;
+                }
+                if matches!(cleared, Ok(true)) {
+                    r#"{"cleared":true}"#.to_owned()
+                } else {
+                    r#"{"failed":true,"rows":[]}"#.to_owned()
+                }
             };
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
@@ -457,30 +473,33 @@ pub(crate) async fn drained(timeout: std::time::Duration) -> bool {
     )
 }
 
-fn paginate(snapshot: String) -> Vec<String> {
+fn paginate(snapshot: String, mut cancelled: impl FnMut() -> bool) -> Option<Vec<String>> {
+    if cancelled() {
+        return None;
+    }
     let Ok(mut report) = serde_json::from_str::<serde_json::Value>(&snapshot) else {
-        return vec![snapshot];
+        return (!cancelled()).then(|| vec![snapshot]);
     };
     let Some(rows) = report.get_mut("rows").and_then(|v| v.as_array_mut()) else {
-        return vec![snapshot];
+        return (!cancelled()).then(|| vec![snapshot]);
     };
     rows.truncate(hics_fm_core::DEFAULT_LIMIT);
     let mut rows = std::mem::take(rows).into_iter();
     let count = rows.len();
     let pages = count.div_ceil(1000).max(1);
-    let Some(fields) = report.as_object_mut() else { return vec![snapshot] };
+    let fields = report.as_object_mut()?;
     fields.insert("totalRows".into(), count.into());
     fields.insert("pages".into(), pages.into());
-    (0..pages)
-        .map(|page| {
-            fields.insert("page".into(), page.into());
-            fields.insert(
-                "rows".into(),
-                serde_json::Value::Array(rows.by_ref().take(1000).collect()),
-            );
-            serde_json::to_string(fields).unwrap_or_else(|_| snapshot.clone())
-        })
-        .collect()
+    let mut result = Vec::with_capacity(pages);
+    for page in 0..pages {
+        if cancelled() {
+            return None;
+        }
+        fields.insert("page".into(), page.into());
+        fields.insert("rows".into(), serde_json::Value::Array(rows.by_ref().take(1000).collect()));
+        result.push(serde_json::to_string(fields).unwrap_or_else(|_| snapshot.clone()));
+    }
+    (!cancelled()).then_some(result)
 }
 #[cfg(test)]
 mod tests {
@@ -503,9 +522,22 @@ mod tests {
     }
 
     #[test]
-    fn bounded_pages() -> Result<(), serde_json::Error> {
+    fn cancellation_discards_partial_pages() {
+        let snapshot = serde_json::json!({"rows": vec![0; 3000]}).to_string();
+        let mut checks = 0;
+        let pages = super::paginate(snapshot, || {
+            checks += 1;
+            checks == 3 // Before the second page.
+        });
+        assert!(pages.is_none());
+        assert_eq!(checks, 3);
+    }
+
+    #[test]
+    fn bounded_pages() -> Result<(), Box<dyn std::error::Error>> {
         let rows: Vec<_> = (0..100_000).collect();
-        let pages = super::paginate(serde_json::json!({"rows":rows}).to_string());
+        let pages = super::paginate(serde_json::json!({"rows":rows}).to_string(), || false)
+            .ok_or("unexpected cancellation")?;
         assert_eq!(pages.len(), 10);
         for (i, p) in pages.iter().enumerate() {
             let v: serde_json::Value = serde_json::from_str(p)?;

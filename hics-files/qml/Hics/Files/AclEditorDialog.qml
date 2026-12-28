@@ -9,6 +9,7 @@ import Hics.Native
 Dialog {
     id: editor
     required property var metadata
+    property Component progressComponent
     readonly property string accessibleName: qsTr("Edit ACL")
     property Item returnFocusItem
     property var hostDialog
@@ -358,6 +359,10 @@ Dialog {
             closeButton.forceActiveFocus();
         }
             onAboutToHide: newIdPaste.invalidateScope()
+            onRejected: {
+                if (editor.metadata.aclSaving && !editor.metadata.stoppingSave)
+                    editor.metadata.cancelSave();
+            }
             onClosed: {
             newIdPaste.invalidateScope();
             applying = false;
@@ -385,13 +390,20 @@ Dialog {
             font.family: Theme.fontFamily
 
             title: qsTr("Edit ACL")
-            header: Label {
+            header: Column {
+            Label {
             text: editor.title
             color: Theme.mOnSurface
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontHeadline
             padding: Theme.spaceL
             bottomPadding: Theme.spaceS
+        }
+            Loader {
+            width: parent.width
+            active: editor.visible && !!editor.progressComponent
+            sourceComponent: editor.progressComponent
+        }
         }
             background: Rectangle {
             color: Theme.surfaceContainerHigh
@@ -693,10 +705,11 @@ Dialog {
             spacing: Theme.spaceS
             ToolbarButton {
             id: closeButton
-            onClicked: editor.close()
+            onClicked: editor.metadata.aclSaving ? editor.metadata.cancelSave() : editor.close()
+            enabled: !editor.metadata.stoppingSave
             objectName: "aclCancelButton"
             text: qsTr("Cancel")
-            compact: true
+            compact: !editor.metadata.aclSaving
         }
             Item {
             Layout.fillWidth: true

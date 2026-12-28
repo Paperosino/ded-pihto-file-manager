@@ -22,6 +22,30 @@ finish() {
     echo b >/proc/sysrq-trigger
 }
 trap finish EXIT
+# Test the installed copy-only variant on real, disposable ext4 inodes.
+if [[ -x /usr/bin/hics-copy-owner ]]; then
+    cd /var/tmp
+    touch stage group-source foreign-source
+    chown caller:caller stage
+    chmod 600 stage
+    chown caller:recipient group-source
+    chmod 644 group-source foreign-source
+    inode=$(stat -c %d:%i stage)
+    # Even valid descriptors must be rejected under root credentials.
+    status=0
+    hics-copy-owner --copy-owner 0<>stage 1<group-source || status=$?
+    [[ $status == 1 && $(stat -c %u:%g stage) == 2101:2101 ]]
+    setpriv --reuid=2101 --regid=2101 --groups=2102 bash -ec '
+        hics-copy-owner --copy-owner 0<>stage 1<group-source
+        [[ $(stat -c %u:%g stage) == 2101:2102 ]]
+        status=0
+        hics-copy-owner --copy-owner 0<>stage 1<foreign-source || status=$?
+        [[ $status == 2 ]]
+    '
+    [[ $(stat -c %d:%i:%u:%g:%a stage) == "$inode:2101:2102:600" ]]
+    echo 'PASS copy-fd root=refused group=2102 foreign=EPERM inode=stable mode=600'
+    cd /
+fi
 d=/var/tmp/ownership-fixture
 if [[ -f /accounts-mode ]]; then
     mkdir "$d"

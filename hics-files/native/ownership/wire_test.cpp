@@ -50,12 +50,57 @@ public:
     }
 };
 
+// Test only the reply path on the private bus. The production lookup
+// continues to require a root-owned unique name.
+namespace hics {
+struct WireFixture {
+    static void send(OwnershipClient &client, const QString &peer, uint scenario) {
+        client.connection = "wire-fixture";
+        auto bus = QDBusConnection::connectToBus(QDBusConnection::SystemBus, client.connection);
+        CHECK(bus.isConnected());
+        client.destination = peer;
+        client.send(scenario, 43, true);
+    }
+};
+}
+
+class ReplyPeer final : public QDBusVirtualObject {
+public:
+    QString introspect(const QString &) const override { return {}; }
+    bool handleMessage(const QDBusMessage &m, const QDBusConnection &bus) override {
+        CHECK(m.member() == "Chown" && m.signature() == "huub");
+        auto reply = [&](QString status, uint changed, uint failed, uint skipped, uint visited) {
+            return bus.send(m.createReply(QVariantList{status, changed, failed, skipped, visited}));
+        };
+        switch (m.arguments().at(1).toUInt()) {
+        case 1: return reply("cancelled", 1, 0, 1, 2);
+        case 2: return reply("denied", 0, 0, 0, 0);
+        case 3: return reply("partial", 1, 1, 0, 2);
+        case 4: return reply("denied", 1, 0, 0, 1);
+        case 5: return reply("success", 0, 0, 0, 0);
+        case 6: return reply("cancelled", 1, 0, 1, 1);
+        case 7: return reply("unknown", 0, 0, 0, 0);
+        case 9: return reply("success", 0, 0, 1, 1);
+        case 8: _exit(0); // received the fd, disappeared before the reply
+        default: qFatal("unexpected fixture");
+        }
+    }
+};
+
 int main(int argc, char **argv) {
     CHECK(getuid() && getuid() == geteuid());
     CHECK(qgetenv("TMPDIR").startsWith("/var/tmp/"));
     const auto address = qgetenv("DBUS_SESSION_BUS_ADDRESS");
     CHECK(address.startsWith("unix:path=" + qgetenv("TMPDIR") + "/bus-") && !address.contains(';') && qputenv("DBUS_SYSTEM_BUS_ADDRESS", address));
     QCoreApplication app(argc, argv);
+    if (argc == 2 && app.arguments().last() == "--reply-peer") {
+        auto bus = QDBusConnection::systemBus();
+        ReplyPeer peer;
+        CHECK(bus.registerVirtualObject(ownership::path, &peer));
+        puts(qPrintable(bus.baseService()));
+        fflush(stdout);
+        return app.exec();
+    }
     if (argc == 1) {
         auto server = QDBusConnection::systemBus();
         ownership::Helper helper;
@@ -103,6 +148,30 @@ int main(int argc, char **argv) {
     client.cancel();
     if (client.busy()) wait.exec();
     CHECK(client.status() == "cancelled");
+    QProcess replies;
+    replies.start(app.applicationFilePath(), {"--reply-peer"});
+    CHECK(replies.waitForReadyRead(3000));
+    const auto service = QString::fromUtf8(replies.readLine()).trimmed();
+    CHECK(service.startsWith(':'));
+    auto probe = [&](uint scenario, QString status, uint changed, uint failed, uint skipped) {
+        CHECK(client.prepare(uri, key));
+        hics::WireFixture::send(client, service, scenario);
+        if (client.busy()) wait.exec();
+        CHECK(client.status() == status && !client.busy());
+        CHECK(client.changed() == changed && client.failed() == failed && client.skipped() == skipped);
+        CHECK(client.visited() == changed + failed + skipped);
+    };
+    probe(1, "cancelled", 1, 0, 1);
+    client.start(uri, "42", "43", true);
+    if (client.busy()) wait.exec();
+    CHECK(client.status() == "unavailable" && !client.visited() && !client.changed() && !client.skipped());
+    probe(2, "denied", 0, 0, 0);
+    probe(3, "partial", 1, 1, 0);
+    probe(9, "success", 0, 0, 1);
+    for (uint scenario = 4; scenario <= 8; ++scenario)
+        probe(scenario, "unavailable", 0, 0, 0);
+    CHECK(replies.state() == QProcess::NotRunning || replies.waitForFinished(3000));
+    CHECK(replies.exitStatus() == QProcess::NormalExit && !replies.exitCode());
     CHECK(file.rename(dir.filePath("moved")));
     CHECK(QFile::link(file.fileName(), name));
     CHECK(!client.prepare(uri, key));

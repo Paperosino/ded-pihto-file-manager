@@ -141,6 +141,18 @@ pub fn split_extension(name: &str) -> (&str, &str) {
 ///
 /// Cuts happen only at grapheme-cluster boundaries, and the ellipsis is measured with the
 /// rest so the result always fits.
+///
+/// Measure by grapheme clusters while slicing at byte offsets.
+///
+/// ```
+/// use hics_fm_core::{cluster_boundaries, truncate_to_width, elide_middle, elide_name, split_extension};
+/// let width = |s: &str| (cluster_boundaries(s).len() - 1) as f64;
+/// let label = "e\u{301}xyz";
+/// assert_eq!(truncate_to_width(label, 1.0, width), 3);
+/// assert_eq!(elide_middle(label, 3.0, width), "e\u{301}…z");
+/// assert_eq!(split_extension("archive.tar.gz"), ("archive.tar", ".gz"));
+/// assert_eq!(elide_name("abcdef.txt", 8.0, width), "abc….txt");
+/// ```
 #[must_use]
 pub fn elide_name<F>(name: &str, max_width: f64, mut width_of: F) -> String
 where

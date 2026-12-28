@@ -48,6 +48,17 @@ pub fn octal_mode(mode: u32) -> String {
 }
 
 /// One side of the ownership pair, resolved against whatever the system can tell us.
+///
+/// Use numeric IDs when a lookup fails and keep unavailable times absent.
+///
+/// ```
+/// use hics_fm_core::{Owner, optional_time};
+/// let owner = Owner::resolve(42, |_| Some("anna".into()));
+/// let group = Owner::resolve(100, |_| None);
+/// assert_eq!(group.display(), "100");
+/// assert_eq!(Owner::pair(&owner, &group), "anna:100");
+/// assert_eq!(optional_time(None), None);
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum Owner {
@@ -589,6 +600,15 @@ pub struct MalformedName {
 ///
 /// Returns `None` for a well-formed name, so callers do not show a hex dump for every
 /// ordinary file.
+///
+/// Preserve the exact byte spelling alongside a readable label.
+///
+/// ```
+/// use hics_fm_core::{MalformedName, malformed_name};
+/// let bad: MalformedName = malformed_name(b"a\xffb").unwrap();
+/// assert_eq!(bad.hex, "61 FF 62");
+/// assert!(!bad.display.is_empty());
+/// ```
 #[must_use]
 pub fn malformed_name(bytes: &[u8]) -> Option<MalformedName> {
     if std::str::from_utf8(bytes).is_ok() {
@@ -636,6 +656,20 @@ pub fn device_number(kind: crate::EntryType, (major, minor): (u32, u32)) -> Opti
 /// `ls -l` appends `+` when an extended access ACL is present. The information is not
 /// cosmetic: `rw-r--r--` and `rw-r--r--+` grant different access to someone, and a person
 /// comparing permissions from a screenshot would otherwise conclude the file is open.
+///
+/// Account for a named ACL entry and its effective permissions.
+///
+/// ```
+/// use hics_fm_core::{symbolic_mode_with_acl, symbolic_mode, octal_mode,
+///     acl_grants_beyond_mode, acl_masked, acl_marker};
+/// let extended = acl_grants_beyond_mode(&[0x01, 0x02, 0x04, 0x10, 0x20]);
+/// assert!(extended);
+/// assert_eq!(acl_masked(0o7, Some(0o4)), 0o4);
+/// assert_eq!(octal_mode(0o644), "0644");
+/// assert_eq!(symbolic_mode(0o644), "rw-r--r--");
+/// assert_eq!(symbolic_mode_with_acl(0o644, extended),
+///     symbolic_mode(0o644) + acl_marker(Some(extended)));
+/// ```
 #[must_use]
 pub fn symbolic_mode_with_acl(mode: u32, extended_acl: bool) -> String {
     let mut text = symbolic_mode(mode);
@@ -703,6 +737,22 @@ pub fn block_size_text(block_size: u32) -> Option<String> {
 /// rather than `12`: a directory holding three folders and nine files has `nlink` 5 and
 /// would otherwise claim to hold three things. Filesystems such as btrfs report directory
 /// link counts below two; there the heuristic is unavailable and entries must be counted.
+///
+/// Prefer a completed count over the directory link estimate.
+///
+/// ```
+/// use hics_fm_core::{EntryCount, EntryType, block_size_text, device_number};
+/// let dir = EntryType::Directory;
+/// assert!(dir.is_directory() && dir.matches_name("Folder"));
+/// assert_eq!(dir.id(), "directory");
+/// assert_eq!(dir.symbol(), "folder");
+/// assert_eq!(device_number(dir, (8, 1)), None);
+/// assert_eq!(block_size_text(4096).as_deref(), Some("4096"));
+/// let estimate = EntryCount::from_nlink(5).unwrap();
+/// assert!(estimate.is_lower_bound());
+/// assert_eq!(estimate.lower(), 3);
+/// assert_eq!(EntryCount::best(Some(10), Some(5)).unwrap().display(), "10");
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum EntryCount {
@@ -794,6 +844,19 @@ pub fn link_badge(nlink: Option<u32>, directory: bool) -> Option<String> {
 ///
 /// The set is keyed by `(device, inode)`, because an inode number alone is only unique
 /// within its filesystem: the same number exists on every device.
+///
+/// Show a link badge for each name but count disk usage only once.
+///
+/// ```
+/// use hics_fm_core::{SizeTally, has_other_links, link_badge};
+/// assert!(has_other_links(Some(2), false));
+/// assert_eq!(link_badge(Some(2), false).as_deref(), Some("2"));
+/// let mut tally = SizeTally::default();
+/// tally.add(Some((1, 7)), 4096, 100);
+/// tally.add(Some((1, 7)), 4096, 100);
+/// assert_eq!((tally.entries(), tally.duplicates(), tally.skipped), (2, 1, 0));
+/// assert_eq!((tally.allocated(), tally.logical()), (4096, 100));
+/// ```
 #[derive(Debug, Default)]
 pub struct SizeTally {
     /// Descendants skipped due to access denial or disappearance.

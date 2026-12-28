@@ -527,6 +527,9 @@ pub async fn request_interactive(
     slots: &'static tokio::sync::Semaphore,
     prompt: Option<tokio::sync::mpsc::Sender<mount_prompt::Challenge>>,
 ) -> Result<Value> {
+    if cancel.is_cancelled() {
+        return Err(StorageError::Cancelled);
+    }
     let (action, input) = (action.to_owned(), input.to_owned());
     let row = if action == "open" { serde_json::from_str::<Value>(&input).ok() } else { None };
     let admission = if action == "connect"
@@ -562,6 +565,9 @@ pub async fn request_interactive(
             let _permit = permit;
             let _admission = admission;
             let _foreground = foreground;
+            if work.is_cancelled() {
+                return Err(StorageError::Cancelled);
+            }
             let mut value = if action == "connect"
                 && prompt.is_some()
                 && !input.starts_with("nfs://")
@@ -584,12 +590,36 @@ pub async fn request_interactive(
         .await
         .map_err(|_| crate::StorageError::Unavailable)?
     };
-    tokio::select! {
-        _=cancel.future()=>Err(crate::StorageError::Cancelled),
-        result=tokio::time::timeout(deadline,task)=>match result {
-            Ok(value)=>value,
-            Err(_)=>{cancel.cancel();Err(if mtp{crate::StorageError::MtpUnavailable}else{crate::StorageError::Timeout})}
+    let expired = if mtp { StorageError::MtpUnavailable } else { StorageError::Timeout };
+    bounded_request(&cancel, deadline, expired, task).await
+}
+
+async fn bounded_request(
+    cancel: &Cancellable,
+    deadline: std::time::Duration,
+    expired: StorageError,
+    task: impl Future<Output = Result<Value>>,
+) -> Result<Value> {
+    // Dropping a JoinHandle detaches spawn_blocking. Signal GIO even when
+    // the caller drops this future before our own deadline fires.
+    struct Pending<'a>(Option<&'a Cancellable>);
+    impl Drop for Pending<'_> {
+        fn drop(&mut self) {
+            if let Some(token) = self.0 {
+                token.cancel();
+            }
         }
+    }
+    let mut pending = Pending(Some(cancel));
+    tokio::select! {
+        // A completed mount wins a simultaneous late cancellation.
+        biased;
+        result = tokio::time::timeout(deadline, task) => {
+            let value = result.map_err(|_| expired)?;
+            pending.0 = None;
+            value
+        },
+        _ = cancel.future() => Err(StorageError::Cancelled),
     }
 }
 
@@ -722,6 +752,59 @@ pub fn cancel(token: &Cancellable) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn stalled_request_signals_gio_on_timeout_and_drop() {
+        use std::{future::pending, time::Duration};
+
+        let token = Cancellable::new();
+        let result =
+            bounded_request(&token, Duration::ZERO, StorageError::Timeout, pending()).await;
+        assert!(matches!(result, Err(StorageError::Timeout)));
+        assert!(token.is_cancelled());
+
+        let token = Cancellable::new();
+        {
+            let mut request = Box::pin(bounded_request(
+                &token,
+                Duration::from_secs(30),
+                StorageError::Timeout,
+                pending(),
+            ));
+            assert!(futures::poll!(&mut request).is_pending());
+            assert!(!token.is_cancelled());
+        }
+        assert!(token.is_cancelled());
+    }
+
+    #[tokio::test]
+    async fn finished_gio_request_wins_late_cancellation() -> Result<()> {
+        let token = Cancellable::new();
+        let actual = bounded_request(
+            &token,
+            std::time::Duration::from_secs(30),
+            StorageError::Timeout,
+            async {
+                token.cancel();
+                Ok(Value::Bool(true))
+            },
+        )
+        .await?;
+        assert_eq!(actual, Value::Bool(true));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn completed_request_keeps_gio_token_live() -> Result<()> {
+        let token = Cancellable::new();
+        bounded_request(&token, std::time::Duration::from_secs(30), StorageError::Timeout, async {
+            Ok(Value::Null)
+        })
+        .await?;
+        assert!(!token.is_cancelled());
+        Ok(())
+    }
+
     #[test]
     fn show_items_dispatches_parent_to_gvfs_mount_boundary() -> Result<()> {
         let cancel = Cancellable::new();

@@ -88,6 +88,14 @@ fn metadata_error(error: io::Error, uri: &Uri) -> VfsError {
         VfsError::from_io(error, uri)
     }
 }
+fn write_error(error: io::Error, uri: &Uri, is_nfs: impl FnOnce() -> bool) -> VfsError {
+    if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) && is_nfs() {
+        VfsError::NfsMetadataDenied { uri: uri.clone(), source: error }
+    } else {
+        metadata_error(error, uri)
+    }
+}
+
 impl Snapshot {
     pub(crate) fn read(
         file: &File,
@@ -233,7 +241,7 @@ impl Snapshot {
     fn apply_acls(&self, target: &File, uri: &Uri, default_first: bool) -> Result<(), VfsError> {
         if default_first {
             if let Some(acl) = &self.default_acl {
-                acl.apply(target).map_err(|e| metadata_error(e, uri))?;
+                acl.apply(target).map_err(|e| write_error(e, uri, || nfs_target(target)))?;
             }
         }
         if let Some(acl) = &self.acl {
@@ -255,12 +263,12 @@ impl Snapshot {
             // target without ACL support would otherwise fail with ENODATA on a
             // no-op, and an extended source ACL still always applies.
             if source_extended || target_extended {
-                acl.apply(target).map_err(|e| metadata_error(e, uri))?;
+                acl.apply(target).map_err(|e| write_error(e, uri, || nfs_target(target)))?;
             }
         }
         if !default_first {
             if let Some(acl) = &self.default_acl {
-                acl.apply(target).map_err(|e| metadata_error(e, uri))?;
+                acl.apply(target).map_err(|e| write_error(e, uri, || nfs_target(target)))?;
             }
         }
         Ok(())
@@ -284,12 +292,11 @@ impl Snapshot {
         for attribute in &self.attributes {
             context.check()?;
             if let Err(error) = set(&attribute.name, &attribute.value) {
-                let denied = matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES));
-                warnings.nfs_server_denied |= denied && nfs_target(target);
-                let error = metadata_error(error, uri);
+                let error = write_error(error, uri, || nfs_target(target));
                 if !degrade(&error, &attribute.name, self.allow_warnings, &mut warnings) {
                     return Err(error);
                 }
+                warnings.nfs_server_denied |= matches!(error, VfsError::NfsMetadataDenied { .. });
             }
         }
         if acl_last {
@@ -312,10 +319,14 @@ fn degrade(error: &VfsError, name: &CString, allowed: bool, warnings: &mut CopyW
     }
     match error {
         VfsError::Unsupported { .. } => warnings.xattrs_unsupported = true,
-        VfsError::PermissionDenied { .. } if name.as_bytes() == b"security.selinux" => {
+        VfsError::PermissionDenied { .. } | VfsError::NfsMetadataDenied { .. }
+            if name.as_bytes() == b"security.selinux" =>
+        {
             warnings.selinux_denied = true
         },
-        VfsError::PermissionDenied { .. } if name.as_bytes() == b"security.capability" => {
+        VfsError::PermissionDenied { .. } | VfsError::NfsMetadataDenied { .. }
+            if name.as_bytes() == b"security.capability" =>
+        {
             warnings.capabilities_denied = true
         },
         _ => return false,
@@ -456,6 +467,57 @@ mod tests {
             warnings: CopyWarnings::default(),
         })
     }
+    #[test]
+    fn nfs_metadata_classifies_only_denied_writes() -> Result<(), Box<dyn std::error::Error>> {
+        let uri = Uri::parse("file:///target")?;
+        for errno in [libc::EPERM, libc::EACCES] {
+            let refusal = || io::Error::from_raw_os_error(errno);
+            assert!(
+                matches!(metadata_error(refusal(), &uri), VfsError::PermissionDenied { .. }),
+                "read denial attributed to NFS"
+            );
+            assert!(
+                matches!(write_error(refusal(), &uri, || false), VfsError::PermissionDenied { .. }),
+                "local denial attributed to NFS"
+            );
+            let failure = write_error(refusal(), &uri, || true);
+            assert!(
+                matches!(&failure, VfsError::NfsMetadataDenied { uri: target, source } if target==&uri && source.raw_os_error()==Some(errno)),
+                "{failure}"
+            );
+            let mut warnings = CopyWarnings::default();
+            for name in [
+                "user.xdg.tags",
+                "user.hics.comment",
+                "system.posix_acl_access",
+                "system.posix_acl_default",
+            ] {
+                assert!(
+                    !degrade(&failure, &CString::new(name)?, true, &mut warnings),
+                    "lost required {name}"
+                );
+            }
+            let caps = CString::new("security.capability")?;
+            assert!(!degrade(&failure, &caps, false, &mut warnings), "lost strict capability");
+            assert_eq!(warnings, CopyWarnings::default());
+            assert!(
+                degrade(&failure, &caps, true, &mut warnings),
+                "expected optional capability loss"
+            );
+            assert!(warnings.capabilities_denied, "lost capability warning");
+        }
+        let mut queried = false;
+        for errno in [libc::EIO, libc::EROFS, libc::EOPNOTSUPP] {
+            let failure = write_error(io::Error::from_raw_os_error(errno), &uri, || {
+                queried = true;
+                true
+            });
+            assert!(!matches!(failure, VfsError::NfsMetadataDenied { .. }), "{failure}");
+        }
+        assert!(!queried, "unrelated errors must not query mount type");
+        Ok(())
+    }
+
     #[test]
     fn allowed_losses_are_deduplicated_and_other_attributes_continue()
     -> Result<(), Box<dyn std::error::Error>> {

@@ -116,8 +116,7 @@ impl qobject::FolderModel {
             self.as_mut().restored_from_changed();
         }
         if !self.rust().loading_projection {
-            let path = QString::from(uri.as_str());
-            self.as_mut().begin_selection_navigation(&path);
+            self.as_mut().navigate_selection(&uri);
         }
         self.as_mut().apply_remembered_view(&uri);
         if self.rust().pending_created.as_ref().is_some_and(|pending| pending.parent != uri) {
@@ -266,17 +265,14 @@ impl qobject::FolderModel {
             match result {
                 Ok((entries, deferred, batch_mime)) => {
                     let total = entries.len();
-                    let mut iter = entries.into_iter();
+                    let mut batches = listing_batches(entries);
                     let mut next_delivery = None;
                     let mut pace = super::listing_pace::Pace::default();
                     loop {
                         if cancellation.is_cancelled() {
                             return;
                         }
-                        let batch: Vec<_> = iter.by_ref().take(1024).collect();
-                        if batch.is_empty() {
-                            break;
-                        }
+                        let Some(batch) = batches.next() else { break };
                         let batch = if batch_mime {
                             match collection::describe_batch(
                                 uri.clone(),
@@ -311,9 +307,14 @@ impl qobject::FolderModel {
                             batch
                         };
                         let mut visibility = Vec::with_capacity(batch.len());
+                        let mut serial = 0;
+                        let mut ambiguous = false;
                         let mut projected = match batch
                             .iter()
                             .map(|entry| {
+                                serial = serial.max(entry.id.0);
+                                ambiguous |=
+                                    entry.archive_names.as_ref().is_some_and(|n| n.uncertain);
                                 visibility.push((
                                     entry.id, entry.name.is_hidden(), sort.folded(entry, &collapsed),
                                 ));
@@ -340,7 +341,6 @@ impl qobject::FolderModel {
                                 return;
                             },
                         };
-                        let serial = batch.iter().map(|entry| entry.id.0).max().unwrap_or_default();
                         // Prepare the next batch during the quiet period. Start the
                         // interval at GUI acknowledgement so stalls cannot cause bursts.
                         if let Some(deadline) = next_delivery {
@@ -372,9 +372,7 @@ impl qobject::FolderModel {
                                             batch.first().is_some_and(|e| e.archive_truncated),
                                         );
                                     }
-                                    if batch.iter().any(|e| {
-                                        e.archive_names.as_ref().is_some_and(|n| n.uncertain)
-                                    }) {
+                                    if ambiguous {
                                         model.as_mut().set_archive_ambiguous(true);
                                     }
                                     if model.rust().generation != generation {
@@ -406,10 +404,7 @@ impl qobject::FolderModel {
                                     if let Some(entries) =
                                         Arc::get_mut(&mut model.as_mut().rust_mut().entries)
                                     {
-                                        if offset == 0 {
-                                            entries.reserve_exact(total);
-                                        }
-                                        entries.extend(batch);
+                                        append_batch(entries, batch, total);
                                         model.as_mut().append_rows(&projected);
                                     } else {
                                         model
@@ -585,6 +580,31 @@ impl qobject::FolderModel {
     }
 }
 
+fn listing_batches<T>(entries: Vec<T>) -> impl Iterator<Item = Vec<T>> {
+    const LIMIT: usize = 1024;
+    let (single, rest) = if entries.len() <= LIMIT {
+        ((!entries.is_empty()).then_some(entries), Vec::new())
+    } else {
+        (None, entries)
+    };
+    let mut rest = rest.into_iter();
+    single.into_iter().chain(std::iter::from_fn(move || {
+        (!rest.as_slice().is_empty()).then(|| rest.by_ref().take(LIMIT).collect())
+    }))
+}
+
+fn append_batch<T>(entries: &mut Vec<T>, batch: Vec<T>, total: usize) {
+    if entries.is_empty() {
+        // A complete listing can transfer the worker allocation directly to Qt.
+        if batch.len() == total {
+            *entries = batch;
+            return;
+        }
+        entries.reserve_exact(total);
+    }
+    entries.extend(batch);
+}
+
 /// Keep original entry offsets (including hidden and collapsed predecessors)
 /// while compacting only the published rows in place.
 fn project_visible<T>(
@@ -610,26 +630,52 @@ fn project_visible<T>(
     });
 }
 
-#[test]
-fn projection_preserves_offsets_across_hidden_and_folded_rows() {
-    for show_hidden in [true, false] {
-        let mut rows = vec![1, 2, 3];
-        let backing = rows.as_ptr();
-        let mut visible = vec![2];
-        let mut positions = BTreeMap::from([(EntryId(99), 0)]);
-        project_visible(
-            &mut rows,
-            vec![(EntryId(1), true, false), (EntryId(2), false, true), (EntryId(3), false, false)],
-            show_hidden,
-            5,
-            &mut visible,
-            &mut positions,
-        );
-        assert_eq!(rows.as_ptr(), backing, "worker allocation replaced");
-        assert_eq!(rows, if show_hidden { vec![1, 3] } else { vec![3] });
-        assert_eq!(visible, if show_hidden { vec![2, 5, 7] } else { vec![2, 7] });
-        assert_eq!(positions.get(&EntryId(3)), Some(&if show_hidden { 2 } else { 1 }));
-        assert_eq!(positions.get(&EntryId(2)), None);
-        assert_eq!(positions.get(&EntryId(99)), Some(&0));
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn listing_transfers_single_batch_and_preserves_delivery_boundaries() {
+        for total in [0, 1, 1024, 1025, 2048, 2049] {
+            let rows: Vec<_> = (0..total).collect();
+            let backing = rows.as_ptr();
+            let mut published = Vec::new();
+            for batch in listing_batches(rows) {
+                assert!(!batch.is_empty());
+                assert_eq!(batch.len(), (total - published.len()).min(1024));
+                append_batch(&mut published, batch, total);
+            }
+            assert!(published.iter().copied().eq(0..total));
+            if (1..=1024).contains(&total) {
+                assert_eq!(published.as_ptr(), backing);
+            }
+        }
+    }
+
+    #[test]
+    fn projection_preserves_offsets_across_hidden_and_folded_rows() {
+        for show_hidden in [true, false] {
+            let mut rows = vec![1, 2, 3];
+            let backing = rows.as_ptr();
+            let mut visible = vec![2];
+            let mut positions = BTreeMap::from([(EntryId(99), 0)]);
+            project_visible(
+                &mut rows,
+                vec![
+                    (EntryId(1), true, false),
+                    (EntryId(2), false, true),
+                    (EntryId(3), false, false),
+                ],
+                show_hidden,
+                5,
+                &mut visible,
+                &mut positions,
+            );
+            assert_eq!(rows.as_ptr(), backing, "worker allocation replaced");
+            assert_eq!(rows, if show_hidden { vec![1, 3] } else { vec![3] });
+            assert_eq!(visible, if show_hidden { vec![2, 5, 7] } else { vec![2, 7] });
+            assert_eq!(positions.get(&EntryId(3)), Some(&if show_hidden { 2 } else { 1 }));
+            assert_eq!(positions.get(&EntryId(2)), None);
+            assert_eq!(positions.get(&EntryId(99)), Some(&0));
+        }
     }
 }

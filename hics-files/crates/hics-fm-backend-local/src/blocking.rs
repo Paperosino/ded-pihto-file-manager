@@ -24,6 +24,14 @@ pub(crate) fn run<T: Send + 'static, F: FnOnce() -> Result<T, VfsError> + Send +
     context: OpContext,
     operation: F,
 ) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>> {
+    run_read(context, move |_| operation())
+}
+
+/// Multi-step reads must observe the worker scope cancelled when the waiter drops.
+pub(crate) fn run_read<T: Send + 'static>(
+    context: OpContext,
+    operation: impl FnOnce(&OpContext) -> Result<T, VfsError> + Send + 'static,
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>> {
     let context = context.child();
     hics_fm_vfs::boxed_request(async move {
         context.check()?;
@@ -42,7 +50,7 @@ pub(crate) fn run<T: Send + 'static, F: FnOnce() -> Result<T, VfsError> + Send +
         let worker = runtime.spawn_blocking(move || {
             let _permit = permit;
             worker_context.check()?;
-            let result = operation();
+            let result = operation(&worker_context);
             worker_context.check()?;
             result
         });
@@ -119,6 +127,29 @@ fn run_mutation_with_slots<
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[tokio::test]
+    async fn dropped_read_stops_worker_after_stalled_call() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let parent = OpContext::new(hics_fm_core::DirGeneration(1));
+        let (started, entered) = tokio::sync::oneshot::channel();
+        let (release, wait) = std::sync::mpsc::channel();
+        let (report, outcome) = tokio::sync::oneshot::channel();
+        let mut job = run_read(parent.clone(), move |worker| {
+            started.send(()).map_err(|()| VfsError::Worker("missing observer".into()))?;
+            wait.recv().map_err(|e| VfsError::Worker(e.to_string()))?;
+            report.send(worker.check()).map_err(|_| VfsError::Worker("missing observer".into()))
+        });
+        tokio::select! {
+            _ = &mut job => return Err("worker completed before release".into()),
+            signal = entered => signal?,
+        }
+        drop(job);
+        release.send(())?;
+        assert!(matches!(outcome.await?, Err(VfsError::Cancelled)));
+        parent.check()?;
+        Ok(())
+    }
 
     #[tokio::test(start_paused = true)]
     async fn double_cancel_drops_late_value_after_worker_finishes_once()

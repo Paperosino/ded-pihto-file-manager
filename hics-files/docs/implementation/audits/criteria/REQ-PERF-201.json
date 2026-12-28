@@ -219,7 +219,18 @@
         "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
         "script:grouped-copy"
       ]
+    },
+    {
+      "condition": "Объединённое наблюдение statx без смены механизма пакетной передачи",
+      "route": "docs/implementation/audits/PERF-facb53ec.md",
+      "check": "private_window, verify many-small и qa/folder-state/batch-trace.py",
+      "expected": "Один вызов на пачку с FICLONE или copy_file_range и временем ≤120 мс.",
+      "observed": "926a06ae. Измерены только запросы statx одного fd. Механизм передачи и число окон требуют трассировки.",
+      "verdict": "NOT RUN",
+      "probes": [],
+      "basis": "",
+      "reason": "Ожидаются совместная release-сборка и сквозные замеры на эталонном стенде."
     }
   ],
-  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 926a06ae. Дополнено адресной проверкой. Предыдущие замеры и пороги сохранены."
 }

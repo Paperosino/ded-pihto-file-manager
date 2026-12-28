@@ -57,6 +57,9 @@ pub type RuntimeFactory = fn(RuntimeMode) -> io::Result<tokio::runtime::Runtime>
 
 /// Shared command entry for the public binary and its compatibility name.
 pub fn run_cli(factory: RuntimeFactory) -> ExitCode {
+    if let Some(status) = hics_fm_backend_local::mounted_read_process() {
+        return status;
+    }
     hics_fm_backend_local::install_mount_reader();
     if let Some(ok) =
         hics_fm_backend_archive::archive_process().or_else(hics_fm_search::document_process)
@@ -183,6 +186,15 @@ pub fn run_cli(factory: RuntimeFactory) -> ExitCode {
     }
 }
 
+// Only for local list/stat. A cancelled read can leave a blocking syscall
+// stuck on NFS. Bound teardown after the operation returns, including errors.
+// Mutating commands must still join their workers.
+fn finish_local_read<F: Future>(runtime: tokio::runtime::Runtime, read: F) -> F::Output {
+    let result = runtime.block_on(read);
+    runtime.shutdown_timeout(std::time::Duration::from_millis(100));
+    result
+}
+
 fn run(factory: RuntimeFactory) -> Result<(), Box<dyn Error>> {
     let mut args = env::args_os().skip(1);
     let command = args.next().unwrap_or_default();
@@ -272,12 +284,10 @@ fn run(factory: RuntimeFactory) -> Result<(), Box<dyn Error>> {
     };
     let runtime = factory(RuntimeMode::Parallel)?;
     if command == "stat" {
-        let metadata = runtime.block_on(LocalBackend.stat(
-            &uri,
-            follow,
-            sync,
-            OpContext::new(DirGeneration(1)),
-        ))?;
+        let metadata = finish_local_read(
+            runtime,
+            LocalBackend.stat(&uri, follow, sync, OpContext::new(DirGeneration(1))),
+        )?;
         let value = metadata_json(&metadata, &uri);
         let mut out = io::BufWriter::new(io::stdout().lock());
         if json {
@@ -289,7 +299,7 @@ fn run(factory: RuntimeFactory) -> Result<(), Box<dyn Error>> {
         out.flush()?;
         return Ok(());
     }
-    let entries = runtime.block_on(async {
+    let entries = finish_local_read(runtime, async {
         let mut options = ListOptions::default();
         options.include_hidden = hidden;
         options.stat_all = details;
@@ -397,4 +407,32 @@ fn journal_command(
     writeln!(output)?;
     output.flush()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cancelled_read_returns_before_blocking_worker_finishes() -> Result<(), Box<dyn Error>> {
+        use std::{sync::mpsc, time::Duration};
+
+        let runtime = tokio::runtime::Builder::new_current_thread().build()?;
+        let (started, ready) = tokio::sync::oneshot::channel();
+        let (release, blocked) = mpsc::channel();
+        let (done, finished) = mpsc::channel();
+        let result = finish_local_read(runtime, async move {
+            let worker = tokio::task::spawn_blocking(move || {
+                if started.send(()).is_ok() {
+                    let _delivered = done.send(blocked.recv_timeout(Duration::from_secs(5)));
+                }
+            });
+            ready.await.map_err(io::Error::other)?;
+            worker.abort();
+            Err::<(), _>(io::Error::from(io::ErrorKind::Interrupted))
+        });
+        assert_eq!(result.err().map(|error| error.kind()), Some(io::ErrorKind::Interrupted));
+        release.send(())?;
+        finished.recv_timeout(Duration::from_secs(5))??;
+        Ok(())
+    }
 }

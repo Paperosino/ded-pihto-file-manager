@@ -20,14 +20,15 @@
     },
     {
       "condition": "Отсутствие всех вариантов chown вне помощника",
-      "route": "crates/hics-fm-backend-local/src/sys/copy_io.rs, owner",
-      "expected": "В основном процессе отсутствуют вызовы семейства chown",
-      "observed": "Отдельный путь сохранения метаданных копии вызывает fchown. Его перенос требует сохранения поведения EPERM и SGID по META-075 и META-077.",
-      "verdict": "BLOCKED",
-      "reason": "Отдельный путь сохранения метаданных копии вызывает fchown. Его перенос требует сохранения поведения EPERM и SGID по META-075 и META-077.",
+      "route": "docs/implementation/audits/OWNER-FD-6b064049.md",
+      "check": "test-owner-boundary.py и test-copy-metadata-order.py на CLI",
+      "expected": "Только дочерний помощник вызывает fchown",
+      "observed": "d7a5c2d7 / f6d451fc. На 1d38777f копирование напрямую вызывало fchown. Теперь сканер прошёл 687 файлов, отдельная обвязка Rust подтвердила EPERM и смену группы.",
+      "verdict": "NOT RUN",
+      "probes": [],
       "basis": "",
-      "check": "Требуется отдельная проверка",
-      "probes": []
+      "reason": "Для сквозной приёмки текущей ревизии остаются проверки Rust, CLI и KVM по маршруту отчёта."
     }
-  ]
+  ],
+  "criteria_change": "Уточнена граница проверки fd на d7a5c2d7 и f6d451fc."
 }

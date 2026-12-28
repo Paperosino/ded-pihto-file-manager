@@ -1,10 +1,32 @@
 """Independent transcripts for the thumbnail layer and full-window probes."""
+from pathlib import Path
+import subprocess
 import unittest
 
 from acceptance import audit_script
 
 
 class AtlasContract(unittest.TestCase):
+    def test_grid_requires_consistent_frames(self):
+        check = Path(__file__).resolve().parents[1] / "qa/atlas/grid.awk"
+
+        def passes(lines, limit=4):
+            return subprocess.run(["awk", "-v", f"limit={limit}", "-f", str(check)],
+                                  input="\n".join(lines) + "\n", text=True).returncode == 0
+
+        lines = [f"ATLAS frame={i} draw=1 indexed=3 total=4" for i in range(1, 11)]
+        lines.append("ATLAS_GRID delegates=2 captions=2 peak=4")
+        self.assertTrue(passes(lines))
+        for invalid in [lines[:-2] + lines[-1:], lines + lines[-1:], lines[1:],
+                        lines[:-1] + ["ATLAS_WINDOW peak=4"],
+                        [lines[0].replace("draw=1", "draw=2")] + lines[1:]]:
+            self.assertFalse(passes(invalid))
+        lines[0] = "ATLAS frame=1 draw=2 indexed=3 total=5"
+        self.assertFalse(passes(lines, 0))
+        lines[-1] = "ATLAS_GRID delegates=2 captions=2 peak=5"
+        self.assertTrue(passes(lines, 0))
+        self.assertFalse(passes(lines))
+
     def test_scales_and_budget(self):
         lines = ["PASS atlas draw meter controls (1, 4, 5, software refused, null refused)"]
         for scale in ("1", "1.5", "2"):

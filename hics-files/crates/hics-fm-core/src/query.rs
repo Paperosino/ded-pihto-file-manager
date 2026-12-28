@@ -198,6 +198,29 @@ impl Query {
 ///
 /// `mode` selects how the text terms are matched later; the parser does not interpret
 /// wildcards itself (REQ-SEARCH-001: the mode is explicit).
+///
+/// Read field constraints and highlight an unfinished quote using its byte span.
+///
+/// ```
+/// use hics_fm_core::{DEFAULT_LIMIT, Field, MatchMode, ParseError, ParseErrorCode,
+///     Query, Span, TextTerm, parse_query};
+/// let q: Query = parse_query("name:report size:1M..10M mtime:>last7d", MatchMode::Plain).unwrap();
+/// assert!(!q.is_empty());
+/// assert_eq!(q.limit, DEFAULT_LIMIT);
+/// let term: &TextTerm = &q.terms[0];
+/// assert_eq!(term.text, "report");
+/// assert_eq!(term.field, Some(Field::Name));
+/// assert!(!term.negated && q.negated.is_empty());
+/// assert_eq!(q.size[0].value, 1024 * 1024);
+/// assert_ne!(q.size[0].comparison, q.size[1].comparison);
+/// assert!(q.mtime[0].relative);
+/// let input = "\"отчёт";
+/// let err: ParseError = parse_query(input, MatchMode::Plain).unwrap_err();
+/// assert_eq!(err.code, ParseErrorCode::UnclosedQuote);
+/// assert_eq!(err.code.key(), "query.unclosed_quote");
+/// let span: Span = err.span;
+/// assert_eq!(&input[span], input);
+/// ```
 pub fn parse(input: &str, mode: MatchMode) -> Result<Query, ParseError> {
     // The mode only affects matching, not parsing, so it is not carried here.
     let _ = mode;

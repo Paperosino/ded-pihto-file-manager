@@ -107,6 +107,21 @@ impl SizeFormat {
 }
 
 /// How much of a file is really on disk, and whether it is sparse (REQ-META-004).
+///
+/// Show the difference between logical and allocated bytes.
+///
+/// ```
+/// use hics_fm_core::{DiskUsage, SizeFormat, SizeUnit};
+/// let usage = DiskUsage::from_blocks(16384, 3);
+/// assert!(usage.is_sparse());
+/// assert_eq!(usage.saving(), usage.logical - 1536);
+/// let fmt = SizeFormat { unit: SizeUnit::Iec, decimal_comma: true };
+/// assert_eq!(fmt.exact(usage.allocated), "1536 B");
+/// assert_eq!(fmt.format(usage.allocated), "1,5\u{a0}KiB");
+/// assert_eq!(fmt.zero(), fmt.format(0));
+/// let labels = ["Б", "КиБ", "МиБ", "ГиБ", "ТиБ", "ПиБ"];
+/// assert_eq!(fmt.format_with_units(usage.allocated, labels), "1,5\u{a0}КиБ");
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DiskUsage {
     /// Logical size in bytes, as `st_size` reports it.

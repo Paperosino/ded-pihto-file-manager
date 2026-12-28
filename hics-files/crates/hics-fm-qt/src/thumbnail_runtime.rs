@@ -279,12 +279,12 @@ fn trim_incomplete_utf8(bytes: &[u8]) -> &[u8] {
     }
 }
 
-// Recognize an XML document whose document element is SVG. The input is the
-// already bounded prefix; a root outside the window is not guessed.
-// A cache hint, never permission to render. Do not feed even a prefix to
-// a general XML parser in the application. Skip complete processing instructions
-// and comments, then match the root tag only. DTDs and incomplete prefixes
-// remain generic text. Actual SVG parsing belongs to the sandbox.
+/// Recognize an XML document whose document element is SVG. The input is the
+/// already bounded prefix; a root outside the window is not guessed.
+/// A cache hint, never permission to render. Do not feed even a prefix to
+/// a general XML parser in the application. Skip complete processing instructions
+/// and comments, then match the root tag only. DTDs and incomplete prefixes
+/// remain generic text. Actual SVG parsing belongs to the sandbox.
 fn svg_document(bytes: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(bytes) else { return false };
     let mut rest = text.strip_prefix('\u{feff}').unwrap_or(text).trim_ascii_start();

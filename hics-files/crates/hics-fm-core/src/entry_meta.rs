@@ -94,6 +94,38 @@ pub const EAGER: MetaHave = MetaHave(
 );
 
 /// One file's metadata.
+///
+/// Enrich a directory record without losing the eagerly fetched fields.
+///
+/// ```
+/// use hics_fm_core::{EntryMeta, EntryType, MetaHave as H, MetaTimestamp, EAGER};
+/// let mut row = EntryMeta::empty();
+/// assert!(row.have().is_empty());
+/// assert_eq!(row.have(), H::NONE);
+/// let t = MetaTimestamp { sec: 42, nsec: 123 };
+/// row = row.with_kind(EntryType::File).with_mode(0o644).with_nlink(2)
+///     .with_size(77).with_mtime(t);
+/// assert_eq!(row.have(), EAGER);
+/// assert_eq!(EAGER.bits(), H::KIND.union(H::MODE).union(H::NLINK)
+///     .union(H::SIZE).union(H::MTIME).bits());
+/// assert!(!row.fetched(H::BTIME));
+/// row.merge(EntryMeta::empty().with_owner(1000, 100).with_blocks(8)
+///     .with_ctime(t).with_atime(t).without_btime().with_identity((8, 1), 33));
+/// assert!(row.consistent());
+/// assert!(row.have().contains(H::UID.union(H::GID).union(H::BLOCKS)
+///     .union(H::CTIME).union(H::ATIME).union(H::IDENTITY)));
+/// assert_eq!(row.kind(), Some(EntryType::File));
+/// assert_eq!(row.mode(), Some(0o644));
+/// assert_eq!(row.nlink(), Some(2));
+/// assert_eq!(row.owner(), Some((1000, 100)));
+/// assert_eq!((row.size(), row.blocks()), (Some(77), Some(8)));
+/// assert_eq!(row.identity(), Some(((8, 1), 33)));
+/// assert_eq!([row.mtime(), row.ctime(), row.atime()], [Some(t); 3]);
+/// assert!(row.fetched(H::BTIME) && row.btime().is_none());
+/// row.merge(EntryMeta::empty().with_btime(t));
+/// assert!(row.have().contains(H::BTIME_PRESENT));
+/// assert_eq!(row.btime(), Some(t));
+/// ```
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct EntryMeta {
     have: MetaHave,

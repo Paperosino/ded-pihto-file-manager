@@ -39,6 +39,44 @@ pub struct SelectionRename<I> {
     revision: u64,
 }
 /// `I` is a frozen backend identity receipt, not a row ID.
+///
+/// Cancel a preview, migrate a selected identity, then remove a stale receipt.
+///
+/// ```
+/// use hics_fm_core::{SelectionContext, SelectionObservation, SelectionRename, Uri};
+/// let mut s = SelectionContext::<u64>::default();
+/// s.navigate("file:///docs");
+/// let rows = [("file:///docs/a".to_owned(), 1), ("file:///docs/b".to_owned(), 2)];
+/// let rev = s.revision();
+/// s.select(&rows[0], 0, &rows);
+/// s.anchor_if_absent(&rows[0].0);
+/// assert!(s.revision() > rev);
+/// assert!(s.begin_preview(false));
+/// s.apply_matches(&rows[1..], Some(false));
+/// assert!(s.preview_active());
+/// s.finish_preview(false);
+/// assert!(s.contains(&rows[0].0, &1));
+/// s.invert(&rows);
+/// assert_eq!(s.receipt(&rows[1].0), Some(&2));
+/// s.select_all(&rows);
+/// s.move_lead(&rows[0].0);
+/// assert_eq!(s.lead(), Some(rows[0].0.as_str()));
+/// assert_eq!(s.len(), 2);
+/// s.clear();
+/// assert!(s.is_empty());
+/// s.select(&rows[0], 0, &rows);
+/// let token: SelectionRename<u64> = s.begin_rename();
+/// let from = Uri::parse(&rows[0].0).unwrap();
+/// let to = Uri::parse("file:///docs/c").unwrap();
+/// s.finish_rename(&token, &from, &to, false);
+/// assert!(s.contains(to.as_str(), &1));
+/// s.rename_receipt(to.as_str(), from.as_str(), &1);
+/// assert!(s.contains(from.as_str(), &1));
+/// let scan: SelectionObservation = s.begin_observation("file:///docs");
+/// assert!(s.needs_observation_entries());
+/// s.finish_observation(&scan, &[], true);
+/// assert!(s.is_empty());
+/// ```
 #[derive(Clone, Debug)]
 pub struct SelectionContext<I> {
     current: Scope<I>,

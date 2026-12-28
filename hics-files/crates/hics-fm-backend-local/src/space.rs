@@ -5,13 +5,21 @@ use hics_fm_vfs::{FilesystemSpace, OpContext, VfsError};
 use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
 use std::{future::Future, os::fd::AsRawFd, pin::Pin};
 
+pub(super) const WIRE_BYTES: usize = 5 * size_of::<u64>();
+
+enum Measurement {
+    Ready(FilesystemSpace),
+    Mounted(std::sync::Arc<std::fs::File>, Uri),
+}
+
 pub(crate) fn query(
     uri: Uri,
     context: OpContext,
 ) -> Pin<Box<dyn Future<Output = Result<FilesystemSpace, VfsError>> + Send + Sync>> {
     let shared =
         context.batch_directory.as_ref().filter(|(dir, _)| dir == &uri).map(|(_, fd)| fd.clone());
-    crate::blocking::run(context, move || {
+    let context = crate::handle::bounded(context);
+    let lookup = crate::blocking::run_read(context.child(), move |worker| {
         // Remove trailing separators so O_NOFOLLOW also protects "link/".
         let path = uri.local_bytes();
         let end = path.iter().rposition(|byte| *byte != b'/').map_or(1, |index| index + 1);
@@ -27,34 +35,70 @@ pub(crate) fn query(
                 .map_err(|error| VfsError::from_io(error, &uri))?,
             )
         };
-        let mut space = measured(&directory, &uri)?;
-        space.max_name_bytes =
-            crate::sys::name_limit(directory.as_raw_fd()).or(space.max_name_bytes);
-        Ok(space)
+        worker.check()?;
+        if crate::mounted_read::remote(&directory) {
+            return Ok(Measurement::Mounted(directory, uri));
+        }
+        worker.check()?;
+        let values =
+            sample(directory.as_raw_fd(), true).map_err(|error| VfsError::from_io(error, &uri))?;
+        decode(values).map(Measurement::Ready)
+    });
+    hics_fm_vfs::boxed_request(async move {
+        match lookup.await? {
+            Measurement::Ready(value) => Ok(value),
+            Measurement::Mounted(directory, uri) => {
+                let bytes = crate::mounted_read::space(directory, uri, context).await?;
+                from_wire(&bytes)
+            },
+        }
     })
+}
+
+fn from_wire(bytes: &[u8]) -> Result<FilesystemSpace, VfsError> {
+    let bad = || VfsError::InvalidInput("invalid space response".into());
+    if bytes.len() != WIRE_BYTES {
+        return Err(bad());
+    }
+    let mut values = [0; 5];
+    for (out, word) in values.iter_mut().zip(bytes.chunks_exact(8)) {
+        *out = u64::from_le_bytes(word.try_into().map_err(|_| bad())?);
+    }
+    decode(values)
+}
+
+pub(super) fn sample(fd: std::os::fd::RawFd, names: bool) -> std::io::Result<[u64; 5]> {
+    let native = crate::sys::statvfs_at(fd)?;
+    let names = if names {
+        crate::sys::name_limit(fd).unwrap_or(native.f_namemax)
+    } else {
+        native.f_namemax
+    };
+    Ok([native.f_frsize, native.f_bavail, native.f_blocks, native.f_flag, names])
 }
 
 /// Synchronous only inside a bounded worker. Always measure fresh capacity.
 /// Copy admission needs no fpathconf(_PC_NAME_MAX), which can issue another
 /// statfs per file. Public queries still prefer that directory-specific limit.
 pub(crate) fn measured(directory: &std::fs::File, uri: &Uri) -> Result<FilesystemSpace, VfsError> {
-    // The unsafe call lives in `sys` (REQ-ENG-006).
-    let native = crate::sys::statvfs_at(directory.as_raw_fd())
-        .map_err(|error| VfsError::from_io(error, uri))?;
-    if native.f_frsize == 0 {
+    decode(sample(directory.as_raw_fd(), false).map_err(|error| VfsError::from_io(error, uri))?)
+}
+
+fn decode([unit, available, total, flags, names]: [u64; 5]) -> Result<FilesystemSpace, VfsError> {
+    if unit == 0 {
         return Err(VfsError::InvalidInput("filesystem returned zero allocation unit".into()));
     }
-    if native.f_bavail > native.f_blocks {
+    if available > total {
         return Err(VfsError::InvalidInput(
             "filesystem returned inconsistent space counters".into(),
         ));
     }
     Ok(FilesystemSpace {
-        available_bytes: u128::from(native.f_bavail) * u128::from(native.f_frsize),
-        total_bytes: u128::from(native.f_blocks) * u128::from(native.f_frsize),
-        allocation_unit: native.f_frsize,
-        read_only: native.f_flag & libc::ST_RDONLY != 0,
-        max_name_bytes: (native.f_namemax > 0).then_some(native.f_namemax),
+        available_bytes: u128::from(available) * u128::from(unit),
+        total_bytes: u128::from(total) * u128::from(unit),
+        allocation_unit: unit,
+        read_only: flags & libc::ST_RDONLY != 0,
+        max_name_bytes: (names > 0).then_some(names),
     })
 }
 
@@ -62,6 +106,21 @@ pub(crate) fn measured(directory: &std::fs::File, uri: &Uri) -> Result<Filesyste
 mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
+
+    #[test]
+    fn space_response_requires_exact_shape_and_valid_counts() -> Result<(), hics_fm_vfs::VfsError> {
+        let wire: Vec<_> =
+            [4096_u64, 5, 7, libc::ST_RDONLY, 255].into_iter().flat_map(u64::to_le_bytes).collect();
+        let reply = super::from_wire(&wire)?;
+        assert_eq!(reply.available_bytes, 20_480);
+        assert!(reply.read_only);
+        assert_eq!(reply.max_name_bytes, Some(255));
+        assert!(super::from_wire(&[0; 39]).is_err());
+        assert!(super::from_wire(&[0; 41]).is_err());
+        assert!(super::decode([0, 5, 7, 0, 255]).is_err());
+        assert!(super::decode([4096, 8, 7, 0, 255]).is_err());
+        Ok(())
+    }
 
     #[tokio::test]
     async fn directory_space_handles_raw_names_and_refuses_leaf_links_and_cancel()

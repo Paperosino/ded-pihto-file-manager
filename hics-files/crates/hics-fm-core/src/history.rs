@@ -2,6 +2,29 @@
 use crate::Uri;
 
 /// Bounded navigation history for one view. Reloading the current URI adds no visit.
+///
+/// Reloading keeps the forward branch. Visiting another location replaces it.
+///
+/// ```
+/// use hics_fm_core::{NavigationHistory, Uri};
+/// let mut h = NavigationHistory::default();
+/// let root = Uri::parse("file:///").unwrap();
+/// let docs = root.join(b"docs").unwrap();
+/// h.visit(root.clone());
+/// h.visit(docs.clone());
+/// assert!(h.can_back());
+/// assert_eq!(h.back(), Some(root.clone()));
+/// h.visit(root.clone());
+/// assert!(h.can_forward());
+/// assert_eq!(h.forward(), Some(docs));
+/// assert_eq!(h.back(), Some(root.clone()));
+/// for i in 0..NavigationHistory::LIMIT {
+///     h.visit(root.join(i.to_string().as_bytes()).unwrap());
+/// }
+/// assert!(!h.can_forward());
+/// while h.can_back() { h.back(); }
+/// assert_ne!(h.current(), Some(&root));
+/// ```
 #[derive(Clone, Debug, Default)]
 pub struct NavigationHistory {
     visits: Vec<Uri>,

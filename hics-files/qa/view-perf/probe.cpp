@@ -280,6 +280,11 @@ class Observer final : public QObject {
             {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
             {"p99_ms",bucket <= 10000 ? bucket/100. : 100. + (bucket-10000)/10.},
             {"p99_saturated",bucket == 19000}};
+        // Only a synchronized, presented Ctrl+T response proves interaction.
+        if (tab && target.isEmpty()) {
+            report.insert("input_ms", (tab-start)/1e6);
+            report.insert("response_ms", (t-start)/1e6);
+        }
         report.insert("batch_ms", arrivals);
         report.insert("tab_resets", resets);
         report.insert("tab_removed", removed);

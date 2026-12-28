@@ -4,6 +4,7 @@ from contextlib import redirect_stderr
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -12,6 +13,8 @@ from unittest.mock import patch
 
 import chapter_ci
 import perf_gate
+import supply_bench_qa as qa
+from supply_bench_pr import coverage, hosted, copy_perf
 from ci_reports import FOLDER, MARKER, render
 from major_gate import run, verify, verify_t7
 
@@ -87,17 +90,18 @@ class Admission(unittest.TestCase):
                     path.with_name("report-t7.json").write_text(json.dumps(self.cpu_fixture()))
                     path.with_name("report-archive.json").write_text('{"passed":true}')
             with patch("subprocess.run", side_effect=replay), patch("builtins.print"):
-                for failing in range(1, 6):
+                for failing in range(1, 7):
                     with self.subTest(failing=failing), self.assertRaises((ValueError, subprocess.CalledProcessError)):
                         calls.clear()
                         path.unlink(missing_ok=True)
                         run(path, self.sha)
-                    self.assertEqual(len(calls), failing if failing <= 3 else 5)
+                    self.assertEqual(len(calls), failing if failing <= 4 else 6)
                 failing = None
                 calls.clear()
                 path.unlink()
                 run(path, self.sha)
-                self.assertEqual(len(calls), 5)
+                self.assertEqual(len(calls), 6)
+                self.assertIn("scripts/supply_bench_qa.py", calls[3])
                 self.assertNotIn("--all-features", calls[1])
                 self.assertIn("--all-features", calls[2])
                 for cmd in calls[1:3]:
@@ -178,11 +182,95 @@ class Admission(unittest.TestCase):
                 self.assertTrue((root/f"result{i}-archive.json").stat().st_size)
                 self.assertNotEqual(subprocess.run(command, env=env, cwd=root, timeout=10).returncode, 0)
 
+    def test_qa_commands(self):
+        base = "d" * 40
+        with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, HICS_PR_BASE=base,
+                CARGO_TARGET_DIR=work), patch("os.geteuid", return_value=1000), \
+                patch("subprocess.run") as call, patch.object(qa.isolated_contracts, "models") as models, \
+                patch.object(qa.isolated_contracts, "archives") as archives:
+            qa.run()
+            models.assert_called_once_with()
+            archives.assert_called_once_with()
+            commands = [c.args[0] for c in call.call_args_list]
+            self.assertTrue(all(c.kwargs["check"] for c in call.call_args_list))
+            self.assertEqual(commands[0][-3:], ["scripts/check-domain.py", "--base", base])
+            self.assertEqual(commands[1][-2:], ["scripts/rust_contracts.py", Path(work)/"debug/hics-fm-app"])
+            builds = [cmd for cmd in commands if cmd[0] == "cargo"]
+            self.assertEqual(len(builds), 2)
+            for cmd in builds:
+                for flag in ("+nightly-2026-12-23", "--offline", "--locked", "--bins", "--release"):
+                    self.assertIn(flag, cmd)
+            targets = [cmd[0].name for cmd in commands if cmd[-1] == "-max_total_time=60"]
+            self.assertCountEqual(targets, set.union(*qa.TARGETS.values()))
+            self.assertEqual(len(targets), 12)
+            call.reset_mock()
+            call.side_effect = subprocess.CalledProcessError(1, ["fixture"])
+            with self.assertRaises(subprocess.CalledProcessError):
+                qa.run()
+            call.assert_called_once()
+            for uid, revision in ((0, base), (1000, "HEAD")):
+                with patch("os.geteuid", return_value=uid), patch.dict(os.environ, HICS_PR_BASE=revision):
+                    with self.assertRaises(ValueError):
+                        qa.run()
+
+    def test_pr_reports(self):
+        catalog = hosted.bench.catalog(hosted.bench.SPEC.read_text())
+        parts = []
+        for part in hosted.PARTS:
+            scope = hosted.plan(catalog, part)
+            rows = [dict(r) for r in self.report["samples"] if r["name"] in scope]
+            for row in rows:
+                if row["name"] == hosted.bench.F5:
+                    row.update(case=copy_perf.CASE, samples=[
+                        dict(wall_ms=int(row["value"]), snapshots=2, snapshot_ns=[1, 2000])
+                        for _ in range(3)])
+            parts.append(dict(part=part, sha=self.sha, reference=False, profile="hosted-pr",
+                              samples=rows, failures=[], pending=[], expected=list(scope),
+                              dedicated=[k for k,v in catalog.items() if v["route"] in hosted.DEDICATED]))
+        with patch("builtins.print") as log:
+            coverage(self.sha, self.report, reversed(parts))
+            self.assertEqual([c.args[:3] for c in log.call_args_list],
+                             [("dedicated", "measured", 59), ("hosted", "measured", 51)])
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            command = [sys.executable, "-B", str(Path(__file__).with_name("supply_bench_pr.py"))]
+            paths = []
+            for part in [self.report, *parts]:
+                job = part.get("part", "dedicated")
+                path = folder / f"{job}.json"
+                path.write_text(json.dumps(part))
+                paths.append(path)
+                result = subprocess.run([*command, "--job", job, self.sha, path],
+                                        capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            for args in ([self.sha, *paths], [self.sha, *paths[:-1]],
+                         ["--job", "services", self.sha, paths[1]],
+                         ["--job", "dedicated", "0" * 40, paths[0]]):
+                result = subprocess.run([*command, *args], capture_output=True, timeout=10)
+                self.assertEqual(result.returncode == 0, args == [self.sha, *paths], result.stderr)
+        self.assertIn('supply_bench_pr.py --job dedicated "$GITHUB_SHA"',
+                      (FOLDER / "chapter-pr.yml").read_text())
+        self.assertIn('supply_bench_pr.py --job "$PART" "$GITHUB_SHA" "$report"',
+                      (FOLDER / "chapter-portable.yml").read_text())
+        for bad in (parts[:-1], [*parts, parts[0]]):
+            with self.assertRaises(ValueError):
+                coverage(self.sha, self.report, bad)
+        for key, value in (("sha", "stale"), ("reference", True), ("profile", "reference"),
+                           ("pending", ["view"]), ("failures", ["setup"]), ("samples", []),
+                           ("dedicated", []), ("expected", [])):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                coverage(self.sha, self.report, [parts[0] | {key:value}, *parts[1:]])
+        progress = next(r for r in parts if r["part"] == "progress")
+        progress["samples"][0]["samples"].pop()
+        with self.assertRaisesRegex(ValueError, "three F5"):
+            coverage(self.sha, self.report, parts)
+
     def test_dependency_inputs(self):
         text = (FOLDER/"major-updates.yml").read_text()
         diff = text.split("      - id: diff")[1].split(MARKER)[0]
         for element in ("**/Cargo.lock", "**/Cargo.toml", "**/CMakeLists.txt", "**/build.rs",
-                        "vendor", ".cargo", "rust-toolchain.toml", "packaging/arch/PKGBUILD"):
+                        "vendor", ".cargo", "rust-toolchain.toml", "packaging/arch/PKGBUILD",
+                        "**/.cargo/**", "**/*.cmake", "rust-toolchain "):
             self.assertIn("hics-files/"+element, diff)
         self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', diff)
         self.assertIn("if: always() && steps.privacy.outcome == 'success'", text)
@@ -215,6 +303,8 @@ class Admission(unittest.TestCase):
         path = FOLDER / "major-updates.yml"
         text = path.read_text()
         self.assertEqual(render(path, text), (text, 3))
+        self.assertIn("HICS_PR_BASE: ${{ github.event.pull_request.base.sha }}", text)
+        self.assertIn('CARGO_NET_OFFLINE: "true"', text)
         self.assertIn("group: hics-pr-isolated", text)
         self.assertIn("labels: hics-chapter-pr-ephemeral", text)
         self.assertNotRegex(text, "self-hosted|pull_request_target|contents: write|continue-on-error")

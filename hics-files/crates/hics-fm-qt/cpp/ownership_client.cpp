@@ -62,6 +62,8 @@ bool OwnershipClient::prepare(const QString &uri, const QString &identity) {
 }
 void OwnershipClient::start(const QString &uri, const QString &user, const QString &group, bool recursive) {
     if (busy()) return;
+    successes = errors = omissions = total = 0;
+    outcome.clear();
     const auto uid = user.toUInt(), gid = group.toUInt();
     if (selection != uri || !target.isValid() || !uid || !gid || uid == UINT_MAX || gid == UINT_MAX ||
         QString::number(uid) != user || QString::number(gid) != group) return finish("failed");
@@ -101,14 +103,21 @@ void OwnershipClient::send(uint uid, uint gid, bool recursive) {
         if (result.type() != QDBusMessage::ReplyMessage ||
             result.signature() != "suuuu") return finish("unavailable");
         const auto args = result.arguments();
-        const auto count = args.at(4).toUInt();
-        if (count > 100000 || quint64(args.at(1).toUInt()) + args.at(2).toUInt()
-            + args.at(3).toUInt() != count) return finish("unavailable");
+        const auto status = args.at(0).toString();
+        const auto changed = args.at(1).toUInt(), failed = args.at(2).toUInt();
+        const auto skipped = args.at(3).toUInt(), count = args.at(4).toUInt();
+        const bool valid = (status == "denied" && !count)
+            || (status == "success" && count && !failed)
+            || (status == "failed" && failed && !changed)
+            || (status == "partial" && failed && changed)
+            || status == "limit" || status == "cancelled";
+        if (!valid || count > 100000 || quint64(changed) + failed + skipped != count)
+            return finish("unavailable");
         total = count;
-        omissions = args.at(3).toUInt();
-        successes = args.at(1).toUInt();
-        errors = args.at(2).toUInt();
-        finish(args.at(0).toString());
+        omissions = skipped;
+        successes = changed;
+        errors = failed;
+        finish(status);
     });
 }
 

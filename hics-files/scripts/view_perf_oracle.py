@@ -10,6 +10,14 @@ def positive(value):
     return type(value) in (float, int) and math.isfinite(value) and value > 0
 
 
+def check_response(row):
+    if (not all(positive(row.get(k)) for k in ("input_ms", "response_ms", "tab_ms", "ready_ms"))
+            or not row["ready_ms"] <= row["input_ms"] < row["response_ms"]
+            or not math.isclose(row["response_ms"] - row["input_ms"], row["tab_ms"],
+                                abs_tol=1e-6, rel_tol=0)):
+        raise ValueError("unconfirmed Ctrl+T response")
+
+
 def validate(report, *, quick):
     count = 1 if quick else 30
     rows = report["samples"]
@@ -19,6 +27,8 @@ def validate(report, *, quick):
                    for i, r in enumerate(rows))):
         raise ValueError("missing directory measurements")
     empty, large, nav, scroll = rows[:count], rows[count:-1:2], rows[count+1:-1:2], rows[-1]
+    for sample in empty:
+        check_response(sample)
     if (not all(positive(r.get(k)) for r in rows for k in ("swap_ms", "ready_ms", "rss_kib", "final_kib"))
             or any(r["swap_ms"] > r["ready_ms"] for r in rows)
             or not all(positive(r.get("tab_ms")) for r in rows[:-1])
@@ -34,7 +44,7 @@ def validate(report, *, quick):
         return median(row[field] for row in series)
 
     values = dict(navigation_ms=mid(nav, "first_content_ms"), startup_ms=mid(empty, "swap_ms"),
-                  interactive_ms=mid(empty, "ready_ms"), empty_tab_ms=mid(empty, "tab_ms"),
+                  interactive_ms=mid(empty, "response_ms"), empty_tab_ms=mid(empty, "tab_ms"),
                   large_tab_ms=mid(large, "tab_ms"), rss_delta_kib=scroll["rss_kib"]-mid(empty, "rss_kib"),
                   scroll_p99_ms=scroll["p99_ms"])
     limits = dict(navigation_ms=100, startup_ms=400, interactive_ms=400, empty_tab_ms=120,
@@ -179,6 +189,8 @@ def validate_warm(report):
         group = rows[n*i:n*(i+1)]
         groups.append(group)
         for row in group:
+            if size == 0:
+                check_response(row)
             if nav:
                 times = row.get("batch_ms", [])
                 if (len(times) != 10 or not all(positive(t) for t in times)
@@ -197,7 +209,7 @@ def validate_warm(report):
         if len(renderers) != 1 or not next(iter(renderers)).strip():
             raise ValueError("unknown or inconsistent OpenGL renderer")
     values = {key: median(r[field] for r in groups[index]) for key, index, field in (
-        ("startup_ms", 0, "swap_ms"), ("interactive_ms", 0, "ready_ms"),
+        ("startup_ms", 0, "swap_ms"), ("interactive_ms", 0, "response_ms"),
         ("empty_tab_ms", 0, "tab_ms"), ("large_tab_ms", 1, "tab_ms"),
         ("navigation_first_ms", 2, "first_content_ms"), ("navigation_full_ms", 2, "tab_ms"))}
     if values != report["values"]:

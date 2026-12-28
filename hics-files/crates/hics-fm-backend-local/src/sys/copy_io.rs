@@ -27,12 +27,22 @@ pub(crate) fn times(fd: RawFd, times: &[libc::timespec; 2]) -> i32 {
     // SAFETY: exactly two initialized timespecs.
     unsafe { libc::futimens(fd, times.as_ptr()) }
 }
-pub(crate) fn owner(file: &File, uid: u32, gid: u32) -> io::Result<()> {
-    // SAFETY: owned regular output descriptor; uid/gid are scalar values, no pointers.
-    if unsafe { libc::fchown(file.as_raw_fd(), uid, gid) } == 0 {
-        Ok(())
-    } else {
-        Err(io::Error::last_os_error())
+// Two live file descriptions, no filenames, IDs, inherited environment or
+// privileged service. Only a syscall refusal from the child is best effort.
+pub(crate) fn owner(source: &File, output: &File) -> io::Result<()> {
+    use std::process::{Command, Stdio};
+    let status = Command::new(env!("HICS_COPY_HELPER"))
+        .arg("--copy-owner")
+        .env_clear()
+        .stdin(Stdio::from(output.try_clone().map_err(io::Error::other)?))
+        .stdout(Stdio::from(source.try_clone().map_err(io::Error::other)?))
+        .stderr(Stdio::null())
+        .status()
+        .map_err(io::Error::other)?;
+    match status.code() {
+        Some(0) => Ok(()),
+        Some(code @ 2..=134) => Err(io::Error::from_raw_os_error(code - 1)),
+        _ => Err(io::Error::other("copy ownership helper failed")),
     }
 }
 pub(crate) fn link_times(fd: RawFd, times: &[libc::timespec; 2]) -> i32 {

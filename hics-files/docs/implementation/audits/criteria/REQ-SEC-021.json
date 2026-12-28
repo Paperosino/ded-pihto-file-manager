@@ -525,7 +525,29 @@
       "condition": "Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`.",
       "verdict": "NOT RUN",
       "reason": "Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
+    },
+    {
+      "condition": "Строгий вход к метаданным и проверка числовой ссылки inotify",
+      "route": "docs/implementation/audits/PATH-17b16dd7.md",
+      "check": "scripts/test-path-boundaries.py и адресные libtest из отчёта",
+      "expected": "Отклонить перенаправление предка и подмену ссылки обычным файлом.",
+      "observed": "98a658d4. Локально проверен разбор фикстур. Rust-тесты ожидают интеграционную сборку.",
+      "verdict": "NOT RUN",
+      "probes": [],
+      "basis": "",
+      "reason": "Для запуска требуются libtest общей интеграционной сборки."
+    },
+    {
+      "condition": "Разрешение пути к таблице fd текущей задачи",
+      "route": "docs/implementation/audits/OWNER-FD-6b064049.md",
+      "check": "ownership-walk-fd и KVM file",
+      "expected": "Ограниченный openat2 с тремя попытками при EAGAIN",
+      "observed": "d7a5c2d7 / f6d451fc. Нативная проверка EAGAIN и EXDEV прошла.",
+      "verdict": "NOT RUN",
+      "probes": [],
+      "basis": "",
+      "reason": "Для сквозной приёмки текущей ревизии остаются проверки Rust, CLI и KVM по маршруту отчёта."
     }
   ],
-  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей."
+  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 98a658d4. Добавлен отдельный маршрут совместной проверки, прежние наблюдения относятся к исходным сборкам. Уточнена граница проверки fd на d7a5c2d7 и f6d451fc."
 }

@@ -1,6 +1,7 @@
 // Test-only preload. Launch the normal application, observing actual delegates and pixels.
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTimer>
@@ -17,6 +18,83 @@ void collect(QQuickItem *item, const QString &name, QList<QQuickItem *> &out) {
         && item->opacity() == 1)
         out.append(item);
     for (auto *child : item->childItems()) collect(child, name, out);
+}
+
+// Keep the real GridView, delegates, clip and scrollbar in their own window
+// pass. Preserve the original window and its scene graph texture ownership.
+void isolateGrid(QQuickWindow *window, QQuickItem *thumbnail) {
+    auto *grid = thumbnail->parentItem();
+    while (grid && grid->objectName() != "gridViewport") grid = grid->parentItem();
+    if (!grid || !grid->clip() || grid->property("count").toInt() != 2)
+        qFatal("atlas: expected the two-file GridView");
+    auto *root = window->contentItem();
+    const auto area = grid->mapRectToScene(grid->boundingRect());
+    if (area.isEmpty() || !root->boundingRect().contains(area))
+        qFatal("atlas: grid outside window");
+    auto *host = new QQuickItem(root);
+    host->setPosition(area.topLeft());
+    host->setSize(area.size());
+    // GridView fills its parent. QObject ownership and model stay unchanged.
+    grid->setParentItem(host);
+    for (auto *child : root->childItems())
+        if (child != host) child->setOpacity(0);
+
+    auto check = [window, host, view = QPointer<QQuickItem>(grid), area](const QString &file) {
+        const auto shot = window->grabWindow();
+        if (!view || view->parentItem() != host || view->mapRectToScene(view->boundingRect()) != area
+            || shot.isNull() || !shot.save(qEnvironmentVariable("TMPDIR") + file))
+            qFatal("atlas: isolated grid geometry or capture failed");
+        for (auto *child : window->contentItem()->childItems())
+            if (child != host && child->isVisible() && child->opacity() > 0)
+                qFatal("atlas: unrelated window content visible");
+        QList<QQuickItem *> images;
+        collect(view, "gridCachedThumbnail", images);
+        QSet<QString> verified;
+        for (auto *image : images) {
+            const auto name = image->property("entryId").toUrl().fileName();
+            if (name != "a.png" && name != "b.png") continue;
+            const auto displayName = QChar(0x2068) + name + QChar(0x2069);
+            auto *row = image->parentItem();
+            while (row && row != view && row->property("name").toString() != displayName)
+                row = row->parentItem();
+            if (!row || row == view) continue;
+            bool caption = false;
+            for (auto *label : row->findChildren<QQuickItem *>("cutVisualName")) {
+                if (label->isVisible() && label->opacity() == 1
+                    && label->property("plainCaption").toString() == displayName
+                    && !label->boundingRect().isEmpty()
+                    && area.contains(label->mapToScene(label->boundingRect().center())))
+                    caption = true;
+            }
+            if (!caption) continue;
+            const auto center = image->mapToScene(image->boundingRect().center());
+            const auto point = (center * shot.devicePixelRatio()).toPoint();
+            if (!area.contains(center) || !shot.valid(point)) continue;
+            const auto color = shot.pixelColor(point);
+            if (color.alpha() == 255 && color.red() <= 1
+                && (name == "a.png" ? color.green() >= 254 && color.blue() <= 1
+                                    : color.blue() >= 254 && color.green() <= 1))
+                verified.insert(name);
+        }
+        if (verified.size() != 2) qFatal("atlas: lost grid captions or changed pixels");
+    };
+    QTimer::singleShot(0, window, [window, check] {
+        check("/grid-before.png");
+        atlasStart(window);
+        QObject::connect(window, &QQuickWindow::frameSwapped, window,
+                         [window, check, remaining = 10]() mutable {
+            if (remaining <= 0) return;
+            if (--remaining) {
+                window->update();
+                return;
+            }
+            const int peak = atlasFinish();
+            check("/grid-after.png");
+            qInfo("ATLAS_GRID delegates=2 captions=2 peak=%d", peak);
+            QCoreApplication::exit(peak > 0 ? 0 : 74);
+        }, Qt::QueuedConnection);
+        window->update();
+    });
 }
 
 void start() {
@@ -80,6 +158,10 @@ void start() {
                 }
             } else if (stage == 3) {
                 timer->stop();
+                if (qgetenv("HICS_ATLAS_GRID") == "1") {
+                    isolateGrid(window, items.first());
+                    return;
+                }
                 // Measure the full window separately, after all readbacks.
                 atlasStart(window);
                 QObject::connect(window, &QQuickWindow::frameSwapped, window,

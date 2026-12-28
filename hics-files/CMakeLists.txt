@@ -14,13 +14,33 @@ else()
     set(CARGO_PROFILE_DIRECTORY debug)
 endif()
 set(CARGO_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/cargo" CACHE PATH "Cargo build output")
+# Keep tooling metadata private to this application. The runtime registers
+# the C++ types itself and must never load a second copy of the plugin.
+set(QML_TOOLING_DIR "${CMAKE_BINARY_DIR}/qml-tooling")
+set(QML_CARGO_CONFIG "${CMAKE_BINARY_DIR}/qml-cargo.toml")
+string(REPLACE "\\" "\\\\" QML_CONFIG_PATH "${QML_TOOLING_DIR}")
+string(REPLACE "\"" "\\\"" QML_CONFIG_PATH "${QML_CONFIG_PATH}")
+file(WRITE "${QML_CARGO_CONFIG}" "[env]\nHICS_FM_QML_TOOLING = { value = \"${QML_CONFIG_PATH}\", force = true }\n")
+# Only the unprivileged descriptor-copy mode ships with the file manager.
+# The separate polkit service remains opt-in and has no install rule.
+add_executable(hics-copy-owner native/ownership/helper.cpp native/ownership/copy_owner.cpp)
+target_compile_features(hics-copy-owner PRIVATE cxx_std_20)
+target_compile_definitions(hics-copy-owner PRIVATE HICS_COPY_ONLY)
+install(PROGRAMS "$<TARGET_FILE:hics-copy-owner>"
+    DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}/hics-files" RENAME hics-fm-helper)
 add_custom_target(hics-fm ALL
-    COMMAND "${CARGO_EXECUTABLE}" build --locked --workspace
+    COMMAND "${CMAKE_COMMAND}" -E env
+        "HICS_COPY_INSTALL=${CMAKE_INSTALL_FULL_LIBEXECDIR}/hics-files/hics-fm-helper"
+        "${CARGO_EXECUTABLE}" build --locked --workspace --config "${QML_CARGO_CONFIG}"
         --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
         --target-dir "${CARGO_OUTPUT_DIRECTORY}" ${CARGO_PROFILE_ARGUMENT}
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     USES_TERMINAL
     VERBATIM)
+install(DIRECTORY "${QML_TOOLING_DIR}/Hics"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/hics-files/qml"
+    COMPONENT QmlTooling
+    FILES_MATCHING PATTERN "qmldir" PATTERN "*.qmltypes")
 install(PROGRAMS
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm"
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-app"
@@ -29,6 +49,9 @@ install(PROGRAMS
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-media"
     DESTINATION "${CMAKE_INSTALL_BINDIR}")
 enable_testing()
+add_test(NAME qml-tooling-install
+    COMMAND python3 -B "${CMAKE_SOURCE_DIR}/scripts/test-qml-tooling-install.py"
+        "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "${CMAKE_INSTALL_DATADIR}")
 add_test(NAME rust-contracts COMMAND "${CARGO_EXECUTABLE}" test --locked --workspace
     --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
     --target-dir "${CARGO_OUTPUT_DIRECTORY}")

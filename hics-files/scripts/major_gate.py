@@ -11,7 +11,7 @@ import perf_gate
 LOCK = ["flock", "-w", "900", "/var/tmp/dpfm/qa.lock"]
 
 
-def verify(report, sha):
+def chapter_rows(report, sha):
     profile = report["profile"]
     if (not re.fullmatch("[0-9a-f]{40}", sha) or profile["sha"] != sha
             or report["failures"] != [] or profile["dirty"] is not False
@@ -19,10 +19,19 @@ def verify(report, sha):
         raise ValueError("incomplete or incompatible candidate report")
     rows = report["samples"]
     chapter_ci.check(rows)
+    check_scroll(rows)
+    return rows
+
+
+def check_scroll(rows):
     for row in rows:
         if row["name"] == chapter_ci.bench.SCROLL:
             if type(row["missed"]) is not int or row["missed"] < 0:
                 raise ValueError("invalid missed frame count")
+
+
+def verify(report, sha):
+    rows = chapter_rows(report, sha)
     failed = [row["name"] for row in rows if row["exceeded"] is not False]
     if failed:
         raise ValueError(f"{len(failed)} budget violations: " + ", ".join(failed))
@@ -67,6 +76,7 @@ def run(output, sha):
         ["bash", "scripts/workspace-acceptance.sh"],
         [*LOCK, "cargo", "test", "--workspace", "--locked", "--offline"],
         [*LOCK, "cargo", "test", "--workspace", "--all-features", "--locked", "--offline"],
+        [*LOCK, "python3", "-B", "scripts/supply_bench_qa.py"],
     ):
         subprocess.run(command, cwd=chapter_ci.ROOT, check=True)
         candidate(sha)

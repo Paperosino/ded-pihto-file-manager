@@ -80,6 +80,9 @@ impl crate::LocalBackend {
         {
             return Ok(Vec::new());
         }
+        // A collision inside the window is known before publication. Leave
+        // the entire selection to per-file conflict handling.
+        let mut targets = std::collections::HashSet::with_capacity(requests.len());
         let mut files = Vec::with_capacity(requests.len());
         for (from, to) in requests {
             if !from.is_local() || !to.is_local() || from == to {
@@ -88,7 +91,7 @@ impl crate::LocalBackend {
             let Ok((parent, name)) = crate::namespace::split(to) else {
                 return Ok(Vec::new());
             };
-            if parent != directory.local_bytes() {
+            if parent != directory.local_bytes() || !targets.insert(to.local_bytes()) {
                 return Ok(Vec::new());
             }
             files.push((from.clone(), to.clone(), name));

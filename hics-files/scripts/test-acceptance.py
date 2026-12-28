@@ -21,6 +21,14 @@ class Acceptance(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.audit_script("script:descriptor-trace", "\n".join(bad))
 
+    def test_long_task_probes_survive_an_incomplete_matrix(self):
+        matrix = {"criteria": []}
+        plan = rules.plan("REQ-ENG-065", matrix, [], strict=False)
+        self.assertTrue(set(rules.CANCELLATION).issubset(plan["stages"]))
+        self.assertGreater(len(set(plan["stages"]) - set(rules.COMMON)), len(rules.CANCELLATION))
+        other = rules.plan("REQ-ENG-039", matrix, [], strict=False)
+        self.assertTrue(set(rules.CANCELLATION).isdisjoint(other["stages"]))
+
     def test_batch_trace_requires_full_unique_transfer_count(self):
         prefix = ("PASS recovered 337 files in 6 windows after strict prefix\n"
                   "PASS confirmed Undo removed 401 targets and preserved all originals\n")

@@ -24,6 +24,9 @@ fn main() -> ExitCode {
         .ok();
         return ExitCode::FAILURE;
     }
+    if let Some(status) = hics_fm_qt::mounted_read_process() {
+        return status;
+    }
     if let Some(status) = hics_fm_qt::mounted_probe_process() {
         return status;
     }
@@ -155,9 +158,10 @@ fn run() -> Result<(), Box<dyn Error>> {
     // The chooser must neither own FileManager1 nor forward activation.
     let provider =
         std::env::var_os("HICS_FM_PORTAL_PROVIDER").as_deref() == Some(std::ffi::OsStr::new("1"));
-    if provider && std::env::args_os().len() != 1 {
+    if provider && argument.is_some() {
         return Err("FileChooser service takes no arguments".into());
     }
+    let smoke = argument.into_iter().chain(args).any(|arg| arg == "--smoke-test");
     let cpus = if provider { 2 } else { std::thread::available_parallelism()?.get() };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(cpus)
@@ -167,7 +171,6 @@ fn run() -> Result<(), Box<dyn Error>> {
     let storage = hics_fm_qt::StoragePaths::from_environment()?;
     hics_fm_qt::install_trash_data_home(storage.data_root())?;
     storage.install()?;
-    let smoke = std::env::args_os().any(|a| a == "--smoke-test");
     let _desktop = if !provider && (!smoke || std::env::var_os("HICS_FM_TEST_MANAGER").is_some()) {
         let owner = runtime.block_on(hics_fm_qt::desktop_owner());
         if matches!(owner, hics_fm_qt::DesktopOwner::Forwarded) {
@@ -194,7 +197,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         .transpose()?;
     let mut remaining = shutdown::BUDGET;
     let result =
-        hics_fm_qt::with_profile(&runtime, &profile, |host| run_session(host, &mut remaining));
+        hics_fm_qt::with_profile(&runtime, &profile, |rt| run_session(rt, &mut remaining, smoke));
     // The Qt binding is already gone, including on an early GUI error.
     #[cfg(debug_assertions)]
     let outcome = pressure.map(|guard| guard.finish(&runtime)).transpose();
@@ -210,6 +213,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 fn run_session(
     runtime: &tokio::runtime::Runtime,
     remaining: &mut std::time::Duration,
+    smoke: bool,
 ) -> Result<(), Box<dyn Error>> {
     if runtime.block_on(hics_fm_qt::initialize_view_state()).is_err() {
         tracing::warn!(target: "hics_files", component = "main", diagnostic = %hics_fm_qt::view_state_startup_diagnostic(), "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved");
@@ -246,7 +250,7 @@ fn run_session(
         Ok::<(),tokio::task::JoinError>(())
     });
     let signal_time = std::sync::Arc::new(std::sync::OnceLock::new());
-    let gui = run_gui(runtime, signal_time.clone());
+    let gui = run_gui(runtime, signal_time.clone(), smoke);
     // Early GUI exit may already have closed the presentation channel.
     // The JoinHandle below is authoritative for the observer outcome.
     stop.send(()).ok();
@@ -291,6 +295,7 @@ fn run_session(
 fn run_gui(
     runtime: &tokio::runtime::Runtime,
     signal_time: std::sync::Arc<std::sync::OnceLock<std::time::Instant>>,
+    smoke: bool,
 ) -> Result<i32, Box<dyn Error>> {
     use std::os::unix::net::UnixStream;
     use tokio::signal::unix::{SignalKind, signal};
@@ -332,7 +337,7 @@ fn run_gui(
         hics_fm_qt::load_ui(pinned.as_mut());
         hics_fm_qt::watch_shutdown(pinned.as_mut(), &reader);
 
-        status = if std::env::args().any(|arg| arg == "--smoke-test") {
+        status = if smoke {
             let output = std::env::var("HICS_FM_SMOKE_OUTPUT")?;
             if !std::path::Path::new(&output).is_absolute() {
                 return Err("smoke output must be absolute".into());

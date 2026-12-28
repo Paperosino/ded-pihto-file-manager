@@ -52,8 +52,21 @@ impl MimeIndex {
         self.0.get(prefix)?.get(leaf)
     }
     pub(crate) fn extend(&mut self, more: Self) {
+        // First listing batch: transfer the worker's entire index under the
+        // write lock without reinserting every leaf before first publication.
+        if self.is_empty() {
+            *self = more;
+            return;
+        }
         for (prefix, rows) in more.0 {
-            self.0.entry(prefix).or_default().extend(rows);
+            match self.0.entry(prefix) {
+                std::collections::btree_map::Entry::Vacant(slot) => {
+                    slot.insert(rows);
+                },
+                std::collections::btree_map::Entry::Occupied(mut slot) => {
+                    slot.get_mut().extend(rows);
+                },
+            }
         }
     }
     pub(crate) fn clear(&mut self) {
@@ -616,7 +629,8 @@ mod tests {
             }
             rows[2].size = Some(42);
             rows[3].kind = EntryKind::Symlink;
-            let data = collect_mimes(&uri, &rows, &context)?;
+            let mut data = MimeIndex::default();
+            data.extend(collect_mimes(&uri, &rows, &context)?);
             let first = data.get("file:///sample/one").ok_or("missing first")?;
             assert!(
                 Arc::ptr_eq(first, data.get("file:///sample/two").ok_or("missing second")?),
@@ -643,7 +657,16 @@ mod tests {
                 cache.insert(path, Arc::clone(first));
             }
             cache.extend(data);
-            assert_eq!(cache.values().count(), 10);
+            let mut later = MimeIndex::default();
+            let updated = Arc::clone(cache.get("file:///sample/three").ok_or("missing third")?);
+            later.insert("file:///sample/one", Arc::clone(&updated));
+            later.insert("file:///sample/five", Arc::clone(&updated));
+            cache.extend(later);
+            for leaf in ["one", "three", "five"] {
+                let row = cache.get(&format!("file:///sample/{leaf}")).ok_or("lost row")?;
+                assert!(Arc::ptr_eq(row, &updated));
+            }
+            assert_eq!(cache.values().count(), 11);
             for path in paths {
                 assert!(cache.get(path).is_some(), "lost encoded path {path}");
             }

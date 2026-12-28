@@ -1,0 +1,124 @@
+#include <QElapsedTimer>
+#include <QGuiApplication>
+#include <atomic>
+#include <cerrno>
+#include <dlfcn.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QTest>
+#include <QTimer>
+#include <cstdio>
+
+enum Phase { Idle, Armed, Reading, Released, Returned };
+static std::atomic<Phase> phase{Idle};
+static struct stat fixture{};
+
+// Keep the worker inside the first successful metadata read after Restore.
+extern "C" ssize_t read(int fd, void *buffer, size_t count) {
+    static auto real = reinterpret_cast<decltype(&read)>(dlsym(RTLD_NEXT, "read"));
+    const auto result = real(fd, buffer, count);
+    if (result > 0 && phase == Armed) {
+        const int saved = errno;
+        struct stat actual{};
+        Phase expected = Armed;
+        if (!fstat(fd, &actual) && actual.st_dev == fixture.st_dev && actual.st_ino == fixture.st_ino
+            && phase.compare_exchange_strong(expected, Reading)) {
+            phase.wait(Reading);
+            phase = Returned;
+        }
+        errno = saved;
+    }
+    return result;
+}
+
+static QQuickItem *visible(QQuickItem *root, const QString &name) {
+    if (!root->isVisible()) return nullptr;
+    if (root->objectName() == name) return root;
+    for (auto *child : root->childItems())
+        if (auto *match = visible(child, name)) return match;
+    return nullptr;
+}
+
+static void click(QQuickItem *button) {
+    if (!button || !button->isEnabled()) qFatal("missing enabled button");
+    auto pos = button->mapToScene(button->boundingRect().center()).toPoint();
+    QTest::mouseMove(button->window(), pos);
+    QTest::mouseClick(button->window(), Qt::LeftButton, Qt::NoModifier, pos);
+}
+
+static void run() {
+    auto *timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, timer, [timer] {
+        static int step = 0, ticks = 0;
+        static QElapsedTimer elapsed;
+        if (++ticks > 750) qFatal("restore timeout at step %d", step);
+        for (auto *window : QGuiApplication::allWindows()) {
+            auto *w = qobject_cast<QQuickWindow *>(window);
+            if (!w || !w->isExposed()) continue;
+            auto *model = w->findChild<QObject *>("trashModel");
+            auto *panel = w->findChild<QObject *>("trashPanel");
+            if (!model || !panel) continue;
+            auto item = [w](const char *name) { return visible(w->contentItem(), name); };
+            auto flag = [model](const char *name) { return model->property(name).toBool(); };
+            auto *progress = item("trashRestoreProgress");
+            auto *stop = item("trashRestoreStop");
+            auto *restore = item("trashRestore-0");
+            const auto text = progress ? progress->property("text").toString() : QString();
+            const bool opened = panel->property("opened").toBool();
+            const bool pending = opened && flag("busy") && flag("restoreActive")
+                && !flag("restoreCancelled");
+            switch (step) {
+            case 0:
+                if (!item("trashButton")) return;
+                click(item("trashButton"));
+                break;
+            case 1:
+                if (!opened || flag("busy") || !restore) return;
+                if (model->property("count").toInt() != 1) qFatal("unexpected fixture");
+                if (stat("/work/data/Trash/info/probe.trashinfo", &fixture)
+                    || !S_ISREG(fixture.st_mode)) qFatal("invalid metadata fixture");
+                phase = Armed;
+                elapsed.start();
+                click(restore);
+                break;
+            case 2:
+                if (!pending || flag("restoreStopping")) qFatal("premature completion");
+                if (elapsed.elapsed() > 1000) qFatal("late progress");
+                if (phase != Reading) return;
+                if (elapsed.elapsed() < 220 || !progress || !stop) return;
+                if (!stop->isEnabled() || text != QStringLiteral("Restoring from Trash…")
+                    || !w->grabWindow().save("/work/progress.png")) qFatal("progress");
+                std::fprintf(stderr, "progress sampled at %lld ms\n", (long long)elapsed.elapsed());
+                if (qEnvironmentVariable("MODE") == "escape") QTest::keyClick(w, Qt::Key_Escape);
+                else click(stop);
+                break;
+            case 3:
+                if (!pending || !flag("restoreStopping") || !stop || stop->isEnabled()
+                    || text != QStringLiteral("Stopping… The item may still be restored.")
+                    || !w->grabWindow().save("/work/stopping.png")) qFatal("stop acknowledgement");
+                if (phase != Reading) qFatal("missing pending read");
+                phase = Released;
+                phase.notify_all();
+                break;
+            case 4:
+                if (flag("busy")) return;
+                if (phase != Returned || !opened
+                    || !flag("restoreCancelled") || flag("restoreActive") || stop
+                    || text != QStringLiteral("Restore cancelled.") || !restore || !restore->isEnabled()
+                    || !model->property("error").toString().isEmpty()
+                    || model->property("count").toInt() != 1
+                    || !w->grabWindow().save("/work/cancelled.png")) qFatal("cancel result");
+                timer->stop();
+                std::fprintf(stderr, "PASS restore cancellation\n");
+                QCoreApplication::quit();
+                return;
+            }
+            ++step;
+            return;
+        }
+    });
+    timer->start(20);
+}
+Q_COREAPP_STARTUP_FUNCTION(run)

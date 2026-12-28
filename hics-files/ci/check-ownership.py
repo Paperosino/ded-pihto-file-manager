@@ -90,11 +90,14 @@ def live(selected):
             umask 077
             base="$HICS_OWNERSHIP_BUILD"
             sha256sum "$base/native/native/ownership/"{hics-fm-helper,ownership-guest-client}
+            python3 -B scripts/test-owner-boundary.py
+            python3 -B scripts/test-copy-owner-fd.py "$base/native/native/ownership/hics-fm-helper"
             for mode do
                 echo "KVM ${mode:-policy}"
                 if [[ -n $mode ]]; then
                     bash scripts/test-ownership-guest.sh "$mode"
                 else
+                    sha256sum "$base/native/hics-copy-owner"
                     bash native/ownership/private-bus.sh "$base/native/native/ownership/ownership-wire-test"
                     bash scripts/test-ownership-guest.sh
                 fi

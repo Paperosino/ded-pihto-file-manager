@@ -11,13 +11,16 @@ esac
 [[ $(id -u) != 0 ]]
 work=$(mktemp -d "$TMPDIR/standalone.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-cmake -S . -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Debug
-cmake --build "$work/build" --target hics-fm-fuse hics-fm-mtp
+cmake -S . -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build "$work/build" -j1 --target hics-fm-fuse hics-fm-mtp hics-copy-owner
 for name in app cli preview media; do
     cp --reflink=auto "${CARGO_TARGET_DIR:-target}/debug/hics-fm-$name" "$work/build/cargo/debug/"
 done
 cp --reflink=auto "${CARGO_TARGET_DIR:-target}/debug/hics-fm" "$work/build/cargo/debug/"
 DESTDIR="$work/root" cmake --install "$work/build" --prefix /usr
+copy_helper="$work/root/usr/libexec/hics-files/hics-fm-helper"
+[[ -x "$copy_helper" && ! -u "$copy_helper" && ! -g "$copy_helper" ]]
+python3 -B scripts/test-copy-owner-fd.py "$copy_helper"
 bin="$work/root/usr/bin"
 for name in app cli preview fuse mtp; do
     file="$bin/hics-fm-$name"

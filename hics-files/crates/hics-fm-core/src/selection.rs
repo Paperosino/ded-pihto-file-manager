@@ -84,6 +84,33 @@ impl Selection {
     }
 
     /// Add an anchored display-order range, preserving existing selection.
+    ///
+    /// Extend a selection in view order and reconcile it after a removal.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let order = [EntryId(3), EntryId(1), EntryId(2)];
+    /// let [a, b, c] = order;
+    /// let mut s = Selection::default();
+    /// s.replace(a);
+    /// s.anchor_if_absent(b);
+    /// assert_eq!(s.anchor(), Some(a));
+    /// s.add_range(c, &order);
+    /// assert_eq!(s.lead(), Some(c));
+    /// assert_eq!(s.len(), 3);
+    /// s.toggle(b);
+    /// assert!(!s.contains(b));
+    /// s.invert(&order);
+    /// assert_eq!(s.ids().collect::<Vec<_>>(), vec![b]);
+    /// s.select_all(&order);
+    /// s.reconcile(&[a, c].into());
+    /// assert_eq!(s.len(), 2);
+    /// s.clear();
+    /// assert!(s.is_empty());
+    /// s.replace(a);
+    /// s.select_range(b, &order);
+    /// assert!(s.contains(a) && s.contains(b) && !s.contains(c));
+    /// ```
     pub fn add_range(&mut self, target: EntryId, order: &[EntryId]) {
         let previous = self.selected.clone();
         self.select_range(target, order);

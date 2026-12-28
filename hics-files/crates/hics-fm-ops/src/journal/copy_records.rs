@@ -62,6 +62,25 @@ mod tests {
     }
 
     #[test]
+    fn multipart_undo_rejects_excess_before_first_write() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("journal");
+        let mut journal = Journal::open(&path, Limits::default())?;
+        let template = batch().pop().ok_or("missing entry")?;
+        let entries = (0..10_001)
+            .map(|n| CopyBatchEntry { target: format!("file:///unique/{n}"), ..template.clone() })
+            .collect();
+        assert!(matches!(
+            journal.append_copy(OpId::new()?, entries),
+            Err(JournalError::Invalid("copy batch requires 1..10000 entries"))
+        ));
+        assert!(journal.events().is_empty());
+        assert_eq!(std::fs::metadata(path)?.len(), 0);
+        Ok(())
+    }
+
+    #[test]
     fn multipart_undo_preflights_every_line_and_replays_exact_bytes()
     -> Result<(), Box<dyn std::error::Error>> {
         let root = tempfile::tempdir()?;

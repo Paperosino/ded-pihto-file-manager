@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export HICS_ATLAS_GRID=0 QSG_RENDERER_DEBUG=render
+case ${3:-} in
+    --grid|--grid-budget) export HICS_ATLAS_GRID=1 ;;
+    ""|--budget) ;;
+    *) exit 2 ;;
+esac
 umask 077
 cd "$(dirname "$0")/../.."
 app=$(realpath -e "${1:?application binary}")
+grid_check=$PWD/qa/atlas/grid.awk
 base=$(realpath -m "${2:?new private directory on disk}")
 case "$(findmnt -no FSTYPE -T "$(dirname "$base")")" in tmpfs|ramfs|"") exit 1 ;; esac
 mkdir "$base"
@@ -37,6 +44,15 @@ for stage in 0 1 2; do
     test -s "$base/stage$stage.png"
 done
 test "$(grep -c '^ATLAS frame=' "$base/app.log")" -ge 10
+if [[ $HICS_ATLAS_GRID == 1 ]]; then
+    test -s "$base/grid-before.png"
+    test -s "$base/grid-after.png"
+    grep 'ATLAS_GRID ' "$base/app.log"
+    limit=0
+    if [[ $3 == --grid-budget ]]; then limit=4; fi
+    awk -v limit="$limit" -f "$grid_check" "$base/app.log"
+    exit 0
+fi
 grep 'ATLAS_WINDOW peak=' "$base/app.log"
 if [[ ${3:-} == --budget ]]; then
     grep -Eq 'ATLAS_WINDOW peak=[1-4]$' "$base/app.log"

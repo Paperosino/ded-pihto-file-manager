@@ -52,6 +52,78 @@ pub struct FileManager<'host> {
     searches: Arc<Semaphore>,
 }
 
+/// Exclusive directory receiver. Drop signals cancellation and closes the stream.
+///
+/// ```
+#[doc = include_str!("example_host.md")]
+/// # let fm = FileManager::new(&rt, &backends, &engine);
+/// let mut listing: DirSession<'_> = fm.open_dir(&root, Default::default())?;
+/// assert!(rt.block_on(listing.next()).transpose()?.is_some());
+/// rt.block_on(listing.close())?;
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub struct DirSession<'a> {
+    stream: DirStream,
+    _guard: tokio_util::sync::DropGuard,
+    cancel: CancellationToken,
+    _host: &'a FileManager<'a>,
+}
+
+/// Single subscription. No detached polling loop is created.
+///
+/// ```
+#[doc = include_str!("example_host.md")]
+/// # let fm = FileManager::new(&rt, &backends, &engine);
+/// use hics_fm_vfs::WatchMode;
+/// let mut watch: WatchHandle<'_> = rt.block_on(fm.watch(&root, WatchMode::Shallow))?;
+/// watch.cancel();
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub struct WatchHandle<'a> {
+    source: Option<Box<dyn WatchSubscription>>,
+    cancel: CancellationToken,
+    _host: &'a FileManager<'a>,
+}
+
+/// A journalled job. The engine retains responsibility for any admitted mutation.
+///
+/// ```
+#[doc = include_str!("example_host.md")]
+/// # let fm = FileManager::new(&rt, &backends, &engine);
+/// use hics_fm_ops::Mutation;
+/// let path = tmp.path().join("reports");
+/// let target = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
+/// let job: JobHandle<'_> = fm.operate(Mutation::Mkdir { target, mode: 0o700 })?;
+/// rt.block_on(job.finish())?;
+/// assert!(path.is_dir());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub struct JobHandle<'a> {
+    task: AbortOnDropHandle<Result<Receipt, OperationError>>,
+    cancel: CancellationToken,
+    _host: &'a FileManager<'a>,
+}
+
+/// A bounded blocking search. Late results are discarded after cancellation.
+///
+/// ```
+#[doc = include_str!("example_host.md")]
+/// # let fm = FileManager::new(&rt, &backends, &engine);
+/// let query: SearchSession<'_> = fm.search(&root, "needle")?;
+/// query.cancel();
+/// assert!(matches!(rt.block_on(query.finish()), Err(hics_fm_search::SearchError::Cancelled)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub struct SearchSession<'a> {
+    task: AbortOnDropHandle<Result<String, SearchError>>,
+    cancel: CancellationToken,
+    _host: &'a FileManager<'a>,
+}
+
 impl<'host> FileManager<'host> {
     /// Use the host's immutable registry and already initialized operation engine.
     #[must_use]
@@ -163,23 +235,6 @@ impl<'host> FileManager<'host> {
     }
 }
 
-/// Exclusive directory receiver. Drop signals cancellation and closes the stream.
-///
-/// ```
-#[doc = include_str!("example_host.md")]
-/// # let fm = FileManager::new(&rt, &backends, &engine);
-/// let mut listing: DirSession<'_> = fm.open_dir(&root, Default::default())?;
-/// assert!(rt.block_on(listing.next()).transpose()?.is_some());
-/// rt.block_on(listing.close())?;
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
-#[must_use]
-pub struct DirSession<'a> {
-    stream: DirStream,
-    _guard: tokio_util::sync::DropGuard,
-    cancel: CancellationToken,
-    _host: &'a FileManager<'a>,
-}
 impl DirSession<'_> {
     /// # Errors: returns an error when the operation fails.
     /// Receive a batch or terminal failure.
@@ -200,22 +255,6 @@ impl DirSession<'_> {
     }
 }
 
-/// Single subscription. No detached polling loop is created.
-///
-/// ```
-#[doc = include_str!("example_host.md")]
-/// # let fm = FileManager::new(&rt, &backends, &engine);
-/// use hics_fm_vfs::WatchMode;
-/// let mut watch: WatchHandle<'_> = rt.block_on(fm.watch(&root, WatchMode::Shallow))?;
-/// watch.cancel();
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
-#[must_use]
-pub struct WatchHandle<'a> {
-    source: Option<Box<dyn WatchSubscription>>,
-    cancel: CancellationToken,
-    _host: &'a FileManager<'a>,
-}
 impl WatchHandle<'_> {
     /// # Errors: returns an error when the operation fails.
     /// Receive one event on the host runtime.
@@ -234,25 +273,6 @@ impl Drop for WatchHandle<'_> {
     }
 }
 
-/// A journalled job. The engine retains responsibility for any admitted mutation.
-///
-/// ```
-#[doc = include_str!("example_host.md")]
-/// # let fm = FileManager::new(&rt, &backends, &engine);
-/// use hics_fm_ops::Mutation;
-/// let path = tmp.path().join("reports");
-/// let target = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
-/// let job: JobHandle<'_> = fm.operate(Mutation::Mkdir { target, mode: 0o700 })?;
-/// rt.block_on(job.finish())?;
-/// assert!(path.is_dir());
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
-#[must_use]
-pub struct JobHandle<'a> {
-    task: AbortOnDropHandle<Result<Receipt, OperationError>>,
-    cancel: CancellationToken,
-    _host: &'a FileManager<'a>,
-}
 impl JobHandle<'_> {
     /// Request cancellation. Use finish to distinguish refusal from a completed commit.
     pub fn cancel(&self) {
@@ -272,22 +292,6 @@ impl Drop for JobHandle<'_> {
     }
 }
 
-/// A bounded blocking search. Late results are discarded after cancellation.
-///
-/// ```
-#[doc = include_str!("example_host.md")]
-/// # let fm = FileManager::new(&rt, &backends, &engine);
-/// let query: SearchSession<'_> = fm.search(&root, "needle")?;
-/// query.cancel();
-/// assert!(matches!(rt.block_on(query.finish()), Err(hics_fm_search::SearchError::Cancelled)));
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
-#[must_use]
-pub struct SearchSession<'a> {
-    task: AbortOnDropHandle<Result<String, SearchError>>,
-    cancel: CancellationToken,
-    _host: &'a FileManager<'a>,
-}
 impl SearchSession<'_> {
     /// Signal the traversal to stop at the next cancellation boundary.
     pub fn cancel(&self) {

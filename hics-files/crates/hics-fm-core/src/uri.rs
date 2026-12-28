@@ -125,6 +125,26 @@ impl Uri {
     /// `localhost` is accepted and discarded for `file`. For `archive`, `path_bytes` is the
     /// decoded URI path (for example `/tmp/a.zip!/dir/file`); nested archive prefixes are not
     /// reconstructible from flattened bytes and are rejected by the structural parser.
+    ///
+    /// Keep raw local names distinct from archive members.
+    ///
+    /// ```
+    /// use hics_fm_core::{Uri, UriError, UriScheme, remote_navigation_address};
+    /// let root = Uri::from_absolute_bytes(b"/").unwrap();
+    /// let local = root.join(b"a+").unwrap();
+    /// assert_eq!(local, Uri::canonicalize("file:///%61%2b").unwrap());
+    /// assert_eq!(local.scheme().as_str(), "file");
+    /// assert_eq!(local.local_bytes(), b"/a+");
+    /// assert_eq!(local.path_bytes().as_ref(), b"/a+");
+    /// assert!(local.is_local());
+    /// let member = Uri::from_parts(UriScheme::Archive, "", b"/a.zip!/x").unwrap();
+    /// assert_eq!(member.as_str(), "archive:///a.zip!/x");
+    /// assert_eq!(Uri::parse(member.as_str()).unwrap(), member);
+    /// assert!(member.is_archive() && member.is_virtual() && !member.is_search());
+    /// assert_eq!(member.try_local_bytes(), None);
+    /// assert_eq!(member.to_local_path(), Err(UriError::NotLocal));
+    /// assert_eq!(remote_navigation_address("ftp://user@host/a").as_deref(), Some("ftp://host/a"));
+    /// ```
     pub fn from_parts(
         scheme: UriScheme,
         authority: &str,

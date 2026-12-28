@@ -34,6 +34,17 @@ fn symbols() -> &'static BTreeMap<&'static str, &'static str> {
 /// exact type nor any reachable parent has a symbol. Callers then apply their generic
 /// icon-theme fallback; this function deliberately does not hide a missing relation with a
 /// generic answer.
+///
+/// Allow a custom document type to inherit its parent's icon.
+///
+/// ```
+/// use hics_fm_core::{symbol_for, symbol_for_mime, symbol_for_mime_with_parents};
+/// let mime = "application/x-child";
+/// assert_eq!(symbol_for_mime(mime), None);
+/// assert_eq!(symbol_for_mime_with_parents(mime, |_| vec!["application/pdf".into()]),
+///     Some("description"));
+/// assert_eq!(symbol_for(mime, true), "folder");
+/// ```
 #[must_use]
 pub fn symbol_for_mime_with_parents(
     mime: &str,

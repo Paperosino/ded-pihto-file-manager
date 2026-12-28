@@ -104,9 +104,29 @@ Dialog {
     }
     signal listingReady(int count, string error)
     property bool awaitingListing: false
+    property bool showRestoreProgress: false
+    Timer {
+        interval: 200
+        running: panel.opened && trashModel.restoreActive
+        onTriggered: {
+            panel.showRestoreProgress = true;
+            if (!trashModel.restoreStopping)
+                restoreStop.forceActiveFocus();
+        }
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: panel.opened && trashModel.restoreActive && !panel.confirming
+        onActivated: trashModel.cancelRestore()
+    }
     Connections {
         target: trashModel
+        function onRestoreActiveChanged() {
+            panel.showRestoreProgress = false;
+        }
         function onBusyChanged() {
+            if (!trashModel.busy && panel.opened && !panel.confirming && panel.removedIndex >= 0)
+                Qt.callLater(panel.ensureFocusAfterModelChange);
             if (!panel.awaitingListing || trashModel.busy || !panel.opened)
                 return;
             panel.awaitingListing = false;
@@ -129,7 +149,7 @@ Dialog {
     height: Math.min(560, parent ? parent.height - 32 : 560)
     padding: 0
     modal: true
-    closePolicy: Popup.CloseOnEscape
+    closePolicy: trashModel.restoreActive ? Popup.NoAutoClose : Popup.CloseOnEscape
     onRejected: {
         if (trashModel.purgeActive && !trashModel.purgeCancelled)
             trashModel.cancelPurge();
@@ -248,10 +268,56 @@ Dialog {
             }
         }
 
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.space2XL
+            Layout.rightMargin: Theme.space2XL
+            implicitHeight: restoreRow.implicitHeight + 2 * Theme.spaceS
+            radius: Theme.blobLargeRadius
+            color: Theme.primaryContainer
+            visible: (trashModel.restoreActive && (panel.showRestoreProgress || trashModel.restoreStopping))
+                     || (!trashModel.busy && trashModel.restoreCancelled)
+            RowLayout {
+                id: restoreRow
+                anchors.fill: parent
+                anchors.leftMargin: Theme.spaceL
+                anchors.rightMargin: Theme.spaceS
+                spacing: Theme.spaceM
+                BusyIndicator {
+                    visible: trashModel.restoreActive && !Motion.reduced
+                    running: visible
+                    Layout.preferredWidth: Theme.iconStandard
+                    Layout.preferredHeight: Theme.iconStandard
+                    Accessible.ignored: true
+                }
+                Label {
+                    objectName: "trashRestoreProgress"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.onPrimaryContainer
+                    text: !trashModel.restoreActive ? qsTr("Restore cancelled.")
+                          : trashModel.restoreStopping ? qsTr("Stopping… The item may still be restored.")
+                          : qsTr("Restoring from Trash…")
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                }
+                ToolbarButton {
+                    id: restoreStop
+                    objectName: "trashRestoreStop"
+                    visible: trashModel.restoreActive
+                    enabled: !trashModel.restoreStopping
+                    text: qsTr("Cancel")
+                    onClicked: trashModel.cancelRestore()
+                }
+            }
+        }
+
         BusyIndicator {
             Layout.alignment: Qt.AlignHCenter
             running: visible && !Motion.reduced
-            visible: trashModel.busy && !trashModel.purgeActive
+            visible: trashModel.busy && !trashModel.purgeActive && !trashModel.restoreActive
         }
 
         ScrollView {
@@ -414,7 +480,7 @@ Dialog {
             }
             ToolbarButton {
                 id: closeButton
-                enabled: !trashModel.purgeActive
+                enabled: !trashModel.purgeActive && !trashModel.restoreActive
                 onClicked: panel.close()
                 objectName: "trashPanelClose"
                 Layout.leftMargin: Theme.spaceM

@@ -1,6 +1,7 @@
 //! Runtime-neutral listing values and a bounded, cancellable async directory stream.
 #![forbid(unsafe_code)]
 
+pub mod child_guard;
 pub mod publication;
 pub mod resolution;
 pub mod spawner;
@@ -154,6 +155,15 @@ pub enum VfsError {
         /// Requested location.
         uri: Uri,
     },
+    /// A metadata write on an open NFS copy target failed before publication.
+    /// This does not identify a particular export option.
+    #[error("vfs.nfs_metadata_denied uri={uri} {source}")]
+    NfsMetadataDenied {
+        /// Requested destination.
+        uri: Uri,
+        /// Original EPERM or EACCES from the write.
+        source: io::Error,
+    },
     /// This backend does not implement an operation.
     #[error("vfs.unsupported scheme={scheme} op={op}")]
     Unsupported {
@@ -262,7 +272,9 @@ impl VfsError {
             Self::NotFound { .. } => "vfs.not_found",
             Self::Immutable { .. } => "vfs.immutable",
             Self::AppendOnly { .. } => "vfs.append_only",
-            Self::PermissionDenied { .. } => "vfs.permission_denied",
+            Self::PermissionDenied { .. } | Self::NfsMetadataDenied { .. } => {
+                "vfs.permission_denied"
+            },
             Self::Unsupported { .. } => "vfs.unsupported",
             Self::NoSpace { quota: true, .. } => "vfs.quota",
             Self::NoSpace { quota: false, .. } => "vfs.no_space",
@@ -653,6 +665,8 @@ impl OpContext {
 pub struct DirStream {
     listing: telemetry::Listing,
     first_until: Option<Instant>,
+    idle_until: Option<Instant>,
+    remote: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     receiver: mpsc::Receiver<Result<DirectoryBatch, VfsError>>,
     context: OpContext,
     terminal: bool,
@@ -672,12 +686,33 @@ impl DirStream {
         Self {
             listing: telemetry::Listing::default(),
             first_until: tokio::time::Instant::now().into_std().checked_add(context.first_byte),
+            remote: None,
+            idle_until: None,
             receiver,
             context,
             terminal: false,
             worker: Some(worker),
             admission: None,
         }
+    }
+
+    /// Bound waits on a potentially blocking mount. The producer clears this
+    /// flag before the first send only when the pinned directory is local.
+    #[must_use]
+    pub fn with_mount_watchdog(
+        mut self,
+        remote: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) -> Self {
+        self.remote = Some(remote);
+        self
+    }
+
+    fn mount_deadline(&self) -> Option<Instant> {
+        self.remote.as_ref().and_then(|remote| {
+            remote
+                .load(std::sync::atomic::Ordering::Acquire)
+                .then(|| (tokio::time::Instant::now() + mounts::FIRST_BATCH).into_std())
+        })
     }
 
     /// Keep the listing slot until both the producer and its handle are gone.
@@ -696,8 +731,13 @@ impl DirStream {
         if self.terminal {
             return None;
         }
+        // Charge only time waiting for the producer, never consumer processing.
+        if self.first_until.is_none() && self.idle_until.is_none() {
+            self.idle_until = self.mount_deadline();
+        }
+        let until = self.first_until.or(self.idle_until);
         let deadline = async {
-            match self.context.deadline.into_iter().chain(self.first_until).min() {
+            match self.context.deadline.into_iter().chain(until).min() {
                 Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
                 None => std::future::pending::<()>().await,
             }
@@ -724,6 +764,7 @@ impl DirStream {
         };
         self.listing.delivered(value.as_ref());
         self.first_until = None;
+        self.idle_until = None;
         if matches!(value, Some(Err(_))) {
             self.context.cancellation.cancel();
             self.admission.take();
@@ -736,12 +777,20 @@ impl DirStream {
     }
 
     /// # Errors: returns an error when the operation fails.
-    /// Cancel, close the receiver and wait for the owned worker to finish.
+    /// Cancel and join. A mount timeout leaves any blocked syscall holding
+    /// its own admission permit until it actually returns.
     pub async fn close(mut self) -> Result<(), VfsError> {
         self.context.cancellation.cancel();
         self.receiver.close();
+        let until = self.mount_deadline();
         if let Some(worker) = self.worker.as_mut() {
-            worker.await.map_err(|e| VfsError::worker_failure("directory.close", e))?;
+            let result = match until {
+                Some(at) => tokio::time::timeout_at(at.into(), worker)
+                    .await
+                    .map_err(|_| VfsError::Timeout)?,
+                None => worker.await,
+            };
+            result.map_err(|e| VfsError::worker_failure("directory.close", e))?;
         }
         Ok(())
     }
@@ -1285,6 +1334,52 @@ mod tests {
         assert_eq!(row.resolve_location(search)?, target);
         assert_eq!(row.resolve_uri(&parent)?, target);
         Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn mount_watchdog_bounds_stalled_tail_and_join() -> Result<(), VfsError> {
+        let parent = OpContext::new(DirGeneration(1));
+        let cx = parent.child();
+        let token = cx.cancellation.clone();
+        let (sender, receiver) = mpsc::channel(1);
+        let worker = tokio::spawn(async move {
+            let batch = DirectoryBatch::new(DirGeneration(1), vec![], false);
+            if sender.send(Ok(batch)).await.is_ok() {
+                std::future::pending::<()>().await;
+            }
+        });
+        let remote = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let mut stream = DirStream::new(receiver, cx, worker).with_mount_watchdog(remote);
+        assert!(matches!(stream.next().await, Some(Ok(_))));
+        tokio::time::advance(mounts::FIRST_BATCH * 2).await;
+        let start = tokio::time::Instant::now();
+        // Dropping next() in a caller select must not reset the idle budget.
+        assert!(tokio::time::timeout(mounts::FIRST_BATCH / 2, stream.next()).await.is_err());
+        assert!(matches!(stream.next().await, Some(Err(VfsError::Timeout))));
+        assert_eq!(start.elapsed(), mounts::FIRST_BATCH);
+        assert!(token.is_cancelled());
+        assert!(stream.next().await.is_none());
+        assert!(matches!(stream.close().await, Err(VfsError::Timeout)));
+        parent.check()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn mount_watchdog_disarms_for_pinned_local_directory() -> Result<(), VfsError> {
+        let cx = OpContext::new(DirGeneration(1));
+        let (sender, receiver) = mpsc::channel(1);
+        let remote = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let flag = remote.clone();
+        let worker = tokio::spawn(async move {
+            flag.store(false, std::sync::atomic::Ordering::Release);
+            let batch = DirectoryBatch::new(DirGeneration(1), vec![], false);
+            if sender.send(Ok(batch)).await.is_ok() {
+                tokio::time::sleep(mounts::FIRST_BATCH * 2).await;
+            }
+        });
+        let mut stream = DirStream::new(receiver, cx, worker).with_mount_watchdog(remote);
+        assert!(matches!(stream.next().await, Some(Ok(_))));
+        assert!(stream.next().await.is_none());
+        stream.close().await
     }
 
     #[tokio::test(start_paused = true)]

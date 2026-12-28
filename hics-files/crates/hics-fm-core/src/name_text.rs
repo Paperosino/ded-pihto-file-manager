@@ -36,6 +36,22 @@ pub fn needs_text_escaping(text: &str) -> bool {
 }
 impl EntryName {
     /// Whether a single-line rename field needs explicit byte escapes.
+    ///
+    /// Round-trip a hidden name through a one-line editor.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryName, NameError, NameTextError, log_name, needs_text_escaping};
+    /// assert!(matches!(EntryName::validate(b"a/b"), Err(NameError::Separator)));
+    /// let name = EntryName::new(b".a\nb".to_vec()).unwrap();
+    /// assert!(name.is_hidden() && name.needs_escaped_edit());
+    /// assert!(needs_text_escaping(&name.display()));
+    /// assert!(!name.display_one_line().contains('\n'));
+    /// assert_eq!(EntryName::from_escaped_text(&name.edit_text()).unwrap(), name);
+    /// assert_eq!(log_name(name.as_bytes()), r".a\nb");
+    /// assert!(matches!(EntryName::from_escaped_text(r"\x"), Err(NameTextError::Escape)));
+    /// assert_eq!(EntryName::new(b"a.txt".to_vec()).unwrap().numbered(2, 255).unwrap()
+    ///     .as_bytes(), b"a (2).txt");
+    /// ```
     #[must_use]
     pub fn needs_escaped_edit(&self) -> bool {
         std::str::from_utf8(self.as_bytes()).map_or(true, needs_text_escaping)

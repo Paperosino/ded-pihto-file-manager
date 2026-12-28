@@ -794,7 +794,7 @@ pub(super) async fn run_batch(
                         },
                         &receipt,
                     );
-                    report.completed_steps(&tree_receipts);
+                    report.completed_steps(&tree_receipts, false);
                     continue;
                 }
                 if receipt.symlink.is_some_and(|copy| !copy.warnings.is_empty()) {
@@ -846,7 +846,7 @@ pub(super) async fn run_batch(
                 );
                 if cancelled && !fatal {
                     report.item(&source, "cancelled", error_message(&error));
-                    report.completed_steps(&tree_receipts);
+                    report.completed_steps(&tree_receipts, false);
                     report.phase = 4;
                     break;
                 }
@@ -869,7 +869,7 @@ pub(super) async fn run_batch(
                         report.created_targets.push((item.target.to_string(), identity));
                     }
                 }
-                report.completed_steps(&tree_receipts);
+                report.completed_steps(&tree_receipts, error.nfs_metadata_denied());
                 if let OperationError::Uncertain { op, .. } = &error {
                     if let Some(actual) = transfer.direct_path() {
                         report.uncertain_direct =
@@ -882,7 +882,10 @@ pub(super) async fn run_batch(
                 }
                 if fatal {
                     report.phase = 5;
-                    report.error = if matches!(
+                    report.error = if error.nfs_metadata_denied() {
+                        // The row already carries the localized server restriction.
+                        copy_text("copy_stopped", &[""]).trim_end().to_owned()
+                    } else if matches!(
                         error,
                         OperationError::Backend(VfsError::DestinationChanged { .. })
                     ) {
@@ -1129,6 +1132,12 @@ pub(super) fn error_message(error: &OperationError) -> String {
             copy_text("copy_conflict", &[])
         },
         OperationError::Backend(VfsError::PermissionDenied { .. }) => copy_text("copy_denied", &[]),
+        OperationError::Backend(VfsError::NfsMetadataDenied { .. }) => {
+            copy_text("copy_nfs_denied", &[])
+        },
+        OperationError::Uncertain { .. } if error.nfs_metadata_denied() => {
+            format!("{} {}", copy_text("copy_nfs_denied", &[]), copy_text("vfs.published", &[]))
+        },
         OperationError::Backend(VfsError::DestinationInsideSource { .. }) => {
             copy_text("copy_recursive", &[])
         },
@@ -1149,6 +1158,55 @@ fn copy_text(code: &str, args: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nfs_metadata_strict_report_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+        let mut report = Report { phase: 4, total: 2, failed: 2, ..Report::default() };
+        let mut requested = Vec::new();
+        for (path, remote) in [("file:///a", true), ("file:///b", false)] {
+            let source = Uri::parse(path)?;
+            let target = Uri::parse("file:///destination")?;
+            let failure = OperationError::Backend(if remote {
+                VfsError::NfsMetadataDenied {
+                    uri: target,
+                    source: std::io::Error::from_raw_os_error(libc::EPERM),
+                }
+            } else {
+                VfsError::PermissionDenied { uri: target }
+            });
+            requested.push(json!(path));
+            report.item(&source, "error", error_message(&failure));
+            report.completed_steps(&[], failure.nfs_metadata_denied());
+        }
+        let archive = archive_report(report, requested, "file:///destination".into());
+        let root = tempfile::tempdir()?;
+        let directory = root.path().join("reports");
+        crate::report_store::save(&archive, &directory)?;
+        let saved = crate::report_store::load(&directory)?.ok_or("missing archive")?.report;
+        let reason = copy_text("copy_nfs_denied", &[]);
+        assert_eq!(reason, "The NFS server restricts changes to file metadata.");
+        assert_eq!(report_errors(&saved).matches(&reason).count(), 1);
+        assert!(
+            saved["results"][1].get("metadataWarnings").is_none(),
+            "local refusal acquired NFS metadata"
+        );
+        let pages = crate::report_pages::ReportPages::new(Arc::new(saved));
+        let page: Value = serde_json::from_str(&pages.search(
+            0,
+            true,
+            "nfs",
+            &tokio_util::sync::CancellationToken::new(),
+        )?)?;
+        assert_eq!(page["count"], 1);
+        let row = &page["rows"][0];
+        assert_eq!(row["uri"], "file:///a");
+        assert_eq!(row["status"], "error");
+        assert_eq!(row["metadataWarnings"]["nfsServerDenied"], true);
+        assert_eq!(row["nfsInDetail"], true);
+        assert_eq!(row["detail"], reason);
+        assert!(row.get("completedSteps").is_none(), "fabricated completed steps");
+        Ok(())
+    }
 
     #[tokio::test(start_paused = true)]
     async fn pending_preflight_publishes_once_per_virtual_period() -> Result<(), VfsError> {

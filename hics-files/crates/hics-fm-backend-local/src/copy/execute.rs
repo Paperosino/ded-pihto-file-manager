@@ -228,18 +228,20 @@ fn execute(
             crate::namespace::ProcDirectory::open().map_err(|e| VfsError::from_io(e, from))?,
         ),
     };
-    let source = match observation {
-        Some(checked) => checked.reopen(descriptors),
-        None => descriptors.reopen_regular(&pinned, false),
+    let (source, fresh) = match observation {
+        Some(checked) => checked.reopen(descriptors, same_local_mount),
+        None => descriptors.reopen_regular(&pinned, false).map(|file| (file, None)),
     }
     .map_err(|e| VfsError::from_io(e, from))?;
     checkpoint(Checkpoint::SourceOpened);
     context.check()?;
-    // The reopened descriptor has already been checked against the O_PATH pin.
-    // REQ-META-042: force a fresh observation on it. A complete matching statx
-    // also supplies the pre-read ctime, avoiding a second fstat for each file.
-    let synced = crate::sys::stat_at(source.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
-        .map_err(|error| VfsError::from_io(error, from))?;
+    // REQ-META-042: never reuse the pin or a cached observation. Only a
+    // forced statx on this newly opened handle can supply the baseline.
+    let synced = match fresh {
+        Some(snapshot) => snapshot,
+        None => crate::sys::stat_at(source.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+            .map_err(|error| VfsError::from_io(error, from))?,
+    };
     let refreshed = source_check::reopened_baseline(from, &initial, &synced, || source.metadata())?;
     let before = refreshed.as_ref().unwrap_or(&initial);
     let extra = crate::copy_metadata::Snapshot::read(&source, from, options, context)?;
@@ -483,7 +485,14 @@ fn execute(
         };
         let mut owner_denied = false;
         if options.preserve_owner && !owner_matches()? {
-            match crate::sys::copy_io::owner(&output, initial.uid(), initial.gid()) {
+            let current = source.metadata().map_err(|error| VfsError::from_io(error, from))?;
+            if (current.uid(), current.gid()) != (initial.uid(), initial.gid()) {
+                return Err(VfsError::SourceChanged { uri: from.clone() });
+            }
+            match crate::sys::copy_io::owner(&source, &output) {
+                Ok(()) if !owner_matches()? => {
+                    return Err(VfsError::DestinationChanged { uri: to.clone() });
+                },
                 Ok(()) => {},
                 Err(error) if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) => {
                     // Ownership is a best-effort privilege, but the loss must be
@@ -500,7 +509,7 @@ fn execute(
         let mut special_bits_cleared = false;
         let special = if !options.preserve_mode {
             0
-        } else if owner_matches()? {
+        } else if !owner_denied && owner_matches()? {
             initial.mode() & 0o6000
         } else {
             // Never turn a foreign SUID/SGID file into an executable for the
@@ -536,13 +545,22 @@ fn execute(
             checkpoint(Checkpoint::ModeApplied);
             context.check()?;
             if special != 0 {
+                // A visible direct output may have changed group while ACLs
+                // were being installed. Never restore privilege bits for it.
+                if !owner_matches()? {
+                    return Err(VfsError::DestinationChanged { uri: to.clone() });
+                }
                 output
                     .set_permissions(Permissions::from_mode(mode | special))
                     .map_err(map_target)?;
                 checkpoint(Checkpoint::PrivilegeBitsApplied);
                 context.check()?;
             }
-            let actual_mode = output.metadata().map_err(map_target)?.mode() & 0o7777;
+            let applied = output.metadata().map_err(map_target)?;
+            if special != 0 && (applied.uid(), applied.gid()) != (initial.uid(), initial.gid()) {
+                return Err(VfsError::DestinationChanged { uri: to.clone() });
+            }
+            let actual_mode = applied.mode() & 0o7777;
             let expected_mode = mode | special;
             if actual_mode != expected_mode {
                 return Err(VfsError::InvalidInput(format!(
@@ -786,6 +804,45 @@ mod tests {
             window_source(&root, &from, &context)?.metadata()?.is_symlink(),
             "private window followed a replaced leaf"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn private_window_stops_at_open_without_publishing_changed_or_cancelled_sources()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for cancel in [false, true] {
+            let root = tempfile::tempdir()?;
+            let dst = root.path().join("dst");
+            let src = root.path().join("source");
+            fs::create_dir(&dst)?;
+            fs::write(&src, b"before")?;
+            let mut context = OpContext::new(hics_fm_core::DirGeneration(1));
+            context.batch_directory = Some((uri(&dst)?, Arc::new(File::open(&dst)?)));
+            let to = uri(&dst.join("target"))?;
+            let (_, leaf) = crate::namespace::split(&to)?;
+            let mut triggered = false;
+            let mut change = Ok(());
+            let results = private_window(vec![(uri(&src)?, to, leaf)], &context, |step| {
+                if step == Checkpoint::SourceOpened {
+                    triggered = true;
+                    if cancel {
+                        context.cancellation.cancel();
+                    } else {
+                        change = fs::write(&src, b"longer replacement");
+                    }
+                }
+            })?;
+            change?;
+            assert!(triggered);
+            if cancel {
+                assert!(matches!(results.as_slice(), [Err(VfsError::Cancelled)]));
+                assert_eq!(fs::read(&src)?, b"before");
+            } else {
+                assert!(matches!(results.as_slice(), [Err(VfsError::SourceChanged { .. })]));
+                assert_eq!(fs::read(&src)?, b"longer replacement");
+            }
+            assert!(fs::read_dir(dst)?.next().is_none());
+        }
         Ok(())
     }
 

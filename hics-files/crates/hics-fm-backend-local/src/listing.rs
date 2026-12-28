@@ -24,6 +24,9 @@ pub(super) fn start_listing(
     let (sender, receiver) = listing_channel();
     let context = context.child();
     let stream_context = context.clone();
+    // Until the pinned directory is classified even open/statfs can hang.
+    let remote = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let producer_remote = remote.clone();
     let uri = uri.clone();
     let worker = tokio::task::spawn_blocking(move || {
         let _slot = producer_slot;
@@ -53,14 +56,20 @@ pub(super) fn start_listing(
             &send,
             maintenance.as_ref(),
             anchor.as_ref(),
-            (sys::read_directory, |_| {}),
+            (sys::read_directory, |step| {
+                if step == ListStep::LocalVolume {
+                    producer_remote.store(false, std::sync::atomic::Ordering::Release);
+                }
+            }),
         ) {
             if send(Err(error)).is_err() {
                 tracing::debug!(target:"hics_files", "Directory stream closed before error delivery");
             }
         }
     });
-    Ok(DirStream::new(receiver, stream_context, worker).with_admission(slot))
+    Ok(DirStream::new(receiver, stream_context, worker)
+        .with_admission(slot)
+        .with_mount_watchdog(remote))
 }
 
 /// A child URI from a parent and an entry name.
@@ -148,6 +157,7 @@ pub(super) enum ListStep {
     Admission,
     Pinned,
     Opened,
+    LocalVolume,
     Volume,
     Identity,
     Read,
@@ -228,7 +238,16 @@ pub(super) fn list_directory(
     let fd = directory.as_raw_fd();
     observe(ListStep::Opened);
     context.check()?;
-    let remote = listing_volume::remote(&directory);
+    let remote = if crate::mounted_read::registered() {
+        crate::mounted_read::remote(&directory)
+    } else {
+        listing_volume::remote(&directory)
+    };
+    let isolated = remote && crate::mounted_read::registered();
+    let directory = std::sync::Arc::new(directory);
+    if !remote {
+        observe(ListStep::LocalVolume);
+    }
     observe(ListStep::Volume);
     context.check()?;
     if let Some(expected) = options.expected_directory {
@@ -243,7 +262,8 @@ pub(super) fn list_directory(
             return Err(VfsError::SourceChanged { uri: uri.clone() });
         }
     }
-    let mut buffer = vec![0_u8; options.dirent_buffer_kib * 1024];
+    let mut buffer =
+        if isolated { Vec::new() } else { vec![0_u8; options.dirent_buffer_kib * 1024] };
     let mut entries = Vec::with_capacity(options.batch_max);
     let mut next_id = 0_u64;
     let mut batch = sys::stat_batch::Batch::default();
@@ -263,7 +283,17 @@ pub(super) fn list_directory(
         if let Some(scan) = maintenance {
             scan.checkpoint(context)?;
         }
-        let count = read(fd, &mut buffer).map_err(|error| VfsError::from_io(error, uri))?;
+        let count = if isolated {
+            buffer = crate::mounted_read::directory(
+                &directory,
+                uri,
+                options.dirent_buffer_kib * 1024,
+                context,
+            )?;
+            buffer.len()
+        } else {
+            read(fd, &mut buffer).map_err(|error| VfsError::from_io(error, uri))?
+        };
         observe(ListStep::Read);
         context.check()?;
         if count == 0 && prefix.is_empty() {

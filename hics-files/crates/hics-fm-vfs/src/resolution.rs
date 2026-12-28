@@ -24,13 +24,30 @@ const DIR: OFlags = OFlags::PATH.union(OFlags::DIRECTORY).union(OFlags::CLOEXEC)
 // Resolve the ordinary "thread-self" symlink inside a verified procfs. NO_XDEV
 // also excludes bind mounts over this process's fd directory.
 fn descriptors() -> io::Result<File> {
-    let proc = File::from(fs::open("/proc", DIR | OFlags::NOFOLLOW, Mode::empty())?);
+    let proc = endpoint(Path::new("/proc"), DIR | OFlags::NOFOLLOW)?;
     if fs::fstatfs(&proc)?.f_type != libc::PROC_SUPER_MAGIC {
         return Err(io::ErrorKind::InvalidData.into());
     }
     Ok(File::from(retry(|| {
         fs::openat2(&proc, c"thread-self/fd", DIR, Mode::empty(), WALK | ResolveFlags::NO_XDEV)
     })?))
+}
+
+/// Enumerate this task's descriptors under verified procfs.
+/// # Errors
+/// Fails closed on missing procfs, mount crossings or lookup errors.
+pub fn descriptor_entries() -> io::Result<fs::Dir> {
+    let dir = descriptors()?;
+    let entries = retry(|| {
+        fs::openat2(
+            &dir,
+            c".",
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            Mode::empty(),
+            WALK | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
+        )
+    })?;
+    Ok(fs::Dir::new(entries)?)
 }
 
 /// Obtain a path hint for an already pinned object. Revalidate it before use.

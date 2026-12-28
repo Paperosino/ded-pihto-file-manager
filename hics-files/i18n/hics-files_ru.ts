@@ -2903,6 +2903,18 @@
             <translation>Возможности файла</translation>
         </message>
         <message>
+            <source>Cancellation requested. Waiting for the result…</source>
+            <translation>Запрошена отмена. Ждём результата…</translation>
+        </message>
+        <message>
+            <source>Applying permissions…</source>
+            <translation>Меняем права доступа…</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отменить</translation>
+        </message>
+        <message>
             <source>Detecting…</source>
             <translation>Определение…</translation>
         </message>
@@ -3874,6 +3886,18 @@ Default ACLs apply only to newly created items. Existing items keep their permis
                 <numerusform>Не удалось прочитать %n записи: они показаны ниже без восстановления.</numerusform>
                 <numerusform>Не удалось прочитать %n записей: они показаны ниже без восстановления.</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Restore cancelled.</source>
+            <translation>Восстановление отменено.</translation>
+        </message>
+        <message>
+            <source>Stopping… The item may still be restored.</source>
+            <translation>Останавливаем… Объект ещё может быть восстановлен.</translation>
+        </message>
+        <message>
+            <source>Restoring from Trash…</source>
+            <translation>Восстанавливаем из корзины…</translation>
         </message>
         <message>
             <source>%1 (in %2)</source>

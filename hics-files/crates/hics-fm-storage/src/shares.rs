@@ -151,40 +151,74 @@ fn failure(row: &Value, error: rustix::io::Errno, first: bool) -> crate::Storage
 }
 
 fn probe(path: &Path, id: u64) -> rustix::io::Result<bool> {
-    use rustix::fs::{AtFlags, Mode, OFlags, StatxFlags, open};
-    let dir = open(
-        path,
-        OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::RDONLY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?;
-    let stat = rustix::fs::statx(
-        &dir,
-        "",
-        AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC,
-        StatxFlags::MNT_ID,
-    )?;
-    if stat.stx_mnt_id != id {
+    use hics_fm_vfs::resolution::retry;
+    use rustix::fs::{self, AtFlags, Mode, OFlags, ResolveFlags, StatxFlags};
+    let relative = path.strip_prefix("/").map_err(|_| rustix::io::Errno::INVAL)?;
+    if relative.components().any(|c| c == std::path::Component::ParentDir) {
+        return Err(rustix::io::Errno::INVAL);
+    }
+    let name = if relative.as_os_str().is_empty() { Path::new(".") } else { relative };
+    let root = fs::open("/", OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
+    let lookup = |access: OFlags| {
+        retry(|| {
+            fs::openat2(
+                &root,
+                name,
+                access | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+                Mode::empty(),
+                ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
+            )
+        })
+    };
+    let fields = StatxFlags::MNT_ID | StatxFlags::INO;
+    let identity = |fd: &std::os::fd::OwnedFd| {
+        let stat = fs::statx(
+            fd,
+            "",
+            AtFlags::EMPTY_PATH | AtFlags::NO_AUTOMOUNT | AtFlags::STATX_DONT_SYNC,
+            fields,
+        )?;
+        if stat.stx_mask & fields.bits() != fields.bits() {
+            return Err(rustix::io::Errno::OPNOTSUPP);
+        }
+        Ok((stat.stx_mnt_id, stat.stx_ino, stat.stx_dev_major, stat.stx_dev_minor))
+    };
+    let dir = lookup(OFlags::RDONLY)?;
+    let before = identity(&dir)?;
+    if before.0 != id {
         return Ok(false);
     }
-    // The mount ID alone can be cached while the remote daemon is down.
-    let mut entries = rustix::fs::Dir::read_from(&dir)?;
+    // Keep the original open through revalidation. A cached mount ID alone
+    // neither exercises the daemon nor detects replacement on the same mount.
+    let mut entries = fs::Dir::new(dir)?;
     for entry in &mut entries {
         if !matches!(entry?.file_name().to_bytes(), b"." | b"..") {
             break;
         }
     }
-    let after = rustix::fs::statx(
-        rustix::fs::CWD,
-        path,
-        AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT | AtFlags::STATX_DONT_SYNC,
-        StatxFlags::MNT_ID,
-    )?;
-    Ok(after.stx_mnt_id == id)
+    Ok(identity(&lookup(OFlags::PATH)?)? == before)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn probe_refuses_redirected_ancestor_and_foreign_mount_id() -> std::io::Result<()> {
+        use rustix::fs::{AtFlags, StatxFlags, statx};
+        let base = tempfile::tempdir()?;
+        let root = base.path().join("mounted");
+        let alias = base.path().join("redirect");
+        std::fs::create_dir_all(root.join("child"))?;
+        std::os::unix::fs::symlink(&root, &alias)?;
+        let file = std::fs::File::open(&root)?;
+        let id = statx(&file, "", AtFlags::EMPTY_PATH, StatxFlags::MNT_ID)?.stx_mnt_id;
+        assert!(probe(&root, id)?);
+        assert!(!probe(&root, id ^ 1)?);
+        assert!(probe(&alias.join("child"), id).is_err());
+        assert!(probe(&root.join("../mounted"), id).is_err());
+        Ok(())
+    }
+
     #[test]
     fn mount_failure_policy() -> Result<()> {
         use rustix::io::Errno;

@@ -22,7 +22,7 @@ def main(mode, app, output):
                     "-DHICS_BUILD_OWNERSHIP=ON"], check=True)
     subprocess.run(["cmake", "--build", build, "-j1", "--target",
                     "ownership-guest-client", "hics-fm-helper", "ownership-wire-test",
-                    "ownership-auth-test", "ownership-walk-test"], check=True)
+                    "ownership-auth-test", "ownership-walk-test", "hics-copy-owner"], check=True)
     with tempfile.TemporaryDirectory(prefix="ownership-", dir="/var/tmp/dpfm") as folder:
         base = Path(folder)
         tmp = base / "tmp"
@@ -30,11 +30,14 @@ def main(mode, app, output):
         env = dict(PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=folder, TMPDIR=str(tmp),
                    HICS_OWNERSHIP_BUILD=folder,
                    HICS_FM_TEST_GUEST_RELEASE=os.environ.get("HICS_FM_TEST_GUEST_RELEASE", ""))
-        if mode == "policy":
-            subprocess.run(["ctest", "--test-dir", build, "-R", "^ownership-",
+        if mode in ("policy", "file"):
+            pattern = "^ownership-" if mode == "policy" else "^ownership-(boundary|copy-fd)$"
+            subprocess.run(["ctest", "--test-dir", build, "-R", pattern,
                             "--output-on-failure", "--no-tests=error"], env=env, check=True)
         native = base / "native/native/ownership"
         native.mkdir(parents=True)
+        if mode == "policy":
+            shutil.copy2(build / "hics-copy-owner", base / "native/hics-copy-owner")
         for name in ("ownership-guest-client", "hics-fm-helper"):
             shutil.copy2(build / "native/ownership" / name, native / name)
         if mode in ("file", "partial"):

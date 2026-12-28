@@ -2903,6 +2903,18 @@
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉáṕáƀíĺíţíéš·····</translation>
         </message>
         <message>
+            <source>Cancellation requested. Waiting for the result…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺĺáţíóń ŕéqúéšţéđ. Ŵáíţíńĝ ƒóŕ ţĥé ŕéšúĺţ…················</translation>
+        </message>
+        <message>
+            <source>Applying permissions…</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺýíńĝ ṕéŕmíššíóńš…·······</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
             <source>Detecting…</source>
             <translation>Ĥíĉš Fíĺéš: Đéţéĉţíńĝ…···</translation>
         </message>
@@ -3874,6 +3886,18 @@ Default ACLs apply only to newly created items. Existing items keep their permis
                 <numerusform>Ĥíĉš Fíĺéš: %n ŕéĉóŕđš ĉóúĺđ ńóţ ƀé ŕéáđ: ţĥéý áŕé ĺíšţéđ ƀéĺóŵ ŵíţĥóúţ ŕéšţóŕé.·······················</numerusform>
                 <numerusform>Ĥíĉš Fíĺéš: %n ŕéĉóŕđš ĉóúĺđ ńóţ ƀé ŕéáđ: ţĥéý áŕé ĺíšţéđ ƀéĺóŵ ŵíţĥóúţ ŕéšţóŕé.·······················</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Restore cancelled.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕé ĉáńĉéĺĺéđ.······</translation>
+        </message>
+        <message>
+            <source>Stopping… The item may still be restored.</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕṕíńĝ… Ţĥé íţém máý šţíĺĺ ƀé ŕéšţóŕéđ.··············</translation>
+        </message>
+        <message>
+            <source>Restoring from Trash…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕíńĝ ƒŕóm Ţŕášĥ…·······</translation>
         </message>
         <message>
             <source>%1 (in %2)</source>

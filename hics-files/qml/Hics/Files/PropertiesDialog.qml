@@ -36,6 +36,58 @@ Dialog {
     property bool showRegions: false
     property bool showNameBytes: false
     property bool usageRevealPending: false
+    readonly property bool savingPermissions: metadata.saving || metadata.aclSaving
+    property bool showSaveProgress: false
+    onSavingPermissionsChanged: {
+        showSaveProgress = false;
+        if (savingPermissions)
+            saveDelay.restart();
+        else
+            saveDelay.stop();
+    }
+    Timer {
+        id: saveDelay
+        interval: 200
+        onTriggered: dialog.showSaveProgress = dialog.savingPermissions
+    }
+    Component {
+        id: saveProgress
+        Rectangle {
+            objectName: "permissionsSaveProgress"
+            color: Theme.primaryContainer
+            radius: Theme.radiusLarge
+            implicitHeight: saveActions.implicitHeight + 2 * Theme.spaceS
+            RowLayout {
+                id: saveActions
+                anchors.fill: parent
+                anchors.margins: Theme.spaceS
+                spacing: Theme.spaceS
+                BusyIndicator {
+                    Layout.preferredWidth: Theme.space2XL
+                    Layout.preferredHeight: Theme.space2XL
+                    running: !Theme.reducedMotion && visible
+                    visible: !Theme.reducedMotion
+                    Accessible.ignored: true
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    color: Theme.onPrimaryContainer
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    text: metadata.stoppingSave ? qsTr("Cancellation requested. Waiting for the result…")
+                                                : qsTr("Applying permissions…")
+                }
+                ToolbarButton {
+                    objectName: "cancelPermissionsSave"
+                    visible: !dialog.aclDialog?.visible
+                    enabled: !metadata.stoppingSave
+                    text: qsTr("Cancel")
+                    onClicked: metadata.cancelSave()
+                }
+            }
+        }
+    }
 
     function showFor(uri, name) {
         showRegions = false;
@@ -76,6 +128,7 @@ Dialog {
     padding: Theme.space2XL
     parent: Overlay.overlay
     width: Math.min(560, parent ? parent.width - Theme.space3XL : 560)
+    height: Math.min(implicitHeight, parent ? parent.height - Theme.space3XL : implicitHeight)
 
     background: Rectangle {
         border.color: Theme.outline
@@ -482,6 +535,7 @@ Dialog {
 
                         Layout.fillWidth: true
                         objectName: "permissionsEditor"
+                        enabled: !metadata.aclSaving && !metadata.typeDetecting
                         spacing: Theme.small
                         visible: metadata.modeEditable
 
@@ -790,7 +844,7 @@ Dialog {
                             symbol: "edit"
                             compact: true
                             enabled: metadata.aclAvailable && !metadata.saving &&
-                                     !metadata.aclSaving
+                                     !metadata.aclSaving && !metadata.typeDetecting
                         }
                         Label {
                             Layout.fillWidth: true
@@ -1228,13 +1282,30 @@ Dialog {
             text: qsTr("Close")
         }
     }
-    header: Label {
-        bottomPadding: Theme.spaceM
-        color: Theme.mOnSurface
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontHeadline
-        padding: Theme.space2XL
-        text: qsTr("Properties")
+    header: Column {
+        Label {
+            bottomPadding: Theme.spaceM
+            color: Theme.mOnSurface
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontHeadline
+            padding: Theme.space2XL
+            text: qsTr("Properties")
+        }
+        Loader {
+            width: parent.width
+            active: dialog.showSaveProgress && !dialog.aclDialog?.visible
+            sourceComponent: saveProgress
+        }
+        Label {
+            width: parent.width
+            visible: text.length > 0 && !dialog.aclDialog?.visible
+            text: !metadata.modeEditable && metadata.modeError.length ? metadata.modeError
+                                                                     : metadata.aclError
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.error
+            Accessible.role: Accessible.AlertMessage
+        }
     }
     // REQ-UX-023: the single-line octal mode field uses the product-owned
     // bounded async clipboard policy.
@@ -1282,6 +1353,7 @@ Dialog {
         active: false
         sourceComponent: AclEditorDialog {
             metadata: metadata
+            progressComponent: dialog.showSaveProgress ? saveProgress : null
             hostDialog: dialog
             returnFocusItem: editAclButton
             objectName: "aclEditor"

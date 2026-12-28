@@ -188,6 +188,9 @@ fn validate(report: &Value) -> io::Result<String> {
                 return Err(invalid(&crate::model::message("report_bytes", &[]).to_string()));
             }
         }
+        if row.get("nfsInDetail").is_some_and(|v| !v.is_boolean()) {
+            return Err(invalid(&crate::model::message("report_warnings", &[]).to_string()));
+        }
         if row.get("uncertain").is_some_and(|v| !v.is_boolean()) {
             return Err(invalid(&crate::model::message("report_uncertain", &[]).to_string()));
         }

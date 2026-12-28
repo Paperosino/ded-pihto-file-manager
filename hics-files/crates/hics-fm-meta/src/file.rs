@@ -1,21 +1,18 @@
 //! Descriptor-only metadata access. No reads of the user's file contents.
 use crate::{Error, Result};
+use hics_fm_vfs::resolution;
 use rustix::{
-    fs::{self, Mode, OFlags, XattrFlags},
+    fs::{self, Mode, OFlags, ResolveFlags, XattrFlags},
     io::Errno,
 };
-use std::{fs::File, os::fd::AsRawFd, path::Path};
+use std::{fs::File, path::Path};
 
 /// # Errors: returns an error when the operation fails.
 pub(crate) fn pin(path: &Path) -> Result<File> {
     if !path.is_absolute() {
         return Err(Error::Invalid("absolute path required"));
     }
-    let held = File::from(fs::open(
-        path,
-        OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?);
+    let held = resolution::endpoint(path, OFlags::PATH | OFlags::NOFOLLOW)?;
     reopen(held)
 }
 
@@ -25,11 +22,21 @@ pub(crate) fn reopen(held: File) -> Result<File> {
     if !meta.is_file() && !meta.is_dir() {
         return Err(Error::Invalid("regular file or directory required"));
     }
-    let file = fs::open(
-        format!("/proc/self/fd/{}", held.as_raw_fd()),
-        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?;
+    if meta.is_file() {
+        return Ok(resolution::read_pin(&held)?);
+    }
+    let file = resolution::retry(|| {
+        fs::openat2(
+            &held,
+            c".",
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::BENEATH
+                | ResolveFlags::NO_MAGICLINKS
+                | ResolveFlags::NO_SYMLINKS
+                | ResolveFlags::NO_XDEV,
+        )
+    })?;
     Ok(file.into())
 }
 /// # Errors: returns an error when the operation fails.
@@ -56,8 +63,17 @@ pub(crate) fn write(file: &File, key: &str, old: Option<&str>, new: &str) -> Res
     let mode = if old.is_some() { XattrFlags::REPLACE } else { XattrFlags::CREATE };
     match fs::fsetxattr(file, key, new.as_bytes(), mode) {
         Err(Errno::EXIST | Errno::NODATA) => Err(Error::Conflict),
-        other => Ok(other?),
+        Err(error) => Err(attribute_write_error(error, || {
+            fs::fstatfs(file).is_ok_and(|stat| stat.f_type == 0x6969)
+        })),
+        Ok(()) => Ok(()),
     }
+}
+
+// Probe the pinned target only on EPERM. EACCES retains the existing
+// cache-only fallback for attributes absent from the source snapshot.
+fn attribute_write_error(error: Errno, on_nfs: impl FnOnce() -> bool) -> Error {
+    if error == Errno::PERM && on_nfs() { Error::NfsMetadataDenied } else { error.into() }
 }
 /// # Errors: returns an error when the operation fails.
 pub(crate) fn verify(file: &File, key: &str, expected: &str) -> Result<()> {
@@ -81,6 +97,51 @@ pub(crate) fn names(file: &File) -> Result<Vec<Vec<u8>>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn metadata_rejects_redirects_and_keeps_original_inode() -> Result<()> {
+        use std::{
+            fs as disk,
+            os::unix::fs::{MetadataExt, symlink},
+        };
+        let base = tempfile::tempdir()?;
+        let root = base.path().join("root");
+        let alias = base.path().join("alias");
+        disk::create_dir(&root)?;
+        symlink(&root, &alias)?;
+        let path = root.join("original");
+        let original = File::create(&path)?;
+        assert!(pin(&alias.join("original")).is_err());
+        assert!(pin(&alias).is_err());
+        assert!(pin(&root.join("../root/original")).is_err());
+        let held = resolution::endpoint(&path, OFlags::PATH)?;
+        disk::rename(&path, root.join("saved"))?;
+        disk::write(&path, b"replacement")?;
+        assert_eq!(reopen(held)?.metadata()?.ino(), original.metadata()?.ino());
+        assert_eq!(pin(&root)?.metadata()?.ino(), disk::metadata(root)?.ino());
+        Ok(())
+    }
+
+    #[test]
+    fn nfs_metadata_annotation_denial_is_descriptor_specific() {
+        assert!(
+            matches!(attribute_write_error(Errno::PERM, || true), Error::NfsMetadataDenied),
+            "NFS EPERM lost its server classification"
+        );
+        assert!(
+            matches!(attribute_write_error(Errno::PERM, || false), Error::Io(_)),
+            "local permission denial mislabeled as NFS"
+        );
+        let mut queried = false;
+        let error = attribute_write_error(Errno::ACCESS, || {
+            queried = true;
+            true
+        });
+        assert!(
+            !queried && matches!(error, Error::Io(_)),
+            "EACCES must preserve fallback semantics"
+        );
+    }
+
     #[test]
     fn writer_before_or_after_publication_is_detected() -> Result<()> {
         let file = tempfile::tempfile()?;

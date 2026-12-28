@@ -339,6 +339,37 @@ impl DirFilter {
     /// Only the currently visible entries are tested, and their relative order is kept, so
     /// a refinement costs a fraction of a full pass. Returns `None` when the previous
     /// result cannot be reused (no prior pass, or the mode changed).
+    ///
+    /// Narrow a previous result and highlight its matching text.
+    ///
+    /// ```
+    /// use hics_fm_core::{DirFilter, EntryClass, EntryId, FilterEntry, FilterError,
+    ///     MatchMode, NameGlob, NameHighlights};
+    /// let entries = [FilterEntry { id: EntryId(7), name: "cat.txt", size: Some(3),
+    ///     modified: None, kind: EntryClass::File, path: None }];
+    /// assert!(entries[0].kind.matches_name("file"));
+    /// let mut f = DirFilter::new();
+    /// f.set_mode(MatchMode::Plain);
+    /// f.set_case_sensitive(true);
+    /// assert_eq!(f.mode(), MatchMode::Plain);
+    /// f.set_needle("ca");
+    /// assert!(f.is_active() && !f.needs_paths());
+    /// assert_eq!(f.apply(&entries).unwrap(), &[0]);
+    /// f.set_needle("cat");
+    /// assert_eq!(f.refine(&entries).unwrap().unwrap(), &[0]);
+    /// let highlights: NameHighlights = f.highlights().unwrap();
+    /// assert_eq!(highlights.ranges(entries[0].name), vec![0..3]);
+    /// assert_eq!(f.needle(), "cat");
+    /// assert!(NameGlob::compile("*.txt", true).unwrap().matches(entries[0].name).unwrap());
+    /// f.set_needle("size:1..9");
+    /// assert_eq!(f.apply_at(&entries, 0).unwrap(), &[0]);
+    /// assert!(f.query().is_some());
+    /// f.set_needle("size:>10QQ");
+    /// let err: FilterError = f.apply(&entries).unwrap_err();
+    /// assert_eq!(&f.needle()[err.span().unwrap().1], ">10QQ");
+    /// f.clear();
+    /// assert_eq!(f.apply_until(&entries, || false).unwrap(), Some(&[0][..]));
+    /// ```
     pub fn refine(&mut self, entries: &[FilterEntry<'_>]) -> Option<Result<&[u32], FilterError>> {
         if self.mode == MatchMode::Regex || !self.refinement_valid || self.visible.is_empty() {
             return None;

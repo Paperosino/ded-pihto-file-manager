@@ -30,6 +30,7 @@ fn directory(path: &Path, create: bool) -> Result<Option<File>> {
     }
 }
 
+#[must_use = "check the descriptor or reject the trust file"]
 fn open(dir: &File, flags: OFlags, mode: Mode) -> rustix::io::Result<File> {
     retry(|| {
         fs::openat2(
@@ -213,7 +214,7 @@ fn append(dir: &File, local: Option<&Source>, line: &[u8]) -> Result<()> {
         if current.len() != 0 {
             source.file.read_exact_at(&mut last, current.len() - 1).map_err(|_| HostKey)?;
         }
-        (file, last[0] != b'\n', current.len())
+        (file, last != [b'\n'], current.len())
     } else {
         // If another writer created the file after the trust check, refuse.
         let file =

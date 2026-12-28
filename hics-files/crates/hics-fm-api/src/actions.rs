@@ -21,6 +21,24 @@ mod signed;
 const LIMIT: usize = 65536;
 const DEADLINE: Duration = Duration::from_secs(2);
 
+const BUILTIN: &str = r#"
+[plugin]
+id="org.hics.filename"
+name="HICS Files"
+version="1.0"
+author="HICS"
+api_version="1.0"
+abi=1
+permissions=["spawn:basename","read:path"]
+[[action]]
+id="basename"
+title="File name"
+mime=["text/*","image/*","application/*","inode/*","audio/*","video/*"]
+schemes=["file"]
+program="basename"
+argv=[{selection="path"}]
+"#;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Manifest {
@@ -65,76 +83,6 @@ enum Argument {
 enum Field {
     Path,
     Uri,
-}
-
-fn identifier(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 128
-        && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
-}
-
-fn valid_mime(value: &str, pattern: bool) -> bool {
-    value.split_once('/').is_some_and(|(a, b)| {
-        let token = |s: &str| {
-            !s.is_empty() && s.bytes().all(|c| c.is_ascii_alphanumeric() || b".+-_".contains(&c))
-        };
-        token(a) && (token(b) || (pattern && b == "*"))
-    })
-}
-
-impl Manifest {
-    fn parse(text: &str) -> Result<Self, &'static str> {
-        Self::validate(toml::from_str(text).map_err(|_| "invalid plugin.toml")?)
-    }
-
-    fn validate(mut value: Self) -> Result<Self, &'static str> {
-        let p = &value.plugin;
-        if p.api_version != "1.0" {
-            return Err("unsupported api_version (expected 1.0)");
-        }
-        if p.abi != 1 {
-            return Err("unsupported ABI (expected 1)");
-        }
-        if !identifier(&p.id)
-            || p.name.trim().is_empty()
-            || value.action.is_empty()
-            || value.action.len() > 64
-        {
-            return Err("invalid plugin identity or action count");
-        }
-        if p.permissions.iter().any(|v| {
-            !matches!(
-                v.as_str(),
-                "read:path" | "read:uri" | "spawn:basename" | "spawn:dirname" | "spawn:printf"
-            )
-        }) {
-            return Err("unknown permission");
-        }
-        for (i, a) in value.action.iter().enumerate() {
-            if !identifier(&a.id)
-                || a.title.trim().is_empty()
-                || value.action.iter().take(i).any(|other| other.id == a.id)
-                || a.mime.is_empty()
-                || !a.mime.iter().all(|m| valid_mime(m, true))
-                || a.schemes.is_empty()
-                || !a.schemes.iter().all(|s| matches!(s.as_str(), "file" | "archive"))
-                || a.argv.is_empty()
-                || a.argv.len() > 64
-                || !matches!(a.program.as_str(), "basename" | "dirname" | "printf")
-                || a.argv.iter().any(|arg| match arg {
-                    Argument::Literal(s) => s.contains('\0'),
-                    Argument::Selection(Field::Path) => a.schemes.iter().any(|s| s != "file"),
-                    _ => false,
-                })
-            {
-                return Err("invalid action or filters");
-            }
-        }
-        for action in &mut value.action {
-            action.consent = action.scope(&p.permissions);
-        }
-        Ok(value)
-    }
 }
 
 /// A serializable menu entry. Only the host can grant permissions.
@@ -191,49 +139,6 @@ pub struct Catalog {
     rejected: Vec<String>,
 }
 
-fn read_manifest(
-    root: &File,
-    name: &std::ffi::OsStr,
-    system: bool,
-) -> io::Result<(File, Zeroizing<Vec<u8>>)> {
-    let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::RDONLY | OFlags::NONBLOCK;
-    let folder = File::from(openat(root, name, flags | OFlags::DIRECTORY, Mode::empty())?);
-    let file = File::from(openat(&folder, "plugin.toml", flags, Mode::empty())?);
-    for f in [root, &folder, &file] {
-        let meta = f.metadata()?;
-        if system && (meta.uid() != 0 || meta.mode() & 0o022 != 0) {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
-    }
-    if !file.metadata()?.is_file() {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let mut text = Zeroizing::new(Vec::with_capacity(LIMIT + 1));
-    file.take(65537).read_to_end(&mut text)?;
-    if text.len() > LIMIT {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
-    Ok((folder, text))
-}
-
-const BUILTIN: &str = r#"
-[plugin]
-id="org.hics.filename"
-name="HICS Files"
-version="1.0"
-author="HICS"
-api_version="1.0"
-abi=1
-permissions=["spawn:basename","read:path"]
-[[action]]
-id="basename"
-title="File name"
-mime=["text/*","image/*","application/*","inode/*","audio/*","video/*"]
-schemes=["file"]
-program="basename"
-argv=[{selection="path"}]
-"#;
-
 /// Session-owned failure counters. Rescanning does not unblock a crashed extension.
 #[derive(Clone, Default)]
 // LOCK: Host clones share failure counts. Concurrent increments must not lose failures.
@@ -248,6 +153,84 @@ argv=[{selection="path"}]
 /// ```
 // LOCK: Host clones share failure counts. Concurrent increments must not lose failures.
 pub struct ActionHost(std::sync::Arc<std::sync::Mutex<BTreeMap<String, u8>>>);
+
+/// Immutable view used to build arguments after checking the corresponding grants.
+/// The child receives only owned copies of the permitted fields.
+///
+/// ```
+/// use hics_fm_api::unstable::actions::*;
+/// use hics_fm_core::Uri;
+/// let uri = Uri::from_absolute_bytes(b"/notes")?;
+/// let selection: &dyn ActionSelection = &uri;
+/// assert_eq!(selection.local_path(), Some(&b"/notes"[..]));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub trait ActionSelection: Send + Sync {
+    /// Local POSIX path, if applicable.
+    fn local_path(&self) -> Option<&[u8]>;
+    /// Encoded resource identifier.
+    fn encoded_uri(&self) -> &str;
+}
+
+struct CommandSpec {
+    program: &'static str,
+    args: Vec<OsString>,
+}
+
+impl Manifest {
+    fn parse(text: &str) -> Result<Self, &'static str> {
+        Self::validate(toml::from_str(text).map_err(|_| "invalid plugin.toml")?)
+    }
+
+    fn validate(mut value: Self) -> Result<Self, &'static str> {
+        let p = &value.plugin;
+        if p.api_version != "1.0" {
+            return Err("unsupported api_version (expected 1.0)");
+        }
+        if p.abi != 1 {
+            return Err("unsupported ABI (expected 1)");
+        }
+        if !identifier(&p.id)
+            || p.name.trim().is_empty()
+            || value.action.is_empty()
+            || value.action.len() > 64
+        {
+            return Err("invalid plugin identity or action count");
+        }
+        if p.permissions.iter().any(|v| {
+            !matches!(
+                v.as_str(),
+                "read:path" | "read:uri" | "spawn:basename" | "spawn:dirname" | "spawn:printf"
+            )
+        }) {
+            return Err("unknown permission");
+        }
+        for (i, a) in value.action.iter().enumerate() {
+            if !identifier(&a.id)
+                || a.title.trim().is_empty()
+                || value.action.iter().take(i).any(|other| other.id == a.id)
+                || a.mime.is_empty()
+                || !a.mime.iter().all(|m| valid_mime(m, true))
+                || a.schemes.is_empty()
+                || !a.schemes.iter().all(|s| matches!(s.as_str(), "file" | "archive"))
+                || a.argv.is_empty()
+                || a.argv.len() > 64
+                || !matches!(a.program.as_str(), "basename" | "dirname" | "printf")
+                || a.argv.iter().any(|arg| match arg {
+                    Argument::Literal(s) => s.contains('\0'),
+                    Argument::Selection(Field::Path) => a.schemes.iter().any(|s| s != "file"),
+                    _ => false,
+                })
+            {
+                return Err("invalid action or filters");
+            }
+        }
+        for action in &mut value.action {
+            action.consent = action.scope(&p.permissions);
+        }
+        Ok(value)
+    }
+}
 
 impl ActionHost {
     fn disabled(&self, id: &str) -> bool {
@@ -429,24 +412,6 @@ impl Catalog {
     }
 }
 
-/// Immutable view used to build arguments after checking the corresponding grants.
-/// The child receives only owned copies of the permitted fields.
-///
-/// ```
-/// use hics_fm_api::unstable::actions::*;
-/// use hics_fm_core::Uri;
-/// let uri = Uri::from_absolute_bytes(b"/notes")?;
-/// let selection: &dyn ActionSelection = &uri;
-/// assert_eq!(selection.local_path(), Some(&b"/notes"[..]));
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
-pub trait ActionSelection: Send + Sync {
-    /// Local POSIX path, if applicable.
-    fn local_path(&self) -> Option<&[u8]>;
-    /// Encoded resource identifier.
-    fn encoded_uri(&self) -> &str;
-}
-
 impl ActionSelection for Uri {
     fn local_path(&self) -> Option<&[u8]> {
         self.try_local_bytes()
@@ -454,11 +419,6 @@ impl ActionSelection for Uri {
     fn encoded_uri(&self) -> &str {
         self.as_str()
     }
-}
-
-struct CommandSpec {
-    program: &'static str,
-    args: Vec<OsString>,
 }
 
 impl Action {
@@ -568,6 +528,46 @@ impl CommandSpec {
         }
         result
     }
+}
+
+fn identifier(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 128
+        && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+}
+
+fn valid_mime(value: &str, pattern: bool) -> bool {
+    value.split_once('/').is_some_and(|(a, b)| {
+        let token = |s: &str| {
+            !s.is_empty() && s.bytes().all(|c| c.is_ascii_alphanumeric() || b".+-_".contains(&c))
+        };
+        token(a) && (token(b) || (pattern && b == "*"))
+    })
+}
+
+fn read_manifest(
+    root: &File,
+    name: &std::ffi::OsStr,
+    system: bool,
+) -> io::Result<(File, Zeroizing<Vec<u8>>)> {
+    let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::RDONLY | OFlags::NONBLOCK;
+    let folder = File::from(openat(root, name, flags | OFlags::DIRECTORY, Mode::empty())?);
+    let file = File::from(openat(&folder, "plugin.toml", flags, Mode::empty())?);
+    for f in [root, &folder, &file] {
+        let meta = f.metadata()?;
+        if system && (meta.uid() != 0 || meta.mode() & 0o022 != 0) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+    }
+    if !file.metadata()?.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut text = Zeroizing::new(Vec::with_capacity(LIMIT + 1));
+    file.take(65537).read_to_end(&mut text)?;
+    if text.len() > LIMIT {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok((folder, text))
 }
 
 #[cfg(test)]

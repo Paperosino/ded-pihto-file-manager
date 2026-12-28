@@ -134,10 +134,7 @@ fn apply_inner(
         }
         Ok(DirectoryMetadataReceipt { identity, warnings })
     };
-    finish().map_err(|error| VfsError::Published {
-        uri: to,
-        source: std::io::Error::other(error.to_string()),
-    })
+    finish().map_err(|error| VfsError::Published { uri: to, source: std::io::Error::other(error) })
 }
 
 #[cfg(test)]

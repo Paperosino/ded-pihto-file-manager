@@ -57,7 +57,7 @@ impl OperationEngine {
             return Ok(declined("missing_directory"));
         };
         let mut bytes = 0u64;
-        let mut targets = std::collections::BTreeSet::new();
+        let mut targets = std::collections::HashSet::with_capacity(count.min(64));
         if !(2..=64).contains(&requests.len())
             || !directory.is_local()
             || !requests.iter().all(|(source, target, options, size)| {
@@ -146,8 +146,10 @@ impl OperationEngine {
                                 })
                             })
                         {
-                            pending_commit.sources =
-                                sources.into_iter().zip(rows.into_iter().flatten()).collect();
+                            pending_commit.sources.reserve(count);
+                            pending_commit
+                                .sources
+                                .extend(sources.into_iter().zip(rows.into_iter().flatten()));
                         }
                     }
                     ctx.copy_step().await?;
@@ -168,6 +170,7 @@ impl OperationEngine {
                     })
                     .await?;
                 pending_commit.grouped = !remaining.is_empty();
+                pending_commit.deferred.reserve(remaining.len());
                 pending_commit.remaining = remaining;
                 requests
             } else {

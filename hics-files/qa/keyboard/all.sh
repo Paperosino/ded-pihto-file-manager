@@ -6,3 +6,4 @@ mkdir "$2"
 for suite in navigation rename surfaces routes; do
     bash "qa/keyboard/$suite.sh" "$1" "$2/$suite"
 done
+python3 -B qa/keyboard/keymap.py --basic "$2"

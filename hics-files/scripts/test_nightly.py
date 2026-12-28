@@ -16,6 +16,11 @@ from nightly_targets import targets
 from nightly_launch import command
 
 
+PORTAL = """<node><interface name="org.freedesktop.portal.FileChooser">
+<method name="OpenFile"><arg type="s"/><arg direction="in" type="s"/>
+<arg type="a{sv}"/><arg type="o" direction="out"/></method></interface></node>"""
+
+
 def receipt(number):
     profile, kernel, scale, language = ROWS[number - 1].split()
     distro = ("hics" if profile in ("hyprland", "arm", "flatpak", "btrfs", "xfs")
@@ -210,7 +215,9 @@ class Compatibility(unittest.TestCase):
         def answer(argv, **kwargs):
             if argv[0] == "cli":
                 return Mock(stdout=json.dumps([dict(name=n) for n in names]))
-            return Mock(stdout={"gdbus": "org.freedesktop.portal.FileChooser",
+            if argv[0] == "gdbus":
+                self.assertIn("--xml", argv)
+            return Mock(stdout={"gdbus": PORTAL, "gsettings": "'Adwaita'\n",
                                 "kioclient6": "KIO fixture"}.get(argv[0], ""))
 
         with patch("subprocess.run", side_effect=answer), patch.object(Path, "mkdir"), \
@@ -230,7 +237,13 @@ class Compatibility(unittest.TestCase):
     def test_target_failures(self):
         with patch("subprocess.run") as run, patch.object(Path, "mkdir"), patch.object(Path, "write_text"), patch.object(Path, "read_text", return_value="KIO fixture"):
             for number, language, response in ((6, "ja", "[]"), (7, "tr", '[{"name":"i"}]'),
-                                               (18, "ru", "<node/>"), (19, "en", "wrong bytes")):
+                                               (17, "en", "''"), (17, "en", "false"), (17, "en", ""),
+                                               (18, "ru", "<node/>"), (18, "ru", "org.freedesktop.portal.FileChooser"),
+                                               (18, "ru", PORTAL.replace("FileChooser", "FileChooserExtra")),
+                                               (18, "ru", PORTAL.replace("OpenFile", "SaveFile")),
+                                               (18, "ru", PORTAL.replace("a{sv}", "s")),
+                                               (18, "ru", PORTAL.replace("out", "in")),
+                                               (19, "en", "wrong bytes")):
                 run.return_value.stdout = response
                 with self.subTest(number=number), self.assertRaises(RuntimeError):
                     targets(number, language, "cli", "app", Path("/fixtures"), Mock(), [])

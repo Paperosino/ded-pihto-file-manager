@@ -12,8 +12,14 @@ if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
 fi
 rootdir=/var/tmp/dpfm
 [[ -O $rootdir && ! -L $rootdir && $(findmnt -n -o FSTYPE -T "$rootdir") == btrfs ]]
-export CARGO_TARGET_DIR="$rootdir/target-base" TMPDIR="$rootdir/tmp" CARGO_BUILD_JOBS=2
-exec 9>"$rootdir/qa.lock"
+export CARGO_TARGET_DIR="$rootdir/target-base" TMPDIR="$rootdir/tmp" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+if [[ $CARGO_BUILD_JOBS != 1 ]]; then export CARGO_BUILD_JOBS=2; fi
+# A batch driver can already own this lock. Reopening its inode would
+# contend with the parent until timeout. Always acquire the exclusive lock,
+# even for an inherited descriptor pointing at the expected file.
+if [[ ! /proc/self/fd/9 -ef "$rootdir/qa.lock" ]]; then
+    exec 9>"$rootdir/qa.lock"
+fi
 flock -w 240 9
 make mtp
 if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]];then
@@ -21,7 +27,11 @@ if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]];then
     cargo build --offline --locked -p hics-fm-app
 fi
 cargo build --offline --locked -p hics-fm-storage --example mount_acceptance --example phone_acceptance
-cargo build --offline --locked -p hics-fm-backend-local --example nfs_copy
+guest_copy=()
+if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
+    guest_copy=(HICS_COPY_INSTALL=/usr/bin/hics-fm-helper)
+fi
+env "${guest_copy[@]}" cargo build --offline --locked -p hics-fm-backend-local --example nfs_copy
 mtp_package=${HICS_GVFS_MTP_PACKAGE:-}
 if [[ -n $mtp_package ]]; then
     mtp_package=$(realpath "$mtp_package")
@@ -47,6 +57,10 @@ ln -sfn bash root/usr/bin/sh
 cp "$CARGO_TARGET_DIR/debug/examples/mount_acceptance" root/usr/bin/check
 cp "$CARGO_TARGET_DIR/debug/examples/nfs_copy" root/usr/bin/nfs-copy
 strip root/usr/bin/check root/usr/bin/nfs-copy
+if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
+    "${CXX:-c++}" -std=c++20 -DHICS_COPY_ONLY "$OLDPWD"/native/ownership/{helper,copy_owner}.cpp \
+        -o root/usr/bin/hics-fm-helper
+fi
 cp /etc/{netconfig,services,protocols} root/etc/
 usb=()
 extra=()
@@ -117,6 +131,10 @@ if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check,root_squash,anonuid=65534,anongid=65534)' >root/etc/exports
     touch root/nfs-squash
     mkdir -m 777 root/export/squash
+    # The copy client drops to uid 65534. Permit traversal in this private
+    # guest image only. Its enclosing host directory stays mode 0700.
+    chmod 755 root
+    chmod -R a+rX root/usr root/etc
 fi
 if [[ ${HICS_NFS_BENCH:-0} == 1 ]];then
     touch root/nfs-budget
@@ -315,6 +333,7 @@ timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/mo
 
 grep '^PASS:' boot.log
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
+    grep -q '^PASS: NFS unprivileged copy owner denial' boot.log
     grep -q '^PASS: NFS root_squash ' boot.log
 elif [[ ${HICS_NATIVE_ONLY:-0} == 0 && ${HICS_NFS_BENCH:-0} == 0 ]]; then
     probe_modes=(cancel timeout)

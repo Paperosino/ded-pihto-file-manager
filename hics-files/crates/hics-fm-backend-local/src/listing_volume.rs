@@ -44,9 +44,24 @@ fn filesystem(file: &File) -> io::Result<Vec<u8>> {
     }
     Ok(mounted(file)?.filesystem)
 }
-fn network(name: &[u8]) -> bool {
-    matches!(name, b"nfs" | b"nfs4" | b"cifs" | b"smb3" | b"9p" | b"davfs" | b"davfs2" | b"fuse")
-        || name.starts_with(b"fuse.")
+pub(super) fn network(name: &[u8]) -> bool {
+    matches!(
+        name,
+        b"nfs"
+            | b"nfs4"
+            | b"cifs"
+            | b"smb3"
+            | b"9p"
+            | b"davfs"
+            | b"davfs2"
+            | b"fuse"
+            | b"ceph"
+            | b"afs"
+            | b"coda"
+            | b"autofs"
+            | b"virtiofs"
+            | b"glusterfs"
+    ) || name.starts_with(b"fuse.")
 }
 pub(super) fn remote(file: &File) -> bool {
     filesystem(file).map_or(true, |name| network(&name))

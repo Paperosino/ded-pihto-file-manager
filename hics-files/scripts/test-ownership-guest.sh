@@ -31,6 +31,9 @@ cp -L /usr/lib/security/pam_{unix,systemd,permit,rootok}.so "$r/usr/lib/security
 cp -L /usr/lib/polkit-1/{polkitd,polkit-agent-helper-1} "$r/usr/lib/polkit-1/"
 cp /usr/share/dbus-1/system.conf "$r/usr/share/dbus-1/"
 cp /usr/share/dbus-1/system.d/org.freedesktop.{PolicyKit1,login1,systemd1}.conf "$r/usr/share/dbus-1/system.d/"
+if [[ $# == 0 ]]; then
+    cp "$base/native/hics-copy-owner" "$r/usr/bin/"
+fi
 result=$out/guest.log
 size=768M
 memory=384
@@ -134,6 +137,7 @@ elif [[ ${1:-} == --revoke ]]; then
 elif [[ ${1:-} == --accounts ]]; then
     python3 -B scripts/ownership-guest/accounts_verify.py "$result"
 else
+    [[ $(grep -Fxc 'PASS copy-fd root=refused group=2102 foreign=EPERM inode=stable mode=600' "$result") == 1 ]]
     python3 -B scripts/ownership-guest/verify.py "$result"
     python3 -B scripts/ownership-guest/test_verify.py "$result"
 fi

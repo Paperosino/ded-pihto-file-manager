@@ -1,4 +1,5 @@
 #pragma once
+#include <QtQml/qqmlregistration.h>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -10,6 +11,7 @@ class FilenameClipboardReader;
 // typing remains owned by Qt; only clipboard/PRIMARY routing changes.
 class FilenamePastePolicy : public QObject {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QQuickTextInput* target READ target WRITE setTarget NOTIFY targetChanged)
     Q_PROPERTY(bool escaped READ escaped WRITE setEscaped)
     // Plain text mode keeps filename byte/escape limits out of generic fields

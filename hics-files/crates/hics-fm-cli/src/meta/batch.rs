@@ -97,6 +97,7 @@ fn execute(args: &[OsString], cancel: &AtomicBool) -> io::Result<u8> {
             let op = edit.as_ref().map(|e| e.id().to_string());
             if let Some(intent) = edit {
                 let reason = match &error {
+                    Error::NfsMetadataDenied => MetadataRefusal::NfsMetadataDenied,
                     Error::Conflict => MetadataRefusal::Conflict,
                     Error::Invalid(_) => MetadataRefusal::Invalid,
                     Error::Io(e) => MetadataRefusal::from(e),

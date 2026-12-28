@@ -1,0 +1,372 @@
+//! Bounded positional reads on already pinned remote files. No path crosses exec.
+use hics_fm_core::Uri;
+use hics_fm_vfs::{
+    OpContext, ReadRequest, VfsError,
+    child_guard::{Kill, clean_descriptors},
+};
+use rustix::process::{Pid, Signal};
+use std::{
+    fs::File,
+    io::{self, Read, Write},
+    process::{Command, ExitCode, Stdio},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+use tokio::sync::{Semaphore, SemaphorePermit, oneshot};
+
+const FLAG: &str = "--hics-mounted-pread";
+const DIRECTORY: &str = "--hics-mounted-getdents";
+const SPACE: &str = "--hics-mounted-space";
+const SUCCESS: u8 = 47;
+const MAX: usize = 1024 * 1024;
+static REGISTERED: AtomicBool = AtomicBool::new(false);
+static CHILDREN: Semaphore = Semaphore::const_new(4);
+
+// O_PATH on fd 0 yields POLLNVAL during Rust startup. The runtime opens
+// an extra /dev/null, which must not be whitelisted by clean_descriptors.
+// Queue exactly one pinned directory before exec on a fresh socket pair.
+fn space_channel(directory: &File) -> io::Result<Stdio> {
+    use rustix::net::{SendAncillaryBuffer, SendAncillaryMessage, SendFlags, sendmsg};
+    use std::{
+        mem::MaybeUninit,
+        os::{
+            fd::{AsFd, OwnedFd},
+            unix::net::UnixDatagram,
+        },
+    };
+    let (writer, reader) = UnixDatagram::pair()?;
+    let handles = [directory.as_fd()];
+    let mut buffer = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
+    let mut control = SendAncillaryBuffer::new(&mut buffer);
+    if !control.push(SendAncillaryMessage::ScmRights(&handles))
+        || sendmsg(&writer, &[io::IoSlice::new(b"S")], &mut control, SendFlags::DONTWAIT)? != 1
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(Stdio::from(OwnedFd::from(reader)))
+}
+
+fn space_directory(input: &io::Stdin) -> io::Result<std::os::fd::OwnedFd> {
+    use rustix::net::{RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, ReturnFlags, recvmsg};
+    let mut buffer = [std::mem::MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
+    let mut control = RecvAncillaryBuffer::new(&mut buffer);
+    let mut tag = [0];
+    let packet = recvmsg(
+        input,
+        &mut [io::IoSliceMut::new(&mut tag)],
+        &mut control,
+        RecvFlags::DONTWAIT | RecvFlags::CMSG_CLOEXEC,
+    )?;
+    if packet.bytes != 1
+        || tag != *b"S"
+        || packet.flags.intersects(ReturnFlags::CTRUNC | ReturnFlags::TRUNC)
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let mut messages = control.drain();
+    let Some(RecvAncillaryMessage::ScmRights(mut rights)) = messages.next() else {
+        return Err(io::ErrorKind::InvalidData.into());
+    };
+    let fd = rights.next().ok_or(io::ErrorKind::InvalidData)?;
+    if rights.next().is_some() || messages.next().is_some() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(fd)
+}
+
+fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
+    use rustix::fs::{FileType, fstat};
+    let input = io::stdin();
+    let mut output = io::stdout().lock();
+    if FileType::from_raw_mode(fstat(&output)?.st_mode) != FileType::Fifo {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if operation == SPACE {
+        if kind != FileType::Socket || offset != 0 || length != crate::space::WIRE_BYTES {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        use std::os::fd::AsRawFd;
+        let directory = space_directory(&input)?;
+        if FileType::from_raw_mode(fstat(&directory)?.st_mode) != FileType::Directory {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        match crate::space::sample(directory.as_raw_fd(), true) {
+            Ok(values) => {
+                output.write_all(&0_i32.to_le_bytes())?;
+                for value in values {
+                    output.write_all(&value.to_le_bytes())?;
+                }
+            },
+            Err(e) => output.write_all(&e.raw_os_error().unwrap_or(libc::EIO).to_le_bytes())?,
+        }
+        return output.flush();
+    }
+    let mut bytes = vec![0; length];
+    let result = match operation {
+        DIRECTORY
+            if kind == FileType::Directory
+                && offset == 0
+                && (32 * 1024..=256 * 1024).contains(&length) =>
+        {
+            use std::os::fd::AsRawFd;
+            crate::sys::read_directory(input.as_raw_fd(), &mut bytes)
+        },
+        FLAG if kind == FileType::RegularFile => {
+            rustix::io::pread(&input, bytes.as_mut_slice(), offset).map_err(io::Error::from)
+        },
+        _ => return Err(io::ErrorKind::InvalidInput.into()),
+    };
+    match result {
+        Ok(n) => {
+            bytes.truncate(n);
+            output.write_all(&0_i32.to_le_bytes())?;
+            output.write_all(&bytes)?;
+        },
+        Err(e) => output.write_all(&e.raw_os_error().unwrap_or(libc::EIO).to_le_bytes())?,
+    }
+    output.flush()
+}
+
+/// Dispatch before starting Qt or Tokio. Embedders must opt in to self-exec.
+#[must_use]
+pub fn mounted_read_process() -> Option<ExitCode> {
+    let uid = rustix::process::getuid();
+    let allowed = !uid.is_root() && uid == rustix::process::geteuid();
+    let mut args = std::env::args_os().skip(1);
+    let flag = args.next();
+    let operation = match flag.as_deref().and_then(std::ffi::OsStr::to_str) {
+        Some(op @ (FLAG | SPACE | DIRECTORY)) => op,
+        _ => {
+            REGISTERED.store(allowed, Ordering::Release);
+            return None;
+        },
+    };
+    if !allowed {
+        return Some(ExitCode::FAILURE);
+    }
+    let parent = args
+        .next()
+        .and_then(|v| v.to_str()?.parse::<i32>().ok())
+        .filter(|n| *n > 0)
+        .and_then(Pid::from_raw);
+    let offset = args.next().and_then(|v| v.to_str()?.parse::<u64>().ok());
+    let length = args.next().and_then(|v| v.to_str()?.parse::<usize>().ok());
+    let (Some(offset), Some(length)) = (offset, length) else { return Some(ExitCode::FAILURE) };
+    if args.next().is_some()
+        || length > MAX
+        || offset.checked_add(length as u64).is_none()
+        || rustix::process::set_parent_process_death_signal(Some(Signal::KILL)).is_err()
+        || parent.is_none()
+        || rustix::process::getppid() != parent
+        || !clean_descriptors().unwrap_or(false)
+        || serve(operation, offset, length).is_err()
+    {
+        return Some(ExitCode::FAILURE);
+    }
+    Some(ExitCode::from(SUCCESS))
+}
+
+pub(super) fn registered() -> bool {
+    REGISTERED.load(Ordering::Acquire)
+}
+
+pub(super) fn remote(file: &File) -> bool {
+    // Do not issue fstatfs just to decide whether it is safe to issue fstatfs.
+    registered()
+        && crate::listing_volume::mounted(file)
+            .map_or(true, |key| crate::listing_volume::network(&key.filesystem))
+}
+
+fn receive(mut pipe: impl Read, length: usize) -> io::Result<Vec<u8>> {
+    let mut header = [0; 4];
+    pipe.read_exact(&mut header)?;
+    let errno = i32::from_le_bytes(header);
+    if errno != 0 {
+        return Err(io::Error::from_raw_os_error(errno));
+    }
+    let mut bytes = Vec::with_capacity(length);
+    pipe.take(length as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > length {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(bytes)
+}
+
+fn reap(
+    _permit: SemaphorePermit<'static>,
+    prepare: impl FnOnce() -> io::Result<Command>,
+    length: usize,
+    started: oneshot::Sender<Kill>,
+) -> io::Result<Vec<u8>> {
+    if started.is_closed() {
+        return Err(io::ErrorKind::Interrupted.into());
+    }
+    // Command owns a second copy of stdin. Its close may itself wait for
+    // FUSE FLUSH. Drop it on this thread before returning the permit.
+    let mut cmd = prepare()?;
+    if started.is_closed() {
+        return Err(io::ErrorKind::Interrupted.into());
+    }
+    let mut child = cmd.spawn()?;
+    let guard = match Kill::arm(&child) {
+        Ok(guard) => guard,
+        Err(error) => {
+            if let Err(e) = child.kill() {
+                tracing::warn!(target:"hics_files", component="mounted_read", kind=?e.kind(), "kill failed");
+            }
+            child.wait()?;
+            return Err(error);
+        },
+    };
+    // A disconnected receiver drops the pidfd guard immediately. Keep the
+    // permit in this thread until wait(), including uninterruptible I/O.
+    drop(started.send(guard));
+    let bytes = child
+        .stdout
+        .take()
+        .ok_or_else(|| io::Error::from(io::ErrorKind::BrokenPipe))
+        .and_then(|pipe| receive(pipe, length));
+    let status = child.wait()?;
+    if status.code() != Some(i32::from(SUCCESS)) {
+        return Err(io::ErrorKind::BrokenPipe.into());
+    }
+    bytes
+}
+
+async fn supervise(
+    file: Arc<File>,
+    flag: &'static str,
+    offset: u64,
+    length: usize,
+) -> io::Result<Vec<u8>> {
+    let permit = CHILDREN.acquire().await.map_err(|_| io::ErrorKind::Interrupted)?;
+    // Queueing many reads must not duplicate a descriptor per waiter.
+    let prepare = move || {
+        let mut cmd = Command::new("/proc/self/exe");
+        cmd.arg(flag)
+            .arg(std::process::id().to_string())
+            .arg(offset.to_string())
+            .arg(length.to_string())
+            .current_dir("/")
+            .env_clear()
+            .stdin(if flag == SPACE {
+                space_channel(&file)?
+            } else {
+                Stdio::from(file.try_clone()?)
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        Ok(cmd)
+    };
+    let (started, ready) = oneshot::channel();
+    let (done, result) = oneshot::channel();
+    std::thread::Builder::new().name("mounted-pread".into()).spawn(move || {
+        let _delivered = done.send(reap(permit, prepare, length, started));
+    })?;
+    let _guard = ready.await.ok();
+    result.await.map_err(|_| io::ErrorKind::BrokenPipe)?
+}
+
+pub(super) fn read(
+    file: Arc<File>,
+    uri: Uri,
+    offset: u64,
+    length: usize,
+    cx: OpContext,
+) -> ReadRequest {
+    request(file, uri, FLAG, offset, length, cx)
+}
+
+pub(super) fn space(file: Arc<File>, uri: Uri, cx: OpContext) -> ReadRequest {
+    request(file, uri, SPACE, 0, crate::space::WIRE_BYTES, cx)
+}
+
+/// Called exclusively by the blocking listing producer. The descriptor clone
+/// shares the directory cursor. Never retry a failed child on that same cursor.
+pub(super) fn directory(
+    file: &Arc<File>,
+    uri: &Uri,
+    length: usize,
+    cx: &OpContext,
+) -> Result<Vec<u8>, VfsError> {
+    let runtime = tokio::runtime::Handle::try_current()
+        .map_err(|e| VfsError::worker_failure("mounted.directory.runtime", e))?;
+    runtime.block_on(request(
+        file.clone(),
+        uri.clone(),
+        DIRECTORY,
+        0,
+        length,
+        crate::handle::bounded(cx.child()),
+    ))
+}
+
+fn request(
+    file: Arc<File>,
+    uri: Uri,
+    flag: &'static str,
+    offset: u64,
+    length: usize,
+    cx: OpContext,
+) -> ReadRequest {
+    hics_fm_vfs::boxed_request(async move {
+        cx.check()?;
+        tokio::runtime::Handle::try_current()
+            .map_err(|e| VfsError::worker_failure("mounted.read.runtime", e))?;
+        let deadline =
+            cx.deadline.ok_or_else(|| VfsError::InvalidInput("missing read deadline".into()))?;
+        tokio::select! {
+            biased;
+            _ = cx.cancellation.cancelled() => Err(VfsError::Cancelled),
+            _ = tokio::time::sleep_until(deadline.into()) => Err(VfsError::Timeout),
+            result = supervise(file, flag, offset, length) => {
+                cx.check()?;
+                result.map_err(|e| VfsError::from_io(e,&uri))
+            }
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        os::{fd::OwnedFd, unix::net::UnixStream},
+        time::Duration,
+    };
+
+    #[test]
+    fn response_rejects_truncation_overrun_and_preserves_errno() -> io::Result<()> {
+        assert!(receive(&[0_u8; 3][..], 1).is_err());
+        assert!(receive(&[0_u8; 6][..], 1).is_err());
+        assert_eq!(receive(&[0_u8; 4][..], 1)?, Vec::<u8>::new());
+        assert_eq!(receive(&[0, 0, 0, 0, 255][..], 1)?, [255]);
+        let result = receive(&libc::ESTALE.to_le_bytes()[..], 1);
+        assert_eq!(result.err().and_then(|e| e.raw_os_error()), Some(libc::ESTALE));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn cancellation_reaps_stalled_reader_before_reuse()
+    -> Result<(), Box<dyn std::error::Error>> {
+        static SLOT: Semaphore = Semaphore::const_new(1);
+        let permit = SLOT.try_acquire()?;
+        let (input, mut peer) = UnixStream::pair()?;
+        let mut cmd = Command::new("/usr/bin/cat");
+        cmd.env_clear().stdin(Stdio::from(OwnedFd::from(input))).stdout(Stdio::piped());
+        let (tx, rx) = oneshot::channel();
+        let reaper = std::thread::Builder::new().spawn(move || reap(permit, || Ok(cmd), 1, tx))?;
+        let limit = Duration::from_secs(3);
+        let guard = tokio::time::timeout(limit, rx).await??;
+        assert_eq!(SLOT.available_permits(), 0);
+        drop(guard);
+        let _free = tokio::time::timeout(limit, SLOT.acquire()).await??;
+        peer.set_read_timeout(Some(limit))?;
+        assert_eq!(peer.read(&mut [0u8; 1])?, 0);
+        assert!(reaper.join().map_err(|_| "reaper panicked")?.is_err());
+        Ok(())
+    }
+}

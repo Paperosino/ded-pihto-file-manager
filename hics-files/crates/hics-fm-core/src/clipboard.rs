@@ -15,6 +15,31 @@ pub enum ClipboardEffect {
     Cut,
 }
 /// Canonical local file selection in first-occurrence order.
+///
+/// Round-trip a cut offer in memory. A URI-list copy drop has its own effect.
+///
+/// ```
+/// use hics_fm_core::{ClipboardEffect, EncodedFileClipboard, FileClipboard, FileClipboardError,
+///     FileClipboardOffer, FILE_CLIPBOARD_BYTES, FILE_CLIPBOARD_ITEMS, Uri,
+///     is_document_portal_uri, parse_copy_drop, parse_file_clipboard};
+/// let src = Uri::parse("file:///src/a").unwrap();
+/// assert!(!is_document_portal_uri(&src));
+/// let files = FileClipboard::from_uris(vec![src], ClipboardEffect::Cut).unwrap();
+/// let data: EncodedFileClipboard = files.encode().unwrap();
+/// assert!(data.uri_list.len() <= FILE_CLIPBOARD_BYTES);
+/// assert!(files.uris.len() <= FILE_CLIPBOARD_ITEMS);
+/// let offer = FileClipboardOffer {
+///     uri_list: Some(&data.uri_list), gnome: Some(&data.gnome),
+///     kde_cut: Some(&data.kde_cut), text: Some(data.text.as_bytes()),
+/// };
+/// let decoded = parse_file_clipboard(offer).unwrap();
+/// assert_eq!(decoded.uris, files.uris);
+/// assert_eq!(decoded.effect, ClipboardEffect::Cut);
+/// let dst = Uri::parse("file:///dst").unwrap();
+/// assert_eq!(parse_copy_drop(&data.uri_list, &dst).unwrap().effect, ClipboardEffect::Copy);
+/// assert!(matches!(FileClipboard::from_uris(vec![], ClipboardEffect::Copy),
+///     Err(FileClipboardError::Empty)));
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FileClipboard {
     /// Exact canonical local URIs.

@@ -528,8 +528,69 @@ bool FormatHelper::openWebDrop(const QString& raw) const
 #include <QDBusPendingReply>
 #include <QDBusVirtualObject>
 #include <QUuid>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0) && QT_VERSION < QT_VERSION_CHECK(6, 13, 0)
+#include <QtWaylandClient/private/qwaylandwindow_p.h>
+#include <QRasterWindow>
+#include <QDataStream>
+struct xdg_toplevel;
+#endif
 
 namespace {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0) && QT_VERSION < QT_VERSION_CHECK(6, 13, 0)
+// Only Qt 6.12's QWaylandDataDevice::startDrag contract has been verified.
+// Let Qt own both Wayland objects and the input serial. Never attach the
+// source window: its remaining tabs must stay where they were.
+class TabPreview final : public QRasterWindow {
+public:
+    explicit TabPreview(const QPixmap& image) : badge(image) {
+        setFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus
+                 | Qt::WindowTransparentForInput);
+        auto config = format();
+        config.setAlphaBufferSize(8);
+        setFormat(config);
+        setMinimumSize(badge.deviceIndependentSize().toSize());
+        setMaximumSize(minimumSize());
+        resize(minimumSize());
+    }
+private:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.setCompositionMode(QPainter::CompositionMode_Source);
+        painter.drawPixmap(0, 0, badge);
+    }
+    QPixmap badge;
+};
+
+class TabDragMime final : public QMimeData {
+public:
+    explicit TabDragMime(QWindow* preview) : window(preview) {}
+    // QWaylandDataSource only advertises formats(). Never put a pointer
+    // into the actual offer, even temporarily. Qt reads it synchronously
+    // once before start_drag and before any receiver can request bytes.
+    bool hasFormat(const QString& type) const override {
+        return (window && type == windowType) || QMimeData::hasFormat(type);
+    }
+protected:
+    QVariant retrieveData(const QString& type, QMetaType requested) const override {
+        QByteArray bytes;
+        if (type == windowType && window) {
+            QDataStream stream(&bytes, QIODevice::WriteOnly);
+            stream << reinterpret_cast<qintptr>(window.data());
+            window.clear();
+        } else if (type == positionType) {
+            QDataStream stream(&bytes, QIODevice::WriteOnly);
+            stream << QPoint(-8, -8);
+        } else {
+            return QMimeData::retrieveData(type, requested);
+        }
+        return bytes;
+    }
+private:
+    mutable QPointer<QWindow> window;
+    const QString windowType = QStringLiteral("application/x-qt-mainwindowdrag-window");
+    const QString positionType = QStringLiteral("application/x-qt-mainwindowdrag-position");
+};
+#endif
 const auto tabPrefix = QStringLiteral("application/x-hics-tab-v1-");
 const auto tabInterface = QStringLiteral("org.hics.Files.Tab");
 const auto tabPath = QStringLiteral("/org/hics/Files/Tab/");
@@ -545,6 +606,7 @@ class TabOffer final : public QDBusVirtualObject {
 public:
     explicit TabOffer(QObject* parent, const QString& uri)
         : QDBusVirtualObject(parent), location(uri) {}
+    bool pending() const { return !location.isEmpty(); }
     QString introspect(const QString&) const override { return {}; }
     bool handleMessage(const QDBusMessage& request, const QDBusConnection& bus) override {
         if (request.interface() != tabInterface || request.member() != QStringLiteral("Read")
@@ -571,9 +633,6 @@ bool FormatHelper::dragTab(QObject* owner, const QString& uri, const QColor& sur
         return false;
     }
     auto* drag = new QDrag(window);
-    auto* mime = new QMimeData;
-    mime->setData(tabPrefix + unique.mid(3) + '-' + token, uri.toUtf8() + "\r\n");
-    drag->setMimeData(mime);
     QPixmap badge(QSize(116, 40) * window->devicePixelRatio());
     badge.setDevicePixelRatio(window->devicePixelRatio());
     badge.fill(Qt::transparent);
@@ -588,14 +647,47 @@ bool FormatHelper::dragTab(QObject* owner, const QString& uri, const QColor& sur
                      painter.fontMetrics().elidedText(name.isEmpty() ? QStringLiteral("/") : name,
                                                       Qt::ElideMiddle, 100));
     painter.end();
-    drag->setPixmap(badge);
+    QMimeData* mime = nullptr;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0) && QT_VERSION < QT_VERSION_CHECK(6, 13, 0)
+    std::unique_ptr<TabPreview> preview;
+    auto* platform = dynamic_cast<QtWaylandClient::QWaylandWindow*>(window->handle());
+    if (platform && platform->display()->xdgToplevelDragManager()) {
+        preview = std::make_unique<TabPreview>(badge);
+        preview->setScreen(window->screen());
+        preview->show();
+        auto* native = dynamic_cast<QtWaylandClient::QWaylandWindow*>(preview->handle());
+        if (native && native->surfaceRole<xdg_toplevel>()) {
+            mime = new TabDragMime(preview.get());
+            QPixmap transparent(1, 1);
+            transparent.fill(Qt::transparent);
+            drag->setPixmap(transparent);
+        } else {
+            preview.reset();
+        }
+    }
+#endif
+    const bool nativeDrag = mime != nullptr;
+    if (!mime) {
+        mime = new QMimeData;
+        drag->setPixmap(badge);
+    }
+    mime->setData(tabPrefix + unique.mid(3) + '-' + token, uri.toUtf8() + "\r\n");
+    drag->setMimeData(mime);
     drag->setHotSpot(QPoint(-8,-8));
+    const QPointer<QWindow> origin(window);
     const auto result = drag->exec(Qt::CopyAction, Qt::CopyAction);
     if (offer) {
         if (result == Qt::IgnoreAction) offer->deleteLater();
-        else QTimer::singleShot(5000, offer.data(), &QObject::deleteLater);
+        else QTimer::singleShot(5000, offer.data(), [this, offer, origin] {
+            // A drop can precede the target's asynchronous D-Bus read.
+            // Use the existing invalid-drop notice if nobody read the URI.
+            offer->deleteLater();
+            if (origin && offer->pending()) emit tabDropped(origin.data(), QString{});
+        });
     }
-    return result == Qt::CopyAction;
+    // Qt reports MoveAction for a performed toplevel drop, including a
+    // drop outside a dock target. The original tab is always retained.
+    return result == Qt::CopyAction || (nativeDrag && result == Qt::MoveAction);
 }
 
 bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink)

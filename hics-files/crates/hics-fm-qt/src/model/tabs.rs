@@ -156,7 +156,7 @@ impl qobject::FolderModel {
             self.as_mut().set_can_back(false);
             self.as_mut().set_can_forward(false);
             self.as_mut().clear_type_ahead();
-            self.as_mut().begin_selection_navigation(&QString::from(uri.as_str()));
+            self.as_mut().navigate_selection(&uri);
             self.as_mut().flush_refresh();
         } else {
             self.as_mut().start_listing(uri);

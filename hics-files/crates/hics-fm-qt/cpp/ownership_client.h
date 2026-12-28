@@ -1,9 +1,11 @@
 #pragma once
 #include <QObject>
+#include <QtQml/qqmlregistration.h>
 #include <QDBusUnixFileDescriptor>
 namespace hics {
 class OwnershipClient : public QObject {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString status READ status NOTIFY updated)
     Q_PROPERTY(uint changed READ changed NOTIFY updated)
@@ -27,6 +29,9 @@ signals:
     void busyChanged();
     void updated();
 private:
+#ifdef HICS_OWNERSHIP_TEST
+    friend struct WireFixture;
+#endif
     bool stopping = false;
     void send(uint uid, uint gid, bool recursive);
     void finish(const QString &result);

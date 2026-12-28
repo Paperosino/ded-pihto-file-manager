@@ -4,20 +4,30 @@ use hics_fm_core::Uri;
 use hics_fm_vfs::{FileHandle, OpContext, ReadRequest, ReadSource, VfsError};
 use std::{fs::File, os::unix::fs::FileExt, sync::Arc};
 
-struct LocalFile(Arc<File>, Uri);
+// A file URI may refer to a stalled NFS/FUSE mount. Include queue time
+// in the per-open and per-read budget without extending caller deadlines.
+pub(super) fn bounded(mut cx: OpContext) -> OpContext {
+    let limit = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    cx.deadline = Some(cx.deadline.map_or(limit, |at| at.min(limit)));
+    cx
+}
+
+struct LocalFile(Arc<File>, Uri, bool);
 
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(uri: Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
-    blocking::run(cx, move || {
+    blocking::run_read(bounded(cx), move |worker| {
         let file = crate::namespace::entry(
             uri.local_bytes(),
             libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY,
         )
         .map_err(|e| VfsError::from_io(e, &uri))?;
+        worker.check()?;
         if !file.metadata().map_err(|e| VfsError::from_io(e, &uri))?.is_file() {
             return Err(VfsError::Unsupported { op: "open_read", scheme: "file" });
         }
-        Ok(FileHandle::new(LocalFile(Arc::new(file), uri)))
+        let remote = crate::mounted_read::remote(&file);
+        Ok(FileHandle::new(LocalFile(Arc::new(file), uri, remote)))
     })
 }
 
@@ -25,11 +35,61 @@ impl ReadSource for LocalFile {
     fn read_at(&self, offset: u64, length: usize, cx: OpContext) -> ReadRequest {
         let file = self.0.clone();
         let uri = self.1.clone();
-        blocking::run(cx, move || {
+        if self.2 {
+            return crate::mounted_read::read(file, uri, offset, length, bounded(cx));
+        }
+        blocking::run(bounded(cx), move || {
             let mut data = vec![0; length];
             let n = file.read_at(&mut data, offset).map_err(|e| VfsError::from_io(e, &uri))?;
             data.truncate(n);
             Ok(data)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    #[tokio::test]
+    async fn stalled_read_times_out_before_worker_returns() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let parent = OpContext::new(hics_fm_core::DirGeneration(1));
+        let (started, entered) = tokio::sync::oneshot::channel();
+        let (release, wait) = std::sync::mpsc::channel();
+        let mut job = blocking::run(bounded(parent.child()), move || {
+            started.send(()).map_err(|()| VfsError::Worker("missing observer".into()))?;
+            wait.recv().map_err(|e| VfsError::Worker(e.to_string()))
+        });
+        tokio::select! {
+            _ = &mut job => return Err("worker completed before release".into()),
+            signal = entered => signal?,
+        }
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(11)).await;
+        let result = tokio::select! {
+            biased;
+            result = job => result,
+            () = std::future::ready(()) => return Err("missing timeout".into()),
+        };
+        release.send(())?;
+        assert!(matches!(result, Err(VfsError::Timeout)));
+        parent.check()?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn earlier_deadline_and_cancellation_survive_read_limit() {
+        let mut parent = OpContext::new(hics_fm_core::DirGeneration(1));
+        parent.deadline = Some(Instant::now());
+        let child = bounded(parent.child());
+        assert_eq!(child.deadline, parent.deadline);
+        assert!(matches!(blocking::run(child, || Ok(())).await, Err(VfsError::Timeout)));
+        parent.cancellation.cancel();
+        assert!(matches!(
+            blocking::run(bounded(parent), || Ok(())).await,
+            Err(VfsError::Cancelled)
+        ));
     }
 }

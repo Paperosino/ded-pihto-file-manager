@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "REQ-UX-026",
+  "spec": "| REQ-UX-026 | Лицензия продукта — **GPL-3.0-or-later**; все зависимости MUST быть GPL-совместимыми. | MUST |",
+  "criteria": [
+    {
+      "condition": "Декларация GPL продукта и инвентаризация Cargo",
+      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
+      "check": "scripts/supply_licenses.py и cargo deny check licenses",
+      "expected": "GPL-3.0-or-later для всех членов workspace и отсутствие ошибок licenses",
+      "observed": "16 членов, 587 деклараций, одна запись только в lock, licenses без ошибок.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "script:supply"
+      ]
+    },
+    {
+      "condition": "Сквозное подтверждение требования на поставке или PR UX-026",
+      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
+      "check": "Маршрут SUPPLY-17b16dd7.md",
+      "expected": "| REQ-UX-026 | Лицензия продукта — **GPL-3.0-or-later**; все зависимости MUST быть GPL-совместимыми. | MUST |",
+      "observed": "Требуется компонентная сверка поставки и вариантов лицензирования системных библиотек.",
+      "verdict": "BLOCKED",
+      "reason": "Требуется компонентная сверка поставки и вариантов лицензирования системных библиотек.",
+      "basis": "",
+      "probes": []
+    }
+  ],
+  "build": "ff21eaddb02063d2facefedf1e710145e9e8f689",
+  "review": "Локальная самопроверка 28.12.2026. Команды и ограничения в SUPPLY-17b16dd7.md. Предыдущие наблюдения сохранены.",
+  "criteria_change": " Добавлены проверка локальных данных ff21eadd и граница внешней приёмки."
+}

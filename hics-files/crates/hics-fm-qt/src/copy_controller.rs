@@ -17,6 +17,19 @@ async fn finish_copy(
 }
 
 impl qobject::CopyJob {
+    fn apply_progress(
+        mut self: Pin<&mut Self>,
+        serial: u64,
+        snapshot: &str,
+    ) -> Option<tokio::time::Instant> {
+        if self.rust().serial != serial || !*self.busy() {
+            return None;
+        }
+        let entered = tokio::time::Instant::now();
+        self.as_mut().set_snapshot(QString::from(snapshot));
+        Some(entered)
+    }
+
     pub fn undo_copy(mut self: Pin<&mut Self>) {
         if *self.busy() || !*self.can_undo() {
             return;
@@ -429,6 +442,10 @@ impl qobject::CopyJob {
         // LOCK: The producer replaces one latest report while the timer samples it. A FIFO would retain stale reports.
         let latest_report: Arc<Mutex<Option<Arc<Report>>>> = Arc::new(Mutex::new(None));
         let finished = Arc::new(AtomicBool::new(false));
+        #[cfg(test)]
+        if sources == tests::RETRY {
+            tests::queue_late(self.as_ref().get_ref(), serial - 1);
+        }
         let timer_latest = latest_report.clone();
         let timer_finished = finished.clone();
         let timer_qt = progress_qt.clone();
@@ -463,11 +480,9 @@ impl qobject::CopyJob {
                 let (ack, delivered) = tokio::sync::oneshot::channel();
                 let queued = tokio::time::Instant::now();
                 if timer_qt
-                    .queue(move |mut job| {
+                    .queue(move |job| {
                         crate::require_gui_thread();
-                        if job.rust().serial == serial && *job.busy() {
-                            let entered = tokio::time::Instant::now();
-                            job.as_mut().set_snapshot(QString::from(&snapshot));
+                        if let Some(entered) = job.apply_progress(serial, &snapshot) {
                             // Receiver may already be gone during runtime shutdown.
                             if ack.send((entered,tokio::time::Instant::now())).is_err() { tracing::debug!(target:"hics_files", component="copy_job", "Request closed before reply"); }
                         }
@@ -505,6 +520,11 @@ impl qobject::CopyJob {
         let failed_target = target.clone();
         let cancellation = context.cancellation.clone();
         let work = async move {
+            #[cfg(test)]
+            if sources == tests::FAULT {
+                tokio::task::yield_now().await;
+                std::panic::resume_unwind(Box::new("copy worker fault"));
+            }
             let mut requested = Vec::new();
             let request = if links == LinkMode::Portal {
                 portal_transfer::retrieve(&sources, &mut context).await
@@ -696,6 +716,8 @@ impl qobject::CopyJob {
                 job.as_mut().set_pause_requested(false);
                 job.as_mut().set_busy(false);
                 // Publication may have preceded the panic, even without a receipt.
+                #[cfg(test)]
+                tests::queue_late(job.as_ref().get_ref(), serial);
                 job.as_mut().directory_changed(&QString::from(&failed_target));
             }));
         });
@@ -705,6 +727,55 @@ impl qobject::CopyJob {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    pub(super) const FAULT: &str = "arc024-fault";
+    pub(super) const RETRY: &str = "arc024-retry";
+    static DELIVERIES: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+    pub(super) fn queue_late(job: &qobject::CopyJob, serial: u64) {
+        crate::delivery(job.qt_thread().queue(move |job| {
+            crate::require_gui_thread();
+            let bit = if *job.busy() { 2 } else { 1 };
+            if job.apply_progress(serial, "stale").is_none() {
+                DELIVERIES.fetch_or(bit, Ordering::Release);
+            }
+        }));
+    }
+
+    #[test]
+    fn panic_boundary_qt() -> Result<(), Box<dyn std::error::Error>> {
+        const CHILD: &str = "HICS_FM_ARC024_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            // Qt and the host runtime both bind a process-wide GUI thread.
+            let name = "copy_job::controller::tests::panic_boundary_qt";
+            let output = std::process::Command::new(std::env::current_exe()?)
+                .args(["--exact", name, "--test-threads=1"])
+                .env(CHILD, "1")
+                .env("QT_QUICK_BACKEND", "software")
+                .env("QT_FORCE_STDERR_LOGGING", "1")
+                .env("QT_QPA_PLATFORM", "offscreen")
+                .env("QML_DISABLE_DISK_CACHE", "1")
+                .output()?;
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success() && stdout.contains("1 passed"),
+                "Qt child failed: {stdout} {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return Ok(());
+        }
+        let runtime =
+            tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
+        let status = crate::with_runtime(&runtime, |_| {
+            let _app = cxx_qt_lib::QGuiApplication::new();
+            let mut engine = cxx_qt_lib::QQmlApplicationEngine::new();
+            crate::smoke(engine.pin_mut(), &QString::from(FAULT), -1)
+        })
+        .ok_or("failed to bind the Qt runtime")?;
+        assert_eq!(status, 0, "Qt progress probe failed");
+        assert_eq!(DELIVERIES.load(Ordering::Acquire), 3, "missing late delivery");
+        Ok(())
+    }
 
     #[tokio::test]
     async fn copy_panic_stops_presentation_and_cancels_children() {

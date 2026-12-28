@@ -220,6 +220,9 @@ def security_inventory():
 
 def plan(key, matrix, paths, strict=True):
     names=probes(key,matrix,strict)
+    if key == "REQ-ENG-065":
+        from cancellation_contract import stages as cancellation_stages
+        names.update(cancellation_stages(CANCELLATION))
     names.update({
         "REQ-SEARCH-045": (
             "rust:hics-fm-search:durable::tests::boundaries::newly_inherited_ignore_restricts_both_slots",
@@ -430,6 +433,9 @@ def plan(key, matrix, paths, strict=True):
                         "rust:hics-fm-ops:folder_with_selection_preserves_foreign_file_during_rollback"),
         "REQ-SRC-102": ("script:pin-favorite","gui:PLACES","gui:ARCHIVE_FOLDER","gui:STORAGE",
                         "rust:hics-fm-qt:places::tests::favorite_routes_preserve_archive_and_remote_bytes"),
+        "REQ-INT-125": ("script:capture-policy",),
+        "REQ-ARC-041": ("script:qml-exports",),
+        "REQ-TEST-027": ("script:core-examples",),
         "REQ-INT-123": ("script:tab-transfer","gui:TAB_DRAG","gui:TAB_COMMANDS"),
         "REQ-OPS-146": ("script:template-create","script:template-swap","script:template-conflict","gui:MKDIR","gui:PALETTE",
                         "rust:hics-fm-qt:model::templates::tests::template_catalog_filters_and_freezes_both_identities",

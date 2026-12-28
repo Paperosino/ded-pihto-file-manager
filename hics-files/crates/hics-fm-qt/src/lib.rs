@@ -51,6 +51,7 @@ pub mod search_text;
 mod storage;
 mod transfer_estimate;
 mod trash_model;
+pub use hics_fm_backend_local::mounted_read_process;
 pub use hics_fm_backend_local::trash::install_data_home as install_trash_data_home;
 mod type_ahead;
 mod view_store;
@@ -69,13 +70,22 @@ pub async fn initialize_view_state() -> std::io::Result<()> {
     if qt_profile::current().is_none() {
         return Err(std::io::Error::other("persistent views require an explicit Qt profile"));
     }
-    tokio::task::spawn_blocking(|| {
+    let providers = tokio::task::spawn_blocking(|| {
         hics_fm_backend_local::initialize_watch_budget();
         model::view_provider::initialize();
-    })
-    .await
-    .map_err(std::io::Error::other)?;
-    view_store::initialize().await
+    });
+    finish_startup_reads(providers, view_store::initialize()).await
+}
+
+// The two reads only share the immutable profile. Always wait for both,
+// including on a corrupt view store, before constructing the first model.
+async fn finish_startup_reads(
+    providers: tokio::task::JoinHandle<()>,
+    views: impl std::future::Future<Output = std::io::Result<()>>,
+) -> std::io::Result<()> {
+    let (ready, loaded) = tokio::join!(providers, views);
+    ready.map_err(std::io::Error::other)?;
+    loaded
 }
 
 /// Install local mount discovery before any desktop worker starts.
@@ -450,6 +460,28 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn startup_reads_overlap_and_wait_for_provider_on_store_failure() {
+        let (release, wait) = tokio::sync::oneshot::channel();
+        let (done, mut completed) = tokio::sync::oneshot::channel();
+        let providers = tokio::spawn(async move {
+            if wait.await.is_ok() {
+                let _sent = done.send(());
+            }
+        });
+        let views = async move {
+            let _sent = release.send(());
+            Err(std::io::ErrorKind::InvalidData.into())
+        };
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            super::finish_startup_reads(providers, views),
+        )
+        .await;
+        assert!(matches!(result, Ok(Err(e)) if e.kind() == std::io::ErrorKind::InvalidData));
+        assert_eq!(completed.try_recv(), Ok(()));
     }
 
     #[test]

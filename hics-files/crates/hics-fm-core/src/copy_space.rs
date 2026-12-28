@@ -97,6 +97,26 @@ pub fn needed_bytes(logical: u128, allocation_unit: u64) -> u128 {
 /// An unmeasured free space is **not** treated as "probably fine": falling back to the safe
 /// path without knowing there is room would fail mid-copy instead of up front, which is the
 /// worse outcome for the user's data.
+///
+/// Account for allocation rounding and avoid overwriting a target in direct mode.
+///
+/// ```
+/// use hics_fm_core::{BatchSpace, CopyMode, ModeDecision, ModeReason, batch_space,
+///     choose_mode, direct_mode_allows, headroom, needed_bytes};
+/// let total = 100 * 1024 * 1024;
+/// let need = needed_bytes(4097, 4096);
+/// assert_eq!(need, 8192);
+/// let free = Some(need + headroom(total) + 1);
+/// assert_eq!(choose_mode(need, free, total).mode, CopyMode::Safe);
+/// let choice: ModeDecision = choose_mode(need, Some(4096), total);
+/// assert_eq!((choice.needed_bytes, choice.available_bytes), (need, Some(4096)));
+/// assert_eq!(choice.mode, CopyMode::Direct);
+/// assert_eq!(choice.reason, ModeReason::NotEnoughSpace);
+/// assert!(choice.requires_warning());
+/// assert_eq!(choice.report_name(), "direct");
+/// assert!(!direct_mode_allows(choice.mode, true));
+/// assert_eq!(batch_space(0, 10, need, choice.available_bytes), BatchSpace::Stop);
+/// ```
 #[must_use]
 pub fn choose_mode(needed: u128, available: Option<u128>, total: u128) -> ModeDecision {
     let Some(free) = available else {

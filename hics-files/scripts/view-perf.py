@@ -111,7 +111,7 @@ def main():
                                          if row["rows"] == count and row["navigation"] == navigation)
 
             values = dict(startup_ms=warm_median(0, "swap_ms"),
-                          interactive_ms=warm_median(0, "ready_ms"),
+                          interactive_ms=warm_median(0, "response_ms"),
                           empty_tab_ms=warm_median(0, "tab_ms"),
                           large_tab_ms=warm_median(10000, "tab_ms"),
                           navigation_first_ms=warm_median(10000, "first_content_ms", True),
@@ -157,7 +157,7 @@ def main():
             return statistics.median(r[field] for r in samples if r["rows"] == count and not r["navigation"])
         scroll = samples[-1]
         values = {"navigation_ms": statistics.median(r["first_content_ms"] for r in samples if r["navigation"]),
-                  "startup_ms": median(0,"swap_ms"), "interactive_ms": median(0,"ready_ms"),
+                  "startup_ms": median(0,"swap_ms"), "interactive_ms": median(0,"response_ms"),
                   "empty_tab_ms": median(0,"tab_ms"), "large_tab_ms": median(10000,"tab_ms"),
                   "rss_delta_kib": scroll["rss_kib"]-median(0,"rss_kib"),
                   "scroll_p99_ms": scroll["p99_ms"]}

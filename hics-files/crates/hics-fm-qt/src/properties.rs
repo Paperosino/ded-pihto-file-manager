@@ -85,7 +85,11 @@ mod qobject {
         #[qproperty(QString, mode_error, cxx_name = "modeError")]
         #[qproperty(i32, annotation_status, cxx_name = "annotationStatus")]
         #[qproperty(bool, saving)]
+        #[qproperty(bool, stopping_save, cxx_name = "stoppingSave")]
         type PropertiesModel = super::PropertiesModelRust;
+        #[qinvokable]
+        #[cxx_name = "cancelSave"]
+        fn cancel_save(self: Pin<&mut PropertiesModel>);
         #[qinvokable]
         #[cxx_name = "editAnnotation"]
         fn edit_annotation(self: Pin<&mut PropertiesModel>, action: &QString, value: &QString);
@@ -202,6 +206,8 @@ pub struct PropertiesModelRust {
     mode_error: QString,
     annotation_status: i32,
     saving: bool,
+    stopping_save: bool,
+    save_token: CancellationToken,
     /// The URI the dialog describes. A change is addressed by this and never by the name
     /// shown, so a row whose display name was lossy still edits the right entry.
     uri: Option<Uri>,
@@ -365,6 +371,13 @@ impl qobject::PropertiesModel {
         });
     }
 
+    pub fn cancel_save(mut self: Pin<&mut Self>) {
+        if (*self.saving() || *self.acl_saving()) && !*self.stopping_save() {
+            self.rust().save_token.cancel();
+            self.as_mut().set_stopping_save(true);
+        }
+    }
+
     pub fn cancel(mut self: Pin<&mut Self>) {
         self.rust().checksum_token.cancel();
         self.as_mut().set_checking(false);
@@ -373,6 +386,9 @@ impl qobject::PropertiesModel {
         self.as_mut().extension_request(-2);
         self.as_mut().set_measuring(false);
         self.rust().cancellation.cancel();
+        self.as_mut().set_stopping_save(false);
+        self.as_mut().set_saving(false);
+        self.as_mut().set_acl_saving(false);
         self.as_mut().set_busy(false);
         self.as_mut().set_type_detecting(false);
     }
@@ -776,7 +792,7 @@ impl qobject::PropertiesModel {
     /// Apply the structured ACL sent by the editor. The previous entries are the ones
     /// this dialog loaded; the backend refuses the edit if the disk changed since.
     pub fn apply_acl(mut self: Pin<&mut Self>, entries: &QString, default_acl: bool) {
-        if *self.busy() || *self.saving() || *self.acl_saving() {
+        if *self.busy() || *self.saving() || *self.acl_saving() || *self.type_detecting() {
             return;
         }
         if !*self.acl_available() {
@@ -816,6 +832,9 @@ impl qobject::PropertiesModel {
         self.as_mut().rust_mut().generation = generation;
         self.as_mut().rust_mut().cancellation = context.cancellation.clone();
         let cancellation = context.cancellation.clone();
+        // Stop the mutation without suppressing delivery of a late commit or an error.
+        context.cancellation = cancellation.child_token();
+        self.as_mut().rust_mut().save_token = context.cancellation.clone();
         let uri_text = self.requested_uri().clone();
         let display = self.display_name().clone();
         self.as_mut().set_acl_error(QString::default());
@@ -838,17 +857,18 @@ impl qobject::PropertiesModel {
                     .await
                     .map(|_| ())
             };
-            let result = crate::worker::recover_worker("acl", work)
-                .await
-                .unwrap_or_else(|()| Err(hics_fm_ops::OperationError::Worker("acl".into())));
+            let result = guarded_save("acl", work).await;
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
-                model.as_mut().set_acl_saving(false);
+                model.as_mut().set_stopping_save(false);
                 match result {
-                    Ok(()) => model.as_mut().inspect(&uri_text, &display),
+                    Ok(()) => {
+                        model.as_mut().inspect(&uri_text, &display);
+                        return;
+                    },
                     Err(hics_fm_ops::OperationError::Backend(error)) => {
                         model.as_mut().set_acl_error(describe_acl_error(&error))
                     },
@@ -876,6 +896,8 @@ impl qobject::PropertiesModel {
                     ) => model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[])),
                     Err(_) => model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[])),
                 }
+                // The editor reads aclError synchronously from aclSavingChanged.
+                model.as_mut().set_acl_saving(false);
             }));
         });
     }
@@ -884,7 +906,12 @@ impl qobject::PropertiesModel {
     fn apply_mode_internal(mut self: Pin<&mut Self>, requested: u32, intent: Saving) {
         let requested = requested & 0o7777;
         let Some(uri) = self.rust().uri.clone() else { return };
-        if *self.busy() || *self.saving() || !*self.mode_editable() {
+        if *self.busy()
+            || *self.saving()
+            || *self.acl_saving()
+            || *self.type_detecting()
+            || !*self.mode_editable()
+        {
             return;
         }
         let Some(expected) = self.rust().inspected_identity else { return };
@@ -910,6 +937,8 @@ impl qobject::PropertiesModel {
         self.as_mut().rust_mut().generation = generation;
         self.as_mut().rust_mut().cancellation = context.cancellation.clone();
         let cancellation = context.cancellation.clone();
+        context.cancellation = cancellation.child_token();
+        self.as_mut().rust_mut().save_token = context.cancellation.clone();
         self.as_mut().set_mode_error(QString::default());
         self.as_mut().set_saving(true);
         let qt = self.qt_thread();
@@ -935,16 +964,13 @@ impl qobject::PropertiesModel {
                 let (_, display) = resolve_principals(None, acl).await;
                 Ok((change, extended, display))
             };
-            let result =
-                crate::worker::recover_worker("permissions", work).await.unwrap_or_else(|()| {
-                    Err(hics_fm_ops::OperationError::Worker("permissions".into()))
-                });
+            let result = guarded_save("permissions", work).await;
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
-                model.as_mut().set_saving(false);
+                model.as_mut().set_stopping_save(false);
                 match result {
                     Ok((change, extended, display)) => {
                         model.as_mut().set_acl(QString::from(&display));
@@ -984,6 +1010,7 @@ impl qobject::PropertiesModel {
                     },
                     Err(_) => model.as_mut().refuse_change(),
                 }
+                model.as_mut().set_saving(false);
             }));
         });
     }
@@ -1001,6 +1028,17 @@ impl qobject::PropertiesModel {
 /// rather than an accident (REQ-META-005: a person must not lose a set-uid bit by chance).
 fn special_clears(current: u32, requested: u32, intent: Saving) -> bool {
     intent == Saving::ClearSpecial && current & 0o7000 != 0 && requested == current & 0o777
+}
+
+// A stop request only cancels the child token. Always return a terminal result
+// to the owning generation, including when a panic races the stop request.
+async fn guarded_save<T>(
+    op_id: &'static str,
+    work: impl std::future::Future<Output = Result<T, hics_fm_ops::OperationError>>,
+) -> Result<T, hics_fm_ops::OperationError> {
+    crate::worker::recover_worker(op_id, work)
+        .await
+        .unwrap_or_else(|()| Err(hics_fm_ops::OperationError::Worker(op_id.into())))
 }
 
 /// Parse an octal mode a person typed: two to four digits, never more than `0o777`.
@@ -1161,7 +1199,7 @@ async fn resolve_acl(
                 acl_entries_text(&default, lookup_acl_id),
             )
         });
-        if let Ok(Ok(values)) = tokio::time::timeout(Duration::from_secs(2), worker).await {
+        if let Some(values) = lookup_result("properties.acl", worker).await {
             let (access_json, default_json, default_text) = values;
             return (access_json, default_json, default_text, available);
         }
@@ -1263,11 +1301,20 @@ async fn resolve_principals(
             let _permit = permit;
             principal_text(ids, snapshot.as_ref(), lookup_acl_id)
         });
-        if let Ok(Ok(names)) = tokio::time::timeout(Duration::from_secs(2), worker).await {
+        if let Some(names) = lookup_result("properties.principals", worker).await {
             return names;
         }
     }
     principal_text(ids, acl.as_ref(), |_, _| None)
+}
+
+// A failed name lookup must not invalidate an already committed mode change.
+async fn lookup_result<T>(op_id: &'static str, worker: tokio::task::JoinHandle<T>) -> Option<T> {
+    let result = tokio::time::timeout(Duration::from_secs(2), worker).await.ok()?;
+    if matches!(&result, Err(error) if error.is_panic()) {
+        tracing::error!(target: "hics_files", op_id, "background task panicked");
+    }
+    result.ok()
 }
 
 fn lookup_user(uid: u32) -> Option<String> {
@@ -1387,113 +1434,4 @@ fn encode_inspection(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    mod count_wiring {
-
-        /// A usable directory link count produces a lower bound ending in `+`; filesystems
-        /// without that convention need an exact count instead.
-        #[test]
-        fn a_directory_reports_a_count_from_its_link_count() -> Result<(), std::io::Error> {
-            use std::os::unix::fs::MetadataExt;
-            let root = tempfile::tempdir()?;
-            std::fs::create_dir(root.path().join("sub-a"))?;
-            std::fs::create_dir(root.path().join("sub-b"))?;
-            std::fs::write(root.path().join("file.txt"), b"x")?;
-            let nlink = u32::try_from(std::fs::metadata(root.path())?.nlink())
-                .map_err(|_| std::io::Error::other("link count does not fit"))?;
-            let bound = hics_fm_core::EntryCount::from_nlink(nlink);
-            if nlink >= 2 {
-                let count = bound.ok_or_else(|| std::io::Error::other("missing usable bound"))?;
-                // Two subdirectories contribute links; the file contributes none.
-                assert_eq!(count.lower(), 2);
-                assert_eq!(count.display(), "2+");
-            } else {
-                // btrfs reports nlink=1 for directories, without a subdirectory estimate.
-                assert_eq!(bound, None, "do not fabricate a lower bound");
-            }
-            let counted =
-                std::fs::read_dir(root.path())?.collect::<Result<Vec<_>, _>>()?.len() as u64;
-            assert_eq!(counted, 3, "count both subdirectories and the file");
-            let exact = hics_fm_core::EntryCount::best(Some(counted), Some(nlink));
-            assert_eq!(exact, Some(hics_fm_core::EntryCount::Exact(3)));
-            assert_eq!(exact.map(|count| count.display()), Some("3".to_owned()));
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn unresolved_principals_fall_back_independently() {
-        let ids = Some((21, 42));
-        assert_eq!(principal_text(ids, None, |_, _| None).0, "21:42");
-        assert_eq!(
-            principal_text(ids, None, |group, _| group.then(|| "staff".into())).0,
-            "21:staff"
-        );
-        assert_eq!(
-            principal_text(ids, None, |group, _| (!group).then(|| "user".into())).0,
-            "user:42"
-        );
-    }
-
-    #[test]
-    fn capability_states_retain_their_distinct_reason_in_validation_json() {
-        use hics_fm_backend_local::{CapabilityInspection, CapabilitySet};
-        let present = CapabilitySet {
-            permitted: vec!["cap_setuid"],
-            inheritable: vec!["cap_dac_read_search"],
-            effective: true,
-            root_id: Some(1000),
-        };
-        let (encoded, issue) = encode_capabilities(&CapabilityInspection::Present(present));
-        assert_eq!(encoded["permitted"], serde_json::json!(["cap_setuid"]), "permitted set");
-        assert_eq!(
-            encoded["inheritable"],
-            serde_json::json!(["cap_dac_read_search"]),
-            "inheritable set"
-        );
-        assert_eq!(encoded["effective"], serde_json::json!(true), "effective flag");
-        assert_eq!(encoded["rootId"], serde_json::json!(1000), "root id");
-        assert!(issue.is_null(), "present capabilities must not carry an issue");
-        for (state, expected) in [
-            (CapabilityInspection::Absent, serde_json::Value::Null),
-            (CapabilityInspection::Unsupported, serde_json::json!("unsupported")),
-            (CapabilityInspection::PermissionDenied, serde_json::json!("denied")),
-            (CapabilityInspection::Unreadable, serde_json::json!("unreadable")),
-            (CapabilityInspection::Invalid, serde_json::json!("invalid")),
-        ] {
-            let (encoded, issue) = encode_capabilities(&state);
-            assert!(encoded.is_null(), "capability payload must stay empty for {state:?}");
-            assert_eq!(issue, expected, "issue category for {state:?}");
-        }
-    }
-
-    #[test]
-    fn xattr_names_escape_control_bytes_and_distinguish_literal_backslashes() {
-        assert_eq!(escaped_attribute(b"user.\xff"), r"user.\xFF");
-        assert_eq!(escaped_attribute(br"user.\xFF"), r"user.\\xFF");
-        assert_eq!(escaped_attribute("user.я/\n".as_bytes()), r"user.я/\n");
-        assert_eq!(escaped_attribute("user.\u{202e}".as_bytes()), r"user.\u{202e}");
-    }
-
-    #[test]
-    fn acl_error_causes_keep_their_distinct_localized_messages()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let uri = hics_fm_core::Uri::parse("file:///var/tmp/x")?;
-        let unsupported = VfsError::Unsupported { op: "set_acl", scheme: "file" };
-        let denied = VfsError::PermissionDenied { uri: uri.clone() };
-        let invalid = VfsError::InvalidInput("bad acl".into());
-        let changed = VfsError::SourceChanged { uri: uri.clone() };
-        let read_only = VfsError::from_io(std::io::Error::from_raw_os_error(libc::EROFS), &uri);
-        assert_eq!(describe_acl_error(&unsupported), message(codes::ACL_UNSUPPORTED, &[]));
-        assert_eq!(describe_acl_error(&denied), message(codes::ACL_PERMISSION, &[]));
-        assert_eq!(describe_acl_error(&invalid), message(codes::ACL_INVALID, &[]));
-        assert_eq!(describe_acl_error(&changed), message(codes::ACL_CHANGED, &[]));
-        assert_eq!(describe_acl_error(&read_only), message(codes::ACL_READ_ONLY, &[]));
-        assert_eq!(
-            describe_acl_error(&VfsError::Cancelled),
-            message(codes::OPERATION_CANCELLED, &[])
-        );
-        Ok(())
-    }
-}
+mod tests;

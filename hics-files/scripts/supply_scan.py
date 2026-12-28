@@ -1,0 +1,150 @@
+"""Fail closed on missing dependency checks, scanner errors or hidden advisories."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import tomllib
+
+FILES = Path(__file__).resolve().parents[1]
+SECTIONS = ("advisories", "bans", "licenses", "sources")
+GPL = "GPL-3.0-or-later"
+ALLOWED = {GPL, "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause",
+           "BSD-3-Clause", "Unicode-3.0", "Zlib", "ISC", "CC0-1.0", "bzip2-1.0.6"}
+CERTS = {"name": "webpki-root-certs", "version": "=1.0.12", "allow": ["CDLA-Permissive-2.0"]}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def unique(pairs):
+    result = dict(pairs)
+    require(len(pairs) == len(result), "duplicate report key")
+    return result
+
+
+def read_toml(path):
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def policy(config):
+    require(set(config) == set(SECTIONS), "unexpected deny sections or graph filtering")
+    advisories = config["advisories"]
+    require(advisories.get("ignore") == [] and all(
+        key == "ignore" or (key in ("unmaintained", "unsound") and value == "all")
+        or (key == "yanked" and value == "deny") for key, value in advisories.items()
+    ), "advisory exclusion needs independent review")
+    licenses = config["licenses"]
+    require(set(licenses) == {"allow", "exceptions"} and set(licenses["allow"]) == ALLOWED
+            and licenses["exceptions"] == [CERTS], "license policy or exception changed")
+    require(config["sources"] == {"unknown-git": "deny", "unknown-registry": "deny",
+            "allow-git": [], "allow-registry": ["https://github.com/rust-lang/crates.io-index"]},
+            "source policy changed")
+    bans = config["bans"]
+    require(bans["multiple-versions"] == bans["wildcards"] == "deny"
+            and not bans.get("skip-tree"), "open-ended ban exemption")
+
+
+def licenses(root=FILES):
+    policy(read_toml(root / "deny.toml"))
+    workspace = read_toml(root / "Cargo.toml")["workspace"]
+    require(workspace["package"]["license"] == GPL, "workspace SPDX mismatch")
+    require(hashlib.sha256((root / "LICENSE").read_bytes()).hexdigest()
+            == "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+            "review changed GPL text")
+    package = (root / "packaging/arch/PKGBUILD").read_text()
+    require(re.findall(r"^license=.*$", package, re.M) == ["license=('GPL-3.0-or-later')"],
+            "Arch SPDX mismatch")
+    members = workspace["members"]
+    require(members and "crates/hics-fm-app" in members, "missing application")
+    for member in members:
+        manifest = read_toml(root / member / "Cargo.toml")
+        require(manifest["package"]["license"] == {"workspace": True},
+                "member must inherit workspace license")
+    packages = read_toml(root / "Cargo.lock")["package"]
+    certs = [p for p in packages if p["name"] == CERTS["name"]]
+    require(len(certs) == 1 and "=" + certs[0]["version"] == CERTS["version"]
+            and certs[0]["checksum"] == "293198dcebfb821155b5092ab94b5a82ff180eddd7241df3bd6e66a4ffd1a585"
+            and hashlib.sha256((root / "vendor/webpki-root-certs/LICENSE").read_bytes()).hexdigest()
+            == "e271993808fec50ab29350b39539cdec611a9103f827e0aa26d61da70e2d33f8",
+            "review changed CDLA exception")
+    return len(members)
+
+
+def deny(text):
+    records = [json.loads(line, object_pairs_hook=unique) for line in text.splitlines() if line.strip()]
+    require(records and records[-1]["type"] == "summary", "missing final cargo-deny summary")
+    summary = records[-1]["fields"]
+    require(set(summary) == set(SECTIONS), "missing or unexpected cargo-deny section")
+    for values in summary.values():
+        require(set(values) == {"errors", "warnings", "notes", "helps"}
+                and all(type(n) is int and n >= 0 for n in values.values()), "invalid counters")
+    require(summary["licenses"]["helps"] > 0, "empty license scan")
+    findings = []
+    errors = 0
+    for row in records[:-1]:
+        fields = row["fields"]
+        if row["type"] == "log":
+            require(fields["level"].lower() != "error", "cargo-deny log error")
+            continue
+        require(row["type"] == "diagnostic", "unexpected cargo-deny record")
+        errors += fields["severity"] == "error"
+        if "advisory" in fields:
+            item = fields["advisory"]
+            crate = fields["graphs"][0]["Krate"]
+            require(item["package"] == crate["name"] and re.fullmatch(r"RUSTSEC-\d{4}-\d{4}", item["id"])
+                    and re.fullmatch(r"[a-zA-Z0-9_-]+", crate["name"])
+                    and re.fullmatch(r"[0-9][0-9a-zA-Z.+-]*", crate["version"])
+                    and re.fullmatch(r"[a-z-]+", fields["code"]), "invalid advisory identity")
+            findings.append([crate["name"], crate["version"], item["id"], fields["code"]])
+    require(errors == sum(s["errors"] for s in summary.values()), "inconsistent error count")
+    return summary, sorted(findings)
+
+
+def audit_settings(data, size):
+    require(data["database"]["advisory-count"] > 0 and data["lockfile"]["dependency-count"] == size,
+            "empty database or incomplete lock")
+    settings = data["settings"]
+    require(settings["ignore"] == [] and settings["severity"] is None
+            and settings["target_arch"] == settings["target_os"] == [], "filtered audit")
+    require(set(settings["informational_warnings"]) >= {"unmaintained", "unsound", "notice"},
+            "disabled advisory warnings")
+
+
+def audit(data, size):
+    audit_settings(data, size)
+    vulns = data["vulnerabilities"]
+    require(vulns["found"] is False and type(vulns["count"]) is int and vulns["count"] == 0
+            and vulns["list"] == [], "unresolved audit vulnerabilities")
+    for warnings in data["warnings"].values():
+        require(warnings == [],
+                "unresolved advisory warning")
+
+
+def gate(tool, status, text):
+    if tool == "deny":
+        summary, findings = deny(text)
+        for key in SECTIONS:
+            print(key, "errors", summary[key]["errors"], "warnings", summary[key]["warnings"])
+        for finding in findings:
+            print(*finding)
+        require(not findings and not summary["advisories"]["warnings"]
+                and not any(s["errors"] for s in summary.values()), "deny findings")
+    else:
+        audit(json.loads(text, object_pairs_hook=unique), len(read_toml(FILES / "Cargo.lock")["package"]))
+    require(status == 0, "scanner failed")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("tool", choices=("deny", "audit"))
+    parser.add_argument("status", type=int)
+    parser.add_argument("report", type=Path)
+    args = parser.parse_args()
+    require(args.report.is_file() and not args.report.is_symlink(), "invalid scanner report")
+    try:
+        gate(args.tool, args.status, args.report.read_text(encoding="utf-8"))
+    except (ValueError, KeyError, TypeError, IndexError) as error:
+        raise SystemExit(f"{args.tool} rejected: {error}") from None

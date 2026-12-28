@@ -4,10 +4,10 @@
 use super::{Cancellable, Result, probe};
 use crate::StorageError;
 use gio::prelude::*;
+use hics_fm_vfs::child_guard::{Kill, clean_descriptors};
 use rustix::io::Errno;
-use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
+use rustix::process::{Pid, Signal};
 use std::{
-    os::fd::OwnedFd,
     path::Path,
     process::{Command, ExitCode, Stdio},
     sync::{
@@ -80,37 +80,6 @@ pub fn mounted_probe_process() -> Option<ExitCode> {
     Some(ExitCode::from(code.unwrap_or(FAILED)))
 }
 
-// Fail closed if an embedder passed a non-CLOEXEC descriptor.
-fn clean_descriptors() -> rustix::io::Result<bool> {
-    use rustix::fs::{Dir, Mode, OFlags, open};
-    use std::os::fd::AsRawFd;
-    let fd =
-        open("/proc/self/fd", OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
-    let mut dir = Dir::new(fd)?;
-    let own = dir.fd()?.as_raw_fd().to_string();
-    for entry in &mut dir {
-        let entry = entry?;
-        let name = entry.file_name().to_bytes();
-        if !matches!(name, b"." | b".." | b"0" | b"1" | b"2") && name != own.as_bytes() {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-// The pidfd never addresses a recycled PID. Dropping a queued guard also
-// covers cancellation while the reaper thread was still inside spawn().
-struct Kill(OwnedFd);
-impl Drop for Kill {
-    fn drop(&mut self) {
-        if let Err(e) = pidfd_send_signal(&self.0, Signal::KILL) {
-            if e != Errno::SRCH {
-                tracing::warn!(target:"hics_files", component="mount_probe", errno=e.raw_os_error(), "worker kill failed");
-            }
-        }
-    }
-}
-
 enum Event {
     Started(Kill),
     Finished(i32),
@@ -123,10 +92,10 @@ fn reap(mut cmd: Command, tx: mpsc::Sender<Event>, _slot: tokio::sync::Semaphore
         let _sent = tx.send(Event::Failed);
         return;
     };
-    match pidfd_open(Pid::from_child(&child), PidfdFlags::empty()) {
-        Ok(fd) => {
+    match Kill::arm(&child) {
+        Ok(guard) => {
             // A disconnected receiver drops the guard immediately.
-            let _sent = tx.send(Event::Started(Kill(fd)));
+            let _sent = tx.send(Event::Started(guard));
         },
         Err(_) => {
             let _sent = tx.send(Event::Failed);
@@ -214,7 +183,13 @@ pub(super) fn run(id: u64, cancel: &Cancellable) -> Result<rustix::io::Result<bo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{io::Read, os::unix::net::UnixStream};
+    use std::{
+        io::{Read, Write},
+        os::{fd::OwnedFd, unix::net::UnixStream},
+    };
+
+    // Both watchdog tests reclaim the entire process budget.
+    static BUDGET_TEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     #[test]
     fn completion_loses_to_cancellation_or_expiry() {
@@ -242,8 +217,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cancellation_stops_running_reader_and_returns_budget()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let _serial = BUDGET_TEST.lock().await;
+        let (mut peer, input) = UnixStream::pair()?;
+        let wait = Duration::from_secs(2);
+        peer.set_read_timeout(Some(wait))?;
+        let mut cmd = Command::new("/usr/bin/cat");
+        cmd.env_clear()
+            .stdout(Stdio::from(OwnedFd::from(input.try_clone()?)))
+            .stdin(Stdio::from(OwnedFd::from(input)))
+            .stderr(Stdio::null());
+        let token = Cancellable::new();
+        std::thread::scope(|scope| -> std::io::Result<()> {
+            let worker = scope.spawn(|| supervise(cmd, &token, Duration::from_secs(10)));
+            // An echo proves exec and a successful read. Keep stdin open so
+            // neither EOF nor the watchdog can explain a timely shutdown.
+            peer.write_all(b"x")?;
+            let mut echo = [0];
+            peer.read_exact(&mut echo)?;
+            assert_eq!(echo, *b"x");
+            assert_eq!(CHILDREN.available_permits(), 3);
+            token.cancel();
+            assert_eq!(peer.read(&mut echo)?, 0, "cancelled reader still connected");
+            let result = worker.join().map_err(|_| std::io::Error::other("supervisor panicked"))?;
+            assert_eq!(result, Err(StorageError::Cancelled));
+            Ok(())
+        })?;
+        let _all = tokio::time::timeout(wait, CHILDREN.acquire_many(4)).await??;
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn stall_is_killed_and_reaped_before_budget_is_returned()
     -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let _serial = BUDGET_TEST.lock().await;
         // Keep stdin open without writing, so cat cannot finish normally.
         let (mut peer, input) = UnixStream::pair()?;
         let mut cmd = Command::new("/usr/bin/cat");

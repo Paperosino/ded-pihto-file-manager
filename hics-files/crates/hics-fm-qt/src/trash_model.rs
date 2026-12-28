@@ -31,6 +31,9 @@ mod qobject {
         #[qproperty(QString, problems)]
         #[qproperty(QString, error)]
         #[qproperty(bool, busy)]
+        #[qproperty(bool, restore_active, cxx_name = "restoreActive")]
+        #[qproperty(bool, restore_stopping, cxx_name = "restoreStopping")]
+        #[qproperty(bool, restore_cancelled, cxx_name = "restoreCancelled")]
         #[qproperty(bool, purge_active, cxx_name = "purgeActive")]
         #[qproperty(bool, purge_cancelled, cxx_name = "purgeCancelled")]
         #[qproperty(i32, purge_done, cxx_name = "purgeDone")]
@@ -52,6 +55,10 @@ mod qobject {
         /// Restore one entry to its recorded path, or to `alternative` when that is occupied.
         #[qinvokable]
         fn restore(self: Pin<&mut TrashModel>, name: &QString, alternative: &QString);
+        /// Request a stop without discarding the eventual receipt.
+        #[qinvokable]
+        #[cxx_name = "cancelRestore"]
+        fn cancel_restore(self: Pin<&mut TrashModel>);
         /// Permanently remove one entry (explicit confirmation lives in the UI).
         #[qinvokable]
         fn purge(self: Pin<&mut TrashModel>, name: &QString);
@@ -81,18 +88,21 @@ pub struct TrashModelRust {
     problems: QString,
     error: QString,
     busy: bool,
+    restore_active: bool,
+    restore_stopping: bool,
+    restore_cancelled: bool,
     purge_active: bool,
     purge_cancelled: bool,
     purge_done: i32,
     purge_total: i32,
-    purge_token: CancellationToken,
+    job_token: CancellationToken,
     count: i32,
     total_size: QString,
 }
 
 impl Drop for TrashModelRust {
     fn drop(&mut self) {
-        self.purge_token.cancel();
+        self.job_token.cancel();
     }
 }
 
@@ -193,11 +203,19 @@ fn read_trash() -> Result<(serde_json::Value, serde_json::Value), String> {
 }
 
 /// Re-read all visible locations and require the record selected in the panel.
-fn find_entry(key: &str) -> Result<trash::TrashEntry, String> {
+fn find_entry(key: &str, stop: &CancellationToken) -> Result<Option<trash::TrashEntry>, String> {
     for location in visible_trashes() {
+        if stop.is_cancelled() {
+            return Ok(None);
+        }
         let Ok((entries, _)) = trash::list(&location) else { continue };
-        if let Some(entry) = entries.into_iter().find(|entry| entry_key(entry) == key) {
-            return Ok(entry);
+        for entry in entries {
+            if stop.is_cancelled() {
+                return Ok(None);
+            }
+            if entry_key(&entry) == key {
+                return Ok(Some(entry));
+            }
         }
     }
     Err(std::io::Error::from(std::io::ErrorKind::NotFound).to_string())
@@ -252,10 +270,15 @@ async fn verified_pair(
 async fn restore_confirmed(
     key: String,
     alternative: Option<String>,
+    token: CancellationToken,
 ) -> Result<Option<String>, String> {
+    if token.is_cancelled() {
+        return Ok(None);
+    }
     let lookup = key.clone();
-    let (entry, target, folder) = tokio::task::spawn_blocking(move || {
-        let entry = find_entry(&lookup)?;
+    let stop = token.clone();
+    let prepared = tokio::task::spawn_blocking(move || {
+        let Some(entry) = find_entry(&lookup, &stop)? else { return Ok(None) };
         let destination = match alternative {
             None => alternative_path(&entry.original).map_err(|e| e.to_string())?,
             Some(name) if name.is_empty() => entry.original.clone(),
@@ -266,24 +289,40 @@ async fn restore_confirmed(
         let parent = destination.parent().ok_or("missing restore parent")?;
         let folder = hics_fm_core::Uri::from_absolute_bytes(parent.as_os_str().as_bytes())
             .map_err(|e| e.to_string())?;
-        Ok::<_, String>((entry, target, folder))
+        Ok::<_, String>(Some((entry, target, folder)))
     })
     .await
-    .map_err(|e| e.to_string())??;
-    let cx = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(0));
-    let (entry, expected) = verified_pair(entry, key, &cx).await.map_err(|e| e.to_string())?;
+    .map_err(|e| blocking_failure("trash.restore.prepare", e))??;
+    let Some((entry, target, folder)) = prepared else { return Ok(None) };
+    let cx = job_context(&token);
+    let (entry, expected) = match verified_pair(entry, key, &cx).await {
+        Ok(pair) => pair,
+        Err(hics_fm_vfs::VfsError::Cancelled) if token.is_cancelled() => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
     let engine = crate::operations::engine().await.map_err(|e| e.to_string())?;
-    engine
+    if token.is_cancelled() {
+        return Ok(None);
+    }
+    // Never race this future against cancellation. A rename may already have committed.
+    match engine
         .execute(
             hics_fm_ops::Mutation::RestoreTrash { entry: Box::new(entry), target, expected },
             cx,
         )
         .await
-        .map(|_| Some(folder.as_str().to_owned()))
-        .map_err(|e| e.to_string())
+    {
+        Ok(_) => Ok(Some(folder.as_str().to_owned())),
+        Err(hics_fm_ops::OperationError::Backend(hics_fm_vfs::VfsError::Cancelled))
+            if token.is_cancelled() =>
+        {
+            Ok(None)
+        },
+        Err(error) => Err(error.to_string()),
+    }
 }
 
-fn purge_context(token: &CancellationToken) -> hics_fm_vfs::OpContext {
+fn job_context(token: &CancellationToken) -> hics_fm_vfs::OpContext {
     let mut cx = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(0));
     cx.cancellation = token.child_token();
     cx
@@ -323,7 +362,7 @@ async fn purge_confirmed(
         Ok(matched)
     })
     .await
-    .map_err(|e| e.to_string())??;
+    .map_err(|e| blocking_failure("trash.purge.prepare", e))??;
     if token.is_cancelled() {
         return Ok(());
     }
@@ -334,7 +373,7 @@ async fn purge_confirmed(
         }
         // A stop while waiting for an engine or filesystem slot must reach
         // admission. Keep the parent token independent of per-entry cleanup.
-        let cx = purge_context(token);
+        let cx = job_context(token);
         let (entry, expected) = match verified_pair(entry, key, &cx).await {
             Ok(pair) => pair,
             Err(hics_fm_vfs::VfsError::Cancelled) if token.is_cancelled() => break,
@@ -361,32 +400,50 @@ async fn purge_confirmed(
     Ok(())
 }
 
+fn blocking_failure(op_id: &'static str, error: tokio::task::JoinError) -> String {
+    if error.is_panic() {
+        tracing::error!(target: "hics_files", op_id, "background task panicked");
+    }
+    "trash worker failed".to_owned()
+}
+
+async fn guarded_job<T>(
+    op_id: &'static str,
+    job: impl std::future::Future<Output = Result<T, String>>,
+) -> Result<T, String> {
+    crate::worker::recover_worker(op_id, job)
+        .await
+        .unwrap_or_else(|()| Err("trash worker failed".to_owned()))
+}
+
+enum Job {
+    Refresh,
+    Purge(i32, CancellationToken),
+    Restore(CancellationToken),
+}
+
 impl qobject::TrashModel {
     /// Run one job on the blocking pool, then reload the snapshot.
     fn run_job<F>(self: Pin<&mut Self>, job: F)
     where
         F: FnOnce() -> Result<(), String> + Send + 'static,
     {
-        self.run_async(async move {
-            tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                tokio::task::spawn_blocking(job),
-            )
-            .await
-            .map_err(|_| "blocking timeout".to_string())?
-            .map_err(|error| error.to_string())?
-            .map(|()| None)
-        });
+        self.start_job(
+            async move {
+                tokio::time::timeout(
+                    std::time::Duration::from_secs(2),
+                    tokio::task::spawn_blocking(job),
+                )
+                .await
+                .map_err(|_| "blocking timeout".to_string())?
+                .map_err(|error| blocking_failure("trash.refresh", error))?
+                .map(|()| None)
+            },
+            Job::Refresh,
+        );
     }
 
-    fn run_async<F>(self: Pin<&mut Self>, job: F)
-    where
-        F: std::future::Future<Output = Result<Option<String>, String>> + Send + 'static,
-    {
-        self.start_job(job, None);
-    }
-
-    fn start_job<F>(mut self: Pin<&mut Self>, job: F, purge: Option<(i32, CancellationToken)>)
+    fn start_job<F>(mut self: Pin<&mut Self>, job: F, kind: Job)
     where
         F: std::future::Future<Output = Result<Option<String>, String>> + Send + 'static,
     {
@@ -400,23 +457,41 @@ impl qobject::TrashModel {
         self.as_mut().set_error(QString::default());
         self.as_mut().set_purge_cancelled(false);
         self.as_mut().set_purge_done(0);
-        if let Some((total, token)) = purge {
-            self.as_mut().rust_mut().purge_token = token;
-            self.as_mut().set_purge_total(total);
-            self.as_mut().set_purge_active(true);
-        } else {
-            self.as_mut().set_purge_total(0);
+        self.as_mut().set_restore_cancelled(false);
+        self.as_mut().set_restore_stopping(false);
+        self.as_mut().set_purge_total(0);
+        let restoring = matches!(kind, Job::Restore(_));
+        match kind {
+            Job::Refresh => {},
+            Job::Restore(token) => {
+                self.as_mut().rust_mut().job_token = token;
+                self.as_mut().set_restore_active(true);
+            },
+            Job::Purge(total, token) => {
+                self.as_mut().rust_mut().job_token = token;
+                self.as_mut().set_purge_total(total);
+                self.as_mut().set_purge_active(true);
+            },
         }
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let outcome = job.await;
+            if restoring {
+                let cancelled = matches!(outcome, Ok(None));
+                crate::delivery(qt.queue(move |mut model| {
+                    crate::require_gui_thread();
+                    model.as_mut().set_restore_cancelled(cancelled);
+                    model.as_mut().set_restore_active(false);
+                    model.as_mut().set_restore_stopping(false);
+                }));
+            }
             let snapshot = tokio::time::timeout(
                 std::time::Duration::from_secs(2),
                 tokio::task::spawn_blocking(read_trash),
             )
             .await
             .map_err(|_| "blocking timeout".to_string())
-            .and_then(|outer| outer.map_err(|error| error.to_string()))
+            .and_then(|outer| outer.map_err(|error| blocking_failure("trash.snapshot", error)))
             .and_then(|inner| inner);
             // Uses the `directorysizes` cache, so this does not walk every tree on each
             // refresh (Trash Specification §7).
@@ -426,7 +501,7 @@ impl qobject::TrashModel {
             )
             .await
             .ok()
-            .and_then(Result::ok)
+            .and_then(|result| result.map_err(|error| blocking_failure("trash.size", error)).ok())
             .unwrap_or_default();
             crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
                 crate::require_gui_thread();
@@ -474,14 +549,28 @@ impl qobject::TrashModel {
     pub fn restore(self: Pin<&mut Self>, name: &QString, alternative: &QString) {
         let name = name.to_string();
         let alternative = alternative.to_string();
-        self.run_async(restore_confirmed(name, Some(alternative)));
+        self.start_restore(name, Some(alternative));
+    }
+
+    fn start_restore(self: Pin<&mut Self>, key: String, alternative: Option<String>) {
+        let token = CancellationToken::new();
+        let job = restore_confirmed(key, alternative, token.clone());
+        self.start_job(guarded_job("trash.restore", job), Job::Restore(token));
+    }
+
+    /// Ask the worker to stop before the mutation crosses its commit boundary.
+    pub fn cancel_restore(mut self: Pin<&mut Self>) {
+        if *self.restore_active() && !*self.restore_stopping() {
+            self.rust().job_token.cancel();
+            self.as_mut().set_restore_stopping(true);
+        }
     }
 
     /// Request cancellation between entries. The progress count only includes
     /// confirmed receipts, including any in flight when the user pressed Stop.
     pub fn cancel_purge(mut self: Pin<&mut Self>) {
         if *self.purge_active() && !*self.purge_cancelled() {
-            self.rust().purge_token.cancel();
+            self.rust().job_token.cancel();
             self.as_mut().set_purge_cancelled(true);
         }
     }
@@ -499,24 +588,28 @@ impl qobject::TrashModel {
         let task = async move {
             let mut done = 0;
             let mut last = std::time::Instant::now();
-            let result = match keys.await {
-                Ok(keys) if i32::try_from(keys.len()) == Ok(total) => {
-                    purge_confirmed(keys, &work, || {
-                        done += 1;
-                        if last.elapsed() >= std::time::Duration::from_millis(100) {
-                            last = std::time::Instant::now();
-                            let count = done;
-                            crate::delivery(qt.queue(move |mut model| {
-                                crate::require_gui_thread();
-                                model.as_mut().set_purge_done(count);
-                            }));
-                        }
-                    })
-                    .await
-                },
-                Ok(_) => Err("trash selection changed".to_owned()),
-                Err(error) => Err(error),
-            };
+            // Keep the committed count outside the unwind boundary.
+            let result = guarded_job("trash.purge", async {
+                match keys.await {
+                    Ok(keys) if i32::try_from(keys.len()) == Ok(total) => {
+                        purge_confirmed(keys, &work, || {
+                            done += 1;
+                            if last.elapsed() >= std::time::Duration::from_millis(100) {
+                                last = std::time::Instant::now();
+                                let count = done;
+                                crate::delivery(qt.queue(move |mut model| {
+                                    crate::require_gui_thread();
+                                    model.as_mut().set_purge_done(count);
+                                }));
+                            }
+                        })
+                        .await
+                    },
+                    Ok(_) => Err("trash selection changed".to_owned()),
+                    Err(error) => Err(error),
+                }
+            })
+            .await;
             let cancelled = result.is_ok() && done < total && work.is_cancelled();
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
@@ -526,7 +619,7 @@ impl qobject::TrashModel {
             }));
             result.map(|()| None)
         };
-        self.start_job(task, Some((total, token)));
+        self.start_job(task, Job::Purge(total, token));
     }
 
     /// Permanently delete one entry.
@@ -557,7 +650,7 @@ impl qobject::TrashModel {
             )
             .await
             .map_err(|_| "blocking timeout".to_string())?
-            .map_err(|e| e.to_string())?
+            .map_err(|e| blocking_failure("trash.selection", e))?
         });
     }
 
@@ -571,18 +664,44 @@ impl qobject::TrashModel {
     /// Restore one entry under a name that does not collide.
     pub fn restore_with_alternative(self: Pin<&mut Self>, name: &QString) {
         let name = name.to_string();
-        self.run_async(restore_confirmed(name, None));
+        self.start_restore(name, None);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::alternative_path;
+
+    #[tokio::test]
+    async fn panic_after_stop_keeps_committed_count_and_reports_failure() {
+        let token = super::CancellationToken::new();
+        let mut done = 0;
+        let result: Result<(), String> = super::guarded_job("trash.purge", async {
+            done += 1;
+            token.cancel();
+            tokio::task::yield_now().await;
+            std::panic::resume_unwind(Box::new("private payload"))
+        })
+        .await;
+        assert_eq!(done, 1);
+        assert_eq!(result, Err("trash worker failed".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn restore_cancelled_before_lookup_skips_both_destinations() {
+        for alternative in [None, Some(String::new())] {
+            let token = super::CancellationToken::new();
+            token.cancel();
+            let result = super::restore_confirmed(String::new(), alternative, token).await;
+            assert_eq!(result, Ok(None));
+        }
+    }
+
     #[test]
     fn purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup() {
         let stop = super::CancellationToken::new();
-        let finished = super::purge_context(&stop);
-        let waiting = super::purge_context(&stop).child().child();
+        let finished = super::job_context(&stop);
+        let waiting = super::job_context(&stop).child().child();
         finished.cancellation.cancel();
         assert!(waiting.check().is_ok(), "entry cleanup cancelled a sibling");
         stop.cancel();

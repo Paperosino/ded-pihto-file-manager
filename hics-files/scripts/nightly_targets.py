@@ -1,8 +1,23 @@
 """Extra §13 scenarios, after the common GUI smoke tests."""
+import ast
 import json
 from pathlib import Path
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
+
+
+def check_open_file(reply):
+    try:
+        root = ET.fromstring(reply)
+    except ET.ParseError as error:
+        raise RuntimeError("invalid desktop portal introspection") from error
+    methods = root.findall("./interface[@name='org.freedesktop.portal.FileChooser']/method[@name='OpenFile']")
+    if root.tag != "node" or len(methods) != 1:
+        raise RuntimeError("missing or ambiguous desktop file chooser OpenFile")
+    args = [(arg.get("direction", "in"), arg.get("type")) for arg in methods[0].findall("arg")]
+    if args != [("in", "s"), ("in", "s"), ("in", "a{sv}"), ("out", "o")]:
+        raise RuntimeError("unexpected desktop file chooser OpenFile signature")
 
 
 def targets(number, language, cli, launcher, fixtures, smoke, completed):
@@ -35,13 +50,19 @@ def targets(number, language, cli, launcher, fixtures, smoke, completed):
         if sorted(row["name"] for row in rows) != sorted(names):
             raise RuntimeError("locale-specific names lost or merged")
     if number == 17:
-        run("gsettings", "gsettings", "get", "org.gnome.desktop.interface", "icon-theme")
+        raw = run("gsettings", "gsettings", "get", "org.gnome.desktop.interface", "icon-theme")
+        try:
+            theme = ast.literal_eval(raw.strip())
+        except (ValueError, SyntaxError) as error:
+            raise RuntimeError("invalid GNOME icon theme") from error
+        if not isinstance(theme, str) or not theme.strip():
+            raise RuntimeError("missing GNOME icon theme")
+        print("GNOME icon theme", repr(theme), flush=True)
         smoke("HICS_FM_SMOKE_VIEWS")
     if number == 18:
         reply = run("gdbus", "gdbus", "introspect", "--session", "--dest", "org.freedesktop.portal.Desktop",
-                    "--object-path", "/org/freedesktop/portal/desktop")
-        if "org.freedesktop.portal.FileChooser" not in reply:
-            raise RuntimeError("missing desktop file chooser portal")
+                    "--object-path", "/org/freedesktop/portal/desktop", "--xml")
+        check_open_file(reply)
     if number == 19:
         file = fixtures / "kio.txt"
         file.write_text("KIO fixture")

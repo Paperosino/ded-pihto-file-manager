@@ -12,22 +12,34 @@ const FLAG: &str = "--internal-hics-archive-snapshot";
 const MAX: u64 = 64 << 30;
 const RESERVE: u64 = 512 << 20;
 
-fn available(file: &File) -> io::Result<u64> {
-    let stat = rustix::fs::fstatvfs(file)?;
-    Ok(stat.f_bavail.saturating_mul(stat.f_frsize).saturating_sub(RESERVE))
-}
+// Only executables with the private entry point can re-exec themselves.
+// Both shipped entry points register before accepting any archive request.
+static REGISTERED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
 
-pub(super) fn private_disk() -> io::Result<Disk> {
-    let file = tempfile::tempfile_in("/var/tmp")?;
-    if rustix::fs::fstatfs(&file)?.f_type == libc::TMPFS_MAGIC || available(&file)? == 0 {
-        return Err(io::ErrorKind::StorageFull.into());
-    }
-    Ok(Disk { file, until_check: 0 })
-}
+// Send the credential only over a private preloaded socket. The stdin
+// descriptor remains the pinned archive. Bound the pre-spawn write, and
+// half-close it so the child sees EOF before reading any archive bytes.
+const MAX_SECRET: usize = 64 * 1024;
+
 pub(super) struct Disk {
     pub(super) file: File,
     until_check: u64,
 }
+
+struct Member<'a> {
+    out: &'a mut dyn Write,
+    left: u64,
+    crc: crc32fast::Hasher,
+}
+
+// Pull-only cursor. Spawn on the first read, never at the declaration stage.
+// A paused copy retains at most a pipe of unread output and no staging file.
+pub(super) struct MemberPipe {
+    input: Option<File>,
+    compressed: u64,
+    child: Option<std::process::Child>,
+}
+
 impl Write for Disk {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         if self.until_check == 0 {
@@ -48,9 +60,114 @@ impl Write for Disk {
     }
 }
 
-// Only executables with the private entry point can re-exec themselves.
-// Both shipped entry points register before accepting any archive request.
-static REGISTERED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+impl Write for Member<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if buf.len() as u64 > self.left {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        let n = self.out.write(buf)?;
+        self.crc.update(buf.get(..n).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?);
+        self.left -= n as u64;
+        Ok(n)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.out.flush()
+    }
+}
+
+impl MemberPipe {
+    pub(super) fn new(input: File, compressed: u64) -> Result<Self> {
+        use rustix::fs::{OFlags, fcntl_getfl};
+        if fcntl_getfl(&input)?.intersects(OFlags::RWMODE | OFlags::PATH)
+            || !input.metadata()?.is_file()
+        {
+            return invalid("archive worker requires read-only file");
+        }
+        Ok(Self { input: Some(input), compressed, child: None })
+    }
+
+    fn ensure(&mut self, start: u64, size: u64) -> Result<&mut std::process::Child> {
+        if self.child.is_none() {
+            let input =
+                self.input.take().ok_or(super::Error::Invalid("archive worker already started"))?;
+            self.child = Some(start_member(input, start, self.compressed, size)?);
+        }
+        self.child.as_mut().ok_or(super::Error::Invalid("missing archive worker"))
+    }
+
+    pub(super) fn read(
+        &mut self,
+        start: u64,
+        size: u64,
+        want: usize,
+        cx: &super::OpContext,
+    ) -> Result<Vec<u8>> {
+        use rustix::event::{PollFd, PollFlags, Timespec, poll};
+        let child = self.ensure(start, size)?;
+        let pipe = child.stdout.as_mut().ok_or(super::Error::Invalid("missing archive pipe"))?;
+        let mut bytes = vec![0; want];
+        let began = std::time::Instant::now();
+        let tick = Timespec { tv_sec: 0, tv_nsec: 40_000_000 };
+        let mut filled = 0;
+        while filled < want {
+            cx.check()?;
+            if began.elapsed() >= std::time::Duration::from_secs(120) {
+                return invalid("archive worker timeout");
+            }
+            match poll(&mut [PollFd::new(&*pipe, PollFlags::IN)], Some(&tick)) {
+                Ok(0) | Err(rustix::io::Errno::INTR) => continue,
+                Err(error) => return Err(error.into()),
+                Ok(_) => {},
+            }
+            let n = pipe.read(
+                bytes.get_mut(filled..).ok_or(super::Error::Invalid("invalid stream range"))?,
+            )?;
+            if n == 0 {
+                return invalid("incomplete archive stream");
+            }
+            filled += n;
+        }
+        Ok(bytes)
+    }
+
+    pub(super) fn finish(&mut self, start: u64, size: u64, cx: &super::OpContext) -> Result<()> {
+        // Even empty members must decode and terminate cleanly. No bytes
+        // beyond the declared length may be accepted during finish.
+        let child = self.ensure(start, size)?;
+        run(child, |_| invalid("excess ZIP member output"), 0, Some(cx))?;
+        self.child = None;
+        Ok(())
+    }
+}
+
+impl Drop for MemberPipe {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            drop(child.stdout.take());
+            if let Err(error) = child.kill() {
+                if error.kind() != io::ErrorKind::InvalidInput {
+                    tracing::warn!(target: "hics_files", component = "archive_worker", kind = ?error.kind(), errno = error.raw_os_error(), "worker termination failed");
+                }
+            }
+            if let Err(error) = child.wait() {
+                tracing::warn!(target: "hics_files", component = "archive_worker", kind = ?error.kind(), errno = error.raw_os_error(), "worker wait failed");
+            }
+        }
+    }
+}
+
+fn available(file: &File) -> io::Result<u64> {
+    let stat = rustix::fs::fstatvfs(file)?;
+    Ok(stat.f_bavail.saturating_mul(stat.f_frsize).saturating_sub(RESERVE))
+}
+
+pub(super) fn private_disk() -> io::Result<Disk> {
+    let file = tempfile::tempfile_in("/var/tmp")?;
+    if rustix::fs::fstatfs(&file)?.f_type == libc::TMPFS_MAGIC || available(&file)? == 0 {
+        return Err(io::ErrorKind::StorageFull.into());
+    }
+    Ok(Disk { file, until_check: 0 })
+}
 
 pub(super) fn registered() -> bool {
     REGISTERED.get().is_some()
@@ -196,26 +313,6 @@ fn pad(out: &mut impl Write, size: u64) -> io::Result<()> {
     )
 }
 
-struct Member<'a> {
-    out: &'a mut dyn Write,
-    left: u64,
-    crc: crc32fast::Hasher,
-}
-impl Write for Member<'_> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if buf.len() as u64 > self.left {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        let n = self.out.write(buf)?;
-        self.crc.update(buf.get(..n).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?);
-        self.left -= n as u64;
-        Ok(n)
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        self.out.flush()
-    }
-}
-
 // Keep the output descriptor in the parent. RLIMIT_FSIZE applies to files,
 // not the pipe, so it cannot truncate a valid snapshot above 64 MiB.
 fn collect(
@@ -336,10 +433,6 @@ fn finish_worker(child: &mut std::process::Child, result: Result<()>) -> Result<
     Ok(())
 }
 
-// Send the credential only over a private preloaded socket. The stdin
-// descriptor remains the pinned archive. Bound the pre-spawn write, and
-// half-close it so the child sees EOF before reading any archive bytes.
-const MAX_SECRET: usize = 64 * 1024;
 fn read_secret(input: impl Read) -> Result<zeroize::Zeroizing<Vec<u8>>> {
     let mut bytes = zeroize::Zeroizing::new(Vec::with_capacity(MAX_SECRET + 1));
     input.take(MAX_SECRET as u64 + 1).read_to_end(&mut bytes)?;
@@ -492,95 +585,6 @@ fn start_member(
         .arg(compressed.to_string())
         .arg(size.to_string())
         .spawn()?)
-}
-
-// Pull-only cursor. Spawn on the first read, never at the declaration stage.
-// A paused copy retains at most a pipe of unread output and no staging file.
-pub(super) struct MemberPipe {
-    input: Option<File>,
-    compressed: u64,
-    child: Option<std::process::Child>,
-}
-
-impl MemberPipe {
-    pub(super) fn new(input: File, compressed: u64) -> Result<Self> {
-        use rustix::fs::{OFlags, fcntl_getfl};
-        if fcntl_getfl(&input)?.intersects(OFlags::RWMODE | OFlags::PATH)
-            || !input.metadata()?.is_file()
-        {
-            return invalid("archive worker requires read-only file");
-        }
-        Ok(Self { input: Some(input), compressed, child: None })
-    }
-
-    fn ensure(&mut self, start: u64, size: u64) -> Result<&mut std::process::Child> {
-        if self.child.is_none() {
-            let input =
-                self.input.take().ok_or(super::Error::Invalid("archive worker already started"))?;
-            self.child = Some(start_member(input, start, self.compressed, size)?);
-        }
-        self.child.as_mut().ok_or(super::Error::Invalid("missing archive worker"))
-    }
-
-    pub(super) fn read(
-        &mut self,
-        start: u64,
-        size: u64,
-        want: usize,
-        cx: &super::OpContext,
-    ) -> Result<Vec<u8>> {
-        use rustix::event::{PollFd, PollFlags, Timespec, poll};
-        let child = self.ensure(start, size)?;
-        let pipe = child.stdout.as_mut().ok_or(super::Error::Invalid("missing archive pipe"))?;
-        let mut bytes = vec![0; want];
-        let began = std::time::Instant::now();
-        let tick = Timespec { tv_sec: 0, tv_nsec: 40_000_000 };
-        let mut filled = 0;
-        while filled < want {
-            cx.check()?;
-            if began.elapsed() >= std::time::Duration::from_secs(120) {
-                return invalid("archive worker timeout");
-            }
-            match poll(&mut [PollFd::new(&*pipe, PollFlags::IN)], Some(&tick)) {
-                Ok(0) | Err(rustix::io::Errno::INTR) => continue,
-                Err(error) => return Err(error.into()),
-                Ok(_) => {},
-            }
-            let n = pipe.read(
-                bytes.get_mut(filled..).ok_or(super::Error::Invalid("invalid stream range"))?,
-            )?;
-            if n == 0 {
-                return invalid("incomplete archive stream");
-            }
-            filled += n;
-        }
-        Ok(bytes)
-    }
-
-    pub(super) fn finish(&mut self, start: u64, size: u64, cx: &super::OpContext) -> Result<()> {
-        // Even empty members must decode and terminate cleanly. No bytes
-        // beyond the declared length may be accepted during finish.
-        let child = self.ensure(start, size)?;
-        run(child, |_| invalid("excess ZIP member output"), 0, Some(cx))?;
-        self.child = None;
-        Ok(())
-    }
-}
-
-impl Drop for MemberPipe {
-    fn drop(&mut self) {
-        if let Some(mut child) = self.child.take() {
-            drop(child.stdout.take());
-            if let Err(error) = child.kill() {
-                if error.kind() != io::ErrorKind::InvalidInput {
-                    eprintln!("archive worker termination failed: {error}");
-                }
-            }
-            if let Err(error) = child.wait() {
-                eprintln!("archive worker wait failed: {error}");
-            }
-        }
-    }
 }
 
 pub(super) fn snapshot(file: &File, cx: Option<&super::OpContext>) -> Result<File> {

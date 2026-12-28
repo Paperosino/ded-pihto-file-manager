@@ -154,10 +154,12 @@ pub async fn readable_copy_window(
             let root = crate::namespace::open(b"/", target).ok()?;
             Arc::new(directory(&plan, &root, parent, OFlags::RDONLY)?)
         };
+        let mut targets = std::collections::HashSet::with_capacity(requests.len());
         for (_, to, _, _) in &requests {
             context.check().ok()?;
             let (path, name) = crate::namespace::split_entry(to).ok()?;
             if path != parent
+                || !targets.insert(name)
                 || !matches!(
                     crate::namespace::confined(
                         &*dir,

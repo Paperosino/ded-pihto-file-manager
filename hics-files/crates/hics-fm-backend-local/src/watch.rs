@@ -9,7 +9,7 @@ use std::{
     ffi::CString,
     future::Future,
     io,
-    os::fd::{AsRawFd, OwnedFd},
+    os::fd::OwnedFd,
     pin::Pin,
     sync::{Arc, OnceLock},
     time::Duration,
@@ -295,12 +295,11 @@ fn pin_root(target: &Uri) -> Result<std::fs::File, VfsError> {
 // borrowed for the call. Only this decimal fd reaches the path-only API.
 fn add(
     fd: &OwnedFd,
-    _proc: &ProcDirectory,
+    proc: &ProcDirectory,
     dir: &std::fs::File,
     target: &Uri,
 ) -> Result<i32, VfsError> {
-    let path = CString::new(format!("/proc/thread-self/fd/{}", dir.as_raw_fd()))
-        .map_err(|_| VfsError::InvalidInput("invalid watch descriptor".into()))?;
+    let path = proc.watch_path(dir).map_err(|error| VfsError::from_io(error, target))?;
     crate::inotify::add_mask(fd, &path, MASK).map_err(|error| VfsError::from_io(error, target))
 }
 fn fallback_error(error: &VfsError) -> bool {
@@ -434,7 +433,7 @@ async fn wait(at: Option<Instant>) {
 mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
-    use std::os::unix::ffi::OsStrExt;
+    use std::os::{fd::AsRawFd, unix::ffi::OsStrExt};
     #[test]
     fn registration_observes_pinned_directory_after_name_replacement()
     -> Result<(), Box<dyn std::error::Error>> {

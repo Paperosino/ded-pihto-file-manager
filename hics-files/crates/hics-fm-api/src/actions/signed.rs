@@ -27,6 +27,32 @@ pub(super) struct Budget {
     bytes: usize,
 }
 
+impl Budget {
+    pub(super) fn load(&mut self, folder: &File, system: bool, text: &str) -> Checked<Manifest> {
+        let header: Header = toml::from_str(text).map_err(|_| "invalid signed manifest")?;
+        if header.library != "plugin.so" {
+            return Err("unsupported plugin library");
+        }
+        let key = trusted_key(system)?;
+        let owner = system.then_some(0);
+        let sig = read(folder, "plugin.sig", 64, owner)?;
+        let cap = MAX_LIBRARY.min((32 << 20_usize) - self.bytes);
+        let library = read(folder, "plugin.so", cap, owner)?;
+        self.bytes += library.len();
+        let mut message = Zeroizing::new(b"HICS-FM-ACTIONS-v1\0".to_vec());
+        message.extend_from_slice(&(text.len() as u64).to_le_bytes());
+        message.extend_from_slice(text.as_bytes());
+        message.extend_from_slice(&library);
+        UnparsedPublicKey::new(&ED25519, key.as_slice())
+            .verify(&message, &sig)
+            .map_err(|_| "invalid plugin signature")?;
+        let source =
+            std::str::from_utf8(actions(&library)?).map_err(|_| "invalid action encoding")?;
+        let payload: Payload = toml::from_str(source).map_err(|_| "invalid action section")?;
+        Manifest::validate(Manifest { plugin: header.plugin, action: payload.action })
+    }
+}
+
 fn trusted_key(system: bool) -> Checked<Zeroizing<Vec<u8>>> {
     let (parent, owner) = if system {
         (PathBuf::from("/etc/hics-fm"), 0)
@@ -92,32 +118,6 @@ pub(super) fn has_artifacts(folder: &File) -> bool {
     ["plugin.so", "plugin.sig"].iter().any(|name| {
         !matches!(statat(folder, *name, AtFlags::SYMLINK_NOFOLLOW), Err(rustix::io::Errno::NOENT))
     })
-}
-
-impl Budget {
-    pub(super) fn load(&mut self, folder: &File, system: bool, text: &str) -> Checked<Manifest> {
-        let header: Header = toml::from_str(text).map_err(|_| "invalid signed manifest")?;
-        if header.library != "plugin.so" {
-            return Err("unsupported plugin library");
-        }
-        let key = trusted_key(system)?;
-        let owner = system.then_some(0);
-        let sig = read(folder, "plugin.sig", 64, owner)?;
-        let cap = MAX_LIBRARY.min((32 << 20_usize) - self.bytes);
-        let library = read(folder, "plugin.so", cap, owner)?;
-        self.bytes += library.len();
-        let mut message = Zeroizing::new(b"HICS-FM-ACTIONS-v1\0".to_vec());
-        message.extend_from_slice(&(text.len() as u64).to_le_bytes());
-        message.extend_from_slice(text.as_bytes());
-        message.extend_from_slice(&library);
-        UnparsedPublicKey::new(&ED25519, key.as_slice())
-            .verify(&message, &sig)
-            .map_err(|_| "invalid plugin signature")?;
-        let source =
-            std::str::from_utf8(actions(&library)?).map_err(|_| "invalid action encoding")?;
-        let payload: Payload = toml::from_str(source).map_err(|_| "invalid action section")?;
-        Manifest::validate(Manifest { plugin: header.plugin, action: payload.action })
-    }
 }
 
 // ELF64 little-endian ET_DYN. Require an uncompressed, allocated, read-only

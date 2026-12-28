@@ -10,7 +10,7 @@ pub async fn checksum_crc32c(
     expected: LocalIdentity,
     cx: OpContext,
 ) -> Result<u32, VfsError> {
-    crate::blocking::run(cx.child(), move || compute(&uri, expected, &cx, || {})).await
+    crate::blocking::run_read(cx, move |worker| compute(&uri, expected, worker, || {})).await
 }
 
 fn compute(
@@ -28,6 +28,7 @@ fn compute(
     let path = EntryPath::new(uri.local_bytes()).map_err(error)?;
     let pin = path.open_entry().map_err(error)?;
     let observe = |f: &File| {
+        cx.check()?;
         let stat =
             sys::stat_at(f.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh).map_err(error)?;
         if stat.kind != EntryKind::File
@@ -38,6 +39,7 @@ fn compute(
         Ok((stat.size.ok_or_else(changed)?, stat.ctime.ok_or_else(changed)?, stat.mtime))
     };
     let before = observe(&pin)?;
+    cx.check()?;
     let mut file = crate::namespace::reopen_pin(&pin, false).map_err(error)?;
     const CRC: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISCSI);
     let mut digest = CRC.digest();
@@ -58,6 +60,7 @@ fn compute(
         return Err(changed());
     }
     after_read();
+    cx.check()?;
     let live = EntryPath::new(uri.local_bytes()).map_err(error)?.open_entry().map_err(error)?;
     if observe(&file)? != before || observe(&live)? != before {
         return Err(changed());

@@ -23,6 +23,7 @@ mod providers;
 mod storage;
 pub use storage::{StorageAttempt, StorageOutcome};
 mod copy_batch_undo;
+mod copy_metadata;
 mod copy_window;
 mod extraction_undo;
 mod startup;
@@ -1106,7 +1107,7 @@ impl OperationEngine {
         };
         if let Err(error) = result {
             if ambiguous_backend_error(&error) {
-                let detail = error.to_string();
+                let detail = copy_metadata::recovery_detail(&error);
                 let flushed = self
                     .journal(|journal| {
                         journal.sync_for_recovery()?;
@@ -1454,6 +1455,7 @@ fn ambiguous_backend_error(error: &VfsError) -> bool {
         VfsError::Cancelled
         | VfsError::Timeout
         | VfsError::PermissionDenied { .. }
+        | VfsError::NfsMetadataDenied { .. }
         | VfsError::NotFound { .. }
         | VfsError::InvalidInput(_)
         | VfsError::Unsupported { .. }

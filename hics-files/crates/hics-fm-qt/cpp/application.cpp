@@ -82,6 +82,7 @@
 #include "blobs/blobshape.h"
 #include "blobs/blobinvertedrect.h"
 #include "hics-fm-qt/src/model.cxxqt.h"
+#include "hics-fm-qt/src/copy_job.cxxqt.h"
 #include "hics-fm-qt/src/preferences.cxxqt.h"
 #include "hics-fm-qt/src/batch_rename.cxxqt.h"
 #include "hics-fm-qt/src/index_search.cxxqt.h"
@@ -7910,13 +7911,21 @@ void SmokeProbe::check() {
             if(!report->property("opened").toBool())return;
             // Synthetic warning rows exercise the actual QML detail formatter.
             // The NFS guest independently proves the underlying syscall refusal.
-            for (const bool denied : {false, true}) {
-                const QVariantMap flags{{"ownerDenied", true}, {"nfsServerDenied", denied}};
-                const QVariantMap row{{"uri", "file:///probe"}, {"metadataWarnings", flags}};
+            const auto restriction = hics_message(QStringLiteral("copy_nfs_denied"));
+            for (const int scenario : {0, 1, 2}) {
+                const bool denied = scenario != 0;
+                const bool strict = scenario == 2;
+                const QVariantMap flags{{"ownerDenied", !strict}, {"nfsServerDenied", denied}};
+                QVariantMap row{{"uri", "file:///probe"}, {"metadataWarnings", flags}};
+                if (strict) {
+                    row.insert("detail", restriction);
+                    row.insert("nfsInDetail", true);
+                }
                 QVariant detail;
-                if (!QMetaObject::invokeMethod(report, "fullText", Q_RETURN_ARG(QVariant, detail),
-                                               Q_ARG(QVariant, QVariant(row)))
-                    || detail.toString().contains("NFS") != denied) {
+                if (restriction.isEmpty()
+                    || !QMetaObject::invokeMethod(report, "fullText", Q_RETURN_ARG(QVariant, detail),
+                                                  Q_ARG(QVariant, QVariant(row)))
+                    || detail.toString().count(restriction) != (denied ? 1 : 0)) {
                     finishSmoke(925);
                     return;
                 }
@@ -10004,7 +10013,10 @@ void SmokeProbe::timed_out() {
         model && model->property("busy").toBool(), model && model->property("sorting").toBool(), view && view->hasActiveFocus());
     finishSmoke(6);
 }
+#include "smoke_panic_boundary.inc"
 int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expected) {
+    if (expected == -1 && output == QStringLiteral("arc024-fault"))
+        return checkPanicBoundary(engine, output);
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CLIPBOARD_READER") == 1) {
         if (!clipboard_cut_contract()) return smokeResult(247);
         std::fprintf(stderr, "PASS Cut receipt, Escape copy downgrade, owner replacement and exact consume contracts\n");

@@ -86,15 +86,16 @@ fn normalize(file: &File, offset: u64, central: bool) -> Result<()> {
     let (signature, fixed, flags) =
         if central { (b"PK\x01\x02", 46, 8) } else { (b"PK\x03\x04", 30, 6) };
     let mut header = [0; 46];
-    file.read_exact_at(&mut header[..fixed], offset)?;
-    if &header[..4] != signature
-        || word(&header, flags)? & 9 != 1
-        || word(&header, flags + 2)? != 99
+    let header = header.get_mut(..fixed).ok_or("invalid ZIP header length")?;
+    file.read_exact_at(header, offset)?;
+    if !header.starts_with(signature)
+        || word(header, flags)? & 9 != 1
+        || word(header, flags + 2)? != 99
     {
         return Err("unexpected encrypted ZIP header".into());
     }
-    let start = offset + u64::try_from(fixed)? + u64::from(word(&header, flags + 20)?);
-    let mut extra = vec![0; usize::from(word(&header, flags + 22)?)];
+    let start = offset + u64::try_from(fixed)? + u64::from(word(header, flags + 20)?);
+    let mut extra = vec![0; usize::from(word(header, flags + 22)?)];
     file.read_exact_at(&mut extra, start)?;
     let mut version = None;
     let mut i = 0;
@@ -106,7 +107,7 @@ fn normalize(file: &File, offset: u64, central: bool) -> Result<()> {
         if kind == 0x9901 {
             if version.is_some()
                 || !matches!(word(field, 0)?, 1 | 2)
-                || &field[2..] != b"AE\x03\0\0"
+                || field.get(2..) != Some(b"AE\x03\0\0".as_slice())
             {
                 return Err("unexpected AES metadata".into());
             }

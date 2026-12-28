@@ -1,6 +1,8 @@
 //! Separate stable display identity from a generation-specific lookup key.
 use super::unescape;
+use crate::resolution;
 use hics_fm_core::VolumeId;
+use rustix::fs::{self, Mode, OFlags, ResolveFlags};
 use std::{
     collections::BTreeMap,
     ffi::OsStr,
@@ -86,24 +88,46 @@ pub(super) fn record(line: &[u8], uuid: &BTreeMap<Vec<u8>, Vec<u8>>) -> Option<V
     })
 }
 // For mountinfo correlation only. O_PATH never activates the underlying device.
-fn device_path(path: &Path) -> std::io::Result<PathBuf> {
-    use std::os::{fd::AsRawFd, unix::fs::OpenOptionsExt};
-    let fd = std::fs::File::options()
-        .read(true)
-        .custom_flags(libc::O_PATH | libc::O_CLOEXEC)
-        .open(path)?;
-    std::fs::read_link(format!("/proc/self/fd/{}", fd.as_raw_fd()))
+fn device_path(dev: &std::fs::File, path: &Path) -> std::io::Result<PathBuf> {
+    // udev links commonly point two levels up, still beneath /dev.
+    let fd = resolution::retry(|| {
+        fs::openat2(
+            dev,
+            path,
+            OFlags::PATH | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_XDEV,
+        )
+    })?;
+    resolution::path_hint(&fd.into())
 }
 
 pub(super) fn uuids() -> BTreeMap<Vec<u8>, Vec<u8>> {
     let mut map = BTreeMap::new();
-    if let Ok(rows) = std::fs::read_dir("/dev/disk/by-uuid") {
-        for row in rows.flatten().take(4096) {
-            if let Ok(path) = device_path(&row.path()) {
-                map.insert(
-                    path.as_os_str().as_bytes().to_vec(),
-                    row.file_name().as_bytes().to_vec(),
-                );
+    let Ok(dev) = resolution::endpoint(Path::new("/dev"), OFlags::PATH | OFlags::DIRECTORY) else {
+        return map;
+    };
+    let folder = Path::new("disk/by-uuid");
+    let rows = resolution::retry(|| {
+        fs::openat2(
+            &dev,
+            folder,
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::BENEATH
+                | ResolveFlags::NO_MAGICLINKS
+                | ResolveFlags::NO_SYMLINKS
+                | ResolveFlags::NO_XDEV,
+        )
+    });
+    if let Ok(rows) = rows.and_then(fs::Dir::new) {
+        for row in rows.take(4098).flatten() {
+            let name = row.file_name().to_bytes();
+            if matches!(name, b"." | b"..") {
+                continue;
+            }
+            if let Ok(path) = device_path(&dev, &folder.join(OsStr::from_bytes(name))) {
+                map.insert(path.as_os_str().as_bytes().to_vec(), name.to_vec());
             }
         }
     }
@@ -143,9 +167,12 @@ mod tests {
 
     #[test]
     fn device_alias_uses_path_handle() -> std::io::Result<()> {
-        assert_eq!(device_path(Path::new("/dev/../dev/null"))?, Path::new("/dev/null"));
+        let dev = resolution::endpoint(Path::new("/dev"), OFlags::PATH | OFlags::DIRECTORY)?;
+        assert!(device_path(&dev, Path::new("../dev/null")).is_err());
+        assert!(device_path(&dev, Path::new("/dev/null")).is_err());
+        assert_eq!(device_path(&dev, Path::new("null"))?, Path::new("/dev/null"));
         assert_eq!(
-            device_path(Path::new("/dev/null/missing")).err().and_then(|e| e.raw_os_error()),
+            device_path(&dev, Path::new("null/missing")).err().and_then(|e| e.raw_os_error()),
             Some(libc::ENOTDIR)
         );
         Ok(())

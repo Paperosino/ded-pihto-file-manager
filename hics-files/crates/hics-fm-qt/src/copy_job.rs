@@ -448,12 +448,12 @@ impl Report {
             }
         }
     }
-    fn completed_steps(&mut self, receipts: &[hics_fm_ops::Receipt]) {
-        if receipts.is_empty() {
+    fn completed_steps(&mut self, receipts: &[hics_fm_ops::Receipt], nfs_server_denied: bool) {
+        if receipts.is_empty() && !nfs_server_denied {
             return;
         }
         if let Some(Value::Object(row)) = self.rows.last_mut() {
-            let mut flags = hics_fm_vfs::CopyWarnings::default();
+            let mut flags = hics_fm_vfs::CopyWarnings { nfs_server_denied, ..Default::default() };
             for receipt in receipts {
                 let warnings = receipt
                     .copied
@@ -470,6 +470,12 @@ impl Report {
             }
             row.insert("metadataWarnings".into(), json!({"xattrsUnsupported":flags.xattrs_unsupported,"selinuxDenied":flags.selinux_denied,"capabilitiesDenied":flags.capabilities_denied,"ownerDenied":flags.owner_denied,"nfsServerDenied":flags.nfs_server_denied,"specialBitsCleared":flags.special_bits_cleared}));
 
+            if nfs_server_denied {
+                row.insert("nfsInDetail".into(), Value::Bool(true));
+            }
+            if receipts.is_empty() {
+                return;
+            }
             if matches!(row.get("status").and_then(|v| v.as_str()), Some("error" | "cancelled")) {
                 let detail = row.get("detail").and_then(|v| v.as_str()).unwrap_or_default();
                 row.insert(

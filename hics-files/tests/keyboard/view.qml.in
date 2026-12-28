@@ -1,0 +1,53 @@
+import QtQuick
+Item {
+    id: root
+    focus: true
+    property string observed: ""
+    property bool vim: false
+    property bool vimRange: false
+    property int vimCount: 0
+    property int vimPrefix: 0
+    property int vimSelection: 0
+    property var keyboardSetRevision: null
+    property int hoverEpoch: 0
+    property string lastPlainClick: ""
+    property var hoverPreviewOwner: null
+    property int pendingOpenRow: -1
+    property int selectionCount: 1
+    property bool writableLocation: true
+    property bool pasteEnabled: true
+    property bool typeAheadActivationReady: true
+    property int currentIndex: 12
+    property int cursorRow: 12
+    property int columns: 1
+    property int pageStep: 10
+    property bool icons: false
+    property bool externalModalOpen: false
+    property bool contextMenuShowing: false
+    property bool newFolderEditing: false
+    property bool band: false
+    property bool bandAvailable: true
+    property var typeInput: ({text:"", inputMethodComposing:false})
+    property var arrowRepeat: ({consume: () => false})
+    property var activeDirectoryModel: ({
+        count: 90, selectionRevision: 1,
+        selectAll: () => observed="all", invertSelection: () => observed="invert",
+        anchorRange: i => observed="anchor:"+i, selectRow: (i,m) => observed+=":"+i+":"+m
+    })
+    function moveCursor(index, mods) { observed="move:"+index+":"+mods }
+    function clearTypeAhead() {}
+    function clearVisibleSelection() { observed="clear" }
+    function activate(index) { observed="open:"+index }
+    function requestTrash() { observed="trash" }
+    function permanentDeleteRequested() { observed="delete" }
+    function quickViewRequested(i) { observed="preview:"+i }
+    function requestPaste() { observed="paste" }
+    function cutSelectedFiles() { observed="cut" }
+    function copySelectedFiles() { observed="copy" }
+    function copySelectedText(name) { observed=name?"name":"path" }
+    function showKeyboardContext() { observed="menu" }
+    function searchPrefix(a,b,back) { observed=back?"previous":"next" }
+    function windowKey(name) { return root[name] }
+    function resetVimPrefix() { vimPrefix=0; vimCount=0 }
+    // HANDLERS
+}

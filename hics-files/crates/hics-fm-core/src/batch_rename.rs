@@ -93,6 +93,32 @@ impl Default for Numbering {
 }
 #[derive(Clone, Debug)]
 /// Pure batch rename instructions.
+///
+/// Compare reverse numbering with a search-and-replace preview.
+///
+/// ```
+/// use hics_fm_core::{BatchMode, BatchRenameItem, BatchRenameSpec, EntryName, preview_batch_rename};
+/// let item = |name: &str| BatchRenameItem {
+///     name: EntryName::new(name.as_bytes().to_vec()).unwrap(), max_name_bytes: 255,
+///     parent_key: b"/docs".to_vec(), parent_name: b"docs".to_vec(), date: None, is_directory: false,
+/// };
+/// let files = [item("old-a"), item("old-b")];
+/// let mut rule = BatchRenameSpec::default();
+/// rule.mode = BatchMode::Pattern;
+/// rule.pattern = "draft-{n:03}".into();
+/// rule.numbering.start = 2;
+/// rule.numbering.step = 3;
+/// rule.numbering.reverse = true;
+/// let numbered = preview_batch_rename(&files, &rule, &[]).unwrap();
+/// assert_eq!(numbered.rows[0].new.as_ref().unwrap().as_bytes(), b"draft-005");
+/// rule.mode = BatchMode::FindReplace;
+/// rule.find = "^old".into();
+/// rule.replacement = "new".into();
+/// rule.regex = true;
+/// rule.translit = false;
+/// let replaced = preview_batch_rename(&files, &rule, &[]).unwrap();
+/// assert_eq!(replaced.rows[1].new.as_ref().unwrap().as_bytes(), b"new-b");
+/// ```
 #[non_exhaustive]
 pub struct BatchRenameSpec {
     /// Primary transformation.
@@ -494,6 +520,35 @@ fn collisions(
 /// # Errors: returns an error when the operation fails.
 /// Build a preview in the supplied display order. Occupied entries include their raw parent key.
 /// Selected source names are released together, allowing cycles. No filesystem mutation occurs.
+///
+/// Preview a stem-only transformation and catch an excessive numbering width.
+///
+/// ```
+/// use hics_fm_core::{BatchMode, BatchPreview, BatchPreviewRow, BatchRenameError, BatchRenameItem,
+///     BatchRenameSpec, BatchVerdict, CaseTransform, ConflictStrategy, EntryName, Numbering,
+///     RenameScope, preview_batch_rename};
+/// let items = [BatchRenameItem { max_name_bytes: 255, name: EntryName::new(b"a.txt".to_vec()).unwrap(),
+///     parent_key: b"/docs".to_vec(), parent_name: b"docs".to_vec(), date: None, is_directory: false }];
+/// let mut spec = BatchRenameSpec::default();
+/// spec.mode = BatchMode::Case;
+/// spec.case = CaseTransform::Upper;
+/// spec.apply_to = RenameScope::Name;
+/// spec.conflict_strategy = ConflictStrategy::Block;
+/// spec.locale = "en".into();
+/// let preview: BatchPreview = preview_batch_rename(&items, &spec, &[]).unwrap();
+/// assert!(preview.can_apply && preview.conflicts.is_empty());
+/// assert_eq!(preview.unchanged, 0);
+/// let row: &BatchPreviewRow = &preview.rows[0];
+/// assert_eq!(row.verdict, BatchVerdict::Changed);
+/// assert!(row.error.is_none());
+/// assert_eq!(row.old, items[0].name);
+/// assert_eq!(row.new.as_ref().unwrap().as_bytes(), b"A.txt");
+/// let mut numbering = Numbering::default();
+/// numbering.padding = 129;
+/// spec.numbering = numbering;
+/// let err: BatchRenameError = preview_batch_rename(&items, &spec, &[]).unwrap_err();
+/// assert_eq!(err.0, "rename.spec_limit");
+/// ```
 pub fn preview_batch_rename(
     items: &[BatchRenameItem],
     spec: &BatchRenameSpec,

@@ -15,6 +15,8 @@ pub enum MetadataRefusal {
     Conflict,
     /// Invalid input or unstable object.
     Invalid,
+    /// Server refused a metadata write on an NFS descriptor.
+    NfsMetadataDenied,
     /// System error classified without retaining its message.
     Io(std::io::ErrorKind),
 }
@@ -37,6 +39,7 @@ impl MetadataRefusal {
         match self {
             Self::Conflict => "metadata.conflict",
             Self::Invalid => "metadata.invalid",
+            Self::NfsMetadataDenied => "metadata.nfs_server_denied",
             Self::Io(ErrorKind::PermissionDenied) => "metadata.permission_denied",
             Self::Io(ErrorKind::Unsupported) => "metadata.unsupported",
             Self::Io(ErrorKind::StorageFull) => "metadata.no_space",

@@ -13,6 +13,7 @@ enum Status {
     Unavailable,
     Review,
     Denied,
+    NfsMetadataDenied,
 }
 
 impl qobject::PropertiesModel {
@@ -86,6 +87,7 @@ impl qobject::PropertiesModel {
                         )
                         .map(drop)
                         .map_err(|error| match error {
+                            Error::NfsMetadataDenied => Some(MetadataRefusal::NfsMetadataDenied),
                             Error::Conflict => Some(MetadataRefusal::Conflict),
                             Error::Invalid(_) => Some(MetadataRefusal::Invalid),
                             Error::Io(error) => Some(MetadataRefusal::from(&error)),
@@ -100,6 +102,7 @@ impl qobject::PropertiesModel {
             .await;
             let status = match result {
                 Ok(Ok(())) => Status::Saved,
+                Ok(Err(MetadataRefusal::NfsMetadataDenied)) => Status::NfsMetadataDenied,
                 Ok(Err(MetadataRefusal::Invalid)) => Status::Invalid,
                 Ok(Err(MetadataRefusal::Conflict)) => Status::Conflict,
                 Ok(Err(MetadataRefusal::Io(std::io::ErrorKind::PermissionDenied))) => {

@@ -1,7 +1,7 @@
 //! One durable Undo record for a completed local copy batch.
 use super::*;
 use crate::journal::CopyBatchEntry;
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
 fn invalid(message: &str) -> OperationError {
     VfsError::InvalidInput(message.into()).into()
@@ -19,14 +19,16 @@ impl OperationEngine {
         if entries.is_empty() || entries.len() > 10_000 {
             return Err(invalid("copy batch requires 1..10000 entries"));
         }
-        let mut targets = BTreeSet::new();
+        let mut targets = HashSet::with_capacity(entries.len());
         for entry in &entries {
+            context.check()?;
             Uri::parse(&entry.target).map_err(|e| invalid(&e.to_string()))?;
             if !targets.insert(&entry.target) {
                 return Err(invalid("duplicate copy batch target"));
             }
         }
         drop(targets);
+        context.check()?;
         let op = OpId::new()?;
         self.journal(move |journal| {
             journal.append_copy(op, entries)?;

@@ -70,6 +70,19 @@ pub fn strip_isolates(text: &str) -> String {
 /// FSI is used because a name may itself start with digits or Latin letters while
 /// continuing in Arabic; FSI lets the paragraph determine the direction and keeps the
 /// name as one unbreakable unit.
+///
+/// Detect an override before isolating the label for display.
+///
+/// ```
+/// use hics_fm_core::{EntryName, contains_bidi_controls, forbidden_bidi_characters,
+///     strip_isolates, isolate_name, isolate_path};
+/// let text = "a\u{202e}b";
+/// assert!(contains_bidi_controls(text));
+/// assert!(EntryName::new(text.as_bytes().to_vec()).unwrap().contains_bidi_controls());
+/// assert_eq!(forbidden_bidi_characters(text), vec!['\u{202e}']);
+/// assert_eq!(strip_isolates(&isolate_name(text)), "ab");
+/// assert_eq!(isolate_path("/ab"), "\u{2066}/ab\u{2069}");
+/// ```
 #[must_use]
 pub fn isolate_name(name: &str) -> String {
     if name.is_empty() {

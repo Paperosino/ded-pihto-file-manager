@@ -5,6 +5,7 @@ import os
 from unittest.mock import patch
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -135,7 +136,7 @@ class Supply(unittest.TestCase):
         self.assertIn("cron: '35 2 * * *'",workflow)
         self.assertIn("fail-fast: false",workflow)
         self.assertIn("cargo +1.99.0 audit --json",workflow)
-        self.assertIn("cargo +1.99.0 deny --locked check advisories bans licenses sources",workflow)
+        self.assertIn("cargo +1.99.0 deny --locked --workspace --all-features --format json check advisories bans licenses sources",workflow)
         measured=json.loads((FILES/"docs/qa/dependencies-20261223.json").read_text())
         self.assertTrue(measured["advisories"])
         self.assertGreater(measured["geiger"]["with_unsafe"],0)
@@ -146,4 +147,5 @@ class Supply(unittest.TestCase):
 
 
 if __name__=="__main__":
+    subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("test-supply-scan.py"))], check=True)
     unittest.main(verbosity=0)

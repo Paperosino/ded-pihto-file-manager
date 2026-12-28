@@ -84,6 +84,7 @@ fn track_blob_sources() {
 fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=cpp/smoke_result.h");
     println!("cargo:rerun-if-changed=cpp/smoke_ownership.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_panic_boundary.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_preferences.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_places.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_batch_rename.inc");
@@ -417,8 +418,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/passive_tap_observer.cpp")
                 .file("cpp/filename_paste_policy.cpp")
                 .file("cpp/palette.cpp")
-                .file("../hics-fm-hics/cpp/shell_palette.cpp")
                 .file("cpp/ownership_client.cpp")
+                .file("../hics-fm-hics/cpp/shell_palette.cpp")
                 .file("cpp/desktop_progress.cpp")
                 .file("cpp/portal_client.cpp")
                 .file("cpp/portal_provider.cpp")
@@ -439,5 +440,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     preview_build?;
     builder.build();
+    println!("cargo:rerun-if-env-changed=HICS_FM_QML_TOOLING");
+    if let Some(destination) = std::env::var_os("HICS_FM_QML_TOOLING") {
+        for script in ["check-qml-type-inventory.py", "qml_tooling.py"] {
+            println!("cargo:rerun-if-changed=../../scripts/{script}");
+        }
+        let status = Command::new("python3")
+            .args(["-B", "../../scripts/check-qml-type-inventory.py", "--strict", "--out-dir"])
+            .arg(std::env::var("OUT_DIR")?)
+            .arg("--destination")
+            .arg(destination)
+            .status()?;
+        if !status.success() {
+            return Err("QML tooling export failed".into());
+        }
+    }
     Ok(())
 }

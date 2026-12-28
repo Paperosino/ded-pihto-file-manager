@@ -181,13 +181,12 @@ impl Journal {
         if prefix {
             // The entire image matched. Only find the end of the retired
             // triplets, then copy the rest in one pass.
-            let (end, _) = kept
-                .iter()
-                .enumerate()
-                .filter(|(_, b)| **b == b'\n')
-                .nth(expired.len() * 3 - 1)
-                .ok_or(JournalError::UnsafeFile)?;
-            kept.drain(..=end);
+            let mut end = 0;
+            for _ in 0..expired.len() * 3 {
+                end += record_len(kept.get(end..).ok_or(JournalError::UnsafeFile)?)
+                    .ok_or(JournalError::UnsafeFile)?;
+            }
+            kept.drain(..end);
         } else {
             retain_lines(
                 &mut kept,
@@ -340,6 +339,14 @@ impl Journal {
     }
 }
 
+// BufRead searches a slice for LF without allocating a line. skip_until
+// also counts the final unterminated fragment, which is never a record.
+fn record_len(bytes: &[u8]) -> Option<usize> {
+    let mut input = bytes;
+    let n = std::io::BufRead::skip_until(&mut input, b'\n').ok()?;
+    (bytes.get(n.checked_sub(1)?) == Some(&b'\n')).then_some(n)
+}
+
 // A window interleaves Begin and completion records. Compact adjacent
 // survivors as runs in the verified scratch image. Self.image stays intact
 // until publication succeeds, including on malformed or surplus records.
@@ -350,10 +357,14 @@ fn retain_lines<'a>(
 ) -> Result<(), JournalError> {
     let (mut output, mut run, mut cursor) = (0, 0, 0);
     for (event, retain) in records {
-        let len =
-            image[cursor..].iter().position(|b| *b == b'\n').ok_or(JournalError::UnsafeFile)? + 1;
+        let len = record_len(image.get(cursor..).ok_or(JournalError::UnsafeFile)?)
+            .ok_or(JournalError::UnsafeFile)?;
         if validate
-            && serde_json::from_slice::<Event>(&image[cursor..cursor + len]).as_ref().ok()
+            && serde_json::from_slice::<Event>(
+                image.get(cursor..cursor + len).ok_or(JournalError::UnsafeFile)?,
+            )
+            .as_ref()
+            .ok()
                 != Some(event)
         {
             return Err(JournalError::UnsafeFile);
@@ -381,6 +392,18 @@ fn retain_lines<'a>(
 mod tests {
     use super::*;
     use hics_fm_vfs::{CopyFileOptions, LocalIdentity};
+
+    #[test]
+    fn record_length_requires_a_terminator_at_every_alignment() {
+        for offset in 0..64 {
+            for length in [0, 1, 15, 16, 31, 32, 63, 64, 255, 4096] {
+                let mut bytes = vec![b'x'; offset + length];
+                assert_eq!(record_len(&bytes[offset..]), None);
+                bytes.extend_from_slice(b"\nsecond\n");
+                assert_eq!(record_len(&bytes[offset..]), Some(length + 1));
+            }
+        }
+    }
 
     #[test]
     fn interleaved_rotation_retains_exact_bytes_for_every_subset()

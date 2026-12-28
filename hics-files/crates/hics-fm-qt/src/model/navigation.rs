@@ -384,7 +384,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().loading_projection = false;
         result
     }
-    pub fn begin_selection_navigation(mut self: Pin<&mut Self>, path: &QString) -> bool {
+    pub fn begin_selection_navigation(self: Pin<&mut Self>, path: &QString) -> bool {
         let text = path.to_string();
         let uri = if text.starts_with("file://")
             || text.starts_with("archive://")
@@ -395,13 +395,17 @@ impl qobject::FolderModel {
             Uri::from_absolute_bytes(text.as_bytes())
         };
         let Ok(uri) = uri else { return false };
+        self.navigate_selection(&uri);
+        true
+    }
+
+    pub(super) fn navigate_selection(mut self: Pin<&mut Self>, uri: &Uri) {
         self.rust()
             .selection_context
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .navigate(&uri.to_string());
+            .navigate(uri.as_str());
         self.as_mut().sync_selection_context();
-        true
     }
     #[must_use = "check whether the requested location was accepted"]
     pub fn open_directory(mut self: Pin<&mut Self>, path: &QString) -> bool {

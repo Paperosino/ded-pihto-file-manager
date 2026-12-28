@@ -267,23 +267,26 @@ impl<'a> CopyObservation<'a> {
         self.identity
     }
 
-    pub(crate) fn reopen(self, directory: &ProcDirectory) -> io::Result<File> {
+    pub(crate) fn reopen(
+        self,
+        directory: &ProcDirectory,
+        same_local_mount: bool,
+    ) -> io::Result<(File, Option<hics_fm_vfs::StatxLike>)> {
+        use hics_fm_vfs::{EntryKind, Follow, StatSync};
+        use std::os::fd::AsRawFd;
         // Never compare a legacy mount ID with STATX_MNT_ID_UNIQUE.
-        // On older kernels use the existing pair of legacy observations.
         if !self.regular || self.identity.and_then(|id| id.mount_id).is_none() {
-            return directory.reopen_regular(self.pin, false);
+            return directory.reopen_regular(self.pin, false).map(|file| (file, None));
         }
         let file = directory.open_numeric(self.pin, false)?;
-        let current = Self::read_current(&file)?;
-        if current != self.identity {
+        // Only a window admitted on this same local mount can combine the
+        // new handle's identity check with the mandatory pre-read refresh.
+        let sync = if same_local_mount { StatSync::Refresh } else { StatSync::Cached };
+        let current = crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, sync)?;
+        if current.kind != EntryKind::File || current.local_identity != self.identity {
             return Err(io::Error::from_raw_os_error(libc::ESTALE));
         }
-        Ok(file)
-    }
-
-    fn read_current(file: &File) -> io::Result<Option<hics_fm_vfs::LocalIdentity>> {
-        let current = CopyObservation::read(file, hics_fm_vfs::StatSync::Cached)?;
-        Ok(current.identity.filter(|_| current.regular))
+        Ok((file, same_local_mount.then_some(current)))
     }
 }
 
@@ -319,6 +322,24 @@ impl ProcDirectory {
     fn component(file: &File) -> String {
         use std::os::fd::AsRawFd;
         file.as_raw_fd().to_string()
+    }
+
+    // inotify accepts only a pathname. Check the kernel-generated link
+    // itself below the pinned table before handing off its numeric name.
+    pub(crate) fn watch_path(&self, dir: &File) -> io::Result<CString> {
+        use rustix::fs::{Mode, OFlags, ResolveFlags};
+        let name = Self::component(dir);
+        let link = confined(
+            self.descriptors()?,
+            name.as_str(),
+            OFlags::PATH | OFlags::NOFOLLOW,
+            Mode::empty(),
+            ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
+        )?;
+        if !File::from(link).metadata()?.is_symlink() || !dir.metadata()?.is_dir() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        CString::new(format!("/proc/thread-self/fd/{name}")).map_err(io::Error::other)
     }
 
     pub(crate) fn publish(&self, file: &File, parent: &File, name: &CStr) -> io::Result<()> {
@@ -462,6 +483,19 @@ mod tests {
     }
 
     #[test]
+    fn watch_path_rejects_regular_targets_and_substituted_entries() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let dir = File::open(root.path())?;
+        let mut table = ProcDirectory::open()?;
+        assert!(table.watch_path(&tempfile::tempfile()?).is_err());
+        table.watch_path(&dir)?;
+        fs::write(root.path().join(ProcDirectory::component(&dir)), b"foreign")?;
+        table.fd = dir.try_clone()?.into();
+        assert!(table.watch_path(&dir).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn proc_directory_belongs_to_the_worker_and_rejects_stale_ownership() -> io::Result<()> {
         use std::os::unix::fs::MetadataExt;
         let root = tempfile::tempdir()?;
@@ -477,6 +511,7 @@ mod tests {
         // forking a multithreaded test runner.
         pinned.directory.process = 0;
         for result in [
+            pinned.directory.watch_path(&parent).map(|_| ()),
             pinned.path().map(|_| ()),
             pinned.publish(&parent, c"copy"),
             pinned.directory.reopen_regular(&file, false).map(|_| ()),
@@ -499,18 +534,42 @@ mod tests {
         };
         identity.mount_id = Some(identity.mount_id.unwrap_or_default() ^ 1);
         assert_eq!(
-            observed.reopen(&directory).err().and_then(|e| e.raw_os_error()),
+            observed.reopen(&directory, true).err().and_then(|e| e.raw_os_error()),
             Some(libc::ESTALE)
         );
         let mut partial = CopyObservation::read(&file, StatSync::Refresh)?;
         partial.identity = None;
-        assert_eq!(partial.reopen(&directory)?.metadata()?.ino(), file.metadata()?.ino());
+        let (fallback, snapshot) = partial.reopen(&directory, true)?;
+        assert!(snapshot.is_none());
+        assert_eq!(fallback.metadata()?.ino(), file.metadata()?.ino());
         let root = File::open("/")?;
         let dir = CopyObservation::read(&root, StatSync::Cached)?;
         assert_eq!(
-            dir.reopen(&directory).err().map(|e| e.kind()),
+            dir.reopen(&directory, false).err().map(|e| e.kind()),
             Some(io::ErrorKind::InvalidInput)
         );
+        Ok(())
+    }
+
+    #[test]
+    fn only_local_copy_returns_fresh_reopened_snapshot() -> io::Result<()> {
+        use hics_fm_vfs::StatSync;
+        let file = tempfile::tempfile()?;
+        let directory = ProcDirectory::open()?;
+        let remote = CopyObservation::read(&file, StatSync::Cached)?;
+        assert!(remote.reopen(&directory, false)?.1.is_none());
+        let local = CopyObservation::read(&file, StatSync::Cached)?;
+        let identity = local.identity();
+        file.set_len(4096)?;
+        let (handle, snapshot) = local.reopen(&directory, true)?;
+        assert_eq!(handle.metadata()?.len(), 4096);
+        if identity.and_then(|id| id.mount_id).is_some() {
+            let fresh = snapshot.ok_or_else(|| io::Error::other("missing refresh"))?;
+            assert_eq!(fresh.local_identity, identity);
+            assert_eq!(fresh.size, Some(4096));
+        } else {
+            assert!(snapshot.is_none());
+        }
         Ok(())
     }
 

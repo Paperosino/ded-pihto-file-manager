@@ -16,6 +16,25 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_capture_inventory_requires_a_single_complete_scan(self):
+        message = "REQ-INT-125: 785 files checked, no unreviewed capture markers"
+        cli.audit_script("script:capture-policy", message)
+        for incomplete in ("PASS", message.replace("785", "0"), message.replace("785", "784"),
+                           message + "\n" + message, message + " failed"):
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:capture-policy", incomplete)
+
+
+    def test_qml_exports_require_both_metadata_and_install(self):
+        lines = ["10 negative checks passed", "3 negative classinfo checks passed",
+                 "Verified named CXX-Qt elements: 14", "Verified tooling exports: 25",
+                 "1: Verified installed exports: 25", "PASS QML install rejects missing native typeinfo"]
+        cli.audit_script("script:qml-exports", "\n".join(lines))
+        for index, line in enumerate(lines):
+            with self.subTest(line=line), self.assertRaises(ValueError):
+                cli.audit_script("script:qml-exports", "\n".join(lines[:index] + lines[index+1:]))
+
+
     def test_window_budget_cannot_be_hidden(self):
         row = dict(first_ms=22, ready_ms=121)
         data = dict(samples=[row], medians=row, exceeded=True, reference=False)
@@ -34,15 +53,21 @@ class Oracles(unittest.TestCase):
         def sample(count, nav):
             return dict(rows=count, navigation=nav, graphics_api="opengl", gl_renderer="llvmpipe",
                         batch_ms=list(range(16, 176, 16)) if nav else [],
-                        swap_ms=200, ready_ms=300, tab_ms=185 if count else 30, first_content_ms=40)
+                        swap_ms=200, ready_ms=300, input_ms=302, response_ms=332, tab_ms=185 if count else 30, first_content_ms=40)
         rows = [sample(n, nav) for n, nav in ((0, False), (10000, False), (10000, True))
                 for _ in range(3)]
-        values = dict(startup_ms=200, interactive_ms=300, empty_tab_ms=30, large_tab_ms=185,
+        values = dict(startup_ms=200, interactive_ms=332, empty_tab_ms=30, large_tab_ms=185,
                       navigation_first_ms=40, navigation_full_ms=185)
         report = dict(quick=True, profile="wayland-opengl", reference=False, samples=rows,
                       values=values, exceeded=["large_tab_ms"])
         validate = cli.view_perf_oracle.validate_warm
         validate(report)
+        for change in (dict(response_ms=300), dict(input_ms=299, response_ms=329),
+                       dict(response_ms=333), dict(input_ms=None)):
+            with self.assertRaises(ValueError):
+                validate(report | dict(samples=[rows[0] | change] + rows[1:]))
+        with self.assertRaises(ValueError):
+            validate(report | dict(values=values | dict(interactive_ms=300)))
         for mutation in (dict(reference=True), dict(samples=rows[:-1]), dict(exceeded=[]),
                          dict(samples=rows[:-1]+[dict(rows[-1], batch_ms=list(range(15,165,15)))]),
                          dict(values=values | dict(large_tab_ms=40)), dict(quick=False)):
@@ -131,14 +156,14 @@ class Oracles(unittest.TestCase):
                 cli.audit_script("script:operation-inventory",text.replace("120000000 cp_ns 80000000",bad))
 
     def test_navigation_uses_the_first_content_swap(self):
-        rows = [dict(rows=n, navigation=i==2, recycled=i==3, swap_ms=99, ready_ms=110,
+        rows = [dict(rows=n, navigation=i==2, recycled=i==3, swap_ms=99, ready_ms=110, input_ms=113, response_ms=233,
                      rss_kib=10000+n, final_kib=20000, tab_ms=120, frames=300,
                      scroll_ms=5010, low=0, high=1300, p99_ms=16.71, p99_saturated=False,
                      quit_requested_ns=100, exit_observed_ns=100000100,
                      longest_gap_ns=20000000, scroll_cpu_ns=501000000)
                 for i,n in enumerate([0,10000,10000,100000])]
         report = dict(profile="offscreen-software", quick=True, samples=rows,
-                      values=dict(navigation_ms=85,startup_ms=99,interactive_ms=110,
+                      values=dict(navigation_ms=85,startup_ms=99,interactive_ms=233,
                                   empty_tab_ms=120,large_tab_ms=120,rss_delta_kib=100000,
                                   scroll_p99_ms=16.71),
                       limits=dict(navigation_ms=100,startup_ms=400,interactive_ms=400,

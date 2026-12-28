@@ -175,6 +175,8 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("copy_undo_stopped")) return tr("Undo stopped. Some copies may already have been removed. Check the destination.");
     if (key == QLatin1String("copy_undo_unavailable")) return tr("Could not save Undo for this copy. Created files remain in place.");
     if (key == QLatin1String("copy_conflict")) return tr("The destination already exists. Nothing was overwritten.");
+    if (key == QLatin1String("copy_nfs_denied"))
+        return QCoreApplication::translate("CopyReportDialog", "The NFS server restricts changes to file metadata.");
     if (key == QLatin1String("copy_denied")) return tr("You do not have permission to copy this item.");
     if (key == QLatin1String("copy_recursive")) return tr("Choose a destination outside the folder you are copying.");
     if (key == QLatin1String("copy_target_changed")) return tr("The destination folder changed. Copying stopped. Completed copies were kept.");

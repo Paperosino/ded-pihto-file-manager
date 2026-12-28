@@ -52,6 +52,18 @@
       "basis": "",
       "check": "Требуется отдельная проверка",
       "probes": []
+    },
+    {
+      "condition": "Разделение копирования и интерактивной авторизации",
+      "route": "docs/implementation/audits/OWNER-FD-6b064049.md",
+      "check": "test-copy-owner-fd.py и ownership-kvm-policy/file",
+      "expected": "Копирование без повышения прав, интерактивная смена через polkit",
+      "observed": "d7a5c2d7 / f6d451fc. Непривилегированная сборка прошла проверку fd и EPERM.",
+      "verdict": "NOT RUN",
+      "probes": [],
+      "basis": "",
+      "reason": "Для сквозной приёмки текущей ревизии остаются проверки Rust, CLI и KVM по маршруту отчёта."
     }
-  ]
+  ],
+  "criteria_change": "Уточнена граница проверки fd на d7a5c2d7 и f6d451fc."
 }

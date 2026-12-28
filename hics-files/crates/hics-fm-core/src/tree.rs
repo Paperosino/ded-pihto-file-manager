@@ -48,6 +48,40 @@ struct Node {
 }
 
 /// Tree state: which folders are open and what has been loaded.
+///
+/// Restore an expanded directory after a rebuild and surface a failed reload.
+///
+/// ```
+/// use hics_fm_core::{EntryId, EntryName, TreeRow, TreeState, Uri};
+/// let root = Uri::parse("file:///docs").unwrap();
+/// let dir = root.join(b"a").unwrap();
+/// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "a".into(), true)]);
+/// assert!(tree.begin_expand(&dir));
+/// assert!(tree.rows(&root)[0].loading);
+/// tree.set_children(&dir, vec![(EntryId(2), "b".into(), false)]);
+/// assert_eq!(tree.loaded_entry_count(), 2);
+/// let rows: Vec<TreeRow<'_>> = tree.rows(&root);
+/// let child = &rows[1];
+/// assert_eq!(child.id, EntryId(2));
+/// assert_eq!(child.parent, dir);
+/// assert_eq!(child.uri, dir.join(b"b").unwrap());
+/// assert_eq!(child.name, "b");
+/// assert_eq!(child.depth, 1);
+/// assert!(!child.directory && !child.expanded);
+/// assert_eq!(tree.expanded_paths(&root), vec!["a"]);
+/// let saved = tree.expanded_uris();
+/// tree.collapse(&dir);
+/// assert!(!tree.is_expanded(&dir));
+/// let name = EntryName::new(b"a".to_vec()).unwrap();
+/// let mut rebuilt = TreeState::new_raw(root.clone(), vec![(EntryId(1), name, true)]);
+/// rebuilt.restore_expanded(&saved);
+/// assert!(rebuilt.is_expanded(&dir));
+/// rebuilt.set_failed(&dir);
+/// assert!(rebuilt.rows(&root)[0].failed);
+/// assert!(rebuilt.begin_expand(&dir));
+/// rebuilt.set_children_raw(&dir, vec![]);
+/// assert!(rebuilt.rows(&root)[0].empty);
+/// ```
 #[derive(Debug, Default)]
 pub struct TreeState {
     nodes: BTreeMap<String, Node>,

@@ -170,7 +170,7 @@ fn copy_inner(
         }
         Ok(SymlinkCopyReceipt { identity, link_bytes: bytes.len() as u64, warnings })
     };
-    finish().map_err(|e| VfsError::Published { uri: to, source: io::Error::other(e.to_string()) })
+    finish().map_err(|e| VfsError::Published { uri: to, source: io::Error::other(e) })
 }
 
 #[cfg(test)]

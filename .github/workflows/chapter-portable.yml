@@ -48,6 +48,7 @@ jobs:
               runuser -u bench -- env TMPDIR=/var/tmp/dpfm/pr RUSTUP_TOOLCHAIN=1.85.0 \
                 bash scripts/run-chapter-portable.sh "$PART"
             '
+          python3 -B hics-files/scripts/supply_bench_pr.py --job "$PART" "$GITHUB_SHA" "$report"
       - name: Publish untrusted hosted diagnostics
         if: always()
         uses: actions/upload-artifact@v4

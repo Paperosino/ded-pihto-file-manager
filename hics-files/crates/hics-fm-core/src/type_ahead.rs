@@ -106,6 +106,21 @@ fn classify(name: &str, query: &str) -> Option<(MatchKind, usize)> {
 /// `current` is an optional row; out-of-range values behave like no cursor. When
 /// `include_current` is true, the current row is considered first (Backspace mode).
 /// Reverse traversal supports previous-match navigation. No list is filtered or sorted.
+///
+/// Wrap past the last row to find the next prefix.
+///
+/// ```
+/// use hics_fm_core::{MatchKind, MatchRank, MatchText, type_ahead_find, type_ahead_rank,
+///     type_ahead_rows};
+/// let names = [MatchText { original: "Alpha", folded: "alpha" },
+///     MatchText { original: "Beta", folded: "beta" }];
+/// let q = MatchText { original: "al", folded: "al" };
+/// let rank: MatchRank = type_ahead_rank(names[0], q).unwrap();
+/// assert_eq!(rank.kind, MatchKind::Prefix);
+/// assert_eq!(rank.score, 100);
+/// assert_eq!(type_ahead_rows(2, Some(1), false, false).next(), Some(0));
+/// assert_eq!(type_ahead_find(&names, q, Some(1), false, false), Some(0));
+/// ```
 #[must_use]
 pub fn type_ahead_find(
     names: &[MatchText<'_>],

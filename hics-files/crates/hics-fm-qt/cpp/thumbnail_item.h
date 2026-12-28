@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtQml/qqmlregistration.h>
 #include <QQuickItem>
 #include <QUrl>
 
@@ -8,6 +9,7 @@ namespace hics {
 // object, owns its page lease. No file paths are resolved by this item.
 class ThumbnailItem : public QQuickItem {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QString entryId READ entryId WRITE setEntryId NOTIFY entryIdChanged)
     Q_PROPERTY(int thumbClass READ thumbClass WRITE setThumbClass NOTIFY thumbClassChanged)
     Q_PROPERTY(QUrl textureKey READ textureKey WRITE setTextureKey NOTIFY textureKeyChanged)

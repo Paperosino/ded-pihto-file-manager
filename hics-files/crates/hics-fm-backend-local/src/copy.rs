@@ -1128,6 +1128,54 @@ mod tests {
             .find(|gid| *gid != exclude)
     }
 
+    fn fixture_group(file: &std::path::Path, group: u32) -> io::Result<()> {
+        let prepared = std::process::Command::new("/usr/bin/chgrp")
+            .arg(format!("+{group}"))
+            .arg(file)
+            .status()?;
+        assert!(prepared.success(), "supplementary group fixture setup failed");
+        assert_eq!(std::fs::metadata(file)?.gid(), group);
+        Ok(())
+    }
+
+    #[test]
+    fn direct_group_change_prevents_privilege_restore() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        std::fs::write(&source, b"original")?;
+        let Some(group) = supplementary_group(std::fs::metadata(&source)?.gid()) else {
+            hics_fm_core::test_support::skipped(
+                "direct_group_change_prevents_privilege_restore",
+                "requires an additional group",
+            );
+            return Ok(());
+        };
+        std::fs::set_permissions(&source, Permissions::from_mode(0o2750))?;
+        let mut policy = options();
+        policy.preserve_mode = true;
+        let mut ctx = context();
+        ctx.direct_copy_confirmed = true;
+        let mut changed = None;
+        let result = copy_inner(
+            &uri(&source)?,
+            &uri(&target)?,
+            policy,
+            hics_fm_core::choose_mode(8, Some(0), 1024),
+            &ctx,
+            |step| {
+                if step == Checkpoint::ModeApplied {
+                    changed = Some(fixture_group(&target, group));
+                }
+            },
+        );
+        changed.ok_or("mode checkpoint missing")??;
+        assert!(matches!(result, Err(VfsError::Published { .. })));
+        assert_eq!(std::fs::metadata(&target)?.mode() & 0o6000, 0);
+        assert_eq!(std::fs::read(&target)?, b"original");
+        Ok(())
+    }
+
     #[test]
     fn owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order() -> TestResult {
         let root = tempfile::tempdir()?;
@@ -1144,7 +1192,7 @@ mod tests {
         };
         // chown clears SUID/SGID, so set the source group before applying the
         // privileged and sticky bits that the copy is expected to reproduce.
-        std::os::unix::fs::chown(&src, None, Some(group))?;
+        fixture_group(&src, group)?;
         std::fs::set_permissions(&src, Permissions::from_mode(0o7750))?;
         let mut policy = options();
         policy.preserve_mode = true;

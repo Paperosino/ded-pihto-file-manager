@@ -8,3 +8,5 @@ for suite in grouping projections tabs search picker split preview template rege
 done
 bash qa/keyboard/routes.sh "$1" "$2/ancestors" ancestors
 bash qa/keyboard/routes.sh "$1" "$2/transfers" transfers
+TMPDIR=$(realpath "$2") QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QSG_RENDER_LOOP=basic QML_DISABLE_DISK_CACHE=1 \
+    timeout 20 python3 -B qa/keyboard/keymap.py --extended "$2" --qt

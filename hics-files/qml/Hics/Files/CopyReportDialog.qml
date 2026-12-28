@@ -86,7 +86,7 @@ Dialog {
                                                                      ? row.logicalBytes : "")
                                                  || qsTr("Unavailable")));
         if (row.metadataWarnings) {
-            if (row.metadataWarnings.nfsServerDenied)
+            if (row.metadataWarnings.nfsServerDenied && row.nfsInDetail !== true)
                 lines.push(qsTr("The NFS server restricts changes to file metadata."));
             if (row.metadataWarnings.xattrsUnsupported)
                 lines.push(qsTr(

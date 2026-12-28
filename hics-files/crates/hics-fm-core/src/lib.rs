@@ -1,4 +1,5 @@
 //! File manager domain types and bounded filesystem helpers for MIME and thumbnail caches.
+#![doc = include_str!("variants.md")]
 #![forbid(unsafe_code)]
 #![deny(rustdoc::broken_intra_doc_links)]
 
@@ -13,6 +14,18 @@ mod meta;
 mod mime_icon;
 mod query;
 mod size_format;
+
+/// Count only structured child reports in this example's isolated process.
+///
+/// ```
+/// use hics_fm_core::test_support::{counts, ran, record_child_skips, report, skipped};
+/// let (done, missing) = counts();
+/// ran();
+/// skipped("sample", "synthetic fixture");
+/// record_child_skips("unrelated line\nSKIPPED sample_child: synthetic fixture\n");
+/// assert_eq!(counts(), (done + 1, missing + 2));
+/// report();
+/// ```
 pub mod test_support;
 mod tree;
 pub use bidi::{
@@ -75,6 +88,20 @@ pub use type_ahead::{
 pub use uri::{Uri, UriError, UriScheme, remote_navigation_address};
 
 /// Stable identity within one directory generation; not an inode or row number.
+///
+/// Reject a stale row even if a new listing reuses its index.
+///
+/// ```
+/// use hics_fm_core::{DirGeneration, EntryId, EntryIndex, JobId, VolumeId};
+/// let old = (DirGeneration(1), EntryIndex(0), EntryId(7));
+/// let new = (DirGeneration(2), EntryIndex(0), EntryId(9));
+/// assert_eq!(old.1, new.1);
+/// assert_ne!(old.0, new.0);
+/// assert_ne!(old.2, new.2);
+/// let jobs = [(JobId(1), VolumeId(4)), (JobId(2), VolumeId(4))];
+/// assert_eq!(jobs.iter().filter(|(_, disk)| *disk == VolumeId(4)).count(), 2);
+/// assert_ne!(jobs[0].0, jobs[1].0);
+/// ```
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct EntryId(pub u64);
 

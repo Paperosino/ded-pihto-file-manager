@@ -311,6 +311,27 @@ pub struct SortEntry<'a> {
 }
 
 /// Ordering independent from Qt and filesystem access.
+///
+/// Use natural names to resolve a size tie.
+///
+/// ```
+/// use hics_fm_core::{EntryId, EntrySort, NameSort, SortEntry, SortField, natural_compare};
+/// use std::cmp::Ordering::Less;
+/// let a = SortEntry { name: b"img2", directory: false, size: Some(12), allocated: Some(512),
+///     modified: None, id: EntryId(1) };
+/// let b = SortEntry { name: b"img10", id: EntryId(2), ..a };
+/// let mut names = NameSort::default();
+/// names.descending = false;
+/// names.directories_first = true;
+/// assert_eq!(names.compare(a.name, a.directory, b.name, b.directory), Less);
+/// let mut sort = EntrySort::default();
+/// sort.field = SortField::Size;
+/// sort.secondary = Some((SortField::Name, false));
+/// sort.directories_first = true;
+/// sort.descending = false;
+/// assert_eq!(sort.compare(a, b), Less);
+/// assert_eq!(sort.compare_with(a, b, natural_compare), Less);
+/// ```
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct EntrySort {

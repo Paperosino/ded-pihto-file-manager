@@ -72,6 +72,13 @@ int main(int argc, char** argv)
     const auto root = base / "tree";
     fs::create_directory(root);
     create(root / "file");
+    if (argc == 2 && std::string_view(argv[1]) == "--probe") {
+        const auto result = run(root / "file", false);
+        std::printf("changed=%u failed=%u error=%d calls=%u\n",
+                    result.changed, result.failed, result.firstError, calls);
+        fs::remove_all(base);
+        return 0;
+    }
     create(base / "outside");
     fs::create_symlink(base / "outside", root / "trap");
     create(base / "linked");

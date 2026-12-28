@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-149",
   "spec": "| REQ-ENG-149 | Advisory из `RUSTSEC` MUST быть либо исправлен, либо явно принят в `deny.toml` с датой и планом. | MUST | «молчаливое» игнорирование недопустимо | ревью `deny.toml` |",
-  "build": "ec1b19aff764a34435f86e59dfb0cad2338a211b",
-  "review": "Самопроверка §32 вне DSH. Локальная база RustSec, удалённый CI не запускался.",
+  "build": "ff21eaddb02063d2facefedf1e710145e9e8f689",
+  "review": "Локальная самопроверка 28.12.2026. Команды и ограничения в SUPPLY-17b16dd7.md. Предыдущие наблюдения сохранены.",
   "criteria": [
     {
       "condition": "Устранение либо документированное принятие RustSec",
@@ -14,7 +14,31 @@
       "verdict": "FAIL",
       "probes": [],
       "reason": "Проверить оставшиеся 18 срабатываний cargo-deny, включая вновь появившийся ctutils 0.4.2 (RUSTSEC-2026-0385), и повторить независимый cargo-audit. Совместимого обновления только Cargo.lock в локальном индексе не найдено."
+    },
+    {
+      "condition": "Сверка записей deny и audit по пакету, версии и ID",
+      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
+      "check": "scripts/supply_findings.py",
+      "expected": "Сохранить все записи обоих инструментов",
+      "observed": "18 общих, 9 только audit. Сводка docs/qa/supply-20261228.json.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "script:supply"
+      ]
+    },
+    {
+      "condition": "Сквозное подтверждение требования на поставке или PR ENG-149",
+      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
+      "check": "Маршрут SUPPLY-17b16dd7.md",
+      "expected": "| REQ-ENG-149 | Advisory из `RUSTSEC` MUST быть либо исправлен, либо явно принят в `deny.toml` с датой и планом. | MUST | «молчаливое» игнорирование недопустимо | ревью `deny.toml` |",
+      "observed": "Открыты 27 результатов, дополнительно требуется проверка локального suppaftp.",
+      "verdict": "FAIL",
+      "reason": "Открыты 27 результатов, дополнительно требуется проверка локального suppaftp.",
+      "basis": "",
+      "probes": []
     }
   ],
-  "criteria_change": "Дополнительные пробы 52a7b04b. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 52a7b04b. Исходные пороги и открытые условия сохранены. Добавлены проверка локальных данных ff21eadd и граница внешней приёмки."
 }

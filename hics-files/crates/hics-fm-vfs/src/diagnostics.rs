@@ -106,6 +106,13 @@ mod tests {
             (Immutable { uri: uri.clone() }, "immutable"),
             (AppendOnly { uri: uri.clone() }, "append_only"),
             (PermissionDenied { uri: uri.clone() }, "permission_denied"),
+            (
+                NfsMetadataDenied {
+                    uri: uri.clone(),
+                    source: io::Error::from_raw_os_error(libc::EPERM),
+                },
+                "permission_denied",
+            ),
             (Unsupported { op: "private", scheme: "test" }, "unsupported"),
             (Io { source: io::Error::other("private"), uri: None }, "io"),
             (

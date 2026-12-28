@@ -1,3 +1,8 @@
+#include <string_view>
+
+int copyOwner();
+
+#ifndef HICS_COPY_ONLY
 #include "helper.h"
 #include <linux/capability.h>
 #include <sys/prctl.h>
@@ -17,7 +22,13 @@ bool restrictProcess() {
 }
 }
 
+#endif
+
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--copy-owner") return copyOwner();
+#ifdef HICS_COPY_ONLY
+    return 1;
+#else
     if (argc != 1 || !restrictProcess()) return 1;
     QCoreApplication app(argc, argv);
     auto bus = QDBusConnection::systemBus();
@@ -25,4 +36,5 @@ int main(int argc, char **argv) {
     if (!bus.registerVirtualObject(ownership::path, &helper) ||
         !bus.registerService(ownership::service)) return 1;
     return app.exec();
+#endif
 }

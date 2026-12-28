@@ -693,6 +693,18 @@ def audit_script(stage,text):
     elif stage=="script:ux004":
         require(re.search(r"^PASS REQ-UX-004 actions=104 interaction_rows=43 mouse_and_keyboard_single_dispatch$", text, re.M),
                 "UX-004 paired action audit incomplete")
+    elif stage=="script:capture-policy":
+        matches = re.findall(r"^REQ-INT-125: ([1-9]\d*) files checked, no unreviewed capture markers$", text, re.M)
+        require(len(matches) == 1 and int(matches[0]) >= 785, "capture inventory missing or reduced")
+    elif stage=="script:core-examples":
+        require(re.search(r"^PASS core doctests executed=[1-9]\d+$", text, re.M),
+                "core doctest inventory missing")
+    elif stage=="script:qml-exports":
+        exact_lines(text,["10 negative checks passed", "3 negative classinfo checks passed",
+                          "Verified named CXX-Qt elements: 14", "Verified tooling exports: 25",
+                          "PASS QML install rejects missing native typeinfo"])
+        require(re.search(r"^\d+: Verified installed exports: 25$", text, re.M),
+                "installed QML export report missing")
     elif stage=="script:qml-order":
         require(re.search(r"^PASS qml order files=62 categories=1\.\.9$", text, re.M),
                 "QML order report incomplete")
@@ -1457,6 +1469,9 @@ def commands(out,binary,cases,selected,base):
         "script:interaction-lifecycle":["bash","qa/interaction/lifecycle.sh",str(binary),str(out/"interaction-lifecycle")],
         "script:error-context":PY+["scripts/check-error-context.py"],
         "script:fuzz-targets":PY+["scripts/check-fuzz-targets.py"],
+        "script:capture-policy":PY+["scripts/check-capture-policy.py"],
+        "script:core-examples":PY+["scripts/check-core-examples.py"],
+        "script:qml-exports":["bash","scripts/test-qml-exports.sh"],
         "script:qml-order":["bash","scripts/check-qml-order.sh"],
         "script:vfs-tracing":PY+["scripts/check-vfs-tracing.py"],
         "script:scale-200":PY+["scripts/check-scale-200.py"],

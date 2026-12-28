@@ -2,6 +2,7 @@
 
 // Qt Quick Templates is a version-matched private SDK dependency; no private
 // fields or object layout are accessed by this adapter.
+#include <QtQml/qqmlregistration.h>
 #include <QtQuickTemplates2/private/qquickmenu_p.h>
 #include <QtQuick/QQuickItem>
 #include <QPointer>
@@ -11,6 +12,7 @@
 namespace hics {
 class MenuControl : public QQuickMenu {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QString searchText READ searchText NOTIFY searchTextChanged FINAL)
     Q_PROPERTY(QQuickItem* exitFocusTarget READ exitFocusTarget WRITE setExitFocusTarget NOTIFY exitFocusTargetChanged)
 public:

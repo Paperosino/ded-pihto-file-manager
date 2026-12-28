@@ -159,6 +159,16 @@ pub fn md5_hex(input: &[u8]) -> String {
 }
 
 /// The thumbnail file name for `uri`: lower-case hex MD5 plus `.png` (REQ-THM-002).
+///
+/// Use the encoded URI as the thumbnail cache key.
+///
+/// ```
+/// use hics_fm_core::{md5, md5_hex, thumbnail_name};
+/// let uri = "file:///a%20b%23%FF";
+/// assert_eq!(md5(uri.as_bytes())[0], 0x35);
+/// assert_eq!(md5_hex(uri.as_bytes()), "35422ca201f3ee22299514925d9412a7");
+/// assert_eq!(thumbnail_name(uri), format!("{}.png", md5_hex(uri.as_bytes())));
+/// ```
 #[must_use]
 pub fn thumbnail_name(uri: &str) -> String {
     format!("{}.png", md5_hex(uri.as_bytes()))

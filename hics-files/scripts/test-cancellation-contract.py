@@ -3,9 +3,18 @@
 import unittest
 
 from acceptance import audit_script
+from acceptance_contract import CANCELLATION, plan, resolve_stages
+from cancellation_contract import OPERATIONS
 
 
 TRANSCRIPTS = {
+    "script:long-cancel": (
+        "PASS: long real copy paused at half, held 2000 ms, resumed, cancelled twice; partial target",
+    ),
+    "script:gvfs-deadline": (
+        "PASS GVfs cancelled, shared deadline and successful reopen",
+        "PASS GVfs released both cancelled and timed-out Enumerate senders",
+    ),
     "script:listing-cancel": (
         "PASS listing cancellation mode 1",
         "PASS listing cancellation mode 2",
@@ -33,6 +42,19 @@ TRANSCRIPTS = {
 
 
 class CancellationContract(unittest.TestCase):
+    def test_eng065_floor_survives_empty_criteria(self):
+        planned = plan("REQ-ENG-065", {"criteria": []}, [])["stages"]
+        expected = set(resolve_stages(CANCELLATION))
+        for operation in ("projection", "search", "listing", "trash", "mounted volumes", "mutations"):
+            probes = OPERATIONS[operation]
+            self.assertTrue(any(stage.startswith("rust:") for stage in probes), operation)
+            expected.update(resolve_stages(probes))
+        self.assertFalse(expected.difference(planned))
+        self.assertEqual({s for s in expected if s.startswith("script:")}, {
+            "script:long-cancel", "script:gvfs-deadline", "script:listing-cancel",
+            "script:trash-cancel", "script:mount-probe-app",
+        })
+
     def test_complete_transcripts(self):
         for stage, markers in TRANSCRIPTS.items():
             with self.subTest(stage=stage):
@@ -42,7 +64,7 @@ class CancellationContract(unittest.TestCase):
         for stage, markers in TRANSCRIPTS.items():
             for i, marker in enumerate(markers):
                 others = markers[:i] + markers[i + 1:]
-                for replacement in ("", "noise", "FAIL " + marker, marker + "0", others[0]):
+                for replacement in ("", "noise", "FAIL " + marker, marker + "0", *others[:1]):
                     with self.subTest(stage=stage, missing=marker, replacement=replacement):
                         with self.assertRaisesRegex(ValueError, "missing exact marker") as error:
                             audit_script(stage, "\n".join((*others, replacement)))

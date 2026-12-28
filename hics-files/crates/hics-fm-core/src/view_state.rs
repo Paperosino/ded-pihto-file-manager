@@ -179,6 +179,29 @@ impl Overrides {
 
 impl ViewState {
     /// Apply `folder`'s overrides on top of `global`, which is what the view shows.
+    ///
+    /// Restore sort and column groups together. Recency stays independent of appearance.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, ViewState, ViewOverrides};
+    /// let mut folder = ViewState::default();
+    /// folder.sort_field = 2;
+    /// folder.secondary_sort = 1;
+    /// folder.sort_descending = true;
+    /// folder.group_field = 1;
+    /// folder.collapsed_groups = vec!["images".into()];
+    /// folder.property_column = "size".into();
+    /// folder.detail_columns = [true, false];
+    /// folder.zoom = 125;
+    /// folder.saved_filter = Some(("png".into(), 0, false));
+    /// folder.scroll = Some((EntryId(42), -30));
+    /// let mut global = ViewState::default();
+    /// global.used = 7;
+    /// let groups = ViewOverrides::SORT.union(ViewOverrides::WIDTHS).union(ViewOverrides::ZOOM);
+    /// let restored = global.apply_overrides(&folder, groups);
+    /// assert!(!restored.differs(&folder));
+    /// assert_eq!(restored.used, 7);
+    /// ```
     #[must_use]
     pub fn apply_overrides(mut self, folder: &Self, overrides: Overrides) -> Self {
         if overrides.contains(Overrides::MODE) {
@@ -269,6 +292,44 @@ pub struct FolderKey<'a> {
 }
 
 /// The whole store.
+///
+/// Round-trip a folder override while allowing global preferences to change.
+///
+/// ```
+/// use hics_fm_core::{COLUMN_COUNT, DEFAULT_VIEW_LIMIT, FolderKey, MIN_COLUMN_WIDTH,
+///     ViewMode, ViewOverrides as O, ViewState, ViewStore, auto_fit_width};
+/// let mut store = ViewStore::new(DEFAULT_VIEW_LIMIT);
+/// assert!(store.is_empty());
+/// let key = FolderKey { path: "file:///docs", important: true };
+/// store.set_important_paths([key.path.to_owned()]);
+/// let mut global = ViewState::default();
+/// global.mode = ViewMode::Icons;
+/// store.set_global(&global);
+/// let mut local = store.global().clone();
+/// local.mode = ViewMode::Details;
+/// local.show_hidden = !global.show_hidden;
+/// assert!(local.differs(&global));
+/// let bits = local.overrides_against(&global);
+/// assert!(O::NONE.is_empty());
+/// assert_eq!(O::from_bits(bits.bits()), O::MODE.union(O::HIDDEN));
+/// assert!(!bits.contains(O::ZOOM.union(O::SORT).union(O::WIDTHS)));
+/// assert_eq!(global.clone().apply_overrides(&local, bits).mode, ViewMode::Details);
+/// store.remember(&key, &local);
+/// assert!(!store.remember_if_changed(&key, &local));
+/// assert_eq!(store.overrides_of(key.path), bits);
+/// assert_eq!(store.len(), 1);
+/// assert_eq!(store.paths(), vec![key.path]);
+/// assert!(store.encode().contains(key.path));
+/// let mut restored = ViewStore::new(1);
+/// for (path, state, flags) in store.snapshot() {
+///     restored.import(&path, state, Some(flags));
+/// }
+/// global.column_widths = [auto_fit_width(0.0, 0.0); COLUMN_COUNT];
+/// restored.set_global(&global);
+/// let resolved = restored.resolve(&key);
+/// assert_eq!(resolved.mode, ViewMode::Details);
+/// assert_eq!(resolved.column_widths[0], MIN_COLUMN_WIDTH);
+/// ```
 #[derive(Debug)]
 pub struct ViewStore {
     entries: BTreeMap<String, ViewState>,

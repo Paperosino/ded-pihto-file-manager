@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-147",
   "spec": "| REQ-ENG-147 | `cargo deny check` MUST проходить на каждый PR и MUST проверять все четыре секции. | MUST | [20](20-security.md) REQ-SEC-120 | job `deny` |",
-  "build": "ec1b19aff764a34435f86e59dfb0cad2338a211b",
-  "review": "Самопроверка §32 вне DSH. Локальная база RustSec, удалённый CI не запускался.",
+  "build": "ff21eaddb02063d2facefedf1e710145e9e8f689",
+  "review": "Локальная самопроверка 28.12.2026. Команды и ограничения в SUPPLY-17b16dd7.md. Предыдущие наблюдения сохранены.",
   "criteria": [
     {
       "condition": "Все четыре секции должны пройти",
@@ -14,7 +14,31 @@
       "verdict": "FAIL",
       "probes": [],
       "reason": "В cargo-deny остаются 18 срабатываний RustSec. Требуется устранить их и повторить все четыре секции, включая CI на PR. Совместимого обновления только Cargo.lock в локальном индексе не найдено."
+    },
+    {
+      "condition": "Полнота JSON всех четырёх секций и отказ при ошибках",
+      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
+      "check": "scripts/test-supply-scan.py и supply_scan.py deny",
+      "expected": "Отказ при неполном отчёте или ненулевых ошибках",
+      "observed": "7 тестов прошли. Реальный deny отклонён с 18 ошибками advisories.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "script:supply"
+      ]
+    },
+    {
+      "condition": "Сквозное подтверждение требования на поставке или PR ENG-147",
+      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
+      "check": "Маршрут SUPPLY-17b16dd7.md",
+      "expected": "| REQ-ENG-147 | `cargo deny check` MUST проходить на каждый PR и MUST проверять все четыре секции. | MUST | [20](20-security.md) REQ-SEC-120 | job `deny` |",
+      "observed": "Четыре секции совместно не проходят, требуется успешный PR.",
+      "verdict": "FAIL",
+      "reason": "Четыре секции совместно не проходят, требуется успешный PR.",
+      "basis": "",
+      "probes": []
     }
   ],
-  "criteria_change": "Дополнительные пробы 9dc32f28. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 9dc32f28. Исходные пороги и открытые условия сохранены. Добавлены проверка локальных данных ff21eadd и граница внешней приёмки."
 }

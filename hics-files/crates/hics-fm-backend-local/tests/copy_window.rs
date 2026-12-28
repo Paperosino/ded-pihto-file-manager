@@ -21,6 +21,17 @@ fn fixture(root: &Path) -> Result<Window, Box<dyn std::error::Error>> {
     Ok((ctx, files))
 }
 #[tokio::test]
+async fn private_window_declines_duplicate_target_before_publishing_prefix() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (ctx, mut files) = fixture(dir.path())?;
+    files[2].1 = files[1].1.clone();
+    let results = LocalBackend.copy_private_window(&files, ctx.child()).await?;
+    assert!(results.is_empty(), "duplicate target started a window {results:?}");
+    assert_eq!(fs::read_dir(dir.path().join("out"))?.count(), 0);
+    ctx.check()?;
+    Ok(())
+}
+#[tokio::test]
 async fn private_window_stops_at_conflict_and_keeps_prefix() -> TestResult {
     let dir = tempfile::tempdir()?;
     let (ctx, files) = fixture(dir.path())?;
@@ -186,7 +197,8 @@ async fn advisory_window_declines_conflicts_missing_and_mixed_targets_without_wr
         ])
     };
     fs::write(out.join("b"), b"keep")?;
-    for target in [out.join("b"), root.path().join("other"), out.join("absent/file")] {
+    let duplicate = out.join("a");
+    for target in [duplicate, out.join("b"), root.path().join("other"), out.join("absent/file")] {
         assert!(
             readable_copy_window(requests(&target)?, ctx.child()).await.is_none(),
             "target anomaly admitted: {target:?}"

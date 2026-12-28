@@ -2875,6 +2875,18 @@
             <translation>File capabilities</translation>
         </message>
         <message>
+            <source>Cancellation requested. Waiting for the result…</source>
+            <translation>Cancellation requested. Waiting for the result…</translation>
+        </message>
+        <message>
+            <source>Applying permissions…</source>
+            <translation>Applying permissions…</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
             <source>Detecting…</source>
             <translation>Detecting…</translation>
         </message>
@@ -3841,6 +3853,18 @@ Default ACLs apply only to newly created items. Existing items keep their permis
                 <numerusform>%n record could not be read: it is listed below without restore.</numerusform>
                 <numerusform>%n records could not be read: they are listed below without restore.</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Restore cancelled.</source>
+            <translation>Restore cancelled.</translation>
+        </message>
+        <message>
+            <source>Stopping… The item may still be restored.</source>
+            <translation>Stopping… The item may still be restored.</translation>
+        </message>
+        <message>
+            <source>Restoring from Trash…</source>
+            <translation>Restoring from Trash…</translation>
         </message>
         <message>
             <source>%1 (in %2)</source>
