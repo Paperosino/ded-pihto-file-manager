@@ -624,6 +624,39 @@ mod info_bounds {
     }
 
     #[test]
+    fn replacement_during_trash_permission_survives() -> Result<(), Box<dyn std::error::Error>> {
+        for restore in [true, false] {
+            let (root, entry) = listed()?;
+            let expected = super::capture(&entry.object_path)?;
+            let held = root.path().join("held");
+            let destination = root.path().join("restored");
+            let description = fs::read(&entry.info_path)?;
+            let cx = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(0));
+            let swap = || {
+                fs::rename(&entry.object_path, &held)
+                    .and_then(|()| fs::write(&entry.object_path, b"replacement"))
+                    .map_err(|source| VfsError::Io { source, uri: None })
+            };
+            let result = if restore {
+                manage::restore_observed_authorized(
+                    &entry,
+                    &destination,
+                    Some((expected, &cx)),
+                    swap,
+                )
+            } else {
+                manage::purge_checked_authorized(&entry, Some(expected), Some(&cx), swap)
+            };
+            assert!(result.is_err(), "accepted replacement during approval");
+            assert_eq!(fs::read(&held)?, b"object");
+            assert_eq!(fs::read(&entry.object_path)?, b"replacement");
+            assert_eq!(fs::read(&entry.info_path)?, description);
+            hics_fm_test_fs::assert_absent!(destination, "published replacement");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn cancelled_lookup_and_restore_preserve_both_names() -> Result<(), Box<dyn std::error::Error>>
     {
         let (root, entry) = listed()?;

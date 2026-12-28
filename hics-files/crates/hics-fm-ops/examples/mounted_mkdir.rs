@@ -1199,5 +1199,127 @@ async fn receipt() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(fs::read(&file)?, b"retained");
     assert_eq!(fs::read(&sidecar)?, body);
     println!("PASS mounted receipt exact bytes, stale identity and wrong original");
+    recycle(&base, entry, body).await
+}
+
+async fn recycle(
+    base: &std::path::Path,
+    mut entry: hics_fm_vfs::TrashEntry,
+    body: &[u8],
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::fs;
+    let backing = base.join("backing");
+    let file = backing.join("Trash/files/receipt");
+    let info = backing.join("Trash/info/receipt.trashinfo");
+    let restored = backing.join("restored");
+    let payload = Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())?;
+    let target = Uri::from_absolute_bytes(base.join("mount/restored").as_os_str().as_bytes())?;
+    let cx = || OpContext::new(DirGeneration(1));
+    let stat = |p: &Uri| LocalBackend.stat(p, Follow::NoFollow, StatSync::Refresh, cx());
+    for case in ["restore-cancel", "purge-lost", "purge-ok"] {
+        let id = stat(&payload).await?.local_identity.ok_or("no payload id")?;
+        let mut stale = id;
+        stale.inode ^= 1;
+        assert!(
+            matches!(
+                LocalBackend.purge_trash_checked(entry.clone(), stale, cx()).await,
+                Err(VfsError::SourceChanged { .. })
+            ),
+            "stale purge"
+        );
+        if case == "purge-ok" {
+            let fail = backing.join("fail-info");
+            fs::write(&fail, b"")?;
+            let partial = LocalBackend.purge_trash_checked(entry.clone(), id, cx()).await;
+            assert!(matches!(partial, Err(VfsError::Published { .. })), "info failure {partial:?}");
+            assert_eq!(fs::read(&info)?, body);
+            assert!(!file.try_exists()?, "published purge retained payload");
+            fs::remove_file(fail)?;
+            fs::write(&file, b"retained")?;
+            let fresh = stat(&payload).await?.local_identity.ok_or("no fresh identity")?;
+            LocalBackend.purge_trash_checked(entry, fresh, cx()).await?;
+            assert!(!file.try_exists()? && !info.try_exists()?, "purge incomplete");
+            println!("PASS mounted purge stale rejection, lost reply and completion");
+            break;
+        }
+        let marker = backing.join(format!("entered-{case}"));
+        let arm = backing.join(format!("arm-{case}"));
+        fs::write(&arm, b"")?;
+        let context = cx();
+        let restore = case == "restore-cancel";
+        let mut op = if restore {
+            LocalBackend.restore_trash_checked(entry.clone(), &target, id, context.child())
+        } else {
+            LocalBackend.purge_trash_checked(entry.clone(), id, context.child())
+        };
+        timeout(Duration::from_secs(3), async {
+            while !marker.try_exists()? {
+                tokio::select! {
+                    result = &mut op => return Err(format!("early {case} {result:?}").into()),
+                    () = sleep(Duration::from_millis(10)) => {}
+                }
+            }
+            Ok::<_, Box<dyn std::error::Error>>(())
+        })
+        .await??;
+        context.cancellation.cancel();
+        let result = timeout(Duration::from_secs(1), op).await;
+        fs::remove_file(arm)?;
+        fs::write(backing.join(format!("release-{case}")), b"")?;
+        let result = result?;
+        assert_eq!(fs::read(&info)?, body);
+        if restore {
+            assert!(matches!(result, Err(VfsError::Cancelled)), "{case} {result:?}");
+            assert_eq!(fs::read(&file)?, b"retained");
+            let mut guarded = cx();
+            let parent = Uri::from_absolute_bytes(base.join("mount").as_os_str().as_bytes())?;
+            guarded.destination_guard = Some((parent, id));
+            let changed =
+                LocalBackend.restore_trash_checked(entry.clone(), &target, id, guarded).await;
+            assert!(
+                matches!(changed, Err(VfsError::DestinationChanged { .. })),
+                "guard {changed:?}"
+            );
+            fs::write(&restored, b"competitor")?;
+            let occupied =
+                LocalBackend.restore_trash_checked(entry.clone(), &target, id, cx()).await;
+            assert!(matches!(occupied, Err(VfsError::InvalidInput(_))), "occupied {occupied:?}");
+            assert_eq!(fs::read(&restored)?, b"competitor");
+            fs::remove_file(&restored)?;
+            LocalBackend.restore_trash_checked(entry.clone(), &target, id, cx()).await?;
+            assert_eq!(fs::read(&restored)?, b"retained");
+            assert!(!file.try_exists()? && !info.try_exists()?, "restore incomplete");
+            println!("PASS mounted restore cancellation, no-clobber and completion");
+            fs::write(&info, body)?;
+            let info_uri = Uri::from_absolute_bytes(entry.info_path.as_os_str().as_bytes())?;
+            let identity = stat(&info_uri).await?.local_identity.ok_or("no info id")?;
+            entry.info_identity.1 = identity.inode;
+        } else {
+            assert!(
+                matches!(&result,Err(VfsError::Io{source,..}) if source.to_string()=="mounted mutation outcome unknown"),
+                "{case} {result:?}"
+            );
+            assert!(!file.try_exists()?, "purge did not start");
+            // Do not recreate the backing name while the kernel is still completing
+            // the interrupted unlink. Observe absence through FUSE itself first.
+            timeout(Duration::from_secs(2), async {
+                loop {
+                    match stat(&payload).await {
+                        Err(VfsError::NotFound { .. }) => return Ok(()),
+                        Err(VfsError::Io { source, .. })
+                            if source.raw_os_error() == Some(libc::ESTALE) =>
+                        {
+                            tokio::task::yield_now().await;
+                        },
+                        other => {
+                            return Err(format!("expected absent FUSE payload, got {other:?}"));
+                        },
+                    }
+                }
+            })
+            .await??;
+        }
+        fs::write(&file, b"retained")?;
+    }
     Ok(())
 }

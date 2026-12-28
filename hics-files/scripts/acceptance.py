@@ -641,7 +641,9 @@ def audit_script(stage,text):
                                         "source-timeout", "parent-cancel", "grant-cancel")])
         exact_lines(text, ["PASS mounted receipt-cancel while local folder ready",
                            "PASS mounted receipt-timeout while local folder ready",
-                           "PASS mounted receipt exact bytes, stale identity and wrong original"])
+                           "PASS mounted receipt exact bytes, stale identity and wrong original",
+                           "PASS mounted restore cancellation, no-clobber and completion",
+                           "PASS mounted purge stale rejection, lost reply and completion"])
         exact_lines(text, [f"PASS mounted transfer {case} worker, progress and publication"
                            for case in ("ok", "grant", "pause", "cancel", "timeout", "conflict", "batch", "swap")])
     elif stage=="script:mounted-read":

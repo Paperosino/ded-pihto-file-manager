@@ -23,14 +23,7 @@ pub(super) fn serve(input: &io::Stdin, out: &mut impl Write) -> io::Result<()> {
     let mut packet = vec![0; 64];
     open::receive_packet(input, &mut packet)?;
     let expected = stat_wire::get_identity(&packet)?.ok_or_else(invalid)?;
-    let mut home = vec![0; 4096];
-    open::receive_packet(input, &mut home)?;
-    if home != [0] {
-        if home.len() >= 4096 || home.contains(&0) {
-            return Err(invalid());
-        }
-        trash::install_data_home(OsStr::from_bytes(&home)).map_err(|_| invalid())?;
-    }
+    receive_home(input)?;
     let entry = match trash::resolve_receipt(&payload, &original, expected) {
         Ok(entry) => entry,
         Err(VfsError::SourceChanged { .. }) => return out.write_all(&[0, 0, 0, 0, 1]),
@@ -44,15 +37,20 @@ pub(super) fn serve(input: &io::Stdin, out: &mut impl Write) -> io::Result<()> {
             return out.write_all(&code.to_le_bytes());
         },
     };
+    out.write_all(&[0; 4])?;
+    encode(out, &entry)
+}
+
+pub(super) fn encode(out: &mut impl Write, entry: &TrashEntry) -> io::Result<()> {
     let length = u32::try_from(entry.deletion_date.len()).map_err(|_| invalid())?;
-    out.write_all(&[0; 5])?;
+    out.write_all(&[0])?;
     out.write_all(&entry.info_identity.0.to_le_bytes())?;
     out.write_all(&entry.info_identity.1.to_le_bytes())?;
     out.write_all(&length.to_le_bytes())?;
     out.write_all(entry.deletion_date.as_bytes())
 }
 
-fn decode(data: &[u8], payload: &Uri, original: &Uri) -> Result<TrashEntry, VfsError> {
+pub(super) fn decode(data: &[u8], payload: &Uri, original: &Uri) -> Result<TrashEntry, VfsError> {
     let bad = || VfsError::from_io(invalid(), payload);
     if data == [1] {
         return Err(VfsError::SourceChanged { uri: payload.clone() });
@@ -167,6 +165,18 @@ pub(crate) async fn resolve(
 
 fn invalid_input() -> VfsError {
     VfsError::InvalidInput("invalid trash receipt".into())
+}
+
+pub(super) fn receive_home(input: &io::Stdin) -> io::Result<()> {
+    let mut home = vec![0; 4096];
+    open::receive_packet(input, &mut home)?;
+    if home != [0] {
+        if home.len() >= 4096 || home.contains(&0) {
+            return Err(invalid());
+        }
+        trash::install_data_home(OsStr::from_bytes(&home)).map_err(|_| invalid())?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

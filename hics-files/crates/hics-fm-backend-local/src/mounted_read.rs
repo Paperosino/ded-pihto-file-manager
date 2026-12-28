@@ -6,6 +6,7 @@ mod entries;
 pub(crate) mod links;
 pub(crate) mod mkdir;
 pub(crate) mod receipt;
+pub(crate) mod recycle;
 pub(crate) mod remove;
 pub(crate) mod rename;
 pub(crate) mod transfer;
@@ -101,6 +102,12 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if matches!(operation, recycle::RESTORE | recycle::PURGE) {
+        if kind != FileType::Socket || offset != 0 || length != recycle::LIMIT {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return recycle::serve(operation, &input, &mut output);
+    }
     if operation == receipt::FLAG {
         if kind != FileType::Socket || offset != 0 || length != receipt::LIMIT {
             return Err(io::ErrorKind::InvalidInput.into());
@@ -267,6 +274,8 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | access::ACL
             | directory::TREE
             | receipt::FLAG
+            | recycle::RESTORE
+            | recycle::PURGE
             | remove::FILE
             | remove::DIR
             | entries::FLAG

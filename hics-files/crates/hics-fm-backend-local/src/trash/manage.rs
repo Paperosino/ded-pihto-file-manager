@@ -61,6 +61,15 @@ pub(crate) fn restore_observed(
     destination: &Path,
     check: Option<(LocalIdentity, &hics_fm_vfs::OpContext)>,
 ) -> Result<(), VfsError> {
+    restore_observed_authorized(entry, destination, check, || Ok(()))
+}
+
+pub(crate) fn restore_observed_authorized(
+    entry: &TrashEntry,
+    destination: &Path,
+    check: Option<(LocalIdentity, &hics_fm_vfs::OpContext)>,
+    authorize: impl FnOnce() -> Result<(), VfsError>,
+) -> Result<(), VfsError> {
     let context = check.map(|(_, cx)| cx);
     checkpoint(context)?;
     if !destination.is_absolute() {
@@ -108,6 +117,8 @@ pub(crate) fn restore_observed(
     checkpoint(context)?;
     let files_dir = trash_directory(files_dir)?;
     checkpoint(context)?;
+    // Permission may wait for a paused caller. Inspect the leaf after that wait.
+    authorize()?;
     let actual = crate::sys::stat_at(
         files_dir.as_raw_fd(),
         entry_name.as_bytes(),
@@ -199,6 +210,15 @@ pub(crate) fn purge_checked(
     expected: Option<LocalIdentity>,
     context: Option<&hics_fm_vfs::OpContext>,
 ) -> Result<(), VfsError> {
+    purge_checked_authorized(entry, expected, context, || Ok(()))
+}
+
+pub(crate) fn purge_checked_authorized(
+    entry: &TrashEntry,
+    expected: Option<LocalIdentity>,
+    context: Option<&hics_fm_vfs::OpContext>,
+    authorize: impl FnOnce() -> Result<(), VfsError>,
+) -> Result<(), VfsError> {
     // The object is addressed by the opened `files/` directory plus the entry's own name,
     // never by `entry.object_path` alone: a constructed or stale entry whose name is `..`
     // or contains `/` would otherwise resolve to the trash root and delete its neighbours
@@ -230,9 +250,11 @@ pub(crate) fn purge_checked(
     // Finish this entry and its info file as a unit after this checkpoint.
     checkpoint(context)?;
     if observed.kind == EntryKind::Directory {
+        authorize()?;
         crate::sys::removal::purge_directory(&files_dir, &name, &selected)
             .map_err(|source| VfsError::Published { uri: uri.clone(), source })?;
     } else {
+        authorize()?;
         crate::sys::removal::verify_purge_target(&files_dir, &name, &selected)
             .map_err(|error| io_error(error, &entry.object_path))?;
         checkpoint(context)?;

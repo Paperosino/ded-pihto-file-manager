@@ -623,7 +623,7 @@ pub(crate) fn resolve_receipt(
     Ok(entry)
 }
 
-mod manage;
+pub(crate) mod manage;
 pub(crate) use manage::matches_receipt;
 pub use manage::original_path_of;
 pub use manage::purge;

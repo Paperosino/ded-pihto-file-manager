@@ -335,15 +335,12 @@ impl VfsBackend for LocalBackend {
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
         {
-            let future = {
-                let target = target.clone();
-                blocking::run_mutation(context, move |cx| {
-                    use std::os::unix::ffi::OsStrExt;
-                    let destination =
-                        std::path::Path::new(std::ffi::OsStr::from_bytes(target.local_bytes()));
-                    trash::restore_observed(&entry, destination, Some((expected, cx)))
-                })
-            };
+            let future = hics_fm_vfs::boxed_request(mounted_read::recycle::request(
+                entry,
+                Some(target.clone()),
+                expected,
+                context,
+            ));
             hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
                 hics_fm_vfs::telemetry::RequestOperation::RestoreTrashChecked,
                 future,
@@ -359,12 +356,9 @@ impl VfsBackend for LocalBackend {
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
         {
-            let future = {
-                blocking::run_mutation(context, move |cx| {
-                    cx.check()?;
-                    trash::purge_checked(&entry, Some(expected), Some(cx))
-                })
-            };
+            let future = hics_fm_vfs::boxed_request(mounted_read::recycle::request(
+                entry, None, expected, context,
+            ));
             hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
                 hics_fm_vfs::telemetry::RequestOperation::PurgeTrashChecked,
                 future,

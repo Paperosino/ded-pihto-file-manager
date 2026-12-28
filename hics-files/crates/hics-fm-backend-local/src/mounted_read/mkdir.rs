@@ -194,7 +194,9 @@ pub(super) async fn exchange(
             }
         }
         let peer = tokio::net::UnixDatagram::from_std(parent).map_err(map)?;
-        let limit = if matches!(flag, super::access::MODE | super::access::ACL) {
+        let limit = if matches!(flag, super::recycle::RESTORE | super::recycle::PURGE) {
+            super::recycle::LIMIT
+        } else if matches!(flag, super::access::MODE | super::access::ACL) {
             super::access::MAX_REPLY
         } else {
             MAX_REPLY

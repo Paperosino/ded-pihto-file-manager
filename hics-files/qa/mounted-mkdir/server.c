@@ -23,7 +23,7 @@ static const char *component(const char *path) {
   for (int i = 0; stalled[i].path; ++i)
     if (!strcmp(path, stalled[i].path))
       return path + 1;
-  if (!strcmp(path, "/Trash") || !strcmp(path, "/Trash/files") ||
+  if (!strcmp(path,"/restored") || !strcmp(path, "/Trash") || !strcmp(path, "/Trash/files") ||
       !strcmp(path, "/Trash/info") || !strcmp(path, "/Trash/files/receipt") ||
       !strcmp(path, "/Trash/info/receipt.trashinfo")) return path + 1;
   if (!strcmp(path, "/"))
@@ -187,7 +187,12 @@ static int read_source(const char *path, char *data, size_t count,
   const char *name = component(path);
   if (!name) return -EIO;
   if (!strcmp(name, "Trash/info/receipt.trashinfo")) {
-    if (worker("--hics-mounted-trash-receipt")) return -EPERM;
+    if (worker("--hics-mounted-trash-receipt") && worker("--hics-mounted-restore") &&
+        worker("--hics-mounted-purge")) return -EPERM;
+    if (!offset && !faccessat(root,"arm-restore-cancel",F_OK,0)) {
+      int rc = directory_probe("restore-cancel","--hics-mounted-restore");
+      if (rc) return rc;
+    }
     if (!offset && !faccessat(root, "arm-receipt-cancel", F_OK, 0)) {
       int rc = directory_probe("receipt-cancel", "--hics-mounted-trash-receipt");
       if (rc) return rc;
@@ -220,7 +225,18 @@ static int remove_entry(const char *path, int directory) {
   return acknowledge(name, name + 4);
 }
 static int remove_folder(const char *path) { return remove_entry(path, 1); }
-static int remove_file(const char *path) { return remove_entry(path, 0); }
+static int remove_file(const char *path) {
+  int payload = !strcmp(path, "/Trash/files/receipt");
+  if (!payload && strcmp(path, "/Trash/info/receipt.trashinfo"))
+    return remove_entry(path, 0);
+  if (worker("--hics-mounted-purge") && (payload || worker("--hics-mounted-restore")))
+    return -EPERM;
+  if (!payload && !faccessat(root, "fail-info", F_OK, 0)) return -EIO;
+  if (unlinkat(root, path + 1, 0)) return -errno;
+  if (payload && !faccessat(root, "arm-purge-lost", F_OK, 0))
+    return directory_probe("purge-lost", "--hics-mounted-purge");
+  return 0;
+}
 static int read_link(const char *path, char *bytes, size_t size) {
   const char *name = component(path);
   if (!name || strncmp(name, "soft-", 5) || !size)
@@ -255,6 +271,9 @@ static int symlink_file(const char *value, const char *path) {
 }
 static int move_entry(const char *from, const char *to, unsigned flags) {
   const char *src = component(from), *dst = component(to);
+  if (!strcmp(from, "/Trash/files/receipt") && !strcmp(to, "/restored") &&
+      flags == RENAME_NOREPLACE && !worker("--hics-mounted-restore"))
+    return renameat2(root, src, root, dst, flags) ? -errno : 0;
   if (!src || !dst || strncmp(src, "src-", 4) || strncmp(dst, "dst-", 4) ||
       strcmp(src + 4, dst + 4) || flags != RENAME_NOREPLACE)
     return -EINVAL;

@@ -76,7 +76,9 @@ class Oracles(unittest.TestCase):
             cases.append(f"PASS activation {case} isolated and local folder ready")
         for result in ("receipt-cancel while local folder ready",
                        "receipt-timeout while local folder ready",
-                       "receipt exact bytes, stale identity and wrong original"):
+                       "receipt exact bytes, stale identity and wrong original",
+                       "restore cancellation, no-clobber and completion",
+                       "purge stale rejection, lost reply and completion"):
             with self.assertRaisesRegex(ValueError, "mounted " + result):
                 cli.audit_script("script:mounted-mkdir", "\n".join(cases))
             cases.append("PASS mounted " + result)
