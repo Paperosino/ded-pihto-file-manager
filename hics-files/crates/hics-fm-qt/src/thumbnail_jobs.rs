@@ -270,9 +270,9 @@ mod tests {
         let (old, first) = subscribe(&mut jobs, &key("42:1"))?;
         let (new, changed) = subscribe(&mut jobs, &key("42:2"))?;
         let (peer, duplicate) = subscribe(&mut jobs, &key("42:2"))?;
-        assert!(first && changed && !duplicate);
-        assert!(new.same_channel(&peer));
-        assert!(!old.same_channel(&new));
+        assert!(first && changed && !duplicate, "each revision needs exactly one leader");
+        assert!(new.same_channel(&peer), "same revision must share its decode");
+        assert!(!old.same_channel(&new), "changed content reused the old decode");
         Ok(())
     }
 

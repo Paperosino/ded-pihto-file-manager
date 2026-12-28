@@ -468,6 +468,7 @@ Rectangle {
                 && !!parent && viewport.width > 0 && viewport.height > 0
                 && iconLeft + parent.width > viewport.contentX && iconLeft < viewport.contentX + viewport.width
                 && row.y + row.height > viewport.contentY && row.y < viewport.contentY + viewport.height
+        asynchronous: true
         // Loader can defer deletion and detach bindings during unloading.
         // Release the worker lease while the old item is still addressable.
         onWantedChanged: {
@@ -477,7 +478,6 @@ Rectangle {
         }
         parent: row.controller.icons ? gridIconSlot : listIconSlot
         anchors.fill: parent
-        asynchronous: true
         active: false
         sourceComponent: Component {
             Item {
