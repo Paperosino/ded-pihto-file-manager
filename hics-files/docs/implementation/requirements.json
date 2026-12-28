@@ -9971,9 +9971,11 @@
         "crates/hics-fm-qt/cpp/application.cpp",
         "docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md",
         "qa/keyboard/navigation-keys.cpp",
+        "qa/keyboard/split.cpp",
+        "qa/keyboard/grouping.cpp",
         "qa/keyboard/equivalence.py"
       ],
-      "remaining": "Свежие all.sh/extended.sh/keymap и K/M прошли; полная матрица эквивалентов всех действий мыши по 67 QML-файлам, диалогам, контекстным меню и 31 исключению §13 не составлена и не подтверждена."
+      "remaining": "Свежие all.sh/extended.sh/keymap и K/M прошли; полная матрица эквивалентов всех действий мыши по 67 QML-файлам, диалогам, контекстным меню и 29 исключениям §13 не составлена и не подтверждена."
     },
     {
       "id": "REQ-KBD-002",
@@ -11667,6 +11669,8 @@
         "qa/keyboard/extended.sh",
         "qa/keyboard/all.sh",
         "qa/keyboard/navigation-keys.cpp",
+        "qa/keyboard/split.cpp",
+        "qa/keyboard/grouping.cpp",
         "qa/keyboard/equivalence.py"
       ],
       "remaining": "Подтверждены §8.2.1–8.2.2, часть §8.2.5 и 20 маршрутов §15 на ddff4d6e. Открыты: VIEW-102/108 параметры/восстановление, SRC-102 недоступное избранное, OPS-135/142 замена/слияние/повтор отчёта, NET-163 и ARCV-171/172 сеть/архивы, META-141/142 теги/атрибуты, KBD-133 конфликт переназначения, API-123 внешнее действие, INT-191/192 портал и замеры §8.2.7."

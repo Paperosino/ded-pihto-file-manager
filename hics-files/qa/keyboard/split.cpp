@@ -88,6 +88,27 @@ static void run(QQuickWindow *w) {
   check(true, a, b, false);
   key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier);
   check(true, a, b);
+  // Both active directories have just one child. Test each direction and
+  // both Qt key codes without changing focus in the destination.
+  auto openAcross = [&](QQuickItem *pane, Qt::Key enter) {
+    key(Qt::Key_Home);
+    key(Qt::Key_A, Qt::ControlModifier);
+    if (!QTest::qWaitFor([&] {
+          return pane->property("selectionCount").toInt() == 1 &&
+                 pane->property("currentIndex").toInt() == 0;
+        }))
+      qFatal("Missing single selection in split");
+    key(enter, Qt::ControlModifier | Qt::ShiftModifier);
+  };
+  openAcross(right, Qt::Key_Enter);
+  check(true, b + "/child", b);
+  key(Qt::Key_F6, Qt::ShiftModifier);
+  check(false, b + "/child", b);
+  key(Qt::Key_Left, Qt::AltModifier);
+  check(false, a, b);
+  openAcross(left, Qt::Key_Return);
+  check(false, a, a + "/child");
+  fprintf(stderr, "PASS split Enter and Return open across with source focus\n");
   fprintf(stderr, "PASS split Ctrl+Alt+E, Shift+F6/F6, independent back and "
                   "forward, retained active pane after reopening\n");
   qApp->quit();

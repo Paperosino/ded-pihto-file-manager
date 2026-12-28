@@ -73,6 +73,48 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     if (!n && order() != "b.txt d.jpg c.jpg a.txt")
       fail(qPrintable(order()));
   }
+  auto *menu = w->findChild<QObject *>("keyboardGroupMenu");
+  const auto modifiers = Qt::ControlModifier | Qt::ShiftModifier;
+  auto show = [&] {
+    QTest::keyClick(w, Qt::Key_G, modifiers);
+    if (!menu || !QTest::qWaitFor([&] {
+          return menu->property("opened").toBool() &&
+                 menu->property("currentIndex").toInt() == 0;
+        }))
+      fail("group menu");
+  };
+  auto closed = [&](int expected) {
+    if (!QTest::qWaitFor([&] {
+          return !menu->property("visible").toBool() && view->hasActiveFocus() &&
+                 !model->property("sorting").toBool() &&
+                 model->property("groupField").toInt() == expected;
+        }))
+      fail("group menu result or focus");
+  };
+  QTest::keyClick(w, Qt::Key_A);
+  if (!QTest::qWaitFor([&] {
+        return view->property("typeAheadText").toString() == "a";
+      }))
+    fail("prefix");
+  QTest::keyClick(w, Qt::Key_G, modifiers);
+  if (!menu || menu->property("visible").toBool() ||
+      view->property("typeAheadText").toString() != "a")
+    fail("group shortcut intercepted type-ahead");
+  QTest::keyClick(w, Qt::Key_Escape);
+  closed(0);
+  show();
+  QTest::keyClick(w, Qt::Key_Escape);
+  closed(0);
+  show();
+  for (int i = 0; i < 4; ++i)
+    QTest::keyClick(w, Qt::Key_Down);
+  if (!w->grabWindow().save("/work/group-menu.png"))
+    fail("group menu capture");
+  QTest::keyClick(w, Qt::Key_Return);
+  closed(2);
+  if (order() != "d.jpg c.jpg b.txt a.txt")
+    fail("group menu ordering");
+  fprintf(stderr, "PASS grouping shortcut context cancel extension focus\n");
   fprintf(stderr, "PASS grouping ten criteria and independent size order\n");
   qApp->quit();
 }

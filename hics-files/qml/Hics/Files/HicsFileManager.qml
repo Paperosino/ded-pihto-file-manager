@@ -1131,6 +1131,9 @@ ApplicationWindow {
         if (uri.length)
             shellBridge.openNewWindow(uri);
     }
+    // Only the default Enter chord is contextual. Explicit user bindings win.
+    readonly property bool defaultPaneChord: configuredKeys.openNewWindow === undefined &&
+                                             configuredKeys.openOtherPane === undefined
     function openInOtherPane() {
         if (window.anyModalOpen || folder.busy || folder.creatingDirectory)
             return;
@@ -2341,47 +2344,8 @@ ApplicationWindow {
                                 checked: folder.sortField === 2
                             }
                             MenuSeparator {}
-                            HicsMenu {
-                                title: qsTr("Group by")
+                            GroupMenu {
                                 objectName: "groupByMenu"
-                                GroupChoice {
-                                    criterion: 0
-                                }
-                                GroupChoice {
-                                    criterion: 1
-                                }
-                                GroupChoice {
-                                    criterion: 8
-                                }
-                                GroupChoice {
-                                    criterion: 9
-                                }
-                                GroupChoice {
-                                    criterion: 2
-                                }
-                                GroupChoice {
-                                    criterion: 3
-                                }
-                                GroupChoice {
-                                    criterion: 4
-                                }
-                                GroupChoice {
-                                    criterion: 5
-                                }
-                                GroupChoice {
-                                    criterion: 6
-                                }
-                                GroupChoice {
-                                    criterion: 7
-                                }
-                                HicsMenuItem {
-                                    onTriggered: folder.foldGroup(-2)
-                                    objectName: "expandAllGroups"
-                                    text: qsTr("Expand all groups")
-                                    enabled: folder.collapsedCount > 0 && !folder.busy &&
-                                             !folder.refreshing && !folder.sorting &&
-                                             !folder.filterError.length
-                                }
                             }
                             HicsMenuItem {
                                 onTriggered: {
@@ -3927,6 +3891,71 @@ ApplicationWindow {
         checkable: true
         checked: Format.sizeUnitName() === unitName
     }
+    component GroupMenu: HicsMenu {
+        id: choices
+        title: qsTr("Group by")
+        property bool keyboardMenu: false
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 0
+        }
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 1
+        }
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 8
+        }
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 9
+        }
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 2
+        }
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 3
+        }
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 4
+        }
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 5
+        }
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 6
+        }
+        GroupChoice {
+            keyboardChoice: choices.keyboardMenu
+            criterion: 7
+        }
+        HicsMenuItem {
+            onTriggered: folder.foldGroup(-2)
+            objectName: choices.keyboardMenu ? "keyboardExpandGroups" : "expandAllGroups"
+            text: qsTr("Expand all groups")
+            enabled: folder.collapsedCount > 0 && !folder.busy &&
+                     !folder.refreshing && !folder.sorting &&
+                     !folder.filterError.length
+        }
+    }
+    GroupMenu {
+        id: keyboardGroups
+        keyboardMenu: true
+        objectName: "keyboardGroupMenu"
+        parent: window.activeFileView
+        exitFocusTarget: window.activeFileView
+        function showChoices() {
+            popup(Math.max(0, (parent.width - width) / 2), 0);
+            currentIndex = 0;
+            itemAt(0).forceActiveFocus(Qt.ShortcutFocusReason);
+        }
+    }
     component GroupChoice: HicsMenuItem {
         required property int criterion
         onTriggered: {
@@ -3934,7 +3963,8 @@ ApplicationWindow {
             checked = Qt.binding(() => folder.groupField === criterion);
         }
         text: registry.groupTitles[criterion]
-        objectName: "groupBy-" + criterion
+        property bool keyboardChoice: false
+        objectName: (keyboardChoice ? "keyboardGroup-" : "groupBy-") + criterion
         choice: true
         checkable: true
         checked: folder.groupField === criterion
@@ -5778,8 +5808,17 @@ ApplicationWindow {
                  !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length
     }
     Shortcut {
-        onActivated: registry.dispatch("openNewWindow")
-        sequences: window.keysFor("openNewWindow", ["Ctrl+Shift+Enter"])
+        onActivated: registry.dispatch("groupMenu")
+        sequences: window.keysFor("groupMenu", ["Ctrl+Shift+G"])
+        autoRepeat: false
+        enabled: activeFileView.activeFocus && !window.anyModalOpen &&
+                 !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
+                 !activeFileView.typeAheadText.length && !folder.busy && !folder.sorting &&
+                 !folder.refreshing
+    }
+    Shortcut {
+        onActivated: registry.dispatch(window.splitOpen && window.defaultPaneChord ? "openOtherPane" : "openNewWindow")
+        sequences: window.keysFor("openNewWindow", ["Ctrl+Shift+Enter", "Ctrl+Shift+Return"])
         autoRepeat: false
         enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 &&
                  !window.anyModalOpen && !folder.busy && !folder.creatingDirectory &&
@@ -6126,6 +6165,9 @@ ApplicationWindow {
                                                                 activeFileView.selectionCount !== 1
                                                                 ? selection : needsSelection, ()
                    => extraction.start(window.activeFileView.selectionSourcesJson())), action(
+                "groupMenu", qsTr("Group by"), "view_list", ["Ctrl+Shift+G"],
+                busy || (folder.sorting || folder.refreshing ? unavailable : ""),
+                () => keyboardGroups.showChoices()), action(
                 "openNewWindow", qsTr("Open in new window"), "open_in_new", ["Ctrl+Shift+Enter"],
                 needsSelection, () => window.openInNewWindow()), action("openNewTab", qsTr(
                                                                             "Open in new tab"),

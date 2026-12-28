@@ -11,7 +11,7 @@ targets against keyboard routes declared in QML:
 * standard-control activation is reported in a separate STANDARD_CONTROL
   category after checking focusPolicy, activeFocusOnTab and enabled; it is
   never silently mixed into proven keyboard routes;
-* the 31 §13 rows from tests/keyboard/EXCEPTIONS.md are known GAPS, not
+* the 29 §13 rows from tests/keyboard/EXCEPTIONS.md are known GAPS, not
   coverage.  They are printed as GAP EXCEPTION and are not counted as
   approved.
 
@@ -42,7 +42,7 @@ from pathlib import Path
 QML_DIR = Path("qml/Hics/Files")
 EXCEPTIONS_FILE = Path("tests/keyboard/EXCEPTIONS.md")
 EXPECTED_QML_FILES = 67
-EXPECTED_EXCEPTIONS = 31
+EXPECTED_EXCEPTIONS = 29
 
 KEYWORDS = {
     "if", "for", "while", "switch", "catch", "function", "return", "typeof",
@@ -147,12 +147,10 @@ DIALOG_STANDARD_METHODS = {
 # The first entry is used by the self-test; the remaining entries cover the
 # concrete QML spellings found in the current tree.
 EXCEPTION_METHODS: dict[int, tuple[str, ...]] = {
-    4: ("openOtherPane", "openInOtherPane"),
     10: ("emptyAll", "clearTrash", "emptyTrash"),
     39: ("historyList", "showHistory", "historyMenu"),
     45: ("hardRefresh", "reloadHard", "requestHardRefresh", "refreshHard"),
     60: ("focusPreview", "previewFocus", "showPreviewPanel"),
-    67: ("groupBy", "openGroupMenu", "sortMenuGrouping"),
     70: ("previewPanel", "togglePreviewPanel"),
     71: ("terminalPanel", "showTerminal", "toggleTerminal"),
     76: ("createLink", "linkSelected", "makeLink"),
@@ -1247,7 +1245,7 @@ def run_self_tests(exceptions: dict[int, ExceptionRow]) -> list[str]:
         else:
             exception_gap_count += 1
     check(
-        "exceptions-31-gap",
+        "exceptions-29-gap",
         not exception_failures and exception_gap_count == EXPECTED_EXCEPTIONS,
         f"gap={exception_gap_count}/{EXPECTED_EXCEPTIONS}"
         + (f"; failures={exception_failures}" if exception_failures else ""),

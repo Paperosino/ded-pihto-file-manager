@@ -744,6 +744,14 @@ def parse_shortcuts(text: str, window_vars: dict[str, list[str]]):
             if quoted:
                 chords = [quoted.group(1)]
         codes = re.findall(r'registry\.dispatch\(\s*"([^"]+)"\s*\)', block)
+        # A contextual dispatcher owns one binding. Count its default action
+        # only when the false branch agrees with the actual keysFor owner.
+        # The split branch is exercised by split.cpp in both directions.
+        conditional = re.search(
+            r'registry\.dispatch\(window\.splitOpen && window\.defaultPaneChord '
+            r'\? "openOtherPane" : "(\w+)"\)', block)
+        if conditional and raw.startswith(f'window.keysFor("{conditional[1]}",'):
+            codes.append(conditional[1])
         # Direct handlers that are not registry.dispatch calls.
         direct = {
             "toggleFullScreen": "fullscreen",
@@ -3083,6 +3091,26 @@ def self_tests(report: Report) -> None:
         not zoom_dups,
         "a direct activeFileView.changeZoom(1) handler is attributed to zoomIn and does not create a false duplicate",
         f"duplicates={zoom_dups}",
+    )
+
+    contextual = (
+        'Shortcut { sequences: window.keysFor("openNewWindow", ["Ctrl+Shift+Enter"]); '
+        'onActivated: registry.dispatch(window.splitOpen && window.defaultPaneChord '
+        '? "openOtherPane" : "openNewWindow") }'
+    )
+    def collisions(source):
+        entries, _, _ = resolve_action_entries(
+            [{"code": "openNewWindow", "keys": ["Ctrl+Shift+Enter"]}],
+            parse_shortcuts(source, {}))
+        return duplicate_bindings(entries)
+    report.check(
+        "SELF-TEST", "split-shortcut-owner",
+        not collisions(contextual) and bool(collisions(
+            contextual.replace('keysFor("openNewWindow"', 'keysFor("other"'))) and
+        bool(collisions(contextual +
+                        ' Shortcut { sequence: "Ctrl+Shift+Enter"; onActivated: registry.dispatch("extra") }')),
+        "split binding has one owner, mismatched and additional owners fail",
+        "split shortcut ownership check is not discriminating",
     )
 
     # Dialog guard injection: missing onOpened/onClosed and no Escape path.

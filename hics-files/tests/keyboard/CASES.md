@@ -29,6 +29,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 1 | Открыть | `Enter` | `→` | вид | 2 | view | open:12 |
 | 2 | Открыть в новой вкладке | `Ctrl+Enter` | `t` (vim) | вид | 2 | window | openNewTab |
 | 3 | Открыть в новом окне | `Ctrl+Shift+Enter` | — | вид | 2 | window | openNewWindow |
+| 4 | Открыть в другой панели | `Ctrl+Shift+Enter` | — | вид, split | 2 | route | split/across |
 | 5 | Быстрый просмотр | `Space` | — | вид | 2 | view | preview:12 |
 | 6 | Переименовать | `F2` | `R` (vim) | вид | 2 | window | view.rename/rename |
 | 7 | Пакетное переименование | `Ctrl+Shift+R` | — | вид, ≥2 | 2 | window | batchRename |
@@ -87,6 +88,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 64 | Вид: Tree | `Ctrl+4` | — | вид | 2 | window | tree |
 | 65 | Вид: Gallery | `Ctrl+5` | — | вид | 2 | window | gallery |
 | 66 | Сортировка (меню) | `Ctrl+Shift+L` | — | вид | 2 | window | sort |
+| 67 | Группировка (меню) | `Ctrl+Shift+G` | — | вид | 2 | route | grouping/menu |
 | 68 | Скрытые файлы | `Ctrl+H` | — | окно | 1 | window | hidden |
 | 69 | Панель мест | `Ctrl+Alt+P` | `F9` | окно | 1 | window | places |
 | 72 | Терминал в каталоге | `Shift+F4` | `F4` | окно | 1 | window | view.terminal/showTerminal |
