@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-INT-162",
   "spec": "| REQ-INT-162 | HICS-специфичный код MUST быть изолирован в `hics-fm-hics`; ядро MUST NOT знать о HICS. | MUST |",
-  "build": "4116fc86d06c5a3e770c776bb202d07506e77205",
+  "build": "2ffadba16ec0a9daf7be467e784ef52b2a98932a",
   "review": "На объединённом кандидате проверены границы core и прямые обращения к оболочке.",
   "criteria": [
     {
@@ -11,15 +11,23 @@
       "check": "python3 -B scripts/check-hics-isolation.py --core-only",
       "expected": "Нет прямых маркеров интеграции с оболочкой",
       "observed": "Проверка маркеров прошла, зависимость core → hics-fm-hics отклонена проверкой графа.",
-      "probes": [],
+      "probes": [
+        "script:shell-adapter"
+      ],
       "verdict": "PASS"
     },
     {
-      "condition": "Специфика оболочки изолирована в hics-fm-hics",
-      "verdict": "FAIL",
-      "reason": "Перенести чтение палитры и запуск через hics-launch за трейты hics-fm-hics. Изменения runtime и Qt исключены из среза.",
-      "check": "python3 -B scripts/check-hics-isolation.py",
-      "observed": "Код 1. Нет адаптера, прямые вызовы в palette.cpp:59 и desktop.rs:186,203."
+      "condition": "Запуск и чтение палитры изолированы в hics-fm-hics",
+      "route": "desktop.rs → wrap_launch, HicsPalette → shell_palette.cpp",
+      "expected": "Передача аргументов без shell, прямой запуск без адаптера, загрузка и обновление цветов",
+      "observed": "Маркерный аудит прошёл. Вызовы поиска launcher и путь схемы сосредоточены в адаптере.",
+      "verdict": "PASS",
+      "check": "scripts/test-shell-adapter.sh и тест аргументов",
+      "probes": [
+        "script:shell-adapter",
+        "rust:hics-fm-hics:tests::fallback_and_wrapped_launch_preserve_raw_arguments"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Уточнено название проверки изоляции. Перенос запуска и палитры в hics-fm-hics проверен вместе с отдельным контролем маркеров и графа зависимостей."
 }

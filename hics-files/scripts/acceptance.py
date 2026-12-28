@@ -702,6 +702,12 @@ def audit_script(stage,text):
     elif stage=="script:error-context":
         require("PASS REQ-ENG-039 no anyhow in runtime crates; typed context and source fields present" in text,
                 "error context audit incomplete")
+    elif stage=="script:shell-adapter":
+        exact_lines(text,["PASS core shell marker check",
+                          "PASS known shell contract markers confined to adapter",
+                          "PASS shell palette and absent-shell fallback"])
+        require("PASS: initial palette, atomic replacement, 74 roles," in text,
+                "palette watcher probe incomplete")
     elif stage=="script:palette-coverage":
         require(re.search(r"^PASS REQ-KBD-093 palette covers [0-9]+ registry actions and 43 interaction rows$", text, re.M),
                 "palette coverage report incomplete")
@@ -1467,6 +1473,7 @@ def commands(out,binary,cases,selected,base):
         "script:reproducible":["bash","scripts/check-reproducible.sh"],
         "script:typed-properties":PY+["scripts/check-typed-properties.py"],
         "script:ux004":PY+["scripts/check-ux004-paired-actions.py"],
+        "script:shell-adapter":["bash","scripts/test-shell-adapter.sh"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],
         "script:preview-clipboard":["bash","qa/interaction/preview.sh",str(binary),str(out/"preview-clipboard")],

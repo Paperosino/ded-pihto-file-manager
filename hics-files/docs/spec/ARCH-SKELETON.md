@@ -36,7 +36,7 @@ hics-files/
     hics-fm-search/           # поиск и индекс
     hics-fm-testkit/          # фейковые бэкенды, генераторы деревьев, бенч-харнесс F-01 → core, vfs, backend-local (только dev)
     hics-fm-test-fs/          # дисковые проверки имён без зависимостей от бэкендов (только dev)
-    hics-fm-hics/             # адаптер к HICS: тема, поиск в оболочке, панель задач
+    hics-fm-hics/             # адаптер HICS: схема цветов и запуск через hics-launch, далее поиск и панель задач
     # бинари:
     #   hics-fm-app     — приложение
     #   hics-fm-cli     — CLI

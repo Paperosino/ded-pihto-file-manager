@@ -1946,6 +1946,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hics-fm-hics"
+version = "0.1.0"
+
+[[package]]
 name = "hics-fm-meta"
 version = "0.1.0"
 dependencies = [
@@ -1998,6 +2002,7 @@ dependencies = [
  "hics-fm-backend-gvfs",
  "hics-fm-backend-local",
  "hics-fm-core",
+ "hics-fm-hics",
  "hics-fm-meta",
  "hics-fm-ops",
  "hics-fm-search",

@@ -12,7 +12,10 @@ static void fail(const char *msg) {
   std::exit(5);
 }
 static bool offered;
-Qt::DropAction QDrag::exec(Qt::DropActions, Qt::DropAction) {
+Qt::DropAction QDrag::exec(Qt::DropActions actions, Qt::DropAction preferred) {
+  if (qEnvironmentVariable("CASE") == "search" &&
+      (actions != Qt::CopyAction || preferred != Qt::CopyAction))
+    fail("search must offer copy only");
   auto expected = QUrl::fromLocalFile(QDir::homePath() + "/needle #1.txt");
   offered = mimeData() && mimeData()->hasFormat("text/uri-list") &&
             mimeData()->urls() == QList<QUrl>{expected};

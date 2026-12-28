@@ -6847,7 +6847,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-162.json",
-        "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots"
+        "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots",
+        "docs/implementation/audits/eng162-integration.md"
       ],
       "remaining": "В локальных refs найдена версия приложения 0.1.0, тегов нет. Нужен реальный профиль предыдущего MAJOR. Версия схемы 1 не доказывает миграцию между выпусками (§10.4)."
     },
@@ -9699,16 +9700,17 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 200,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-core",
-        "scripts/check-hics-isolation.py"
+        "scripts/check-hics-isolation.py",
+        "crates/hics-fm-hics/src/lib.rs",
+        "crates/hics-fm-hics/cpp/shell_palette.cpp"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-162.json",
         "docs/implementation/OVERNIGHT_20261228.md"
-      ],
-      "remaining": "Перенести чтение палитры и запуск через hics-launch за трейты hics-fm-hics. Изменения runtime и Qt исключены из среза."
+      ]
     },
     {
       "id": "REQ-INT-163",
@@ -33486,7 +33488,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1089,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/navigation.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
@@ -33502,8 +33504,7 @@
         "qa/paste-focus/run.sh",
         "qa/paste-focus/saved.cpp",
         "docs/implementation/VFS_MIGRATION.md"
-      ],
-      "remaining": "Завершить единую приёмку после исправления профилей drag-views и drop-routing, включая workspace ≤60 с и просмотр итоговых кадров."
+      ]
     },
     {
       "id": "REQ-VFS-103",

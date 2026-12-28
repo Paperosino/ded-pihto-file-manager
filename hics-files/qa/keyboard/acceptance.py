@@ -2375,7 +2375,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         f"light unpaired={theme_coverage(light)}, aliases {alias_detail}, missing={alias_missing}, "
         f"mis-mapped={alias_mis_mapped}, targets not in contrast pairs={alias_uncovered}",
     )
-    palette_cpp = read_text(root / "crates/hics-fm-qt/cpp/palette.cpp")
+    palette_cpp = read_text(root / "crates/hics-fm-hics/cpp/shell_palette.cpp")
     palette_tests = read_text(root / "tests/palette.cpp")
     tokens = read_text(root / "qml/Hics/Files/TokenValues.js")
     theme_role_ok = all(part in theme_text for part in (

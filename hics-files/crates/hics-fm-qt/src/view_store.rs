@@ -963,6 +963,48 @@ mod tests {
     }
 
     #[test]
+    fn migrate_unversioned_view_profile() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("views.json");
+        let source = include_bytes!("../tests/fixtures/views-unversioned.json");
+        fs::write(&path, source)?;
+        let loaded = read_store_at(Some(path.clone()), Default::default())?;
+        assert_eq!(fs::read(&path)?.as_slice(), source.as_slice());
+        let snapshot = loaded.views.snapshot();
+        let [(key, state, bits)] = snapshot.as_slice() else {
+            return Err(invalid("expected one legacy folder"));
+        };
+        assert_eq!(key, "file:///var/tmp/dpfm/view-flush1/home");
+        assert_eq!(state.column_widths, [0, 137, 0, 0]);
+        assert_eq!(state.used, 3);
+        assert_eq!(bits.bits(), 16);
+        let entries = [(key.clone(), state.clone())];
+        let overrides = [(key.clone(), bits.bits())];
+        save_at(&path, &entries, loaded.views.global(), &overrides)?;
+        let first = fs::read(&path)?;
+        let saved: serde_json::Value = serde_json::from_slice(&first).map_err(invalid)?;
+        assert_eq!(saved["version"], 1);
+        let restored = read_store_at(Some(path.clone()), Default::default())?;
+        assert_eq!(restored.views.snapshot(), snapshot);
+        assert_eq!(restored.views.global(), loaded.views.global());
+        save_at(&path, &entries, restored.views.global(), &overrides)?;
+        assert_eq!(fs::read(&path)?, first);
+        Ok(())
+    }
+
+    #[test]
+    fn migrate_legacy_alias_preserves_opaque_fields() -> io::Result<()> {
+        let migrated = decode_document(br#"{"views":{"/a b":{"future":1.00}}}"#)?;
+        assert_eq!(migrated.get("version").map(Fragment::get), Some("1"));
+        let views = object(migrated.get("views").ok_or_else(|| invalid("missing views"))?.get())?;
+        assert_eq!(views.len(), 1);
+        let record =
+            object(views.get("file:///a%20b").ok_or_else(|| invalid("missing URI"))?.get())?;
+        assert_eq!(record.get("future").map(Fragment::get), Some("1.00"));
+        Ok(())
+    }
+
+    #[test]
     fn legacy_tab_profile_round_trip_preserves_duplicate_slots() -> io::Result<()> {
         use serde_json::json;
         let tmp = tempfile::tempdir()?;
@@ -1130,6 +1172,8 @@ mod tests {
         let mut cases = vec![
             serde_json::json!({"global":[],"views":[]}),
             serde_json::json!({"version":999}),
+            serde_json::json!({"version":0}),
+            serde_json::json!({"version":null}),
             serde_json::json!({"version":"1"}),
             serde_json::json!({"views":{"/good":{},"/bad":[]}}),
             serde_json::json!({"views":{"relative":{}}}),

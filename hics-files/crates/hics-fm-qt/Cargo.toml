@@ -21,6 +21,7 @@ hics-fm-meta = { version = "0.1", path = "../hics-fm-meta" }
 hics-fm-storage = { version = "0.1", default-features = false, path = "../hics-fm-storage" }
 hics-fm-unicode = { version = "0.1", path = "../hics-fm-unicode" }
 hics-fm-core.workspace = true
+hics-fm-hics.workspace = true
 regex-syntax = "~0.8.12"
 hics-fm-ops.workspace = true
 hics-fm-vfs.workspace = true

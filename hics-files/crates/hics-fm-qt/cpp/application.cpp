@@ -6887,13 +6887,13 @@ void SmokeProbe::check() {
             if (!themedRow) return;
             const auto state = qEnvironmentVariable("XDG_STATE_HOME");
             if (state != QFileInfo(QDir::homePath()).absolutePath() + "/state"
-                || !QDir().mkpath(state + "/hics")) { finishSmoke(685); return; }
+                || !QDir().mkpath(QFileInfo(HicsPalette::schemePath(state)).absolutePath())) { finishSmoke(685); return; }
             QJsonObject colours;
             const auto defaults = hicsFallbackColours();
             for (auto i = defaults.cbegin(); i != defaults.cend(); ++i)
                 colours.insert(i.key(), i.value().toString().mid(1));
             colours.insert("primary", "90cef4");
-            QFile file(state + "/hics/scheme.json");
+            QFile file(HicsPalette::schemePath(state));
             const auto json = QJsonDocument(QJsonObject{{"colours", colours}}).toJson();
             if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly) || file.write(json) != json.size()) {
                 finishSmoke(686); return;

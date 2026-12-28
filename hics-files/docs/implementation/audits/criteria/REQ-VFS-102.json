@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-VFS-102",
   "spec": "| REQ-VFS-102 | Каждый бэкенд объявляет `capabilities()`; UI не предлагает неподдерживаемое | MUST | §5 | попытка записи в read-only бэкенд блокируется до операции |",
-  "build": "10a85cf2, Linux x86_64, Qt offscreen software",
+  "build": "2ffadba16ec0a9daf7be467e784ef52b2a98932a",
   "review": "Аудит обнаружил обход через горячие клавиши и DnD из поиска. Проверка в приложении сопоставлена с состоянием файлов после выхода. Пробы перетаскивания используют Qt без внешнего композитора.",
   "criteria": [
     {
@@ -68,14 +68,29 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Поиск предлагает только копирование при перетаскивании",
+      "route": "format.cpp → QDrag::exec",
+      "expected": "Предлагаемое и основное действие равны CopyAction",
+      "observed": "Оба вызова передают CopyAction, проба проверяет аргументы до передачи платформе.",
+      "verdict": "PASS",
+      "check": "qa/drag-views/run.sh",
+      "probes": [
+        "script:drag-views"
+      ]
+    },
+    {
       "condition": "Итоговая приёмка",
-      "route": "acceptance.py на 765faddf",
-      "expected": "Все стадии и финальный протокол",
-      "observed": "1731 passed, 4 skipped, 70,7 с при лимите 60 с",
-      "verdict": "FAIL",
-      "reason": "Завершить единую приёмку после исправления профилей drag-views и drop-routing, включая workspace ≤60 с и просмотр итоговых кадров.",
-      "probes": [],
-      "check": "check-test-suite.py --ci"
+      "route": "run15 на 2ffadba1",
+      "expected": "Workspace ≤60 с, drag-views, drop-routing, просмотр кадров",
+      "observed": "1750 прошли, 4 пропуска, 38,8 с. Проверены переносы и 12 выбранных кадров, включая возврат из колонок в список.",
+      "verdict": "PASS",
+      "probes": [
+        "script:drag-views",
+        "script:drop-routing",
+        "gui:VIEWS"
+      ],
+      "check": "scripts/check-test-suite.py --ci, qa/drag-views, qa/drop-routing"
     }
-  ]
+  ],
+  "criteria_change": "В дополнение к итоговой приёмке выделен самостоятельный запрет MoveAction в поиске. Прежнее превышение 70,7 с проверено повторно."
 }

@@ -8,6 +8,7 @@ class HicsPalette final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap colours READ colours NOTIFY coloursChanged)
 public:
+    static QString schemePath(const QString& state);
     explicit HicsPalette(QObject* parent = nullptr);
     QVariantMap colours() const { return m_colours; }
     Q_INVOKABLE QVariantMap display(int mode, bool light, bool high) const;

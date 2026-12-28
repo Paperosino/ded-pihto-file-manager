@@ -119,7 +119,7 @@ graph TD
 | `hics-fm-backend-kio` | опциональный мост к KIO-воркерам (совместимость с KDE) | нет | `KioBackend` |
 | `hics-fm-fuse` | FUSE-мост «URI → локальный путь» для чужих приложений | да | `UriMount` |
 | `hics-fm-src` | места, закладки, теги, недавние | да | `PlacesModelCore`, `TagStore` |
-| `hics-fm-hics` | адаптер к HICS: тема, провайдер поиска, панель задач | да | `HicsTheme`, `HicsSearchProvider` |
+| `hics-fm-hics` | адаптер к HICS: схема цветов, запуск приложений, провайдер поиска, панель задач | да | `HicsTheme`, `HicsSearchProvider` |
 | `hics-fm-app` | бинарь, wiring | нет | `main` |
 | `hics-fm-cli` | CLI-операции | да (бинарь) | — |
 | `hics-fm-thumbd` | бинарь: изолированный генератор миниатюр (sandbox) | нет | `main` |

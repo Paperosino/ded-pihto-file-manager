@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 exclude = ["fuzz", "vendor/qt-build-utils", "vendor/suppaftp", "vendor/lopdf"]
-members = ["crates/hics-fm-api", "crates/hics-fm-test-fs", "crates/hics-fm-meta", "crates/hics-fm-backend-archive", "crates/hics-fm-testkit", "crates/hics-fm-backend-gvfs", "crates/hics-fm-storage", "crates/hics-fm-search", "crates/hics-fm-unicode", "crates/hics-fm-core", "crates/hics-fm-vfs", "crates/hics-fm-backend-local", "crates/hics-fm-cli", "crates/hics-fm-qt", "crates/hics-fm-app", "crates/hics-fm-ops"]
+members = ["crates/hics-fm-hics", "crates/hics-fm-api", "crates/hics-fm-test-fs", "crates/hics-fm-meta", "crates/hics-fm-backend-archive", "crates/hics-fm-testkit", "crates/hics-fm-backend-gvfs", "crates/hics-fm-storage", "crates/hics-fm-search", "crates/hics-fm-unicode", "crates/hics-fm-core", "crates/hics-fm-vfs", "crates/hics-fm-backend-local", "crates/hics-fm-cli", "crates/hics-fm-qt", "crates/hics-fm-app", "crates/hics-fm-ops"]
 
 [workspace.package]
 # Local Git repository until a public remote is configured.
@@ -12,6 +12,7 @@ rust-version = "1.85"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
+hics-fm-hics = { version = "0.1", path = "crates/hics-fm-hics" }
 tracing = { version = "~0.1.44", default-features = false, features = ["std"] }
 hics-fm-test-fs = { version = "0.1", path = "crates/hics-fm-test-fs" }
 hics-fm-ops = { version = "0.1", path = "crates/hics-fm-ops" }

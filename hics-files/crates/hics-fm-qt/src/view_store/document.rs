@@ -80,18 +80,32 @@ pub(super) fn override_bits(
         .transpose()
 }
 
+const VIEW_SCHEMA: u64 = 1;
+
 pub(super) fn decode_document(body: &[u8]) -> io::Result<JsonObject> {
-    let document = object(std::str::from_utf8(body).map_err(invalid)?)?;
+    let mut document = object(std::str::from_utf8(body).map_err(invalid)?)?;
     if let Some(version) = document.get("version") {
         let version: u64 = serde_json::from_str(version.get()).map_err(invalid)?;
-        if version != 1 {
+        if version != VIEW_SCHEMA {
             return Err(invalid("unsupported view state version"));
         }
     }
     if let Some(global) = document.get("global") {
         parse_state(global.get())?;
     }
-    canonical_records(&document)?;
+    let records = canonical_records(&document)?;
+    // Before the version marker, folder keys could be native absolute paths.
+    // Normalize only in memory. Publication still requires a successful user save.
+    if !document.contains_key("version") {
+        if document.contains_key("views") {
+            let views = records
+                .into_iter()
+                .map(|(key, fields)| Ok((key, raw_object(&fields)?)))
+                .collect::<io::Result<JsonObject>>()?;
+            document.insert("views".into(), raw_object(&views)?);
+        }
+        document.insert("version".into(), Fragment::typed(&VIEW_SCHEMA)?);
+    }
     Ok(document)
 }
 
@@ -194,6 +208,6 @@ pub(super) fn merge_document(
     let global = merge_state(old_global, global, None)?;
     document.insert("global".into(), raw_object(&global)?);
     document.insert("views".into(), raw_object(&views)?);
-    document.insert("version".into(), Fragment::typed(&1)?);
+    document.insert("version".into(), Fragment::typed(&VIEW_SCHEMA)?);
     Ok(())
 }

@@ -213,7 +213,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         const auto config = base + "/config/";
         const auto dirs = config + "user-dirs.dirs";
         const auto locale = config + "user-dirs.locale";
-        const auto scheme = base + "/state/hics/scheme.json";
+        const auto scheme = HicsPalette::schemePath(base + "/state");
         if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(base + "/places-fixture")) {
             fail("not a private XDG fixture"); return;
         }
