@@ -11,6 +11,9 @@ use std::time::Instant;
 const NAME: &str = "last-panic.json";
 const READ: OFlags = OFlags::RDONLY.union(OFlags::CLOEXEC).union(OFlags::NOFOLLOW);
 const LIMIT: u64 = 512;
+const RESOLVE: fs::ResolveFlags = fs::ResolveFlags::BENEATH
+    .union(fs::ResolveFlags::NO_MAGICLINKS)
+    .union(fs::ResolveFlags::NO_SYMLINKS);
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -21,16 +24,20 @@ struct Report {
     uptime_s: u64,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NativeReport {
+    schema: u8,
+    version: String,
+    signal: String,
+}
+
 fn path() -> Option<PathBuf> {
     let absolute = |name| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
     absolute("XDG_STATE_HOME")
         .or_else(|| absolute("HOME").map(|p| p.join(".local/state")))
         .map(|p| p.join("hics-fm/crashes"))
 }
-
-const RESOLVE: fs::ResolveFlags = fs::ResolveFlags::BENEATH
-    .union(fs::ResolveFlags::NO_MAGICLINKS)
-    .union(fs::ResolveFlags::NO_SYMLINKS);
 
 fn directory(path: &Path, create: bool) -> io::Result<File> {
     if !path.is_absolute() || path.components().any(|c| matches!(c, Component::ParentDir)) {
@@ -156,14 +163,6 @@ fn load(path: &Path) -> io::Result<Report> {
         return Err(io::ErrorKind::InvalidData.into());
     }
     Ok(report)
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct NativeReport {
-    schema: u8,
-    version: String,
-    signal: String,
 }
 
 pub(super) fn show(mut out: impl Write, native: bool) -> io::Result<()> {

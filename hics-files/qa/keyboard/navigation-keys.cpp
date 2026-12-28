@@ -7,6 +7,7 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 
@@ -96,6 +97,80 @@ static void probe(QQuickWindow *original, QQmlEngine *engine) {
   const auto home = "/work/home";
   const auto child = "/work/home/child";
   at(0, 1, home, "start");
+  QSignalSpy transfer(w, SIGNAL(pendingTransferChanged()));
+  QSignalSpy paste(w, SIGNAL(pasteViewChanged()));
+  if (!transfer.isValid() || !paste.isValid())
+    qFatal("Missing transfer signals");
+  auto *menu = view->findChild<QObject *>("keyboardPasteAsMenu");
+  auto *picker = w->findChild<QObject *>("pastePicker");
+  if (!menu || !picker)
+    qFatal("Missing paste controls");
+  auto opened = [](QObject *control) {
+    return control->property("opened").toBool();
+  };
+  QTest::keyClick(w, Qt::Key_V, ctrlShift);
+  wait([&] { return opened(menu) && menu->property("count").toInt() == 3 &&
+                    menu->property("currentIndex").toInt() == 0; }, "paste modes");
+  for (int i = 1; i < 3; ++i) {
+    QTest::keyClick(w, Qt::Key_Down);
+    wait([&] { return menu->property("currentIndex").toInt() == i; },
+         "next paste mode");
+  }
+  QTest::keyClick(w, Qt::Key_Escape);
+  wait([&] { return !menu->property("visible").toBool(); }, "close paste modes");
+  at(0, 1, home, "return from paste modes");
+  for (bool alternate : {false, true}) {
+    QTest::keyClick(w, alternate ? Qt::Key_V : Qt::Key_Insert,
+                    alternate ? ctrlAlt : ctrlShift);
+    wait([&] { return opened(picker) && picker->property("foldersOnly").toBool() &&
+                      picker->property("currentUri").toString() == "file:///work/home"; },
+         "paste destination");
+    QTest::keyClick(w, Qt::Key_Escape);
+    wait([&] { return !picker->property("visible").toBool() &&
+                      w->property("canPasteFiles").toBool(); }, "cancel paste destination");
+    at(0, 1, home, "return from paste destination");
+  }
+  if (!transfer.empty() || !paste.empty())
+    qFatal("Cancelled paste started a transfer");
+  QTest::keyClick(w, Qt::Key_V, ctrlShift);
+  wait([&] { return opened(menu); }, "reopen paste modes");
+  QTest::keyClick(w, Qt::Key_Down);
+  QTest::keyClick(w, Qt::Key_Return);
+  wait([&] { return w->property("pasteMode").toString() == "copy" &&
+                    !paste.empty() && w->property("canPasteFiles").toBool() &&
+                    !menu->property("visible").toBool(); }, "choose copy");
+  at(0, 1, home, "return after copy");
+  fprintf(stderr, "PASS paste modes cancel copy focus\n");
+  paste.clear();
+  QTest::keyClick(w, Qt::Key_V, ctrlAlt);
+  wait([&] { return opened(picker) && picker->property("settled").toBool(); },
+       "choose paste folder");
+  auto tabTo = [&](const char *name) {
+    auto *item = picker->findChild<QQuickItem *>(name);
+    if (!item)
+      qFatal("Missing %s", name);
+    for (int n = 0; n < 32 && !item->hasActiveFocus(); ++n)
+      QTest::keyClick(w, Qt::Key_Tab);
+    if (!item->hasActiveFocus())
+      qFatal("Cannot Tab to %s", name);
+  };
+  tabTo("pasteFolderFolderList");
+  QTest::keyClick(w, Qt::Key_Return);
+  const QString target = "file:///work/home/child";
+  wait([&] { return picker->property("settled").toBool() &&
+                    picker->property("currentUri").toString() == target; },
+       "enter paste destination");
+  tabTo("pasteFolderConfirm");
+  QTest::keyClick(w, Qt::Key_Space);
+  wait([&] {
+    auto gate = w->property("lastDropGate").value<QJSValue>();
+    return !transfer.empty() && !paste.empty() &&
+           gate.property("destination").toString() == target &&
+           gate.property("canPasteFiles").toBool() &&
+           w->property("canPasteFiles").toBool();
+  }, "confirmed paste destination");
+  at(0, 1, home, "return after folder");
+  fprintf(stderr, "PASS paste destination cancel child focus\n");
   QTest::keyClick(w, Qt::Key_Home);
   QTest::keyClick(w, Qt::Key_Return);
   at(0, 1, child, "enter child");

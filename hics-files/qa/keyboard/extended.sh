@@ -6,6 +6,7 @@ mkdir "$2"
 for suite in grouping projections tabs search picker split preview template regex; do
     bash "qa/keyboard/$suite.sh" "$1" "$2/$suite"
 done
+bash qa/keyboard/preview.sh "$1" "$2/navigation" navigation
 bash qa/keyboard/routes.sh "$1" "$2/ancestors" ancestors
 bash qa/keyboard/routes.sh "$1" "$2/transfers" transfers
 TMPDIR=$(realpath "$2") QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QSG_RENDER_LOOP=basic QML_DISABLE_DISK_CACHE=1 \

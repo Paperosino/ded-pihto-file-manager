@@ -81,7 +81,7 @@ ApplicationWindow {
                                               || recoveryDialog.visible || searchDialog.visible
                                               || !!storageDialogRef?.visible || permanentDelete.visible
                                               || view.confirmingTrash || !!secondaryLoader.item?.fileView.confirmingTrash
-                                              || moveDialog.visible || quickView.visible
+                                              || moveDialog.visible || pastePicker.visible || quickView.visible
                                               || widePlaces.editorOpen
                                               || narrowPlacesSidebar.editorOpen
     readonly property bool otherModalOpen: unrelatedModalOpen || copyDialog.visible
@@ -3308,6 +3308,44 @@ ApplicationWindow {
         onAboutToShow: returnFocusItem = window.activeFileView
         returnFocusItem: window.activeFileView
     }
+    FilePicker {
+        id: pastePicker
+        objectName: "pastePicker"
+        controlPrefix: "pasteFolder"
+        localOnly: true
+        category: "paste"
+        mode: FilePicker.SelectFolder
+        accessibleName: qsTr("Paste into folder")
+        confirmText: qsTranslate("FileView", "Paste")
+        property string targetUri: ""
+        property var sourceModel: null
+        function choose(owner) {
+            if (!owner?.pasteEnabled || !window.canPasteFiles)
+                return;
+            returnFocusItem = owner;
+            sourceModel = owner.activeDirectoryModel;
+            startDirectory = sourceModel.canonicalLocation(owner.activeLocation);
+            targetUri = "";
+            open();
+        }
+        onOpened: window.announceOpened(accessibleName, false)
+        onPicked: (uris, sources) => targetUri = uris[0]
+        onClosed: {
+            const owner = returnFocusItem;
+            const target = targetUri;
+            targetUri = "";
+            if (!target)
+                return;
+            if (!owner || owner !== window.activeFileView || !sourceModel ||
+                    owner.activeDirectoryModel !== sourceModel || sourceModel.busy ||
+                    sourceModel.canonicalLocation(owner.activeLocation) !== startDirectory ||
+                    !owner.pasteEnabled || !window.canPasteFiles) {
+                trashErrorBanner.show(qsTr("The destination is unavailable."));
+                return;
+            }
+            window.beginTransfer(owner, "", target, -1, "");
+        }
+    }
     MoveDialog {
         id: moveDialog
         property var ownerModel: null
@@ -5722,10 +5760,19 @@ ApplicationWindow {
                  !activeFileView.typeAheadText.length
     }
     Shortcut {
-        onActivated: activeFileView.pasteIntoSelectedFolder()
-        sequences: window.keysFor("pasteInto", ["Ctrl+Shift+V"])
+        onActivated: registry.dispatch("pasteAs")
+        sequences: window.keysFor("pasteAs", ["Ctrl+Shift+V"])
         autoRepeat: false
-        enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1
+        enabled: activeFileView.activeFocus
+                 && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy &&
+                 !folder.creatingDirectory && !activeFileView.newFolderEditing &&
+                 !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length
+    }
+    Shortcut {
+        onActivated: registry.dispatch("pasteInto")
+        sequences: window.keysFor("pasteInto", ["Ctrl+Shift+Insert", "Ctrl+Alt+V"])
+        autoRepeat: false
+        enabled: activeFileView.activeFocus
                  && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy &&
                  !folder.creatingDirectory && !activeFileView.newFolderEditing &&
                  !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length
@@ -6169,12 +6216,13 @@ ApplicationWindow {
                                                                               !window.pasteJobsIdle
                                                                               ? qsTr("Wait for the current operation to finish") :
                                                                                 ""), ()
-                => activeFileView.requestPaste()), action("pasteInto", qsTr("Paste into folder"),
-                                                          "content_paste", ["Ctrl+Shift+V"], busy
-                                                          || (activeFileView.selectionCount === 1
-                                                              ? "" : qsTr("Select one folder")), ()
-                                                          => activeFileView.pasteIntoSelectedFolder(
-                                                                 )), action("moveTo", qsTr(
+                => activeFileView.requestPaste()), action(
+                "pasteAs", qsTranslate("FileView", "Paste as"), "content_paste", ["Ctrl+Shift+V"],
+                busy || (window.pasteJobsIdle ? "" : qsTr("Wait for the current operation to finish")),
+                () => activeFileView.openPasteAs()), action(
+                "pasteInto", qsTr("Paste into folder"), "content_paste", ["Ctrl+Shift+Insert", "Ctrl+Alt+V"],
+                busy || (window.pasteJobsIdle ? "" : qsTr("Wait for the current operation to finish")),
+                () => pastePicker.choose(activeFileView)), action("moveTo", qsTr(
                                                                                 "Move to…"),
                                                                             "drive_file_move", [],
                                                                             needsSelection || (
@@ -6323,7 +6371,7 @@ ApplicationWindow {
                                                                     false))].concat(groupingActions, providerActions, numberedTabs)
         function action(code, title, symbol, keys, reason, run) {
             if (folder.volumeReadOnly && ["createTar", "createAesZip", "extractHere", "newFolder", "newFile", "createTemplate", "groupSelection",
-                                          "rename", "batchRename", "cut", "paste", "pasteInto",
+                                          "rename", "batchRename", "cut", "paste", "pasteAs", "pasteInto",
                                           "moveTo", "trash", "deletePermanent"].includes(code))
                 reason = window.readOnlyReason(folder);
             const binding = window.bindingNames[code] || (keys.length ? code : "");

@@ -4242,7 +4242,7 @@
         "docs/implementation/audits/criteria/REQ-ENG-016.json",
         "docs/implementation/audits/eng016-0901.md"
       ],
-      "remaining": "Синтаксическая проверка и положительные/отрицательные фикстуры готовы; в workspace остаются 514 обратных переходов порядка в 227 из 558 файлов. Массовая механическая перестановка не выполнялась по прямому ограничению задания; полный перечень остатка для интегратора — в docs/implementation/audits/eng016-0901.md."
+      "remaining": "В run170 обнаружено 516 обратных переходов в 226 из 567 файлов. Проверить порядок либо обосновать отступления. Перечень в eng016-0901.md относится к прежней ревизии."
     },
     {
       "id": "REQ-ENG-017",
@@ -9969,9 +9969,11 @@
         "qa/address-web/reject.sh",
         "qa/address-web/rejected.cpp",
         "crates/hics-fm-qt/cpp/application.cpp",
-        "docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md"
+        "docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md",
+        "qa/keyboard/navigation-keys.cpp",
+        "qa/keyboard/equivalence.py"
       ],
-      "remaining": "Свежие all.sh/extended.sh/keymap и K/M прошли; полная матрица эквивалентов всех действий мыши по 67 QML-файлам, диалогам, контекстным меню и 33 исключениям §13 не составлена и не подтверждена."
+      "remaining": "Свежие all.sh/extended.sh/keymap и K/M прошли; полная матрица эквивалентов всех действий мыши по 67 QML-файлам, диалогам, контекстным меню и 31 исключению §13 не составлена и не подтверждена."
     },
     {
       "id": "REQ-KBD-002",
@@ -11663,7 +11665,9 @@
         "docs/implementation/audits/keyboard-693cd117.md",
         "docs/implementation/FILE_ACTIONS.md",
         "qa/keyboard/extended.sh",
-        "qa/keyboard/all.sh"
+        "qa/keyboard/all.sh",
+        "qa/keyboard/navigation-keys.cpp",
+        "qa/keyboard/equivalence.py"
       ],
       "remaining": "Подтверждены §8.2.1–8.2.2, часть §8.2.5 и 20 маршрутов §15 на ddff4d6e. Открыты: VIEW-102/108 параметры/восстановление, SRC-102 недоступное избранное, OPS-135/142 замена/слияние/повтор отчёта, NET-163 и ARCV-171/172 сеть/архивы, META-141/142 теги/атрибуты, KBD-133 конфликт переназначения, API-123 внешнее действие, INT-191/192 портал и замеры §8.2.7."
     },

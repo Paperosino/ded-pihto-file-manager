@@ -13,6 +13,8 @@ const LAST: &str = "local.opened-at-ns";
 const XATTR_OPENED: &str = "user.hics.opened";
 const XATTR_OPENED_AT: &str = "user.hics.opened-at-ns";
 
+type WriteAttribute = fn(&File, &str, Option<&str>, &str) -> Result<()>;
+
 struct FileLock<'a>(&'a File);
 impl Drop for FileLock<'_> {
     fn drop(&mut self) {
@@ -53,8 +55,6 @@ fn read_portable_at(file: &File) -> Result<Option<u128>> {
         Err(error) => Err(error),
     }
 }
-
-type WriteAttribute = fn(&File, &str, Option<&str>, &str) -> Result<()>;
 
 fn write_portable(file: &File, key: &str, value: &str, write: WriteAttribute) -> Result<()> {
     for _ in 0..2 {

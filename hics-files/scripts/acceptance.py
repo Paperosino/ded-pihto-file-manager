@@ -63,8 +63,8 @@ def audit_keymap(stage, text):
     expected = {
         "script:keyboard-routes": ["PASS §13 application routes 105 106"],
         "script:keyboard-extended": [
-            "PASS §13 application routes 28 29 104 112",
-            "PASS §13 isolated Qt rows=87, keys=95, separate application rows=6, exceptions=33"],
+            "PASS §13 application routes 14 15 28 29 104 112",
+            "PASS §13 isolated Qt rows=87, keys=95, separate application rows=8, exceptions=31"],
     }
     if stage in expected:
         actual = [line for line in text.splitlines() if line.startswith("PASS §13")]

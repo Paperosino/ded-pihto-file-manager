@@ -37,6 +37,8 @@ Qt offscreen software выполняется автоматически из qa/
 | 11 | Копировать | `Ctrl+C` | `Ctrl+Insert`, `yy` | вид | 2 | view | copy |
 | 12 | Вырезать | `Ctrl+X` | — | вид | 2 | view | cut |
 | 13 | Вставить | `Ctrl+V` | `Shift+Insert`, `p` | вид | 2 | view | paste |
+| 14 | Вставить как | `Ctrl+Shift+V` | `P` | вид | 2 | route | navigation/modes |
+| 15 | Вставить в папку… | `Ctrl+Alt+V` | — | вид | 2 | route | navigation/destination |
 | 16 | Выделить всё | `Ctrl+A` | — | вид | 2 | view | all |
 | 17 | Инвертировать | `Ctrl+Shift+A` | — | вид | 2 | view | invert |
 | 18 | Выделить по шаблону | `Ctrl+Shift+S` | — | вид | 2 | window | pattern |

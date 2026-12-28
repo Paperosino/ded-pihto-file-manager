@@ -17,23 +17,6 @@ pub enum NameTextError {
     Name(#[from] NameError),
 }
 
-/// Unicode Bidi_Control property, Unicode PropList: 061C, 200E–200F,
-/// 202A–202E and 2066–2069. Joiners and ordinary RTL letters are not controls.
-fn bidi_control(c: char) -> bool {
-    matches!(c, '\u{061C}' | '\u{200E}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
-}
-fn escaped_char(c: char) -> bool {
-    c == '\\'
-        || c.is_control()
-        || matches!(c, '\u{2028}' | '\u{2029}' | '\u{FFFD}')
-        || bidi_control(c)
-}
-/// Whether one-line name/address text needs visible escaping. Ordinary RTL
-/// letters, combining sequences and emoji joiners remain unchanged.
-#[must_use]
-pub fn needs_text_escaping(text: &str) -> bool {
-    text.chars().any(escaped_char)
-}
 impl EntryName {
     /// Whether a single-line rename field needs explicit byte escapes.
     ///
@@ -162,6 +145,24 @@ impl EntryName {
     pub fn contains_bidi_controls(&self) -> bool {
         self.as_bytes().utf8_chunks().any(|chunk| chunk.valid().chars().any(bidi_control))
     }
+}
+
+/// Unicode Bidi_Control property, Unicode PropList: 061C, 200E–200F,
+/// 202A–202E and 2066–2069. Joiners and ordinary RTL letters are not controls.
+fn bidi_control(c: char) -> bool {
+    matches!(c, '\u{061C}' | '\u{200E}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+fn escaped_char(c: char) -> bool {
+    c == '\\'
+        || c.is_control()
+        || matches!(c, '\u{2028}' | '\u{2029}' | '\u{FFFD}')
+        || bidi_control(c)
+}
+/// Whether one-line name/address text needs visible escaping. Ordinary RTL
+/// letters, combining sequences and emoji joiners remain unchanged.
+#[must_use]
+pub fn needs_text_escaping(text: &str) -> bool {
+    text.chars().any(escaped_char)
 }
 
 /// Format arbitrary POSIX bytes for a single log line, preserving readable Unicode.

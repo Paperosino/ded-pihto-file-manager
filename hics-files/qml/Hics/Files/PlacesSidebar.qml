@@ -987,6 +987,13 @@ Rectangle {
                         }
                     }
                     Accessible.role: heading ? Accessible.Button : Accessible.ListItem
+                    Accessible.focusable: true
+                    Accessible.selected: destination.model.uri.length > 0
+                                          && destination.model.available
+                                          && sidebar.currentUri === destination.model.uri
+                    Accessible.focused: button.activeFocus
+                                        || (destinations.activeFocus
+                                            && destinations.currentIndex === destination.index)
                     Accessible.checkable: heading || destination.model.kind === "tag"
                     Accessible.checked: heading ? !sidebar.collapsed(destination.model.group) :
                                                   destination.model.kind === "tag"

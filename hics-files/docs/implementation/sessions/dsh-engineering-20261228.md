@@ -172,3 +172,67 @@ REQ-ENG-016, REQ-KBD-001, REQ-KBD-131 остаются partial с конкрет
 с протоколами, чистый `git status`, затем волна HICS Team на оставшихся
 открытых направлениях. Не запускать повторную приёмку старых met без
 отдельного основания.
+
+### Волна HICS Team `kbd-accessibility-01`
+
+После чистого дерева на `6ef591ca` запущена волна из четырёх субагентов
+(engine, ui, tests, audit). Ведущий подготовил план вне репозитория
+(`/var/tmp/dpfm/dsh-eng/team-plan-01.json`), проверил `status/inventory/resources`,
+выполнил `plan`, `prepare`, `dispatch`, `submit`, `collect`, `verify`,
+`audit`, `integrate --apply` и `cleanup`. Итоговый кандидат
+`fc5ef2de594683e84ef8b7a7aeb664daab7200ef` влит fast-forward в
+`feat/dsh-engineering-acceptance`.
+
+Изменения волны:
+- `crates/hics-fm-app/src/crash.rs`, `crates/hics-fm-core/src/name_text.rs`,
+  `size_format.rs`, `crates/hics-fm-meta/src/opened.rs`,
+  `crates/hics-fm-search/src/saved.rs` — точечно устранены 6 подтверждённых
+  инверсий порядка объявлений REQ-ENG-016; `check-rust-order.py --strict`
+  на пяти файлах: `inversions=0`, `cargo fmt --check` PASS. Требование
+  остаётся `partial`: общий остаток не перемерен и не закрыт.
+- `qml/Hics/Files/PlacesSidebar.qml` — у строк панели мест появились
+  `Accessible.focusable`, `Accessible.selected` по фактическому
+  `currentUri` и `Accessible.focused` для `button.activeFocus` либо
+  списка на текущей строке. Это устраняет потерю `FOCUSED` после `Tab`
+  (K-11) и не привязывает selected к курсору списка.
+- добавлен `qa/keyboard/equivalence.py` — честный статический
+  диагностический отчёт по 67 QML-файлам; 5 self-test PASS, полный
+  прогон намеренно возвращает NOT PROVEN (`uncovered=73`,
+  `exception_gaps=19`, `standard_control_unverified=125`) и нигде не
+  используется как доказательство met. Требования KBD-001/131 остаются
+  `partial`.
+
+Проверки:
+- `agent_team.py verify` на `fc5ef2de` — PASS; evidence
+  `/var/tmp/dpfm/evidence-gc39i0wt`; ведущий осмотрел кадры `PLACES` и
+  `KEYS`, заполнил `review.json`; `scripts/visual/audit.py` — 0 failures.
+- Независимый аудитор (read-only) — `VERDICT pass` на `fc5ef2de`;
+  замечания первой итерации (ложный `selected`, конфликт `Accessible.focused`
+  с K-11, ложное покрытие §13/глобальные методы/небезопасные алиасы в
+  `equivalence.py`) исправлены до повторного аудита.
+- Свежие регрессионные проверки на собранном кандидате (бинарник
+  `b060bcd7…`):
+  - `scripts/test-virtual-rows.sh` — PASS AT-SPI places tab and escape
+    (K-11), весь mouse-набор PASS; сохраняется прежний таймаут
+    `activate_named(..., 'Properties')` в keyboard-части после меню
+    (не является регрессией этой волны, воспроизводился до неё).
+  - `qa/keyboard/live-gate.sh` — `PASS REQ-TEST-082 K=15/15 M=15/15`.
+  - `qa/a11y/orca-live.py` — `PASS §5.3 Orca scenario`, шаги 1–12 PASS
+    (шаг 12: «Корзина. 2 записи»).
+  - `qa/keyboard/acceptance.py` — `112 PASS, 0 FAIL/GAP`;
+    `qa/keyboard/equivalence.py --self-test` — 5/5 PASS.
+- Старые `met` не перепринимались: новых переходов по ним нет, а
+  приоритет пользователя — работать над оставшимися `partial` и
+  `unassessed`; свежие K-11/Orca/K/M использованы как обычные регрессионные
+  проверки затронутого поведения.
+
+Остаточные блокеры без изменений: ENG-147/149 — 19 открытых RustSec при
+пустом `ignore`; ENG-162 — нет реального профиля предыдущей MAJOR;
+KBD-001/131 — нет полной матрицы и runtime-доказательств остальных сценариев
+§8.2; ENG-016 — не перемерен общий остаток 514 инверсий.
+
+Следующий безопасный шаг — продолжить открытые `partial`/`unassessed`
+(например, ENG-016: новый полный отчёт после перестановки; KBD-001/131:
+сценарии §8.2, которые можно проверить без внешних стендов; UX/local
+части). Не запускать переприёмку старых `met` ради изменения хеша
+сборки.

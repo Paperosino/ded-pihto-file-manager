@@ -43,7 +43,7 @@ def manifest():
             raise ValueError(f"Changed §13 row {i}: {row}")
     # Moving coverage into EXCEPTIONS requires a deliberate review. A count
     # alone would accept a swap between a tested row and an unrelated gap.
-    approved = {4, 10, 14, 15, 39, 45, 60, 67, 70, 71, 76, 77, 86, 87, 96,
+    approved = {4, 10, 39, 45, 60, 67, 70, 71, 76, 77, 86, 87, 96,
                 97, 98, 99, 102, 103, 107, 113, 114, 116, 117, 118, 120,
                 121, 122, 123, 124, 125, 126}
     gaps = {i: reason for i, (_, kind, reason) in cases.items() if kind == "gap"}
@@ -207,6 +207,8 @@ def run(cases):
 
 
 ROUTES = {
+    14: ("navigation/modes", "navigation/preview.log", "PASS paste modes cancel copy focus"),
+    15: ("navigation/destination", "navigation/preview.log", "PASS paste destination cancel child focus"),
     28: ("projections/3", "projections/3.log", "PASS 3 columns keyboard traversal and return"),
     29: ("projections/3", "projections/3.log", "PASS 3 columns keyboard traversal and return"),
     104: ("template/1", "template/home/new.md", None),

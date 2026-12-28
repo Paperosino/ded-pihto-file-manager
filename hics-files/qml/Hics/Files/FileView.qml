@@ -1360,31 +1360,9 @@ FocusScope {
             text: qsTr("Paste")
             enabled: root.writableLocation && root.pasteEnabled
         }
-        HicsMenu {
+        PasteModeMenu {
             objectName: "backgroundPasteAsMenu"
-            actionId: "pasteAs"
-            title: qsTr("Paste as")
-            HicsMenuItem {
-                onTriggered: root.pasteAsRequested("move")
-                actionId: "pasteMove"
-                text: qsTr("Move")
-                symbol: "drive_file_move"
-                enabled: root.writableLocation && root.pasteEnabled
-            }
-            HicsMenuItem {
-                onTriggered: root.pasteAsRequested("copy")
-                actionId: "pasteCopy"
-                text: qsTr("Copy")
-                symbol: "content_copy"
-                enabled: root.writableLocation && root.pasteEnabled
-            }
-            HicsMenuItem {
-                onTriggered: root.pasteAsRequested("link")
-                actionId: "pasteLink"
-                text: qsTr("Link")
-                symbol: "link"
-                enabled: root.writableLocation && root.pasteEnabled
-            }
+            owner: root
         }
         MenuSeparator {}
         HicsMenuItem {
@@ -3883,7 +3861,50 @@ FocusScope {
             return;
         pasteIntoRequested(model.rowUri(resolved), resolved, identity);
     }
+    component PasteModeMenu: HicsMenu {
+        required property Item owner
+        actionId: "pasteAs"
+        title: qsTr("Paste as")
+        HicsMenuItem {
+            onTriggered: owner.pasteAsRequested("move")
+            actionId: "pasteMove"
+            text: qsTr("Move")
+            symbol: "drive_file_move"
+            enabled: owner.writableLocation && owner.pasteEnabled
+        }
+        HicsMenuItem {
+            onTriggered: owner.pasteAsRequested("copy")
+            actionId: "pasteCopy"
+            text: qsTr("Copy")
+            symbol: "content_copy"
+            enabled: owner.writableLocation && owner.pasteEnabled
+        }
+        HicsMenuItem {
+            onTriggered: owner.pasteAsRequested("link")
+            actionId: "pasteLink"
+            text: qsTr("Link")
+            symbol: "link"
+            enabled: owner.writableLocation && owner.pasteEnabled
+        }
+    }
+    PasteModeMenu {
+        id: pasteModes
+        owner: root
+        objectName: "keyboardPasteAsMenu"
+        parent: root
+        exitFocusTarget: root
+    }
+    function openPasteAs() {
+        if (!writableLocation || !pasteEnabled)
+            return;
+        closeContextMenus();
+        pasteModes.popup(Math.max(0, (width - pasteModes.width) / 2),
+                         Math.max(0, (height - pasteModes.height) / 2));
+        pasteModes.currentIndex = 0;
+        pasteModes.itemAt(0).forceActiveFocus(Qt.ShortcutFocusReason);
+    }
     function closeContextMenus() {
+        pasteModes.close();
         entryMenu.item?.close();
         treeMenu.item?.close();
         backgroundMenu.item?.close();

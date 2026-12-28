@@ -236,7 +236,7 @@ stateDiagram-v2
 | Копировать | меню, `Ctrl+C` | `Ctrl+C` | `ClipboardController.copy()` |
 | Вырезать | меню, `Ctrl+X` | `Ctrl+X` | `ClipboardController.cut()` |
 | Вставить | контекстное меню фона | `Ctrl+V` | `paste(target)` |
-| Вставить в папку | контекстное меню папки | `Ctrl+Shift+V` → выбор папки | `pasteInto(id)` |
+| Вставить в папку | контекстное меню папки | `Ctrl+Shift+Insert` или `Ctrl+Alt+V` → выбор папки | `pasteInto(id)` |
 | Создать папку | меню | `Ctrl+Shift+N` | `submit(CreateDir)` |
 | Создать файл | меню | `Ctrl+Shift+M` | `submit(CreateFile)` |
 | Свойства | контекстное меню последним пунктом | `Alt+Enter` | `PropertiesController.show(ids)` |

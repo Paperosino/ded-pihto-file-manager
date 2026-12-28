@@ -12,39 +12,6 @@ use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 const MAX: u64 = 1024 * 1024;
 type Result<T> = super::Result<T>;
 
-fn valid_identifier(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 128
-        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
-}
-
-/// Address a saved search in the active profile without embedding its query or root.
-///
-/// # Errors
-/// Rejects identifiers outside the saved-search schema.
-pub fn saved_uri(id: &str) -> Result<Uri> {
-    if !valid_identifier(id) {
-        return Err("invalid saved search identifier".into());
-    }
-    Ok(Uri::parse(&format!("search:///.hics-saved/{}", crate::hex(id.as_bytes())))?)
-}
-
-/// Decode only canonical sidebar addresses. Portable queries use ordinary absolute paths.
-#[must_use]
-pub fn saved_id(uri: &Uri) -> Option<String> {
-    let encoded = uri.as_str().strip_prefix("search:///.hics-saved/")?;
-    if encoded.len() > 256 || encoded.len() % 2 != 0 || !encoded.is_ascii() {
-        return None;
-    }
-    let bytes = encoded
-        .as_bytes()
-        .chunks_exact(2)
-        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
-        .collect::<Option<Vec<_>>>()?;
-    let id = String::from_utf8(bytes).ok()?;
-    (valid_identifier(&id) && crate::hex(id.as_bytes()) == encoded).then_some(id)
-}
-
 /// Persisted query and display metadata. Scope is an absolute subtree, never a command.
 #[derive(Clone, serde::Serialize)]
 pub struct SavedSearch {
@@ -119,6 +86,40 @@ impl SavedSearch {
         doc.to_string()
     }
 }
+
+fn valid_identifier(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+}
+
+/// Address a saved search in the active profile without embedding its query or root.
+///
+/// # Errors
+/// Rejects identifiers outside the saved-search schema.
+pub fn saved_uri(id: &str) -> Result<Uri> {
+    if !valid_identifier(id) {
+        return Err("invalid saved search identifier".into());
+    }
+    Ok(Uri::parse(&format!("search:///.hics-saved/{}", crate::hex(id.as_bytes())))?)
+}
+
+/// Decode only canonical sidebar addresses. Portable queries use ordinary absolute paths.
+#[must_use]
+pub fn saved_id(uri: &Uri) -> Option<String> {
+    let encoded = uri.as_str().strip_prefix("search:///.hics-saved/")?;
+    if encoded.len() > 256 || encoded.len() % 2 != 0 || !encoded.is_ascii() {
+        return None;
+    }
+    let bytes = encoded
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+        .collect::<Option<Vec<_>>>()?;
+    let id = String::from_utf8(bytes).ok()?;
+    (valid_identifier(&id) && crate::hex(id.as_bytes()) == encoded).then_some(id)
+}
+
 fn read(path: &Path) -> Result<DocumentMut> {
     let file = OpenOptions::new()
         .read(true)
