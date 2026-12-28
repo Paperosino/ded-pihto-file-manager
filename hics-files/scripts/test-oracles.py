@@ -737,7 +737,10 @@ class Oracles(unittest.TestCase):
         import runpy
         check = runpy.run_path(str(Path(__file__).with_name("check-security-tests.py")))
         actual = check["security_probes"]()
-        self.assertEqual(actual, rules.security_inventory())
+        guest = check["isolated_inventory"]()
+        self.assertEqual(len(guest), 3)
+        self.assertTrue(guest.isdisjoint(rules.security_inventory()))
+        self.assertEqual(actual, rules.security_inventory() | guest)
         moves = check["SEC_022_MOVES"]
         self.assertTrue(set(moves.values()) <= actual)
         self.assertFalse(set(moves) & actual)

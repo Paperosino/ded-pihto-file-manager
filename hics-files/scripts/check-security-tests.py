@@ -96,11 +96,37 @@ def root_marker(text):
     return "#[ignore = \"requires root\"]" in text or "requires root" in text
 
 
+def isolated_inventory(root=ROOT):
+    data = json.loads((root / "qa/security/privilege-map.json").read_text())
+    routes = data["isolated_kvm"]
+    expected = {
+        "REQ-SEC-061": ["script:ownership-kvm-file", "script:ownership-kvm-policy"],
+        "REQ-SEC-062": ["script:ownership-kvm-file", "script:ownership-kvm-policy"],
+        "REQ-SEC-063": ["script:ownership-kvm-policy", "script:ownership-kvm-revoke"],
+    }
+    if routes != expected:
+        raise ValueError("unexpected isolated guest routes")
+    for key, names in routes.items():
+        path = root / "docs/implementation/audits/criteria" / (key + ".json")
+        matrix = json.loads(path.read_text())
+        passed = {probe for item in matrix["criteria"] if item.get("verdict") == "PASS"
+                  for probe in item.get("probes", [])}
+        if passed != set(names):
+            raise ValueError(f"{key}: incomplete guest coverage")
+    return {name for names in routes.values() for name in names}
+
+
 def main():
     if os.geteuid() == 0:
         raise SystemExit("REQ-TEST-114: security tests must run unprivileged")
     probes = security_probes()
     inventory = security_inventory()
+    guest = isolated_inventory()
+    if inventory & guest:
+        raise ValueError("guest-only checks registered as host tests")
+    # Validate routing, never credit archived guest evidence as a host run.
+    print(f"SEPARATE KVM probes={len(guest)} via ci/check-ownership.py --live")
+    probes -= guest
     if inventory != probes:
         raise ValueError(f"privilege map mismatch: missing={sorted(probes-inventory)} stale={sorted(inventory-probes)}")
 

@@ -195,5 +195,10 @@
     "script:thumbnail-isolation",
     "script:ux009-network"
   ],
+  "isolated_kvm": {
+    "REQ-SEC-061": ["script:ownership-kvm-file", "script:ownership-kvm-policy"],
+    "REQ-SEC-062": ["script:ownership-kvm-file", "script:ownership-kvm-policy"],
+    "REQ-SEC-063": ["script:ownership-kvm-policy", "script:ownership-kvm-revoke"]
+  },
   "privileged": []
 }
