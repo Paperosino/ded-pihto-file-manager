@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ARC-024",
   "spec": "| REQ-ARC-024 | Любая паника в фоновой задаче MUST логироваться и MUST NOT оставлять «висящий» прогресс в UI. | MUST |",
-  "build": "4efc18c3",
-  "review": "Проверены точки захвата блокировок и публикации, ограничения отражены в audits/panic-5d0aa1a4.md.",
+  "build": "1a52a112 + исправления FolderModel, run157",
+  "review": "Диагностическая проверка 14 этапов на общем дереве. Остаются непроверенные маршруты, перечисленные в последнем условии.",
   "criteria": [
     {
       "condition": "Отчёт о панике рабочего потока без содержимого исключения",
@@ -28,9 +28,26 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Завершение и отбрасывание поздних событий на живых объектах Qt при сбое копирования и операций с именами, правами и корзиной",
+      "route": "crates/hics-fm-qt/src/model/mutations.rs → qa/restore-progress/panic_progress.qml, cpp/smoke_panic_boundary.inc",
+      "check": "cargo test --locked --offline -p hics-fm-qt --lib panic",
+      "expected": "Индикатор исчезает, при снятии занятости доступна ошибка без payload, повторный запуск работает, поздний прогресс не меняет счётчики.",
+      "observed": "Изначально код 15 на пятой фазе. После подключения spawn_mutation проходят три последовательные операции FolderModel и четыре фазы TrashModel и Properties. Доставлены и отвергнуты три поздних обновления. Проверены байты исходного файла и пустое назначение.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:model::extraction::tests::extraction_panic_ends_progress_without_claiming_publication",
+        "rust:hics-fm-qt:properties::tests::save_panic_after_stop_is_delivered_as_worker_failure",
+        "rust:hics-fm-qt:batch_rename::tests::batch_panic_ends_rollback_and_invalidates_receipts",
+        "rust:hics-fm-qt:trash_model::tests::panic_after_stop_keeps_committed_count_and_reports_failure",
+        "rust:hics-fm-qt:worker::tests::panic_after_yield_releases_gate_and_reports_failure",
+        "rust:hics-fm-qt:copy_job::controller::tests::panic_boundary_qt",
+        "rust:hics-fm-qt:trash_model::tests::panic_progress_qt"
+      ]
+    },
+    {
       "condition": "Подтвердить исчезновение прогресса на живых объектах Qt при панике и отсутствие позднего обновления во всех маршрутах, включая интеграцию с параллельными изменениями.",
       "verdict": "NOT RUN",
-      "reason": "Подтвердить исчезновение прогресса на живых объектах Qt при панике и отсутствие позднего обновления во всех маршрутах, включая интеграцию с параллельными изменениями."
+      "reason": "Живые индикаторы распаковки и пакетного переименования, сбой раскрытия дерева и завершение проверки остальных фоновых маршрутов с индикацией. Для операций FolderModel подтверждён сбой до изменения диска, остаётся сбой после частичной публикации."
     }
   ]
 }

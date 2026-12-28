@@ -98,7 +98,7 @@ impl qobject::FolderModel {
         self.as_mut().set_trash_error(QString::default());
         let generation = self.rust().generation;
         let qt = self.qt_thread();
-        runtime.spawn(async move {
+        self.spawn_mutation(&runtime, "trash", serial, generation, async move {
             let mut done = 0i32;
             let mut processed = 0i32;
             let mut failures: Vec<String> = Vec::new();
@@ -176,13 +176,7 @@ impl qobject::FolderModel {
                 let report = (done, failures.join("\n"));
                 crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                     crate::require_gui_thread();
-                    if model.rust().trash_serial != serial {
-                        return;
-                    }
-                    model.as_mut().set_trash_done(report.0);
-                    if !report.1.is_empty() {
-                        model.as_mut().set_trash_error(QString::from(&report.1));
-                    }
+                    model.as_mut().apply_trash_progress(serial, report);
                 }));
             }
             let backend = LocalBackend;
@@ -215,7 +209,7 @@ impl qobject::FolderModel {
             let summary = failures.join("\n");
             crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                 crate::require_gui_thread();
-                if model.rust().trash_serial != serial {
+                if model.rust().trash_serial != serial || !*model.trashing() {
                     return;
                 }
                 model.as_mut().set_trash_done(done);
@@ -229,10 +223,10 @@ impl qobject::FolderModel {
                 model.as_mut().sync_selection_context();
                 model.as_mut().set_trash_processed(processed);
                 model.as_mut().rust_mut().deletion_generation = None;
-                model.as_mut().set_trashing(false);
                 if !summary.is_empty() {
                     model.as_mut().set_trash_error(QString::from(&summary));
                 }
+                model.as_mut().set_trashing(false);
                 // Re-read the directory only if the user is still looking at it.
                 if model.rust().generation == generation && (done > 0 || source_may_have_changed) {
                     model.as_mut().refresh();
@@ -414,7 +408,7 @@ impl qobject::FolderModel {
             let summary = failures.join("\n");
             crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                 crate::require_gui_thread();
-                if model.rust().trash_serial != serial {
+                if model.rust().trash_serial != serial || !*model.trashing() {
                     return;
                 }
                 intent.apply(
@@ -428,10 +422,10 @@ impl qobject::FolderModel {
                 model.as_mut().set_trash_done(done);
                 model.as_mut().set_trash_processed(processed);
                 model.as_mut().rust_mut().deletion_generation = None;
-                model.as_mut().set_trashing(false);
                 if !summary.is_empty() {
                     model.as_mut().set_trash_error(QString::from(&summary));
                 }
+                model.as_mut().set_trashing(false);
                 if model.rust().generation == generation && done > 0 {
                     model.as_mut().refresh();
                 } else {
@@ -671,15 +665,11 @@ impl qobject::FolderModel {
             }
             let summary = failures.join("\n");
             crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| { crate::require_gui_thread();
-                if model.rust().trash_serial != serial {
+                if model.rust().trash_serial != serial || !*model.trashing() {
                     return;
                 }
                 model.as_mut().set_trash_done(done);
                 model.as_mut().set_trash_processed(processed);
-                model.as_mut().set_trashing(false);
-                if summary.is_empty() && done > 0 && usize::try_from(done) == Ok(count) {
-                    model.as_mut().move_committed(&QString::from(destination_uri.as_str()), &QString::from(&receipt));
-                }
                 if !summary.is_empty() {
                     // QML captures the operation ID synchronously with this specific error.
                     if let Some(op) = review_op {
@@ -687,6 +677,10 @@ impl qobject::FolderModel {
                     }
                     model.as_mut().set_trash_error(QString::from(&summary));
                     model.as_mut().set_review_op(QString::default());
+                }
+                model.as_mut().set_trashing(false);
+                if summary.is_empty() && done > 0 && usize::try_from(done) == Ok(count) {
+                    model.as_mut().move_committed(&QString::from(destination_uri.as_str()), &QString::from(&receipt));
                 }
                 if model.rust().generation == generation && (done > 0 || source_may_have_changed) {
                     if model.rust().busy || model.rust().refreshing {
@@ -699,6 +693,16 @@ impl qobject::FolderModel {
         });
     }
 
+    fn apply_trash_progress(mut self: Pin<&mut Self>, serial: u64, report: (i32, String)) {
+        if self.rust().trash_serial != serial || !*self.trashing() {
+            return;
+        }
+        self.as_mut().set_trash_done(report.0);
+        if !report.1.is_empty() {
+            self.as_mut().set_trash_error(QString::from(&report.1));
+        }
+    }
+
     fn spawn_mutation(
         &self,
         runtime: &tokio::runtime::Handle,
@@ -709,6 +713,14 @@ impl qobject::FolderModel {
     ) {
         let qt = self.qt_thread();
         runtime.spawn(async move {
+            #[cfg(test)]
+            let work = async move {
+                if crate::trash_model::panic_probe_enabled() {
+                    tokio::task::yield_now().await;
+                    std::panic::resume_unwind(Box::new("private payload"));
+                }
+                work.await;
+            };
             if crate::worker::recover_worker(operation, work).await.is_ok() {
                 return;
             }
@@ -719,10 +731,20 @@ impl qobject::FolderModel {
                 }
                 model.rust().trash_cancellation.cancel();
                 model.as_mut().rust_mut().deletion_generation = None;
-                model.as_mut().set_trashing(false);
                 model
                     .as_mut()
                     .set_trash_error(message(codes::NAMESPACE_WORKER_FAILED, &[operation]));
+                // QML consumes the final result synchronously on trashingChanged.
+                model.as_mut().set_trashing(false);
+                #[cfg(test)]
+                if crate::trash_model::panic_probe_enabled() {
+                    crate::delivery(model.qt_thread().queue(move |mut target| {
+                        crate::require_gui_thread();
+                        target.as_mut().apply_trash_progress(serial, (99, "stale".into()));
+                        crate::trash_model::LATE_PROGRESS
+                            .fetch_add(1, std::sync::atomic::Ordering::Release);
+                    }));
+                }
                 // A namespace change may have completed before the worker failed.
                 if model.rust().generation == generation {
                     if model.rust().busy || model.rust().refreshing {

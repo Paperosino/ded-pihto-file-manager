@@ -752,6 +752,9 @@ impl qobject::TrashModel {
 }
 
 #[cfg(test)]
+pub(crate) static LATE_PROGRESS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+#[cfg(test)]
 pub(crate) fn panic_probe_enabled() -> bool {
     std::env::var_os("HICS_FM_PROGRESS_QT_CHILD").is_some()
 }
@@ -768,6 +771,10 @@ mod tests {
             let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../qa/restore-progress/panic_progress.qml");
             std::fs::copy(source, &page)?;
+            let inputs = fixture.path().join("inputs");
+            std::fs::create_dir(&inputs)?;
+            std::fs::write(inputs.join("keep"), b"original")?;
+            std::fs::create_dir(fixture.path().join("destination"))?;
             let output = std::process::Command::new(std::env::current_exe()?)
                 .args(["--exact", "trash_model::tests::panic_progress_qt", "--test-threads=1"])
                 .env("HICS_FM_PROGRESS_QT_CHILD", page)
@@ -782,6 +789,8 @@ mod tests {
                 .env("QT_QUICK_BACKEND", "software")
                 .env("QML_DISABLE_DISK_CACHE", "1")
                 .output()?;
+            assert_eq!(std::fs::read(inputs.join("keep"))?, b"original");
+            assert_eq!(std::fs::read_dir(fixture.path().join("destination"))?.count(), 0);
             let stdout = String::from_utf8_lossy(&output.stdout);
             assert!(
                 output.status.success() && stdout.contains("1 passed"),
@@ -805,6 +814,7 @@ mod tests {
         })
         .ok_or("failed to bind the Qt runtime")?;
         assert_eq!(status, 0, "Qt progress probe failed");
+        assert_eq!(super::LATE_PROGRESS.load(std::sync::atomic::Ordering::Acquire), 3);
         Ok(())
     }
 

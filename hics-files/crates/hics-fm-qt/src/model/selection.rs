@@ -62,7 +62,11 @@ impl qobject::FolderModel {
             let _permit = permit;
             let mut context = OpContext::new(DirGeneration(generation));
             context.cancellation = cancellation;
-            let listed = crate::model::list_tree_children(&uri, context, true).await;
+            let listed = crate::worker::recover_worker(
+                "tree.children",
+                crate::model::list_tree_children(&uri, context, true),
+            )
+            .await;
             // The Qt thread delivers the result; the model is not touched from here.
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
@@ -73,7 +77,7 @@ impl qobject::FolderModel {
                     return;
                 }
                 match listed {
-                    Ok(names) => {
+                    Ok(Ok(names)) => {
                         let Ok(mut values) = serde_json::from_str::<Vec<serde_json::Value>>(&names)
                         else {
                             return;
@@ -122,7 +126,7 @@ impl qobject::FolderModel {
                         );
                         model.as_mut().sync_selection_context();
                     },
-                    Err(_) => {
+                    Ok(Err(_)) | Err(()) => {
                         model.as_mut().tree_set_children(&requested, &QString::from("[]"), true)
                     },
                 }

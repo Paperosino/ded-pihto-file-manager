@@ -1928,13 +1928,17 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "crates/hics-fm-app/src/crash.rs, crates/hics-fm-qt/src/copy_controller.rs, crates/hics-fm-qt/src/model/extraction.rs"
+        "crates/hics-fm-app/src/crash.rs, crates/hics-fm-qt/src/copy_controller.rs, crates/hics-fm-qt/src/model/extraction.rs",
+        "crates/hics-fm-qt/src/model/mutations.rs",
+        "crates/hics-fm-qt/src/model/selection.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARC-024.json",
-        "docs/implementation/audits/panic-5d0aa1a4.md"
+        "docs/implementation/audits/panic-5d0aa1a4.md",
+        "qa/restore-progress/panic_progress.qml",
+        "docs/implementation/RUNTIME_CANCELLATION.md"
       ],
-      "remaining": "Подтвердить исчезновение прогресса на живых объектах Qt при панике и отсутствие позднего обновления во всех маршрутах, включая интеграцию с параллельными изменениями."
+      "remaining": "Живые индикаторы распаковки и пакетного переименования, сбой раскрытия дерева и завершение проверки остальных фоновых маршрутов с индикацией. Для операций FolderModel подтверждён сбой до изменения диска, остаётся сбой после частичной публикации."
     },
     {
       "id": "REQ-ARC-040",
