@@ -97,6 +97,21 @@ def check_no_sleeps() -> list[str]:
     return problems
 
 
+def loopback_fixture(path: pathlib.Path, code: str) -> set[str]:
+    """T3 integration fixtures may connect only to their own ephemeral listener."""
+    if path.parent.parent.parent != CRATES or path.parent.name != "tests":
+        return set()
+    lines = [line.strip() for line in code.splitlines()]
+    bind = 'let listener = TcpListener::bind(("127.0.0.1", 0))?;'
+    connect = 'let stream = TcpStream::connect_timeout(&listener.local_addr()?, timeout)?;'
+    if lines.count(bind) != 1 or lines.count(connect) != 1:
+        return set()
+    start, end = lines.index(bind), lines.index(connect)
+    if start >= end or any("listener" in line for line in lines[start+1:end]):
+        return set()
+    return {bind, connect, "net::{TcpListener, TcpStream},"}
+
+
 def check_no_network() -> list[str]:
     """REQ-TEST-001: no network in the fast level."""
     problems: list[str] = []
@@ -105,13 +120,17 @@ def check_no_network() -> list[str]:
         text = path.read_text(encoding="utf-8", errors="replace")
         if not is_test_code(path, text):
             continue
-        for number, line in enumerate(strip_comments(text).splitlines(), 1):
+        code = strip_comments(text)
+        loopback = loopback_fixture(path, code)
+        for number, line in enumerate(code.splitlines(), 1):
+            if line.strip() in loopback:
+                continue
             for pattern in patterns:
                 if pattern in ("http://", "https://") and re.fullmatch(
                     r'\s*"https?://[^"\s]+",?\s*// audit: URI parser fixture, never dereferenced', line
                 ):
                     continue
-                if pattern in line and "localhost" not in line:
+                if pattern in line:
                     problems.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
                     break
     return problems

@@ -12962,20 +12962,24 @@
       "source": "docs/spec/08-metadata.md",
       "line": 549,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "native/ownership/helper.cpp",
         "native/ownership/auth.cpp",
         "native/ownership/walk.cpp",
-        "crates/hics-fm-qt/cpp/ownership_client.cpp"
+        "crates/hics-fm-qt/cpp/ownership_client.cpp",
+        "native/ownership/copy_owner.cpp",
+        "crates/hics-fm-backend-local/src/sys/copy_io.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-049.json",
         "docs/implementation/audits/OWNERSHIP-10a85cf2.md",
         "ci/check-ownership.py",
-        "scripts/ownership_acceptance.py"
-      ],
-      "remaining": "Отдельный путь сохранения метаданных копии вызывает fchown. Его перенос требует сохранения поведения EPERM и SGID по META-075 и META-077."
+        "scripts/ownership_acceptance.py",
+        "scripts/test-owner-boundary.py",
+        "scripts/test-copy-owner-fd.py",
+        "scripts/test-copy-metadata-order.py"
+      ]
     },
     {
       "id": "REQ-META-050",
@@ -14213,22 +14217,29 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1795,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/copy/execute.rs",
         "crates/hics-fm-backend-local/src/copy_metadata.rs",
         "crates/hics-fm-ops/src/copy_policy.rs",
         "crates/hics-fm-qt/src/copy_job.rs",
-        "qml/Hics/Files/CopyReportDialog.qml"
+        "qml/Hics/Files/CopyReportDialog.qml",
+        "crates/hics-fm-backend-local/src/acl_edit.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "crates/hics-fm-qt/src/properties/annotations.rs",
+        "qml/Hics/Files/AnnotationDialog.qml",
+        "crates/hics-fm-meta/src/file.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-127.json",
         "docs/implementation/COPY.md",
         "scripts/test-mounted-network.sh",
         "crates/hics-fm-backend-local/examples/nfs_copy.rs",
-        "crates/hics-fm-qt/cpp/application.cpp"
-      ],
-      "remaining": "Провести отказ NFS через строгую запись xattr, ACL и аннотации, проверить сквозной показ в GUI при root_squash и исключить повторы."
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "qa/nfs/editor.sh",
+        "crates/hics-fm-qt/src/properties/tests.rs",
+        "scripts/test-oracles.py"
+      ]
     },
     {
       "id": "REQ-META-128",

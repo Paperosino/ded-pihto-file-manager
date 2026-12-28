@@ -15,6 +15,8 @@ chmod 700 "$base/run"
 chown -R 65534:65534 "$base"
 setfattr -n user.xdg.tags -v one,two "$server/file2.txt"
 setfattr -n user.hics.comment -v old "$server/file2.txt"
+setfattr -n user.hics.rating -v 1 "$server/file2.txt"
+setfattr -n user.hics.fields -v '{"a":"old","b":"keep"}' "$server/file2.txt"
 setfattr -n user.other -v private "$server/file2.txt"
 export HOME=/mnt/editor XDG_RUNTIME_DIR="$base/run" XDG_CONFIG_HOME="$base/config"
 export XDG_CACHE_HOME="$base/cache" XDG_STATE_HOME="$base/state" XDG_DATA_HOME="$base/data"
@@ -24,6 +26,8 @@ client=(setpriv --reuid=65534 --regid=65534 --clear-groups)
 check_server() {
     [[ $(getfattr --only-values -n user.xdg.tags "$server/file2.txt") == one,two ]]
     [[ $(getfattr --only-values -n user.hics.comment "$server/file2.txt") == old ]]
+    [[ $(getfattr --only-values -n user.hics.rating "$server/file2.txt") == 1 ]]
+    [[ $(getfattr --only-values -n user.hics.fields "$server/file2.txt") == '{"a":"old","b":"keep"}' ]]
     [[ $(getfattr --only-values -n user.other "$server/file2.txt") == private ]]
 }
 refuse() {
@@ -35,10 +39,18 @@ refuse() {
 }
 refuse tags-set '["replacement"]'
 refuse comment replacement
-export HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_EXPECTED_ROWS=3 HICS_FM_SMOKE_OUTPUT="$base/editor.png"
-export HICS_FM_TEST_ANNOTATION=tag-add HICS_FM_TEST_GROUP=0 HICS_FM_TEST_CHOICE=0
-export HICS_FM_TEST_FIRST=red HICS_FM_TEST_SECOND='' HICS_FM_TEST_EXPECT_ERROR=8
-timeout 25 "${client[@]}" hics-fm-app --smoke-test
-test -s "$base/editor.png.result.png"
-check_server
+refuse_ui() {
+    local output="$base/$1.png"
+    HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_EXPECTED_ROWS=3 HICS_FM_SMOKE_OUTPUT="$output" \
+    HICS_FM_TEST_ANNOTATION="$2" HICS_FM_TEST_GROUP="$3" HICS_FM_TEST_CHOICE="$4" \
+    HICS_FM_TEST_FIRST="$5" HICS_FM_TEST_SECOND="${6:-}" HICS_FM_TEST_EXPECT_ERROR=8 \
+        timeout 25 "${client[@]}" hics-fm-app --smoke-test
+    test -s "$output.result.png"
+    check_server
+    echo "PASS: NFS Qt $2 denied, server values preserved"
+}
+refuse_ui editor tag-add 0 0 red
+refuse_ui fields field-update 1 1 a new
+refuse_ui rating rating 2 0 4
+refuse_ui comment comment 3 0 new
 echo 'PASS: NFS metadata CLI and Qt refused, original values preserved'

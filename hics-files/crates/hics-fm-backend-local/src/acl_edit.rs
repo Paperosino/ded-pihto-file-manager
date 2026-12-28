@@ -164,12 +164,12 @@ pub(crate) fn default_entries(
     }
 }
 
-fn acl_error(error: io::Error, uri: &hics_fm_core::Uri) -> VfsError {
+fn acl_error(error: io::Error, uri: &hics_fm_core::Uri, is_nfs: impl FnOnce() -> bool) -> VfsError {
     match error.raw_os_error() {
         Some(libc::EOPNOTSUPP | libc::ENOSYS) => {
             VfsError::Unsupported { op: "set_acl", scheme: "file" }
         },
-        Some(libc::EPERM | libc::EACCES) => VfsError::PermissionDenied { uri: uri.clone() },
+        Some(libc::EPERM | libc::EACCES) => crate::copy_metadata::write_error(error, uri, is_nfs),
         Some(libc::EINVAL) => VfsError::InvalidInput("invalid POSIX ACL".into()),
         Some(libc::ENOENT | libc::ESTALE) => VfsError::SourceChanged { uri: uri.clone() },
         _ => VfsError::from_io(error, uri),
@@ -229,7 +229,7 @@ fn set_checked(
         _ => return Err(VfsError::Unsupported { op: "acl", scheme: "file" }),
     })
     .map_err(io::Error::other)
-    .map_err(|e| acl_error(e, uri))?;
+    .map_err(|e| acl_error(e, uri, || false))?;
     let remove_default = kind == AclKind::Default && entries.is_empty();
     let encoded = if remove_default {
         None
@@ -254,7 +254,7 @@ fn commit_acl(
     write: impl FnOnce() -> io::Result<()>,
 ) -> Result<AclSnapshot, VfsError> {
     context.check()?;
-    write().map_err(|e| acl_error(e, uri))?;
+    write().map_err(|e| acl_error(e, uri, || crate::copy_metadata::nfs_target(file)))?;
     // The syscall committed. A late stop must not suppress the observed ACL
     // or prevent the engine from recording the mutation in its journal.
     let observation = OpContext::new(context.generation);
@@ -284,6 +284,29 @@ pub(crate) fn set_acl_checked(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn acl_write_refusal_preserves_server_and_errno() -> Result<(), Box<dyn std::error::Error>> {
+        let uri = hics_fm_core::Uri::from_absolute_bytes(b"/acl-target")?;
+        for errno in [libc::EPERM, libc::EACCES] {
+            let fail = |nfs| acl_error(io::Error::from_raw_os_error(errno), &uri, || nfs);
+            assert!(
+                matches!(fail(true), VfsError::NfsMetadataDenied { uri: target, source }
+                if target == uri && source.raw_os_error() == Some(errno)),
+                "NFS ACL lost the target or errno {errno}"
+            );
+            assert!(
+                matches!(fail(false), VfsError::PermissionDenied { .. }),
+                "local ACL errno {errno} must remain a permission error"
+            );
+        }
+        let unsupported = acl_error(io::Error::from_raw_os_error(libc::EOPNOTSUPP), &uri, || true);
+        assert!(
+            matches!(unsupported, VfsError::Unsupported { .. }),
+            "unsupported ACL is not a server denial"
+        );
+        Ok(())
+    }
 
     #[test]
     fn cancellation_respects_acl_commit_boundary() -> Result<(), Box<dyn std::error::Error>> {

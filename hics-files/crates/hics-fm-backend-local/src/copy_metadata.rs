@@ -88,7 +88,7 @@ fn metadata_error(error: io::Error, uri: &Uri) -> VfsError {
         VfsError::from_io(error, uri)
     }
 }
-fn write_error(error: io::Error, uri: &Uri, is_nfs: impl FnOnce() -> bool) -> VfsError {
+pub(crate) fn write_error(error: io::Error, uri: &Uri, is_nfs: impl FnOnce() -> bool) -> VfsError {
     if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) && is_nfs() {
         VfsError::NfsMetadataDenied { uri: uri.clone(), source: error }
     } else {

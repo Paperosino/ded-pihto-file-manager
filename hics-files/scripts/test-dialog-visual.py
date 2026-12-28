@@ -31,13 +31,19 @@ ApplicationWindow {
     property string fieldToken: String(Theme.surfaceContainer)
     property string textToken: String(Theme.mOnSurface)
     property string hintToken: String(Theme.mOnSurfaceVariant)
+    // Earlier revisions use a Label directly. The progress-enabled header
+    // wraps it in a Column alongside a Loader. Inspect the painted title.
+    readonly property var headings: [dialog.header].concat(Array.from(dialog.header.children))
+        .filter(item => item instanceof Label && item.visible && item.text === dialog.title)
+    readonly property var heading: headings.length === 1 ? headings[0] : null
     property bool designOk: dialog.background.radius === Theme.radiusDialog
         && dialog.background.color === Theme.surfaceContainerHigh
         && dialog.padding === Theme.spaceL
-        && dialog.header.font.pixelSize === Theme.fontHeadline
-        && dialog.header.font.pixelSize > Theme.fontNormal
-        && dialog.header.color === Theme.mOnSurface
-        && dialog.header.padding === Theme.spaceL
+        && !!heading && heading.width > 0 && heading.height > 0
+        && heading.font.pixelSize === Theme.fontHeadline
+        && heading.font.pixelSize > Theme.fontNormal
+        && heading.color === Theme.mOnSurface
+        && heading.padding === Theme.spaceL
     property string tab: dialog.kind
     property string draft: JSON.stringify(dialog.entries)
     property bool opened: dialog.opened

@@ -113,6 +113,15 @@ fn acl_error_causes_keep_their_distinct_localized_messages()
     let read_only = VfsError::from_io(std::io::Error::from_raw_os_error(libc::EROFS), &uri);
     assert_eq!(describe_acl_error(&unsupported), message(codes::ACL_UNSUPPORTED, &[]));
     assert_eq!(describe_acl_error(&denied), message(codes::ACL_PERMISSION, &[]));
+    let remote = VfsError::NfsMetadataDenied {
+        uri: uri.clone(),
+        source: std::io::Error::from_raw_os_error(libc::EPERM),
+    };
+    assert_eq!(
+        describe_acl_error(&remote).to_string(),
+        "The NFS server restricts changes to file metadata."
+    );
+    assert_ne!(describe_acl_error(&remote), describe_acl_error(&denied));
     assert_eq!(describe_acl_error(&invalid), message(codes::ACL_INVALID, &[]));
     assert_eq!(describe_acl_error(&changed), message(codes::ACL_CHANGED, &[]));
     assert_eq!(describe_acl_error(&read_only), message(codes::ACL_READ_ONLY, &[]));

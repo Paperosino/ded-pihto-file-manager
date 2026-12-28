@@ -1085,6 +1085,7 @@ use acl_input::parse_acl_entries;
 fn describe_acl_error(error: &VfsError) -> QString {
     match error {
         VfsError::Unsupported { .. } => message(codes::ACL_UNSUPPORTED, &[]),
+        VfsError::NfsMetadataDenied { .. } => message("copy_nfs_denied", &[]),
         VfsError::PermissionDenied { .. } => message(codes::ACL_PERMISSION, &[]),
         VfsError::InvalidInput(_) => message(codes::ACL_INVALID, &[]),
         VfsError::SourceChanged { .. } | VfsError::NotFound { .. } => {

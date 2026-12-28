@@ -1,0 +1,178 @@
+{
+  "id": "REQ-META-127",
+  "schema": 2,
+  "sources": "127afb73023ae0c7b9746e4fa6918bac7b561f24b012ae02b48bec8a4c068687",
+  "requirement": "63bebe7e8ec862c4ce433a04342a4f8fc770fedbe6ef5a58e279eb94badc6a33",
+  "matrix": "33ab7a485a3c7f3ffe5476d1386a153f4e2cdf5265f5034384703e7d111fe3a9",
+  "spec": "d69e22602305c21b88acdc2f47bfc538cdd0359dcd7cce27c7fecc9c08e7bef9",
+  "status": "PASS",
+  "mode": "development",
+  "base": "207b18a1f58b0a4a8ffec86b7b3350061565271d",
+  "binary": "10a5e09e912ae92edd895b494780fed7c4e5461e0cb78baba89a54d2ed4a0a2f",
+  "cli": "b7872e3c9fcce17baa010205cdf807dc629c5d576f8b150ab7dd7414617e9aa4",
+  "environment": "34654c237e83da367db272956d48f273fbf80489d11ad85ed1739e51594b99a3",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c2926c7be119c9f2ec96568a1d68d2d0422f8e904fb87bfc6b8034bd1acd6bf"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "4e5a3325f503a349e9000e151226abb2a552dbbd1196f45ad0aeba9974ffc00f",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2408646c750a325dfa94df4663b53a021c89e268f5a15fe758731f1e6b43cf75",
+      "cacheKey": "be77ba3ad5202904101c975cb3b8dc96f35779be9372f87bb0b36195c64b205e",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "108c85377c5f57b22363238cc5cd748e7ce05094af6b785469552934166f40a3",
+      "cacheKey": "ef3faf6e3b4d50634c415bf6b0d42c39ae379f97d05f23f86226f29cd58c0e33",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0ccdd8b31b911bf2140ec87d6a3866694b2eccaafaf0304e9f6d45f4675655db",
+      "cacheKey": "d86dc9ca5c6932330f1a168cf792ca390f9e475df6c4adf002498bdb9a311d11",
+      "reused": true
+    },
+    "rust:hics-fm-backend-local:acl_edit::tests::acl_write_refusal_preserves_server_and_errno": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "13f78546e7676c3aa3eac75a07ead0d82e8fdf6a8101d8d28114a054553c86ed",
+      "cacheKey": "a7f855a920924a4db69c31e1b219ce45ef6989508efdbc63e7c841b249239644",
+      "reused": true
+    },
+    "rust:hics-fm-backend-local:copy_metadata::tests::nfs_metadata_classifies_only_denied_writes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b2eff329e4558545851e6a5609504a7d73c5a88c4a6bfd887fb3123f68e16939",
+      "cacheKey": "2423773cb48b930d9075efd2cc6ffb3b87a94426c01b92841819dceafc48191d",
+      "reused": true
+    },
+    "rust:hics-fm-meta:file::tests::nfs_metadata_annotation_denial_is_descriptor_specific": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8d721e1a2d72d48371e92a6ef54137c215b4bacbfdb89cef0044e6988482ca48",
+      "cacheKey": "484ed7c0999f80ebf9dc060bf18bf52477b7e344b3968227b20d3d17bdeca161",
+      "reused": true
+    },
+    "rust:hics-fm-ops:copy_policy::tests::nfs_denial_survives_journal_roundtrip": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b00c41387542ef93be7e3bda3cbe3a00ec2edcb55799abf2debc1f56582f2c8c",
+      "cacheKey": "16741b22c81fb64aa349899074ab3a309968a85960bd47630bc583d7213711c1",
+      "reused": true
+    },
+    "rust:hics-fm-qt:copy_job::batch::tests::nfs_metadata_strict_report_roundtrip": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7a1973bb23558fec4bccd47cd9ae9e38727cad5669890f5656970d830d273928",
+      "cacheKey": "2f221cfd197e7bb0f3d263c786a2d8bc08f8348cfce0e8e10b5899d33f865a15",
+      "reused": true
+    },
+    "rust:hics-fm-qt:properties::tests::acl_error_causes_keep_their_distinct_localized_messages": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e459f6511cf7dc76dacc69343f31042b2c00fd653c62a5359954444ebea7a415",
+      "cacheKey": "c51021e9e97ca615f4c73f04489fe7f6ec255c5e117b4ae9f422d9e7d9a23637",
+      "reused": true
+    },
+    "script:nfs-squash": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6b032fdddb1c64b6f412c1ced033e8d9bd50851abfdc9b6c1177fdffbe94d984"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "969899bf76052afb92a0316e7e1059415adf85b270230224b1c683d25b31f05b",
+      "cacheKey": "4c837768df3a85bb2f2b801b30f35fb5e38d11b84bfc9121c4d89d858cb49bff",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "4ca0ab11ff6e16837f0d49b37835d184de6f096f48c4778fa39e171298a9e040",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "260e0fd1827fe7bb245360aad46a2db2b0b1db2428798842925778d2443a8655",
+      "cacheKey": "1dcbaae63da4d92a6760d885b984dea2a8626354d8c6c29844e3b32f74b9c3b4",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "39573f8b0ea88254f0d75aa056323c3b04271a5f8cb71c3c81a6ac02c86fc34a",
+      "cacheKey": "09ae151b5bfd1975311ac43b9b3a625ccb8debf5ee4b1c934fabb28616bf87a2",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4160b91795226ae622e6b15323a9db4b7837c4b66a2db8e7f21d5e734ee7d8e5",
+      "cacheKey": "1f225e5b1de1378dcc01d232bf6aa9e4a146adf0bb839b30e44334117550e9f4",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9bebf41d4ac5c20aac04043c11c1307a4997906ff3d2c93f88a11d27c2d4fc62"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "de48ff458a13af8f5a04fe9a190fa13e65c4eb8d753950a94ae49f755ed527be"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e246f5bda9316990b752c1c97e30b4c0c4f301b3b89114ed4ef3fcdafd06b36f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "78f2af33e15da58c39af0a4500d192bb2a19730c67e528c132eb7bc6538a2d55"
+    },
+    "pointer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "788f52e926963393b044a90da58e380eeafef4746dfee28966934b25ea30a9cd"
+    },
+    "revisions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d48b6a4b9e4f1a4e8483f5758841ffabe39dce2223ed255a356c704cd7330e6d"
+    }
+  },
+  "frames": {
+    "ACL": {
+      "path": "ACL/frames/3235016-13.png",
+      "png": "187d1e97d25bfefb9bd9b7e51af06a1eff626665fcb7087af9077a76cbf9d1be",
+      "observation": "Вкладка Доступ, фокус на чтении маски, поле ID и действия внутри редактора, видно Применение."
+    },
+    "REPORT": {
+      "path": "REPORT/frames/3235246-16.png",
+      "png": "c81dddc313bcac8b69bd98cdf7cfc78247c85b29e7c930d00165e21ce94024c3",
+      "observation": "Сводка показывает 102 копии и одну ошибку вложенного назначения, видны навигация и кнопка закрытия."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3235286-5.png",
+      "png": "3f8ebc187c8497bee8c66cec86f238a84084aeef084ea202f2126b4e019c7a9f",
+      "observation": "Три значка folder, file2.txt и file10.txt с подписями, подсказка размера 32 px справа внизу, строк списка за ними не видно."
+    }
+  }
+}

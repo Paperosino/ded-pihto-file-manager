@@ -2,15 +2,17 @@
   "version": 1,
   "id": "REQ-META-127",
   "spec": "| REQ-META-127 | `EPERM` от `chown`/`setxattr` на NFS с root-squash MUST показываться как ограничение сервера. | SHOULD | тест на стенде с `root_squash` |",
-  "build": "14f0578f + 5dca5c8f, Qt offscreen, KVM 7.4.0-3-cachyos",
-  "review": "Реальный отказ на NFS проверен отдельно от синтетических строк Qt. Нет единого прогона от NFS до интерфейса.",
+  "build": "207b18a1 + изменения ACL, KVM 7.4.0-3-cachyos, NFSv3 ACL и NFSv4.2, Qt offscreen",
+  "review": "Сверены boot.log и серверные значения в mounts.sMuokScp. Различены реальные операции на экспорте и отдельные тесты представления ошибок. Для ACL серверная запись и отображение причины проверяются раздельно. Теги, поля, рейтинг и комментарий прошли от Qt до отказа сервера и обратно.",
   "criteria": [
     {
       "condition": "Сохранение владельца на root_squash",
       "route": "HICS_NFS_SQUASH=1 bash scripts/test-mounted-network.sh",
       "expected": "Копия сохранена с предупреждением",
       "observed": "uid/gid 65534, owner_denied и nfs_server_denied, байты совпали, один файл",
-      "probes": [],
+      "probes": [
+        "script:nfs-squash"
+      ],
       "check": "HICS_NFS_SQUASH=1 bash scripts/test-mounted-network.sh",
       "verdict": "PASS",
       "reason": ""
@@ -21,9 +23,9 @@
       "expected": "Оба флага после чтения",
       "observed": "Оба флага вернулись, старые записи читаются",
       "probes": [
-        "workspace"
+        "rust:hics-fm-ops:copy_policy::tests::nfs_denial_survives_journal_roundtrip"
       ],
-      "check": "workspace",
+      "check": "rust:hics-fm-ops:copy_policy::tests::nfs_denial_survives_journal_roundtrip",
       "verdict": "PASS",
       "reason": ""
     },
@@ -40,16 +42,59 @@
       "reason": ""
     },
     {
-      "condition": "Все пути записи атрибутов",
-      "route": "Теги, ACL, строгая копия",
-      "expected": "Отказ NFS виден в GUI",
-      "observed": "Прямой fsetxattr в госте дал EACCES, значение не изменилось",
+      "condition": "Строгая запись xattr",
+      "route": "LocalBackend, каталог назначения",
+      "expected": "Published с причиной NFS для каждого ключа",
+      "observed": "user.hics-test, user.xdg.tags и user.hics.comment сохранили прежние значения. Проверены URI и errno вложенной причины.",
       "probes": [
-        "gui:REPORT"
+        "script:nfs-squash",
+        "rust:hics-fm-backend-local:copy_metadata::tests::nfs_metadata_classifies_only_denied_writes",
+        "rust:hics-fm-qt:copy_job::batch::tests::nfs_metadata_strict_report_roundtrip"
       ],
-      "check": "gui:REPORT",
-      "verdict": "NOT RUN",
-      "reason": "Нет сквозного теста пользовательских маршрутов и диагностики строгого отказа."
+      "check": "script:nfs-squash, rust:hics-fm-backend-local:copy_metadata::tests::nfs_metadata_classifies_only_denied_writes, rust:hics-fm-qt:copy_job::batch::tests::nfs_metadata_strict_report_roundtrip",
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "Запись POSIX ACL",
+      "route": "NFSv3, set_acl_checked",
+      "expected": "Типизированный отказ только при запрете записи на NFS",
+      "observed": "Повторное чтение с сервера показало uid 0, режим 0644. На клиенте NfsMetadataDenied с исходным URI и errno. Локальный отказ и EOPNOTSUPP различены.",
+      "probes": [
+        "script:nfs-squash",
+        "rust:hics-fm-backend-local:acl_edit::tests::acl_write_refusal_preserves_server_and_errno"
+      ],
+      "check": "script:nfs-squash, rust:hics-fm-backend-local:acl_edit::tests::acl_write_refusal_preserves_server_and_errno",
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "Причина в редакторе ACL",
+      "route": "Qt, describe_acl_error",
+      "expected": "Отдельный текст для сервера",
+      "observed": "Модель вернула The NFS server restricts changes to file metadata. Локальному отказу соответствует другое сообщение. Сценарий ACL отдельно проверяет редактор.",
+      "probes": [
+        "gui:ACL",
+        "rust:hics-fm-qt:properties::tests::acl_error_causes_keep_their_distinct_localized_messages"
+      ],
+      "check": "gui:ACL, rust:hics-fm-qt:properties::tests::acl_error_causes_keep_their_distinct_localized_messages",
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "Изменение аннотаций",
+      "route": "Qt и CLI внутри KVM",
+      "expected": "Видимое сообщение сервера, исходные данные сохранены",
+      "observed": "Четыре диалога вернули код 8 и видимую причину на русском. Две команды CLI вернули код 3 и разные op_id. Проверены пять атрибутов после каждого отказа.",
+      "probes": [
+        "script:nfs-squash",
+        "gui:REPORT",
+        "rust:hics-fm-meta:file::tests::nfs_metadata_annotation_denial_is_descriptor_specific"
+      ],
+      "check": "script:nfs-squash, gui:REPORT, rust:hics-fm-meta:file::tests::nfs_metadata_annotation_denial_is_descriptor_specific",
+      "verdict": "PASS",
+      "reason": ""
     }
-  ]
+  ],
+  "criteria_change": "Критерий «Все пути записи атрибутов» разделён на строгую копию, запись POSIX ACL, вывод причины в редакторе и изменение аннотаций. Для каждого пути указаны собственные наблюдения и пробы. Исходные условия сохранены."
 }

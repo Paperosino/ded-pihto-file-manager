@@ -123,7 +123,9 @@ if [[ ${HICS_NATIVE_ONLY:-0} == 6 || ${HICS_NFS_SQUASH:-0} == 1 ]];then
 fi
 for i in root/usr/bin/* "${extra[@]}";do [[ $i == root/usr/bin/loopback ]] || ldd "$i";done|awk '/=> \//{print $3} /^\s*\//{print $1}'|grep -v ld-linux|sort -u|xargs -r cp -L -t root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
-for i in nfsd nfsv4 fuse;do modprobe --set-version "$v" --show-depends $i |awk '/^insmod/{print $2}'|xargs -r cp --parents -t root/;done
+modules=(nfsd nfsv4 fuse)
+if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then modules+=(nfsv3); fi
+for i in "${modules[@]}";do modprobe --set-version "$v" --show-depends $i |awk '/^insmod/{print $2}'|xargs -r cp --parents -t root/;done
 cp /lib/modules/$v/modules.* root/lib/modules/$v/
 echo 'root:x:0:0:root:/:/bin/bash' >root/etc/passwd
 echo 'nobody:x:65534:65534:nobody:/:/bin/bash' >>root/etc/passwd
@@ -133,6 +135,10 @@ echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check)' >root/etc/exports
 touch root/etc/fstab root/export/probe
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check,root_squash,anonuid=65534,anongid=65534)' >root/etc/exports
+    mkdir -p root/var/lib/rpcbind
+    ln -s ../run root/var/run
+    echo 'rpc:x:32:32:Rpcbind Daemon:/var/lib/rpcbind:/usr/bin/nologin' >>root/etc/passwd
+    echo 'rpc:x:32:' >>root/etc/group
     cp "$OLDPWD/qa/nfs/editor.sh" root/nfs-editor
     touch root/nfs-squash
     mkdir -m 777 root/export/squash
@@ -166,10 +172,18 @@ if [[ -f /nfs-budget || -f /nfs-squash ]];then
     echo 10 >/proc/fs/nfsd/nfsv4leasetime
     echo 10 >/proc/fs/nfsd/nfsv4gracetime
 fi
-rpcbind -w || true
-rpc.mountd -F -N 3 &
+versions=(-N 3)
+if [[ -f /nfs-squash ]]; then
+    modprobe nfsv3
+    rpcbind -w
+    versions=(-V 3)
+    rpc.mountd -F -p 20048 -V 3 &
+else
+    rpcbind -w || true
+    rpc.mountd -F -N 3 &
+fi
 exportfs -rav
-rpc.nfsd -N 3 4
+rpc.nfsd "${versions[@]}" 4
 mkdir -m 755 /export/vanish
 timeout 10 mount -i -t nfs -o addr=127.0.0.1,clientaddr=127.0.0.1,vers=4.2,hard,actimeo=0 127.0.0.1:/vanish /mnt
 rm -d /export/vanish
@@ -182,6 +196,11 @@ if [[ -f /nfs-budget || -f /nfs-squash ]];then
     timeout 25 cat /mnt/probe >/dev/null
     timeout 40 nfs-copy
     if [[ -f /nfs-squash ]]; then
+        # Linux exposes POSIX ACLs via the NFSv3 ACL extension.
+        mkdir /acl
+        timeout 10 mount -i -t nfs -o addr=127.0.0.1,vers=3,proto=tcp,port=2049,mountport=20048,mountproto=tcp,nolock,actimeo=0 127.0.0.1:/export /acl
+        timeout 15 nfs-copy --acl
+        umount /acl
         bash /nfs-editor
         # The guest uses a hard NFS mount. Leave the host network untouched.
         rpc.nfsd 0
@@ -346,18 +365,25 @@ timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/mo
 grep '^PASS:' boot.log
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     grep -q '^PASS: NFS stat saturation, independent local metadata, cancellation and reap' boot.log
+    grep -q '^PASS: NFS ACL server refusal and unchanged mode' boot.log
     grep -q '^PASS: NFS unprivileged copy owner denial' boot.log
     grep -q '^PASS: NFS root_squash ' boot.log
     grep -q '^PASS: NFS metadata CLI and Qt refused, original values preserved' boot.log
-    debugfs -R 'dump /var/tmp/dpfm/nfs/editor.png.result.png editor.png' disk
-    test -s editor.png
+    for action in tag-add field-update rating comment; do
+        grep -Fq "PASS: NFS Qt $action denied, server values preserved" boot.log
+    done
+    for frame in editor fields rating comment; do
+        debugfs -R "dump /var/tmp/dpfm/nfs/$frame.png.result.png $frame.png" disk
+        test -s "$frame.png"
+    done
     python3 - "$PWD/boot.log" <<'PYTHON'
 import json
 import sys
 from pathlib import Path
 from PIL import Image
-with Image.open("editor.png") as image:
-    image.verify()
+for frame in ("editor", "fields", "rating", "comment"):
+    with Image.open(frame + ".png") as image:
+        image.load()
 rows = [json.loads(line.removeprefix("NFS_CLI ")) for line in
         Path(sys.argv[1]).read_text(errors="replace").splitlines() if line.startswith("NFS_CLI ")]
 if (len(rows) != 2 or any(row.get("event") != "failed" or

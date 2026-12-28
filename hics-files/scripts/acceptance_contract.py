@@ -10,7 +10,7 @@ import subprocess
 RECEIPTS = "docs/implementation/acceptance"
 MATRIX = "docs/implementation/audits/criteria"
 HEX = re.compile(r"[0-9a-f]{64}")
-OWNER = {"REQ-META-077", "REQ-META-079"}
+OWNER = {"REQ-META-049", "REQ-META-077", "REQ-META-079"}
 GUI = re.compile(r"\b(gui|qml|ui|pointer|dialog|viewport|toolbar)\b|интерфейс|мышью|диалог|кнопк|видим.*отч[её]т", re.I)
 COMMON = ("requirements", "format", "clippy", "workspace", "build")
 STATIC = ("fields", "hierarchy", "contrast", "motion", "translations")
@@ -640,7 +640,19 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-qt:model::navigation::tests::late_volume_reply_cannot_reenable_mutations",
             "gui:ARCHIVE_FOLDER","gui:SEARCH","gui:STORAGE","gui:MKDIR","gui:MOVE","gui:RENAME",
             "gui:BATCH","gui:TRASH","gui:PASTE_CONFLICT","gui:PALETTE","gui:COLUMNS"),
-        "REQ-META-127": ("gui:REPORT",),
+        "REQ-META-049": (
+            "script:ownership-kvm-file",
+            "rust:hics-fm-backend-local:copy::tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order",
+        ),
+        "REQ-META-127": (
+            "script:nfs-squash", "gui:REPORT", "gui:ACL",
+            "rust:hics-fm-backend-local:acl_edit::tests::acl_write_refusal_preserves_server_and_errno",
+            "rust:hics-fm-backend-local:copy_metadata::tests::nfs_metadata_classifies_only_denied_writes",
+            "rust:hics-fm-meta:file::tests::nfs_metadata_annotation_denial_is_descriptor_specific",
+            "rust:hics-fm-ops:copy_policy::tests::nfs_denial_survives_journal_roundtrip",
+            "rust:hics-fm-qt:properties::tests::acl_error_causes_keep_their_distinct_localized_messages",
+            "rust:hics-fm-qt:copy_job::batch::tests::nfs_metadata_strict_report_roundtrip",
+        ),
         "REQ-A11Y-042": ("script:keyboard-speech","script:accessible-rows","script:keyboard",
                          "gui:KEYS","gui:PASTE_CONFLICT","gui:TRASH","gui:BATCH"),
         "REQ-KBD-131": ("script:keyboard-extended","script:keyboard-routes","script:command-palette","script:keyboard",

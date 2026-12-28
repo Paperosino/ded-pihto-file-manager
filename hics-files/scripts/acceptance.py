@@ -218,6 +218,24 @@ def audit_script(stage,text):
             "PASS release versioned workspace and unstable opt-in",
             "PASS release workflow candidate binding",
         ])
+    elif stage=="script:nfs-squash":
+        exact_lines(text, [
+            "PASS: NFS ACL server refusal and unchanged mode",
+            "PASS: NFS unprivileged copy owner denial",
+            "PASS: NFS metadata CLI and Qt refused, original values preserved",
+            "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            *[f"PASS: NFS Qt {op} denied, server values preserved"
+              for op in ("tag-add", "field-update", "rating", "comment")],
+        ])
+        require(len(re.findall(r"(?m)^PASS: NFS root_squash owner_denied nfs_server_denied "
+                               r"uid/gid=65534 xattr=Err\(Os \{ code: (?:1|13),", text)) == 1,
+                "missing or ambiguous NFS root_squash errno")
+        for key in ("user.hics-test", "user.xdg.tags", "user.hics.comment"):
+            prefix = (f"PASS: strict NFS directory copy {key} vfs.published "
+                      "uri=file:///mnt/protected-directory source=vfs.nfs_metadata_denied "
+                      "uri=file:///mnt/protected-directory ")
+            require(sum(line.startswith(prefix) and line.endswith(("(os error 1)", "(os error 13)"))
+                        for line in text.splitlines()) == 1, f"invalid strict NFS receipt for {key}")
     elif stage=="script:root-policy":
         exact_lines(text,["PASS descriptor root policy"])
     elif stage=="script:vfs-guidance":
@@ -1357,6 +1375,7 @@ def commands(out,binary,cases,selected,base):
         "script:milestone-gate":PY+["scripts/test-milestone-gate.py","--output",out/"milestones"],
         "script:task-gate":PY+["scripts/test-task-gate.py"],
         "script:release-policy":PY+["qa/release/acceptance.py"],
+        "script:nfs-squash":["env","HICS_NFS_SQUASH=1","bash","scripts/test-mounted-network.sh"],
         "script:root-policy":PY+["scripts/check-root-policy.py"],
         "script:vfs-guidance":PY+["scripts/test-vfs-guidance.py"],
         "script:property-columns":PY+["scripts/test-property-columns.py",binary,out/"property-columns"],
@@ -1621,7 +1640,16 @@ def run_stage(argv,log,env):
         previous = {sig: signal.signal(sig, terminate)
                     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
         try:
-            proc = subprocess.Popen(argv, cwd=ROOT, env=env, stdout=stream,
+            # A guest nested under the batch lock must inherit its open file
+            # description. Never pass an unrelated descriptor to a stage.
+            inherit = ()
+            if "scripts/test-mounted-network.sh" in argv:
+                try:
+                    if Path("/proc/self/fd/9").samefile("/var/tmp/dpfm/qa.lock"):
+                        inherit = (9,)
+                except FileNotFoundError:
+                    pass
+            proc = subprocess.Popen(argv, cwd=ROOT, env=env, stdout=stream, pass_fds=inherit,
                                     stderr=subprocess.STDOUT, start_new_session=True)
             if pending is not None:
                 raise SystemExit(128 + pending)

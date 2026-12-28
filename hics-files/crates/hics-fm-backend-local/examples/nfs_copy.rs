@@ -36,6 +36,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return runtime.block_on(benchmark());
     }
     if std::path::Path::new("/nfs-squash").is_file() {
+        if op.as_deref() == Some("--acl") {
+            return runtime.block_on(acl_denial());
+        }
         return runtime.block_on(root_squash());
     }
     let result = runtime.block_on(async {
@@ -72,6 +75,34 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     runtime.shutdown_background();
     result
+}
+
+async fn acl_denial() -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{AclEntry, AclKind, Follow, StatSync};
+    use std::os::unix::fs::MetadataExt;
+    let uri = Uri::from_absolute_bytes(b"/acl/root-probe")?;
+    let ctx = || OpContext::new(DirGeneration(1));
+    let stat = LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Refresh, ctx()).await?;
+    let identity = stat.local_identity.ok_or("missing ACL identity")?;
+    let before = hics_fm_backend_local::inspect_file(uri.clone(), identity, ctx()).await?;
+    let previous = before.acl_access.ok_or("missing POSIX ACL support on NFSv3")?;
+    let changed = vec![
+        AclEntry { tag: 1, id: None, permissions: 7 },
+        AclEntry { tag: 4, id: None, permissions: 5 },
+        AclEntry { tag: 32, id: None, permissions: 5 },
+    ];
+    let result = LocalBackend
+        .set_acl_checked(&uri, identity, AclKind::Access, previous, changed, ctx())
+        .await;
+    assert!(
+        matches!(&result, Err(VfsError::NfsMetadataDenied {uri: target, source})
+        if target == &uri && matches!(source.raw_os_error(), Some(libc::EPERM | libc::EACCES))),
+        "{result:?}"
+    );
+    let server = std::fs::metadata("/export/root-probe")?;
+    assert_eq!((server.uid(), server.mode() & 0o7777), (0, 0o644));
+    println!("PASS: NFS ACL server refusal and unchanged mode");
+    Ok(())
 }
 
 /// REQ-META-127. The client and the server share a guest, so the direct

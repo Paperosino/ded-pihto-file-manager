@@ -16,6 +16,45 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_nfs_plan_survives_missing_matrix_hints(self):
+        plan = rules.plan("REQ-META-127", {"criteria": []}, [])
+        self.assertIn("script:nfs-squash", plan["stages"])
+        self.assertTrue({"ACL", "REPORT"}.issubset(plan["cases"]))
+        for test in ("acl_write_refusal_preserves_server_and_errno",
+                     "nfs_metadata_classifies_only_denied_writes",
+                     "nfs_metadata_annotation_denial_is_descriptor_specific",
+                     "nfs_denial_survives_journal_roundtrip",
+                     "acl_error_causes_keep_their_distinct_localized_messages",
+                     "nfs_metadata_strict_report_roundtrip"):
+            self.assertTrue(any(stage.endswith("::" + test) for stage in plan["stages"]), test)
+
+    def test_squashed_metadata_requires_independent_routes(self):
+        lines = [
+            "PASS: NFS ACL server refusal and unchanged mode",
+            "PASS: NFS unprivileged copy owner denial",
+            'PASS: NFS root_squash owner_denied nfs_server_denied uid/gid=65534 xattr=Err(Os { code: 13, kind: PermissionDenied, message: "Permission denied" })',
+            "PASS: NFS metadata CLI and Qt refused, original values preserved",
+            "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            *[f"PASS: NFS Qt {op} denied, server values preserved"
+              for op in ("tag-add", "field-update", "rating", "comment")],
+            *[f"PASS: strict NFS directory copy user.{attr} vfs.published "
+              "uri=file:///mnt/protected-directory source=vfs.nfs_metadata_denied "
+              "uri=file:///mnt/protected-directory Permission denied (os error 13)"
+              for attr in ("hics-test", "xdg.tags", "hics.comment")],
+        ]
+        def check(rows):
+            cli.audit_script("script:nfs-squash", "\n".join(rows))
+        check(lines)
+        for i in range(len(lines)):
+            with self.assertRaises(ValueError):
+                check(lines[:i] + lines[i+1:])
+        for old, new in (("os error 13", "os error 30"), ("code: 13", "code: 2"),
+                         ("nfs_metadata_denied", "permission_denied"), ("uid/gid=65534", "uid/gid=0")):
+            with self.assertRaises(ValueError):
+                check([line.replace(old, new) for line in lines])
+        with self.assertRaises(ValueError):
+            check(lines + [lines[-1]])
+
     def test_capture_inventory_requires_a_single_complete_scan(self):
         message = "REQ-INT-125: 785 files checked, no unreviewed capture markers"
         cli.audit_script("script:capture-policy", message)

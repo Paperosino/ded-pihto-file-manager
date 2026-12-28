@@ -2,20 +2,21 @@
   "id": "REQ-META-049",
   "version": 1,
   "spec": "| REQ-META-049 | Смена владельца MUST NOT выполняться в основном процессе приложения. | MUST | code review: нет `chown` вне `hics-fm-helper` |",
-  "build": "1d38777fe5ec1c6df9ccd0dfd90fa30b6c3adced",
-  "review": "Сверка кода и гостевых наблюдений в docs/implementation/audits/OWNERSHIP-10a85cf2.md. Отдельная техническая проверка KVM без выпуска общего протокола.",
+  "build": "207b18a1 + изменения META-127, KVM 7.4.0-3-cachyos",
+  "review": "owner63. Сканирование 699 исходников и проверка динамических импортов CLI и приложения дополнены трассировкой копирования и сменой владельца через Qt в госте.",
   "criteria": [
     {
       "condition": "Смена владельца выбранного объекта выполняется помощником",
       "route": "crates/hics-fm-qt/cpp/ownership_client.cpp → native/ownership/helper.h → walk.cpp",
       "expected": "Клиент адресует Chown отдельной службе, полномочия остаются у помощника",
-      "observed": "Непривилегированный процесс 2101 передал fd службе :1.3. Файл сохранил inode и содержимое, владелец стал 2102:2102. В редакторе нет резервного системного вызова.",
+      "observed": "В KVM редактор вызвал службу по D-Bus. В гостевом журнале OWNERSHIP_GUI_PASS, итоговый владелец 2102:2102. Проверены идентичность и содержимое.",
       "verdict": "PASS",
       "reason": "",
       "basis": "",
       "check": "python3 -B ci/check-ownership.py --live --requirements REQ-META-049",
       "probes": [
-        "script:ownership-kvm-file"
+        "script:ownership-kvm-file",
+        "gui:OWNER"
       ]
     },
     {
@@ -23,11 +24,15 @@
       "route": "docs/implementation/audits/OWNER-FD-6b064049.md",
       "check": "test-owner-boundary.py и test-copy-metadata-order.py на CLI",
       "expected": "Только дочерний помощник вызывает fchown",
-      "observed": "d7a5c2d7 / f6d451fc. На 1d38777f копирование напрямую вызывало fchown. Теперь сканер прошёл 687 файлов, отдельная обвязка Rust подтвердила EPERM и смену группы. Нативный код bf6ed6b9 прошёл 6 CTest и KVM policy, GUI с готовым бинарником прошёл file. См. docs/implementation/OWNERSHIP.md.",
-      "verdict": "NOT RUN",
-      "probes": [],
+      "observed": "Только helper содержит fchownat и fchown. В трассе CLI fchown выполняет процесс hics-fm-helper --copy-owner. Установка прав идёт в другом процессе. При EPERM сохранены оба предупреждения и файл.",
+      "verdict": "PASS",
+      "probes": [
+        "copy-order",
+        "script:ownership-kvm-file",
+        "rust:hics-fm-backend-local:copy::tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order"
+      ],
       "basis": "",
-      "reason": "Остаётся сквозная проверка единой ревизии Rust, CLI и GUI. SHA исходников готового приложения не подтверждён."
+      "reason": ""
     }
   ],
   "criteria_change": "Уточнена граница проверки fd на d7a5c2d7 и f6d451fc."

@@ -22,6 +22,16 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_only_integration_loopback_is_allowed(self):
+        path = audit.CRATES / "hics-fm-storage/tests/ftp_control.rs"
+        sample = path.read_text()
+        self.assertTrue(audit.loopback_fixture(path, sample))
+        self.assertFalse(audit.loopback_fixture(audit.CRATES / "hics-fm-core/src/tests.rs", sample))
+        for bad in (sample.replace("127.0.0.1", "0.0.0.0"),
+                    sample.replace("listener.local_addr()?", "external"),
+                    sample.replace("let timeout", "let listener = other;\nlet timeout")):
+            self.assertFalse(audit.loopback_fixture(path, bad))
+
     def test_discarded_gui_dispatch(self):
         for source in ("let _ = qt.queue(move |job| {});", "let _queued = thread.queue(f);",
                        " let _=updates.queue(f);", " let _ = qt\n .queue(f);"):

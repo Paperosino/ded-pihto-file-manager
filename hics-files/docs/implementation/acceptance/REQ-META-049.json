@@ -1,0 +1,139 @@
+{
+  "id": "REQ-META-049",
+  "schema": 2,
+  "sources": "127afb73023ae0c7b9746e4fa6918bac7b561f24b012ae02b48bec8a4c068687",
+  "requirement": "581332ec5bd1107d6edced1fa29b5bf4a61d2ceb3fb4bdf8b6a8bd2231800fad",
+  "matrix": "83f13a9c21f955820d4e38788a86816faa6bf34893890ff251cf697249f10b2a",
+  "spec": "8b9783b4ebc31569be5ce1c027cadf4c655c3219e046b96cdb3ba95ad627d126",
+  "status": "PASS",
+  "mode": "development",
+  "base": "207b18a1f58b0a4a8ffec86b7b3350061565271d",
+  "binary": "10a5e09e912ae92edd895b494780fed7c4e5461e0cb78baba89a54d2ed4a0a2f",
+  "cli": "b7872e3c9fcce17baa010205cdf807dc629c5d576f8b150ab7dd7414617e9aa4",
+  "environment": "34654c237e83da367db272956d48f273fbf80489d11ad85ed1739e51594b99a3",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c2926c7be119c9f2ec96568a1d68d2d0422f8e904fb87bfc6b8034bd1acd6bf"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "4e5a3325f503a349e9000e151226abb2a552dbbd1196f45ad0aeba9974ffc00f",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2408646c750a325dfa94df4663b53a021c89e268f5a15fe758731f1e6b43cf75",
+      "cacheKey": "be77ba3ad5202904101c975cb3b8dc96f35779be9372f87bb0b36195c64b205e",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "108c85377c5f57b22363238cc5cd748e7ce05094af6b785469552934166f40a3",
+      "cacheKey": "ef3faf6e3b4d50634c415bf6b0d42c39ae379f97d05f23f86226f29cd58c0e33",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0ccdd8b31b911bf2140ec87d6a3866694b2eccaafaf0304e9f6d45f4675655db",
+      "cacheKey": "d86dc9ca5c6932330f1a168cf792ca390f9e475df6c4adf002498bdb9a311d11",
+      "reused": false
+    },
+    "copy-order": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ddc8653a8e9b35a883ebb312d9a67cd612cb801a657336ceb0c1d4e7ca65e06e",
+      "cacheKey": "2712990a413df989a4d149a4af1d0afcaf5bd13b0958d337d500920424d53c8d",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e63e648c2b5a1e070369f80d8131e27b70c10580413b3331b9657bcbb67444a5",
+      "cacheKey": "bce7978c9a190db162cd2d8d1a32aad0ff63c8b72c62ee4a03072446b78b8e0b",
+      "reused": false
+    },
+    "script:ownership-kvm-file": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cd91a7c66972acc0f8b939886cdedd9b501cdef29b3a8c2152186820e24dbe9b"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "969899bf76052afb92a0316e7e1059415adf85b270230224b1c683d25b31f05b",
+      "cacheKey": "4c837768df3a85bb2f2b801b30f35fb5e38d11b84bfc9121c4d89d858cb49bff",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "4ca0ab11ff6e16837f0d49b37835d184de6f096f48c4778fa39e171298a9e040",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "260e0fd1827fe7bb245360aad46a2db2b0b1db2428798842925778d2443a8655",
+      "cacheKey": "1dcbaae63da4d92a6760d885b984dea2a8626354d8c6c29844e3b32f74b9c3b4",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "39573f8b0ea88254f0d75aa056323c3b04271a5f8cb71c3c81a6ac02c86fc34a",
+      "cacheKey": "09ae151b5bfd1975311ac43b9b3a625ccb8debf5ee4b1c934fabb28616bf87a2",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4160b91795226ae622e6b15323a9db4b7837c4b66a2db8e7f21d5e734ee7d8e5",
+      "cacheKey": "1f225e5b1de1378dcc01d232bf6aa9e4a146adf0bb839b30e44334117550e9f4",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "48333b8df859aeed9bb312dd115917afff223ebc65da97afcfac09aae1a1f76e"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1c300a035aec0535337d9d493043acc678d512bd857c630a5572e74c4859e085"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cd792cf3283234144954c83d3f00675c3ad78e0c4ccd3b1f678eef86fc815dc2"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "336ccbfda8c08491386d300b72ca5aa32e49a398cc4db6d6d50390a004b584b9"
+    }
+  },
+  "frames": {
+    "OWNER": {
+      "path": "OWNER/frames/3226094-26.png",
+      "png": "6613cc2a862b5471aa84131092797fe28600048340bd48210d604f82be8ad0e8",
+      "observation": "В раскрытых деталях passwd под размером видны оба предупреждения о невозможности сохранить владельца и снятии set-user-ID и set-group-ID. Строки переносятся до правого края.",
+      "visible": [
+        "ownerDenied",
+        "specialBitsCleared"
+      ]
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3226430-5.png",
+      "png": "8c54833fd3b166731e8ed35ae1442a0b997a39ae91075e3f9253f357bff741d1",
+      "observation": "После выделения folder видны три значка и индикатор 32 px. В кадре перехода под значками просвечивает предыдущая таблица. Этот кадр не подтверждает завершение анимации."
+    }
+  }
+}
