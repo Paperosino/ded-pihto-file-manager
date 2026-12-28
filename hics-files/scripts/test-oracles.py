@@ -16,6 +16,15 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_isolated_directory_requires_protocol_and_stopped_server(self):
+        for key in ("REQ-VFS-105", "REQ-VFS-107"):
+            plan = rules.plan(key, {"criteria": []}, [])
+            self.assertTrue({"script:mounted-read", "script:nfs-squash"}.issubset(plan["stages"]))
+        incomplete = "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF"
+        with self.assertRaisesRegex(ValueError, "mounted listing open"):
+            cli.audit_script("script:mounted-read", incomplete)
+
+
     def test_explicit_decision_required(self):
         plan = rules.plan("REQ-RISK-004", {"criteria": []}, [])
         stage = "script:risk-decisions"
@@ -72,6 +81,7 @@ class Oracles(unittest.TestCase):
             'PASS: NFS root_squash owner_denied nfs_server_denied uid/gid=65534 xattr=Err(Os { code: 13, kind: PermissionDenied, message: "Permission denied" })',
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            "PASS: NFS listing open, local directory, cancellation, deadline and reap",
             *[f"PASS: NFS Qt {op} denied, server values preserved"
               for op in ("tag-add", "field-update", "rating", "comment")],
             *[f"PASS: strict NFS directory copy user.{attr} vfs.published "

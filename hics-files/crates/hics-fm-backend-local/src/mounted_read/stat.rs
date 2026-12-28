@@ -5,6 +5,7 @@ use hics_fm_vfs::{Follow, OpContext, StatSync, StatxLike, VfsError};
 use std::io::{self, Write};
 
 pub(super) const SPACE_PATH: &str = "--hics-mounted-space-path";
+pub(super) const PINNED: &str = "--hics-mounted-list-stat";
 pub(super) const FLAG: &str = "--hics-mounted-stat";
 
 pub(super) fn serve(input: &io::Stdin, output: &mut impl Write, mode: u64) -> io::Result<()> {
@@ -14,9 +15,23 @@ pub(super) fn serve(input: &io::Stdin, output: &mut impl Write, mode: u64) -> io
     let follow = if mode & 1 == 0 { Follow::NoFollow } else { Follow::Follow };
     let sync = if mode & 2 == 0 { StatSync::Cached } else { StatSync::Refresh };
     let name = open::receive_name(input)?;
-    let result = crate::metadata::EntryPath::new(&name)
-        .and_then(|entry| entry.observe(follow, sync))
-        .and_then(|value| stat_wire::encode(&value));
+    let result =
+        crate::metadata::EntryPath::new(&name).and_then(|entry| entry.observe(follow, sync));
+    reply(result, output)
+}
+
+pub(super) fn pinned(input: &io::Stdin, output: &mut impl Write, mode: u64) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+    let sync = match mode {
+        0 => StatSync::Cached,
+        2 => StatSync::Refresh,
+        _ => return Err(io::ErrorKind::InvalidInput.into()),
+    };
+    reply(crate::sys::stat_at(input.as_raw_fd(), b".", Follow::NoFollow, sync), output)
+}
+
+fn reply(result: io::Result<StatxLike>, output: &mut impl Write) -> io::Result<()> {
+    let result = result.and_then(|value| stat_wire::encode(&value));
     match result {
         Ok(bytes) => {
             output.write_all(&0_i32.to_le_bytes())?;

@@ -204,7 +204,7 @@ pub(super) fn list_directory(
     };
     // Ordinary navigation may select a directory symlink. Resolve that once
     // with O_PATH, then enumerate "." relative to the pinned directory.
-    let pin = if let Some((root, prefix)) = anchor {
+    let local_pin = if let Some((root, prefix)) = anchor {
         use rustix::fs::{Mode, OFlags, ResolveFlags};
         let suffix =
             path.get(*prefix..).ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
@@ -217,12 +217,14 @@ pub(super) fn list_directory(
             Mode::empty(),
             ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
         ) {
-            Ok(fd) => std::fs::File::from(fd),
+            Ok(fd) => Some(std::fs::File::from(fd)),
 
             Err(e) => return Err(VfsError::from_io(e.into(), uri)),
         }
+    } else if crate::mounted_read::isolate(std::slice::from_ref(uri)) {
+        None
     } else {
-        namespace::entry(
+        namespace::local_entry(
             path,
             libc::O_PATH
                 | libc::O_DIRECTORY
@@ -230,18 +232,23 @@ pub(super) fn list_directory(
         )
         .map_err(|error| VfsError::from_io(error, uri))?
     };
-    observe(ListStep::Pinned);
-    context.check()?;
-    let directory = std::fs::File::from(
-        sys::open_at(
-            Some(&pin),
-            c".",
-            libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-            0,
+    let directory = if let Some(pin) = local_pin {
+        observe(ListStep::Pinned);
+        context.check()?;
+        std::fs::File::from(
+            sys::open_at(
+                Some(&pin),
+                c".",
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+                0,
+            )
+            .map_err(|error| VfsError::from_io(error, uri))?,
         )
-        .map_err(|error| VfsError::from_io(error, uri))?,
-    );
-    drop(pin);
+    } else {
+        // Never re-resolve the name in this process after a remote or ambiguous
+        // lookup. The worker returns the opened directory, not just its path.
+        crate::mounted_read::list_remote(uri, options.expected_directory.is_some(), context)?
+    };
     let fd = directory.as_raw_fd();
     observe(ListStep::Opened);
     context.check()?;
@@ -258,9 +265,13 @@ pub(super) fn list_directory(
     observe(ListStep::Volume);
     context.check()?;
     if let Some(expected) = options.expected_directory {
-        let _slot = remote.then(|| listing_volume::Permit::acquire(context)).transpose()?;
-        let actual = sys::stat_at(fd, b".", hics_fm_vfs::Follow::NoFollow, options.stat_sync)
-            .map_err(|error| VfsError::from_io(error, uri))?;
+        let actual = if isolated {
+            crate::mounted_read::directory_stat(&directory, uri, options.stat_sync, context)?
+        } else {
+            let _slot = remote.then(|| listing_volume::Permit::acquire(context)).transpose()?;
+            sys::stat_at(fd, b".", hics_fm_vfs::Follow::NoFollow, options.stat_sync)
+                .map_err(|error| VfsError::from_io(error, uri))?
+        };
         observe(ListStep::Identity);
         context.check()?;
         if actual.kind != EntryKind::Directory

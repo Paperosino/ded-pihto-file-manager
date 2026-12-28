@@ -314,7 +314,7 @@ async fn benchmark() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 // Test the real routing and reaper, including workers spawned off the main task.
-fn stat_children(verify_command: bool) -> std::io::Result<usize> {
+fn probe_children(operation: Option<&[u8]>) -> std::io::Result<usize> {
     let mut count = 0;
     for task in std::fs::read_dir("/proc/self/task")? {
         let path = task?.path().join("children");
@@ -323,9 +323,9 @@ fn stat_children(verify_command: bool) -> std::io::Result<usize> {
             result => result?,
         };
         for pid in pids.split_whitespace() {
-            if !verify_command
+            if operation.is_none()
                 || std::fs::read(format!("/proc/{pid}/cmdline"))?.split(|c| *c == 0).nth(1)
-                    == Some(b"--hics-mounted-stat".as_slice())
+                    == operation
             {
                 count += 1;
             }
@@ -385,7 +385,7 @@ async fn frozen_stat() -> Result<(), Box<dyn std::error::Error>> {
         tokio::pin!(batch);
         let admitted = async {
             loop {
-                let count = stat_children(true)?;
+                let count = probe_children(Some(b"--hics-mounted-stat"))?;
                 if count > 4 {
                     return Err(std::io::Error::other("exceeded mounted worker cap"));
                 }
@@ -411,12 +411,16 @@ async fn frozen_stat() -> Result<(), Box<dyn std::error::Error>> {
         )
         .await??;
         assert_eq!(snapshot.size, Some(std::fs::metadata("/etc/exports")?.len()));
-        assert_eq!(stat_children(true)?, 4, "local stat ran after remote workers exited");
+        assert_eq!(
+            probe_children(Some(b"--hics-mounted-stat"))?,
+            4,
+            "local stat ran after remote workers exited"
+        );
         cx.cancellation.cancel();
         let result = timeout(Duration::from_secs(1), &mut batch).await?;
         assert!(matches!(result, Err(VfsError::Cancelled)), "wrong batch outcome: {result:?}");
         timeout(Duration::from_secs(3), async {
-            while stat_children(false)? != 0 {
+            while probe_children(None)? != 0 {
                 sleep(Duration::from_millis(10)).await;
             }
             Ok::<_, std::io::Error>(())
@@ -424,5 +428,55 @@ async fn frozen_stat() -> Result<(), Box<dyn std::error::Error>> {
         .await??;
     }
     println!("PASS: NFS stat saturation, independent local metadata, cancellation and reap");
+    frozen_listing(alias).await?;
+    println!("PASS: NFS listing open, local directory, cancellation, deadline and reap");
+    Ok(())
+}
+
+async fn frozen_listing(alias: &str) -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::ListOptions;
+    use tokio::time::{sleep, timeout};
+    let local = Uri::parse("file:///etc")?;
+    let op = Some(b"--hics-mounted-list-open".as_slice());
+    for (path, expire) in [("/mnt".to_owned(), false), (alias.to_owned(), true)] {
+        let uri = Uri::parse(&format!("file://{path}/unseen-folder"))?;
+        let mut cx = OpContext::new(DirGeneration(14));
+        if expire {
+            cx.deadline = Some(Instant::now() + Duration::from_secs(3));
+        }
+        let mut listing = LocalBackend.list(&uri, ListOptions::default(), cx.child())?;
+        timeout(Duration::from_secs(2), async {
+            while probe_children(op)? != 1 {
+                sleep(Duration::from_millis(10)).await;
+            }
+            Ok::<_, std::io::Error>(())
+        })
+        .await??;
+        let mut home =
+            LocalBackend.list(&local, ListOptions::default(), OpContext::new(DirGeneration(15)))?;
+        let batch =
+            timeout(Duration::from_secs(1), home.next()).await?.ok_or("no local batch")??;
+        assert!(!batch.entries.is_empty(), "expected entries in /etc during remote stall");
+        assert_eq!(probe_children(op)?, 1, "local directory was listed after stall ended");
+        if !expire {
+            cx.cancellation.cancel();
+        }
+        let result =
+            timeout(Duration::from_secs(if expire { 4 } else { 1 }), listing.next()).await?;
+        assert!(
+            matches!(
+                (expire, result),
+                (true, Some(Err(VfsError::Timeout))) | (false, Some(Err(VfsError::Cancelled)))
+            ),
+            "unexpected stalled listing outcome"
+        );
+        timeout(Duration::from_secs(3), async {
+            while probe_children(None)? != 0 {
+                sleep(Duration::from_millis(10)).await;
+            }
+            Ok::<_, std::io::Error>(())
+        })
+        .await??;
+    }
     Ok(())
 }

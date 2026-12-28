@@ -33618,16 +33618,24 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/gvfs.rs",
-        "crates/hics-fm-backend-gvfs/src/tracker.rs"
+        "crates/hics-fm-backend-gvfs/src/tracker.rs",
+        "crates/hics-fm-backend-local/src/mounted_read.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/open.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/stat.rs",
+        "crates/hics-fm-backend-local/src/listing.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-105.json",
         "scripts/test-gvfs-deadline.sh",
         "scripts/gvfs_deadline.cpp",
         "scripts/gvfs_deadline.py",
-        "docs/implementation/GVFS_DBUS.md"
+        "docs/implementation/GVFS_DBUS.md",
+        "scripts/test-mounted-pread.py",
+        "scripts/test-mounted-network.sh",
+        "crates/hics-fm-backend-local/examples/nfs_copy.rs",
+        "docs/implementation/MOUNT_PROBE_WORKER.md"
       ],
-      "remaining": "Дополнить доказательства для всех сетевых операций, включая зависшие блокирующие вызовы смонтированных ресурсов."
+      "remaining": "Проверить отмену и таймауты прочих сетевых операций, включая наблюдения дочерних записей и изменения данных."
     },
     {
       "id": "REQ-VFS-106",
@@ -33651,16 +33659,22 @@
       "implementation_evidence": [
         "crates/hics-fm-storage/src/shares/isolated.rs",
         "crates/hics-fm-storage/src/shares.rs",
-        "crates/hics-fm-app/src/main.rs"
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-backend-local/src/mounted_read.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/open.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/stat.rs",
+        "crates/hics-fm-backend-local/src/listing.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-107.json",
         "docs/implementation/MOUNT_PROBE_WORKER.md",
         "scripts/test-mounted-network.sh",
         "scripts/test-mount-probe-app.sh",
-        "crates/hics-fm-storage/examples/mount_acceptance.rs"
+        "crates/hics-fm-storage/examples/mount_acceptance.rs",
+        "scripts/test-mounted-pread.py",
+        "crates/hics-fm-backend-local/examples/nfs_copy.rs"
       ],
-      "remaining": "Расширить изоляцию на чтение каталога и данных, метаданные и безопасную отмену мутаций. Проверить отклик Qt при зависшей ФС."
+      "remaining": "Изолировать потенциально блокирующие операции observe_entries и проверки целей ссылок, проверить безопасную отмену мутаций и фактический отклик Qt при зависшей ФС."
     },
     {
       "id": "REQ-VFS-201",

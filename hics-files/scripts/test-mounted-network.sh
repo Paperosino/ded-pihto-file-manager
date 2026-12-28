@@ -365,6 +365,7 @@ timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/mo
 grep '^PASS:' boot.log
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     grep -q '^PASS: NFS stat saturation, independent local metadata, cancellation and reap' boot.log
+    grep -q '^PASS: NFS listing open, local directory, cancellation, deadline and reap' boot.log
     grep -q '^PASS: NFS ACL server refusal and unchanged mode' boot.log
     grep -q '^PASS: NFS unprivileged copy owner denial' boot.log
     grep -q '^PASS: NFS root_squash ' boot.log

@@ -240,6 +240,7 @@ def audit_script(stage,text):
             "PASS: NFS unprivileged copy owner denial",
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            "PASS: NFS listing open, local directory, cancellation, deadline and reap",
             *[f"PASS: NFS Qt {op} denied, server values preserved"
               for op in ("tag-add", "field-update", "rating", "comment")],
         ])
@@ -598,6 +599,15 @@ def audit_script(stage,text):
         exact_lines(text,["PASS rejected address credentials","PASS rejected address multiple"])
     elif stage=="script:address-web":
         exact_lines(text,["PASS address web escape","PASS address web space"])
+    elif stage=="script:mounted-read":
+        exact_lines(text, [
+            "PASS mounted listing open: raw name, pinned cursor, symlink policy and packet refusal",
+            "PASS mounted open: pinned raw name, descriptor, packet limits, errno, invalid requests",
+            "PASS mounted stat: raw names, symlink modes, metadata mask, errno, invalid requests",
+            "PASS mounted space path: raw names, fstatvfs, final symlink, errno, invalid requests",
+            "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF",
+            "PASS mounted capacity: pinned O_PATH, allocation unit, blocks, flags, name limit",
+            "PASS mounted pread: pinned bytes, shared offset, EOF, limit, overflow, parent, extra fd"])
     elif stage=="script:mount-probe-app":
         exact_lines(text,[f"PASS mounted app probe {case} exit={code}" for case,code in
                           (("opened",40),("unknown-id",41),("malformed-id",46),
@@ -1478,6 +1488,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-recovery":["bash","qa/archive-recovery/run.sh",str(binary),str(out/"archive-recovery")],
         "script:fixed-paste":["bash","qa/fixed-paste/run.sh",str(binary),str(out/"fixed-paste")],
         "script:gvfs-deadline":["bash","scripts/test-gvfs-deadline.sh",str(binary),str(out/"gvfs-deadline")],
+        "script:mounted-read":PY+["scripts/test-mounted-pread.py",binary],
         "script:mount-probe-app":["bash","scripts/test-mount-probe-app.sh",str(binary)],
         "script:atlas-scene":["bash","qa/atlas/scene.sh",str(out/"atlas-scene")],
         "script:atlas-grid":PY+["scripts/test-grid-draws.py",str(binary),str(out/"atlas-grid")],

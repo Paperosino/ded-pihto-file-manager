@@ -7,7 +7,7 @@ use hics_fm_vfs::{
     OpContext, ReadRequest, VfsError,
     child_guard::{Kill, clean_descriptors},
 };
-pub(super) use open::open_remote;
+pub(super) use open::{list_remote, open_remote};
 use rustix::process::{Pid, Signal};
 pub(super) use stat::{remote_stat, space_path};
 use std::{
@@ -89,17 +89,23 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if operation == stat::PINNED {
+        if kind != FileType::Directory || length != stat_wire::MAX_BYTES {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return stat::pinned(&input, &mut output, offset);
+    }
     if operation == stat::FLAG {
         if kind != FileType::Socket || length != stat_wire::MAX_BYTES {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         return stat::serve(&input, &mut output, offset);
     }
-    if operation == open::OPEN {
+    if matches!(operation, open::OPEN | open::LIST | open::GUARDED) {
         if kind != FileType::Socket || offset != 0 || length != 0 {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        return open::serve_open(&input, &mut output);
+        return open::serve_open(operation, &input, &mut output);
     }
     if operation == SPACE || operation == stat::SPACE_PATH {
         if kind != FileType::Socket || offset != 0 || length != crate::space::WIRE_BYTES {
@@ -160,7 +166,17 @@ pub fn mounted_read_process() -> Option<ExitCode> {
     let mut args = std::env::args_os().skip(1);
     let flag = args.next();
     let operation = match flag.as_deref().and_then(std::ffi::OsStr::to_str) {
-        Some(op @ (FLAG | SPACE | DIRECTORY | open::OPEN | stat::FLAG | stat::SPACE_PATH)) => op,
+        Some(
+            op @ (FLAG
+            | SPACE
+            | DIRECTORY
+            | open::OPEN
+            | open::LIST
+            | open::GUARDED
+            | stat::PINNED
+            | stat::FLAG
+            | stat::SPACE_PATH),
+        ) => op,
         _ => {
             REGISTERED.store(allowed, Ordering::Release);
             return None;
@@ -313,6 +329,31 @@ pub(super) fn read(
 
 pub(super) fn space(file: Arc<File>, uri: Uri, cx: OpContext) -> ReadRequest {
     request(file, uri, SPACE, 0, crate::space::WIRE_BYTES, cx)
+}
+
+/// Observe the same open directory even when the path has been replaced.
+pub(super) fn directory_stat(
+    file: &Arc<File>,
+    uri: &Uri,
+    sync: hics_fm_vfs::StatSync,
+    cx: &OpContext,
+) -> Result<hics_fm_vfs::StatxLike, VfsError> {
+    let mode = match sync {
+        hics_fm_vfs::StatSync::Cached => 0,
+        hics_fm_vfs::StatSync::Refresh => 2,
+        _ => return Err(VfsError::Unsupported { op: "stat", scheme: "file" }),
+    };
+    let runtime = tokio::runtime::Handle::try_current()
+        .map_err(|e| VfsError::worker_failure("mounted.directory.stat", e))?;
+    let bytes = runtime.block_on(request(
+        file.clone(),
+        uri.clone(),
+        stat::PINNED,
+        mode,
+        stat_wire::MAX_BYTES,
+        crate::handle::bounded(cx.child()),
+    ))?;
+    stat_wire::decode(&bytes).map_err(|e| VfsError::from_io(e, uri))
 }
 
 /// Called exclusively by the blocking listing producer. The descriptor clone

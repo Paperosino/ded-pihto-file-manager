@@ -10,18 +10,51 @@ import sys
 import tempfile
 
 
+def stat_fields(data):
+    # stat_wire encodes each optional integer with a one-byte presence tag.
+    pos = 9
+    fields = []
+    for fmt in ("<I", "<I", "<I", "<I", "<Q", "<Q"):
+        tag, = struct.unpack_from("B", data, pos)
+        pos += 1
+        if tag not in (0, 1):
+            raise SystemExit(f"mounted-stat invalid field tag {tag}")
+        fields.append(struct.unpack_from(fmt, data, pos)[0] if tag else None)
+        pos += tag * struct.calcsize(fmt)
+    return fields
+
+
+def check_pinned_stat(app, fd, original):
+    for mode, length in ((0, 512), (2, 512), (1, 512), (0, 511)):
+        result = subprocess.run(
+            [app, "--hics-mounted-list-stat", str(os.getpid()), str(mode), str(length)],
+            env={}, cwd="/", stdin=fd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            timeout=10, check=False,
+        )
+        if mode == 1 or length != 512:
+            if result.returncode != 1 or result.stdout:
+                raise SystemExit("directory stat accepted invalid flags or size")
+            continue
+        data = result.stdout
+        if result.returncode != 47 or data[:4] != bytes(4) or data[8:9] != bytes([1]):
+            raise SystemExit(f"bad directory stat reply: {result.returncode} {data[:10]!r}")
+        permissions, _, _, _, inode, size = stat_fields(data)
+        if (permissions, inode, size) != (original.st_mode, original.st_ino, original.st_size):
+            raise SystemExit("directory stat followed a replacement")
+
+
 def check_open(app, work):
     path = Path(work) / os.fsdecode(b"open-\xff")
     raw = os.fsencode(path.absolute())
     parent = str(os.getpid())
     args = (parent, "0", "0")
 
-    def request(packet, error=0, argv=args, extra=()):
+    def request(packet, error=0, argv=args, extra=(), operation="--hics-mounted-open", folder=None):
         client, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         with client, child:
             client.send(packet)
             result = subprocess.run(
-                [app, "--hics-mounted-open", *argv], env={}, cwd="/", stdin=child,
+                [app, operation, *argv], env={}, cwd="/", stdin=child,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10,
                 pass_fds=extra, check=False,
             )
@@ -38,12 +71,24 @@ def check_open(app, work):
                         raise SystemExit("invalid mounted-open descriptor response")
                     fd = handles[0]
                     before = os.fstat(fd)
-                    if not stat.S_ISREG(before.st_mode) or not os.path.samestat(before, path.stat()):
+                    if folder is not None:
+                        if not stat.S_ISDIR(before.st_mode) or not os.path.samestat(before, folder.stat()):
+                            raise SystemExit("directory worker opened a different inode")
+                        moved = folder.with_name("relocated")
+                        folder.rename(moved)
+                        folder.mkdir()
+                        check_pinned_stat(app, fd, before)
+                        if os.listdir(fd) != ["sentinel"]:
+                            raise SystemExit("directory descriptor did not survive replacement")
+                        folder.rmdir()
+                        moved.rename(folder)
+                    elif not stat.S_ISREG(before.st_mode) or not os.path.samestat(before, path.stat()):
                         raise SystemExit("mounted-open returned the wrong file")
-                    path.unlink()
-                    path.write_bytes(b"replacement")
-                    if os.read(fd, 100) != b"original":
-                        raise SystemExit("mounted-open lost the original file after replacement")
+                    else:
+                        path.unlink()
+                        path.write_bytes(b"replacement")
+                        if os.read(fd, 100) != b"original":
+                            raise SystemExit("mounted-open lost the original file after replacement")
                 finally:
                     for fd in handles:
                         os.close(fd)
@@ -75,6 +120,25 @@ def check_open(app, work):
         )
         if rejected.returncode != 1 or rejected.stdout:
             raise SystemExit("mounted-open accepted a regular file as stdin")
+    folder = Path(work) / os.fsdecode(b"folder-\xff")
+    folder.mkdir()
+    (folder / "sentinel").touch()
+    alias = folder.with_name("alias")
+    alias.symlink_to(folder.name)
+    name = os.fsencode(folder.absolute())
+    via_link = os.fsencode(alias.absolute())
+    for op in ("--hics-mounted-list-open", "--hics-mounted-list-guarded"):
+        request(name, operation=op, folder=folder)
+        request(raw, errno.ENOTDIR, operation=op)
+        request(name + b"-missing", errno.ENOENT, operation=op)
+        request(b"relative", None, operation=op)
+        request(name, None, argv=(parent, "1", "0"), operation=op)
+        for suffix in (b"", b"///"):
+            if op.endswith("guarded"):
+                request(via_link + suffix, errno.ENOTDIR, operation=op)
+            else:
+                request(via_link + suffix, operation=op, folder=folder)
+    print("PASS mounted listing open: raw name, pinned cursor, symlink policy and packet refusal")
     print("PASS mounted open: pinned raw name, descriptor, packet limits, errno, invalid requests")
 
 
@@ -120,17 +184,7 @@ def check_stat(app, work):
             # Linux STATX_TYPE | STATX_MODE | STATX_INO | STATX_SIZE
             if mask & 0x303 != 0x303:
                 raise SystemExit(f"mounted-stat missing metadata in mask {mask:#x}")
-            # stat_wire encodes each optional integer with a one-byte presence tag.
-            pos = 9
-            fields = []
-            for fmt in ("<I", "<I", "<I", "<I", "<Q", "<Q"):
-                tag, = struct.unpack_from("B", data, pos)
-                pos += 1
-                if tag not in (0, 1):
-                    raise SystemExit(f"mounted-stat invalid field tag {tag}")
-                fields.append(struct.unpack_from(fmt, data, pos)[0] if tag else None)
-                pos += tag * struct.calcsize(fmt)
-            permissions, _, _, _, inode, size = fields
+            permissions, _, _, _, inode, size = stat_fields(data)
             expected = os.stat(packet) if mode & 1 else os.lstat(packet)
             expected_kind = 3 if stat.S_ISLNK(expected.st_mode) else 2
             actual = kind, permissions, inode, size
