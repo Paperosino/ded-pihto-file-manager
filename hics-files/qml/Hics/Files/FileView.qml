@@ -388,6 +388,13 @@ FocusScope {
         Keys.forwardTo: [typeInput]
         TextInput {
             id: typeInput
+            // Qt can dispatch a window shortcut before a preceding editor key
+            // reaches KeyPress on Wayland. Keep address focus in the same queue
+            // as Ctrl+C/X so the selected address cannot replace the file list.
+            Keys.onShortcutOverride: event => {
+                if (root.addressGesture(event))
+                    event.accepted = true;
+            }
             Keys.onPressed: event => {
                 // Commands are forwarded first; never let this internal input own clipboard/undo shortcuts.
                 if (!inputMethodComposing && (event.modifiers & (Qt.ControlModifier
@@ -3212,8 +3219,21 @@ FocusScope {
         }
         return true;
     }
+    function addressGesture(event) {
+        const host = root.Window.window;
+        return typeInput.activeFocus && host && !host.anyModalOpen && !root.newFolderEditing
+                && !typeInput.inputMethodComposing && event.key === Qt.Key_L
+                && event.modifiers === Qt.ControlModifier
+                && host.keysFor("address", ["Ctrl+L"]).includes("Ctrl+L");
+    }
     Keys.onPressed: event => {
         const hostWindow = root.Window.window;
+        if (root.addressGesture(event)) {
+            event.accepted = true;
+            if (!event.isAutoRepeat)
+                hostWindow.focusAddress();
+            return;
+        }
         if (hostWindow && hostWindow.fileShortcutScope && hostWindow.retiredFileKeys.length
                 && hostWindow.retiredFileKeys.includes(Format.chord(event.key, event.modifiers))) {
             event.accepted = true;

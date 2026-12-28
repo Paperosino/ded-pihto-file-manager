@@ -175,6 +175,17 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find, record=None
         until(lambda: focused(row(i)))
     current = next(i for i in range(table.get_child_count()) if focused(row(i)))
     chosen = label(row(current))
+    def returned_to_chosen():
+        if table.get_child_count() != 7:
+            return False
+        item = row(current)
+        if not item:
+            return False
+        # A rebuilt virtual row can reuse an AT-SPI path. Query the provider
+        # for both the current label and focus instead of trusting cached state.
+        item.clear_cache()
+        return label(item) == chosen and focused(item)
+
     for attempt in range(3):
         key(28)
         until(lambda: table.get_child_count() == 1 and 'proof.txt' in row(0).get_name())
@@ -183,7 +194,7 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find, record=None
             report("K-02", ordinal=current + 1, chosen=chosen, breadcrumb=label(crumb),
                    opened=label(table), children=[label(row(i)) for i in range(table.get_child_count())])
         key(103, alt)
-        until(lambda: table.get_child_count() == 7 and focused(row(5)))
+        until(returned_to_chosen)
         if not attempt:
             report("K-03", parent=label(table), current=label(row(current)), focused=focused(row(current)))
     print("PASS AT-SPI keyboard enter and return", rtl, flush=True)
@@ -257,29 +268,30 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find, record=None
         key(108, shift)
     until(lambda: [i for i in range(3) if row(i).get_state_set().contains(Atspi.StateType.SELECTED)] == [0, 1, 2])
     selection = selected()
-    # Observe publication in the source view before changing the address.
-    # An acknowledged key event alone does not establish clipboard ownership.
-    published = []
-    def on_copy(event, *_):
-        if event.any_data == "Copied 3 items to the clipboard" and event.source.get_application() == app:
-            published.append(event.any_data)
-
-    def publication_seen():
-        context = GLib.MainContext.default()
-        while context.pending():
-            context.iteration(False)
-        return bool(published)
-
-    listener = Atspi.EventListener.new(on_copy)
-    with ExitStack() as subscriptions:
-        for signal in ("object:property-change:accessible-name", "object:announcement"):
-            if not listener.register(signal):
-                raise RuntimeError(("cannot observe clipboard publication", signal))
-            subscriptions.callback(listener.deregister, signal)
+    if record is None:
+        # Keep Ctrl+C → Ctrl+L free of observer setup and teardown round trips.
         key(46, ctrl)
-        # --keys keeps the immediate navigation regression. Only the recorded
-        # K-08 suite waits for the separate accessible publication receipt.
-        if record is not None:
+    else:
+        # Observe publication in the source view before changing the address.
+        # An acknowledged key event alone does not establish clipboard ownership.
+        published = []
+        def on_copy(event, *_):
+            if event.any_data == "Copied 3 items to the clipboard" and event.source.get_application() == app:
+                published.append(event.any_data)
+
+        def publication_seen():
+            context = GLib.MainContext.default()
+            while context.pending():
+                context.iteration(False)
+            return bool(published)
+
+        listener = Atspi.EventListener.new(on_copy)
+        with ExitStack() as subscriptions:
+            for signal in ("object:property-change:accessible-name", "object:announcement"):
+                if not listener.register(signal):
+                    raise RuntimeError(("cannot observe clipboard publication", signal))
+                subscriptions.callback(listener.deregister, signal)
+            key(46, ctrl)
             until(publication_seen)
             print("PASS AT-SPI range clipboard publication", rtl, flush=True)
     target = parent / 'dir2'

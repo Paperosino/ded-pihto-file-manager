@@ -927,7 +927,7 @@ def run(root, rtl, check_activation=False, scroll=False, keys_only=False, record
         if check_activation:
             env["WAYLAND_DEBUG"] = "client"
         app_env = env.copy()
-        if recorder and "HICS_AT_QT_RUNTIME" in os.environ:
+        if (recorder or keys_only) and "HICS_AT_QT_RUNTIME" in os.environ:
             sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tooling/qt-wayland-runtime"))
             from runtime_validation import validate_runtime
             runtime = validate_runtime(Path(os.environ["HICS_AT_QT_RUNTIME"]))
@@ -1423,9 +1423,16 @@ if sys.argv[1] == "--receive":
     sys.exit(0)
 
 if sys.argv[2:] == ["--keys"]:
-    for direction in (0, 1):
-        with tempfile.TemporaryDirectory() as tmp:
-            run(Path(tmp), direction, keys_only=True)
+    # Isolate AT-SPI subscriptions and proxy caches between compositor lifetimes.
+    # A prior paste registers event listeners even after the first window closes.
+    for direction in ("0", "1"):
+        subprocess.run([sys.executable, "-B", __file__, sys.argv[1], "--keys-direction", direction],
+                       check=True)
+    sys.exit(0)
+
+if len(sys.argv) == 4 and sys.argv[2] == "--keys-direction" and sys.argv[3] in ("0", "1"):
+    with tempfile.TemporaryDirectory() as tmp:
+        run(Path(tmp), int(sys.argv[3]), keys_only=True)
     sys.exit(0)
 
 for direction in (0,1):
