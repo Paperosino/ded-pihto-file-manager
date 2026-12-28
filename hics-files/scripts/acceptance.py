@@ -59,7 +59,20 @@ def audit_background_delivery(plans, text):
             "REQ-OPS-133: missing background signals or delivery exceeded 117 ms")
 
 
+def audit_keymap(stage, text):
+    expected = {
+        "script:keyboard-routes": ["PASS §13 application routes 105 106"],
+        "script:keyboard-extended": [
+            "PASS §13 application routes 28 29 104 112",
+            "PASS §13 isolated Qt rows=87, keys=95, separate application rows=6, exceptions=33"],
+    }
+    if stage in expected:
+        actual = [line for line in text.splitlines() if line.startswith("PASS §13")]
+        require(actual == expected[stage], f"{stage}: incomplete or duplicated §13 coverage")
+
+
 def audit_script(stage,text):
+    audit_keymap(stage, text)
     if stage.startswith("script:ownership-kvm-"):
         from ownership_acceptance import MODES
         mode=stage.removeprefix("script:ownership-kvm-")
@@ -513,6 +526,9 @@ def audit_script(stage,text):
             require(re.search(rf"^PASS {mode} search opened /work/home/child/needle after [1-9][0-9]* Tabs$", text, re.M),
                     f"missing {mode} search keyboard navigation")
     elif stage=="script:keyboard-routes":
+        tabs = [line for line in text.splitlines() if line.startswith("PASS properties Tab ")]
+        require(tabs == [f"PASS properties Tab {n} moved inside dialog" for n in range(1, 4)],
+                "missing or duplicated properties Tab transitions")
         cases=re.findall(r"^PASS (?:keyboard )?([0-9]+)(?: |$)", text, re.M)
         require(sorted(map(int,cases))==list(range(1,21)), "expected keyboard routes 1 through 20 exactly once")
     elif stage=="script:shortcut-remap":

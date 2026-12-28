@@ -119,7 +119,8 @@ acceptance.run_stage([sys.executable, '-c', *sys.argv[2:]], pathlib.Path(sys.arg
         git("init","-q")
         project=self.root/"project"
         flow=self.root/".github/workflows/isolated.yaml"
-        for path in (project/"tests/golden/hics-fm-api.txt",project/"scripts/ci_reports.py",flow):
+        keyboard = project/"docs/spec/14-keyboard.md"
+        for path in (project/"tests/golden/hics-fm-api.txt",project/"scripts/ci_reports.py",flow,keyboard):
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_text("before")
         git("add",".")
@@ -129,6 +130,10 @@ acceptance.run_stage([sys.executable, '-c', *sys.argv[2:]], pathlib.Path(sys.arg
         original=state("HEAD")
         self.assertIn("../.github/workflows/isolated.yaml",original)
         self.assertEqual(original,state(None))
+        keyboard.write_text("changed binding")
+        self.assertNotEqual(original,state(None))
+        self.assertEqual(original,state(""))
+        keyboard.write_text("before")
         flow.write_text("after")
         self.assertNotEqual(original,state(None))
         self.assertEqual(original,state(""))

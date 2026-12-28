@@ -16,6 +16,32 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_keymap_requires_both_routes_and_isolated_keys(self):
+        plan = rules.plan("REQ-TEST-073", {"criteria": []}, [])
+        for stage, markers in (
+            ("script:keyboard-routes", ["PASS §13 application routes 105 106"]),
+            ("script:keyboard-extended", ["PASS §13 application routes 28 29 104 112",
+             "PASS §13 isolated Qt rows=87, keys=95, separate application rows=6, exceptions=33"]),
+        ):
+            self.assertIn(stage, plan["stages"])
+            log = "\n".join(markers)
+            cli.audit_keymap(stage, log)
+            for marker in markers:
+                for bad in (log.replace(marker, ""), log + "\n" + marker,
+                            log.replace(marker, marker[:-1] + "0")):
+                    with self.assertRaises(ValueError):
+                        cli.audit_keymap(stage, bad)
+
+
+    def test_properties_tab_movement_is_required(self):
+        rows = [f"PASS {i} result" for i in range(1, 21)]
+        tabs = [f"PASS properties Tab {n} moved inside dialog" for n in range(1, 4)]
+        rows.append("PASS §13 application routes 105 106")
+        cli.audit_script("script:keyboard-routes", "\n".join(rows + tabs))
+        for bad in ([], tabs[1:], tabs[::-1], tabs + tabs[:1]):
+            with self.assertRaisesRegex(ValueError, "Tab transitions"):
+                cli.audit_script("script:keyboard-routes", "\n".join(rows + bad))
+
     def test_nfs_plan_survives_missing_matrix_hints(self):
         plan = rules.plan("REQ-META-127", {"criteria": []}, [])
         self.assertIn("script:nfs-squash", plan["stages"])

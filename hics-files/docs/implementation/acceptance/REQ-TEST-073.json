@@ -1,0 +1,126 @@
+{
+  "id": "REQ-TEST-073",
+  "schema": 2,
+  "sources": "aa7b2e9bccc1e740d7c568e7d5a0f14cb41b459a0ba98aeda7587cba35620e64",
+  "requirement": "be1fe10ecfa70319eb8f9cab5dcd315a24d8e54007574faf731d0124cf64d863",
+  "matrix": "3ce354bab57b70b4568bece4ceb96053419e9a35c9426aa678722d04673c6318",
+  "spec": "e2dcf5265fab9e2f602ce4197e8c06d7d58ec1c800c4fde3b180bd7ea3d9187a",
+  "status": "PASS",
+  "mode": "development",
+  "base": "bc077dba5069911546979c9ca5db41b8cff012a3",
+  "binary": "10a5e09e912ae92edd895b494780fed7c4e5461e0cb78baba89a54d2ed4a0a2f",
+  "cli": "b7872e3c9fcce17baa010205cdf807dc629c5d576f8b150ab7dd7414617e9aa4",
+  "environment": "34654c237e83da367db272956d48f273fbf80489d11ad85ed1739e51594b99a3",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "336e3b9dd64f129d16cd9fabd696cc31dc0589d10ef8fc337d47e6f07f29eceb"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "e71d4e329345aabcc6fa23a5446dcb01850673250fd100a7a8931e51a9138ded",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d9b7c1b1c6ff4e469eafb100493c1a865f2e5ed3363d3e022b399f79694a5221",
+      "cacheKey": "3f9844897af693b5f91d3b67b32c15f7329a910e061e6c39653d61201dcc103a",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cb21e141111d92c6a9d7f293db451c6f621b9029719bb40cad58773f64e40f44",
+      "cacheKey": "1708157261dac53a392f47fbbedec7d143412a35a0bab057fd8b0788224d10a1",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a5546af59591053de779de9906b7e86d1ee0f0b8e8bcc15a84554ad60e718a5f",
+      "cacheKey": "48a9191aaf593e7794ae821c6a43b408fde8f2ffed4cd884c2a66d6f924f016c",
+      "reused": false
+    },
+    "script:keyboard-extended": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "05ae0912b34f0f8b9bf69c7401a230ed6396e265de742d6920263d024f05441c"
+    },
+    "script:keyboard-routes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "616cf54df1cce40ddc9a4ae96a0e693b724c8e117c4fe36828bfc1d54aaae69a"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "969899bf76052afb92a0316e7e1059415adf85b270230224b1c683d25b31f05b",
+      "cacheKey": "7866a21c9daf141f33ee37057be6ffcde9f3cd04a90b0340cb118e6cd7bae1b2",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "446d9560bf0c7485c175638b981e250075c0c850eae059d14cf2c08a0c180145",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "24b177069c89cae27669783a013b3c430166874191ca663bd2d8d3daf6190275",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "39573f8b0ea88254f0d75aa056323c3b04271a5f8cb71c3c81a6ac02c86fc34a",
+      "cacheKey": "8cf54269dbc4061034be992350c6a59a3b0aefbb3e4a380a5252fa4ab0ea006d",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4160b91795226ae622e6b15323a9db4b7837c4b66a2db8e7f21d5e734ee7d8e5",
+      "cacheKey": "47b9e3f44b82d0b820d0a8f40f82e50bfa26f975eed8ad6c6ee3a2bc9f7ce1fe",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b570043d5f2f5dd03491c4deba3201170a71b9db6de65f4759226ee40cad77f3"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "da28e73838e8d6f5eb6dc94e79f3836774836f9085df3b9334c7c4e50ac9860d"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d592d229ca0d5936644b68b3a2933de8abfd4678b58c5f41cdc9158f410086e"
+    }
+  },
+  "frames": {
+    "KEYS": {
+      "path": "KEYS/frames/3276794-7.png",
+      "png": "2141b813fa12b150aeb8650245b0faefae0878d3857c6caaf02077c1c9ce340e",
+      "observation": "Список из трёх строк, сортировка по изменению, в местах активна домашняя папка. Выделение 0 из 3."
+    },
+    "PROPERTIES": {
+      "path": "PROPERTIES/frames/3276826-17.png",
+      "png": "30b8d0fcc7759608bfa85d9496205da58ef8571aa612b686def5cf3e3a140774",
+      "observation": "В области прокрутки видны группа и остальные, верхняя строка частично за краем прокрутки. Хранение раскрыто, кнопки нижней панели внутри диалога."
+    }
+  }
+}

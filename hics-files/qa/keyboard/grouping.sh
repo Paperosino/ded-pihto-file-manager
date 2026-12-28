@@ -14,7 +14,7 @@ printf 'b' >"$base/home/b.txt"
 printf 'ccc' >"$base/home/c.jpg"
 printf 'dd' >"$base/home/d.jpg"
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/grouping.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr \
+timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$base/probe.so" /probe.so --bind "$base" /work \
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \

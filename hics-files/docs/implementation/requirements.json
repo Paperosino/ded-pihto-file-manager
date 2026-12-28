@@ -27275,9 +27275,22 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 889,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qa/keyboard/keymap.py",
+        "tests/keyboard/CASES.md",
+        "tests/keyboard/EXCEPTIONS.md",
+        "qa/keyboard/surfaces.cpp",
+        "scripts/acceptance_contract.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-073.json",
+        "tests/keyboard/keymap_test.py",
+        "tests/keyboard/km_test.py",
+        "scripts/test-oracles.py",
+        "qa/keyboard/all.sh",
+        "qa/keyboard/extended.sh"
+      ]
     },
     {
       "id": "REQ-TEST-074",

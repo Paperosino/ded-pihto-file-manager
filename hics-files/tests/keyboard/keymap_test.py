@@ -55,6 +55,22 @@ class MapTests(unittest.TestCase):
     def test_incomplete_exception(self):
         self.mutate("EXCEPTIONS.md", lambda s: s.rsplit("|", 2)[0] + "| TODO |")
 
+    def test_repeated_exception(self):
+        reasons = [line.split("|")[-2] for line in
+                   (keymap.TESTS / "EXCEPTIONS.md").read_text().splitlines() if "| gap |" in line]
+        self.mutate("EXCEPTIONS.md", lambda s: s.replace(reasons[-1], reasons[0]))
+
+    def test_unreviewed_exception(self):
+        files = {path: path.read_text() for path in keymap.TESTS.glob("*.md")}
+        tested, gaps = (keymap.TESTS / name for name in ("CASES.md", "EXCEPTIONS.md"))
+        first = next(line for line in files[tested].splitlines() if line.startswith("| 1 |"))
+        files[tested] = files[tested].replace(first, "")
+        files[gaps] += first.rsplit("|", 3)[0] + "| gap | This invented reason should not silently replace coverage. |\n"
+        read = Path.read_text
+        with patch.object(Path, "read_text", lambda p: files[p] if p in files else read(p)):
+            with self.assertRaisesRegex(ValueError, "Review changed"):
+                keymap.manifest()
+
     def test_wrong_context_or_key(self):
         for replacement in ("| окно | 2 |", "| вид | 1 |"):
             self.mutate("CASES.md", lambda s: s.replace("| вид | 2 |", replacement, 1))

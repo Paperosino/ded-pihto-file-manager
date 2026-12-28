@@ -107,6 +107,9 @@ class Results(unittest.TestCase):
                     (file.parent.parent / "original").write_text("example")
                     file.write_text("example")
                 else:
+                    if name == "surfaces/12":
+                        marker = "".join(f"PASS properties Tab {i} moved inside dialog\n"
+                                         for i in range(1, 4)) + marker
                     file.write_text(marker)
                     lines.append(marker)
             if suite == "keyboard-extended":
@@ -119,6 +122,12 @@ class Results(unittest.TestCase):
         data = dict(binary=hashlib.sha256(self.app.read_bytes()).hexdigest(), steps=steps)
         diag.write_text(json.dumps(data))
         required.check(run, "run1", self.app)
+        surface = run / "keyboard-routes/surfaces/12.log"
+        complete = surface.read_text()
+        surface.write_text(complete.replace("Tab 2", "Tab 3"))
+        with self.assertRaisesRegex(ValueError, "Tab movement"):
+            required.check(run, "run1", self.app)
+        surface.write_text(complete)
         for case in ("K-01", "M-15"):
             path = self.path(case)
             saved = path.read_bytes()

@@ -100,7 +100,7 @@ def sources(snapshot, root):
                 workflows = {name.decode() for name in listing.split(b"\0") if name.endswith((b".yaml", b".yml"))}
         for path in (*sorted(workflows), "docs/qa/required-platforms.json", "docs/qa/contract-review.json",
                      "docs/qa/defects/contract-floor.md", "docs/spec/00-vision.md",
-                     "docs/spec/22-testing-qa.md", "../.github/workflows/files-contracts.yml",
+                     "docs/spec/14-keyboard.md", "docs/spec/22-testing-qa.md", "../.github/workflows/files-contracts.yml",
                      *(["docs/qa/coverage.py","docs/qa/feature-steps.txt","docs/known-differences.md",
                          "docs/spec/01-competitive-analysis.md"] if "scripts/quality_routes.py" in records else []),
                      *(["../.github/workflows/files-quality.yml"] if "scripts/check-listing-nightly.py" in records else [])):
@@ -655,6 +655,7 @@ def plan(key, matrix, paths, strict=True):
         ),
         "REQ-A11Y-042": ("script:keyboard-speech","script:accessible-rows","script:keyboard",
                          "gui:KEYS","gui:PASTE_CONFLICT","gui:TRASH","gui:BATCH"),
+        "REQ-TEST-073": ("script:keyboard-routes", "script:keyboard-extended"),
         "REQ-KBD-131": ("script:keyboard-extended","script:keyboard-routes","script:command-palette","script:keyboard",
                         "gui:PALETTE","gui:DISPLAY_LIGHT","gui:DISPLAY_DARK","gui:COLUMNS","gui:TREE","gui:GALLERY","gui:SEARCH"),
         "REQ-KBD-092": ("script:keyboard-routes","script:command-palette","script:keyboard",

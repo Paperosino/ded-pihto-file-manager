@@ -17,7 +17,7 @@ for mode in 9 10 11; do
     python3 -B scripts/view_profile.py "$base/config"
     printf 'visible\n' >"$base/home/a.txt"
     printf 'hidden\n' >"$base/home/b.txt"
-    timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr \
+    timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
         --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
         --ro-bind "$app" /app --ro-bind "$root/probe.so" /probe.so --bind "$base" /work \
         --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \

@@ -47,7 +47,7 @@ PYTHON
         printf 'third' >"$fixture/home/отчёт"
     fi
     printf 'old' >"$fixture/occupied/a"
-    timeout 60 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr \
+    timeout 60 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
         --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
         --ro-bind "$app" /app --ro-bind "$base/probe.so" /probe.so --bind "$fixture" /work \
         --bind "$fixture/storage" /var/tmp --bind "$fixture/storage" /tmp --chdir /work/home \

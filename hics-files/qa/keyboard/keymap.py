@@ -41,13 +41,21 @@ def manifest():
     for i, row in enumerate(spec, 1):
         if row != cases[i][0]:
             raise ValueError(f"Changed §13 row {i}: {row}")
+    # Moving coverage into EXCEPTIONS requires a deliberate review. A count
+    # alone would accept a swap between a tested row and an unrelated gap.
+    approved = {4, 10, 14, 15, 39, 45, 60, 67, 70, 71, 76, 77, 86, 87, 96,
+                97, 98, 99, 102, 103, 107, 113, 114, 116, 117, 118, 120,
+                121, 122, 123, 124, 125, 126}
+    gaps = {i: reason for i, (_, kind, reason) in cases.items() if kind == "gap"}
+    if set(gaps) != approved or len(set(gaps.values())) != len(gaps):
+        raise ValueError("Review changed §13 exceptions or repeated reasons")
     return cases
 
 
 def view_source():
     template = (TESTS / "view.qml.in").read_text()
     handlers = []
-    for prefix in ("function selectAllVisible()", "function vimKey(event)", "Keys.onPressed: event =>", "Keys.onReturnPressed: event =>", "Keys.onEnterPressed: event =>"):
+    for prefix in ("function addressGesture(event)", "function selectAllVisible()", "function vimKey(event)", "Keys.onPressed: event =>", "Keys.onReturnPressed: event =>", "Keys.onEnterPressed: event =>"):
         block, = re.findall(r"^    " + re.escape(prefix) + r" \{.*?^    }", VIEW, re.M | re.S)
         handlers.append(block)
     for name in ("contextMenuKey", "contextMenuKeyAlt", "typeAheadPreviousKey", "typeAheadNextKey"):
@@ -130,6 +138,7 @@ def run(cases):
             self.rootObject().setProperty("observed", f"jump:{delta}")
 
     app = QGuiApplication([])
+    executed = []
     failures = []
     messages = []
     actions = [result.split("/")[0] for _, kind, result in cases.values() if kind == "window"]
@@ -163,6 +172,8 @@ def run(cases):
                 app.clipboard().setText("paste")
                 if key == "Ctrl+Z":
                     QTest.keyClick(win, Qt.Key_X)
+                    if item.property("text") == "start":
+                        raise ValueError("Undo needs a real preceding edit")
                 if key == "Ctrl+A":
                     item.deselect()
             else:
@@ -170,6 +181,7 @@ def run(cases):
             if group == "view":
                 item.setProperty("typeInput", {"text": "a" if key.endswith("F3") else "", "inputMethodComposing": False})
                 win.setProperty("vimMode", kind == "vim")
+            executed.append((i, key))
             if group == "window" and key == "Alt+Enter":
                 key = "Alt+Return"
             sequence = QKeySequence(key)
@@ -187,6 +199,9 @@ def run(cases):
             if str(got) != expected.split("/")[-1]:
                 failures.append(f"{i} {key}: {got!r} != {expected}")
         win.close()
+    planned = [(i, key) for i, key, kind, _ in gestures(cases) if kind not in ("gap", "route")]
+    if sorted(executed) != sorted(planned):
+        raise ValueError("Missing or repeated isolated Qt gesture")
     if failures or messages:
         raise RuntimeError("\n".join(failures + messages))
 
@@ -216,6 +231,10 @@ def check_routes(cases, directory, basic):
                 raise ValueError(f"{i}: missing template copy")
         elif file.read_text().splitlines().count(marker) != 1:
             raise ValueError(f"{i}: expected one {marker}")
+        if i == 106:
+            tabs = [line for line in file.read_text().splitlines() if line.startswith("PASS properties Tab ")]
+            if tabs != [f"PASS properties Tab {n} moved inside dialog" for n in range(1, 4)]:
+                raise ValueError("Missing or repeated Tab movement in properties")
         checked.append(i)
     return checked
 

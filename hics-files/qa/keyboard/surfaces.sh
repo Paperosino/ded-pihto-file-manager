@@ -14,7 +14,7 @@ g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/surfaces.cpp $(pkg-config --cf
 for mode in 12 13 14 15 16; do
     mkdir "$base/$mode" "$base/$mode"/{config,state,data,cache}
     python3 -B scripts/view_profile.py "$base/$mode/config"
-    timeout 60 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr \
+    timeout 60 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
         --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
         --ro-bind "$app" /app --ro-bind "$base/probe.so" /probe.so --bind "$base" /work \
         --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
@@ -24,6 +24,9 @@ for mode in 12 13 14 15 16; do
         >"$base/$mode.log" 2>&1 || { tail -20 "$base/$mode.log" >&2; exit 1; }
     if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$mode.log" >&2; then
         exit 1
+    fi
+    if [[ $mode == 12 ]]; then
+        grep -E "^PASS properties Tab " "$base/$mode.log"
     fi
     grep -E "^PASS $mode " "$base/$mode.log"
 done

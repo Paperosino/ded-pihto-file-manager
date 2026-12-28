@@ -1,6 +1,7 @@
 // REQ-KBD-092. Each case starts in the main view with a single directory.
 #include <QAbstractItemModel>
 #include <QGuiApplication>
+#include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
@@ -41,6 +42,19 @@ static void probe() {
         else if (step <= 4) {
           if (!opened("propertiesDialog"))
             return;
+          static QPointer<QQuickItem> previous;
+          auto *focus = w->activeFocusItem();
+          if (!focus || !focus->isVisible() || !focus->isEnabled())
+            return;
+          if (step > 1) {
+            auto *dialog = w->findChild<QObject *>("propertiesDialog");
+            auto *body = dialog->property("contentItem").value<QQuickItem *>();
+            auto *popup = body ? body->parentItem() : nullptr;
+            if (!popup || !popup->isAncestorOf(focus) || focus == previous)
+              return;
+            fprintf(stderr, "PASS properties Tab %d moved inside dialog\n", step - 1);
+          }
+          previous = focus;
           press(step == 4 ? Qt::Key_Escape : Qt::Key_Tab);
         } else {
           if (opened("propertiesDialog") || !view->hasActiveFocus())
