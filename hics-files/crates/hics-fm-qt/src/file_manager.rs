@@ -19,7 +19,7 @@ const OWN_PATH: &str = "/org/hics/Files";
 static REQUESTS: OnceLock<Mutex<Option<mpsc::Receiver<String>>>> = OnceLock::new();
 
 pub(crate) fn receiver() -> Option<mpsc::Receiver<String>> {
-    REQUESTS.get()?.lock().ok()?.take()
+    crate::worker::lock(REQUESTS.get()?).take()
 }
 
 struct Endpoint(mpsc::Sender<String>);

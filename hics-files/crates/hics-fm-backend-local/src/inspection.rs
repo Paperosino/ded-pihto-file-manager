@@ -56,12 +56,13 @@ impl UnsupportedNames {
         let Some(id) = mount else {
             return read();
         };
-        if self.0.lock().is_ok_and(|set| set.contains(&id)) {
+        if self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&id) {
             return Err(io::Error::from_raw_os_error(libc::EOPNOTSUPP));
         }
         let result = read();
         if result.as_ref().is_err_and(|e| e.raw_os_error() == Some(libc::EOPNOTSUPP)) {
-            if let Ok(mut set) = self.0.lock() {
+            {
+                let mut set = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 if !set.contains(&id) {
                     if set.len() >= 256 {
                         set.pop_front();

@@ -252,10 +252,17 @@ impl qobject::PasteJob {
             let mut context = OpContext::new(DirGeneration(0));
             context.cancellation = token.clone();
             context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
-            let (capture, readonly) =
-                inspect_destination(&text, &context).await.unwrap_or_default();
-            let (sources, same) =
-                inspect_members(&raw, &pinned, &capture, &context).await.unwrap_or_default();
+            let (capture, readonly, sources, same) =
+                crate::worker::recover_worker("inspect_drop", async {
+                    let (capture, readonly) =
+                        inspect_destination(&text, &context).await.unwrap_or_default();
+                    let (sources, same) = inspect_members(&raw, &pinned, &capture, &context)
+                        .await
+                        .unwrap_or_default();
+                    (capture, readonly, sources, same)
+                })
+                .await
+                .unwrap_or_default();
             crate::delivery(qt.queue(move |job| {
                 crate::require_gui_thread();
                 if !token.is_cancelled() {
@@ -286,18 +293,21 @@ impl qobject::PasteJob {
             let mut context = OpContext::new(DirGeneration(0));
             context.cancellation = token.clone();
             context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
-            let frozen: Result<String, String> = async {
+            let frozen = crate::worker::recover_worker("freeze_drop", async {
                 let mut entries = Vec::new();
                 for uri in parse_uris(&text)? {
                     entries.push(observe(uri, &context, false).await?);
                 }
                 copy_sources::encode(&entries)
-            }
-            .await;
+            })
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or_default();
             crate::delivery(qt.queue(move |job| {
                 crate::require_gui_thread();
                 if !token.is_cancelled() {
-                    job.drop_frozen(request, &QString::from(&frozen.unwrap_or_default()));
+                    job.drop_frozen(request, &QString::from(&frozen));
                 }
             }));
         });
@@ -362,14 +372,15 @@ impl qobject::PasteJob {
         let target = target.to_string();
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = async {
+            let result = crate::worker::recover_worker("paste_target", async {
                 if target.len() > 12_288 {
                     return Err(crate::model::message("paste_path", &[]).to_string());
                 }
                 let uri = hics_fm_vfs::transfer_uri(&target).map_err(|e| e.to_string())?;
                 observe(uri, &context, true).await
-            }
-            .await;
+            })
+            .await
+            .unwrap_or_else(|()| Err(crate::model::internal_state("paste_target").to_string()));
             let cancelled = context.check().is_err();
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
@@ -423,7 +434,7 @@ impl qobject::PasteJob {
         let qt = self.qt_thread();
         let prompt_qt = self.qt_thread();
         let progress_qt = self.qt_thread();
-        runtime.spawn(async move {
+        self.spawn_paste(&runtime, serial, cut, async move {
             let mut requested=0;
             let mut published=Vec::new();
             let mut receipt_id = String::new();
@@ -627,6 +638,34 @@ impl qobject::PasteJob {
                     Err(error) => job.as_mut().set_snapshot(QString::from(&admission_failure(error,requested))),
                 }
             }));
+        });
+    }
+
+    fn spawn_paste(
+        &self,
+        runtime: &tokio::runtime::Handle,
+        serial: u64,
+        cut: bool,
+        work: impl std::future::Future<Output = ()> + Send + 'static,
+    ) {
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            if crate::worker::recover_worker("paste", work).await.is_err() {
+                crate::delivery(qt.queue(move |mut job| {
+                    crate::require_gui_thread();
+                    if job.rust().serial != serial || !*job.busy() {
+                        return;
+                    }
+                    let target = job.as_mut().rust_mut().target.take();
+                    job.as_mut().cancel();
+                    let error = crate::model::internal_state("paste_worker");
+                    job.as_mut().set_snapshot(QString::from(&failure(error)));
+                    job.as_mut().set_busy(false);
+                    if let Some(target) = target.filter(|_| cut) {
+                        job.directory_changed(&QString::from(target.uri.as_str()));
+                    }
+                }));
+            }
         });
     }
 }

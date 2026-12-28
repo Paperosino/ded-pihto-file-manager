@@ -70,14 +70,13 @@ async fn run(
     work: impl FnOnce(Uri, CancellationToken) -> Reply + Send + 'static,
 ) -> Reply {
     let key = flight_key(uri.as_str(), lane, revision);
-    let (mut rx, leader) = subscribe(&mut *JOBS.lock().map_err(|_| "worker_failed")?, &key)?;
+    let (mut rx, leader) = subscribe(&mut crate::worker::lock(&JOBS), &key)?;
     if leader {
-        let tx =
-            JOBS.lock().map_err(|_| "worker_failed")?.get(&key).cloned().ok_or("worker_failed")?;
+        let tx = crate::worker::lock(&JOBS).get(&key).cloned().ok_or("worker_failed")?;
         hics_fm_vfs::spawner::track_service(async move {
             let token = CancellationToken::new();
             let worker = token.clone();
-            let generate = async {
+            let generate = crate::worker::recover_worker("thumbnail", async {
                 let permit = schedule::acquire(lane, false, &worker, deadline).await?;
                 tokio::task::spawn_blocking(move || {
                     let _permit = permit;
@@ -85,21 +84,20 @@ async fn run(
                 })
                 .await
                 .unwrap_or(Err("worker_failed"))
-            };
+            });
             tokio::pin!(generate);
             loop {
                 tokio::select! {
                     outcome=&mut generate=>{
-                        if let Ok(mut jobs)=JOBS.lock(){
-                            jobs.remove(&key);
-                        }
+                        crate::worker::lock(&JOBS).remove(&key);
                         // All subscribers can disappear between completion and publication.
-                        tx.send(Some(outcome)).ok();
+                        tx.send(Some(outcome.unwrap_or(Err("worker_failed")))).ok();
                         return;
                     }
                     ()=tx.closed()=>{
                         // Recheck under the subscribe lock before retiring this flight.
-                        if let Ok(mut jobs)=JOBS.lock(){
+                        {
+                            let mut jobs = crate::worker::lock(&JOBS);
                             if tx.receiver_count()>0 {continue}
                             jobs.remove(&key);
                         }
@@ -145,11 +143,7 @@ impl Rate {
 pub(super) fn admit(uri: &str) -> Result<(), &'static str> {
     static RATE: LazyLock<Mutex<Rate>> = LazyLock::new(Mutex::default);
     let parent = uri.rsplit_once('/').ok_or("unsupported")?.0;
-    RATE.lock()
-        .map_err(|_| "worker_failed")?
-        .allow(parent, Instant::now())
-        .then_some(())
-        .ok_or("busy")
+    crate::worker::lock(&RATE).allow(parent, Instant::now()).then_some(()).ok_or("busy")
 }
 
 #[cfg(test)]
@@ -231,7 +225,7 @@ mod tests {
             reply = &mut leader => return Err(format!("leader completed before registration: {:?}", reply.err()).into()),
             signal = ready => signal?,
         }
-        let (follower, first) = subscribe(&mut *JOBS.lock().map_err(|_| "jobs")?, uri.as_str())?;
+        let (follower, first) = subscribe(&mut crate::worker::lock(&JOBS), uri.as_str())?;
         assert!(!first, "follower must join the running job");
         cancel.cancel();
         // Fail immediately instead of blocking the sender behind the worker.

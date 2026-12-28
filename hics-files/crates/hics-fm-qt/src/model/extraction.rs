@@ -16,6 +16,47 @@ struct Report {
     damaged: bool,
 }
 
+async fn extraction_phase(
+    work: impl std::future::Future<Output = ResultBox<bool>>,
+    token: &CancellationToken,
+) -> &'static str {
+    let Ok(result) = crate::worker::recover_worker("extraction", work).await else {
+        // Publication may have reached disk. Never advertise a retry or undo.
+        token.cancel();
+        return "uncertain";
+    };
+    match result {
+        Ok(true) => "complete",
+        Ok(false) => "occupied",
+        Err(ref e)
+            if matches!(
+                e.downcast_ref::<hics_fm_backend_archive::Error>(),
+                Some(hics_fm_backend_archive::Error::Invalid("archive password required"))
+            ) =>
+        {
+            "password"
+        },
+        Err(ref e)
+            if matches!(
+                e.downcast_ref::<hics_fm_backend_archive::Error>(),
+                Some(hics_fm_backend_archive::Error::Invalid("password or integrity check failed"))
+            ) =>
+        {
+            "retry"
+        },
+        Err(ref e)
+            if matches!(
+                e.downcast_ref::<hics_fm_ops::OperationError>(),
+                Some(hics_fm_ops::OperationError::Uncertain { .. })
+            ) =>
+        {
+            "uncertain"
+        },
+        Err(_) if token.is_cancelled() => "cancelled",
+        Err(_) => "failed",
+    }
+}
+
 impl qobject::FolderModel {
     pub fn check_fuse(self: Pin<&mut Self>) {
         let Some(runtime) = crate::runtime_handle() else { return };
@@ -130,6 +171,7 @@ impl qobject::FolderModel {
                 }
                 let state = report.clone();
                 let updates = qt.clone();
+                let progress_token = token.clone();
                 engine.stage_extraction(target,ctx,|op,_|{
                     report.lock().unwrap_or_else(std::sync::PoisonError::into_inner).stage=Some(op.to_string());
                     Ok(())
@@ -148,9 +190,12 @@ impl qobject::FolderModel {
                         if last.is_none_or(|t:Instant|t.elapsed()>=Duration::from_millis(100)){
                             last=Some(Instant::now());
                             let update=json!({"phase":"running","total":total,"processed":r.processed,"failed":r.failed,"damaged":damaged}).to_string();
+                            let progress = progress_token.clone();
                             crate::delivery(updates.queue(move |mut model| {
                                 crate::require_gui_thread();
-                                model.as_mut().extraction_update(&QString::from(&update));
+                                if !progress.is_cancelled() {
+                                    model.as_mut().extraction_update(&QString::from(&update));
+                                }
                             }));
                         }
                         Ok(())
@@ -159,40 +204,8 @@ impl qobject::FolderModel {
                 }).await?;
                 Ok(true)
             };
-            let result: ResultBox<bool> = work.await;
+            let phase = extraction_phase(work, &token).await;
             let r = report.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            let phase = match result {
-                Ok(true) => "complete",
-                Ok(false) => "occupied",
-                Err(ref e)
-                    if matches!(
-                        e.downcast_ref::<hics_fm_backend_archive::Error>(),
-                        Some(hics_fm_backend_archive::Error::Invalid("archive password required"))
-                    ) =>
-                {
-                    "password"
-                },
-                Err(ref e)
-                    if matches!(
-                        e.downcast_ref::<hics_fm_backend_archive::Error>(),
-                        Some(hics_fm_backend_archive::Error::Invalid(
-                            "password or integrity check failed"
-                        ))
-                    ) =>
-                {
-                    "retry"
-                },
-                Err(ref e)
-                    if matches!(
-                        e.downcast_ref::<hics_fm_ops::OperationError>(),
-                        Some(hics_fm_ops::OperationError::Uncertain { .. })
-                    ) =>
-                {
-                    "uncertain"
-                },
-                Err(_) if token.is_cancelled() => "cancelled",
-                Err(_) => "failed",
-            };
             let published = destination_uri.filter(|_| phase == "complete");
             let update=json!({"phase":phase,"weakEncryption":r.weak_encryption,"folder":published,"temporary":published.as_ref().filter(|_|temporary),"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
             crate::delivery(qt.queue(move |mut model| {
@@ -215,10 +228,14 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().archive_job = Some(ctx.cancellation.clone());
         let qt = self.qt_thread();
         let job = async move {
-            let ok = match crate::operations::engine().await {
-                Ok(engine) => engine.undo_extraction(id, ctx).await.is_ok(),
-                Err(_) => false,
-            };
+            let ok = crate::worker::recover_worker("undo_extraction", async {
+                match crate::operations::engine().await {
+                    Ok(engine) => engine.undo_extraction(id, ctx).await.is_ok(),
+                    Err(_) => false,
+                }
+            })
+            .await
+            .unwrap_or(false);
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job=None;
@@ -228,5 +245,29 @@ impl qobject::FolderModel {
         };
         runtime.spawn(job);
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn extraction_panic_ends_progress_without_claiming_publication() {
+        let token = CancellationToken::new();
+        let writer = token.child_token();
+        let phase = extraction_phase(
+            async {
+                tokio::task::yield_now().await;
+                std::panic::resume_unwind(Box::new("extraction fixture"))
+            },
+            &token,
+        )
+        .await;
+        assert_eq!(phase, "uncertain");
+        assert!(writer.is_cancelled(), "writer survived interrupted extraction");
+        let next = CancellationToken::new();
+        assert_eq!(extraction_phase(async { Ok(true) }, &next).await, "complete");
+        assert!(!next.is_cancelled(), "next extraction cancelled");
     }
 }

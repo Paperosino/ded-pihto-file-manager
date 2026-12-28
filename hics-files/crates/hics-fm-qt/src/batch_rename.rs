@@ -53,6 +53,7 @@ mod qobject {
     impl cxx_qt::Threading for BatchRenameModel {}
 }
 use crate::model::{codes, message};
+use crate::worker::recover_worker;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
@@ -124,6 +125,22 @@ impl Default for BatchRenameModelRust {
             preparing: false,
             applying: false,
             pending: None,
+        }
+    }
+}
+impl BatchRenameModelRust {
+    fn finish_apply(&mut self, interrupted: bool) {
+        self.busy = false;
+        self.applying = false;
+        self.undo_percent = -1;
+        if interrupted {
+            self.cancellation.cancel();
+            // The journal head may already have changed. Never reuse these receipts.
+            self.undo_id = None;
+            self.redo_id = None;
+            self.can_undo = false;
+            self.can_redo = false;
+            self.error = message("vfs.worker", &[]);
         }
     }
 }
@@ -205,7 +222,9 @@ impl qobject::BatchRenameModel {
         }
         self.as_mut().publish();
         runtime.spawn(async move {
-            let result = prepare(sources, cancellation).await;
+            let result = recover_worker("batch.prepare", prepare(sources, cancellation))
+                .await
+                .unwrap_or_else(|()| Err(message("vfs.worker", &[]).to_string()));
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().revision != revision {
@@ -275,7 +294,7 @@ impl qobject::BatchRenameModel {
             }
             let result = tokio::task::spawn_blocking(move || plan(&frozen, &spec, &cancellation))
                 .await
-                .map_err(|error| error.to_string())
+                .map_err(|_| message("vfs.worker", &[]).to_string())
                 .and_then(|value| value);
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
@@ -406,7 +425,7 @@ impl qobject::BatchRenameModel {
         runtime.spawn(async move {
             let mut restored = Vec::new();
             let mut replayable = !group;
-            let result = async {
+            let work = async {
                 let engine = crate::operations::engine().await?;
                 if creating {
                     let id = op.ok_or_else(|| hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_undo", &[]).to_string()))?;
@@ -465,16 +484,11 @@ impl qobject::BatchRenameModel {
                     }
                 }
                 Ok((receipt.op,receipt.entries.into_iter().flat_map(|e|[e.source,e.target]).collect::<Vec<_>>()))
-            }
-            .await;
+            };
+            let result = recover_worker("batch.apply", work).await;
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
-                {
-                    let mut rust = model.as_mut().rust_mut();
-                    rust.busy = false;
-                    rust.applying = false;
-                    rust.undo_percent = -1;
-                }
+                model.as_mut().rust_mut().finish_apply(result.is_err());
                 if !restored.is_empty() {
                     // A later refusal must not hide earlier durable restores or
                     // retry the already consumed head of the same selection.
@@ -485,6 +499,13 @@ impl qobject::BatchRenameModel {
                     model.as_mut().rust_mut().can_undo = false;
                     model.as_mut().restore_undo();
                 }
+                let Ok(result) = result else {
+                    if restored.is_empty() {
+                        model.as_mut().restore_undo();
+                    }
+                    model.publish();
+                    return;
+                };
                 match result {
                     Ok((receipt_id,paths)) => {
                         let mut directories = BTreeSet::new();
@@ -782,6 +803,30 @@ fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn batch_panic_ends_rollback_and_invalidates_receipts()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut state = BatchRenameModelRust::default();
+        state.busy = true;
+        state.applying = true;
+        state.undo_percent = -2;
+        state.can_undo = true;
+        state.undo_id = Some(OpId::new()?);
+        let result = recover_worker("batch.apply", async {
+            tokio::task::yield_now().await;
+            std::panic::resume_unwind(Box::new("batch worker fault"))
+        })
+        .await;
+        state.finish_apply(result.is_err());
+        assert!(!state.busy && !state.applying, "batch still applying");
+        assert_eq!(state.undo_percent, -1);
+        assert!(!state.can_undo && state.undo_id.is_none(), "stale undo offered");
+        assert!(state.cancellation.is_cancelled(), "batch children still live");
+        assert!(!state.error.to_string().is_empty(), "missing failure message");
+        Ok(())
+    }
+
     #[test]
     fn frozen_preview_preserves_order_and_never_changes_disk()
     -> Result<(), Box<dyn std::error::Error>> {

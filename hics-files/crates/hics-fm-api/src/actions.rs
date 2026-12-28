@@ -251,7 +251,8 @@ pub struct ActionHost(std::sync::Arc<std::sync::Mutex<BTreeMap<String, u8>>>);
 
 impl ActionHost {
     fn disabled(&self, id: &str) -> bool {
-        self.0.lock().map_or(true, |counts| counts.get(id).copied().unwrap_or(0) >= 3)
+        let counts = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        counts.get(id).copied().unwrap_or(0) >= 3
     }
 
     async fn guarded(
@@ -271,7 +272,7 @@ impl ActionHost {
         })
         .await;
         if result.is_err() {
-            let mut counts = self.0.lock().map_err(|_| io::Error::other("host unavailable"))?;
+            let mut counts = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let n = counts.entry(id.to_owned()).or_default();
             *n = n.saturating_add(1);
         }
@@ -816,6 +817,33 @@ argv=[{selection="path"}]
                 b"file.txt\n"
             );
         }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn poisoned_action_counts_keep_limits_and_allow_other_actions() -> Test {
+        let host = ActionHost::default();
+        let other = host.clone();
+        let fault = tokio::spawn(async move {
+            let mut counts = other.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            counts.insert("failed".into(), 2);
+            std::panic::resume_unwind(Box::new("action counter fault"));
+        })
+        .await;
+        assert!(
+            matches!(fault, Err(ref e) if e.is_panic()),
+            "expected counter panic, got {fault:?}"
+        );
+        assert!(host.0.is_poisoned(), "counter fault did not poison the shared map");
+        assert!(!host.disabled("failed"), "two failures disabled the action");
+        let third = host.guarded("failed", async { Err(io::Error::other("third")) }).await;
+        assert!(third.is_err(), "third failure returned {third:?}");
+        assert!(host.disabled("failed"), "third failure did not disable the action");
+        assert_eq!(
+            host.guarded("other", async { Ok(vec![7]) }).await?,
+            [7],
+            "unrelated action after poison"
+        );
         Ok(())
     }
 

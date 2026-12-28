@@ -67,6 +67,7 @@ pub struct SearchModelRust {
     suspended: bool,
     sleeping: bool,
     usage: QString,
+    usage_token: CancellationToken,
     snapshot: QString,
     pages: Vec<String>,
     token: CancellationToken,
@@ -74,6 +75,7 @@ pub struct SearchModelRust {
 impl Drop for SearchModelRust {
     fn drop(&mut self) {
         self.token.cancel();
+        self.usage_token.cancel();
     }
 }
 impl qobject::SearchModel {
@@ -203,6 +205,10 @@ impl qobject::SearchModel {
     }
     fn cancel(mut self: Pin<&mut Self>) {
         self.rust().token.cancel();
+        self.rust().usage_token.cancel();
+        if self.usage().to_string() == "pending" {
+            self.as_mut().set_usage(QString::default());
+        }
         self.as_mut().rust_mut().pages.clear();
         self.as_mut().set_snapshot(QString::default());
         self.set_busy(false);
@@ -267,12 +273,23 @@ impl qobject::SearchModel {
             return;
         };
         let qt = self.qt_thread();
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().usage_token = token.clone();
+        let worker = token.clone();
         self.as_mut().set_usage(QString::from("pending"));
-        runtime.spawn_blocking(move || {
-            let json = hics_fm_search::index_usage(&paths).unwrap_or_else(|_| "error".into());
+        runtime.spawn(async move {
+            let json = tokio::task::spawn_blocking(move || {
+                hics_fm_search::index_usage_until(&paths, || worker.is_cancelled())
+            })
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or_else(|| "error".into());
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
-                model.as_mut().set_usage(QString::from(&json));
+                if !token.is_cancelled() {
+                    model.as_mut().set_usage(QString::from(&json));
+                }
             }));
         });
     }
@@ -314,24 +331,28 @@ impl qobject::SearchModel {
             let _permit = permit;
             let snapshot = if let Some(request) = request {
                 let updates = qt.clone();
-                let success = crate::index_worker::run(&paths, Some(request), &token, |snapshot| {
-                    let current = token.clone();
-                    let pages = paginate(snapshot);
-                    updates
-                        .queue(move |mut model| {
-                            crate::require_gui_thread();
-                            if current.is_cancelled() {
-                                return;
-                            }
-                            model.as_mut().rust_mut().pages = pages;
-                            model.as_mut().page(0);
-                            if !current.is_cancelled() {
-                                model.set_busy(false);
-                            }
-                        })
-                        .is_ok()
-                })
-                .await;
+                let success = crate::worker::recover_worker(
+                    "search",
+                    crate::index_worker::run(&paths, Some(request), &token, |snapshot| {
+                        let current = token.clone();
+                        let pages = paginate(snapshot);
+                        updates
+                            .queue(move |mut model| {
+                                crate::require_gui_thread();
+                                if current.is_cancelled() {
+                                    return;
+                                }
+                                model.as_mut().rust_mut().pages = pages;
+                                model.as_mut().page(0);
+                                if !current.is_cancelled() {
+                                    model.set_busy(false);
+                                }
+                            })
+                            .is_ok()
+                    }),
+                )
+                .await
+                .unwrap_or(false);
                 if success || token.is_cancelled() {
                     return;
                 }

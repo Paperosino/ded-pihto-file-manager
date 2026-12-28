@@ -72,19 +72,21 @@ impl Queue {
 pub(super) fn set_paused(paused: bool) {
     // Admission and the last active ticket share a lock. No new ticket can
     // slip between observing an empty queue and acknowledging suspend.
-    if let Ok(mut queue) = QUEUE.lock() {
-        queue.paused = paused;
-    }
+    crate::worker::lock(&QUEUE).paused = paused;
     WAKE.notify_waiters();
 }
 pub(super) async fn drained(timeout: Duration) -> bool {
     let until = tokio::time::Instant::now() + timeout;
     loop {
         let wake = WAKE.notified();
-        match QUEUE.lock() {
-            Ok(q) if q.paused && q.running == 0 => return true,
-            Ok(q) if q.paused => {},
-            _ => return false,
+        {
+            let q = crate::worker::lock(&QUEUE);
+            if !q.paused {
+                return false;
+            }
+            if q.running == 0 {
+                return true;
+            }
         }
         if tokio::time::timeout_at(until, wake).await.is_err() {
             return false;
@@ -101,7 +103,8 @@ pub(super) struct Ticket {
 }
 impl Drop for Ticket {
     fn drop(&mut self) {
-        if let Ok(mut q) = QUEUE.lock() {
+        {
+            let mut q = crate::worker::lock(&QUEUE);
             if self.active {
                 q.running -= 1;
                 if self.heavy {
@@ -121,7 +124,7 @@ impl Drop for Ticket {
 // source the raster thumbnail helper refuses, or an unknown generator. The
 // caller supplies the input signature, not the extension.
 pub(super) fn permits_source(mime: &str) -> bool {
-    QUEUE.lock().is_ok_and(|q| q.permits_source(mime))
+    crate::worker::lock(&QUEUE).permits_source(mime)
 }
 
 pub(super) async fn acquire(
@@ -130,7 +133,7 @@ pub(super) async fn acquire(
     cancel: &CancellationToken,
     deadline: Instant,
 ) -> Result<Ticket, &'static str> {
-    let id = QUEUE.lock().map_err(|_| "worker_failed")?.push(lane, heavy);
+    let id = crate::worker::lock(&QUEUE).push(lane, heavy);
     let mut ticket = Ticket { id, heavy, active: false };
     loop {
         let wake = WAKE.notified();
@@ -140,7 +143,7 @@ pub(super) async fn acquire(
         if Instant::now() >= deadline {
             return Err("timeout");
         }
-        if QUEUE.lock().map_err(|_| "worker_failed")?.take(id, crate::pools::thumbs()) {
+        if crate::worker::lock(&QUEUE).take(id, crate::pools::thumbs()) {
             ticket.active = true;
             WAKE.notify_waiters();
             return Ok(ticket);
@@ -174,7 +177,7 @@ fn reserve(used: &AtomicUsize, limit: usize) -> bool {
 pub(super) async fn policy(thumbnail: bool) -> Result<Option<Lease>, &'static str> {
     static SAMPLE: Mutex<Option<(Instant, bool, usize)>> = Mutex::new(None);
     tokio::task::spawn_blocking(move || {
-        let mut sample = SAMPLE.lock().map_err(|_| "worker_failed")?;
+        let mut sample = crate::worker::lock(&SAMPLE);
         let (_, battery, limit) = *sample.get_or_insert_with(read_policy);
         let (battery, limit) =
             if sample.is_some_and(|(t, _, _)| t.elapsed() >= Duration::from_secs(1)) {
@@ -184,7 +187,7 @@ pub(super) async fn policy(thumbnail: bool) -> Result<Option<Lease>, &'static st
             } else {
                 (battery, limit)
             };
-        QUEUE.lock().map_err(|_| "worker_failed")?.battery = battery;
+        crate::worker::lock(&QUEUE).battery = battery;
         WAKE.notify_waiters();
         if !thumbnail {
             return Ok(None);

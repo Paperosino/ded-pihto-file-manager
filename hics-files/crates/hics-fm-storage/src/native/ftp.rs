@@ -27,10 +27,9 @@ type Sockets = Arc<Mutex<Option<Vec<TcpStream>>>>;
 struct Close(Sockets);
 impl Drop for Close {
     fn drop(&mut self) {
-        if let Ok(mut guard) = self.0.lock() {
-            for socket in guard.take().unwrap_or_default() {
-                drop(socket.shutdown(Shutdown::Both));
-            }
+        let sockets = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+        for socket in sockets.unwrap_or_default() {
+            drop(socket.shutdown(Shutdown::Both));
         }
     }
 }

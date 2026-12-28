@@ -244,11 +244,15 @@ mod tests {
         const TOKEN: &str = "HICS_TEST_PRIVATE_PANIC_CHILD";
         if let Some(value) = std::env::var_os(TOKEN) {
             install();
-            #[expect(
-                clippy::panic,
-                reason = "exercise the panic hook only in the isolated test child"
-            )]
-            std::panic::panic_any(value);
+            let worker = std::thread::spawn(move || {
+                #[expect(
+                    clippy::panic,
+                    reason = "exercise the panic hook only in the isolated test child"
+                )]
+                std::panic::panic_any(value);
+            });
+            assert!(worker.join().is_err(), "worker unexpectedly survived");
+            return Ok(());
         }
         let profile = tempfile::tempdir()?;
         let sentinel = "fixture-secret-check";
@@ -258,7 +262,12 @@ mod tests {
             .env(TOKEN, sentinel)
             .args(["--exact", "crash::tests::panic_is_recorded_without_payload", "--nocapture"])
             .output()?;
-        assert!(!result.status.success(), "child must exercise panic");
+        assert!(result.status.success(), "worker panic killed the host");
+        assert!(
+            String::from_utf8_lossy(&result.stderr)
+                .contains("HICS Files Rust panic. Local report saved=true"),
+            "missing private panic diagnostic"
+        );
         let dir = profile.path().join("hics-fm/crashes");
         let file = dir.join(NAME);
         assert_eq!(file.metadata()?.mode() & 0o777, 0o600, "private report");

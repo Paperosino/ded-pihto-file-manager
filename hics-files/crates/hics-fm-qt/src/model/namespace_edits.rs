@@ -207,26 +207,30 @@ impl qobject::FolderModel {
             // Preserve exactly the namespace operands passed to the worker.
             let committed_rename =
                 source.as_ref().map(|(source, _)| (source.clone(), target.clone()));
-            let limit = hics_fm_backend_local::LocalBackend
-                .filesystem_space(&parent, context.child())
-                .await
-                .ok()
-                .and_then(|space| space.max_name_bytes);
-            let result = if let Some(max) = limit.filter(|&max| {
-                u64::try_from(name.as_bytes().len()).is_ok_and(|length| length > max)
-            }) {
-                Err(hics_fm_ops::OperationError::Backend(VfsError::NameTooLong {
-                    source: std::io::Error::from_raw_os_error(libc::ENAMETOOLONG),
-                    uri: target,
-                    max: Some(max),
-                }))
-            } else if let Some(template) = template {
-                template.create(target, context).await
-            } else if file {
-                crate::operations::create_file(target, context).await
-            } else {
-                crate::operations::execute(source, target, context).await
-            };
+            let result = crate::worker::recover_worker("namespace_edit", async {
+                let limit = hics_fm_backend_local::LocalBackend
+                    .filesystem_space(&parent, context.child())
+                    .await
+                    .ok()
+                    .and_then(|space| space.max_name_bytes);
+                if let Some(max) = limit.filter(|&max| {
+                    u64::try_from(name.as_bytes().len()).is_ok_and(|length| length > max)
+                }) {
+                    Err(hics_fm_ops::OperationError::Backend(VfsError::NameTooLong {
+                        source: std::io::Error::from_raw_os_error(libc::ENAMETOOLONG),
+                        uri: target,
+                        max: Some(max),
+                    }))
+                } else if let Some(template) = template {
+                    template.create(target, context).await
+                } else if file {
+                    crate::operations::create_file(target, context).await
+                } else {
+                    crate::operations::execute(source, target, context).await
+                }
+            })
+            .await
+            .unwrap_or_else(|()| Err(hics_fm_ops::OperationError::Worker("namespace_edit".into())));
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().creation_serial != serial {

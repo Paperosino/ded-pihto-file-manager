@@ -920,6 +920,15 @@ mod tests {
             }
             expected.push(json!({"root":root,"bytes":bytes.to_string()}));
         }
+        let steps = std::cell::Cell::new(0);
+        let aborted = index_usage_until(&paths, || {
+            steps.set(steps.get() + 1);
+            steps.get() >= 4
+        });
+        assert!(
+            matches!(aborted, Err(SearchError::Cancelled)),
+            "partial usage returned: {aborted:?}"
+        );
         let report: Json = serde_json::from_str(&index_usage(&paths)?)?;
         assert_eq!(report, json!(expected));
         let interrupted = cache.join(".catalog-interrupted");

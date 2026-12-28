@@ -27,7 +27,7 @@ async fn prepare(
         Ok((guard, paths))
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|_| crate::model::message("vfs.worker", &[]).to_string())?
     .map_err(|e| e.to_string())?;
     let mut links = Vec::new();
     for (path, source) in paths.iter().zip(sources) {

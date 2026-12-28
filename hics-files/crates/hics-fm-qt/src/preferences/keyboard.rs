@@ -82,7 +82,7 @@ pub(super) fn bindings(document: &DocumentMut) -> Result<String, Failure> {
 }
 
 fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
-    let _guard = CONFIG_WRITES.lock().map_err(|_| invalid())?;
+    let _guard = crate::worker::lock(&CONFIG_WRITES);
     let dir = path.parent().ok_or_else(invalid)?;
     let io = |e| Failure::new("write", e);
     hics_fm_vfs::resolution::state_directory(dir, true).map_err(io)?;

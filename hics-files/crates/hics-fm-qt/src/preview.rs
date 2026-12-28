@@ -292,7 +292,7 @@ impl qobject::PreviewModel {
             };
             let result = tokio::select! {
                 _ = cancellation.cancelled() => return,
-                outcome = tokio::time::timeout_at(deadline.into(), job) => outcome.unwrap_or(Err("timeout")),
+                outcome = tokio::time::timeout_at(deadline.into(), crate::worker::recover_worker("preview", job)) => outcome.unwrap_or(Ok(Err("timeout"))).unwrap_or(Err("worker_failed")),
             };
             // Decode only the normalized sandbox output, outside the GUI thread.
             // Dropping an obsolete callback also drops its unpublished ticket.

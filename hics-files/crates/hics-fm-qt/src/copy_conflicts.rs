@@ -28,7 +28,10 @@ impl qobject::CopyJob {
             let mut ctx = OpContext::new(DirGeneration(0));
             ctx.cancellation = token.clone();
             ctx.deadline = Some(Instant::now() + std::time::Duration::from_secs(10));
-            let rows = conflicts(&sources, &target, &ctx).await;
+            let rows =
+                crate::worker::recover_worker("copy.conflicts", conflicts(&sources, &target, &ctx))
+                    .await
+                    .unwrap_or_default();
             let rows_token = token.clone();
             crate::delivery(qt_rows.queue(move |mut model| {
                 crate::require_gui_thread();
@@ -41,7 +44,12 @@ impl qobject::CopyJob {
             if !check_links {
                 return;
             }
-            let eligible = hardlink_destination(&sources, &target, &ctx).await;
+            let eligible = crate::worker::recover_worker(
+                "copy.hardlink",
+                hardlink_destination(&sources, &target, &ctx),
+            )
+            .await
+            .unwrap_or_default();
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !token.is_cancelled() && !*model.busy() {
@@ -109,7 +117,12 @@ impl qobject::CopyJob {
             let mut context = OpContext::new(DirGeneration(0));
             context.cancellation = token.clone();
             context.deadline = Some(Instant::now() + std::time::Duration::from_secs(5));
-            let result = comparison(&sources, &target, index, &context).await;
+            let result = crate::worker::recover_worker(
+                "copy.comparison",
+                comparison(&sources, &target, index, &context),
+            )
+            .await
+            .unwrap_or_default();
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !token.is_cancelled() {
@@ -189,11 +202,19 @@ pub(super) async fn hardlink_destination(
     target: &str,
     context: &OpContext,
 ) -> Option<(Uri, hics_fm_vfs::LocalIdentity)> {
+    context.check().ok()?;
     let (items, dir) = parse_request(sources, target).ok()?;
+    context.check().ok()?;
     let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
-    if mounts.lookup(&dir).is_some() || items.iter().any(|item| mounts.lookup(&item.uri).is_some())
-    {
+    context.check().ok()?;
+    if mounts.lookup(&dir).is_some() {
         return None;
+    }
+    for item in &items {
+        context.check().ok()?;
+        if mounts.lookup(&item.uri).is_some() {
+            return None;
+        }
     }
     if items.is_empty() {
         return None;
@@ -245,6 +266,10 @@ mod tests {
             "dangling symlink and repeated basename only"
         );
         ctx.cancellation.cancel();
+        assert!(
+            hardlink_destination(&json, &dest, &ctx).await.is_none(),
+            "cancelled hardlink scan enabled publication"
+        );
         assert_eq!(
             conflicts(&json, &dest, &ctx).await,
             None,

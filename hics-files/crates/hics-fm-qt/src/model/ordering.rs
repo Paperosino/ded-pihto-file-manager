@@ -26,6 +26,55 @@ struct ProjectionJob {
 }
 type ProjectionResult = Result<Projection, hics_fm_core::FilterError>;
 type FilteredIndices = Result<(Vec<usize>, usize), hics_fm_core::FilterError>;
+// Keep comparison transitive even when the owner cancels during a sort.
+// Each run is sorted independently and only the private projection is mutated.
+fn sort_until(
+    entries: &[DirEntry],
+    rows: &mut [usize],
+    sort: EntrySort,
+    mut cancelled: impl FnMut() -> bool,
+) -> Option<()> {
+    const RUN: usize = 2048;
+    for chunk in rows.chunks_mut(RUN) {
+        if cancelled() {
+            return None;
+        }
+        sort_indices(entries, chunk, sort);
+    }
+    let mut width = RUN;
+    let mut scratch = Vec::new();
+    while width < rows.len() {
+        for pair in rows.chunks_mut(width * 2) {
+            if cancelled() {
+                return None;
+            }
+            if pair.len() <= width {
+                continue;
+            }
+            let (left, right) = pair.split_at(width);
+            let compare = |a: &usize, b: &usize| {
+                Some(crate::row::compare_entries(sort, entries.get(*a)?, entries.get(*b)?))
+            };
+            if !compare(left.last()?, right.first()?)?.is_gt() {
+                continue;
+            }
+            scratch.clear();
+            let (mut a, mut b) = (left.iter().peekable(), right.iter().peekable());
+            while let (Some(x), Some(y)) = (a.peek(), b.peek()) {
+                if scratch.len() % RUN == 0 && cancelled() {
+                    return None;
+                }
+                scratch.push(if compare(x, y)?.is_gt() { *b.next()? } else { *a.next()? });
+            }
+            scratch.extend(a.copied());
+            scratch.extend(b.copied());
+            pair.copy_from_slice(&scratch);
+        }
+        width *= 2;
+    }
+    (!cancelled()).then_some(())
+}
+
 pub(super) fn filtered_indices(
     entries: &[DirEntry],
     uri: Option<&Uri>,
@@ -66,6 +115,9 @@ pub(super) fn filtered_indices(
     }
     let mut list = Vec::with_capacity(sources.len());
     for (index, (&source, name)) in sources.iter().zip(&names).enumerate() {
+        if index % 1024 == 0 && cancel.is_cancelled() {
+            return None;
+        }
         let Some(entry) = entries.get(source) else {
             return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
         };
@@ -89,8 +141,8 @@ pub(super) fn filtered_indices(
     if cancel.is_cancelled() {
         return None;
     }
-    let visible = match filter.apply(&list) {
-        Ok(v) => v,
+    let visible = match filter.apply_until(&list, || cancel.is_cancelled()) {
+        Ok(v) => v?,
         Err(e) => return Some(Err(e)),
     };
     if cancel.is_cancelled() {
@@ -102,7 +154,7 @@ pub(super) fn filtered_indices(
         .filter_map(|index| sources.get(index).copied())
         .filter(|&i| entries.get(i).is_some_and(|entry| !sort.folded(entry, collapsed)))
         .collect();
-    sort_indices(entries, &mut kept, sort);
+    sort_until(entries, &mut kept, sort, || cancel.is_cancelled())?;
     Some(Ok((kept, sources.len())))
 }
 impl ProjectionJob {
@@ -130,7 +182,10 @@ impl ProjectionJob {
             Err(error) => return Some(Err(error)),
         };
         let mut present = vec![false; entries.len()];
-        for &i in &self.previous {
+        for (position, &i) in self.previous.iter().enumerate() {
+            if position % 1024 == 0 && cancel.is_cancelled() {
+                return None;
+            }
             let Some(slot) = present.get_mut(i) else {
                 return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
             };
@@ -306,7 +361,7 @@ impl qobject::FolderModel {
             context.cancellation = cancellation.clone();
             context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
             let extra = secondary_key(secondary);
-            let enriched = async {
+            let enriched = crate::worker::recover_worker("sort", async {
                 let entries =
                     enrich_sort_metadata(entries, uri.clone(), sort_field, context.child()).await?;
                 let entries = if matches!(group, 8 | 9) {
@@ -338,8 +393,9 @@ impl qobject::FolderModel {
                     Some((key, _)) => enrich_sort_metadata(entries, uri, key, context).await,
                     None => Ok(entries),
                 }
-            }
-            .await;
+            })
+            .await
+            .unwrap_or_else(|()| Err(VfsError::Worker("sort".into())));
             if cancellation.is_cancelled() {
                 return;
             }
@@ -365,7 +421,7 @@ impl qobject::FolderModel {
                 if worker_token.is_cancelled() {
                     return None;
                 }
-                sort_indices(
+                sort_until(
                     &entries,
                     &mut visible,
                     EntrySort {
@@ -375,20 +431,21 @@ impl qobject::FolderModel {
                         descending,
                         directories_first: !mixed,
                     },
-                );
-                if worker_token.is_cancelled() {
-                    return None;
+                    || worker_token.is_cancelled(),
+                )?;
+                let mut identities = Vec::with_capacity(visible.len());
+                let mut by_id = BTreeMap::new();
+                for (row, source) in visible.iter().enumerate() {
+                    if row % 1024 == 0 && worker_token.is_cancelled() {
+                        return None;
+                    }
+                    let id = entries.get(*source)?.id;
+                    let Ok(index) = i32::try_from(row) else {
+                        return None;
+                    };
+                    by_id.insert(id, index);
+                    identities.push(id.0);
                 }
-                let identities: Vec<_> = visible
-                    .iter()
-                    .map(|source| entries.get(*source).map(|entry| entry.id))
-                    .collect::<Option<_>>()?;
-                let by_id = identities
-                    .iter()
-                    .enumerate()
-                    .map(|(row, source)| i32::try_from(row).map(|row| (*source, row)))
-                    .collect::<Result<BTreeMap<_, _>, _>>();
-                let identities: Vec<_> = identities.into_iter().map(|id| id.0).collect();
                 Some((visible, by_id, identities))
             })
             .await;
@@ -401,7 +458,7 @@ impl qobject::FolderModel {
                     return;
                 }
                 match result {
-                    Ok(Some((visible, Ok(by_id), identities))) => {
+                    Ok(Some((visible, by_id, identities))) => {
                         model.as_mut().sort_about_to_apply();
                         if cancellation.is_cancelled() || model.rust().generation != generation {
                             return;
@@ -439,13 +496,8 @@ impl qobject::FolderModel {
                             model.as_mut().set_error(internal_state("sort_projection"));
                         }
                     },
-                    Ok(Some((_, Err(error), _))) => model
-                        .as_mut()
-                        .set_error(crate::model::message("action_sort", &[&error.to_string()])),
-                    Err(error) => model
-                        .as_mut()
-                        .set_error(crate::model::message("action_sort", &[&error.to_string()])),
-                    Ok(None) => {},
+                    Err(_) => model.as_mut().set_error(message("vfs.worker", &[])),
+                    Ok(None) => model.as_mut().set_error(internal_state("sort_projection")),
                 }
                 model.as_mut().set_sorting(false);
                 let pending = model.as_mut().rust_mut().pending_navigation.take();
@@ -925,6 +977,28 @@ mod tests {
                 matches!(stale.compute(&CancellationToken::new()), Some(Err(_))),
                 "stale row should not index a new snapshot"
             );
+            Ok(())
+        }
+
+        #[test]
+        fn cancelled_sort_discards_partial_merge() -> Result<(), Box<dyn std::error::Error>> {
+            let entries = corpus(6197)?;
+            let sort = EntrySort::default();
+            let mut rows: Vec<_> = (0..entries.len()).rev().collect();
+            let mut expected = rows.clone();
+            sort_indices(&entries, &mut expected, sort);
+            let mut checks = 0;
+            assert!(
+                sort_until(&entries, &mut rows, sort, || {
+                    checks += 1;
+                    checks == 6
+                })
+                .is_none(),
+                "interrupted merge reported success"
+            );
+            assert_ne!(rows, expected);
+            sort_until(&entries, &mut rows, sort, || false).ok_or("cancelled retry")?;
+            assert_eq!(rows, expected);
             Ok(())
         }
 

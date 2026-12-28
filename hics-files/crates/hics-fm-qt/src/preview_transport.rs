@@ -32,9 +32,9 @@ fn collect_into(mut file: File, limit: usize, pool: &Pool) -> Result<Vec<u8>, &'
     }
     file.rewind().map_err(|_| "helper_failed")?;
     let mut output = Vec::with_capacity(len);
-    let mut scratch = pool.lock().map_err(|_| "helper_failed")?.pop().ok_or("helper_failed")?;
+    let mut scratch = crate::worker::lock(pool).pop().ok_or("helper_failed")?;
     let result = read_chunks(&mut file, &mut scratch, &mut output, len);
-    pool.lock().map_err(|_| "helper_failed")?.push(scratch);
+    crate::worker::lock(pool).push(scratch);
     result.map(|()| output).map_err(|_| "helper_failed")
 }
 fn read_chunks(

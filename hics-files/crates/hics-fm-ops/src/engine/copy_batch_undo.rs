@@ -88,6 +88,7 @@ impl OperationEngine {
         plan.sort_by_key(|(depth, _)| *depth);
         let mut receipts = Vec::with_capacity(plan.len());
         for (_, mutation) in plan {
+            context.check()?;
             let receipt = self.execute(mutation, context.child()).await?;
             receipts.push(receipt);
         }
@@ -162,6 +163,11 @@ mod tests {
         )
         .await?;
         assert_eq!(engine.latest_copy_batch().await?.ok_or("lost undo after restart")?.0, op);
+        let stopped = context();
+        stopped.cancellation.cancel();
+        assert!(engine.undo_copy_batch(op, stopped).await.is_err(), "cancelled undo succeeded");
+        assert_eq!(fs::read(&created)?, b"original source", "cancelled undo removed target");
+        assert_eq!(engine.latest_copy_batch().await?.ok_or("cancelled undo lost receipt")?.0, op);
         let receipts = engine.undo_copy_batch(op, context()).await?;
         assert_eq!(receipts.len(), 1, "one target must be removed per recorded entry");
         hics_fm_test_fs::assert_absent!(&created, "copy batch undo must delete the created target");

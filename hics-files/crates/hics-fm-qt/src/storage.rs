@@ -140,6 +140,31 @@ enum Task {
     Forget(String, String),
 }
 impl qobject::StorageModel {
+    // Drop the interrupted browser. A transfer may already have published
+    // remotely, so never enqueue an automatic retry on this path.
+    fn spawn_storage(
+        &self,
+        runtime: &tokio::runtime::Handle,
+        active: CancellationToken,
+        work: impl std::future::Future<Output = ()> + Send + 'static,
+    ) {
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            if crate::worker::recover_worker("storage", work).await.is_err() {
+                crate::delivery(qt.queue(move |mut model| {
+                    crate::require_gui_thread();
+                    if active.is_cancelled() {
+                        return;
+                    }
+                    model.as_mut().rust_mut().mount_reply = None;
+                    model.as_mut().set_mount_prompt(0);
+                    model.as_mut().set_transfer_rate(QString::default());
+                    model.as_mut().set_failure(QString::from("backendUnavailable"));
+                    model.set_busy(false);
+                }));
+            }
+        });
+    }
     fn retry(mut self: Pin<&mut Self>) {
         if self.rust().busy {
             return;
@@ -372,8 +397,8 @@ impl qobject::StorageModel {
         self.as_mut().set_failure(QString::default());
         self.as_mut().set_notice(QString::default());
         let qt = self.qt_thread();
-        self.set_busy(true);
-        runtime.clone().spawn(async move {
+        self.as_mut().set_busy(true);
+        self.spawn_storage(&runtime.clone(), token.clone(), async move {
             // Keep the immutable row index with its browser. Never copy a login
             // task, replay a deletion or repeat an uncertain publication.
             let retry=match &task{
@@ -723,8 +748,8 @@ impl qobject::StorageModel {
             self.as_mut().set_devices(QString::default());
         }
         let qt = self.qt_thread();
-        self.set_busy(true);
-        runtime.spawn(async move {
+        self.as_mut().set_busy(true);
+        self.spawn_storage(&runtime, token.clone(), async move {
             let cancel = hics_fm_storage::Cancellable::new();
             let work = cancel.clone();
             let (tx,mut rx)=tokio::sync::mpsc::channel::<hics_fm_storage::mount_prompt::Challenge>(1);

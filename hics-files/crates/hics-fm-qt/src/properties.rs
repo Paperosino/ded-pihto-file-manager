@@ -240,10 +240,14 @@ impl qobject::PropertiesModel {
         self.as_mut().set_measuring(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let (value, skipped) = LocalBackend.directory_size(&uri, context).await.map_or_else(
-                |_| ("error".to_owned(), 0),
-                |t| (t.allocated().to_string(), t.skipped),
-            );
+            let (value, skipped) = crate::worker::recover_worker(
+                "measure",
+                LocalBackend.directory_size(&uri, context),
+            )
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .map_or_else(|| ("error".to_owned(), 0), |t| (t.allocated().to_string(), t.skipped));
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
@@ -340,15 +344,19 @@ impl qobject::PropertiesModel {
         self.as_mut().set_checking(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = hics_fm_backend_local::checksum_crc32c(uri, id, cx).await;
+            let result = crate::worker::recover_worker(
+                "checksum",
+                hics_fm_backend_local::checksum_crc32c(uri, id, cx),
+            )
+            .await;
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
                 }
                 model.as_mut().set_checksum(match result {
-                    Ok(value) => QString::from(&format!("{value:08x}")),
-                    Err(_) => message("properties_unavailable", &[]),
+                    Ok(Ok(value)) => QString::from(&format!("{value:08x}")),
+                    _ => message("properties_unavailable", &[]),
                 });
                 model.set_checking(false);
             }));
@@ -447,7 +455,10 @@ impl qobject::PropertiesModel {
         let cancellation = context.cancellation.clone();
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
-        runtime.spawn(async move {
+        let active = cancellation.clone();
+        let host = runtime.clone();
+        let fallback = qt.clone();
+        let work = async move {
             let mut result =
                 LocalBackend.stat(&parsed, Follow::NoFollow, StatSync::Refresh, context).await;
             // REQ-META-028: the link count bounds only the number of *subdirectories*, so a
@@ -470,8 +481,12 @@ impl qobject::PropertiesModel {
             let mut acl_access_entries = None;
             let mut acl_default_entries = None;
             let mut sniff_target = None;
-            let identity = result.as_ref().ok()
-                .filter(|m| !cloud_folder && matches!(m.kind, EntryKind::File | EntryKind::Directory))
+            let identity = result
+                .as_ref()
+                .ok()
+                .filter(|m| {
+                    !cloud_folder && matches!(m.kind, EntryKind::File | EntryKind::Directory)
+                })
                 .and_then(|m| m.local_identity);
             if let Some(expected) = identity {
                 let mut extra = OpContext::new(DirGeneration(generation));
@@ -479,13 +494,18 @@ impl qobject::PropertiesModel {
                 extra.deadline = Some(Instant::now() + Duration::from_secs(5));
                 match hics_fm_backend_local::inspect_file(parsed.clone(), expected, extra).await {
                     Ok(snapshot) => {
-                        let uri=parsed.clone();
-                        let token=cancellation.clone();
-                        let own=tokio::task::spawn_blocking(move||{
-                            if token.is_cancelled(){return None;}
-                            read_user_fields(&uri,expected)
-                        }).await.ok().flatten();
-                        inspection = encode_inspection(&snapshot,own);
+                        let uri = parsed.clone();
+                        let token = cancellation.clone();
+                        let own = tokio::task::spawn_blocking(move || {
+                            if token.is_cancelled() {
+                                return None;
+                            }
+                            read_user_fields(&uri, expected)
+                        })
+                        .await
+                        .ok()
+                        .flatten();
+                        inspection = encode_inspection(&snapshot, own);
                         acl_access_entries = snapshot.acl_access;
                         acl_default_entries = snapshot.acl_default;
                         sniff_target = sniff_target_for(&parsed, &snapshot.stat);
@@ -494,7 +514,7 @@ impl qobject::PropertiesModel {
                     },
                     Err(error @ (VfsError::SourceChanged { .. } | VfsError::NotFound { .. })) => {
                         result = Err(error);
-                    }
+                    },
                     // Metadata can be stat-able even when the file is not readable.
                     Err(_) => {},
                 }
@@ -502,9 +522,13 @@ impl qobject::PropertiesModel {
             if cancellation.is_cancelled() {
                 return;
             }
-            let (file_type, file_symbol) = if matches!(&result, Ok(m) if m.kind == EntryKind::File) {
+            let (file_type, file_symbol) = if matches!(&result, Ok(m) if m.kind == EntryKind::File)
+            {
                 tokio::task::spawn_blocking(move || localized_type(&parsed))
-                    .await.ok().flatten().unwrap_or_default()
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default()
             } else {
                 (String::new(), String::new())
             };
@@ -518,7 +542,8 @@ impl qobject::PropertiesModel {
                 () = cancellation.cancelled() => return,
                 values = resolve_acl(acl_access_entries, acl_default_entries) => values,
             };
-            crate::delivery(qt.queue(move |mut model| { crate::require_gui_thread();
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
@@ -536,7 +561,11 @@ impl qobject::PropertiesModel {
                         model.as_mut().set_icon_symbol(QString::from(icon_symbol));
                         model.as_mut().set_cloud_folder(cloud_folder);
                         model.as_mut().set_size(QString::from(
-                            &meta.size.filter(|_| !cloud_folder).map(|n| n.to_string()).unwrap_or_default(),
+                            &meta
+                                .size
+                                .filter(|_| !cloud_folder)
+                                .map(|n| n.to_string())
+                                .unwrap_or_default(),
                         ));
                         // REQ-META-005: the symbolic form is what people read; the octal
                         // stays available in the same string so a tooltip needs no second
@@ -548,17 +577,12 @@ impl qobject::PropertiesModel {
                             |n| {
                                 format!(
                                     "{} ({})",
-                                    hics_fm_core::symbolic_mode_with_acl(
-                                        n,
-                                        extended
-                                    ),
+                                    hics_fm_core::symbolic_mode_with_acl(n, extended),
                                     hics_fm_core::octal_mode(n)
                                 )
                             },
                         )));
-                        model.as_mut().set_acl(QString::from(
-                            &acl_display,
-                        ));
+                        model.as_mut().set_acl(QString::from(&acl_display));
                         model.as_mut().set_acl_access(QString::from(&acl_access_json));
                         model.as_mut().set_acl_default(QString::from(&acl_default_json));
                         model.as_mut().set_acl_default_text(QString::from(&acl_default_text));
@@ -638,19 +662,34 @@ impl qobject::PropertiesModel {
                         // kernel would refuse or, worse, apply to another object.
                         let mode = meta.mode.unwrap_or_default() & 0o7777;
                         model.as_mut().rust_mut().inspected_identity = meta.local_identity;
-                        let local_file = meta.kind == EntryKind::File && meta.local_identity.is_some() && model.rust().uri.as_ref().is_some_and(Uri::is_local);
+                        let local_file = meta.kind == EntryKind::File
+                            && meta.local_identity.is_some()
+                            && model.rust().uri.as_ref().is_some_and(Uri::is_local);
                         model.as_mut().set_can_checksum(local_file);
                         model.as_mut().set_mode(mode);
                         model.as_mut().set_special_bits(mode & 0o7000 != 0);
-                        model.as_mut().set_mode_editable(meta.local_identity.is_some() && meta.mode.is_some() && matches!(
-                            meta.kind,
-                            EntryKind::File | EntryKind::Directory
-                        ));
+                        model.as_mut().set_mode_editable(
+                            meta.local_identity.is_some()
+                                && meta.mode.is_some()
+                                && matches!(meta.kind, EntryKind::File | EntryKind::Directory),
+                        );
                     },
                     Err(error) => model.as_mut().set_error(describe_read_error(&error)),
                 }
                 model.set_busy(false);
             }));
+        };
+        host.spawn(async move {
+            if crate::worker::recover_worker("inspect", work).await.is_err() {
+                crate::delivery(fallback.queue(move |mut model| {
+                    crate::require_gui_thread();
+                    if active.is_cancelled() {
+                        return;
+                    }
+                    model.as_mut().set_error(message("properties_unavailable", &[]));
+                    model.set_busy(false);
+                }));
+            }
         });
     }
 }
@@ -764,7 +803,7 @@ impl qobject::PropertiesModel {
         self.as_mut().set_acl_saving(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = async {
+            let work = async {
                 let engine = crate::operations::engine().await?;
                 engine
                     .execute(
@@ -779,8 +818,10 @@ impl qobject::PropertiesModel {
                     )
                     .await
                     .map(|_| ())
-            }
-            .await;
+            };
+            let result = crate::worker::recover_worker("acl", work)
+                .await
+                .unwrap_or_else(|()| Err(hics_fm_ops::OperationError::Worker("acl".into())));
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
@@ -854,7 +895,7 @@ impl qobject::PropertiesModel {
         self.as_mut().set_saving(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = async {
+            let work = async {
                 let receipt = crate::operations::engine()
                     .await?
                     .execute(
@@ -868,19 +909,17 @@ impl qobject::PropertiesModel {
                         context,
                     )
                     .await?;
-                receipt.permissions.ok_or_else(|| {
+                let (change, acl) = receipt.permissions.ok_or_else(|| {
                     hics_fm_ops::OperationError::Worker("missing permissions receipt".into())
-                })
-            }
-            .await;
-            let result = match result {
-                Ok((change, acl)) => {
-                    let extended = acl.is_some();
-                    let (_, display) = resolve_principals(None, acl).await;
-                    Ok((change, extended, display))
-                },
-                Err(error) => Err(error),
+                })?;
+                let extended = acl.is_some();
+                let (_, display) = resolve_principals(None, acl).await;
+                Ok((change, extended, display))
             };
+            let result =
+                crate::worker::recover_worker("permissions", work).await.unwrap_or_else(|()| {
+                    Err(hics_fm_ops::OperationError::Worker("permissions".into()))
+                });
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
@@ -973,33 +1012,8 @@ fn describe_read_error(error: &VfsError) -> QString {
     message(code, &[])
 }
 
-fn parse_acl_entries(text: &str) -> Option<Vec<hics_fm_vfs::AclEntry>> {
-    if text.trim().is_empty() {
-        return Some(Vec::new());
-    }
-    let value: serde_json::Value = serde_json::from_str(text).ok()?;
-    let rows = value.as_array()?;
-    let mut entries = Vec::with_capacity(rows.len());
-    for row in rows {
-        let tag = u16::try_from(row.get("tag")?.as_u64()?).ok()?;
-        if !matches!(tag, 0x01 | 0x02 | 0x04 | 0x08 | 0x10 | 0x20) {
-            return None;
-        }
-        let id = match row.get("id") {
-            None | Some(serde_json::Value::Null) => None,
-            Some(value) => Some(u32::try_from(value.as_u64()?).ok()?),
-        };
-        let permissions = u16::try_from(row.get("permissions")?.as_u64()?).ok()?;
-        if permissions > 7 {
-            return None;
-        }
-        if matches!(tag, 0x02 | 0x08) != id.is_some() {
-            return None;
-        }
-        entries.push(hics_fm_vfs::AclEntry { tag, id, permissions });
-    }
-    Some(entries)
-}
+mod acl_input;
+use acl_input::parse_acl_entries;
 
 fn describe_acl_error(error: &VfsError) -> QString {
     match error {

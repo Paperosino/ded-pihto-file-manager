@@ -297,7 +297,7 @@ impl qobject::FolderModel {
         self.as_mut().set_trash_error(QString::default());
         let generation = self.rust().generation;
         let qt = self.qt_thread();
-        runtime.spawn(async move {
+        self.spawn_mutation(&runtime, "permanent_delete", serial, generation, async move {
             let mut done = 0i32;
             let mut processed = 0i32;
             let mut removed = Vec::new();
@@ -555,7 +555,7 @@ impl qobject::FolderModel {
         self.as_mut().set_trash_error(QString::default());
         let generation = self.rust().generation;
         let qt = self.qt_thread();
-        runtime.spawn(async move {
+        self.spawn_mutation(&runtime, "move", serial, generation, async move {
             let backend = hics_fm_backend_local::LocalBackend;
             let mut done = 0i32;
             let mut processed = 0i32;
@@ -694,6 +694,44 @@ impl qobject::FolderModel {
                     } else {
                         model.as_mut().refresh();
                     }
+                }
+            }));
+        });
+    }
+
+    fn spawn_mutation(
+        &self,
+        runtime: &tokio::runtime::Handle,
+        operation: &'static str,
+        serial: u64,
+        generation: u64,
+        work: impl std::future::Future<Output = ()> + Send + 'static,
+    ) {
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            if crate::worker::recover_worker(operation, work).await.is_ok() {
+                return;
+            }
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().trash_serial != serial || !*model.trashing() {
+                    return;
+                }
+                model.rust().trash_cancellation.cancel();
+                model.as_mut().rust_mut().deletion_generation = None;
+                model.as_mut().set_trashing(false);
+                model
+                    .as_mut()
+                    .set_trash_error(message(codes::NAMESPACE_WORKER_FAILED, &[operation]));
+                // A namespace change may have completed before the worker failed.
+                if model.rust().generation == generation {
+                    if model.rust().busy || model.rust().refreshing {
+                        model.as_mut().rust_mut().refresh_pending = true;
+                    } else {
+                        model.as_mut().refresh();
+                    }
+                } else {
+                    model.as_mut().flush_refresh();
                 }
             }));
         });

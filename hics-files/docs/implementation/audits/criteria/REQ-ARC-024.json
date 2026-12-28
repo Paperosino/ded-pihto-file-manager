@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "REQ-ARC-024",
+  "spec": "| REQ-ARC-024 | Любая паника в фоновой задаче MUST логироваться и MUST NOT оставлять «висящий» прогресс в UI. | MUST |",
+  "build": "4efc18c3",
+  "review": "Проверены точки захвата блокировок и публикации, ограничения отражены в audits/panic-5d0aa1a4.md.",
+  "criteria": [
+    {
+      "condition": "Отчёт о панике рабочего потока без содержимого исключения",
+      "route": "crates/hics-fm-app/src/crash.rs, crates/hics-fm-qt/src/copy_controller.rs, crates/hics-fm-qt/src/model/extraction.rs",
+      "check": "app:crash::tests::panic_is_recorded_without_payload",
+      "expected": "Отчёт о панике рабочего потока без содержимого исключения",
+      "observed": "Приложение пережило панику, отчёт имеет режим 0600, секрет отсутствует.",
+      "probes": [
+        "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Завершение таймера и отмена дочерних операций",
+      "route": "crates/hics-fm-app/src/crash.rs, crates/hics-fm-qt/src/copy_controller.rs, crates/hics-fm-qt/src/model/extraction.rs",
+      "check": "qt:copy_job::controller::tests::copy_panic_stops_presentation_and_cancels_children",
+      "expected": "Завершение таймера и отмена дочерних операций",
+      "observed": "Таймер остановлен, дочерний токен отменён.",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::controller::tests::copy_panic_stops_presentation_and_cancels_children"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Подтвердить исчезновение прогресса на живых объектах Qt при панике и отсутствие позднего обновления во всех маршрутах, включая интеграцию с параллельными изменениями.",
+      "verdict": "NOT RUN",
+      "reason": "Подтвердить исчезновение прогресса на живых объектах Qt при панике и отсутствие позднего обновления во всех маршрутах, включая интеграцию с параллельными изменениями."
+    }
+  ]
+}

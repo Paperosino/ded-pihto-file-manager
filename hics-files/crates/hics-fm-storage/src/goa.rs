@@ -16,7 +16,7 @@ static ACTIVE: LazyLock<Mutex<BTreeMap<String, Weak<Schedule>>>> = LazyLock::new
 static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
 
 fn schedule(id: &str) -> Option<Arc<Schedule>> {
-    let mut entries = ACTIVE.lock().ok()?;
+    let mut entries = ACTIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     entries.retain(|_, weak| weak.strong_count() > 0);
     if let Some(clock) = entries.get(id).and_then(Weak::upgrade) {
         return Some(clock);

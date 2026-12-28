@@ -13,7 +13,7 @@ use xml::update;
 
 fn merge(dir: &Path, uri: &Uri) -> Result<()> {
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = SERIAL.lock().map_err(|_| "history lock")?;
+    let _guard = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let parent = directory(dir, true)?;
     merge_at(&parent, uri)
 }

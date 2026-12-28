@@ -6,7 +6,8 @@ const LIMIT: usize = 256 * 1024;
 type Dimensions = (u32, u32);
 static INDEX: Mutex<BTreeMap<Fingerprint, Dimensions>> = Mutex::new(BTreeMap::new());
 pub(super) fn remember(id: Fingerprint, size: Dimensions) {
-    if let Ok(mut map) = INDEX.lock() {
+    {
+        let mut map = crate::worker::lock(&INDEX);
         if map.len() >= 1024 {
             map.pop_first();
         }
@@ -69,7 +70,7 @@ pub(super) fn inspect(
     if cancel.is_cancelled() {
         return Err("cancelled");
     }
-    let mut dimensions = INDEX.lock().ok().and_then(|map| map.get(&id).copied());
+    let mut dimensions = crate::worker::lock(&INDEX).get(&id).copied();
     let mut coordinates = None;
     if dimensions.is_none() || gps {
         let mut bytes = vec![0; LIMIT];

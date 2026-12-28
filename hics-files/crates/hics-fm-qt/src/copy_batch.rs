@@ -31,8 +31,11 @@ pub(super) async fn run_batch(
         report.phase = 4;
         return report;
     }
-    let settings =
-        tokio::task::spawn_blocking(crate::preferences::copy_settings).await.unwrap_or_default();
+    let Ok(settings) = tokio::task::spawn_blocking(crate::preferences::copy_settings).await else {
+        report.phase = 5;
+        report.error = crate::model::message("vfs.worker", &[]).to_string();
+        return report;
+    };
     let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
     let target_identity = match preflight_step(
         &context,

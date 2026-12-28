@@ -1,5 +1,21 @@
 //! Qt entry points for the copy job.
 use super::*;
+use crate::worker::recover_worker;
+
+async fn finish_copy(
+    work: impl std::future::Future<Output = ()>,
+    finished: &AtomicBool,
+    cancellation: &CancellationToken,
+) -> Result<(), ()> {
+    let result = recover_worker("copy", work).await;
+    finished.store(true, Ordering::Release);
+    if result.is_err() {
+        // Stop any children still holding a token after the producer unwound.
+        cancellation.cancel();
+    }
+    result
+}
+
 impl qobject::CopyJob {
     pub fn undo_copy(mut self: Pin<&mut Self>) {
         if *self.busy() || !*self.can_undo() {
@@ -7,21 +23,29 @@ impl qobject::CopyJob {
         }
         let Some(op) = self.rust().undo_op else { return };
         let Some(runtime) = crate::runtime_handle() else { return };
+        let context = OpContext::new(DirGeneration(0));
+        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
+        let target = self
+            .rust()
+            .last_report
+            .as_ref()
+            .and_then(|report| report.get("requestedTarget")?.as_str())
+            .map(str::to_owned);
         self.as_mut().set_busy(true);
         self.as_mut().set_can_undo(false);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = async {
+            let result = recover_worker("copy.undo", async {
                 let engine = crate::operations::engine().await?;
-                engine.undo_copy_batch(op, OpContext::new(DirGeneration(0))).await
-            }
+                engine.undo_copy_batch(op, context).await
+            })
             .await;
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 job.as_mut().set_busy(false);
                 job.as_mut().rust_mut().undo_op = None;
                 job.as_mut().set_can_undo(false);
-                if let Ok(receipts) = result {
+                if let Ok(Ok(receipts)) = result {
                     let parents: std::collections::BTreeSet<_> = receipts
                         .iter()
                         .filter_map(|receipt| {
@@ -32,6 +56,10 @@ impl qobject::CopyJob {
                         job.as_mut().directory_changed(&QString::from(parent));
                     }
                 } else {
+                    // A previous step may already have removed a target.
+                    if let Some(target) = target {
+                        job.as_mut().directory_changed(&QString::from(&target));
+                    }
                     job.as_mut().set_report_error(true);
                     job.as_mut().set_report_status(crate::model::message("copy_undo_stopped", &[]));
                 }
@@ -83,7 +111,7 @@ impl qobject::CopyJob {
                 Ok(Some((archive, pages, loaded.summary, uri, errors)))
             })
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|_| crate::model::message("vfs.worker", &[]).to_string())
             .and_then(|result| result);
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
@@ -145,7 +173,7 @@ impl qobject::CopyJob {
                 Ok((uri.to_string(), saved.durability_warning))
             })
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|_| crate::model::message("vfs.worker", &[]).to_string())
             .and_then(|result| result);
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
@@ -226,8 +254,9 @@ impl qobject::CopyJob {
                 }
             })
             .await
-            .unwrap_or_else(|error| {
-                Err(crate::model::message("report_read", &[&error.to_string()]).to_string())
+            .unwrap_or_else(|_| {
+                let reason = crate::model::message("vfs.worker", &[]).to_string();
+                Err(crate::model::message("report_read", &[&reason]).to_string())
             });
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
@@ -470,12 +499,12 @@ impl qobject::CopyJob {
             let latest_report = latest_report.clone();
             move |state: &Report| {
                 let sample = Arc::new(state.presentation());
-                if let Ok(mut slot) = latest_report.lock() {
-                    *slot = Some(sample);
-                }
+                *crate::worker::lock(&latest_report) = Some(sample);
             }
         };
-        hics_fm_vfs::spawner::track_service_on(&runtime, async move {
+        let failed_target = target.clone();
+        let cancellation = context.cancellation.clone();
+        let work = async move {
             let mut requested = Vec::new();
             let request = if links == LinkMode::Portal {
                 portal_transfer::retrieve(&sources, &mut context).await
@@ -575,7 +604,6 @@ impl qobject::CopyJob {
                 report =
                     Report::failure(crate::model::message("copy_space_failed", &[]).to_string());
             }
-            finished.store(true, Ordering::Release);
             let changed =
                 report.changed || report.copied > 0 || (report.phase == 5 && report.total > 0);
             // Only confirmed, top-level publications can become the next selection.
@@ -651,6 +679,53 @@ impl qobject::CopyJob {
                     }
                 }
             }));
+        };
+        hics_fm_vfs::spawner::track_service_on(&runtime, async move {
+            if finish_copy(work, &finished, &cancellation).await.is_ok() {
+                return;
+            }
+            crate::delivery(progress_qt.queue(move |mut job| {
+                crate::require_gui_thread();
+                if job.rust().serial != serial || !*job.busy() {
+                    return;
+                }
+                let failure = Report::failure(crate::model::message("vfs.worker", &[]).to_string());
+                job.as_mut().rust_mut().undo_op = None;
+                job.as_mut().set_can_undo(false);
+                job.as_mut().set_snapshot(QString::from(&failure.encode(true)));
+                job.as_mut().set_pause_requested(false);
+                job.as_mut().set_busy(false);
+                // Publication may have preceded the panic, even without a receipt.
+                job.as_mut().directory_changed(&QString::from(&failed_target));
+            }));
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn copy_panic_stops_presentation_and_cancels_children() {
+        let finished = AtomicBool::new(false);
+        let token = CancellationToken::new();
+        let child = token.child_token();
+        let work = async {
+            tokio::task::yield_now().await;
+            std::panic::resume_unwind(Box::new("copy worker fault"))
+        };
+        assert!(finish_copy(work, &finished, &token).await.is_err(), "copy panic was swallowed");
+        assert!(finished.load(Ordering::Acquire), "timer still running after panic");
+        assert!(child.is_cancelled(), "child still running");
+    }
+
+    #[tokio::test]
+    async fn normal_copy_stops_presentation_without_cancelling() {
+        let finished = AtomicBool::new(false);
+        let token = CancellationToken::new();
+        assert!(finish_copy(async {}, &finished, &token).await.is_ok(), "successful copy failed");
+        assert!(finished.load(Ordering::Acquire), "timer still running after success");
+        assert!(!token.is_cancelled(), "successful copy cancelled");
     }
 }

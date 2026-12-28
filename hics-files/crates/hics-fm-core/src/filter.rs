@@ -247,9 +247,33 @@ impl DirFilter {
         entries: &[FilterEntry<'_>],
         now: i64,
     ) -> Result<&[u32], FilterError> {
+        self.apply_at_until(entries, now, || false)?.ok_or(FilterError::NormalizationFailed)
+    }
+
+    /// Apply a filter in bounded steps. Cancellation keeps the last full projection.
+    ///
+    /// # Errors
+    /// Invalid queries or normalization failures are returned as in [Self::apply].
+    pub fn apply_until(
+        &mut self,
+        entries: &[FilterEntry<'_>],
+        cancel: impl FnMut() -> bool,
+    ) -> Result<Option<&[u32]>, FilterError> {
+        self.apply_at_until(entries, now_seconds(), cancel)
+    }
+
+    fn apply_at_until(
+        &mut self,
+        entries: &[FilterEntry<'_>],
+        now: i64,
+        mut cancel: impl FnMut() -> bool,
+    ) -> Result<Option<&[u32]>, FilterError> {
         // Any failure invalidates reuse, but leaves the last complete projection and
         // parsed query intact. A later refinement must request a full pass instead.
         self.refinement_valid = false;
+        if cancel() {
+            return Ok(None);
+        }
         let matcher = Matcher::compile(self.mode, &self.needle, self.case_sensitive)?;
         // Keep the parser and the matcher on the same mode predicate.
         let mut query = if Self::query_applies(self.mode) {
@@ -266,10 +290,17 @@ impl DirFilter {
         let needs_path = requires_path(&query);
         let mut visible = Vec::with_capacity(entries.len());
         if self.needle.is_empty() {
-            visible
-                .extend((0..entries.len()).map(|index| u32::try_from(index).unwrap_or(u32::MAX)));
+            for index in 0..entries.len() {
+                if index % 1024 == 0 && cancel() {
+                    return Ok(None);
+                }
+                visible.push(u32::try_from(index).unwrap_or(u32::MAX));
+            }
         } else {
             for (position, source) in entries.iter().enumerate() {
+                if position % 256 == 0 && cancel() {
+                    return Ok(None);
+                }
                 let name =
                     row_text(source.name, self.case_sensitive || self.mode == MatchMode::Regex)?;
                 let path = if needs_path {
@@ -292,11 +323,14 @@ impl DirFilter {
                 }
             }
         }
+        if cancel() {
+            return Ok(None);
+        }
         self.visible = visible;
         self.query = Some(original_query);
         self.refinement_valid = true;
         self.dirty = false;
-        Ok(&self.visible)
+        Ok(Some(&self.visible))
     }
 
     /// # Errors: returns an error when the operation fails.
@@ -513,81 +547,8 @@ impl NameGlob {
     }
 }
 
-fn compile_glob(prepared: &str) -> Result<regex::Regex, FilterError> {
-    if prepared.len() > 4096 {
-        return Err(FilterError::InvalidGlob);
-    }
-    let mut expression = String::from(r"\A");
-    let mut groups = Vec::new();
-    let mut chars = prepared.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '*' => expression.push_str(".*"),
-            '?' => expression.push('.'),
-            '{' => {
-                if groups.len() >= 16 {
-                    return Err(FilterError::InvalidGlob);
-                }
-                expression.push_str("(?:");
-                groups.push((expression.len(), false));
-            },
-            ',' if !groups.is_empty() => {
-                let (start, alternatives) = groups.last_mut().ok_or(FilterError::InvalidGlob)?;
-                if *start == expression.len() {
-                    return Err(FilterError::InvalidGlob);
-                }
-                expression.push('|');
-                *start = expression.len();
-                *alternatives = true;
-            },
-            '}' => {
-                let (start, alternatives) = groups.pop().ok_or(FilterError::InvalidGlob)?;
-                if !alternatives || start == expression.len() {
-                    return Err(FilterError::InvalidGlob);
-                }
-                expression.push(')');
-            },
-            '[' => {
-                expression.push('[');
-                if chars.next_if(|c| matches!(c, '!' | '^')).is_some() {
-                    expression.push('^');
-                }
-                let mut first = true;
-                loop {
-                    let start = chars.next().ok_or(FilterError::InvalidGlob)?;
-                    if start == ']' && !first {
-                        break;
-                    }
-                    first = false;
-                    expression.push_str(&format!(r"\x{{{:x}}}", u32::from(start)));
-                    if chars.next_if_eq(&'-').is_some() {
-                        if chars.peek() == Some(&']') {
-                            expression.push_str(r"\x{2d}");
-                        } else {
-                            let end = chars.next().ok_or(FilterError::InvalidGlob)?;
-                            if end < start {
-                                return Err(FilterError::InvalidGlob);
-                            }
-                            expression.push_str(&format!(r"-\x{{{:x}}}", u32::from(end)));
-                        }
-                    }
-                }
-                expression.push(']');
-            },
-            literal => expression.push_str(&regex::escape(&literal.to_string())),
-        }
-    }
-    if !groups.is_empty() {
-        return Err(FilterError::InvalidGlob);
-    }
-    expression.push_str(r"\z");
-    regex::RegexBuilder::new(&expression)
-        .dot_matches_new_line(true)
-        .size_limit(1_000_000)
-        .dfa_size_limit(1_000_000)
-        .build()
-        .map_err(|_| FilterError::InvalidGlob)
-}
+mod glob;
+use glob::compile_glob;
 
 impl Matcher {
     fn compile(mode: MatchMode, needle: &str, case_sensitive: bool) -> Result<Self, FilterError> {
@@ -662,6 +623,30 @@ mod tests {
             .iter()
             .filter_map(|index| list.get(*index as usize).map(|entry| entry.name))
             .collect()
+    }
+
+    #[test]
+    fn cancelled_filter_preserves_last_complete_projection() -> Result<(), FilterError> {
+        let mut filter = DirFilter::new();
+        let list = entries(&["alpha", "beta"]);
+        filter.set_needle("beta");
+        assert_eq!(filter.apply(&list)?, &[1]);
+        filter.set_needle("alpha");
+        let many = entries(&["alpha"; 1024]);
+        let mut checks = 0;
+        assert!(
+            filter
+                .apply_until(&many, || {
+                    checks += 1;
+                    checks == 3
+                })?
+                .is_none(),
+            "cancelled filter published results"
+        );
+        assert_eq!(filter.visible, [1]);
+        assert!(filter.refine(&many).is_none(), "cancelled filter allowed refinement");
+        assert_eq!(filter.apply(&list)?, &[0]);
+        Ok(())
     }
 
     /// REQ-SEARCH-012: case-insensitive matching uses Unicode folding.

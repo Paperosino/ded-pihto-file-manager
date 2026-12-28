@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "REQ-ASY-027",
+  "spec": "| REQ-ASY-027 | Паника внутри задачи MUST NOT отравлять мьютексы, видимые другим задачам (использовать `parking_lot` без poisoning или обрабатывать `PoisonError`). | MUST |",
+  "build": "c8342a41",
+  "review": "Проверены точки захвата блокировок и публикации, ограничения отражены в audits/panic-5d0aa1a4.md.",
+  "criteria": [
+    {
+      "condition": "Паника при выдаче запроса не блокирует соседнее чтение",
+      "route": "crates/hics-fm-vfs/src/handle.rs, crates/hics-fm-api/src/actions.rs, crates/hics-fm-qt/src/worker.rs",
+      "check": "vfs:handle::tests::backend_panic_does_not_poison_sibling_reads",
+      "expected": "Паника при выдаче запроса не блокирует соседнее чтение",
+      "observed": "После паники чтение через клон вернуло 42, после close доступ отклонён.",
+      "probes": [
+        "rust:hics-fm-vfs:handle::tests::backend_panic_does_not_poison_sibling_reads"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "При PoisonError сохраняются лимиты и доступ других задач",
+      "route": "crates/hics-fm-vfs/src/handle.rs, crates/hics-fm-api/src/actions.rs, crates/hics-fm-qt/src/worker.rs",
+      "check": "api:actions::tests::poisoned_action_counts_keep_limits_and_allow_other_actions",
+      "expected": "При PoisonError сохраняются лимиты и доступ других задач",
+      "observed": "После двух ошибок и паники третья ошибка отключает только своё действие. Другое действие вернуло 7.",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::poisoned_action_counts_keep_limits_and_allow_other_actions"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "После паники во время опроса Future следующая задача получает блокировку",
+      "route": "crates/hics-fm-vfs/src/handle.rs, crates/hics-fm-api/src/actions.rs, crates/hics-fm-qt/src/worker.rs",
+      "check": "qt:worker::tests::panic_after_yield_releases_gate_and_reports_failure",
+      "expected": "После паники во время опроса Future следующая задача получает блокировку",
+      "observed": "Следующая задача прочитала сохранённое значение 1.",
+      "probes": [
+        "rust:hics-fm-qt:worker::tests::panic_after_yield_releases_gate_and_reports_failure"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Единая приёмка на текущей сборке",
+      "verdict": "NOT RUN",
+      "reason": "SWITCH workspace 04 на c8342a41: Timeout в poll::tests::directory_stamp_observes_raw_namespace_missing_return_and_paused_cancel. После локализации владельцем повторить единую приёмку с гостевой ACL и бюджетом 60 с."
+    }
+  ],
+  "criteria_change": "Вместо причины остановки 03 указан актуальный результат 04. История обоих прогонов в журнале, условия ТЗ прежние."
+}

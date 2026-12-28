@@ -171,9 +171,7 @@ pub(super) fn preserve_unknown(
 }
 
 pub(super) fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
-    let _guard = CONFIG_WRITES
-        .lock()
-        .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
+    let _guard = crate::worker::lock(&CONFIG_WRITES);
     let (section, key, mut setting) = change.setting();
     let transaction = edit(path)?;
     let mut document = match transaction.read().map_err(|e| Failure::new("read", e))? {
@@ -233,9 +231,7 @@ pub(super) fn rename_presets_at(
     path: &Path,
     change: Option<(String, Option<String>)>,
 ) -> Result<String, Failure> {
-    let _guard = CONFIG_WRITES
-        .lock()
-        .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
+    let _guard = crate::worker::lock(&CONFIG_WRITES);
     let transaction = change.as_ref().map(|_| edit(path)).transpose()?;
     let input = match &transaction {
         Some(doc) => doc.read().map_err(|e| Failure::new("read", e))?,

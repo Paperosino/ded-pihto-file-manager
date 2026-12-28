@@ -108,7 +108,9 @@ impl qobject::RecoveryModel {
         self.as_mut().set_busy(true);
         let offset = usize::try_from(*self.retained_offset()).unwrap_or(0);
         let qt = self.qt_thread();
-        runtime.spawn(async move {
+        let host = runtime.clone();
+        let fallback = qt.clone();
+        let work = async move {
             let restored = if let Some(op) = restore {
                 Some((op.to_string(), crate::operations::restore_retained(op).await))
             } else {
@@ -211,6 +213,15 @@ impl qobject::RecoveryModel {
                 model.as_mut().set_error(QString::from(&errors.join("\n")));
                 model.set_busy(false);
             }));
+        };
+        host.spawn(async move {
+            if crate::worker::recover_worker("recovery", work).await.is_err() {
+                crate::delivery(fallback.queue(move |mut model| {
+                    crate::require_gui_thread();
+                    model.as_mut().set_error(crate::model::message("vfs.worker", &[]));
+                    model.set_busy(false);
+                }));
+            }
         });
     }
 }

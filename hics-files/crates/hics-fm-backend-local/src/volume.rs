@@ -155,7 +155,7 @@ impl crate::LocalBackend {
         };
         if let Some(caps) = CACHE
             .lock()
-            .map_err(|_| io::Error::other("volume cache poisoned"))?
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .lookup(key.clone(), Instant::now())
         {
             return Ok((caps, key.mount, true));
@@ -184,7 +184,7 @@ impl crate::LocalBackend {
         fs::unlinkat(&parent, name.as_str(), AtFlags::REMOVEDIR)?;
         let caps = result?;
         check(ctx)?;
-        CACHE.lock().map_err(|_| io::Error::other("volume cache poisoned"))?.store(
+        CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).store(
             key.clone(),
             Instant::now(),
             caps,

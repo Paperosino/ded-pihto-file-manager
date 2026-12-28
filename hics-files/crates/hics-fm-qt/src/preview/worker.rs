@@ -27,6 +27,36 @@ pub(super) fn run_helper(
 ) -> Result<Vec<u8>, &'static str> {
     run_helper_observed(file, helper, cancellation, deadline, false, &[], |_| {})
 }
+// Called on a blocking worker. A slow decoder must not hold subsequent
+// requests past their own deadlines, even if its process stops responding.
+pub(super) fn acquire_slot<'a>(
+    gate: &'a std::sync::Mutex<()>,
+    cancellation: &CancellationToken,
+    deadline: Instant,
+) -> Result<std::sync::MutexGuard<'a, ()>, &'static str> {
+    loop {
+        if cancellation.is_cancelled() {
+            return Err("cancelled");
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err("timeout");
+        }
+        match gate.try_lock() {
+            Ok(slot) => return Ok(slot),
+            Err(std::sync::TryLockError::Poisoned(err)) => return Ok(err.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                let ms = u16::try_from(remaining.as_millis().clamp(1, 10)).unwrap_or(10);
+                if let Err(e) = hics_fm_backend_local::linux::wait_readable(None, ms) {
+                    if e.kind() != io::ErrorKind::Interrupted {
+                        return Err("helper_failed");
+                    }
+                }
+            },
+        }
+    }
+}
+
 pub(super) fn run_helper_observed(
     file: &File,
     helper: &Path,
@@ -69,7 +99,7 @@ pub(super) fn run_helper_observed(
         return Err("unsupported");
     }
     let media = helper.with_file_name("hics-fm-media");
-    let _slot = if heavy { Some(MEDIA.lock().map_err(|_| "helper_failed")?) } else { None };
+    let _slot = if heavy { Some(acquire_slot(&MEDIA, cancellation, deadline)?) } else { None };
     if cancellation.is_cancelled() {
         return Err("cancelled");
     }
@@ -230,4 +260,31 @@ fn minimal_profile_rejects_stale_media_helper() -> Result<(), Box<dyn std::error
     assert!(!started, "minimal application launched the stale decoder");
     assert_eq!(result, Err("unsupported"));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cancelled_media_wait_does_not_need_decoder_release() -> Result<(), &'static str> {
+        let gate = std::sync::Mutex::new(());
+        let held = crate::worker::lock(&gate);
+        let token = CancellationToken::new();
+        token.cancel();
+        assert!(
+            matches!(
+                acquire_slot(&gate, &token, Instant::now() + Duration::from_secs(1)),
+                Err("cancelled")
+            ),
+            "cancelled decoder admitted"
+        );
+        let next = CancellationToken::new();
+        assert!(
+            matches!(acquire_slot(&gate, &next, Instant::now()), Err("timeout")),
+            "expired decoder admitted"
+        );
+        drop(held);
+        drop(acquire_slot(&gate, &next, Instant::now() + Duration::from_secs(1))?);
+        Ok(())
+    }
 }

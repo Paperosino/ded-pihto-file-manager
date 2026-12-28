@@ -255,7 +255,17 @@ pub fn removals() -> tokio::sync::broadcast::Receiver<VolumeRemoved> {
 }
 
 fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
-    let mut cache = CACHE.lock().map_err(|_| std::io::Error::other("mount cache poisoned"))?;
+    let mut cache = CACHE.lock().unwrap_or_else(|error| {
+        // Poll may already have consumed the generation change. Force a fresh
+        // snapshot while preserving the rate limit and removal baseline.
+        let mut cache = error.into_inner();
+        if let Some(previous) = cache.current.take() {
+            cache.retired = Some(previous.plan.1);
+        }
+        discard_observations();
+        CACHE.clear_poison();
+        cache
+    });
     if let Some(current) = cache.current.as_ref() {
         match current.monitor.changed() {
             Ok(Change::Stable) => return Ok(select(current)),

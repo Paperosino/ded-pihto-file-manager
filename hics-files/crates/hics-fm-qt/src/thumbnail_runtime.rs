@@ -407,7 +407,7 @@ fn prepare_at(
     static LOCAL_CACHE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let admit = || {
         let cache = private.as_ref().filter(|_| precise)?;
-        let guard = LOCAL_CACHE.lock().ok()?;
+        let guard = super::worker::acquire_slot(&LOCAL_CACHE, cancel, deadline).ok()?;
         if cancel.is_cancelled() || Instant::now() >= deadline {
             return None;
         }

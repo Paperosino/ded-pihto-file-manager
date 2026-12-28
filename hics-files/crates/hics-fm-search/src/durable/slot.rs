@@ -70,8 +70,17 @@ pub(super) fn purge_staging(parent: &File) -> Result<()> {
     Ok(())
 }
 pub(super) fn files(dir: &File) -> io::Result<Vec<(std::ffi::OsString, std::fs::Metadata)>> {
+    files_until(dir, &|| false)
+}
+pub(super) fn files_until(
+    dir: &File,
+    cancel: &impl Fn() -> bool,
+) -> io::Result<Vec<(std::ffi::OsString, std::fs::Metadata)>> {
     let mut entries = Vec::new();
     for row in fs::Dir::read_from(dir)? {
+        if cancel() {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
         let row = row?;
         let name = row.file_name();
         if matches!(name.to_bytes(), b"." | b"..") {

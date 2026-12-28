@@ -82,6 +82,15 @@ struct Batch {
     pending: BTreeMap<String, i64>,
 }
 static BATCH: Mutex<Option<Batch>> = Mutex::new(None);
+fn batch() -> std::sync::MutexGuard<'static, Option<Batch>> {
+    BATCH.lock().unwrap_or_else(|error| {
+        // Discard advisory writes if a root switch or flush was interrupted.
+        let mut slot = error.into_inner();
+        *slot = None;
+        BATCH.clear_poison();
+        slot
+    })
+}
 impl Batch {
     fn record(&mut self, root: &Path, name: &str, now: Instant, stamp: i64) -> Result<()> {
         if self.root != root {
@@ -118,7 +127,7 @@ pub fn touch(root: &Path, name: &str) -> Result<()> {
         return Err(Error::Invalid("invalid thumbnail name"));
     }
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
-    BATCH.lock().map_err(|_| Error::Conflict)?.get_or_insert_with(Batch::default).record(
+    batch().get_or_insert_with(Batch::default).record(
         root,
         name,
         Instant::now(),
@@ -135,8 +144,7 @@ pub fn recency(root: &Path) -> Result<BTreeMap<String, i64>> {
     let mut times = query
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<BTreeMap<String, i64>>>()?;
-    if let Some(b) = BATCH.lock().map_err(|_| Error::Conflict)?.as_ref().filter(|b| b.root == root)
-    {
+    if let Some(b) = batch().as_ref().filter(|b| b.root == root) {
         for (k, v) in &b.pending {
             let t = times.entry(k.clone()).or_default();
             *t = (*t).max(*v);

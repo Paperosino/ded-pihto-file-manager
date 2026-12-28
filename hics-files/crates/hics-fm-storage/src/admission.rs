@@ -37,12 +37,12 @@ impl Admission {
             }
             location.trim_end_matches('/').to_owned()
         };
-        let mut c = COUNTS.lock().map_err(|_| crate::StorageError::Unavailable)?;
+        let mut c = COUNTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if c.total >= PROCESS || c.pending.get(&key).copied().unwrap_or_default() >= URI {
             return Err(crate::StorageError::BackendUnavailable);
         }
-        c.total += 1;
         *c.pending.entry(key.clone()).or_default() += 1;
+        c.total += 1;
         Ok(Self(key))
     }
 }
@@ -87,7 +87,7 @@ impl HostLease {
         if host.is_empty() {
             return Err(crate::StorageError::Invalid);
         }
-        let mut hosts = HOSTS.lock().map_err(|_| crate::StorageError::Unavailable)?;
+        let mut hosts = HOSTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let count = hosts.entry(host.clone()).or_default();
         if count.sessions >= 2 {
             return Err(crate::StorageError::BackendUnavailable);
@@ -141,7 +141,7 @@ pub(crate) struct SshLease(std::sync::Arc<HostLease>);
 impl HostLease {
     /// # Errors: returns an error when the operation fails.
     pub(crate) fn ssh(self: &std::sync::Arc<Self>) -> Result<SshLease> {
-        let mut hosts = HOSTS.lock().map_err(|_| crate::StorageError::Unavailable)?;
+        let mut hosts = HOSTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let counts = hosts.get_mut(&self.0).ok_or(crate::StorageError::Unavailable)?;
         if counts.ssh >= 2 {
             return Err(crate::StorageError::BackendUnavailable);

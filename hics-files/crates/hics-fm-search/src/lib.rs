@@ -614,9 +614,22 @@ pub fn clear_index(paths: &SearchPaths) -> Result<()> {
 /// Logical bytes per root across the two published Tantivy catalogs.
 /// Called on a blocking worker, without resolving or mounting catalogued paths.
 pub fn index_usage(paths: &SearchPaths) -> Result<String> {
+    index_usage_until(paths, || false)
+}
+/// Read a complete usage report, abandoning it when the owner cancels.
+///
+/// # Errors
+/// Returns cancellation or a catalog error without publishing partial totals.
+pub fn index_usage_until(paths: &SearchPaths, cancel: impl Fn() -> bool) -> Result<String> {
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
     let cache = private_cache(paths)?;
     let guard = durable::exclusive(&cache)?;
-    let usage = durable::disk_usage(&guard)?;
+    let usage = durable::disk_usage(&guard, &cancel)?;
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
     let rows: Vec<_> = usage
         .into_iter()
         .map(|(root, size)| {

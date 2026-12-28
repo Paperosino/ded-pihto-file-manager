@@ -573,11 +573,8 @@ impl OperationEngine {
         keys.sort();
         keys.dedup();
         let locks = {
-            let mut registry = self
-                .0
-                .directories
-                .lock()
-                .map_err(|_| OperationError::Worker("directory registry poisoned".into()))?;
+            let mut registry =
+                self.0.directories.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             registry.retain(|_, lock| lock.strong_count() > 0);
             keys.into_iter()
                 .map(|key| {

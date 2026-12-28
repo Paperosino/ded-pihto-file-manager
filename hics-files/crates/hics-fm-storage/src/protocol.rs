@@ -18,8 +18,8 @@ pub async fn diagnosed<T>(
     let result = LAST.scope(last.clone(), future).await;
     let cause = last
         .lock()
-        .ok()
-        .and_then(|mut v| v.take())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
         .filter(|(code, _)| result.as_ref().err() == Some(code))
         .map(|(_, e)| e);
     (result, cause)
@@ -36,9 +36,7 @@ pub(crate) fn worker<T>(job: impl FnOnce() -> T + Send) -> impl FnOnce() -> T + 
 
 pub(crate) fn clear() {
     let _scope = LAST.try_with(|last| {
-        if let Ok(mut slot) = last.lock() {
-            *slot = None;
-        }
+        *last.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     });
 }
 
@@ -48,9 +46,8 @@ pub(crate) fn status(
     code: crate::StorageError,
 ) -> crate::StorageError {
     let _scope = LAST.try_with(|last| {
-        if let Ok(mut slot) = last.lock() {
-            *slot = Some((code, VfsError::Protocol { scheme, reason }));
-        }
+        *last.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+            Some((code, VfsError::Protocol { scheme, reason }));
     });
     code
 }

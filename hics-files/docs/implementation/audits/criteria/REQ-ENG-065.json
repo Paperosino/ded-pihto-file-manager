@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-065",
+  "spec": "| REQ-ENG-065 | Каждая долгая задача MUST принимать `CancellationToken` и проверять его на границе шага. | MUST | [05](05-async-runtime.md) §3.5 | тест на отмену для каждой операции |",
+  "build": "4efc18c3",
+  "review": "Проверены точки захвата блокировок и публикации, ограничения отражены в audits/panic-5d0aa1a4.md.",
+  "criteria": [
+    {
+      "condition": "Отмена фильтра сохраняет последний полный результат",
+      "route": "crates/hics-fm-core/src/filter.rs, crates/hics-fm-qt/src/model/ordering.rs, crates/hics-fm-search/src/durable.rs",
+      "check": "core:filter::tests::cancelled_filter_preserves_last_complete_projection",
+      "expected": "Отмена фильтра сохраняет последний полный результат",
+      "observed": "Предыдущая проекция сохранена, повторная фильтрация успешна.",
+      "probes": [
+        "rust:hics-fm-core:filter::tests::cancelled_filter_preserves_last_complete_projection"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Отмена подсчёта индекса не публикует часть результата",
+      "route": "crates/hics-fm-core/src/filter.rs, crates/hics-fm-qt/src/model/ordering.rs, crates/hics-fm-search/src/durable.rs",
+      "check": "search:execution::tests::usage_and_purge_owned_staging",
+      "expected": "Отмена подсчёта индекса не публикует часть результата",
+      "observed": "После отмены новый подсчёт совпал с размерами файлов.",
+      "probes": [
+        "rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Завершить инвентаризацию и тест отмены каждой долгой операции, объединить с проверками чтения папок, корзины, mount probes и polkit.",
+      "verdict": "NOT RUN",
+      "reason": "Завершить инвентаризацию и тест отмены каждой долгой операции, объединить с проверками чтения папок, корзины, mount probes и polkit."
+    }
+  ]
+}

@@ -54,6 +54,7 @@ mod trash_model;
 pub use hics_fm_backend_local::trash::install_data_home as install_trash_data_home;
 mod type_ahead;
 mod view_store;
+mod worker;
 pub use hics_fm_search::SearchPaths;
 pub use hics_fm_storage::native::bridge::cleanup as cleanup_standalone_bridge;
 pub use hics_fm_storage::{StoragePaths, mounted_probe_process};

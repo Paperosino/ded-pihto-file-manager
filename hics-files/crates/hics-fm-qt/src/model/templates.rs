@@ -185,7 +185,7 @@ impl qobject::FolderModel {
         let qt = self.qt_thread();
         self.as_mut().set_template_choices(QString::default());
         runtime.spawn(async move {
-            let result = collect_templates(parent, serial, context).await;
+            let result = crate::worker::recover_worker("templates",collect_templates(parent, serial, context)).await.unwrap_or_else(|()|Err(VfsError::Worker("templates".into())));
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().templates.serial != serial {return;}

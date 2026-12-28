@@ -206,13 +206,15 @@ fn reopen(
     type Files = Vec<(PathBuf, Stamp)>;
     static VERIFIED: std::sync::Mutex<Files> = std::sync::Mutex::new(Vec::new());
     files.sort_unstable();
-    let mut previous = VERIFIED.lock().map_err(|_| "verification lock")?;
-    if *previous != files {
+    let mut previous = VERIFIED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // An interrupted validation must never grant a checksum cache hit.
+    if VERIFIED.is_poisoned() || *previous != files {
         if !index.validate_checksum()?.is_empty() {
             return Err("checksum mismatch".into());
         }
         index.reader_builder().reload_policy(tantivy::ReloadPolicy::Manual).try_into()?;
         *previous = files;
+        VERIFIED.clear_poison();
     }
     drop(previous);
     let mut record = record;
@@ -812,14 +814,27 @@ fn root_record(slot: &fs::File, full: bool) -> Result<Record> {
 }
 
 /// # Errors: refuses unmarked slots and malformed catalog records.
-pub(super) fn disk_usage(guard: &IndexLock) -> Result<std::collections::BTreeMap<PathBuf, u64>> {
+pub(super) fn disk_usage(
+    guard: &IndexLock,
+    cancel: &impl Fn() -> bool,
+) -> Result<std::collections::BTreeMap<PathBuf, u64>> {
     let mut usage = std::collections::BTreeMap::<PathBuf, u64>::new();
     for full in [false, true] {
+        if cancel() {
+            return Err(SearchError::Cancelled);
+        }
         let Some(slot) = slot::existing(&guard.0, full)? else {
             continue;
         };
         let total = usage.entry(stored_root(&slot, full)?).or_default();
-        *total = total.saturating_add(slot::bytes(&slot)?);
+        let files = slot::files_until(&slot, cancel)
+            .map_err(|error| if cancel() { SearchError::Cancelled } else { error.into() })?;
+        for (_, meta) in files {
+            if cancel() {
+                return Err(SearchError::Cancelled);
+            }
+            *total = total.saturating_add(meta.len());
+        }
     }
     Ok(usage)
 }
@@ -847,15 +862,15 @@ mod tests {
         }
         drop(obtain(&root, &cache, false, false, false, &|| false)?);
         let lock = exclusive(&cache)?;
-        let usage = disk_usage(&lock)?;
+        let usage = disk_usage(&lock, &|| false)?;
         assert!(usage.contains_key(&root), "missing original usage");
         fs::rename(&cache, &saved)?;
         fs::create_dir(&cache)?;
         drop(obtain(&other, &cache, false, false, false, &|| false)?);
         let replacement = exclusive(&cache)?;
-        let intact = disk_usage(&replacement)?;
+        let intact = disk_usage(&replacement, &|| false)?;
         assert!(intact.contains_key(&other), "missing replacement usage");
-        assert_eq!(disk_usage(&lock)?, usage);
+        assert_eq!(disk_usage(&lock, &|| false)?, usage);
         recovery::save(&lock.0, false, &Scope::exact(&root)?, "error")?;
         recovery::save(&replacement.0, false, &Scope::exact(&other)?, "pending")?;
         assert_eq!(previous_at(&lock.0, false)?, root);
@@ -872,7 +887,7 @@ mod tests {
         purge(&lock)?;
         assert_eq!(fs::read(unrelated.join("keep"))?, b"private");
         assert_eq!(fs::read_dir(&saved)?.count(), 1);
-        assert_eq!(disk_usage(&replacement)?, intact);
+        assert_eq!(disk_usage(&replacement, &|| false)?, intact);
         assert_eq!(recovery::retry(&replacement.0, false)?, Some(other));
         assert_eq!(fs::read(cache.join(".catalog-123").join(MARK))?, b"");
         Ok(())
