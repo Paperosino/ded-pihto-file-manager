@@ -1740,9 +1740,15 @@
       "source": "docs/spec/04-architecture.md",
       "line": 355,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/dependency_graph.py",
+        "crates/hics-fm-unicode/build.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARC-001.json",
+        "docs/implementation/OVERNIGHT_20261228.md"
+      ]
     },
     {
       "id": "REQ-ARC-002",
@@ -6523,9 +6529,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1135,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-app/Cargo.toml",
+        "crates/hics-fm-qt/Cargo.toml",
+        "crates/hics-fm-qt/build.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-146.json",
+        "docs/implementation/OVERNIGHT_20261228.md"
+      ]
     },
     {
       "id": "REQ-ENG-147",

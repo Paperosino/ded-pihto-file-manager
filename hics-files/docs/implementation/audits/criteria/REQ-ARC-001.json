@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "REQ-ARC-001",
+  "spec": "| REQ-ARC-001 | Граф зависимостей крейтов MUST соответствовать §3.1; нарушение — ошибка сборки, а не ревью. | MUST |",
+  "build": "c6ffc8f7c73a645a19a680a6f9a24aa9c4f4244f",
+  "review": "Объединённый кандидат. Отрицательная проверка в чистом клоне относится к e1eabe60, код build.rs и графа идентичен.",
+  "criteria": [
+    {
+      "condition": "Прямые зависимости сервисов соблюдают направление слоёв §3.1",
+      "route": "Манифесты 16 пакетов → EDGES и DEV_EDGES",
+      "check": "python3 -OB scripts/test_dependency_graph.py",
+      "expected": "Разрешены только объявленные направления, без производственных циклов",
+      "observed": "Проверка рабочего дерева прошла, девять запрещённых мутаций отклонены.",
+      "probes": [
+        "script:dependency-graph"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Нарушение останавливает сборку",
+      "route": "Cargo → unicode/build.rs → проверка всех манифестов",
+      "check": "cargo build --locked --offline --no-default-features",
+      "expected": "Отслеживаются изменения всех манифестов, ошибка проверки передаётся Cargo",
+      "observed": "В выводе build.rs есть 17 директив для Cargo.toml и PASS REQ-ARC-001. В чистом клоне добавление hics-fm-unicode в build-dependencies ядра завершило cargo build --locked --offline -p hics-fm-unicode кодом 101 с диагностикой REQ-ARC-001.",
+      "probes": [
+        "script:dependency-graph"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

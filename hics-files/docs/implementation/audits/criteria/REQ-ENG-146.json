@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-146",
+  "spec": "| REQ-ENG-146 | Тяжёлые нативные зависимости MUST включаться feature-флагом и MUST NOT попадать в минимальную сборку. | MUST | [04](04-architecture.md) D7 | `cargo build --no-default-features` |",
+  "build": "c6ffc8f7c73a645a19a680a6f9a24aa9c4f4244f",
+  "review": "Объединённый кандидат. Отрицательная проверка в чистом клоне относится к e1eabe60, код build.rs и графа идентичен.",
+  "criteria": [
+    {
+      "condition": "Нативная обработка медиа включается флагом",
+      "route": "app/media-preview → qt/media-preview → compile_preview_helper",
+      "check": "python3 -B scripts/test-minimal-build.py",
+      "expected": "Компиляция и публикация hics-fm-media зависят от media-preview",
+      "observed": "Оба действия под cfg, флаг включён по умолчанию. При отключении в OUT_DIR создан только hics-fm-preview.",
+      "probes": [
+        "script:minimal-build"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Минимальная сборка исключает тяжёлые зависимости D7",
+      "route": "Cargo workspace → исполняемые файлы и helper",
+      "check": "python3 -B scripts/test-minimal-build.py",
+      "expected": "Сборка без default features проходит без тяжёлых библиотек",
+      "observed": "Сборка прошла. readelf -d для app, CLI, hics-fm, testkit и preview не выявил прямых зависимостей D7.",
+      "probes": [
+        "script:minimal-build"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}
