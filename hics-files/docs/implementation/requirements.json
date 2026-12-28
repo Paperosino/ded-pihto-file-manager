@@ -3591,15 +3591,17 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 217,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-vfs/src/handle.rs, crates/hics-fm-api/src/actions.rs, crates/hics-fm-qt/src/worker.rs"
+        "crates/hics-fm-vfs/src/handle.rs",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/worker.rs",
+        "crates/hics-fm-search/src/lib.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-027.json",
         "docs/implementation/audits/panic-5d0aa1a4.md"
-      ],
-      "remaining": "SWITCH workspace 04 на c8342a41: Timeout в poll::tests::directory_stamp_observes_raw_namespace_missing_return_and_paused_cancel. После локализации владельцем повторить единую приёмку с гостевой ACL и бюджетом 60 с."
+      ]
     },
     {
       "id": "REQ-ASY-030",
