@@ -65,7 +65,7 @@ class Oracles(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, op + " sync-error"):
                 cli.audit_script("script:mounted-mkdir", "\n".join(cases))
             cases.append(f"PASS link {op} sync-error inode and reopened journal")
-        for op in ("mode", "acls"):
+        for op in ("mode", "acls", "meta"):
             with self.assertRaisesRegex(ValueError, "mounted " + op):
                 cli.audit_script("script:mounted-mkdir", "\n".join(cases))
             cases.append(f"PASS mounted {op} edits with approval, swap, stale and late cancellation")

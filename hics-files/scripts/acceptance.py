@@ -630,13 +630,14 @@ def audit_script(stage,text):
                                *[f"PASS link {op} {case} inode and reopened journal"
                                  for case in ("success", "sync-error", "cancel", "timeout")]])
         exact_lines(text, [f"PASS mounted {op} edits with approval, swap, stale and late cancellation"
-                           for op in ("mode", "acls")])
+                           for op in ("mode", "acls", "meta")])
     elif stage=="script:mounted-read":
         exact_lines(text, [
             "PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches",
             "PASS mounted create-file: raw name, pinned parent and invalid authorisation",
             "PASS mounted directory checks: raw path, ancestry, budgets and packet sizes",
             "PASS mounted links: raw bytes, timestamps, receipts, token and parent replacement",
+            "PASS directory metadata: token, stale source, swap, default ACL, xattr, mode and times",
             "PASS mounted access: chmod, access and default ACL, removal, stale mode, swap and token",
             "PASS mounted removal: raw symlink, parent guard, mandatory identity, wrong tokens",
             "PASS mounted rename: raw link, pinned parents, both guards, wrong token, target race",

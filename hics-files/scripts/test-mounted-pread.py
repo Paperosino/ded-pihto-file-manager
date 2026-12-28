@@ -49,6 +49,62 @@ def identity(path):
                        st.st_ino, 0, 0)
 
 
+def check_directory_metadata(app, work):
+    src = os.fsencode(work) + b"/meta-source-\xff"
+    os.mkdir(src, 0o750)
+    key = "system.posix_acl_default"
+    acl = struct.pack("<I", 2) + b"".join(struct.pack("<HHI", tag, perm, 0xffffffff)
+                                          for tag, perm in [(1, 7), (4, 5), (32, 0)])
+    os.setxattr(src, key, acl)
+    os.setxattr(src, "user.hics-test", b"before")
+    for case in ("malformed", "deny", "changed", "swap", "commit"):
+        dst = os.fsencode(work) + b"/meta-" + case.encode()
+        os.mkdir(dst, 0o700)
+        policy = identity(src)[1:] + identity(dst)[1:]
+        seconds, nanos = divmod(os.stat(src).st_ctime_ns, 10**9)
+        policy += struct.pack("<BqIBqIBqIBI", 1, seconds, nanos, 1, 123, 456, 1, 234, 567, 1, 0o750)
+        policy += bytes([1, 1, 0, 1])
+        sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child:
+            sender.settimeout(4)
+            for packet in (src, dst, policy[:-1] if case == "malformed" else policy):
+                sender.send(packet)
+            args = [app, "--hics-mounted-directory-metadata", str(os.getpid()), "0", "64"]
+            with subprocess.Popen(args, env={}, cwd="/", stdin=child,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                try:
+                    if case != "malformed":
+                        if sender.recv(32) != b"ready" or os.listxattr(dst):
+                            raise SystemExit(f"premature directory metadata {case}")
+                        if case == "changed":
+                            os.setxattr(src, "user.hics-test", b"after")
+                        if case == "swap":
+                            os.rename(dst, dst + b".old")
+                            os.mkdir(dst, 0o700)
+                        sender.send(b"mode" if case == "deny" else b"meta")
+                    reply, _ = proc.communicate(timeout=4)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+        if case in ("deny", "malformed"):
+            if reply or proc.returncode == 47:
+                raise SystemExit(f"accepted invalid directory policy {case}")
+        elif case == "commit":
+            st = os.stat(dst)
+            if (proc.returncode != 47 or not reply.startswith(bytes(5) + identity(dst)[1:17])
+                    or not reply.endswith(bytes(6)) or st.st_mode & 0o777 != 0o750
+                    or st.st_atime_ns != 123000000456 or st.st_mtime_ns != 234000000567
+                    or os.getxattr(dst, key) != acl or os.getxattr(dst, "user.hics-test") != b"after"):
+                raise SystemExit(f"directory receipt or disk mismatch {reply!r}")
+            continue
+        elif reply != bytes(4) + bytes([1 if case == "changed" else 2]) or proc.returncode != 47:
+            raise SystemExit(f"invalid metadata rejection {case} {reply!r}")
+        for path in ([dst, dst + b".old"] if case == "swap" else [dst]):
+            if os.stat(path).st_mode & 0o777 != 0o700 or os.listxattr(path):
+                raise SystemExit(f"directory metadata escaped authorization {case}")
+    print("PASS directory metadata: token, stale source, swap, default ACL, xattr, mode and times")
+
+
 def check_access(app, work):
     def acl(rows):
         return struct.pack("<I", 2) + b"".join(struct.pack("<HHI", *row) for row in rows)
@@ -672,6 +728,7 @@ def main(app):
         check_rename(app, work)
         check_removal(app, work)
         check_directory_checks(app, work)
+        check_directory_metadata(app, work)
         check_access(app, work)
         check_links(app, work)
         check_stat(app, work)

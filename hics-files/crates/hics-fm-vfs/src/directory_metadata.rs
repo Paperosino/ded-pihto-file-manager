@@ -28,6 +28,24 @@ pub struct DirectoryMetadataOptions {
     pub strict_durability: bool,
 }
 impl DirectoryMetadataOptions {
+    /// Start with only the required identity guards, preserving no optional metadata.
+    /// Call validate after restoring any additional policy fields.
+    #[must_use]
+    pub fn identities(expected_source: LocalIdentity, expected_target: LocalIdentity) -> Self {
+        Self {
+            expected_source,
+            expected_target,
+            source_ctime: None,
+            mode: None,
+            atime: None,
+            mtime: None,
+            preserve_xattrs: false,
+            preserve_acl: false,
+            allow_metadata_warnings: false,
+            strict_durability: false,
+        }
+    }
+
     /// # Errors: returns an error when the operation fails.
     /// Capture initial values from a source stat using ONLY CopyFileOptions preservation flags.
     /// File-copy source/parent preconditions and data-transfer flags are not reused here.

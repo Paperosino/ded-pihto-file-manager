@@ -1,4 +1,5 @@
 //! Descriptor-relative directory finalization after child population.
+use crate::mounted_read::links::{self, Parents, Plan, Receipt};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{
     CopyFileOptions, DirectoryMetadataOptions, DirectoryMetadataReceipt, EntryKind, Follow,
@@ -8,17 +9,6 @@ use std::{
     fs::File,
     os::{fd::AsRawFd, unix::fs::PermissionsExt},
 };
-fn opened(uri: &Uri) -> Result<File, VfsError> {
-    let (parent, name) = crate::namespace::split(uri)?;
-    let parent = crate::namespace::open(parent, uri)?;
-    crate::namespace::opened(
-        &parent,
-        &name,
-        libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW,
-        0,
-    )
-    .map_err(|e| VfsError::from_io(e, uri))
-}
 fn metadata(file: &File, uri: &Uri) -> Result<StatxLike, VfsError> {
     crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
         .map_err(|e| VfsError::from_io(e, uri))
@@ -44,24 +34,28 @@ pub(crate) fn apply(
 ) -> std::pin::Pin<
     Box<dyn std::future::Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send + Sync>,
 > {
-    crate::blocking::run_mutation(context, move |context| {
-        apply_inner(from, to, options, context, || Ok(()))
+    hics_fm_vfs::boxed_request(async move {
+        match links::dispatch(from, to.clone(), Plan::Directory(options), context).await? {
+            Receipt::Directory(r) => Ok(r),
+            _ => Err(links::unknown(&to)),
+        }
     })
 }
-fn apply_inner(
+pub(crate) fn perform(
     from: Uri,
     to: Uri,
     options: DirectoryMetadataOptions,
     context: &OpContext,
+    parents: Parents,
     after_mode: impl FnOnce() -> Result<(), VfsError>,
 ) -> Result<DirectoryMetadataReceipt, VfsError> {
     options.validate()?;
     context.blocking_copy_step()?;
-    let source = opened(&from)?;
-    let target = opened(&to)?;
-    let source_meta = metadata(&source, &from)?;
+    let source = &parents.source;
+    let target = &parents.target;
+    let source_meta = metadata(source, &from)?;
     check_source(&source_meta, options, &from)?;
-    let target_meta = metadata(&target, &to)?;
+    let target_meta = metadata(target, &to)?;
     if target_meta.kind != EntryKind::Directory
         || !target_meta
             .local_identity
@@ -82,15 +76,26 @@ fn apply_inner(
     flags.preserve_acl = options.preserve_acl;
     flags.preserve_xattrs = options.preserve_xattrs;
     flags.allow_metadata_warnings = options.allow_metadata_warnings;
-    let extra = crate::copy_metadata::Snapshot::read(&source, &from, flags, context)?;
-    check_source(&metadata(&source, &from)?, options, &from)?;
+    let extra = crate::copy_metadata::Snapshot::read(source, &from, flags, context)?;
+    check_source(&metadata(source, &from)?, options, &from)?;
     context.blocking_copy_step()?;
+    parents.authorize()?;
+    let current_source = links::directory(&from, parents.isolated())?
+        .ok_or_else(|| VfsError::SourceChanged { uri: from.clone() })?;
+    check_source(&metadata(&current_source, &from)?, options, &from)?;
+    let current_target = links::directory(&to, parents.isolated())?
+        .ok_or_else(|| VfsError::DestinationChanged { uri: to.clone() })?;
+    let held = metadata(&current_target, &to)?;
+    if !held.local_identity.is_some_and(|id| options.expected_target.matches_observation(id)) {
+        return Err(VfsError::DestinationChanged { uri: to });
+    }
+    crate::sys::removal::preflight(held.attributes, held.attributes_mask, &to)?;
     // A pause may have lasted long after the xattr/ACL snapshot.
-    check_source(&metadata(&source, &from)?, options, &from)?;
+    check_source(&metadata(source, &from)?, options, &from)?;
     // From the first possible metadata mutation onward there is no atomic rollback.
     let finish = || -> Result<DirectoryMetadataReceipt, VfsError> {
         // Do not unmask inherited named ACL entries via chmod before replacing the ACL.
-        let warnings = extra.apply_directory(&target, &to, context)?;
+        let warnings = extra.apply_directory(target, &to, context)?;
         if let Some(mode) = options.mode {
             target
                 .set_permissions(std::fs::Permissions::from_mode(mode))
@@ -113,7 +118,7 @@ fn apply_inner(
         if options.strict_durability {
             target.sync_all().map_err(|e| VfsError::from_io(e, &to))?;
         }
-        let actual = metadata(&target, &to)?;
+        let actual = metadata(target, &to)?;
         if options.mode.is_some_and(|mode| actual.mode.map(|m| m & 0o7777) != Some(mode))
             || options.atime.is_some_and(|time| actual.atime != Some(time))
             || options.mtime.is_some_and(|time| actual.mtime != Some(time))
@@ -169,7 +174,8 @@ mod tests {
         let options = DirectoryMetadataOptions::from_source(&source, target, policy)?;
         let cancel = context.cancellation.clone();
         let result = tokio::task::spawn_blocking(move || {
-            apply_inner(from, to, options, &context, || {
+            let pair = Parents::directories(&from, &to)?;
+            perform(from, to, options, &context, pair, || {
                 cancel.cancel();
                 Ok(())
             })
@@ -196,7 +202,16 @@ mod tests {
                 identity,
                 CopyFileOptions::private_data(),
             )?;
-            refused(path, || apply_inner(from.clone(), to.clone(), options, cx, || Ok(())))
+            refused(path, || {
+                perform(
+                    from.clone(),
+                    to.clone(),
+                    options,
+                    cx,
+                    Parents::directories(&from, to)?,
+                    || Ok(()),
+                )
+            })
         })
     }
 }

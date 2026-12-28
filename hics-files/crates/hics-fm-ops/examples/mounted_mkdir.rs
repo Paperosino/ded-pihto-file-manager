@@ -23,8 +23,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     links(true).await?;
-    access(false).await?;
-    access(true).await?;
+    for op in ["mode", "acls", "meta"] {
+        access(op).await?;
+    }
     links(false).await?;
     verify(false).await?;
     verify(true).await?;
@@ -715,11 +716,19 @@ async fn links(hard: bool) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-async fn access(acl: bool) -> Result<(), Box<dyn std::error::Error>> {
+async fn access(op: &str) -> Result<(), Box<dyn std::error::Error>> {
     use hics_fm_vfs::{AclEntry, AclKind};
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     let base = std::path::PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
-    let op = if acl { "acls" } else { "mode" };
+    let acl = op == "acls";
+    let directory = op == "meta";
+    let initial = if directory { 0o700 } else { 0o600 };
+    let final_mode = if directory { 0o750 } else { 0o640 };
+    let src = base.join("backing/meta-source");
+    let source = Uri::from_absolute_bytes(base.join("mount/meta-source").as_os_str().as_bytes())?;
+    if directory {
+        std::fs::create_dir(&src)?;
+    }
     let entries = |group| {
         vec![
             AclEntry { tag: 1, id: None, permissions: 6 },
@@ -728,27 +737,47 @@ async fn access(acl: bool) -> Result<(), Box<dyn std::error::Error>> {
         ]
     };
     for case in ["ok", "swap", "stale", "cancel", "readback"] {
-        if case == "readback" && !acl {
+        if case == "readback" && op == "mode" {
             continue;
         }
         let leaf = format!("{op}-{case}");
         let backing = base.join("backing").join(&leaf);
         let uri = Uri::from_absolute_bytes(base.join("mount").join(&leaf).as_os_str().as_bytes())?;
-        std::fs::write(&backing, b"original")?;
+        if directory {
+            std::fs::create_dir(&backing)?;
+            std::fs::set_permissions(&src, std::fs::Permissions::from_mode(final_mode))?;
+        } else {
+            std::fs::write(&backing, b"original")?;
+        }
         let chmod =
             |bits| std::fs::set_permissions(&backing, std::fs::Permissions::from_mode(bits));
-        chmod(0o600)?;
+        chmod(initial)?;
         let mut cx = OpContext::new(DirGeneration(1));
         let id = LocalBackend
             .stat(&uri, Follow::NoFollow, StatSync::Refresh, cx.child())
             .await?
             .local_identity
             .ok_or("no id")?;
+        let policy = if directory {
+            let stat =
+                LocalBackend.stat(&source, Follow::NoFollow, StatSync::Refresh, cx.child()).await?;
+            let mut options = hics_fm_vfs::CopyFileOptions::private_data();
+            options.preserve_mode = true;
+            options.strict_durability = true;
+            Some(hics_fm_vfs::DirectoryMetadataOptions::from_source(&stat, id, options)?)
+        } else {
+            None
+        };
         let pause = Arc::new(CopyPause::default());
         pause.request(true);
         cx.copy_pause = Some(pause.clone());
         let mut work = Box::pin(async {
-            if acl {
+            if let Some(policy) = policy {
+                LocalBackend
+                    .set_directory_metadata(&source, &uri, policy, cx.child())
+                    .await
+                    .map(|r| assert!(id.matches_observation(r.identity), "wrong receipt"))
+            } else if acl {
                 LocalBackend
                     .set_acl_checked(&uri, id, AclKind::Access, entries(0), entries(4), cx.child())
                     .await
@@ -771,19 +800,27 @@ async fn access(acl: bool) -> Result<(), Box<dyn std::error::Error>> {
         })
         .await??;
         let mode = || backing.metadata().map(|m| m.mode() & 0o777);
-        assert_eq!(mode()?, 0o600, "premature {leaf}");
+        assert_eq!(mode()?, initial, "premature {leaf}");
         let old = backing.with_extension("old");
         if case == "swap" {
             std::fs::rename(&backing, &old)?;
-            std::fs::write(&backing, b"replacement")?;
-            chmod(0o600)?;
+            if directory {
+                std::fs::create_dir(&backing)?;
+            } else {
+                std::fs::write(&backing, b"replacement")?;
+            }
+            chmod(initial)?;
         } else if case == "stale" {
-            chmod(0o604)?;
+            if directory {
+                std::fs::create_dir(src.join("changed"))?;
+            } else {
+                chmod(0o604)?;
+            }
         }
         pause.request(false);
         if case == "cancel" {
             timeout(Duration::from_secs(3),async {
-                while mode()?!=0o640 {
+                while mode()?!=final_mode {
                     tokio::select!{
                         result=&mut work=>return Err(format!("unexpected {leaf} {result:?}").into()),
                         ()=sleep(Duration::from_millis(10))=>{}
@@ -800,9 +837,16 @@ async fn access(acl: bool) -> Result<(), Box<dyn std::error::Error>> {
         } else if case == "readback" {
             assert!(matches!(result, Err(VfsError::Published { .. })), "{leaf} {result:?}");
         } else if case == "swap" || case == "stale" {
-            assert!(matches!(result, Err(VfsError::SourceChanged { .. })), "{leaf} {result:?}");
+            if directory && case == "swap" {
+                assert!(
+                    matches!(result, Err(VfsError::DestinationChanged { .. })),
+                    "{leaf} {result:?}"
+                );
+            } else {
+                assert!(matches!(result, Err(VfsError::SourceChanged { .. })), "{leaf} {result:?}");
+            }
             if case == "swap" {
-                assert_eq!(old.metadata()?.mode() & 0o777, 0o600);
+                assert_eq!(old.metadata()?.mode() & 0o777, initial);
             }
         } else {
             result?;
@@ -810,9 +854,10 @@ async fn access(acl: bool) -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(
             mode()?,
             match case {
-                "swap" => 0o600,
+                "swap" => initial,
+                "stale" if directory => initial,
                 "stale" => 0o604,
-                _ => 0o640,
+                _ => final_mode,
             },
             "{leaf}"
         );

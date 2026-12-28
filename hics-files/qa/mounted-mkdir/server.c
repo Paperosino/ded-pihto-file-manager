@@ -13,7 +13,8 @@ static int root;
 static const char *component(const char *path) {
   if (!strcmp(path, "/"))
     return ".";
-  if (!strncmp(path, "/mode-", 6) || !strncmp(path, "/acls-", 6)) {
+  if (!strcmp(path, "/meta-source")) return path + 1;
+  if (!strncmp(path, "/meta-", 6) || !strncmp(path, "/mode-", 6) || !strncmp(path, "/acls-", 6)) {
     const char *suffix = path + 6;
     if (!strcmp(suffix, "ok") || !strcmp(suffix, "stale") ||
         !strcmp(suffix, "swap") || !strcmp(suffix, "cancel") ||
@@ -103,7 +104,9 @@ static int acknowledge(const char *name, const char *scenario) {
 static int change_mode(const char *path, mode_t mode, struct fuse_file_info *fi) {
   (void)fi;
   const char *name = component(path);
-  if (!name || strncmp(name, "mode-", 5) || worker("--hics-mounted-chmod"))
+  if (!name || (!strncmp(name, "meta-", 5)
+                    ? worker("--hics-mounted-directory-metadata")
+                    : (strncmp(name, "mode-", 5) || worker("--hics-mounted-chmod"))))
     return -EPERM;
   if (fchmodat(root, name, mode, 0))
     return -errno;
@@ -230,6 +233,7 @@ static int create_folder(const char *path, mode_t mode) {
 static int sync_folder(const char *path, int datasync,
                        struct fuse_file_info *fi) {
   (void)datasync;
+  if (!strcmp(path, "/meta-readback")) return -EIO;
   if (!strcmp(path, "/") && !faccessat(root, "refuse-link-sync", F_OK, 0))
     return -EIO;
   if (!strncmp(path, "/sync-", 6) && strcmp(path, "/sync-error") && component(path))
