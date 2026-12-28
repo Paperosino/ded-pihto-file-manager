@@ -28,6 +28,21 @@ static void saveAndOpen(QQuickWindow *w, QAbstractItemModel *model) {
   };
   QTest::keyClick(w, Qt::Key_S, Qt::ControlModifier);
   check([&] { return name && name->hasActiveFocus(); }, "name field");
+  auto *query = w->findChild<QQuickItem *>("searchQuery");
+  check([&] {
+    if (!query || !name->isVisible() || name->width() <= 0 ||
+        name->height() != query->height())
+      return false;
+    for (const char *role : {"color", "placeholderTextColor", "selectionColor",
+                             "selectedTextColor", "leftPadding", "rightPadding"}) {
+      const auto expected = query->property(role);
+      if (!expected.isValid() || name->property(role) != expected)
+        return false;
+    }
+    return true;
+  }, "field style and size");
+  if (!w->grabWindow().save("/work/saved/name-field.png"))
+    qFatal("cannot save search field frame");
   for (char c : QByteArray("my collection"))
     QTest::keyClick(w, c);
   QTest::keyClick(w, Qt::Key_Return);

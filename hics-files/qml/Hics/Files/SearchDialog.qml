@@ -433,6 +433,21 @@ Dialog {
                 property bool shown: false
                 objectName: "savedSearchName"
                 Layout.fillWidth: true
+                implicitHeight: Theme.rowHeights[4]
+                leftPadding: Theme.padXL
+                rightPadding: Theme.padXL
+                color: Theme.onSurface
+                placeholderTextColor: Theme.onSurfaceVariant
+                font.family: Theme.fontFamily
+                selectByMouse: true
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.onPrimaryContainer
+                background: Rectangle {
+                    radius: height / 2
+                    color: Theme.surfaceContainerLow
+                    border.width: Theme.focusStrokeWidth
+                    border.color: saveName.activeFocus ? Theme.focusRingColor : "transparent"
+                }
                 maximumLength: 256
                 readOnly: search.saving
                 placeholderText: qsTr("Saved search name")
