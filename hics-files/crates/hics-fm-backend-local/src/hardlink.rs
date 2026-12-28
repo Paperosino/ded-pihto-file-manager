@@ -12,10 +12,16 @@ pub(crate) fn create(
 ) -> std::pin::Pin<
     Box<dyn std::future::Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>,
 > {
-    crate::blocking::run_mutation(context, move |context| {
-        create_inner(from, to, expected_source, expected_parent, context, || Ok(()))
+    hics_fm_vfs::boxed_request(async move {
+        use crate::mounted_read::links::{self, Plan, Receipt};
+        let plan = Plan::Hard(expected_source, expected_parent);
+        match links::dispatch(from, to.clone(), plan, context).await? {
+            Receipt::Hard(identity) => Ok(identity),
+            _ => Err(links::unknown(&to)),
+        }
     })
 }
+#[cfg(test)]
 fn create_inner(
     from: Uri,
     to: Uri,
@@ -24,12 +30,24 @@ fn create_inner(
     context: &OpContext,
     before_link: impl FnOnce() -> Result<(), VfsError>,
 ) -> Result<LocalIdentity, VfsError> {
+    let parents = crate::mounted_read::links::Parents::open(&from, &to)?;
+    perform(from, to, expected_source, expected_parent, context, parents, before_link)
+}
+pub(crate) fn perform(
+    from: Uri,
+    to: Uri,
+    expected_source: LocalIdentity,
+    expected_parent: LocalIdentity,
+    context: &OpContext,
+    parents: crate::mounted_read::links::Parents,
+    before_link: impl FnOnce() -> Result<(), VfsError>,
+) -> Result<LocalIdentity, VfsError> {
     context.blocking_copy_step()?;
-    let (source_path, source_name) = crate::namespace::split(&from)?;
-    let (target_path, target_name) = crate::namespace::split(&to)?;
-    let source_parent = crate::namespace::open(source_path, &from)?;
+    let (_, source_name) = crate::namespace::split(&from)?;
+    let (_, target_name) = crate::namespace::split(&to)?;
+    let source_parent = &parents.source;
     let pinned =
-        crate::namespace::opened(&source_parent, &source_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+        crate::namespace::opened(source_parent, &source_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
             .map_err(|error| VfsError::from_io(error, &from))?;
     let metadata =
         crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
@@ -48,7 +66,7 @@ fn create_inner(
     let descriptor =
         crate::namespace::ProcPin::new(&pinned).map_err(|error| VfsError::from_io(error, &from))?;
     let sync_source = descriptor.reader().map_err(|error| VfsError::from_io(error, &from))?;
-    let target = crate::namespace::open(target_path, &to)?;
+    let target = &parents.target;
     let actual = crate::sys::stat_at(target.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
         .map_err(|error| VfsError::from_io(error, &to))?;
     if actual.kind != EntryKind::Directory
@@ -61,10 +79,10 @@ fn create_inner(
     if actual.local_identity.is_some_and(|parent| !same_link_volume(observed, parent)) {
         return Err(VfsError::from_io(std::io::Error::from_raw_os_error(libc::EXDEV), &to));
     }
-    let sync_parent =
-        crate::namespace::opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0)
-            .map_err(|error| VfsError::from_io(error, &to))?;
+    let sync_parent = crate::namespace::opened(target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0)
+        .map_err(|error| VfsError::from_io(error, &to))?;
     context.blocking_copy_step()?;
+    parents.authorize()?;
     let current = crate::sys::stat_at(
         source_parent.as_raw_fd(),
         source_name.as_bytes(),
@@ -81,7 +99,7 @@ fn create_inner(
     context.blocking_copy_step()?;
     // A rename during admission must not silently publish in a detached
     // destination. Always mutate through the original descriptor.
-    let live_parent = crate::namespace::open(target_path, &to)?;
+    let live_parent = parents.reopen(&to)?;
     let live =
         crate::sys::stat_at(live_parent.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
             .map_err(|error| VfsError::from_io(error, &to))?;
@@ -94,9 +112,9 @@ fn create_inner(
     // Never retry conflicts, access failures or an uncertain publication.
     use rustix::fs::{AtFlags, linkat};
     use rustix::io::Errno;
-    match linkat(&pinned, c"", &target, target_name.as_c_str(), AtFlags::EMPTY_PATH) {
+    match linkat(&pinned, c"", target, target_name.as_c_str(), AtFlags::EMPTY_PATH) {
         Err(Errno::NOENT | Errno::INVAL | Errno::OPNOTSUPP) => {
-            descriptor.publish(&target, &target_name)
+            descriptor.publish(target, &target_name)
         },
         result => result.map_err(std::io::Error::from),
     }

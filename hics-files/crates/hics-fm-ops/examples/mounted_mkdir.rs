@@ -22,6 +22,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
+    links(true).await?;
+    links(false).await?;
     verify(false).await?;
     verify(true).await?;
     verify_rename().await?;
@@ -312,7 +314,13 @@ async fn journal_check(
     let delayed = matches!(name, "cancel" | "timeout");
     if delayed {
         timeout(Duration::from_secs(2), async {
-            while backing.try_exists().map_err(|e| e.to_string())? == removing {
+            // A dangling link is already published. Only ENOENT proves absence.
+            let present = || match backing.symlink_metadata() {
+                Ok(_) => Ok(true),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+                Err(e) => Err(e.to_string()),
+            };
+            while present()? == removing {
                 tokio::select! {
                     result=&mut request=>return Err(format!("early {name}: {result:?}")),
                     ()=sleep(Duration::from_millis(10))=>{}
@@ -570,6 +578,137 @@ async fn directories(tree: bool) -> Result<(), Box<dyn std::error::Error>> {
             std::fs::remove_file(armed)?;
         }
         println!("PASS directory {op} {name} worker and result");
+    }
+    Ok(())
+}
+
+async fn links(hard: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let base = std::path::PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
+    if !base.is_absolute() {
+        return Err("absolute fixture required".into());
+    }
+    let mount = base.join("mount");
+    let parent = Uri::from_absolute_bytes(mount.as_os_str().as_bytes())?;
+    if hics_fm_vfs::mounts::listing_kind(&parent).await
+        != Some(hics_fm_vfs::mounts::MountedKind::Fuse)
+    {
+        return Err("requires private FUSE fixture".into());
+    }
+    let cx = || OpContext::new(DirGeneration(1));
+    let expected = LocalBackend
+        .stat(&parent, Follow::NoFollow, StatSync::Refresh, cx())
+        .await?
+        .local_identity
+        .ok_or("no mount identity")?;
+    let target = |name: &str| Uri::from_absolute_bytes(mount.join(name).as_os_str().as_bytes());
+
+    use hics_fm_vfs::SymlinkCopyOptions;
+    use std::os::unix::fs::{MetadataExt, symlink};
+    let op = if hard { "hard" } else { "soft" };
+    let name_src = format!("{op}-source");
+    let source = target(&name_src)?;
+    let source_path = base.join("backing").join(&name_src);
+    let literal = std::ffi::OsStr::from_bytes(b"absent-\xff");
+    let create = || {
+        if hard {
+            std::fs::write(&source_path, b"original")
+        } else {
+            symlink(literal, &source_path)
+        }
+    };
+    create()?;
+    for name in ["before", "swap", "occupied", "success", "sync-error", "cancel", "timeout"] {
+        let leaf = format!("{op}-{name}");
+        let dst = target(&leaf)?;
+        let backing = base.join("backing").join(&leaf);
+        let meta = LocalBackend.stat(&source, Follow::NoFollow, StatSync::Refresh, cx()).await?;
+        let id = meta.local_identity.ok_or("no source identity")?;
+        let mut options = SymlinkCopyOptions::literal(id, expected);
+        options.source_ctime = meta.ctime;
+        let mut context = cx();
+        if matches!(name, "before" | "swap" | "occupied") {
+            let pause = Arc::new(CopyPause::default());
+            pause.request(true);
+            context.copy_pause = Some(pause.clone());
+            let mut work = Box::pin(async {
+                if hard {
+                    LocalBackend
+                        .hard_link(&source, &dst, id, expected, context.child())
+                        .await
+                        .map(|_| ())
+                } else {
+                    LocalBackend
+                        .copy_symlink(&source, &dst, options, context.child())
+                        .await
+                        .map(|_| ())
+                }
+            });
+            timeout(Duration::from_secs(3), async {
+                while pause.status() != PauseStatus::Paused {
+                    tokio::select! {
+                        result=&mut work=>return Err(format!("early {leaf} {result:?}")),
+                        ()=sleep(Duration::from_millis(10))=>{}
+                    }
+                }
+                Ok::<_, String>(())
+            })
+            .await??;
+            if name == "occupied" {
+                std::fs::write(&backing, b"competitor")?;
+                pause.request(false);
+                let result = work.await;
+                assert!(
+                    matches!(result,Err(VfsError::Io{source,..}) if source.kind()==std::io::ErrorKind::AlreadyExists)
+                );
+                assert_eq!(std::fs::read(&backing)?, b"competitor");
+            } else {
+                if name == "before" {
+                    context.cancellation.cancel();
+                    assert!(matches!(work.await, Err(VfsError::Cancelled)));
+                } else {
+                    std::fs::rename(&source_path, base.join(format!("old-{op}")))?;
+                    create()?;
+                    pause.request(false);
+                    let result = work.await;
+                    assert!(
+                        matches!(result, Err(VfsError::SourceChanged { .. })),
+                        "{leaf} {result:?}"
+                    );
+                }
+                assert!(
+                    matches!(backing.symlink_metadata(),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
+                );
+            }
+            println!("PASS link {op} {name} protected");
+            continue;
+        }
+        let marker = base.join("backing/refuse-link-sync");
+        if name == "sync-error" {
+            std::fs::write(&marker, b"refuse")?;
+        }
+        let mutation = if hard {
+            Mutation::Hardlink {
+                source: source.clone(),
+                target: dst,
+                expected_source: id,
+                expected_parent: expected,
+            }
+        } else {
+            Mutation::CopySymlink { source: source.clone(), target: dst, options }
+        };
+        journal_check(&base, &leaf, name, context, mutation).await?;
+        if name == "sync-error" {
+            std::fs::remove_file(marker)?;
+        }
+        let original = source_path.symlink_metadata()?.ino();
+        if hard {
+            assert_eq!(original, backing.symlink_metadata()?.ino());
+            assert_eq!(std::fs::read(&backing)?, b"original");
+        } else {
+            assert_ne!(original, backing.symlink_metadata()?.ino());
+            assert_eq!(std::fs::read_link(&backing)?.as_os_str(), literal);
+        }
+        println!("PASS link {op} {name} inode and reopened journal");
     }
     Ok(())
 }

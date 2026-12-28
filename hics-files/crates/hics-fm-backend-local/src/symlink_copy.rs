@@ -66,10 +66,16 @@ pub(crate) fn copy(
 ) -> std::pin::Pin<
     Box<dyn std::future::Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send + Sync>,
 > {
-    crate::blocking::run_mutation(context, move |context| {
-        copy_inner(from, to, options, context, || Ok(()))
+    hics_fm_vfs::boxed_request(async move {
+        use crate::mounted_read::links::{self, Plan, Receipt};
+        let plan = Plan::Soft(options);
+        match links::dispatch(from, to.clone(), plan, context).await? {
+            Receipt::Soft(receipt) => Ok(receipt),
+            _ => Err(links::unknown(&to)),
+        }
     })
 }
+#[cfg(test)]
 fn copy_inner(
     from: Uri,
     to: Uri,
@@ -77,13 +83,24 @@ fn copy_inner(
     context: &OpContext,
     before_create: impl FnOnce() -> Result<(), VfsError>,
 ) -> Result<SymlinkCopyReceipt, VfsError> {
+    let parents = crate::mounted_read::links::Parents::open(&from, &to)?;
+    perform(from, to, options, context, parents, before_create)
+}
+pub(crate) fn perform(
+    from: Uri,
+    to: Uri,
+    options: SymlinkCopyOptions,
+    context: &OpContext,
+    parents: crate::mounted_read::links::Parents,
+    before_create: impl FnOnce() -> Result<(), VfsError>,
+) -> Result<SymlinkCopyReceipt, VfsError> {
     options.validate()?;
     context.blocking_copy_step()?;
-    let (source_path, source_name) = crate::namespace::split(&from)?;
-    let (target_path, target_name) = crate::namespace::split(&to)?;
-    let source_parent = crate::namespace::open(source_path, &from)?;
+    let (_, source_name) = crate::namespace::split(&from)?;
+    let (_, target_name) = crate::namespace::split(&to)?;
+    let source_parent = &parents.source;
     let source =
-        crate::namespace::opened(&source_parent, &source_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+        crate::namespace::opened(source_parent, &source_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
             .map_err(|e| VfsError::from_io(e, &from))?;
     check_source(&observed(&source, &from)?, options, &from)?;
     let bytes = read_link(&source, &from, context)?;
@@ -93,8 +110,8 @@ fn copy_inner(
     flags.allow_metadata_warnings = options.allow_metadata_warnings;
     let extra = crate::copy_metadata::Snapshot::read_symlink(&source, &from, flags, context)?;
     check_source(&observed(&source, &from)?, options, &from)?;
-    let target = crate::namespace::open(target_path, &to)?;
-    let parent = observed(&target, &to)?;
+    let target = &parents.target;
+    let parent = observed(target, &to)?;
     if parent.kind != EntryKind::Directory
         || !parent.local_identity.is_some_and(|id| options.expected_parent.matches_observation(id))
     {
@@ -102,7 +119,7 @@ fn copy_inner(
     }
     let sync_parent = if options.sync_parent {
         Some(
-            crate::namespace::opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0)
+            crate::namespace::opened(target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0)
                 .map_err(|e| VfsError::from_io(e, &to))?,
         )
     } else {
@@ -110,6 +127,7 @@ fn copy_inner(
     };
     context.blocking_copy_step()?;
     check_source(&observed(&source, &from)?, options, &from)?;
+    parents.authorize()?;
     let current = crate::sys::stat_at(
         source_parent.as_raw_fd(),
         source_name.as_bytes(),
@@ -119,6 +137,10 @@ fn copy_inner(
     .map_err(|e| VfsError::from_io(e, &from))?;
     check_source(&current, options, &from)?;
     before_create()?;
+    if observed(&parents.reopen(&to)?, &to)?.local_identity != parent.local_identity {
+        return Err(VfsError::DestinationChanged { uri: to });
+    }
+    context.check()?;
     // SAFETY: raw target bytes are NUL-free; destination is one validated component under held fd.
     if crate::sys::copy_io::symlink(&text, target.as_raw_fd(), &target_name) != 0 {
         return Err(VfsError::from_io(io::Error::last_os_error(), &to));
@@ -126,7 +148,7 @@ fn copy_inner(
     // No rollback/delete or false cancellation after this boundary.
     let finish = || -> Result<SymlinkCopyReceipt, VfsError> {
         let created =
-            crate::namespace::opened(&target, &target_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+            crate::namespace::opened(target, &target_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
                 .map_err(|e| VfsError::from_io(e, &to))?;
         let first = observed(&created, &to)?;
         if first.kind != EntryKind::Symlink {

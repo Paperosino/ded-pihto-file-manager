@@ -12,6 +12,15 @@ static int root;
 static const char *component(const char *path) {
   if (!strcmp(path, "/"))
     return ".";
+  if (!strncmp(path, "/hard-", 6) || !strncmp(path, "/soft-", 6)) {
+    const char *suffix = path + 6;
+    if (!strcmp(suffix, "ok") || !strcmp(suffix, "source") ||
+        !strcmp(suffix, "cancel") || !strcmp(suffix, "timeout") ||
+        !strcmp(suffix, "success") || !strcmp(suffix, "swap") ||
+        !strcmp(suffix, "before") || !strcmp(suffix, "occupied") ||
+        !strcmp(suffix, "sync-error"))
+      return path + 1;
+  }
   if (!strncmp(path, "/tree-", 6) || !strncmp(path, "/sync-", 6)) {
     const char *suffix = path + 6;
     if (!strcmp(suffix, "ok") || !strcmp(suffix, "swap") ||
@@ -108,6 +117,38 @@ static int remove_entry(const char *path, int directory) {
 }
 static int remove_folder(const char *path) { return remove_entry(path, 1); }
 static int remove_file(const char *path) { return remove_entry(path, 0); }
+static int read_link(const char *path, char *bytes, size_t size) {
+  const char *name = component(path);
+  if (!name || strncmp(name, "soft-", 5) || !size)
+    return -EINVAL;
+  ssize_t n = readlinkat(root, name, bytes, size - 1);
+  if (n < 0)
+    return -errno;
+  bytes[n] = 0;
+  return 0;
+}
+static int publish_link(const char *value, const char *path, int hard) {
+  const char *name = component(path);
+  if (!name || strncmp(name, hard ? "hard-" : "soft-", 5))
+    return -EINVAL;
+  int rc = worker(hard ? "--hics-mounted-hardlink" : "--hics-mounted-symlink");
+  if (rc)
+    return rc;
+  if (hard) {
+    if (strcmp(value, "/hard-source"))
+      return -EINVAL;
+    if (linkat(root, "hard-source", root, name, 0))
+      return -errno;
+  } else if (symlinkat(value, root, name))
+    return -errno;
+  return acknowledge(name, name + 5);
+}
+static int hardlink_file(const char *value, const char *path) {
+  return publish_link(value, path, 1);
+}
+static int symlink_file(const char *value, const char *path) {
+  return publish_link(value, path, 0);
+}
 static int move_entry(const char *from, const char *to, unsigned flags) {
   const char *src = component(from), *dst = component(to);
   if (!src || !dst || strncmp(src, "src-", 4) || strncmp(dst, "dst-", 4) ||
@@ -146,6 +187,8 @@ static int create_folder(const char *path, mode_t mode) {
 static int sync_folder(const char *path, int datasync,
                        struct fuse_file_info *fi) {
   (void)datasync;
+  if (!strcmp(path, "/") && !faccessat(root, "refuse-link-sync", F_OK, 0))
+    return -EIO;
   if (!strncmp(path, "/sync-", 6) && strcmp(path, "/sync-error") && component(path))
     return directory_probe(path + 1, "--hics-mounted-sync-directory");
   (void)fi;
@@ -181,6 +224,9 @@ int main(int argc, char **argv) {
   const struct fuse_operations ops = {.init = configure,
                                       .getattr = attributes,
                                       .rename = move_entry,
+                                      .link = hardlink_file,
+                                      .symlink = symlink_file,
+                                      .readlink = read_link,
                                       .unlink = remove_file,
                                       .rmdir = remove_folder,
                                       .mkdir = create_folder,

@@ -49,6 +49,67 @@ def identity(path):
                        st.st_ino, 0, 0)
 
 
+def check_links(app, work):
+    for operation, token, wrong in (("hardlink", b"hard", b"soft"), ("symlink", b"soft", b"hard")):
+        folder = Path(work) / operation
+        folder.mkdir()
+        src = os.fsencode(folder) + b"/source-\xfe"
+        literal = b"dangling-\xff"
+        soft = operation == "symlink"
+        if soft:
+            os.symlink(literal, src)
+        else:
+            with open(src, "xb") as stream:
+                stream.write(b"content")
+        args = [app, "--hics-mounted-" + operation, str(os.getpid()), "0", "64"]
+        for case in ("bad", "token", "parent", "commit"):
+            parent = folder / case
+            parent.mkdir()
+            dst = os.fsencode(parent) + b"/link-\xff"
+            policy = identity(src)[1:] + identity(parent)[1:]
+            if soft:
+                # No ctime guard. Explicit independent atime and mtime, strict fsync.
+                policy += bytes(1) + struct.pack("<BqIBqI", 1, 123, 456, 1, 234, 567)
+                policy += bytes([0, 0, 1])
+            sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+            with sender, child:
+                sender.settimeout(4)
+                sender.send(src)
+                sender.send(dst)
+                sender.send(policy[:-1] if case == "bad" else policy)
+                with subprocess.Popen(args, env={}, cwd="/", stdin=child,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                    try:
+                        if case != "bad":
+                            if sender.recv(32) != b"ready" or os.path.lexists(dst):
+                                raise SystemExit(f"{operation} premature publication")
+                            if case == "parent":
+                                parent.rename(folder / "old")
+                                parent.mkdir()
+                            sender.send(wrong if case == "token" else token)
+                        reply, _ = proc.communicate(timeout=4)
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+                if case != "commit":
+                    expected = (47, bytes(4) + bytes([2])) if case == "parent" else (1, b"")
+                    if (proc.returncode, reply) != expected or os.path.lexists(dst) or (
+                            case == "parent" and list((folder / "old").iterdir())):
+                        raise SystemExit(f"{operation} {case} {proc.returncode} {reply!r}")
+                    continue
+                actual = os.lstat(dst)
+                if proc.returncode != 47 or not reply.startswith(bytes(5) + identity(dst)[1:17]):
+                    raise SystemExit(f"{operation} wrong receipt {reply!r}")
+                if soft:
+                    if (actual.st_atime_ns != 123000000456 or actual.st_mtime_ns != 234000000567 or
+                            os.readlink(dst) != literal or actual.st_ino == os.lstat(src).st_ino or
+                            not reply.endswith(struct.pack("<Q", len(literal)) + bytes(6))):
+                        raise SystemExit("literal link metadata mismatch")
+                elif actual.st_ino != os.lstat(src).st_ino or actual.st_nlink != 2:
+                    raise SystemExit("hard link identity mismatch")
+    print("PASS mounted links: raw bytes, timestamps, receipts, token and parent replacement")
+
+
 def check_directory_checks(app, work):
     raw = os.fsencode(work) + b"/checked-\xff"
     os.mkdir(raw)
@@ -541,6 +602,7 @@ def main(app):
         check_rename(app, work)
         check_removal(app, work)
         check_directory_checks(app, work)
+        check_links(app, work)
         check_stat(app, work)
         check_space_path(app, work)
         path = Path(work) / "original"

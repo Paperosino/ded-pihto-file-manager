@@ -8,7 +8,7 @@ fn invalid() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "invalid mounted stat payload")
 }
 
-trait Wire: Sized {
+pub(super) trait Wire: Sized {
     fn put(self, out: &mut Vec<u8>) -> io::Result<()>;
     fn get(input: &mut &[u8]) -> io::Result<Self>;
 }

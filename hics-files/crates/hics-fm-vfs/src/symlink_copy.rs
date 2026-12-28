@@ -25,6 +25,22 @@ pub struct SymlinkCopyOptions {
     pub sync_parent: bool,
 }
 impl SymlinkCopyOptions {
+    /// Literal link with no optional metadata, strict parent durability and no
+    /// silent degradation. Callers restoring a captured policy must validate it.
+    #[must_use]
+    pub const fn literal(expected_source: LocalIdentity, expected_parent: LocalIdentity) -> Self {
+        Self {
+            expected_source,
+            expected_parent,
+            source_ctime: None,
+            atime: None,
+            mtime: None,
+            preserve_xattrs: false,
+            allow_metadata_warnings: false,
+            sync_parent: true,
+        }
+    }
+
     /// # Errors: returns an error when the operation fails.
     /// Capture initial link metadata. Copy mode/ACL flags do not apply to Linux symlinks.
     pub fn from_source(

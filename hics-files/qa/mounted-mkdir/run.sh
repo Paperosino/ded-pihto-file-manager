@@ -13,7 +13,7 @@ export APP="$app"
 cc -std=gnu11 -Wall -Wextra -Werror qa/mounted-mkdir/server.c -o "$base/server" $(pkg-config --cflags --libs fuse3)
 cd "$base"
 mkdir backing mount
-timeout -k 5 35 unshare --user --map-current-user --keep-caps --mount --propagation private bash -eu <<'SH'
+timeout -k 5 55 unshare --user --map-current-user --keep-caps --mount --propagation private bash -eu <<'SH'
 ./server -f -o subtype=hics-mkdir,attr_timeout=0,entry_timeout=0,negative_timeout=0 mount >server.log 2>&1 &
 daemon=$!
 cleanup() {

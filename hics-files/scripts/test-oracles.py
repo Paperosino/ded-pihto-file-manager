@@ -58,6 +58,13 @@ class Oracles(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, op + " swap"):
                 cli.audit_script("script:mounted-mkdir", "\n".join(cases))
             cases.append(f"PASS directory {op} swap worker and result")
+        for op in ("hard", "soft"):
+            cases += [f"PASS link {op} {case} protected" for case in ("before", "swap", "occupied")]
+            cases += [f"PASS link {op} {case} inode and reopened journal"
+                      for case in ("success", "cancel", "timeout")]
+            with self.assertRaisesRegex(ValueError, op + " sync-error"):
+                cli.audit_script("script:mounted-mkdir", "\n".join(cases))
+            cases.append(f"PASS link {op} sync-error inode and reopened journal")
         cli.audit_script("script:mounted-mkdir", "\n".join(cases))
         incomplete = "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF"
         with self.assertRaisesRegex(ValueError, "mounted listing open"):
