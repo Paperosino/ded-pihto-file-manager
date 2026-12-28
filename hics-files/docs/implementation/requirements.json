@@ -12940,36 +12940,77 @@
       "source": "docs/spec/08-metadata.md",
       "line": 549,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "native/ownership/helper.cpp",
+        "native/ownership/auth.cpp",
+        "native/ownership/walk.cpp",
+        "crates/hics-fm-qt/cpp/ownership_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-049.json",
+        "docs/implementation/audits/OWNERSHIP-10a85cf2.md",
+        "ci/check-ownership.py",
+        "scripts/ownership_acceptance.py"
+      ],
+      "remaining": "Отдельный путь сохранения метаданных копии вызывает fchown. Его перенос требует сохранения поведения EPERM и SGID по META-075 и META-077."
     },
     {
       "id": "REQ-META-050",
       "source": "docs/spec/08-metadata.md",
       "line": 550,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "native/ownership/helper.cpp",
+        "native/ownership/auth.cpp",
+        "native/ownership/walk.cpp",
+        "crates/hics-fm-qt/cpp/ownership_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-050.json",
+        "docs/implementation/audits/OWNERSHIP-10a85cf2.md",
+        "ci/check-ownership.py",
+        "scripts/ownership_acceptance.py"
+      ]
     },
     {
       "id": "REQ-META-051",
       "source": "docs/spec/08-metadata.md",
       "line": 551,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "native/ownership/helper.cpp",
+        "native/ownership/auth.cpp",
+        "native/ownership/walk.cpp",
+        "crates/hics-fm-qt/cpp/ownership_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-051.json",
+        "docs/implementation/audits/OWNERSHIP-10a85cf2.md",
+        "ci/check-ownership.py",
+        "scripts/ownership_acceptance.py"
+      ]
     },
     {
       "id": "REQ-META-052",
       "source": "docs/spec/08-metadata.md",
       "line": 552,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "native/ownership/helper.cpp",
+        "native/ownership/auth.cpp",
+        "native/ownership/walk.cpp",
+        "crates/hics-fm-qt/cpp/ownership_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-052.json",
+        "docs/implementation/audits/OWNERSHIP-10a85cf2.md",
+        "ci/check-ownership.py",
+        "scripts/ownership_acceptance.py"
+      ]
     },
     {
       "id": "REQ-META-053",
@@ -21634,27 +21675,58 @@
       "source": "docs/spec/20-security.md",
       "line": 157,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "native/ownership/helper.cpp",
+        "native/ownership/auth.cpp",
+        "native/ownership/walk.cpp",
+        "crates/hics-fm-qt/cpp/ownership_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-061.json",
+        "docs/implementation/audits/OWNERSHIP-10a85cf2.md",
+        "ci/check-ownership.py",
+        "scripts/ownership_acceptance.py"
+      ],
+      "remaining": "Стенд смены владельца не проверяет операции с устройствами. Для этого пути нужны собственные положительные и отрицательные пробы."
     },
     {
       "id": "REQ-SEC-062",
       "source": "docs/spec/20-security.md",
       "line": 158,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "native/ownership/helper.cpp",
+        "native/ownership/auth.cpp",
+        "native/ownership/walk.cpp",
+        "crates/hics-fm-qt/cpp/ownership_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-062.json",
+        "docs/implementation/audits/OWNERSHIP-10a85cf2.md",
+        "ci/check-ownership.py",
+        "scripts/ownership_acceptance.py"
+      ]
     },
     {
       "id": "REQ-SEC-063",
       "source": "docs/spec/20-security.md",
       "line": 159,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "native/ownership/helper.cpp",
+        "native/ownership/auth.cpp",
+        "native/ownership/walk.cpp",
+        "crates/hics-fm-qt/cpp/ownership_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-063.json",
+        "docs/implementation/audits/OWNERSHIP-10a85cf2.md",
+        "ci/check-ownership.py",
+        "scripts/ownership_acceptance.py"
+      ]
     },
     {
       "id": "REQ-SEC-064",

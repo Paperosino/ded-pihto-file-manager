@@ -2,7 +2,7 @@
   "id": "REQ-META-052",
   "version": 1,
   "spec": "| REQ-META-052 | Рекурсивная смена владельца MUST иметь лимит (100 000 объектов) и отчёт о частичном успехе. | SHOULD | тест на дереве 200k |",
-  "build": "2b0c78f5288bfd83f9ff9eb397d0b18e8701b731, helper 7ae1dfda86b0dc7dff2bb15596d4b7e524ba6c1976d261b1880e0fe0f679df6c, app af77d56a4e286c6010fe813db5d7abe45ca51f692c16194ede5f55b65efecab9",
+  "build": "1d38777fe5ec1c6df9ccd0dfd90fa30b6c3adced",
   "review": "Сверка кода и гостевых наблюдений в docs/implementation/audits/OWNERSHIP-10a85cf2.md. Отдельная техническая проверка KVM без выпуска общего протокола.",
   "criteria": [
     {

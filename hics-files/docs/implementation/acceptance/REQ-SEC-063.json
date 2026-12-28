@@ -1,0 +1,60 @@
+{
+  "id": "REQ-SEC-063",
+  "schema": 2,
+  "sources": "3c0b0c903ade030c13f881025d2b93a46eff6d0e42d389af476d2dde167029be",
+  "requirement": "893c3d1ea3b4961e9f4e974c555e6030b7362ea6d1a21cc979487ad3b007dc8b",
+  "matrix": "f333ff7835a75e66f379133caa2fa481e44b6e9394792cd266140ba98b5309c0",
+  "spec": "72ad6158467a1def7a8fa31750f4cabb8d95fb4aa735ffef95f555baa93bb047",
+  "status": "PASS",
+  "mode": "development",
+  "base": "7bab20ce33b75de5905f2aa8174c617fd12cde3c",
+  "binary": "7229fb9d4cc547a24a3e243630d7619bac2f16019ab2174bdccf7eb6d2db374c",
+  "cli": "55f0abe26c1eab3a54356600c66481440e8765f64dd91c672b9533e057f43261",
+  "environment": "34654c237e83da367db272956d48f273fbf80489d11ad85ed1739e51594b99a3",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "867e58095f801f0c28fa63e2cb3b035c83af13d51bf41006ce0f8263b97d6a7a"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "79ccf1c3a968534015091b253559773a13131f6050e14007e5a2c124e48db42e",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "73b2f6fdbbe32c289d9f860f137d8873f815c8975cced220bfa4c0fb48ff694d",
+      "cacheKey": "20b26ff3e7f54f14a77b576374b819642c5f5124bef26aec577ff0c2b28b42ce",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ffa8898d61037bd41fea7257aec0bc679658c141ff6a1ebcf6533ada037b22d6",
+      "cacheKey": "9b190a1dd04b8fd2f6496740c688882557bc70b22652d2931e1afc61a051e7bc",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5ed887fd57a38759251fbb110ae4fd0cff7dd194bb7380eceee866eb13393a44",
+      "cacheKey": "ab7cf9e54e169c964dca73b17f11e4385307004d60b6ddd7170f67a8c3d540af",
+      "reused": false
+    },
+    "script:ownership-kvm-policy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5066411b5e8d02fad401762d17a4245e17f06eca45cb242976bfab94f3c1f754"
+    },
+    "script:ownership-kvm-revoke": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d726d8b0de38e10464ca26c634842ae690d65d1feee588587fb62ceeb0adf034"
+    }
+  },
+  "frames": {}
+}
