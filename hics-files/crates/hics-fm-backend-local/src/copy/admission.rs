@@ -26,33 +26,65 @@ pub(crate) fn copy(
         // write to.
         // The size is read before the worker so the decision describes the real data: a zero
         // here would let a large copy pass the check on a full disk.
-        let probe = from.clone();
-        let grants = context.portal_sources.clone();
-        let destination = to.clone();
-        let source_size = crate::blocking::run(context.child(), move || {
-            // A swapped directory must not be reported as a capacity query failure.
-            // copy_inner still verifies the opened directory before any publication.
-            if let Some(expected) = options.expected_target_parent {
-                let (parent, _) = crate::namespace::split_entry(&destination)?;
-                check_directory(parent, expected, &destination)?;
-            }
-            if let Some(grants) = grants {
-                let fd = grants
-                    .get(&probe)
-                    .ok_or_else(|| VfsError::SourceChanged { uri: probe.clone() })?;
-                return fd.metadata().map(|m| m.len()).map_err(|e| VfsError::from_io(e, &probe));
-            }
-            source_check::source_metadata(&probe)
-                .map(|meta| meta.len())
-                .map_err(|err| VfsError::from_io(err, &probe))
-        })
-        .await?;
+        let source_size = preflight(&from, &to, options, &context).await?;
         let decision = crate::space_mode::decide_for(&to, source_size, &context).await?;
         crate::blocking::run_mutation(context, move |context| {
             copy_inner(&from, &to, options, decision, context, |_| {})
         })
         .await
     })
+}
+
+async fn preflight(
+    from: &Uri,
+    to: &Uri,
+    options: CopyFileOptions,
+    context: &OpContext,
+) -> Result<u64, VfsError> {
+    // Check the expected directory before any capacity query. Both lookups
+    // use the same isolated stat route as ordinary mounted metadata.
+    if let Some(expected) = options.expected_target_parent {
+        let (parent, _) = crate::namespace::split_entry(to)?;
+        let changed = || VfsError::DestinationChanged { uri: to.clone() };
+        let parent = Uri::from_absolute_bytes(parent).map_err(|_| changed())?;
+        let actual =
+            crate::metadata::stat(parent, Follow::NoFollow, StatSync::Refresh, context.child())
+                .await
+                .map_err(|e| match e {
+                    VfsError::Cancelled | VfsError::Timeout => e,
+                    _ => changed(),
+                })?;
+        if actual.local_identity != Some(expected) {
+            return Err(changed());
+        }
+    }
+    if let Some(grants) = &context.portal_sources {
+        let file = grants
+            .get(from)
+            .ok_or_else(|| VfsError::SourceChanged { uri: from.clone() })?
+            .try_clone()
+            .map_err(|e| VfsError::from_io(e, from))?;
+        let probe = from.clone();
+        let size = crate::blocking::run_read(context.child(), move |_| {
+            if crate::mounted_read::isolate(std::slice::from_ref(&probe))
+                || crate::mounted_read::remote(&file)
+            {
+                return Ok(Err(file));
+            }
+            file.metadata().map(|m| Ok(m.len())).map_err(|e| VfsError::from_io(e, &probe))
+        })
+        .await?;
+        return match size {
+            Ok(n) => Ok(n),
+            Err(file) => {
+                crate::mounted_read::activation::grant_size(file, from, context.child()).await
+            },
+        };
+    }
+    crate::metadata::stat(from.clone(), Follow::NoFollow, StatSync::Refresh, context.child())
+        .await?
+        .size
+        .ok_or_else(|| VfsError::SourceChanged { uri: from.clone() })
 }
 
 impl crate::LocalBackend {

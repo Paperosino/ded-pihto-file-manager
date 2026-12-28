@@ -69,6 +69,11 @@ class Oracles(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "mounted " + op):
                 cli.audit_script("script:mounted-mkdir", "\n".join(cases))
             cases.append(f"PASS mounted {op} edits with approval, swap, stale and late cancellation")
+        for case in ("open-cancel", "choose-timeout", "pin-cancel", "source-timeout",
+                     "parent-cancel", "grant-cancel"):
+            with self.assertRaisesRegex(ValueError, "activation " + case):
+                cli.audit_script("script:mounted-mkdir", "\n".join(cases))
+            cases.append(f"PASS activation {case} isolated and local folder ready")
         cli.audit_script("script:mounted-mkdir", "\n".join(cases))
         incomplete = "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF"
         with self.assertRaisesRegex(ValueError, "mounted listing open"):

@@ -23,6 +23,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     links(true).await?;
+    activation().await?;
     for op in ["mode", "acls", "meta"] {
         access(op).await?;
     }
@@ -863,5 +864,108 @@ async fn access(op: &str) -> Result<(), Box<dyn std::error::Error>> {
         );
     }
     println!("PASS mounted {op} edits with approval, swap, stale and late cancellation");
+    Ok(())
+}
+
+async fn activation() -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{CopyFileOptions, LocalIdentity};
+    let base = std::path::PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
+    let backing = base.join("backing");
+    let local = base.join("local-copy");
+    let local_uri = Uri::from_absolute_bytes(local.as_os_str().as_bytes())?;
+    let cx = || OpContext::new(DirGeneration(1));
+    for name in [
+        "open-cancel",
+        "choose-timeout",
+        "pin-cancel",
+        "source-timeout",
+        "parent-cancel",
+        "grant-cancel",
+    ] {
+        let path = base.join("mount").join(name);
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let mut context = cx();
+        let mut policy = CopyFileOptions::private_data();
+        if name == "parent-cancel" {
+            std::fs::create_dir(backing.join(name))?;
+            policy.expected_target_parent = Some(LocalIdentity {
+                device_major: 0,
+                device_minor: 0,
+                inode: 1,
+                mount_id: None,
+                birth: None,
+            });
+        } else {
+            std::fs::write(backing.join(name), b"original")?;
+        }
+        if name == "grant-cancel" {
+            let (grant, _) = LocalBackend.pin_document(uri.clone(), cx()).await?;
+            context.portal_sources =
+                Some(Arc::new(std::collections::HashMap::from([(uri.clone(), grant)])));
+            std::fs::write(backing.join("grant-ready"), b"")?;
+        }
+        let marker = backing.join(format!("entered-{name}"));
+        let expires = name.ends_with("timeout");
+        context.deadline = Some(Instant::now() + Duration::from_secs(if expires { 2 } else { 6 }));
+        let mut work = Box::pin(async {
+            match name {
+                "open-cancel" => LocalBackend.prepare_open(&uri, context.child()).await.map(|_| ()),
+                "choose-timeout" => {
+                    LocalBackend.prepare_external_file(&uri, context.child()).await.map(|_| ())
+                },
+                "pin-cancel" => {
+                    LocalBackend.pin_document(uri.clone(), context.child()).await.map(|_| ())
+                },
+                "parent-cancel" => LocalBackend
+                    .copy_file(
+                        &local_uri,
+                        &uri.join(b"item").map_err(|e| VfsError::InvalidInput(e.to_string()))?,
+                        policy,
+                        context.child(),
+                    )
+                    .await
+                    .map(|_| ()),
+                _ => LocalBackend
+                    .copy_file(&uri, &local_uri, policy, context.child())
+                    .await
+                    .map(|_| ()),
+            }
+        });
+        timeout(Duration::from_secs(3), async {
+            while !marker.try_exists()? {
+                tokio::select! {
+                    result=&mut work=>return Err(format!("early {name} {result:?}").into()),
+                    ()=sleep(Duration::from_millis(10))=>{}
+                }
+            }
+            Ok::<_, Box<dyn std::error::Error>>(())
+        })
+        .await??;
+        let home = Uri::from_absolute_bytes(base.as_os_str().as_bytes())?;
+        let ready =
+            timeout(Duration::from_secs(1), LocalBackend.prepare_open(&home, cx())).await??;
+        assert!(
+            matches!(ready, hics_fm_backend_local::PreparedOpen::Directory(_)),
+            "local folder unavailable"
+        );
+        if !expires {
+            context.cancellation.cancel();
+        }
+        let result = timeout(Duration::from_secs(if expires { 3 } else { 1 }), work).await;
+        std::fs::write(backing.join(format!("release-{name}")), b"")?;
+        let result = result?;
+        assert!(
+            matches!(
+                (expires, &result),
+                (true, Err(VfsError::Timeout)) | (false, Err(VfsError::Cancelled))
+            ),
+            "{name} {result:?}"
+        );
+        assert!(
+            !local.try_exists()? && !backing.join("parent-cancel/item").try_exists()?,
+            "unexpected publication"
+        );
+        println!("PASS activation {name} isolated and local folder ready");
+    }
     Ok(())
 }

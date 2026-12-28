@@ -479,6 +479,80 @@ def check_entries(app, work):
     print("PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches")
 
 
+def check_activation(app, work):
+    import fcntl
+
+    folder = Path(work) / "activation"
+    folder.mkdir()
+    target = os.fsencode(folder) + b"/source-\xfe"
+    alias = os.fsencode(folder) + b"/link"
+    os.symlink(target, alias)
+    with open(target, "xb") as stream:
+        stream.write(b"#!/bin/sh\n")
+    os.chmod(target, 0o700)
+
+    def invoke(kind, name, expected, grant=None):
+        sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child:
+            if grant is None:
+                sender.send(name)
+            else:
+                socket.send_fds(sender, [b"S"], [grant])
+            proc = subprocess.run([app, "--hics-mounted-" + kind, str(os.getpid()), "0", "48"],
+                                  stdin=child, capture_output=True, timeout=4, cwd="/", env={})
+            if proc.returncode != 47 or not proc.stdout.startswith(bytes(4) + expected):
+                raise SystemExit(f"activation {kind}: {proc.returncode} {proc.stdout!r}")
+            sender.setblocking(False)
+            if grant is not None or expected == bytes([3]):
+                if proc.stdout != bytes(4) + expected:
+                    raise SystemExit(f"unexpected {kind} reply")
+                try:
+                    sender.recv(1)
+                except BlockingIOError:
+                    return None
+                raise SystemExit(f"unexpected descriptor from {kind}")
+            tag, fds, flags, _ = socket.recv_fds(sender, 2, 2)
+            if tag != b"S" or len(fds) != 1 or flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC):
+                for fd in fds:
+                    os.close(fd)
+                raise SystemExit(f"missing or extra descriptor from {kind}")
+            return fds[0]
+
+    for kind in ("chooser", "document"):
+        invoke(kind, alias, bytes([3]))
+        invoke(kind, os.fsencode(folder), bytes([3]))
+    directory = invoke("activate", os.fsencode(folder), bytes(1))
+    try:
+        if not os.path.samestat(os.fstat(directory), folder.stat()):
+            raise SystemExit("directory activation returned the wrong descriptor")
+    finally:
+        os.close(directory)
+    owner = struct.pack("<I", os.getuid())
+    original = os.stat(target)
+    held = []
+    try:
+        held.append(invoke("activate", alias, bytes([1, 1, 1, 1]) + owner))
+        held.append(invoke("chooser", target, bytes([1, 0, 1, 1]) + owner))
+        held.append(invoke("document", target, bytes([2]) + identity(target)[1:17]))
+        os.rename(target, target + b".moved")
+        with open(target, "xb") as stream:
+            stream.write(b"replacement")
+        for fd in held:
+            if not os.path.samestat(original, os.fstat(fd)):
+                raise SystemExit("name substitution redirected activation")
+        if not fcntl.fcntl(held[2], fcntl.F_GETFL) & os.O_PATH:
+            raise SystemExit("document pin leaked I/O authority")
+        if fcntl.fcntl(held[1], fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDONLY:
+            raise SystemExit("chooser grant is not read-only")
+        if os.pread(held[1], 10, 0) != b"#!/bin/sh\n":
+            raise SystemExit("chooser returned replacement bytes")
+        invoke("grant-size", None, struct.pack("<Q", original.st_size), held[2])
+    finally:
+        for fd in held:
+            os.close(fd)
+    print("PASS mounted activation: chooser, symlink, executable, directory, pinned grant and size")
+
+
 def check_open(app, work):
     path = Path(work) / os.fsdecode(b"open-\xff")
     raw = os.fsencode(path.absolute())
@@ -721,6 +795,7 @@ def check_space_path(app, work):
 
 def main(app):
     with tempfile.TemporaryDirectory() as work:
+        check_activation(app, work)
         check_open(app, work)
         check_entries(app, work)
         check_creation(app, work, False)

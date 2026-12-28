@@ -631,6 +631,9 @@ def audit_script(stage,text):
                                  for case in ("success", "sync-error", "cancel", "timeout")]])
         exact_lines(text, [f"PASS mounted {op} edits with approval, swap, stale and late cancellation"
                            for op in ("mode", "acls", "meta")])
+        exact_lines(text, [f"PASS activation {case} isolated and local folder ready"
+                           for case in ("open-cancel", "choose-timeout", "pin-cancel",
+                                        "source-timeout", "parent-cancel", "grant-cancel")])
     elif stage=="script:mounted-read":
         exact_lines(text, [
             "PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches",
@@ -638,6 +641,7 @@ def audit_script(stage,text):
             "PASS mounted directory checks: raw path, ancestry, budgets and packet sizes",
             "PASS mounted links: raw bytes, timestamps, receipts, token and parent replacement",
             "PASS directory metadata: token, stale source, swap, default ACL, xattr, mode and times",
+            "PASS mounted activation: chooser, symlink, executable, directory, pinned grant and size",
             "PASS mounted access: chmod, access and default ACL, removal, stale mode, swap and token",
             "PASS mounted removal: raw symlink, parent guard, mandatory identity, wrong tokens",
             "PASS mounted rename: raw link, pinned parents, both guards, wrong token, target race",

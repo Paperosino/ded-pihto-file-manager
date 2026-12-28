@@ -38,15 +38,12 @@ pub enum PreparedOpen {
     File(PreparedFile),
 }
 
-#[must_use = "handle the opened resource or propagate the failure"]
-pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsError> {
+pub(crate) fn inspect(
+    uri: &Uri,
+    external_file: bool,
+    path: File,
+) -> Result<PreparedOpen, VfsError> {
     let fail = |error| VfsError::from_io(error, uri);
-    // O_PATH obtains metadata without opening a FIFO/device for I/O.
-    let path = crate::namespace::entry(
-        uri.local_bytes(),
-        libc::O_PATH | if external_file { libc::O_NOFOLLOW } else { 0 },
-    )
-    .map_err(fail)?;
     let metadata = path.metadata().map_err(fail)?;
     if metadata.is_dir() && !external_file {
         let directory =
@@ -125,27 +122,28 @@ impl crate::LocalBackend {
         uri: Uri,
         context: hics_fm_vfs::OpContext,
     ) -> Result<(File, hics_fm_vfs::LocalIdentity), VfsError> {
-        crate::blocking::run(context, move || {
-            let (parent, name) = crate::namespace::split(&uri)?;
-            let dir = crate::namespace::open(parent, &uri)?;
-            let grant = crate::namespace::opened(&dir, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
-                .map_err(|e| VfsError::from_io(e, &uri))?;
-            if !grant.metadata().map_err(|e| VfsError::from_io(e, &uri))?.is_file() {
-                return Err(VfsError::Unsupported { op: "non-regular document", scheme: "file" });
-            }
-            let identity = crate::sys::stat_at(
-                grant.as_raw_fd(),
-                b"",
-                hics_fm_vfs::Follow::NoFollow,
-                hics_fm_vfs::StatSync::Refresh,
-            )
-            .map_err(|e| VfsError::from_io(e, &uri))?
-            .local_identity
-            .ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
-            Ok((grant, identity))
-        })
-        .await
+        crate::namespace::split_entry(&uri)?;
+        crate::mounted_read::activation::pin(uri, context).await
     }
+}
+
+pub(crate) fn document(
+    uri: &Uri,
+    grant: File,
+) -> Result<(File, hics_fm_vfs::LocalIdentity), VfsError> {
+    if !grant.metadata().map_err(|e| VfsError::from_io(e, uri))?.is_file() {
+        return Err(VfsError::Unsupported { op: "non-regular document", scheme: "file" });
+    }
+    let identity = crate::sys::stat_at(
+        grant.as_raw_fd(),
+        b"",
+        hics_fm_vfs::Follow::NoFollow,
+        hics_fm_vfs::StatSync::Refresh,
+    )
+    .map_err(|e| VfsError::from_io(e, uri))?
+    .local_identity
+    .ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
+    Ok((grant, identity))
 }
 
 #[test]

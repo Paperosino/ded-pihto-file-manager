@@ -811,7 +811,7 @@ impl LocalBackend {
         Box<dyn std::future::Future<Output = Result<PreparedOpen, VfsError>> + Send + Sync>,
     > {
         let uri = uri.clone();
-        blocking::run(context, move || prepare::open(&uri, false))
+        Box::pin(mounted_read::activation::open(uri, false, context))
     }
 
     /// FileChooser grants read access to a regular file. Reject a directory or
@@ -824,7 +824,7 @@ impl LocalBackend {
         Box<dyn std::future::Future<Output = Result<PreparedOpen, VfsError>> + Send + Sync>,
     > {
         let uri = uri.clone();
-        blocking::run(context, move || prepare::open(&uri, true))
+        Box::pin(mounted_read::activation::open(uri, true, context))
     }
 }
 

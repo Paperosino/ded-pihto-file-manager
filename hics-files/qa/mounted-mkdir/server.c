@@ -10,7 +10,19 @@
 #include <unistd.h>
 
 static int root;
+static const struct { const char *path, *flag; } stalled[] = {
+    {"/open-cancel", "--hics-mounted-activate"},
+    {"/choose-timeout", "--hics-mounted-chooser"},
+    {"/pin-cancel", "--hics-mounted-document"},
+    {"/source-timeout", "--hics-mounted-stat"},
+    {"/parent-cancel", "--hics-mounted-stat"},
+    {"/grant-cancel", "--hics-mounted-grant-size"},
+    {NULL, NULL}
+};
 static const char *component(const char *path) {
+  for (int i = 0; stalled[i].path; ++i)
+    if (!strcmp(path, stalled[i].path))
+      return path + 1;
   if (!strcmp(path, "/"))
     return ".";
   if (!strcmp(path, "/meta-source")) return path + 1;
@@ -68,6 +80,14 @@ static int attributes(const char *path, struct stat *st,
   const char *name = component(path);
   if (!name)
     return -ENOENT;
+  for (int i = 0; stalled[i].path; ++i) {
+    if (strcmp(path, stalled[i].path))
+      continue;
+    if (!strcmp(path, "/grant-cancel") && faccessat(root, "grant-ready", F_OK, 0))
+      break;
+    int rc = directory_probe(name, stalled[i].flag);
+    if (rc) return rc;
+  }
   if (!strncmp(name, "tree-", 5) && !faccessat(root, "armed", F_OK, 0)) {
     int rc = directory_probe(name, "--hics-mounted-check-tree");
     if (rc)

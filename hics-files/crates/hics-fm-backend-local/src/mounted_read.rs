@@ -1,5 +1,6 @@
 //! Bounded remote file operations. Paths stay out of argv and the environment.
 pub(crate) mod access;
+pub(crate) mod activation;
 pub(crate) mod directory;
 mod entries;
 pub(crate) mod links;
@@ -98,6 +99,15 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if matches!(
+        operation,
+        activation::OPEN | activation::EXTERNAL | activation::PIN | activation::SIZE
+    ) {
+        if kind != FileType::Socket || offset != 0 || length != activation::LIMIT {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return activation::serve(operation, &input, &mut output);
+    }
     if matches!(operation, access::MODE | access::ACL) {
         if kind != FileType::Socket || length != access::MAX_REPLY || offset != 0 {
             return Err(io::ErrorKind::InvalidInput.into());
@@ -234,6 +244,10 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | links::SOFT
             | links::META
             | directory::SYNC
+            | activation::OPEN
+            | activation::EXTERNAL
+            | activation::PIN
+            | activation::SIZE
             | access::MODE
             | access::ACL
             | directory::TREE
@@ -350,7 +364,11 @@ async fn supervise(
     let permit = CHILDREN.acquire().await.map_err(|_| io::ErrorKind::Interrupted)?;
     // Queueing many reads must not duplicate a descriptor per waiter.
     launch(permit, flag, offset, length, move || {
-        if flag == SPACE { space_channel(&file) } else { Ok(Stdio::from(file.try_clone()?)) }
+        if flag == SPACE || flag == activation::SIZE {
+            space_channel(&file)
+        } else {
+            Ok(Stdio::from(file.try_clone()?))
+        }
     })
     .await
 }
