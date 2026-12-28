@@ -3,6 +3,9 @@ use super::*;
 use crate::view_store::pinned::Document;
 use hics_fm_vfs::resolution::state_directory;
 
+// One read-modify-write queue for all config producers, including rename presets.
+pub(super) static CONFIG_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub(super) fn edit(path: &Path) -> Result<Document<'_>, Failure> {
     let dir = path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
     let parent = state_directory(dir, true).map_err(|e| Failure::new("write", e))?;
@@ -49,9 +52,6 @@ pub(super) fn backup_in(parent: &fs::File, bytes: &[u8]) -> io::Result<()> {
 pub(super) fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
     save_setting(path, Change::SingleClick(enabled)).map(|_| ())
 }
-
-// One read-modify-write queue for all config producers, including rename presets.
-pub(super) static CONFIG_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub(super) fn settings_table<'a>(
     document: &'a mut DocumentMut,
     path: &[&str],

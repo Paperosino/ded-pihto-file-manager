@@ -13,57 +13,12 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-fn root(create: bool) -> std::io::Result<Root> {
-    let base = crate::profile::paths()
-        .map_err(std::io::Error::other)?
-        .runtime
-        .clone()
-        .ok_or(std::io::ErrorKind::NotFound)?;
-    Root::open(&base, rustix::process::geteuid().as_raw(), create)
-}
-
-fn marker_id(name: &str) -> Option<&str> {
-    let id = name.strip_suffix(".bridge")?;
-    (id.len() == 36
-        && id.bytes().enumerate().all(|(i, b)| {
-            if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() }
-        }))
-    .then_some(id)
-}
-
-fn reap(dir: &Root) -> std::io::Result<()> {
-    dir.sweep(1024, marker_id)
-}
-
-/// Reap empty directories left after libfuse released a dead bridge.
-pub fn cleanup() {
-    if let Err(error) = root(true).and_then(|dir| reap(&dir)) {
-        if error.kind() != std::io::ErrorKind::NotFound {
-            tracing::warn!(kind = ?error.kind(), "bridge cleanup failed");
-        }
-    }
-}
-
-#[cfg(feature = "native-sftp")]
-fn allocate() -> std::io::Result<hics_fm_vfs::mounts::lease::PinnedLease> {
-    let dir = root(true)?;
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).map_err(|_| std::io::ErrorKind::Other)?;
-    let [_, _, _, _, _, _, version, _, variant, ..] = &mut bytes;
-    *version = (*version & 15) | 64;
-    *variant = (*variant & 63) | 128;
-    let mut id = String::new();
-    for (i, b) in bytes.iter().enumerate() {
-        use std::fmt::Write;
-        if matches!(i, 4 | 6 | 8 | 10) {
-            id.push('-');
-        }
-        write!(id, "{b:02x}").map_err(std::io::Error::other)?;
-    }
-    dir.reserve(&id, &format!("{id}.bridge"))
-}
-
 pub(super) struct Bridge(CancellationToken);
+
+enum Launch {
+    Direct,
+    Local(String),
+}
 impl Drop for Bridge {
     fn drop(&mut self) {
         self.0.cancel();
@@ -223,26 +178,6 @@ impl Browser {
     }
 }
 
-enum Launch {
-    Direct,
-    Local(String),
-}
-
-fn dispatch(label: &str, uri: &str) -> Result<Launch> {
-    use gio::prelude::*;
-    let (kind, _) = gio::content_type_guess(Some(label), &[]);
-    let app = gio::AppInfo::default_for_type(&kind, false).ok_or(crate::StorageError::NoHandler)?;
-    if app.supports_uris() {
-        app.launch_uris(&[uri], None::<&gio::AppLaunchContext>)
-            .map_err(|_| crate::StorageError::NoHandler)?;
-        Ok(Launch::Direct)
-    } else if app.supports_files() {
-        Ok(Launch::Local(app.id().ok_or(crate::StorageError::NoHandler)?.to_string()))
-    } else {
-        Err(crate::StorageError::NoHandler)
-    }
-}
-
 impl Browser {
     /// # Errors: returns an error when the operation fails.
     /// Open the selected SFTP file with its MIME handler. Only local-only
@@ -276,6 +211,71 @@ impl Browser {
             self.release_export();
         }
         launched.map(Some)
+    }
+}
+
+fn root(create: bool) -> std::io::Result<Root> {
+    let base = crate::profile::paths()
+        .map_err(std::io::Error::other)?
+        .runtime
+        .clone()
+        .ok_or(std::io::ErrorKind::NotFound)?;
+    Root::open(&base, rustix::process::geteuid().as_raw(), create)
+}
+
+fn marker_id(name: &str) -> Option<&str> {
+    let id = name.strip_suffix(".bridge")?;
+    (id.len() == 36
+        && id.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() }
+        }))
+    .then_some(id)
+}
+
+fn reap(dir: &Root) -> std::io::Result<()> {
+    dir.sweep(1024, marker_id)
+}
+
+/// Reap empty directories left after libfuse released a dead bridge.
+pub fn cleanup() {
+    if let Err(error) = root(true).and_then(|dir| reap(&dir)) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            tracing::warn!(kind = ?error.kind(), "bridge cleanup failed");
+        }
+    }
+}
+
+#[cfg(feature = "native-sftp")]
+fn allocate() -> std::io::Result<hics_fm_vfs::mounts::lease::PinnedLease> {
+    let dir = root(true)?;
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(|_| std::io::ErrorKind::Other)?;
+    let [_, _, _, _, _, _, version, _, variant, ..] = &mut bytes;
+    *version = (*version & 15) | 64;
+    *variant = (*variant & 63) | 128;
+    let mut id = String::new();
+    for (i, b) in bytes.iter().enumerate() {
+        use std::fmt::Write;
+        if matches!(i, 4 | 6 | 8 | 10) {
+            id.push('-');
+        }
+        write!(id, "{b:02x}").map_err(std::io::Error::other)?;
+    }
+    dir.reserve(&id, &format!("{id}.bridge"))
+}
+
+fn dispatch(label: &str, uri: &str) -> Result<Launch> {
+    use gio::prelude::*;
+    let (kind, _) = gio::content_type_guess(Some(label), &[]);
+    let app = gio::AppInfo::default_for_type(&kind, false).ok_or(crate::StorageError::NoHandler)?;
+    if app.supports_uris() {
+        app.launch_uris(&[uri], None::<&gio::AppLaunchContext>)
+            .map_err(|_| crate::StorageError::NoHandler)?;
+        Ok(Launch::Direct)
+    } else if app.supports_files() {
+        Ok(Launch::Local(app.id().ok_or(crate::StorageError::NoHandler)?.to_string()))
+    } else {
+        Err(crate::StorageError::NoHandler)
     }
 }
 

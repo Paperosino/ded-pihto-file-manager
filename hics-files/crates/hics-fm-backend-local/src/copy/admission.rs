@@ -1,6 +1,67 @@
 //! Keep non-batch and portal preflight independently cancellable.
 use super::*;
 
+impl crate::LocalBackend {
+    /// Copy at most 64 independent regular files with private data defaults in one
+    /// blocking job. Low-level VFS operation, without an operation journal or Undo.
+    /// The caller must handle the returned prefix, including the first failed item.
+    /// An empty prefix declines the entire window before any file is published.
+    ///
+    /// # Errors
+    /// Returns admission, worker or directory errors. A worker failure is not
+    /// evidence of an untouched destination. Never retry a window blindly.
+    pub async fn copy_private_window(
+        &self,
+        requests: &[(Uri, Uri)],
+        context: OpContext,
+    ) -> Result<Vec<Result<CopyReceipt, VfsError>>, VfsError> {
+        let Some((directory, _)) = &context.batch_directory else {
+            return Ok(Vec::new());
+        };
+        if !(2..=64).contains(&requests.len())
+            || !directory.is_local()
+            || context.portal_sources.is_some()
+            || context.direct_copy_confirmed
+            || context.copy_progress.is_some()
+        {
+            return Ok(Vec::new());
+        }
+        // A collision inside the window is known before publication. Leave
+        // the entire selection to per-file conflict handling.
+        let mut files = Vec::with_capacity(requests.len());
+        for (from, to) in requests {
+            if !from.is_local() || !to.is_local() || from == to {
+                return Ok(Vec::new());
+            }
+            let Ok((parent, name)) = crate::namespace::split_entry(to) else {
+                return Ok(Vec::new());
+            };
+            if parent != directory.local_bytes() {
+                return Ok(Vec::new());
+            }
+            let name =
+                CString::new(name).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+            files.push((from.clone(), to.clone(), name));
+        }
+        if !targets::unique(files.iter().map(|(_, _, name)| name.as_bytes())) {
+            return Ok(Vec::new());
+        }
+        crate::blocking::run_mutation(context, move |cx| {
+            if crate::mounted_read::registered() {
+                let paths: Vec<_> =
+                    files.iter().flat_map(|(from, to, _)| [from.clone(), to.clone()]).collect();
+                if crate::mounted_read::isolate(&paths)
+                    || files.iter().any(|(from, _, _)| !local_path(from.local_bytes()))
+                {
+                    return Ok(Vec::new());
+                }
+            }
+            execute::private_window(files, cx, |_| {})
+        })
+        .await
+    }
+}
+
 pub(crate) fn copy(
     from: Uri,
     to: Uri,
@@ -112,65 +173,4 @@ async fn preflight(
         .await?
         .size
         .ok_or_else(|| VfsError::SourceChanged { uri: from.clone() })
-}
-
-impl crate::LocalBackend {
-    /// Copy at most 64 independent regular files with private data defaults in one
-    /// blocking job. Low-level VFS operation, without an operation journal or Undo.
-    /// The caller must handle the returned prefix, including the first failed item.
-    /// An empty prefix declines the entire window before any file is published.
-    ///
-    /// # Errors
-    /// Returns admission, worker or directory errors. A worker failure is not
-    /// evidence of an untouched destination. Never retry a window blindly.
-    pub async fn copy_private_window(
-        &self,
-        requests: &[(Uri, Uri)],
-        context: OpContext,
-    ) -> Result<Vec<Result<CopyReceipt, VfsError>>, VfsError> {
-        let Some((directory, _)) = &context.batch_directory else {
-            return Ok(Vec::new());
-        };
-        if !(2..=64).contains(&requests.len())
-            || !directory.is_local()
-            || context.portal_sources.is_some()
-            || context.direct_copy_confirmed
-            || context.copy_progress.is_some()
-        {
-            return Ok(Vec::new());
-        }
-        // A collision inside the window is known before publication. Leave
-        // the entire selection to per-file conflict handling.
-        let mut files = Vec::with_capacity(requests.len());
-        for (from, to) in requests {
-            if !from.is_local() || !to.is_local() || from == to {
-                return Ok(Vec::new());
-            }
-            let Ok((parent, name)) = crate::namespace::split_entry(to) else {
-                return Ok(Vec::new());
-            };
-            if parent != directory.local_bytes() {
-                return Ok(Vec::new());
-            }
-            let name =
-                CString::new(name).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-            files.push((from.clone(), to.clone(), name));
-        }
-        if !targets::unique(files.iter().map(|(_, _, name)| name.as_bytes())) {
-            return Ok(Vec::new());
-        }
-        crate::blocking::run_mutation(context, move |cx| {
-            if crate::mounted_read::registered() {
-                let paths: Vec<_> =
-                    files.iter().flat_map(|(from, to, _)| [from.clone(), to.clone()]).collect();
-                if crate::mounted_read::isolate(&paths)
-                    || files.iter().any(|(from, _, _)| !local_path(from.local_bytes()))
-                {
-                    return Ok(Vec::new());
-                }
-            }
-            execute::private_window(files, cx, |_| {})
-        })
-        .await
-    }
 }

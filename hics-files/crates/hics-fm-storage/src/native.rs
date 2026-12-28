@@ -12,14 +12,12 @@ use zeroize::Zeroizing;
 tokio::task_local! {
     static EARLY_ROWS: Box<dyn Fn(String) + Send>;
 }
-
-/// Publish names and types before slow optional attributes become available.
-pub async fn observe_listing<T>(
-    future: impl Future<Output = T>,
-    emit: impl Fn(String) + Send + 'static,
-) -> T {
-    EARLY_ROWS.scope(Box::new(emit), future).await
-}
+pub use auth::forget;
+pub use export::export_camera;
+pub use ftp::CertificateChoice;
+#[cfg(feature = "native-sftp")]
+use space::sftp_space;
+pub use transfer::pump;
 
 const MAX_ROWS: usize = 10000;
 const MAX_PREVIEW: usize = 65536;
@@ -32,39 +30,10 @@ struct KnownHost {
     choice: Option<CertificateChoice>,
     seen: Arc<std::sync::OnceLock<keys::PublicKey>>,
 }
-#[cfg(feature = "native-sftp")]
-impl client::Handler for KnownHost {
-    type Error = russh::Error;
-    async fn check_server_key(
-        &mut self,
-        key: &keys::PublicKey,
-    ) -> std::result::Result<bool, Self::Error> {
-        let accepted = if self.known.is_empty() {
-            self.choice
-                .as_ref()
-                .is_some_and(|c| c.confirm_ssh(key.fingerprint(keys::HashAlg::Sha256).to_string()))
-        } else {
-            self.known.contains(key)
-        };
-        Ok(accepted && self.seen.get_or_init(|| key.clone()) == key)
-    }
-}
-
-struct SessionSecret(Zeroizing<String>);
-impl std::fmt::Debug for SessionSecret {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("[REDACTED]")
-    }
-}
-impl std::ops::Deref for SessionSecret {
-    type Target = str;
-    fn deref(&self) -> &str {
-        self.0.as_str()
-    }
-}
 mod camera;
 mod export;
-pub use export::export_camera;
+
+struct SessionSecret(Zeroizing<String>);
 mod s3;
 enum Transport {
     Camera(camera::Session),
@@ -97,14 +66,6 @@ struct Entry {
     sftp_mtime: Option<u32>,
     confirmed_file: bool,
 }
-
-impl Entry {
-    fn change_tag(&self) -> Option<&str> {
-        self.etag
-            .as_deref()
-            .filter(|_| self.confirmed_file && !self.directory && !self.url.path().ends_with('/'))
-    }
-}
 /// One dialog owns one connection. Only indices from its current listing can be selected.
 pub struct Browser {
     ranges: flow::Flow,
@@ -117,89 +78,57 @@ pub struct Browser {
     host_lease: Arc<crate::admission::HostLease>,
     _connection: crate::connection::ConnectionId,
 }
-/// # Errors: returns an error when the operation fails.
-pub(crate) fn admission_host(text: &str) -> Result<String> {
-    let canonical = super::canonical_server(text)?;
-    let (_, rest) = canonical.split_once("://").ok_or(crate::StorageError::Invalid)?;
-    let authority = rest.split('/').next().unwrap_or(rest);
-    let host = if let Some(inner) = authority.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
-        inner.to_owned()
-    } else {
-        Url::parse(&canonical)
-            .map_err(|_| crate::StorageError::Invalid)?
-            .host_str()
-            .ok_or(crate::StorageError::Invalid)?
-            .to_owned()
-    };
-    let host = host.trim_end_matches('.').to_ascii_lowercase();
-    if host.is_empty() {
-        return Err(crate::StorageError::Invalid);
-    }
-    Ok(host)
+
+#[cfg(feature = "native-sftp")]
+struct SftpLogin {
+    hops: Vec<jump::Hop>,
+    read_flow: Arc<flow::Flow>,
+    write_flow: Arc<flow::Flow>,
+    preview_flow: Arc<flow::Flow>,
+    windows: crate::routes::Windows,
+    lease: Arc<crate::admission::HostLease>,
+    user: String,
+    password: SessionSecret,
+    agent: bool,
+    pinned: Arc<std::sync::OnceLock<keys::PublicKey>>,
 }
-/// # Errors: returns an error when the operation fails.
-pub(crate) fn endpoint(text: &str) -> Result<Url> {
-    super::address(text)?;
-    let text = super::canonical_server(text)?;
-    let text = if let Some(rest) = text.strip_prefix("davs://") {
-        format!("https://{rest}")
-    } else {
-        text
-    };
-    let mut url = Url::parse(&text).map_err(|_| crate::StorageError::Invalid)?;
-    if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "ftps" | "smb" | "s3")
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.host_str().is_none()
-        || url.query().is_some()
-        || url.fragment().is_some()
-    {
-        return Err(crate::StorageError::Invalid);
+#[cfg(feature = "native-sftp")]
+impl client::Handler for KnownHost {
+    type Error = russh::Error;
+    async fn check_server_key(
+        &mut self,
+        key: &keys::PublicKey,
+    ) -> std::result::Result<bool, Self::Error> {
+        let accepted = if self.known.is_empty() {
+            self.choice
+                .as_ref()
+                .is_some_and(|c| c.confirm_ssh(key.fingerprint(keys::HashAlg::Sha256).to_string()))
+        } else {
+            self.known.contains(key)
+        };
+        Ok(accepted && self.seen.get_or_init(|| key.clone()) == key)
     }
-    if !url.path().ends_with('/') {
-        url.path_segments_mut().map_err(|_| crate::StorageError::Invalid)?.push("");
+}
+impl std::fmt::Debug for SessionSecret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[REDACTED]")
     }
-    Ok(url)
 }
 
 mod picker;
-
-fn decode(s: &str) -> Result<String> {
-    percent_encoding::percent_decode_str(s)
-        .decode_utf8()
-        .map(|s| s.into_owned())
-        .map_err(|_| crate::StorageError::Invalid)
-}
-pub(super) fn component(scheme: &str, name: &str) -> bool {
-    if scheme == "smb" { smb::valid_component(name) } else { valid_name(name) }
+impl std::ops::Deref for SessionSecret {
+    type Target = str;
+    fn deref(&self) -> &str {
+        self.0.as_str()
+    }
 }
 
-fn valid_name(s: &str) -> bool {
-    !s.is_empty()
-        && !matches!(s, "." | "..")
-        && !s.contains(['/', '\\'])
-        && !s.chars().any(char::is_control)
-}
-
-async fn webdav_client(url: &Url, link: link::Link) -> Result<Client> {
-    let origin = url.clone();
-    let config = tokio::time::timeout(
-        std::time::Duration::from_secs(10),
-        tokio::task::spawn_blocking(move || tls::webdav(&origin)),
-    )
-    .await
-    .map_err(|_| crate::StorageError::Connection)?
-    .map_err(|_| crate::StorageError::Connection)??;
-    ensure_tls_provider();
-    Client::builder()
-        .https_only(true)
-        .pool_max_idle_per_host(0)
-        .tls_backend_preconfigured(config)
-        .redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(Duration::from_secs(link.seconds(8)))
-        .timeout(Duration::from_secs(link.seconds(20)))
-        .build()
-        .map_err(|_| crate::StorageError::Connection)
+impl Entry {
+    fn change_tag(&self) -> Option<&str> {
+        self.etag
+            .as_deref()
+            .filter(|_| self.confirmed_file && !self.directory && !self.url.path().ends_with('/'))
+    }
 }
 
 impl Browser {
@@ -814,101 +743,6 @@ impl Browser {
         Ok(view)
     }
 }
-
-#[cfg(feature = "native-sftp")]
-mod space;
-#[cfg(feature = "native-sftp")]
-use space::sftp_space;
-
-fn children(url: &Url, names: Vec<(String, bool)>) -> Result<Vec<Entry>> {
-    if names.len() > MAX_ROWS {
-        return Err(crate::StorageError::Limit);
-    }
-    let mut entries = Vec::with_capacity(names.len());
-    for (label, directory) in names {
-        if !valid_name(&label) {
-            continue;
-        }
-        let mut child = url.clone();
-        child
-            .path_segments_mut()
-            .map_err(|_| crate::StorageError::Invalid)?
-            .pop_if_empty()
-            .push(&label);
-        if directory {
-            child.path_segments_mut().map_err(|_| crate::StorageError::Invalid)?.push("");
-        }
-        entries.push(Entry {
-            label,
-            url: child,
-            directory,
-            etag: None,
-            listed_size: None,
-            sftp_mtime: None,
-            confirmed_file: false,
-        });
-    }
-    Ok(entries)
-}
-fn conditional(request: reqwest::RequestBuilder, etag: Option<&str>) -> reqwest::RequestBuilder {
-    if let Some(tag) = etag { request.header("If-Match", tag) } else { request }
-}
-fn strong_tag(tag: &str) -> Option<String> {
-    let tag = tag.trim();
-    let body = tag.strip_prefix('"')?.strip_suffix('"')?;
-    (!body.contains('"') && !body.chars().any(char::is_control)).then(|| tag.to_owned())
-}
-async fn send(
-    request: reqwest::RequestBuilder,
-    user: &str,
-    password: &str,
-) -> Result<reqwest::Response> {
-    crate::protocol::clear();
-    let request = if user.is_empty() { request } else { request.basic_auth(user, Some(password)) };
-    let response = request.send().await.map_err(|e| {
-        if e.is_timeout() { crate::StorageError::Timeout } else { crate::StorageError::Connection }
-    })?;
-    let failure =
-        |code| Err(crate::protocol::status("HTTP", u32::from(response.status().as_u16()), code));
-    match response.status().as_u16() {
-        401 | 403 => failure(crate::StorageError::SignIn),
-        404 => failure(crate::StorageError::MissingFolder),
-        423 => failure(crate::StorageError::Locked),
-        507 => failure(crate::StorageError::NoSpace),
-        _ => Ok(response),
-    }
-}
-
-mod auth;
-pub mod bridge;
-mod dav;
-mod flow;
-mod ftp;
-#[cfg(feature = "native-sftp")]
-mod jump;
-mod link;
-#[cfg(feature = "native-sftp")]
-mod pipeline;
-mod tls;
-pub use ftp::CertificateChoice;
-mod smb;
-mod transfer;
-pub use auth::forget;
-pub use transfer::pump;
-
-#[cfg(feature = "native-sftp")]
-struct SftpLogin {
-    hops: Vec<jump::Hop>,
-    read_flow: Arc<flow::Flow>,
-    write_flow: Arc<flow::Flow>,
-    preview_flow: Arc<flow::Flow>,
-    windows: crate::routes::Windows,
-    lease: Arc<crate::admission::HostLease>,
-    user: String,
-    password: SessionSecret,
-    agent: bool,
-    pinned: Arc<std::sync::OnceLock<keys::PublicKey>>,
-}
 #[cfg(feature = "native-sftp")]
 impl SftpLogin {
     #[must_use = "handle the opened resource or propagate the failure"]
@@ -1006,6 +840,172 @@ impl SftpLogin {
 
         session.set_timeout(link.seconds(10)).await;
         Ok((handle, Arc::new(session)))
+    }
+}
+
+/// Publish names and types before slow optional attributes become available.
+pub async fn observe_listing<T>(
+    future: impl Future<Output = T>,
+    emit: impl Fn(String) + Send + 'static,
+) -> T {
+    EARLY_ROWS.scope(Box::new(emit), future).await
+}
+
+#[cfg(feature = "native-sftp")]
+mod space;
+/// # Errors: returns an error when the operation fails.
+pub(crate) fn admission_host(text: &str) -> Result<String> {
+    let canonical = super::canonical_server(text)?;
+    let (_, rest) = canonical.split_once("://").ok_or(crate::StorageError::Invalid)?;
+    let authority = rest.split('/').next().unwrap_or(rest);
+    let host = if let Some(inner) = authority.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
+        inner.to_owned()
+    } else {
+        Url::parse(&canonical)
+            .map_err(|_| crate::StorageError::Invalid)?
+            .host_str()
+            .ok_or(crate::StorageError::Invalid)?
+            .to_owned()
+    };
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if host.is_empty() {
+        return Err(crate::StorageError::Invalid);
+    }
+    Ok(host)
+}
+/// # Errors: returns an error when the operation fails.
+pub(crate) fn endpoint(text: &str) -> Result<Url> {
+    super::address(text)?;
+    let text = super::canonical_server(text)?;
+    let text = if let Some(rest) = text.strip_prefix("davs://") {
+        format!("https://{rest}")
+    } else {
+        text
+    };
+    let mut url = Url::parse(&text).map_err(|_| crate::StorageError::Invalid)?;
+    if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "ftps" | "smb" | "s3")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.host_str().is_none()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(crate::StorageError::Invalid);
+    }
+    if !url.path().ends_with('/') {
+        url.path_segments_mut().map_err(|_| crate::StorageError::Invalid)?.push("");
+    }
+    Ok(url)
+}
+
+fn decode(s: &str) -> Result<String> {
+    percent_encoding::percent_decode_str(s)
+        .decode_utf8()
+        .map(|s| s.into_owned())
+        .map_err(|_| crate::StorageError::Invalid)
+}
+pub(super) fn component(scheme: &str, name: &str) -> bool {
+    if scheme == "smb" { smb::valid_component(name) } else { valid_name(name) }
+}
+
+fn valid_name(s: &str) -> bool {
+    !s.is_empty()
+        && !matches!(s, "." | "..")
+        && !s.contains(['/', '\\'])
+        && !s.chars().any(char::is_control)
+}
+
+mod auth;
+pub mod bridge;
+mod dav;
+mod flow;
+mod ftp;
+#[cfg(feature = "native-sftp")]
+mod jump;
+mod link;
+#[cfg(feature = "native-sftp")]
+mod pipeline;
+mod tls;
+
+async fn webdav_client(url: &Url, link: link::Link) -> Result<Client> {
+    let origin = url.clone();
+    let config = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        tokio::task::spawn_blocking(move || tls::webdav(&origin)),
+    )
+    .await
+    .map_err(|_| crate::StorageError::Connection)?
+    .map_err(|_| crate::StorageError::Connection)??;
+    ensure_tls_provider();
+    Client::builder()
+        .https_only(true)
+        .pool_max_idle_per_host(0)
+        .tls_backend_preconfigured(config)
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(link.seconds(8)))
+        .timeout(Duration::from_secs(link.seconds(20)))
+        .build()
+        .map_err(|_| crate::StorageError::Connection)
+}
+mod smb;
+mod transfer;
+
+fn children(url: &Url, names: Vec<(String, bool)>) -> Result<Vec<Entry>> {
+    if names.len() > MAX_ROWS {
+        return Err(crate::StorageError::Limit);
+    }
+    let mut entries = Vec::with_capacity(names.len());
+    for (label, directory) in names {
+        if !valid_name(&label) {
+            continue;
+        }
+        let mut child = url.clone();
+        child
+            .path_segments_mut()
+            .map_err(|_| crate::StorageError::Invalid)?
+            .pop_if_empty()
+            .push(&label);
+        if directory {
+            child.path_segments_mut().map_err(|_| crate::StorageError::Invalid)?.push("");
+        }
+        entries.push(Entry {
+            label,
+            url: child,
+            directory,
+            etag: None,
+            listed_size: None,
+            sftp_mtime: None,
+            confirmed_file: false,
+        });
+    }
+    Ok(entries)
+}
+fn conditional(request: reqwest::RequestBuilder, etag: Option<&str>) -> reqwest::RequestBuilder {
+    if let Some(tag) = etag { request.header("If-Match", tag) } else { request }
+}
+fn strong_tag(tag: &str) -> Option<String> {
+    let tag = tag.trim();
+    let body = tag.strip_prefix('"')?.strip_suffix('"')?;
+    (!body.contains('"') && !body.chars().any(char::is_control)).then(|| tag.to_owned())
+}
+async fn send(
+    request: reqwest::RequestBuilder,
+    user: &str,
+    password: &str,
+) -> Result<reqwest::Response> {
+    crate::protocol::clear();
+    let request = if user.is_empty() { request } else { request.basic_auth(user, Some(password)) };
+    let response = request.send().await.map_err(|e| {
+        if e.is_timeout() { crate::StorageError::Timeout } else { crate::StorageError::Connection }
+    })?;
+    let failure =
+        |code| Err(crate::protocol::status("HTTP", u32::from(response.status().as_u16()), code));
+    match response.status().as_u16() {
+        401 | 403 => failure(crate::StorageError::SignIn),
+        404 => failure(crate::StorageError::MissingFolder),
+        423 => failure(crate::StorageError::Locked),
+        507 => failure(crate::StorageError::NoSpace),
+        _ => Ok(response),
     }
 }
 

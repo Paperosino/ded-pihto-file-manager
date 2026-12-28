@@ -4,6 +4,26 @@ use hics_fm_core::Uri;
 use hics_fm_vfs::{FileHandle, OpContext, ReadRequest, ReadSource, VfsError};
 use std::{fs::File, os::unix::fs::FileExt, sync::Arc};
 
+const OPEN_FLAGS: i32 = libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY;
+
+struct LocalFile(Arc<File>, Uri, bool);
+
+impl ReadSource for LocalFile {
+    fn read_at(&self, offset: u64, length: usize, cx: OpContext) -> ReadRequest {
+        let file = self.0.clone();
+        let uri = self.1.clone();
+        if self.2 {
+            return crate::mounted_read::read(file, uri, offset, length, bounded(cx));
+        }
+        blocking::run(bounded(cx), move || {
+            let mut data = vec![0; length];
+            let n = file.read_at(&mut data, offset).map_err(|e| VfsError::from_io(e, &uri))?;
+            data.truncate(n);
+            Ok(data)
+        })
+    }
+}
+
 // A file URI may refer to a stalled NFS/FUSE mount. Include queue time
 // in the per-open and per-read budget without extending caller deadlines.
 pub(super) fn bounded(mut cx: OpContext) -> OpContext {
@@ -11,10 +31,6 @@ pub(super) fn bounded(mut cx: OpContext) -> OpContext {
     cx.deadline = Some(cx.deadline.map_or(limit, |at| at.min(limit)));
     cx
 }
-
-const OPEN_FLAGS: i32 = libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY;
-
-struct LocalFile(Arc<File>, Uri, bool);
 
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(uri: Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
@@ -64,22 +80,6 @@ pub(super) fn open_error(error: std::io::Error, uri: &Uri) -> VfsError {
         VfsError::Unsupported { op: "open_read", scheme: "file" }
     } else {
         VfsError::from_io(error, uri)
-    }
-}
-
-impl ReadSource for LocalFile {
-    fn read_at(&self, offset: u64, length: usize, cx: OpContext) -> ReadRequest {
-        let file = self.0.clone();
-        let uri = self.1.clone();
-        if self.2 {
-            return crate::mounted_read::read(file, uri, offset, length, bounded(cx));
-        }
-        blocking::run(bounded(cx), move || {
-            let mut data = vec![0; length];
-            let n = file.read_at(&mut data, offset).map_err(|e| VfsError::from_io(e, &uri))?;
-            data.truncate(n);
-            Ok(data)
-        })
     }
 }
 

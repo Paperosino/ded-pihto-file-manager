@@ -1,8 +1,26 @@
 //! Authentication scoped to one validated endpoint and one login.
 use super::*;
 use gio::prelude::CancellableExt;
+#[cfg(feature = "native-sftp")]
+pub(super) use hosts::{known_keys, remember_key};
 use libsecret::{Schema, SchemaAttributeType, SchemaFlags};
 use std::collections::HashMap;
+
+struct Cancel(gio::Cancellable);
+
+#[cfg(feature = "native-sftp")]
+mod hosts;
+
+pub(super) enum Operation {
+    Load,
+    Save(Zeroizing<String>),
+    Forget,
+}
+impl Drop for Cancel {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
+}
 
 // Use the same policy for initial connections and every reconnect.
 #[cfg(feature = "native-sftp")]
@@ -70,24 +88,6 @@ pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) ->
         }
     }
     Err(crate::StorageError::Agent)
-}
-
-#[cfg(feature = "native-sftp")]
-mod hosts;
-#[cfg(feature = "native-sftp")]
-pub(super) use hosts::{known_keys, remember_key};
-
-struct Cancel(gio::Cancellable);
-impl Drop for Cancel {
-    fn drop(&mut self) {
-        self.0.cancel();
-    }
-}
-
-pub(super) enum Operation {
-    Load,
-    Save(Zeroizing<String>),
-    Forget,
 }
 
 /// # Errors: returns an error when the operation fails.

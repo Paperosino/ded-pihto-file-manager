@@ -1,11 +1,6 @@
 //! Pure admission decisions shared with the bounded Loom models.
 use std::time::{Duration, Instant};
 
-/// A stopped or superseded subscription must never mutate the current listing.
-pub(super) fn current(cancelled: bool, generation: u64, serial: u64) -> bool {
-    !cancelled && generation == serial
-}
-
 /// The kernel batches incoming records. Also limit *applied* model changes:
 /// a slow scan may finish with another complete burst already queued.
 #[derive(Default)]
@@ -37,6 +32,11 @@ impl WatchGate {
         self.pending = false;
         Admission::Start
     }
+}
+
+/// A stopped or superseded subscription must never mutate the current listing.
+pub(super) fn current(cancelled: bool, generation: u64, serial: u64) -> bool {
+    !cancelled && generation == serial
 }
 
 /// Each worker has a single delivery slot. A discarded callback is not

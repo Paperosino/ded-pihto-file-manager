@@ -13,6 +13,7 @@ use std::{
     sync::Mutex,
     time::{Duration, Instant},
 };
+static CACHE: Mutex<Cache> = Mutex::new(Cache(VecDeque::new()));
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Key {
@@ -50,7 +51,70 @@ impl Cache {
         self.0.push_back((key, now, caps));
     }
 }
-static CACHE: Mutex<Cache> = Mutex::new(Cache(VecDeque::new()));
+impl crate::LocalBackend {
+    /// Blocking worker entry point. Returns capabilities, unique mount ID and cache hit.
+    pub fn probe_volume(
+        &self,
+        path: &Path,
+        ctx: &OpContext,
+    ) -> io::Result<(VolumeCapabilities, u64, bool)> {
+        check(ctx)?;
+        let flags = OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
+        let parent = hics_fm_vfs::resolution::endpoint(path, flags | OFlags::PATH)?;
+        let stat = fs::statx(
+            &parent,
+            "",
+            AtFlags::EMPTY_PATH,
+            StatxFlags::from_bits_retain(UNIQUE_MOUNT_MASK),
+        )?;
+        if stat.stx_mask & UNIQUE_MOUNT_MASK == 0 {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        let key = Key {
+            dev: parent.metadata()?.dev(),
+            mount: stat.stx_mnt_id,
+            magic: fs::fstatfs(&parent)?.f_type,
+            namespace: crate::listing_volume::mounted(&parent)?,
+        };
+        if let Some(caps) = CACHE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .lookup(key.clone(), Instant::now())
+        {
+            return Ok((caps, key.mount, true));
+        }
+        let random = crate::namespace::nonce()?;
+        let name = format!(".hics-probe-{:032x}", u128::from_le_bytes(random));
+        fs::mkdirat(&parent, name.as_str(), Mode::RWXU)?;
+        let child = crate::namespace::beneath(
+            &parent,
+            name.as_str(),
+            flags | OFlags::RDONLY,
+            Mode::empty(),
+        )
+        .map(File::from);
+        let result = match &child {
+            Ok(dir) => measure(dir, ctx),
+            Err(e) => Err((*e).into()),
+        };
+        if let Ok(dir) = child {
+            let now = fs::statat(&parent, name.as_str(), AtFlags::SYMLINK_NOFOLLOW)?;
+            let held = dir.metadata()?;
+            if (now.st_dev, now.st_ino) != (held.dev(), held.ino()) {
+                return Err(io::Error::other("probe directory replaced"));
+            }
+        }
+        fs::unlinkat(&parent, name.as_str(), AtFlags::REMOVEDIR)?;
+        let caps = result?;
+        check(ctx)?;
+        CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).store(
+            key.clone(),
+            Instant::now(),
+            caps,
+        );
+        Ok((caps, key.mount, false))
+    }
+}
 
 fn check(ctx: &OpContext) -> io::Result<()> {
     ctx.check().map_err(|e| io::Error::new(io::ErrorKind::Interrupted, e.to_string()))
@@ -127,70 +191,6 @@ fn measure(dir: &File, ctx: &OpContext) -> io::Result<VolumeCapabilities> {
     let acl = attribute(&src, "system.posix_acl_access", &bytes)?;
     check(ctx)?;
     Ok(VolumeCapabilities { reflink, sparse, xattr, acl, btime })
-}
-impl crate::LocalBackend {
-    /// Blocking worker entry point. Returns capabilities, unique mount ID and cache hit.
-    pub fn probe_volume(
-        &self,
-        path: &Path,
-        ctx: &OpContext,
-    ) -> io::Result<(VolumeCapabilities, u64, bool)> {
-        check(ctx)?;
-        let flags = OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
-        let parent = hics_fm_vfs::resolution::endpoint(path, flags | OFlags::PATH)?;
-        let stat = fs::statx(
-            &parent,
-            "",
-            AtFlags::EMPTY_PATH,
-            StatxFlags::from_bits_retain(UNIQUE_MOUNT_MASK),
-        )?;
-        if stat.stx_mask & UNIQUE_MOUNT_MASK == 0 {
-            return Err(io::ErrorKind::Unsupported.into());
-        }
-        let key = Key {
-            dev: parent.metadata()?.dev(),
-            mount: stat.stx_mnt_id,
-            magic: fs::fstatfs(&parent)?.f_type,
-            namespace: crate::listing_volume::mounted(&parent)?,
-        };
-        if let Some(caps) = CACHE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .lookup(key.clone(), Instant::now())
-        {
-            return Ok((caps, key.mount, true));
-        }
-        let random = crate::namespace::nonce()?;
-        let name = format!(".hics-probe-{:032x}", u128::from_le_bytes(random));
-        fs::mkdirat(&parent, name.as_str(), Mode::RWXU)?;
-        let child = crate::namespace::beneath(
-            &parent,
-            name.as_str(),
-            flags | OFlags::RDONLY,
-            Mode::empty(),
-        )
-        .map(File::from);
-        let result = match &child {
-            Ok(dir) => measure(dir, ctx),
-            Err(e) => Err((*e).into()),
-        };
-        if let Ok(dir) = child {
-            let now = fs::statat(&parent, name.as_str(), AtFlags::SYMLINK_NOFOLLOW)?;
-            let held = dir.metadata()?;
-            if (now.st_dev, now.st_ino) != (held.dev(), held.ino()) {
-                return Err(io::Error::other("probe directory replaced"));
-            }
-        }
-        fs::unlinkat(&parent, name.as_str(), AtFlags::REMOVEDIR)?;
-        let caps = result?;
-        check(ctx)?;
-        CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).store(
-            key.clone(),
-            Instant::now(),
-            caps,
-        );
-        Ok((caps, key.mount, false))
-    }
 }
 
 #[cfg(test)]

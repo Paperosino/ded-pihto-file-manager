@@ -14,14 +14,50 @@ use hics_fm_vfs::{
 use std::{error::Error, fs, os::unix::ffi::OsStrExt};
 use tempfile::TempDir;
 
-type Test = Result<(), Box<dyn Error>>;
-
 const HELLO: &[u8] = b"hello from the raw TAR fixture\n";
 const SPACED: &[u8] = b"name with a space\n";
 const DEEP: &[u8] = b"deep payload from the raw TAR fixture\n";
 const TOP: &[u8] = b"top level payload\n";
 const BIG_LEN: usize = 1024 * 1024 + 37;
 const READ_CHUNK: u32 = 64 * 1024;
+
+type Test = Result<(), Box<dyn Error>>;
+
+struct Fixture {
+    _dir: TempDir,
+    root: String,
+    big: Vec<u8>,
+}
+
+impl Fixture {
+    fn new() -> Result<Self, Box<dyn Error>> {
+        let dir = tempfile::tempdir()?;
+        let archive = dir.path().join("fixture #1!.tar");
+        let big = big_payload();
+        fs::write(&archive, raw_tar(&big)?)?;
+
+        // Plausible local fallback targets. Every one differs from the TAR member.
+        let decoys = dir.path().join("dir");
+        fs::create_dir_all(decoys.join("nested"))?;
+        fs::write(decoys.join("hello.txt"), b"LOCAL DECOY, not the TAR payload\n")?;
+        fs::write(decoys.join("with space.txt"), b"LOCAL DECOY with space\n")?;
+        fs::write(decoys.join("not-in-archive.txt"), b"LOCAL DECOY missing member\n")?;
+        fs::write(decoys.join("nested").join("deep.txt"), b"LOCAL DECOY deep\n")?;
+        fs::write(dir.path().join("top.bin"), b"LOCAL DECOY top\n")?;
+        fs::write(dir.path().join("big.bin"), b"LOCAL DECOY big\n")?;
+        fs::write(dir.path().join("local-only.txt"), b"LOCAL ONLY\n")?;
+        let literal = dir.path().join("fixture #1!.tar!").join("dir");
+        fs::create_dir_all(&literal)?;
+        fs::write(literal.join("hello.txt"), b"LOCAL DECOY literal URI path\n")?;
+
+        let root = format!("archive://{}!/", encode(archive.as_os_str().as_bytes()));
+        Ok(Self { _dir: dir, root, big })
+    }
+
+    fn uri(&self, member: &str) -> Result<Uri, Box<dyn Error>> {
+        Ok(Uri::parse(&format!("{}{}", self.root, encode(member.as_bytes())))?)
+    }
+}
 
 fn cx() -> OpContext {
     OpContext::new(DirGeneration(1))
@@ -107,42 +143,6 @@ fn encode(bytes: &[u8]) -> String {
         }
     }
     encoded
-}
-
-struct Fixture {
-    _dir: TempDir,
-    root: String,
-    big: Vec<u8>,
-}
-
-impl Fixture {
-    fn new() -> Result<Self, Box<dyn Error>> {
-        let dir = tempfile::tempdir()?;
-        let archive = dir.path().join("fixture #1!.tar");
-        let big = big_payload();
-        fs::write(&archive, raw_tar(&big)?)?;
-
-        // Plausible local fallback targets. Every one differs from the TAR member.
-        let decoys = dir.path().join("dir");
-        fs::create_dir_all(decoys.join("nested"))?;
-        fs::write(decoys.join("hello.txt"), b"LOCAL DECOY, not the TAR payload\n")?;
-        fs::write(decoys.join("with space.txt"), b"LOCAL DECOY with space\n")?;
-        fs::write(decoys.join("not-in-archive.txt"), b"LOCAL DECOY missing member\n")?;
-        fs::write(decoys.join("nested").join("deep.txt"), b"LOCAL DECOY deep\n")?;
-        fs::write(dir.path().join("top.bin"), b"LOCAL DECOY top\n")?;
-        fs::write(dir.path().join("big.bin"), b"LOCAL DECOY big\n")?;
-        fs::write(dir.path().join("local-only.txt"), b"LOCAL ONLY\n")?;
-        let literal = dir.path().join("fixture #1!.tar!").join("dir");
-        fs::create_dir_all(&literal)?;
-        fs::write(literal.join("hello.txt"), b"LOCAL DECOY literal URI path\n")?;
-
-        let root = format!("archive://{}!/", encode(archive.as_os_str().as_bytes()));
-        Ok(Self { _dir: dir, root, big })
-    }
-
-    fn uri(&self, member: &str) -> Result<Uri, Box<dyn Error>> {
-        Ok(Uri::parse(&format!("{}{}", self.root, encode(member.as_bytes())))?)
-    }
 }
 
 async fn list_children(

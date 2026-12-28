@@ -6,18 +6,13 @@ pub(super) struct Pair {
     pub(super) other: Option<LocalIdentity>,
 }
 
+type UndoOffers = (Option<(OpId, bool)>, Option<OpId>, bool);
+
 impl std::ops::Deref for Pair {
     type Target = BatchRenameEntry;
     fn deref(&self) -> &Self::Target {
         &self.row
     }
-}
-
-fn volume(id: LocalIdentity) -> (u32, u32, Option<u64>) {
-    (id.device_major, id.device_minor, id.mount_id)
-}
-fn leaf(uri: &Uri) -> &[u8] {
-    uri.local_bytes().rsplit(|b| *b == b'/').next().unwrap_or_default()
 }
 impl Pair {
     pub(super) fn reverse(&mut self) {
@@ -53,8 +48,6 @@ impl Pair {
                 .all(|id| id.birth.is_some() && volume(*id) == volume(other))
     }
 }
-
-type UndoOffers = (Option<(OpId, bool)>, Option<OpId>, bool);
 
 impl Journal {
     pub(crate) fn is_move_group(&self, id: OpId) -> bool {
@@ -163,4 +156,11 @@ impl OperationEngine {
             .into()),
         }
     }
+}
+
+fn volume(id: LocalIdentity) -> (u32, u32, Option<u64>) {
+    (id.device_major, id.device_minor, id.mount_id)
+}
+fn leaf(uri: &Uri) -> &[u8] {
+    uri.local_bytes().rsplit(|b| *b == b'/').next().unwrap_or_default()
 }

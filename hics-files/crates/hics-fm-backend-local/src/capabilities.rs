@@ -70,22 +70,6 @@ pub struct CapabilitySet {
     /// User-namespace root id for revision 3, absent for revisions 1 and 2.
     pub root_id: Option<u32>,
 }
-
-fn names(mut bits: u64, long: bool) -> io::Result<Vec<&'static str>> {
-    let (allowed, count) =
-        if long { (u64::MAX, NAMES.len()) } else { (u64::from(u32::MAX), NAMES.len().min(32)) };
-    if bits & !allowed != 0 || (bits >> count) != 0 {
-        return Err(io::Error::other("capability bits exceed the known Linux set"));
-    }
-    let mut result = Vec::new();
-    for (index, name) in NAMES.iter().enumerate().take(count) {
-        if bits & (1_u64 << index) != 0 {
-            result.push(*name);
-        }
-        bits &= !(1_u64 << index);
-    }
-    Ok(result)
-}
 /// Result of reading one object's `security.capability` attribute.
 ///
 /// The causes are intentionally distinct: absence is a normal fact, while a denied
@@ -106,6 +90,22 @@ pub enum CapabilityInspection {
     Unreadable,
     /// The attribute exists but its bytes are not a supported capability value.
     Invalid,
+}
+
+fn names(mut bits: u64, long: bool) -> io::Result<Vec<&'static str>> {
+    let (allowed, count) =
+        if long { (u64::MAX, NAMES.len()) } else { (u64::from(u32::MAX), NAMES.len().min(32)) };
+    if bits & !allowed != 0 || (bits >> count) != 0 {
+        return Err(io::Error::other("capability bits exceed the known Linux set"));
+    }
+    let mut result = Vec::new();
+    for (index, name) in NAMES.iter().enumerate().take(count) {
+        if bits & (1_u64 << index) != 0 {
+            result.push(*name);
+        }
+        bits &= !(1_u64 << index);
+    }
+    Ok(result)
 }
 fn classify_read(error: &io::Error) -> CapabilityInspection {
     match error.raw_os_error() {

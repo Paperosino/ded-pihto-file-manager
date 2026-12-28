@@ -15,170 +15,6 @@
 //! rather than discovered by a user.
 use std::fmt;
 
-/// One command the application exposes.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-#[non_exhaustive]
-pub enum Command {
-    /// Copy the selection to the clipboard.
-    Copy,
-    /// Cut the selection to the clipboard.
-    Cut,
-    /// Paste the clipboard.
-    Paste,
-    /// Paste with an explicit mode.
-    PasteAs,
-    /// Paste into a chosen folder.
-    PasteIntoFolder,
-    /// Move the selection to the trash.
-    Trash,
-    /// Remove permanently, with confirmation.
-    DeletePermanently,
-    /// Undo the last operation.
-    Undo,
-    /// Redo.
-    Redo,
-    /// Select every visible row.
-    SelectAll,
-    /// Invert the selection.
-    InvertSelection,
-    /// Clear the selection.
-    ClearSelection,
-    /// Show the quick view of the current row.
-    QuickView,
-    /// Show properties.
-    Properties,
-    /// Create a folder.
-    NewFolder,
-    /// Create an empty file.
-    NewFile,
-    /// Rename the selection.
-    Rename,
-    /// Show or hide hidden entries.
-    ToggleHidden,
-    /// Search and run registered actions.
-    Palette,
-    /// Open the filter bar.
-    Filter,
-    /// Refresh the folder.
-    Refresh,
-    /// Go up one level.
-    GoUp,
-    /// Go back in history.
-    GoBack,
-    /// Go forward in history.
-    GoForward,
-    /// Go home.
-    GoHome,
-    /// Close the window or the current panel.
-    Close,
-}
-
-/// One key chord, kept in portable text plus the modifiers that matter for the rules.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Chord {
-    /// `QKeySequence::PortableText` spelling, e.g. `Ctrl+Shift+V`.
-    pub text: &'static str,
-    /// Whether Control participates.
-    pub ctrl: bool,
-    /// Whether Alt participates.
-    pub alt: bool,
-    /// Whether Shift participates.
-    pub shift: bool,
-    /// Whether Meta/Super participates.
-    pub meta: bool,
-}
-
-impl Chord {
-    /// Build a chord and derive its modifier flags from the portable text.
-    #[must_use]
-    pub const fn new(text: &'static str) -> Self {
-        Self {
-            text,
-            ctrl: contains(text, "Ctrl+"),
-            alt: contains(text, "Alt+"),
-            shift: contains(text, "Shift+"),
-            meta: contains(text, "Meta+"),
-        }
-    }
-
-    /// Whether this chord is `Ctrl+Alt+…`, which the spec forbids as a primary binding.
-    #[must_use]
-    pub fn is_ctrl_alt(&self) -> bool {
-        self.ctrl && self.alt
-    }
-}
-
-/// Const-context substring test, so the table can be written as constants.
-const fn contains(text: &str, needle: &str) -> bool {
-    let mut tail = text.as_bytes();
-    if needle.is_empty() {
-        return true;
-    }
-    while let Some((_, rest)) = tail.split_first() {
-        let mut candidate = tail;
-        let mut pattern = needle.as_bytes();
-        while let (Some((actual, next)), Some((wanted, remaining))) =
-            (candidate.split_first(), pattern.split_first())
-        {
-            if *actual != *wanted {
-                break;
-            }
-            candidate = next;
-            pattern = remaining;
-        }
-        if pattern.is_empty() {
-            return true;
-        }
-        tail = rest;
-    }
-    false
-}
-
-impl fmt::Display for Command {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = match self {
-            Self::Copy => "copy",
-            Self::Cut => "cut",
-            Self::Paste => "paste",
-            Self::PasteAs => "paste-as",
-            Self::PasteIntoFolder => "paste-into-folder",
-            Self::Trash => "trash",
-            Self::DeletePermanently => "delete-permanently",
-            Self::Undo => "undo",
-            Self::Redo => "redo",
-            Self::SelectAll => "select-all",
-            Self::InvertSelection => "invert-selection",
-            Self::ClearSelection => "clear-selection",
-            Self::QuickView => "quick-view",
-            Self::Properties => "properties",
-            Self::NewFolder => "new-folder",
-            Self::NewFile => "new-file",
-            Self::Rename => "rename",
-            Self::ToggleHidden => "toggle-hidden",
-            Self::Palette => "command-palette",
-            Self::Filter => "filter",
-            Self::Refresh => "refresh",
-            Self::GoUp => "go-up",
-            Self::GoBack => "go-back",
-            Self::GoForward => "go-forward",
-            Self::GoHome => "go-home",
-            Self::Close => "close",
-        };
-        formatter.write_str(name)
-    }
-}
-
-/// A command with its primary chord and an optional alternative.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Binding {
-    /// The command.
-    pub command: Command,
-    /// The primary chord.
-    pub primary: Chord,
-    /// A secondary chord, when the spec lists one.
-    pub alternative: Option<Chord>,
-}
-
 /// The default bindings, transcribed from the spec's §7 table.
 ///
 /// Only the rows whose chords the spec states exactly are listed; the table grows as more
@@ -264,6 +100,90 @@ pub const DEFAULT_BINDINGS: &[Binding] = &[
     Binding { command: Command::Close, primary: Chord::new("Ctrl+W"), alternative: None },
 ];
 
+/// One command the application exposes.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[non_exhaustive]
+pub enum Command {
+    /// Copy the selection to the clipboard.
+    Copy,
+    /// Cut the selection to the clipboard.
+    Cut,
+    /// Paste the clipboard.
+    Paste,
+    /// Paste with an explicit mode.
+    PasteAs,
+    /// Paste into a chosen folder.
+    PasteIntoFolder,
+    /// Move the selection to the trash.
+    Trash,
+    /// Remove permanently, with confirmation.
+    DeletePermanently,
+    /// Undo the last operation.
+    Undo,
+    /// Redo.
+    Redo,
+    /// Select every visible row.
+    SelectAll,
+    /// Invert the selection.
+    InvertSelection,
+    /// Clear the selection.
+    ClearSelection,
+    /// Show the quick view of the current row.
+    QuickView,
+    /// Show properties.
+    Properties,
+    /// Create a folder.
+    NewFolder,
+    /// Create an empty file.
+    NewFile,
+    /// Rename the selection.
+    Rename,
+    /// Show or hide hidden entries.
+    ToggleHidden,
+    /// Search and run registered actions.
+    Palette,
+    /// Open the filter bar.
+    Filter,
+    /// Refresh the folder.
+    Refresh,
+    /// Go up one level.
+    GoUp,
+    /// Go back in history.
+    GoBack,
+    /// Go forward in history.
+    GoForward,
+    /// Go home.
+    GoHome,
+    /// Close the window or the current panel.
+    Close,
+}
+
+/// One key chord, kept in portable text plus the modifiers that matter for the rules.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Chord {
+    /// `QKeySequence::PortableText` spelling, e.g. `Ctrl+Shift+V`.
+    pub text: &'static str,
+    /// Whether Control participates.
+    pub ctrl: bool,
+    /// Whether Alt participates.
+    pub alt: bool,
+    /// Whether Shift participates.
+    pub shift: bool,
+    /// Whether Meta/Super participates.
+    pub meta: bool,
+}
+
+/// A command with its primary chord and an optional alternative.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Binding {
+    /// The command.
+    pub command: Command,
+    /// The primary chord.
+    pub primary: Chord,
+    /// A secondary chord, when the spec lists one.
+    pub alternative: Option<Chord>,
+}
+
 /// A rule violation found by [`validate`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
@@ -283,6 +203,210 @@ pub enum Violation {
     },
     /// The chord text is not in portable form.
     NotPortable(Command, &'static str),
+}
+
+/// What `Escape` should do, given everything currently open (REQ-KBD-013/014/015).
+///
+/// The rule is "one level per press", and the order matters: the most recent thing the user
+/// opened must close first. A single `if/else` chain in the interface can express that, but
+/// it cannot be *checked*, and the specification's own test is about ordering — press
+/// Escape three times over three open things and watch each one close in turn.
+///
+/// Escape never closes the window and never cancels a running operation: a user pressing
+/// Escape while a copy is in progress is dismissing the panel they were looking at, not
+/// abandoning their data transfer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum EscapeLayer {
+    /// A find/filter field has text.
+    Filter,
+    /// The quick view panel is open.
+    QuickView,
+    /// A modal dialog is open.
+    Dialog,
+    /// An open context menu.
+    Menu,
+    /// A rename field is active.
+    Rename,
+    /// A new-folder field is active.
+    NewFolder,
+    /// The type-ahead buffer has characters.
+    TypeAhead,
+    /// Rows are selected.
+    Selection,
+    /// Nothing left to dismiss.
+    Nothing,
+}
+
+/// What is currently open, from the interface's point of view.
+///
+/// Dismiss one layer per keypress.
+///
+/// ```
+/// use hics_fm_core::{EscapeLayer, EscapeState};
+/// let state = EscapeState { filter: false, quick_view: false, dialog: true, menu: true,
+///     rename: false, new_folder: false, type_ahead: false, selection: true };
+/// assert_eq!(state.depth(), 3);
+/// assert_eq!(state.next_layer(), EscapeLayer::Dialog);
+/// assert_eq!(state.dismiss().next_layer(), EscapeLayer::Menu);
+/// assert_eq!(state.dismiss().dismiss().next_layer(), EscapeLayer::Selection);
+/// ```
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EscapeState {
+    /// The filter field has text.
+    pub filter: bool,
+    /// The quick view is showing.
+    pub quick_view: bool,
+    /// A modal dialog is open.
+    pub dialog: bool,
+    /// A context menu is open.
+    pub menu: bool,
+    /// A rename field is active.
+    pub rename: bool,
+    /// A new-folder field is active.
+    pub new_folder: bool,
+    /// The type-ahead buffer is non-empty.
+    pub type_ahead: bool,
+    /// Something is selected.
+    pub selection: bool,
+}
+
+impl Chord {
+    /// Build a chord and derive its modifier flags from the portable text.
+    #[must_use]
+    pub const fn new(text: &'static str) -> Self {
+        Self {
+            text,
+            ctrl: contains(text, "Ctrl+"),
+            alt: contains(text, "Alt+"),
+            shift: contains(text, "Shift+"),
+            meta: contains(text, "Meta+"),
+        }
+    }
+
+    /// Whether this chord is `Ctrl+Alt+…`, which the spec forbids as a primary binding.
+    #[must_use]
+    pub fn is_ctrl_alt(&self) -> bool {
+        self.ctrl && self.alt
+    }
+}
+
+impl fmt::Display for Command {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self {
+            Self::Copy => "copy",
+            Self::Cut => "cut",
+            Self::Paste => "paste",
+            Self::PasteAs => "paste-as",
+            Self::PasteIntoFolder => "paste-into-folder",
+            Self::Trash => "trash",
+            Self::DeletePermanently => "delete-permanently",
+            Self::Undo => "undo",
+            Self::Redo => "redo",
+            Self::SelectAll => "select-all",
+            Self::InvertSelection => "invert-selection",
+            Self::ClearSelection => "clear-selection",
+            Self::QuickView => "quick-view",
+            Self::Properties => "properties",
+            Self::NewFolder => "new-folder",
+            Self::NewFile => "new-file",
+            Self::Rename => "rename",
+            Self::ToggleHidden => "toggle-hidden",
+            Self::Palette => "command-palette",
+            Self::Filter => "filter",
+            Self::Refresh => "refresh",
+            Self::GoUp => "go-up",
+            Self::GoBack => "go-back",
+            Self::GoForward => "go-forward",
+            Self::GoHome => "go-home",
+            Self::Close => "close",
+        };
+        formatter.write_str(name)
+    }
+}
+
+impl EscapeState {
+    /// The layer the next Escape press dismisses.
+    ///
+    /// Ordered by how recently each is likely to have been opened: a dialog sits above the
+    /// view, a menu above the dialog, and a field above the menu that opened it. Type-ahead
+    /// comes before the selection because it is what the user typed most recently.
+    #[must_use]
+    pub fn next_layer(self) -> EscapeLayer {
+        if self.filter {
+            EscapeLayer::Filter
+        } else if self.quick_view {
+            EscapeLayer::QuickView
+        } else if self.dialog {
+            EscapeLayer::Dialog
+        } else if self.menu {
+            EscapeLayer::Menu
+        } else if self.rename {
+            EscapeLayer::Rename
+        } else if self.new_folder {
+            EscapeLayer::NewFolder
+        } else if self.type_ahead {
+            EscapeLayer::TypeAhead
+        } else if self.selection {
+            EscapeLayer::Selection
+        } else {
+            EscapeLayer::Nothing
+        }
+    }
+
+    /// The state after dismissing that layer.
+    #[must_use]
+    pub fn dismiss(self) -> Self {
+        match self.next_layer() {
+            EscapeLayer::Filter => Self { filter: false, ..self },
+            EscapeLayer::QuickView => Self { quick_view: false, ..self },
+            EscapeLayer::Dialog => Self { dialog: false, ..self },
+            EscapeLayer::Menu => Self { menu: false, ..self },
+            EscapeLayer::Rename => Self { rename: false, ..self },
+            EscapeLayer::NewFolder => Self { new_folder: false, ..self },
+            EscapeLayer::TypeAhead => Self { type_ahead: false, ..self },
+            EscapeLayer::Selection => Self { selection: false, ..self },
+            EscapeLayer::Nothing => self,
+        }
+    }
+
+    /// How many Escape presses it takes to reach the empty state.
+    #[must_use]
+    pub fn depth(self) -> u32 {
+        let mut state = self;
+        let mut presses = 0;
+        while state.next_layer() != EscapeLayer::Nothing {
+            state = state.dismiss();
+            presses += 1;
+        }
+        presses
+    }
+}
+
+/// Const-context substring test, so the table can be written as constants.
+const fn contains(text: &str, needle: &str) -> bool {
+    let mut tail = text.as_bytes();
+    if needle.is_empty() {
+        return true;
+    }
+    while let Some((_, rest)) = tail.split_first() {
+        let mut candidate = tail;
+        let mut pattern = needle.as_bytes();
+        while let (Some((actual, next)), Some((wanted, remaining))) =
+            (candidate.split_first(), pattern.split_first())
+        {
+            if *actual != *wanted {
+                break;
+            }
+            candidate = next;
+            pattern = remaining;
+        }
+        if pattern.is_empty() {
+            return true;
+        }
+        tail = rest;
+    }
+    false
 }
 
 /// Check every invariant the spec states about bindings.
@@ -367,130 +491,6 @@ pub(crate) fn is_portable(text: &str) -> bool {
 #[must_use]
 pub fn chord_for(command: Command) -> Option<&'static Binding> {
     DEFAULT_BINDINGS.iter().find(|binding| binding.command == command)
-}
-
-/// What `Escape` should do, given everything currently open (REQ-KBD-013/014/015).
-///
-/// The rule is "one level per press", and the order matters: the most recent thing the user
-/// opened must close first. A single `if/else` chain in the interface can express that, but
-/// it cannot be *checked*, and the specification's own test is about ordering — press
-/// Escape three times over three open things and watch each one close in turn.
-///
-/// Escape never closes the window and never cancels a running operation: a user pressing
-/// Escape while a copy is in progress is dismissing the panel they were looking at, not
-/// abandoning their data transfer.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum EscapeLayer {
-    /// A find/filter field has text.
-    Filter,
-    /// The quick view panel is open.
-    QuickView,
-    /// A modal dialog is open.
-    Dialog,
-    /// An open context menu.
-    Menu,
-    /// A rename field is active.
-    Rename,
-    /// A new-folder field is active.
-    NewFolder,
-    /// The type-ahead buffer has characters.
-    TypeAhead,
-    /// Rows are selected.
-    Selection,
-    /// Nothing left to dismiss.
-    Nothing,
-}
-
-/// What is currently open, from the interface's point of view.
-///
-/// Dismiss one layer per keypress.
-///
-/// ```
-/// use hics_fm_core::{EscapeLayer, EscapeState};
-/// let state = EscapeState { filter: false, quick_view: false, dialog: true, menu: true,
-///     rename: false, new_folder: false, type_ahead: false, selection: true };
-/// assert_eq!(state.depth(), 3);
-/// assert_eq!(state.next_layer(), EscapeLayer::Dialog);
-/// assert_eq!(state.dismiss().next_layer(), EscapeLayer::Menu);
-/// assert_eq!(state.dismiss().dismiss().next_layer(), EscapeLayer::Selection);
-/// ```
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct EscapeState {
-    /// The filter field has text.
-    pub filter: bool,
-    /// The quick view is showing.
-    pub quick_view: bool,
-    /// A modal dialog is open.
-    pub dialog: bool,
-    /// A context menu is open.
-    pub menu: bool,
-    /// A rename field is active.
-    pub rename: bool,
-    /// A new-folder field is active.
-    pub new_folder: bool,
-    /// The type-ahead buffer is non-empty.
-    pub type_ahead: bool,
-    /// Something is selected.
-    pub selection: bool,
-}
-
-impl EscapeState {
-    /// The layer the next Escape press dismisses.
-    ///
-    /// Ordered by how recently each is likely to have been opened: a dialog sits above the
-    /// view, a menu above the dialog, and a field above the menu that opened it. Type-ahead
-    /// comes before the selection because it is what the user typed most recently.
-    #[must_use]
-    pub fn next_layer(self) -> EscapeLayer {
-        if self.filter {
-            EscapeLayer::Filter
-        } else if self.quick_view {
-            EscapeLayer::QuickView
-        } else if self.dialog {
-            EscapeLayer::Dialog
-        } else if self.menu {
-            EscapeLayer::Menu
-        } else if self.rename {
-            EscapeLayer::Rename
-        } else if self.new_folder {
-            EscapeLayer::NewFolder
-        } else if self.type_ahead {
-            EscapeLayer::TypeAhead
-        } else if self.selection {
-            EscapeLayer::Selection
-        } else {
-            EscapeLayer::Nothing
-        }
-    }
-
-    /// The state after dismissing that layer.
-    #[must_use]
-    pub fn dismiss(self) -> Self {
-        match self.next_layer() {
-            EscapeLayer::Filter => Self { filter: false, ..self },
-            EscapeLayer::QuickView => Self { quick_view: false, ..self },
-            EscapeLayer::Dialog => Self { dialog: false, ..self },
-            EscapeLayer::Menu => Self { menu: false, ..self },
-            EscapeLayer::Rename => Self { rename: false, ..self },
-            EscapeLayer::NewFolder => Self { new_folder: false, ..self },
-            EscapeLayer::TypeAhead => Self { type_ahead: false, ..self },
-            EscapeLayer::Selection => Self { selection: false, ..self },
-            EscapeLayer::Nothing => self,
-        }
-    }
-
-    /// How many Escape presses it takes to reach the empty state.
-    #[must_use]
-    pub fn depth(self) -> u32 {
-        let mut state = self;
-        let mut presses = 0;
-        while state.next_layer() != EscapeLayer::Nothing {
-            state = state.dismiss();
-            presses += 1;
-        }
-        presses
-    }
 }
 
 #[cfg(test)]

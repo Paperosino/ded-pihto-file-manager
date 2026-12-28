@@ -10,18 +10,6 @@ struct Scope<I> {
     anchor_admitted: u64,
     lead_admitted: u64,
 }
-impl<I> Default for Scope<I> {
-    fn default() -> Self {
-        Self {
-            items: BTreeMap::new(),
-            admitted: BTreeMap::new(),
-            anchor: None,
-            lead: None,
-            anchor_admitted: 0,
-            lead_admitted: 0,
-        }
-    }
-}
 /// A parent listing's removal authority. Newer selections and scopes are protected.
 #[derive(Clone, Debug)]
 pub struct SelectionObservation {
@@ -87,6 +75,18 @@ pub struct SelectionContext<I> {
     serial: u64,
     observations: BTreeMap<String, u64>,
     preview: Option<(u64, Scope<I>, bool)>,
+}
+impl<I> Default for Scope<I> {
+    fn default() -> Self {
+        Self {
+            items: BTreeMap::new(),
+            admitted: BTreeMap::new(),
+            anchor: None,
+            lead: None,
+            anchor_admitted: 0,
+            lead_admitted: 0,
+        }
+    }
 }
 impl<I> Default for SelectionContext<I> {
     fn default() -> Self {

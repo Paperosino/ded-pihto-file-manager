@@ -5,6 +5,14 @@ use super::{Archive, Error, OpContext, Result, invalid};
 use aes::Aes;
 use std::io::{Read, Seek, Write};
 
+pub(super) const FAILED: &str = "password or integrity check failed";
+
+struct Payloads<I> {
+    rows: I,
+    current: Option<(u64, Option<u32>)>,
+    crc: crc32fast::Hasher,
+}
+
 impl Archive {
     /// Only traditional ZIP encryption with store/deflate is eligible for
     /// the legacy warning. Strong encryption and AES use different formats.
@@ -86,14 +94,6 @@ impl Archive {
         self.snapshot = true;
         Ok(())
     }
-}
-
-pub(super) const FAILED: &str = "password or integrity check failed";
-
-struct Payloads<I> {
-    rows: I,
-    current: Option<(u64, Option<u32>)>,
-    crc: crc32fast::Hasher,
 }
 
 impl<I: Iterator<Item = (u64, Option<u32>)>> Payloads<I> {

@@ -21,20 +21,6 @@ struct Span {
     scheme: &'static str,
 }
 
-impl Span {
-    fn start(scheme: ListingScheme) -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        Self {
-            start: Instant::now(),
-            id: NEXT.fetch_add(1, Ordering::Relaxed),
-            scheme: match scheme {
-                ListingScheme::File => "file",
-                ListingScheme::Archive => "archive",
-            },
-        }
-    }
-}
-
 /// Stable operation names; input paths and remote authorities are never labels.
 #[derive(Clone, Copy)]
 #[non_exhaustive]
@@ -88,6 +74,34 @@ pub enum RequestOperation {
     /// Observe sibling metadata together.
     StatSiblings,
 }
+
+type Request<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
+
+struct RequestTimer {
+    span: Option<Span>,
+    operation: RequestOperation,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Listing(Option<Span>);
+
+/// Measure one nonempty metadata batch, including synchronous fallback and early errors.
+#[must_use]
+pub struct StatBatchTimer(Instant);
+
+impl Span {
+    fn start(scheme: ListingScheme) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self {
+            start: Instant::now(),
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
+            scheme: match scheme {
+                ListingScheme::File => "file",
+                ListingScheme::Archive => "archive",
+            },
+        }
+    }
+}
 impl RequestOperation {
     fn label(self) -> &'static str {
         match self {
@@ -118,8 +132,6 @@ impl RequestOperation {
         }
     }
 }
-
-type Request<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
 
 impl ListingScheme {
     /// Measure an asynchronous backend request exactly once. Dropping its
@@ -162,20 +174,6 @@ impl ListingScheme {
         }
     }
 }
-
-fn outcome(error: &VfsError) -> &'static str {
-    match error {
-        VfsError::Cancelled => "cancelled",
-        VfsError::Timeout => "timeout",
-        VfsError::Published { .. } => "published",
-        _ => "error",
-    }
-}
-
-struct RequestTimer {
-    span: Option<Span>,
-    operation: RequestOperation,
-}
 impl RequestTimer {
     fn finish(&mut self, result: &'static str) {
         if let Some(span) = self.span.take() {
@@ -189,9 +187,6 @@ impl Drop for RequestTimer {
         self.finish("unobserved");
     }
 }
-
-#[derive(Debug, Default)]
-pub(crate) struct Listing(Option<Span>);
 impl Listing {
     /// # Errors: returns an error when the operation fails.
     pub(crate) fn delivered(&mut self, value: Option<&Result<DirectoryBatch, VfsError>>) {
@@ -225,10 +220,6 @@ impl Drop for Listing {
         self.finish("cancelled");
     }
 }
-
-/// Measure one nonempty metadata batch, including synchronous fallback and early errors.
-#[must_use]
-pub struct StatBatchTimer(Instant);
 impl StatBatchTimer {
     /// Do not count batches for which no metadata was requested.
     pub fn start(entries: usize) -> Option<Self> {
@@ -238,6 +229,15 @@ impl StatBatchTimer {
 impl Drop for StatBatchTimer {
     fn drop(&mut self) {
         metrics::histogram!("vfs_statx_batch_duration").record(self.0.elapsed().as_secs_f64());
+    }
+}
+
+fn outcome(error: &VfsError) -> &'static str {
+    match error {
+        VfsError::Cancelled => "cancelled",
+        VfsError::Timeout => "timeout",
+        VfsError::Published { .. } => "published",
+        _ => "error",
     }
 }
 

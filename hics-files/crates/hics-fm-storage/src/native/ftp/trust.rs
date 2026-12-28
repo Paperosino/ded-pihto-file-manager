@@ -18,6 +18,13 @@ pub struct CertificateChoice {
     accepted: String,
     offered: Arc<OnceLock<String>>,
 }
+
+#[derive(Debug)]
+pub(super) struct Check {
+    pub standard: Arc<WebPkiServerVerifier>,
+    pub provider: Arc<rustls::crypto::CryptoProvider>,
+    pub choice: CertificateChoice,
+}
 impl CertificateChoice {
     /// Accept only this SHA-256 leaf fingerprint, or use system trust when empty.
     pub fn new(accepted: &str, implicit: bool) -> Self {
@@ -35,13 +42,6 @@ impl CertificateChoice {
     pub fn fingerprint(&self) -> Option<&str> {
         self.offered.get().map(String::as_str)
     }
-}
-
-#[derive(Debug)]
-pub(super) struct Check {
-    pub standard: Arc<WebPkiServerVerifier>,
-    pub provider: Arc<rustls::crypto::CryptoProvider>,
-    pub choice: CertificateChoice,
 }
 impl ServerCertVerifier for Check {
     fn verify_server_cert(

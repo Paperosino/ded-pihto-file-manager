@@ -1,60 +1,48 @@
 //! Recover a private extraction stage by operation ID, never by a supplied pathname.
 use super::*;
 
-pub(super) fn stage_leaf(op: OpId) -> String {
-    format!(".hics-extract-{:032x}.partial", u128::from(op.0))
-}
+use hics_fm_vfs::LocalIdentity;
+use std::{
+    ffi::OsStr,
+    fs::File,
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+};
 
 struct Stage {
     uri: Uri,
     parent: ObjectIdentity,
     directory: ObjectIdentity,
 }
-
-fn refused() -> OperationError {
-    VfsError::InvalidInput("unverified or completed extraction stage".into()).into()
+/// Failure before publication of a private extraction stage.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum StageError {
+    /// Validation or identity mismatch.
+    #[error("{0}")]
+    Invalid(&'static str),
+    /// Local filesystem operation.
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    /// Descriptor-relative system operation.
+    #[error(transparent)]
+    System(#[from] rustix::io::Errno),
+    /// Invalid path.
+    #[error(transparent)]
+    Uri(#[from] hics_fm_core::UriError),
+    /// Backend inspection or cancellation.
+    #[error(transparent)]
+    Backend(#[from] VfsError),
+    /// Journalled creation or publication.
+    #[error(transparent)]
+    Operation(#[from] OperationError),
+    /// Worker exited before returning a result.
+    #[error(transparent)]
+    Join(#[from] tokio::task::JoinError),
+    /// Archive decoder supplied by the caller.
+    #[error("extraction writer failed: {0}")]
+    Writer(#[source] hics_fm_vfs::WorkerCause),
 }
-
-fn lookup(journal: &Journal, op: OpId) -> Option<Stage> {
-    let events = journal.events();
-    let mut records = events.iter().filter(|e| e.op == op);
-    let EventKind::Begin { kind: MutationKind::Mkdir, mkdir: Some(policy), target, .. } =
-        &records.next()?.kind
-    else {
-        return None;
-    };
-    let EventKind::StepDone { observed: Some(directory), created: Some(created), step: 0, .. } =
-        &records.next()?.kind
-    else {
-        return None;
-    };
-    if !matches!(records.next()?.kind, EventKind::Commit { .. })
-        || records.next().is_some()
-        || target != created
-        || policy.mode != 0o700
-        || !policy.strict_durability
-        || directory.birth.is_none()
-        || policy.expected_parent.birth.is_none()
-    {
-        return None;
-    }
-    let uri = Uri::parse(target).ok()?;
-    let leaf = uri.try_local_bytes()?.rsplit(|b| *b == b'/').next()?;
-    let nonce = leaf.strip_prefix(b".hics-extract-")?.strip_suffix(b".partial")?;
-    if nonce.len() != 32 || !nonce.iter().all(u8::is_ascii_hexdigit) {
-        return None;
-    }
-    // A published or previously trashed stage cannot be offered again, even if
-    // someone moves the original inode back to its old staging name.
-    for event in events {
-        if let EventKind::Begin { source: Some(source), .. } = &event.kind {
-            if source == target && journal.state(event.op) != Some(crate::State::Aborted) {
-                return None;
-            }
-        }
-    }
-    Some(Stage { uri, parent: policy.expected_parent, directory: *directory })
-}
+type StageResult<T> = Result<T, StageError>;
 
 impl OperationEngine {
     /// # Errors: returns an error when the operation fails.
@@ -112,60 +100,10 @@ impl OperationEngine {
         .await
     }
 }
-
-use hics_fm_vfs::LocalIdentity;
-use std::{
-    ffi::OsStr,
-    fs::File,
-    os::unix::{ffi::OsStrExt, fs::MetadataExt},
-};
-/// Failure before publication of a private extraction stage.
-#[derive(Debug, thiserror::Error)]
-#[non_exhaustive]
-pub enum StageError {
-    /// Validation or identity mismatch.
-    #[error("{0}")]
-    Invalid(&'static str),
-    /// Local filesystem operation.
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
-    /// Descriptor-relative system operation.
-    #[error(transparent)]
-    System(#[from] rustix::io::Errno),
-    /// Invalid path.
-    #[error(transparent)]
-    Uri(#[from] hics_fm_core::UriError),
-    /// Backend inspection or cancellation.
-    #[error(transparent)]
-    Backend(#[from] VfsError),
-    /// Journalled creation or publication.
-    #[error(transparent)]
-    Operation(#[from] OperationError),
-    /// Worker exited before returning a result.
-    #[error(transparent)]
-    Join(#[from] tokio::task::JoinError),
-    /// Archive decoder supplied by the caller.
-    #[error("extraction writer failed: {0}")]
-    Writer(#[source] hics_fm_vfs::WorkerCause),
-}
 impl From<&'static str> for StageError {
     fn from(reason: &'static str) -> Self {
         Self::Invalid(reason)
     }
-}
-type StageResult<T> = Result<T, StageError>;
-fn pin(uri: &Uri, id: LocalIdentity) -> StageResult<File> {
-    use rustix::fs::{Mode, OFlags, major, minor, open};
-    let file = File::from(open(
-        OsStr::from_bytes(uri.local_bytes()),
-        OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::RDONLY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?);
-    let m = file.metadata()?;
-    if (major(m.dev()), minor(m.dev()), m.ino()) != (id.device_major, id.device_minor, id.inode) {
-        return Err("staging directory changed".into());
-    }
-    Ok(file)
 }
 
 impl OperationEngine {
@@ -268,4 +206,66 @@ impl OperationEngine {
         }
         Ok(true)
     }
+}
+
+pub(super) fn stage_leaf(op: OpId) -> String {
+    format!(".hics-extract-{:032x}.partial", u128::from(op.0))
+}
+
+fn refused() -> OperationError {
+    VfsError::InvalidInput("unverified or completed extraction stage".into()).into()
+}
+
+fn lookup(journal: &Journal, op: OpId) -> Option<Stage> {
+    let events = journal.events();
+    let mut records = events.iter().filter(|e| e.op == op);
+    let EventKind::Begin { kind: MutationKind::Mkdir, mkdir: Some(policy), target, .. } =
+        &records.next()?.kind
+    else {
+        return None;
+    };
+    let EventKind::StepDone { observed: Some(directory), created: Some(created), step: 0, .. } =
+        &records.next()?.kind
+    else {
+        return None;
+    };
+    if !matches!(records.next()?.kind, EventKind::Commit { .. })
+        || records.next().is_some()
+        || target != created
+        || policy.mode != 0o700
+        || !policy.strict_durability
+        || directory.birth.is_none()
+        || policy.expected_parent.birth.is_none()
+    {
+        return None;
+    }
+    let uri = Uri::parse(target).ok()?;
+    let leaf = uri.try_local_bytes()?.rsplit(|b| *b == b'/').next()?;
+    let nonce = leaf.strip_prefix(b".hics-extract-")?.strip_suffix(b".partial")?;
+    if nonce.len() != 32 || !nonce.iter().all(u8::is_ascii_hexdigit) {
+        return None;
+    }
+    // A published or previously trashed stage cannot be offered again, even if
+    // someone moves the original inode back to its old staging name.
+    for event in events {
+        if let EventKind::Begin { source: Some(source), .. } = &event.kind {
+            if source == target && journal.state(event.op) != Some(crate::State::Aborted) {
+                return None;
+            }
+        }
+    }
+    Some(Stage { uri, parent: policy.expected_parent, directory: *directory })
+}
+fn pin(uri: &Uri, id: LocalIdentity) -> StageResult<File> {
+    use rustix::fs::{Mode, OFlags, major, minor, open};
+    let file = File::from(open(
+        OsStr::from_bytes(uri.local_bytes()),
+        OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::RDONLY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?);
+    let m = file.metadata()?;
+    if (major(m.dev()), minor(m.dev()), m.ino()) != (id.device_major, id.device_minor, id.inode) {
+        return Err("staging directory changed".into());
+    }
+    Ok(file)
 }

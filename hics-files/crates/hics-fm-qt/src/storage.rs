@@ -124,12 +124,6 @@ pub struct StorageModelRust {
     browser: Option<hics_fm_storage::native::Browser>,
     token: CancellationToken,
 }
-impl Drop for StorageModelRust {
-    fn drop(&mut self) {
-        self.registry.cancel();
-        self.token.cancel();
-    }
-}
 enum Task {
     Camera(String),
     SendCamera(String),
@@ -138,6 +132,12 @@ enum Task {
     PickerStep(String),
     Transfer(String, i32, String, String),
     Forget(String, String),
+}
+impl Drop for StorageModelRust {
+    fn drop(&mut self) {
+        self.registry.cancel();
+        self.token.cancel();
+    }
 }
 impl qobject::StorageModel {
     // Drop the interrupted browser. A transfer may already have published

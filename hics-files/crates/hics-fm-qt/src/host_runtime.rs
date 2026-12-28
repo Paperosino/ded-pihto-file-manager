@@ -9,6 +9,15 @@ thread_local! {
     static ACTIVE: RefCell<Option<(Handle, Option<SearchPaths>)>> = const { RefCell::new(None) };
 }
 
+struct Binding;
+
+impl Drop for Binding {
+    fn drop(&mut self) {
+        PRESENTED.set(None);
+        ACTIVE.set(None);
+    }
+}
+
 /// Bind the host runtime for the synchronous lifetime of a Qt session.
 ///
 /// Returns None without invoking the callback on a different thread or nested
@@ -42,8 +51,6 @@ pub fn with_profile<T>(
     Some(session(runtime))
 }
 
-struct Binding;
-
 fn install_runtime(
     handle: &Handle,
     paths: Option<SearchPaths>,
@@ -61,13 +68,6 @@ fn install_runtime(
         *active = Some((handle.clone(), paths));
         Some(Binding)
     })
-}
-
-impl Drop for Binding {
-    fn drop(&mut self) {
-        PRESENTED.set(None);
-        ACTIVE.set(None);
-    }
 }
 
 /// Subscribe on the bound GUI thread before loading QML. A failed session

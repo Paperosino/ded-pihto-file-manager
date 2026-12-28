@@ -20,50 +20,6 @@ pub(super) const MAX_L2_RECORD_BYTES: usize = 32 * 1024;
 const DIR_FLAGS: OFlags =
     OFlags::RDONLY.union(OFlags::DIRECTORY).union(OFlags::NOFOLLOW).union(OFlags::CLOEXEC);
 
-fn invalid(reason: &'static str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, reason)
-}
-fn leaf(name: &OsStr) -> io::Result<()> {
-    // Path::components normalizes "dir/." and trailing separators. mkdirat
-    // and unlinkat must receive exactly one raw component, including on errors.
-    let bytes = name.as_bytes();
-    if matches!(bytes, b"" | b"." | b"..") || bytes.contains(&b'/') || bytes.contains(&0) {
-        return Err(invalid("cache.component"));
-    }
-    Ok(())
-}
-fn owned(fd: &OwnedFd) -> io::Result<()> {
-    let stat = fs::fstat(fd)?;
-    if stat.st_uid != rustix::process::geteuid().as_raw() {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "cache.foreign_directory"));
-    }
-    Ok(())
-}
-fn cache_open(
-    parent: &OwnedFd,
-    name: impl AsRef<OsStr>,
-    flags: OFlags,
-    mode: Mode,
-) -> rustix::io::Result<OwnedFd> {
-    crate::namespace::confined(parent, name.as_ref(), flags, mode, fs::ResolveFlags::NO_SYMLINKS)
-}
-
-fn directory_at(parent: &OwnedFd, name: &OsStr, create: bool) -> io::Result<OwnedFd> {
-    leaf(name)?;
-    match cache_open(parent, name, DIR_FLAGS, Mode::empty()) {
-        Ok(fd) => Ok(fd),
-        Err(Errno::NOENT) if create => {
-            match fs::mkdirat(parent, name, Mode::from_raw_mode(0o700)) {
-                Ok(()) | Err(Errno::EXIST) => {},
-                Err(error) => return Err(error.into()),
-            }
-            // A concurrent substitution is rejected by NOFOLLOW, including after mkdir.
-            cache_open(parent, name, DIR_FLAGS, Mode::empty()).map_err(Into::into)
-        },
-        Err(error) => Err(error.into()),
-    }
-}
-
 pub(super) struct CacheDir {
     fd: OwnedFd,
 }
@@ -358,6 +314,50 @@ impl CacheDir {
             Ok(()) | Err(Errno::NOENT) => Ok(()),
             Err(error) => Err(error.into()),
         }
+    }
+}
+
+fn invalid(reason: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, reason)
+}
+fn leaf(name: &OsStr) -> io::Result<()> {
+    // Path::components normalizes "dir/." and trailing separators. mkdirat
+    // and unlinkat must receive exactly one raw component, including on errors.
+    let bytes = name.as_bytes();
+    if matches!(bytes, b"" | b"." | b"..") || bytes.contains(&b'/') || bytes.contains(&0) {
+        return Err(invalid("cache.component"));
+    }
+    Ok(())
+}
+fn owned(fd: &OwnedFd) -> io::Result<()> {
+    let stat = fs::fstat(fd)?;
+    if stat.st_uid != rustix::process::geteuid().as_raw() {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "cache.foreign_directory"));
+    }
+    Ok(())
+}
+fn cache_open(
+    parent: &OwnedFd,
+    name: impl AsRef<OsStr>,
+    flags: OFlags,
+    mode: Mode,
+) -> rustix::io::Result<OwnedFd> {
+    crate::namespace::confined(parent, name.as_ref(), flags, mode, fs::ResolveFlags::NO_SYMLINKS)
+}
+
+fn directory_at(parent: &OwnedFd, name: &OsStr, create: bool) -> io::Result<OwnedFd> {
+    leaf(name)?;
+    match cache_open(parent, name, DIR_FLAGS, Mode::empty()) {
+        Ok(fd) => Ok(fd),
+        Err(Errno::NOENT) if create => {
+            match fs::mkdirat(parent, name, Mode::from_raw_mode(0o700)) {
+                Ok(()) | Err(Errno::EXIST) => {},
+                Err(error) => return Err(error.into()),
+            }
+            // A concurrent substitution is rejected by NOFOLLOW, including after mkdir.
+            cache_open(parent, name, DIR_FLAGS, Mode::empty()).map_err(Into::into)
+        },
+        Err(error) => Err(error.into()),
     }
 }
 

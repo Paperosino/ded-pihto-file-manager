@@ -20,6 +20,8 @@ use tokio::sync::Semaphore;
 static PROBES: Semaphore = Semaphore::const_new(2);
 const BUDGET: Duration = Duration::from_millis(100);
 
+type Request = (Uri, Uri, CopyFileOptions, u64);
+
 async fn bounded<T: Send + 'static>(
     parent: OpContext,
     slots: &'static Semaphore,
@@ -128,8 +130,6 @@ pub async fn batch_readable(sources: Vec<Uri>, context: OpContext) -> bool {
     .await
     .is_some()
 }
-
-type Request = (Uri, Uri, CopyFileOptions, u64);
 
 /// Return the original request allocation after worker admission. A decline
 /// leaves the caller's captured selection intact for conflict handling.

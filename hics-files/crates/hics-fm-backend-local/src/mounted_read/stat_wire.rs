@@ -4,10 +4,6 @@ use std::io::{self, Read};
 
 pub(super) const MAX_BYTES: usize = 512;
 
-fn invalid() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, "invalid mounted stat payload")
-}
-
 pub(super) trait Wire: Sized {
     fn put(self, out: &mut Vec<u8>) -> io::Result<()>;
     fn get(input: &mut &[u8]) -> io::Result<Self>;
@@ -88,6 +84,10 @@ impl Wire for LocalIdentity {
             birth: Option::<Timestamp>::get(input)?.map(|t| (t.sec, t.nsec)),
         })
     }
+}
+
+fn invalid() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid mounted stat payload")
 }
 
 pub(super) fn put_identity(id: Option<LocalIdentity>) -> io::Result<Vec<u8>> {

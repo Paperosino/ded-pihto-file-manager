@@ -1,9 +1,20 @@
 //! Adaptive sizing for local preflight and destination descriptor reuse.
 use super::{Instant, OpContext, UPDATE_PERIOD, Uri};
+
+const GROUP_BYTES: u64 = 256 * 1024 * 1024;
 /// Independent per-job windows for metadata submission and destination reuse.
 /// A failed or slow group halves the next window. Byte-capped groups may shrink
 /// the window, but only full groups provide evidence for growing it.
 pub(super) struct Window(pub(super) usize);
+pub(super) struct Group {
+    window: Window,
+    supported: bool,
+    skip: usize,
+    bytes: u64,
+    count: usize,
+    started: Instant,
+    failures: usize,
+}
 impl Window {
     const MIN: usize = 16;
     const MAX: usize = 1024;
@@ -17,17 +28,6 @@ impl Window {
             self.0 = (self.0 + Self::MIN).min(Self::MAX);
         }
     }
-}
-
-const GROUP_BYTES: u64 = 256 * 1024 * 1024;
-pub(super) struct Group {
-    window: Window,
-    supported: bool,
-    skip: usize,
-    bytes: u64,
-    count: usize,
-    started: Instant,
-    failures: usize,
 }
 impl Group {
     pub(super) fn new(supported: bool) -> Self {

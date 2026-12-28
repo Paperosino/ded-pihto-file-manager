@@ -13,6 +13,77 @@ use std::{
     pin::Pin,
     sync::Arc,
 };
+#[derive(Clone, Copy)]
+enum Fault {
+    Cycle,
+    Duplicate,
+    Identity,
+    Generation,
+    Eof,
+    Error,
+    Device(i32),
+}
+struct Broken {
+    root: StatxLike,
+    fault: Fault,
+    calls: std::sync::atomic::AtomicUsize,
+}
+impl VfsBackend for Broken {
+    fn stat(
+        &self,
+        _: &Uri,
+        _: Follow,
+        _: StatSync,
+        _: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
+        let root = self.root.clone();
+        Box::pin(async move { Ok(root) })
+    }
+    fn list(
+        &self,
+        _: &Uri,
+        options: ListOptions,
+        context: OpContext,
+    ) -> Result<DirStream, VfsError> {
+        let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if matches!(self.fault, Fault::Device(_)) && call > 0 {
+            return Err(VfsError::Worker("unexpected retry".into()));
+        }
+        assert!(
+            options.expected_directory.is_some() && options.include_hidden && options.stat_all,
+            "planner omitted hidden rows or full stat"
+        );
+        let (sender, receiver) = tokio::sync::mpsc::channel(1);
+        let mut entry = DirEntry::new(
+            EntryId(1),
+            EntryName::new(b"child".to_vec()).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
+            EntryKind::Directory,
+        );
+        entry.local_identity =
+            if matches!(self.fault, Fault::Identity) { None } else { self.root.local_identity };
+        let entries = if matches!(self.fault, Fault::Duplicate) {
+            vec![entry.clone(), entry]
+        } else {
+            vec![entry]
+        };
+        let generation = if matches!(self.fault, Fault::Generation) {
+            DirGeneration(999)
+        } else {
+            context.generation
+        };
+        let value = if let Fault::Device(errno) = self.fault {
+            Err(VfsError::Io { source: std::io::Error::from_raw_os_error(errno), uri: None })
+        } else if matches!(self.fault, Fault::Error) {
+            Err(VfsError::Worker("fixture failure".into()))
+        } else {
+            Ok(DirectoryBatch::new(generation, entries, !matches!(self.fault, Fault::Eof)))
+        };
+        let worker = tokio::spawn(async move {
+            let _ = sender.send(value).await;
+        });
+        Ok(DirStream::new(receiver, context.child(), worker))
+    }
+}
 fn uri(path: &Path) -> Result<Uri, Box<dyn std::error::Error>> {
     Ok(Uri::from_absolute_bytes(path.as_os_str().as_bytes())?)
 }
@@ -253,77 +324,6 @@ async fn iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan()
     assert_eq!(std::fs::read_dir(&path)?.count(), 0);
     assert_eq!(metadata(&uri(&source)?).await?.local_identity, Some(expected));
     Ok(())
-}
-#[derive(Clone, Copy)]
-enum Fault {
-    Cycle,
-    Duplicate,
-    Identity,
-    Generation,
-    Eof,
-    Error,
-    Device(i32),
-}
-struct Broken {
-    root: StatxLike,
-    fault: Fault,
-    calls: std::sync::atomic::AtomicUsize,
-}
-impl VfsBackend for Broken {
-    fn stat(
-        &self,
-        _: &Uri,
-        _: Follow,
-        _: StatSync,
-        _: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
-        let root = self.root.clone();
-        Box::pin(async move { Ok(root) })
-    }
-    fn list(
-        &self,
-        _: &Uri,
-        options: ListOptions,
-        context: OpContext,
-    ) -> Result<DirStream, VfsError> {
-        let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if matches!(self.fault, Fault::Device(_)) && call > 0 {
-            return Err(VfsError::Worker("unexpected retry".into()));
-        }
-        assert!(
-            options.expected_directory.is_some() && options.include_hidden && options.stat_all,
-            "planner omitted hidden rows or full stat"
-        );
-        let (sender, receiver) = tokio::sync::mpsc::channel(1);
-        let mut entry = DirEntry::new(
-            EntryId(1),
-            EntryName::new(b"child".to_vec()).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
-            EntryKind::Directory,
-        );
-        entry.local_identity =
-            if matches!(self.fault, Fault::Identity) { None } else { self.root.local_identity };
-        let entries = if matches!(self.fault, Fault::Duplicate) {
-            vec![entry.clone(), entry]
-        } else {
-            vec![entry]
-        };
-        let generation = if matches!(self.fault, Fault::Generation) {
-            DirGeneration(999)
-        } else {
-            context.generation
-        };
-        let value = if let Fault::Device(errno) = self.fault {
-            Err(VfsError::Io { source: std::io::Error::from_raw_os_error(errno), uri: None })
-        } else if matches!(self.fault, Fault::Error) {
-            Err(VfsError::Worker("fixture failure".into()))
-        } else {
-            Ok(DirectoryBatch::new(generation, entries, !matches!(self.fault, Fault::Eof)))
-        };
-        let worker = tokio::spawn(async move {
-            let _ = sender.send(value).await;
-        });
-        Ok(DirStream::new(receiver, context.child(), worker))
-    }
 }
 #[tokio::test]
 async fn cycles_duplicate_names_missing_id_stale_generation_and_missing_eof_fail_closed()

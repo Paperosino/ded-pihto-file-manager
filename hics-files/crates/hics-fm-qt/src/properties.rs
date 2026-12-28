@@ -134,6 +134,7 @@ mod annotations;
 mod details;
 mod extensions;
 use crate::model::{codes, message};
+use acl_input::parse_acl_entries;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 pub use details::DetailColumnsRust;
@@ -146,6 +147,9 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio_util::sync::CancellationToken;
+
+/// The bits the editor can change, in the order the grid shows them.
+const GRID_BITS: [i32; 9] = [8, 7, 6, 5, 4, 3, 2, 1, 0];
 
 #[derive(Default)]
 pub struct PropertiesModelRust {
@@ -214,6 +218,19 @@ pub struct PropertiesModelRust {
     inspected_identity: Option<hics_fm_vfs::LocalIdentity>,
     generation: u64,
     cancellation: CancellationToken,
+}
+
+/// Why a change is being made, which decides what happens to the special bits.
+///
+/// The grid and the text field never mention setuid/setgid/sticky, so a change they start
+/// keeps them. Only the dedicated control starts [`Saving::ClearSpecial`], and that is the
+/// one case where their absence is the request rather than an accident (REQ-META-005).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Saving {
+    /// Keep whatever special bits the object has.
+    Change,
+    /// Drop setuid, setgid and sticky on purpose.
+    ClearSpecial,
 }
 impl Drop for PropertiesModelRust {
     fn drop(&mut self) {
@@ -729,22 +746,6 @@ impl qobject::PropertiesModel {
     }
 }
 
-/// The bits the editor can change, in the order the grid shows them.
-const GRID_BITS: [i32; 9] = [8, 7, 6, 5, 4, 3, 2, 1, 0];
-
-/// Why a change is being made, which decides what happens to the special bits.
-///
-/// The grid and the text field never mention setuid/setgid/sticky, so a change they start
-/// keeps them. Only the dedicated control starts [`Saving::ClearSpecial`], and that is the
-/// one case where their absence is the request rather than an accident (REQ-META-005).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Saving {
-    /// Keep whatever special bits the object has.
-    Change,
-    /// Drop setuid, setgid and sticky on purpose.
-    ClearSpecial,
-}
-
 impl qobject::PropertiesModel {
     /// Apply one bit of the nine `rwx` bits (REQ-META-005).
     ///
@@ -1060,6 +1061,8 @@ fn octal_mode_value(text: &str) -> Option<u32> {
     u32::from_str_radix(trimmed, 8).ok().filter(|value| *value <= 0o777)
 }
 
+mod acl_input;
+
 /// Never expose the backend diagnostic or its URI as a translated properties error.
 fn describe_read_error(error: &VfsError) -> QString {
     let code = match error {
@@ -1078,9 +1081,6 @@ fn describe_read_error(error: &VfsError) -> QString {
     };
     message(code, &[])
 }
-
-mod acl_input;
-use acl_input::parse_acl_entries;
 
 fn describe_acl_error(error: &VfsError) -> QString {
     match error {

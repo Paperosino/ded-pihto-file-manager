@@ -3,8 +3,8 @@ use hics_fm_core::DirGeneration;
 use hics_fm_vfs::{OpContext, VfsError};
 use std::{sync::Arc, time::Duration};
 use tokio::task::JoinSet;
-type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 const WIDTH: usize = 10_000;
+type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 fn rss_kib() -> Result<u64> {
     let status = std::fs::read_to_string("/proc/self/status")?;

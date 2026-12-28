@@ -14,6 +14,12 @@ use zbus::{
     message::{Flags, Type},
     zvariant::{OwnedObjectPath, OwnedValue},
 };
+const CALLBACK: &str = "/org/hics/Files/Enumerator";
+const CHEAP: &str = "standard::name,standard::type,id::filesystem,standard::size,time::modified,access::can-read,access::can-write,id::file";
+const FULL: &str = "standard::name,standard::type,id::filesystem,standard::size,unix::mode,unix::uid,unix::gid,unix::nlink,unix::inode,unix::blocks,time::*,access::can-read,access::can-write,access::can-delete,id::file,etag::value";
+const SERVICE: &str = "org.gtk.vfs.Daemon";
+const TRACKER: &str = "/org/gtk/vfs/mounttracker";
+const INTERFACE: &str = "org.gtk.vfs.MountTracker";
 
 type Record = (
     String,
@@ -29,56 +35,6 @@ type Record = (
     (Vec<u8>, HashMap<String, OwnedValue>),
     Vec<u8>,
 );
-const CALLBACK: &str = "/org/hics/Files/Enumerator";
-const CHEAP: &str = "standard::name,standard::type,id::filesystem,standard::size,time::modified,access::can-read,access::can-write,id::file";
-const FULL: &str = "standard::name,standard::type,id::filesystem,standard::size,unix::mode,unix::uid,unix::gid,unix::nlink,unix::inode,unix::blocks,time::*,access::can-read,access::can-write,access::can-delete,id::file,etag::value";
-fn invalid() -> VfsError {
-    VfsError::InvalidInput("invalid GVfs response or path".into())
-}
-fn unavailable<E>(_: E) -> VfsError {
-    VfsError::BackendUnavailable { scheme: "gvfs".into(), reason: "service_disconnected" }
-}
-fn call_error(error: zbus::Error) -> VfsError {
-    match error {
-        zbus::Error::MethodError(name, _, _)
-            if !matches!(
-                name.as_str(),
-                "org.freedesktop.DBus.Error.ServiceUnknown"
-                    | "org.freedesktop.DBus.Error.NameHasNoOwner"
-                    | "org.freedesktop.DBus.Error.NoReply"
-                    | "org.freedesktop.DBus.Error.Disconnected"
-            ) =>
-        {
-            VfsError::Worker("GVfs request refused".into())
-        },
-        _ => unavailable(()),
-    }
-}
-
-fn request_deadline(cx: &OpContext) -> std::time::Instant {
-    let limit = std::time::Instant::now() + Duration::from_secs(30);
-    cx.deadline.map_or(limit, |at| at.min(limit))
-}
-
-async fn bounded<T>(
-    cx: &OpContext,
-    op: impl Future<Output = Result<T, VfsError>>,
-) -> Result<T, VfsError> {
-    cx.check()?;
-    let deadline = request_deadline(cx);
-    let result = tokio::select! {
-        biased;
-        _ = cx.cancellation.cancelled() => return Err(VfsError::Cancelled),
-        _ = tokio::time::sleep_until(deadline.into()) => return Err(VfsError::Timeout),
-        result = op => result,
-    };
-    // Synchronous decoding or a callback can finish in the same poll as cancellation.
-    cx.check()?;
-    if std::time::Instant::now() >= deadline {
-        return Err(VfsError::Timeout);
-    }
-    result
-}
 
 /// Selected metadata policy for a read-only enumeration.
 #[derive(Clone, Copy)]
@@ -99,6 +55,12 @@ pub struct Mount {
     visible: bool,
     fuse: Option<Vec<u8>>,
     origin: Option<String>,
+}
+
+/// A read-only client; volume IDs persist for the lifetime of this session.
+#[derive(Default)]
+pub struct Client {
+    volumes: Volumes,
 }
 impl Mount {
     /// A live mount identifier, not a persistent bookmark.
@@ -128,113 +90,6 @@ impl Mount {
     }
 }
 
-/// List only mounts registered on the current user bus. Do not initiate a mount.
-pub async fn mounts(cx: &OpContext) -> Result<Vec<Mount>, VfsError> {
-    bounded(cx, async {
-        let bus = Connection::session().await.map_err(unavailable)?;
-        read_mounts(&bus).await.map(|(_, mounts)| mounts)
-    })
-    .await
-}
-const SERVICE: &str = "org.gtk.vfs.Daemon";
-const TRACKER: &str = "/org/gtk/vfs/mounttracker";
-const INTERFACE: &str = "org.gtk.vfs.MountTracker";
-
-fn spec_text(value: OwnedValue) -> Option<String> {
-    let mut bytes = Vec::<u8>::try_from(value).ok()?;
-    if bytes.pop()? != 0 {
-        return None;
-    }
-    String::from_utf8(bytes).ok()
-}
-
-fn server_origin(kind: &[u8], host: &str, port: Option<&str>) -> Option<String> {
-    let scheme = match kind {
-        b"sftp" => "sftp",
-        b"ftp" => "ftp",
-        b"ftps" | b"ftpis" => "ftps",
-        _ => return None,
-    };
-    let name = if let Ok(ip) = host.parse::<std::net::Ipv6Addr>() {
-        format!("[{ip}]")
-    } else {
-        if host.len() > 253
-            || host.split('.').any(|label| {
-                label.is_empty()
-                    || label.len() > 63
-                    || label.starts_with('-')
-                    || label.ends_with('-')
-                    || !label.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
-            })
-        {
-            return None;
-        }
-        host.to_ascii_lowercase()
-    };
-    // The native consumer selects implicit TLS only on port 990.
-    match port {
-        None if kind == b"ftpis" => Some(format!("{scheme}://{name}:990")),
-        None => Some(format!("{scheme}://{name}")),
-        Some(raw) => {
-            let number = raw.parse::<std::num::NonZeroU16>().ok()?;
-            if (kind == b"ftpis" && number.get() != 990) || (kind == b"ftps" && number.get() == 990)
-            {
-                return None;
-            }
-            Some(format!("{scheme}://{name}:{number}"))
-        },
-    }
-}
-
-async fn read_mounts(bus: &Connection) -> Result<(String, Vec<Mount>), VfsError> {
-    let reply = bus
-        .call_method(Some(SERVICE), TRACKER, Some(INTERFACE), "ListMounts", &())
-        .await
-        .map_err(call_error)?;
-    let owner_id = reply.header().sender().ok_or_else(invalid)?.to_string();
-    let records: Vec<Record> = reply.body().deserialize().map_err(|_| invalid())?;
-    let mut mounts = Vec::new();
-    for (owner, object, label, _, _, _, _, _, visible, mut fuse, (_, mut attrs), _) in records {
-        let Some(value) = attrs.remove("type") else { continue };
-        let mut bytes = Vec::<u8>::try_from(value).map_err(|_| invalid())?;
-        if bytes.pop() != Some(0)
-            || bytes.is_empty()
-            || !bytes.iter().all(|b| b.is_ascii_alphanumeric() || b"-_+".contains(b))
-            || !owner.starts_with(':')
-        {
-            continue;
-        }
-        let fuse =
-            (visible && fuse.pop() == Some(0) && fuse.starts_with(b"/") && !fuse.contains(&0))
-                .then_some(fuse);
-        let origin = {
-            attrs.remove("host").and_then(spec_text).and_then(|host| {
-                let port = match attrs.remove("port") {
-                    Some(raw) => Some(spec_text(raw)?),
-                    None => None,
-                };
-                server_origin(&bytes, &host, port.as_deref())
-            })
-        };
-        mounts.push(Mount {
-            origin,
-            label: label.chars().filter(|c| !c.is_control()).take(256).collect(),
-            visible,
-            fuse,
-            owner,
-            object,
-            kind: String::from_utf8(bytes).map_err(|_| invalid())?,
-        });
-    }
-    Ok((owner_id, mounts))
-}
-
-/// A read-only client; volume IDs persist for the lifetime of this session.
-#[derive(Default)]
-pub struct Client {
-    volumes: Volumes,
-}
-
 // A remote access::can-write bit describes the account. This direct D-Bus
 // client only implements QueryInfo and Enumerate, even on a writable share.
 impl hics_fm_vfs::capability::Provider for Client {
@@ -242,18 +97,6 @@ impl hics_fm_vfs::capability::Provider for Client {
         use hics_fm_vfs::Capability as C;
         &[C::Stat, C::List]
     }
-}
-
-fn wire(path: &[u8]) -> Result<Vec<u8>, VfsError> {
-    if !path.starts_with(b"/")
-        || path.contains(&0)
-        || path.split(|b| *b == b'/').any(|p| p == b"..")
-    {
-        return Err(invalid());
-    }
-    let mut bytes = path.to_vec();
-    bytes.push(0);
-    Ok(bytes)
 }
 
 impl Client {
@@ -379,6 +222,163 @@ impl Client {
         }
         cx.check()
     }
+}
+fn invalid() -> VfsError {
+    VfsError::InvalidInput("invalid GVfs response or path".into())
+}
+fn unavailable<E>(_: E) -> VfsError {
+    VfsError::BackendUnavailable { scheme: "gvfs".into(), reason: "service_disconnected" }
+}
+fn call_error(error: zbus::Error) -> VfsError {
+    match error {
+        zbus::Error::MethodError(name, _, _)
+            if !matches!(
+                name.as_str(),
+                "org.freedesktop.DBus.Error.ServiceUnknown"
+                    | "org.freedesktop.DBus.Error.NameHasNoOwner"
+                    | "org.freedesktop.DBus.Error.NoReply"
+                    | "org.freedesktop.DBus.Error.Disconnected"
+            ) =>
+        {
+            VfsError::Worker("GVfs request refused".into())
+        },
+        _ => unavailable(()),
+    }
+}
+
+fn request_deadline(cx: &OpContext) -> std::time::Instant {
+    let limit = std::time::Instant::now() + Duration::from_secs(30);
+    cx.deadline.map_or(limit, |at| at.min(limit))
+}
+
+async fn bounded<T>(
+    cx: &OpContext,
+    op: impl Future<Output = Result<T, VfsError>>,
+) -> Result<T, VfsError> {
+    cx.check()?;
+    let deadline = request_deadline(cx);
+    let result = tokio::select! {
+        biased;
+        _ = cx.cancellation.cancelled() => return Err(VfsError::Cancelled),
+        _ = tokio::time::sleep_until(deadline.into()) => return Err(VfsError::Timeout),
+        result = op => result,
+    };
+    // Synchronous decoding or a callback can finish in the same poll as cancellation.
+    cx.check()?;
+    if std::time::Instant::now() >= deadline {
+        return Err(VfsError::Timeout);
+    }
+    result
+}
+
+/// List only mounts registered on the current user bus. Do not initiate a mount.
+pub async fn mounts(cx: &OpContext) -> Result<Vec<Mount>, VfsError> {
+    bounded(cx, async {
+        let bus = Connection::session().await.map_err(unavailable)?;
+        read_mounts(&bus).await.map(|(_, mounts)| mounts)
+    })
+    .await
+}
+
+fn spec_text(value: OwnedValue) -> Option<String> {
+    let mut bytes = Vec::<u8>::try_from(value).ok()?;
+    if bytes.pop()? != 0 {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
+fn server_origin(kind: &[u8], host: &str, port: Option<&str>) -> Option<String> {
+    let scheme = match kind {
+        b"sftp" => "sftp",
+        b"ftp" => "ftp",
+        b"ftps" | b"ftpis" => "ftps",
+        _ => return None,
+    };
+    let name = if let Ok(ip) = host.parse::<std::net::Ipv6Addr>() {
+        format!("[{ip}]")
+    } else {
+        if host.len() > 253
+            || host.split('.').any(|label| {
+                label.is_empty()
+                    || label.len() > 63
+                    || label.starts_with('-')
+                    || label.ends_with('-')
+                    || !label.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            })
+        {
+            return None;
+        }
+        host.to_ascii_lowercase()
+    };
+    // The native consumer selects implicit TLS only on port 990.
+    match port {
+        None if kind == b"ftpis" => Some(format!("{scheme}://{name}:990")),
+        None => Some(format!("{scheme}://{name}")),
+        Some(raw) => {
+            let number = raw.parse::<std::num::NonZeroU16>().ok()?;
+            if (kind == b"ftpis" && number.get() != 990) || (kind == b"ftps" && number.get() == 990)
+            {
+                return None;
+            }
+            Some(format!("{scheme}://{name}:{number}"))
+        },
+    }
+}
+
+async fn read_mounts(bus: &Connection) -> Result<(String, Vec<Mount>), VfsError> {
+    let reply = bus
+        .call_method(Some(SERVICE), TRACKER, Some(INTERFACE), "ListMounts", &())
+        .await
+        .map_err(call_error)?;
+    let owner_id = reply.header().sender().ok_or_else(invalid)?.to_string();
+    let records: Vec<Record> = reply.body().deserialize().map_err(|_| invalid())?;
+    let mut mounts = Vec::new();
+    for (owner, object, label, _, _, _, _, _, visible, mut fuse, (_, mut attrs), _) in records {
+        let Some(value) = attrs.remove("type") else { continue };
+        let mut bytes = Vec::<u8>::try_from(value).map_err(|_| invalid())?;
+        if bytes.pop() != Some(0)
+            || bytes.is_empty()
+            || !bytes.iter().all(|b| b.is_ascii_alphanumeric() || b"-_+".contains(b))
+            || !owner.starts_with(':')
+        {
+            continue;
+        }
+        let fuse =
+            (visible && fuse.pop() == Some(0) && fuse.starts_with(b"/") && !fuse.contains(&0))
+                .then_some(fuse);
+        let origin = {
+            attrs.remove("host").and_then(spec_text).and_then(|host| {
+                let port = match attrs.remove("port") {
+                    Some(raw) => Some(spec_text(raw)?),
+                    None => None,
+                };
+                server_origin(&bytes, &host, port.as_deref())
+            })
+        };
+        mounts.push(Mount {
+            origin,
+            label: label.chars().filter(|c| !c.is_control()).take(256).collect(),
+            visible,
+            fuse,
+            owner,
+            object,
+            kind: String::from_utf8(bytes).map_err(|_| invalid())?,
+        });
+    }
+    Ok((owner_id, mounts))
+}
+
+fn wire(path: &[u8]) -> Result<Vec<u8>, VfsError> {
+    if !path.starts_with(b"/")
+        || path.contains(&0)
+        || path.split(|b| *b == b'/').any(|p| p == b"..")
+    {
+        return Err(invalid());
+    }
+    let mut bytes = path.to_vec();
+    bytes.push(0);
+    Ok(bytes)
 }
 
 #[cfg(test)]

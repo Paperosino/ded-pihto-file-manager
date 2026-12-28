@@ -28,12 +28,24 @@ static LIST_INFLIGHT: AtomicUsize = AtomicUsize::new(0);
 static MODE: AtomicUsize = AtomicUsize::new(0);
 static REFUSED: AtomicUsize = AtomicUsize::new(0);
 static DOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-fn payload() -> Vec<u8> {
-    (0..=255_u8).collect::<Vec<_>>().repeat(4096)
-}
+
+static FROZEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static CLOSED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static PROBES: AtomicUsize = AtomicUsize::new(0);
 // SSH channels in one connection share the same remote namespace.
 type Files = Arc<tokio::sync::Mutex<std::collections::BTreeMap<String, Vec<u8>>>>;
 struct TestPeer(Option<Channel<Msg>>, keys::PublicKey, Option<Files>);
+
+struct Listing {
+    read_case: usize,
+    peer: server::Handle,
+    files: Files,
+    folder: bool,
+    done: bool,
+}
+type Reply<T> = std::result::Result<T, StatusCode>;
+
+type TestResult = std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>;
 
 impl server::Handler for TestPeer {
     type Error = russh::Error;
@@ -85,14 +97,6 @@ impl server::Handler for TestPeer {
         Ok(())
     }
 }
-
-struct Listing {
-    read_case: usize,
-    peer: server::Handle,
-    files: Files,
-    folder: bool,
-    done: bool,
-}
 impl Listing {
     fn new(peer: server::Handle, namespace: &mut Option<Files>) -> Self {
         let read_case = MODE.load(SeqCst);
@@ -127,15 +131,6 @@ impl Listing {
         a.set_regular(true);
         a.size = Some(data.len() as u64);
         a
-    }
-}
-type Reply<T> = std::result::Result<T, StatusCode>;
-fn success(id: u32) -> Status {
-    Status {
-        id,
-        status_code: StatusCode::Ok,
-        error_message: String::new(),
-        language_tag: String::new(),
     }
 }
 impl russh_sftp::server::Handler for Listing {
@@ -413,12 +408,17 @@ impl russh_sftp::server::Handler for Listing {
         Ok(success(id))
     }
 }
-
-type TestResult = std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>;
-
-static FROZEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static CLOSED: tokio::sync::Notify = tokio::sync::Notify::const_new();
-static PROBES: AtomicUsize = AtomicUsize::new(0);
+fn payload() -> Vec<u8> {
+    (0..=255_u8).collect::<Vec<_>>().repeat(4096)
+}
+fn success(id: u32) -> Status {
+    Status {
+        id,
+        status_code: StatusCode::Ok,
+        error_message: String::new(),
+        language_tag: String::new(),
+    }
+}
 
 // Only the selected transport is frozen. Leave TCP open and count bursts of
 // inbound traffic during idle periods, without inspecting encrypted data.

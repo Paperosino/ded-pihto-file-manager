@@ -7,6 +7,16 @@ use std::io;
 const PENDING: &str = "pending";
 const REPLAY: &str = ".replaying";
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct State {
+    #[serde(default)]
+    selected: bool,
+    root: Vec<u8>,
+    mount: u64,
+    identity: scope::Identity,
+    status: String,
+}
+
 /// # Errors: returns an error when the operation fails.
 pub(super) fn enqueue(slot: &fs::File, name: &str) -> io::Result<()> {
     if !matches!(name, PENDING | ".rescan") {
@@ -78,16 +88,6 @@ pub(super) fn check(error: &io::Error) -> Result<()> {
         return Err(io::Error::from_raw_os_error(libc::EIO).into());
     }
     Ok(())
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct State {
-    #[serde(default)]
-    selected: bool,
-    root: Vec<u8>,
-    mount: u64,
-    identity: scope::Identity,
-    status: String,
 }
 fn state_name(full: bool) -> &'static str {
     if full { ".text-v3.recovery" } else { ".catalog-v3.recovery" }

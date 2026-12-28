@@ -6,6 +6,9 @@ use std::{
     os::{fd::AsRawFd, unix::fs::MetadataExt},
     path::Path,
 };
+
+const WALK: ResolveFlags = ResolveFlags::BENEATH.union(ResolveFlags::NO_MAGICLINKS);
+const DIR: OFlags = OFlags::PATH.union(OFlags::DIRECTORY).union(OFlags::CLOEXEC);
 /// Retry a lookup at most three times.
 /// # Errors
 /// Propagates persistent lookup failures.
@@ -18,9 +21,6 @@ pub fn retry<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rustix::io::
     }
     call()
 }
-
-const WALK: ResolveFlags = ResolveFlags::BENEATH.union(ResolveFlags::NO_MAGICLINKS);
-const DIR: OFlags = OFlags::PATH.union(OFlags::DIRECTORY).union(OFlags::CLOEXEC);
 // Resolve the ordinary "thread-self" symlink inside a verified procfs. NO_XDEV
 // also excludes bind mounts over this process's fd directory.
 fn descriptors() -> io::Result<File> {

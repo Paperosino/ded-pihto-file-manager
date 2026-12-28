@@ -3,6 +3,16 @@ use hics_fm_core::Uri;
 use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsError};
 use std::{collections::HashSet, fs::File, os::fd::AsRawFd};
 
+// Keep the two kernel ID spaces distinct. A legacy ID is observational
+// only, never persisted or used as a unique ID outside this walk.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum Mount {
+    Unique(u64),
+    Legacy(u64),
+}
+
+type Location = ((u32, u32, u64), Mount);
+
 pub(crate) fn key(id: LocalIdentity) -> (u32, u32, u64) {
     (id.device_major, id.device_minor, id.inode)
 }
@@ -72,16 +82,6 @@ fn walk(
     let chain = trace_ancestry(start, directory, forbidden, worker_context)?;
     verify_ancestry(current, directory, forbidden, worker_context, &chain)
 }
-
-// Keep the two kernel ID spaces distinct. A legacy ID is observational
-// only, never persisted or used as a unique ID outside this walk.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-enum Mount {
-    Unique(u64),
-    Legacy(u64),
-}
-
-type Location = ((u32, u32, u64), Mount);
 
 fn locate(file: &File, id: LocalIdentity, uri: &Uri) -> Result<Location, VfsError> {
     let mount = match id.mount_id {

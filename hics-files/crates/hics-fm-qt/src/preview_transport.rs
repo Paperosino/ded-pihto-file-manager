@@ -6,11 +6,11 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 const CHUNK: usize = 65536;
+static BUFFERS: LazyLock<Pool> = LazyLock::new(pool);
 type Pool = Mutex<Vec<Vec<u8>>>;
 fn pool() -> Pool {
     Mutex::new((0..32).map(|_| vec![0; CHUNK]).collect())
 }
-static BUFFERS: LazyLock<Pool> = LazyLock::new(pool);
 pub(super) fn create() -> Result<File, &'static str> {
     memfd_create(c"hics-preview", MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING)
         .map(File::from)

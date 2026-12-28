@@ -16,6 +16,76 @@ use std::{
     pin::Pin,
     sync::Arc,
 };
+#[derive(Clone, Copy)]
+enum Boundary {
+    Replace,
+    Published,
+    Cancel,
+    Unsupported,
+}
+struct Backend {
+    boundary: Boundary,
+    retained: PathBuf,
+    cancel: OpContext,
+}
+impl VfsBackend for Backend {
+    fn stat(
+        &self,
+        source: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
+        LocalBackend.stat(source, follow, sync, context)
+    }
+    fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
+        Err(VfsError::Unsupported { op: "list", scheme: "fixture" })
+    }
+    fn mkdir(
+        &self,
+        _: &Uri,
+        _: u32,
+        _: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
+        Box::pin(async { Err(VfsError::Worker("unchecked fallback must never be called".into())) })
+    }
+    fn mkdir_checked(
+        &self,
+        target: &Uri,
+        mode: u32,
+        expected: LocalIdentity,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>> {
+        let target = target.clone();
+        let retained = self.retained.clone();
+        let boundary = self.boundary;
+        let cancel = self.cancel.clone();
+        Box::pin(async move {
+            if matches!(boundary, Boundary::Unsupported) {
+                return Err(VfsError::Unsupported { op: "mkdir_checked", scheme: "fixture" });
+            }
+            let observed = LocalBackend.mkdir_checked(&target, mode, expected, context).await?;
+            let path = std::ffi::OsStr::from_bytes(target.local_bytes());
+            match boundary {
+                Boundary::Replace => {
+                    std::fs::rename(path, retained)
+                        .map_err(|e| VfsError::Published { uri: target.clone(), source: e })?;
+                    std::fs::create_dir(path)
+                        .map_err(|e| VfsError::Published { uri: target.clone(), source: e })?;
+                },
+                Boundary::Published => {
+                    return Err(VfsError::Published {
+                        uri: target,
+                        source: std::io::Error::from_raw_os_error(libc::EINVAL),
+                    });
+                },
+                Boundary::Cancel => cancel.cancellation.cancel(),
+                Boundary::Unsupported => {},
+            }
+            Ok(observed)
+        })
+    }
+}
 fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
     Uri::from_absolute_bytes(path.as_os_str().as_bytes())
 }
@@ -140,76 +210,6 @@ async fn checked_mkdir_persists_exact_policy_commits_and_rejects_changed_parent(
     let reopened = Journal::open(&journal, Limits::default())?;
     assert_eq!(reopened.unresolved().count(), 0);
     Ok(())
-}
-#[derive(Clone, Copy)]
-enum Boundary {
-    Replace,
-    Published,
-    Cancel,
-    Unsupported,
-}
-struct Backend {
-    boundary: Boundary,
-    retained: PathBuf,
-    cancel: OpContext,
-}
-impl VfsBackend for Backend {
-    fn stat(
-        &self,
-        source: &Uri,
-        follow: Follow,
-        sync: StatSync,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
-        LocalBackend.stat(source, follow, sync, context)
-    }
-    fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
-        Err(VfsError::Unsupported { op: "list", scheme: "fixture" })
-    }
-    fn mkdir(
-        &self,
-        _: &Uri,
-        _: u32,
-        _: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
-        Box::pin(async { Err(VfsError::Worker("unchecked fallback must never be called".into())) })
-    }
-    fn mkdir_checked(
-        &self,
-        target: &Uri,
-        mode: u32,
-        expected: LocalIdentity,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>> {
-        let target = target.clone();
-        let retained = self.retained.clone();
-        let boundary = self.boundary;
-        let cancel = self.cancel.clone();
-        Box::pin(async move {
-            if matches!(boundary, Boundary::Unsupported) {
-                return Err(VfsError::Unsupported { op: "mkdir_checked", scheme: "fixture" });
-            }
-            let observed = LocalBackend.mkdir_checked(&target, mode, expected, context).await?;
-            let path = std::ffi::OsStr::from_bytes(target.local_bytes());
-            match boundary {
-                Boundary::Replace => {
-                    std::fs::rename(path, retained)
-                        .map_err(|e| VfsError::Published { uri: target.clone(), source: e })?;
-                    std::fs::create_dir(path)
-                        .map_err(|e| VfsError::Published { uri: target.clone(), source: e })?;
-                },
-                Boundary::Published => {
-                    return Err(VfsError::Published {
-                        uri: target,
-                        source: std::io::Error::from_raw_os_error(libc::EINVAL),
-                    });
-                },
-                Boundary::Cancel => cancel.cancellation.cancel(),
-                Boundary::Unsupported => {},
-            }
-            Ok(observed)
-        })
-    }
 }
 #[tokio::test]
 async fn postpublication_replacement_and_failure_need_recovery_cancellation_still_commits()

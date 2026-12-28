@@ -16,47 +16,6 @@ struct Report {
     damaged: bool,
 }
 
-async fn extraction_phase(
-    work: impl std::future::Future<Output = ResultBox<bool>>,
-    token: &CancellationToken,
-) -> &'static str {
-    let Ok(result) = crate::worker::recover_worker("extraction", work).await else {
-        // Publication may have reached disk. Never advertise a retry or undo.
-        token.cancel();
-        return "uncertain";
-    };
-    match result {
-        Ok(true) => "complete",
-        Ok(false) => "occupied",
-        Err(ref e)
-            if matches!(
-                e.downcast_ref::<hics_fm_backend_archive::Error>(),
-                Some(hics_fm_backend_archive::Error::Invalid("archive password required"))
-            ) =>
-        {
-            "password"
-        },
-        Err(ref e)
-            if matches!(
-                e.downcast_ref::<hics_fm_backend_archive::Error>(),
-                Some(hics_fm_backend_archive::Error::Invalid("password or integrity check failed"))
-            ) =>
-        {
-            "retry"
-        },
-        Err(ref e)
-            if matches!(
-                e.downcast_ref::<hics_fm_ops::OperationError>(),
-                Some(hics_fm_ops::OperationError::Uncertain { .. })
-            ) =>
-        {
-            "uncertain"
-        },
-        Err(_) if token.is_cancelled() => "cancelled",
-        Err(_) => "failed",
-    }
-}
-
 impl qobject::FolderModel {
     pub fn check_fuse(self: Pin<&mut Self>) {
         let Some(runtime) = crate::runtime_handle() else { return };
@@ -247,6 +206,47 @@ impl qobject::FolderModel {
         };
         runtime.spawn(job);
         true
+    }
+}
+
+async fn extraction_phase(
+    work: impl std::future::Future<Output = ResultBox<bool>>,
+    token: &CancellationToken,
+) -> &'static str {
+    let Ok(result) = crate::worker::recover_worker("extraction", work).await else {
+        // Publication may have reached disk. Never advertise a retry or undo.
+        token.cancel();
+        return "uncertain";
+    };
+    match result {
+        Ok(true) => "complete",
+        Ok(false) => "occupied",
+        Err(ref e)
+            if matches!(
+                e.downcast_ref::<hics_fm_backend_archive::Error>(),
+                Some(hics_fm_backend_archive::Error::Invalid("archive password required"))
+            ) =>
+        {
+            "password"
+        },
+        Err(ref e)
+            if matches!(
+                e.downcast_ref::<hics_fm_backend_archive::Error>(),
+                Some(hics_fm_backend_archive::Error::Invalid("password or integrity check failed"))
+            ) =>
+        {
+            "retry"
+        },
+        Err(ref e)
+            if matches!(
+                e.downcast_ref::<hics_fm_ops::OperationError>(),
+                Some(hics_fm_ops::OperationError::Uncertain { .. })
+            ) =>
+        {
+            "uncertain"
+        },
+        Err(_) if token.is_cancelled() => "cancelled",
+        Err(_) => "failed",
     }
 }
 

@@ -24,6 +24,9 @@ pub(super) struct Hop {
     #[serde(skip)]
     pinned: Arc<std::sync::OnceLock<keys::PublicKey>>,
 }
+
+pub(super) trait Stream: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Stream for T {}
 fn origin(text: &str) -> Result<Url> {
     let url = endpoint(text).map_err(|_| crate::StorageError::Profile)?;
     if url.scheme() != "sftp" || url.path() != "/" {
@@ -78,9 +81,6 @@ pub(super) fn load(url: &Url, user: &str) -> Result<Vec<Hop>> {
     let Some(bytes) = crate::places::bytes(&path, 16384)? else { return Ok(Vec::new()) };
     parse(std::str::from_utf8(&bytes).map_err(|_| crate::StorageError::Profile)?, url, user)
 }
-
-pub(super) trait Stream: AsyncRead + AsyncWrite + Unpin + Send {}
-impl<T: AsyncRead + AsyncWrite + Unpin + Send> Stream for T {}
 /// # Errors: returns an error when the operation fails.
 pub(super) async fn route(
     hops: &[Hop],

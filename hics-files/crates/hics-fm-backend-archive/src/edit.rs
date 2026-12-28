@@ -30,6 +30,67 @@ pub enum Edit<'a> {
     /// Replace the bytes of a regular ZIP entry.
     Replace(&'a str, &'a Path),
 }
+struct Part<'a> {
+    dir: &'a File,
+    name: OsString,
+    id: (u64, u64),
+    published: bool,
+}
+struct Checked<'a>(&'a mut File, &'a OpContext);
+struct Source<'a> {
+    file: io::Take<File>,
+    ctx: &'a OpContext,
+    initial: std::fs::Metadata,
+}
+impl Drop for Part<'_> {
+    fn drop(&mut self) {
+        if !self.published && matches(self.dir, &self.name, self.id) {
+            let _cleanup = fs::unlinkat(self.dir, &self.name, AtFlags::empty());
+        }
+    }
+}
+impl Write for Checked<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.1.check().map_err(io::Error::other)?;
+        self.0.write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+impl Seek for Checked<'_> {
+    fn seek(&mut self, pos: io::SeekFrom) -> io::Result<u64> {
+        self.0.seek(pos)
+    }
+}
+impl Read for Source<'_> {
+    fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+        self.ctx.check().map_err(io::Error::other)?;
+        self.file.read(b)
+    }
+}
+impl<'a> Source<'a> {
+    fn new(path: &Path, ctx: &'a OpContext) -> Result<Self> {
+        let file = open(path, OFlags::RDONLY)?;
+        let initial = file.metadata()?;
+        if !(initial.is_file()
+            || initial.is_dir()
+                && fs::Dir::read_from(&file)?
+                    .all(|e| e.is_ok_and(|v| matches!(v.file_name().to_bytes(), b"." | b".."))))
+        {
+            return Err("expected regular file or empty directory".into());
+        }
+        Ok(Self { file: file.take(initial.len()), ctx, initial })
+    }
+    fn verify(&self) -> Result<()> {
+        if (self.initial.is_file() && self.file.limit() != 0)
+            || stamp(&self.initial) != stamp(&self.file.get_ref().metadata()?)
+        {
+            return Err("source changed".into());
+        }
+        Ok(())
+    }
+}
 
 fn valid(name: &str) -> Result<()> {
     if name.is_empty()
@@ -73,67 +134,6 @@ fn key(f: &File) -> io::Result<(u64, u64)> {
 }
 fn matches(dir: &File, name: &OsStr, id: (u64, u64)) -> bool {
     fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).is_ok_and(|s| (s.st_dev, s.st_ino) == id)
-}
-struct Part<'a> {
-    dir: &'a File,
-    name: OsString,
-    id: (u64, u64),
-    published: bool,
-}
-impl Drop for Part<'_> {
-    fn drop(&mut self) {
-        if !self.published && matches(self.dir, &self.name, self.id) {
-            let _cleanup = fs::unlinkat(self.dir, &self.name, AtFlags::empty());
-        }
-    }
-}
-struct Checked<'a>(&'a mut File, &'a OpContext);
-impl Write for Checked<'_> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.1.check().map_err(io::Error::other)?;
-        self.0.write(buf)
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        self.0.flush()
-    }
-}
-impl Seek for Checked<'_> {
-    fn seek(&mut self, pos: io::SeekFrom) -> io::Result<u64> {
-        self.0.seek(pos)
-    }
-}
-struct Source<'a> {
-    file: io::Take<File>,
-    ctx: &'a OpContext,
-    initial: std::fs::Metadata,
-}
-impl Read for Source<'_> {
-    fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
-        self.ctx.check().map_err(io::Error::other)?;
-        self.file.read(b)
-    }
-}
-impl<'a> Source<'a> {
-    fn new(path: &Path, ctx: &'a OpContext) -> Result<Self> {
-        let file = open(path, OFlags::RDONLY)?;
-        let initial = file.metadata()?;
-        if !(initial.is_file()
-            || initial.is_dir()
-                && fs::Dir::read_from(&file)?
-                    .all(|e| e.is_ok_and(|v| matches!(v.file_name().to_bytes(), b"." | b".."))))
-        {
-            return Err("expected regular file or empty directory".into());
-        }
-        Ok(Self { file: file.take(initial.len()), ctx, initial })
-    }
-    fn verify(&self) -> Result<()> {
-        if (self.initial.is_file() && self.file.limit() != 0)
-            || stamp(&self.initial) != stamp(&self.file.get_ref().metadata()?)
-        {
-            return Err("source changed".into());
-        }
-        Ok(())
-    }
 }
 fn add_name(path: &Path) -> Result<&str> {
     let s = path.file_name().and_then(OsStr::to_str).ok_or("UTF-8 basename required")?;

@@ -20,6 +20,7 @@
 //! Preserve the case of escape sequences and property names in the expression.
 use crate::{EntryId, ParseErrorCode, Span};
 mod predicates;
+use glob::compile_glob;
 use predicates::{bounds_match, matching_text, requires_path, row_text, term_matches};
 
 /// How the needle is matched against a name.
@@ -69,19 +70,6 @@ pub enum FilterError {
     },
 }
 
-impl FilterError {
-    /// Code plus byte range to highlight, when the failure points at a piece of the
-    /// needle (REQ-SEARCH-002). Errors about the mode or Unicode normalization point at
-    /// no particular bytes and return `None`.
-    #[must_use]
-    pub fn span(&self) -> Option<(ParseErrorCode, Span)> {
-        match self {
-            Self::QueryParse { code, span } => Some((*code, span.clone())),
-            Self::InvalidRegex | Self::NormalizationFailed | Self::InvalidGlob => None,
-        }
-    }
-}
-
 /// One entry as the filter sees it: an identity and the name text to match.
 #[derive(Clone, Copy, Debug)]
 pub struct FilterEntry<'a> {
@@ -117,6 +105,59 @@ pub enum EntryClass {
     Special,
 }
 
+/// Compiled filter state.
+#[derive(Debug, Default)]
+pub struct DirFilter {
+    mode: MatchMode,
+    case_sensitive: bool,
+    needle: String,
+    /// Parsed query when the needle uses field, negation or quote syntax.
+    query: Option<crate::Query>,
+    /// Positions into the caller's entry slice, in display order.
+    visible: Vec<u32>,
+    dirty: bool,
+    /// A previous complete pass is safe to use as a refinement base.
+    refinement_valid: bool,
+}
+
+/// A display-only matcher. Ranges refer to the displayed UTF-8 string, never raw filesystem bytes.
+pub struct NameHighlights {
+    patterns: Vec<Matcher>,
+    sensitive: bool,
+}
+
+/// A compiled pattern.
+enum Matcher {
+    /// Everything passes (empty needle).
+    All,
+    /// Case-folded substring.
+    Substring(String),
+    Regex(regex::Regex),
+    /// Glob segments.
+    Glob(regex::Regex),
+    /// Case-folded subsequence.
+    Subsequence(String),
+}
+
+/// Whole-name matcher shared by filtering and pattern selection.
+pub struct NameGlob {
+    pattern: regex::Regex,
+    sensitive: bool,
+}
+
+impl FilterError {
+    /// Code plus byte range to highlight, when the failure points at a piece of the
+    /// needle (REQ-SEARCH-002). Errors about the mode or Unicode normalization point at
+    /// no particular bytes and return `None`.
+    #[must_use]
+    pub fn span(&self) -> Option<(ParseErrorCode, Span)> {
+        match self {
+            Self::QueryParse { code, span } => Some((*code, span.clone())),
+            Self::InvalidRegex | Self::NormalizationFailed | Self::InvalidGlob => None,
+        }
+    }
+}
+
 impl EntryClass {
     /// Whether `text` names this class, as `type:` accepts it.
     #[must_use]
@@ -132,21 +173,6 @@ impl EntryClass {
             Self::Special => text.eq_ignore_ascii_case("special"),
         }
     }
-}
-
-/// Compiled filter state.
-#[derive(Debug, Default)]
-pub struct DirFilter {
-    mode: MatchMode,
-    case_sensitive: bool,
-    needle: String,
-    /// Parsed query when the needle uses field, negation or quote syntax.
-    query: Option<crate::Query>,
-    /// Positions into the caller's entry slice, in display order.
-    visible: Vec<u32>,
-    dirty: bool,
-    /// A previous complete pass is safe to use as a refinement base.
-    refinement_valid: bool,
 }
 
 impl DirFilter {
@@ -435,26 +461,6 @@ impl DirFilter {
         self.dirty = true;
     }
 }
-
-/// Current time in seconds since the epoch.
-#[cfg(not(test))]
-fn now_seconds() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
-}
-
-#[cfg(test)]
-fn now_seconds() -> i64 {
-    1_700_000_000
-}
-
-/// A display-only matcher. Ranges refer to the displayed UTF-8 string, never raw filesystem bytes.
-pub struct NameHighlights {
-    patterns: Vec<Matcher>,
-    sensitive: bool,
-}
 impl DirFilter {
     /// # Errors: returns an error when the operation fails.
     /// Compile once for the viewport. Metadata-only terms do not mark a file name.
@@ -542,25 +548,6 @@ impl NameHighlights {
         ranges
     }
 }
-
-/// A compiled pattern.
-enum Matcher {
-    /// Everything passes (empty needle).
-    All,
-    /// Case-folded substring.
-    Substring(String),
-    Regex(regex::Regex),
-    /// Glob segments.
-    Glob(regex::Regex),
-    /// Case-folded subsequence.
-    Subsequence(String),
-}
-
-/// Whole-name matcher shared by filtering and pattern selection.
-pub struct NameGlob {
-    pattern: regex::Regex,
-    sensitive: bool,
-}
 impl NameGlob {
     /// # Errors: returns an error when the operation fails.
     /// Compile one bounded expression without expanding the Cartesian product of alternatives.
@@ -577,9 +564,6 @@ impl NameGlob {
         Ok(!name.contains('/') && self.pattern.is_match(&matching_text(name, self.sensitive)?))
     }
 }
-
-mod glob;
-use glob::compile_glob;
 
 impl Matcher {
     fn compile(mode: MatchMode, needle: &str, case_sensitive: bool) -> Result<Self, FilterError> {
@@ -628,6 +612,22 @@ impl Matcher {
             Self::Glob(pattern) => !name.contains('/') && pattern.is_match(name),
         }
     }
+}
+
+mod glob;
+
+/// Current time in seconds since the epoch.
+#[cfg(not(test))]
+fn now_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+fn now_seconds() -> i64 {
+    1_700_000_000
 }
 
 #[cfg(test)]

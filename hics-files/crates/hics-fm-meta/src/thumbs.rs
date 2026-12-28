@@ -10,6 +10,40 @@ use std::{
     sync::Mutex,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+static BATCH: Mutex<Option<Batch>> = Mutex::new(None);
+
+#[derive(Default)]
+struct Batch {
+    root: PathBuf,
+    first: Option<Instant>,
+    pending: BTreeMap<String, i64>,
+}
+impl Batch {
+    fn record(&mut self, root: &Path, name: &str, now: Instant, stamp: i64) -> Result<()> {
+        if self.root != root {
+            *self = Self { root: root.to_owned(), ..Self::default() };
+        }
+        self.pending.insert(name.to_owned(), stamp);
+        if self.pending.len() < 256
+            && now.duration_since(*self.first.get_or_insert(now)) < Duration::from_secs(5)
+        {
+            return Ok(());
+        }
+        let rows = std::mem::take(&mut self.pending);
+        self.first = None;
+        let mut db = database(root)?;
+        let tx = db.transaction()?;
+        {
+            let mut insert=tx.prepare("INSERT INTO recent VALUES(?1,?2) ON CONFLICT(name) DO UPDATE SET last_used_ns=max(last_used_ns,excluded.last_used_ns)")?;
+            for (key, time) in rows {
+                insert.execute((key, time))?;
+            }
+        }
+        tx.execute("DELETE FROM recent WHERE name IN (SELECT name FROM recent ORDER BY last_used_ns DESC LIMIT -1 OFFSET 2048)",[])?;
+        tx.commit()?;
+        Ok(())
+    }
+}
 
 /// Convert a configured MiB budget. Reject out-of-range values before multiplication.
 pub fn budget(mib: Option<i64>) -> u64 {
@@ -74,14 +108,6 @@ fn database(root: &Path) -> Result<Connection> {
         other => Ok(other?),
     }
 }
-
-#[derive(Default)]
-struct Batch {
-    root: PathBuf,
-    first: Option<Instant>,
-    pending: BTreeMap<String, i64>,
-}
-static BATCH: Mutex<Option<Batch>> = Mutex::new(None);
 fn batch() -> std::sync::MutexGuard<'static, Option<Batch>> {
     BATCH.lock().unwrap_or_else(|error| {
         // Discard advisory writes if a root switch or flush was interrupted.
@@ -90,32 +116,6 @@ fn batch() -> std::sync::MutexGuard<'static, Option<Batch>> {
         BATCH.clear_poison();
         slot
     })
-}
-impl Batch {
-    fn record(&mut self, root: &Path, name: &str, now: Instant, stamp: i64) -> Result<()> {
-        if self.root != root {
-            *self = Self { root: root.to_owned(), ..Self::default() };
-        }
-        self.pending.insert(name.to_owned(), stamp);
-        if self.pending.len() < 256
-            && now.duration_since(*self.first.get_or_insert(now)) < Duration::from_secs(5)
-        {
-            return Ok(());
-        }
-        let rows = std::mem::take(&mut self.pending);
-        self.first = None;
-        let mut db = database(root)?;
-        let tx = db.transaction()?;
-        {
-            let mut insert=tx.prepare("INSERT INTO recent VALUES(?1,?2) ON CONFLICT(name) DO UPDATE SET last_used_ns=max(last_used_ns,excluded.last_used_ns)")?;
-            for (key, time) in rows {
-                insert.execute((key, time))?;
-            }
-        }
-        tx.execute("DELETE FROM recent WHERE name IN (SELECT name FROM recent ORDER BY last_used_ns DESC LIMIT -1 OFFSET 2048)",[])?;
-        tx.commit()?;
-        Ok(())
-    }
 }
 /// # Errors: returns an error when the operation fails.
 /// Buffer one access by hashed file name, never by URI.

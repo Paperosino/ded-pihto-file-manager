@@ -6,6 +6,24 @@ use std::{
     os::fd::{AsRawFd, RawFd},
 };
 
+/// Kernel-unique mount identity bit used by the search catalog.
+pub use hics_fm_vfs::UNIQUE_MOUNT_MASK;
+/// Broken-down time with a full year and one-based month.
+pub struct Calendar {
+    /// Year including century.
+    pub year: i32,
+    /// Month, starting at one.
+    pub month: i32,
+    /// Day of month.
+    pub day: i32,
+    /// Hour of day.
+    pub hour: i32,
+    /// Minute within hour.
+    pub minute: i32,
+    /// Second within minute.
+    pub second: i32,
+}
+
 /// Numeric identity used for ownership checks.
 #[must_use]
 pub fn effective_uid() -> u32 {
@@ -56,21 +74,6 @@ pub fn local_calendar(seconds: libc::time_t) -> Option<Calendar> {
         minute: t.tm_min,
         second: t.tm_sec,
     })
-}
-/// Broken-down time with a full year and one-based month.
-pub struct Calendar {
-    /// Year including century.
-    pub year: i32,
-    /// Month, starting at one.
-    pub month: i32,
-    /// Day of month.
-    pub day: i32,
-    /// Hour of day.
-    pub hour: i32,
-    /// Minute within hour.
-    pub minute: i32,
-    /// Second within minute.
-    pub second: i32,
 }
 pub(crate) fn rename(src: RawFd, from: &CStr, dst: RawFd, to: &CStr, flags: u32) -> i32 {
     // SAFETY: both names are terminated and live for the complete call.
@@ -178,9 +181,6 @@ pub fn observed_identity(file: &std::fs::File) -> Option<hics_fm_vfs::LocalIdent
             .then_some((raw.stx_btime.tv_sec, raw.stx_btime.tv_nsec)),
     })
 }
-
-/// Kernel-unique mount identity bit used by the search catalog.
-pub use hics_fm_vfs::UNIQUE_MOUNT_MASK;
 
 /// Check effective read permission on a pinned catalog hit, including search
 /// permission for directories. Never resolve a pathname or open a FIFO for I/O.

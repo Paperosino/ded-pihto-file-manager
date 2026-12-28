@@ -12,18 +12,20 @@ pub(super) struct Catalog {
     rows: BTreeMap<String, Source>,
 }
 
-impl Drop for Catalog {
-    fn drop(&mut self) {
-        self.cancel.cancel();
-    }
-}
-
 #[derive(Clone)]
 pub(super) struct Source {
     file: Uri,
     identity: LocalIdentity,
     parent: Uri,
     destination: LocalIdentity,
+}
+
+type Choices = (String, BTreeMap<String, Source>);
+
+impl Drop for Catalog {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
 }
 
 impl Source {
@@ -44,6 +46,70 @@ impl Source {
                 context,
             )
             .await
+    }
+}
+
+impl qobject::FolderModel {
+    pub fn load_templates(mut self: Pin<&mut Self>) {
+        let catalog = &mut self.as_mut().rust_mut().get_mut().templates;
+        catalog.cancel.cancel();
+        catalog.rows.clear();
+        let Some(serial) = catalog.serial.checked_add(1) else {
+            self.set_template_choices(QString::from(r#"{"state":"error"}"#));
+            return;
+        };
+        catalog.serial = serial;
+        let (Some(runtime), Some(parent)) =
+            (crate::runtime_handle(), self.rust().uri.clone().filter(Uri::is_local))
+        else {
+            self.set_template_choices(QString::from(r#"{"state":"error"}"#));
+            return;
+        };
+        let mut context = OpContext::new(DirGeneration(self.rust().generation));
+        context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
+        self.as_mut().rust_mut().templates.cancel = context.cancellation.clone();
+        let qt = self.qt_thread();
+        self.as_mut().set_template_choices(QString::default());
+        runtime.spawn(async move {
+            let result = crate::worker::recover_worker("templates",collect_templates(parent, serial, context)).await.unwrap_or_else(|()|Err(VfsError::Worker("templates".into())));
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().templates.serial != serial {return;}
+                let (json, rows) = match result {
+                    Ok(value) => value,
+                    Err(VfsError::NotFound {..}) => (json!({"state":"missing"}).to_string(), BTreeMap::new()),
+                    Err(error) => {
+                        tracing::warn!(target:"hics_files", component="templates", kind=?std::mem::discriminant(&error), "Template listing failed");
+                        (json!({"state":"error"}).to_string(), BTreeMap::new())
+                    }
+                };
+                model.as_mut().rust_mut().templates.rows = rows;
+                model.set_template_choices(QString::from(json.as_str()));
+            }));
+        });
+    }
+
+    pub fn create_from_template(mut self: Pin<&mut Self>, key: &QString, name: &QString) {
+        if self.rust().busy || self.rust().creating_directory {
+            return;
+        }
+        let Some(source) = self
+            .rust()
+            .templates
+            .rows
+            .get(&key.to_string())
+            .filter(|s| Some(&s.parent) == self.rust().uri.as_ref())
+            .cloned()
+        else {
+            self.set_creation_error(message(codes::SOURCE_CHANGED, &[]));
+            return;
+        };
+        let Ok(name) = EntryName::new(name.to_string().into_bytes()) else {
+            self.set_creation_error(message(codes::INVALID_ENTRY_NAME, &[]));
+            return;
+        };
+        self.as_mut().rust_mut().rename_target = None;
+        self.start_namespace_change(name, None, true, Some(source));
     }
 }
 
@@ -77,8 +143,6 @@ fn directory() -> Result<Option<Uri>, VfsError> {
         .unwrap_or_default();
     Ok(template_directory(&home, &body))
 }
-
-type Choices = (String, BTreeMap<String, Source>);
 
 async fn collect_templates(
     parent: Uri,
@@ -161,70 +225,6 @@ async fn list_templates(
     let choices = result?;
     closed?;
     Ok(choices)
-}
-
-impl qobject::FolderModel {
-    pub fn load_templates(mut self: Pin<&mut Self>) {
-        let catalog = &mut self.as_mut().rust_mut().get_mut().templates;
-        catalog.cancel.cancel();
-        catalog.rows.clear();
-        let Some(serial) = catalog.serial.checked_add(1) else {
-            self.set_template_choices(QString::from(r#"{"state":"error"}"#));
-            return;
-        };
-        catalog.serial = serial;
-        let (Some(runtime), Some(parent)) =
-            (crate::runtime_handle(), self.rust().uri.clone().filter(Uri::is_local))
-        else {
-            self.set_template_choices(QString::from(r#"{"state":"error"}"#));
-            return;
-        };
-        let mut context = OpContext::new(DirGeneration(self.rust().generation));
-        context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
-        self.as_mut().rust_mut().templates.cancel = context.cancellation.clone();
-        let qt = self.qt_thread();
-        self.as_mut().set_template_choices(QString::default());
-        runtime.spawn(async move {
-            let result = crate::worker::recover_worker("templates",collect_templates(parent, serial, context)).await.unwrap_or_else(|()|Err(VfsError::Worker("templates".into())));
-            crate::delivery(qt.queue(move |mut model| {
-                crate::require_gui_thread();
-                if model.rust().templates.serial != serial {return;}
-                let (json, rows) = match result {
-                    Ok(value) => value,
-                    Err(VfsError::NotFound {..}) => (json!({"state":"missing"}).to_string(), BTreeMap::new()),
-                    Err(error) => {
-                        tracing::warn!(target:"hics_files", component="templates", kind=?std::mem::discriminant(&error), "Template listing failed");
-                        (json!({"state":"error"}).to_string(), BTreeMap::new())
-                    }
-                };
-                model.as_mut().rust_mut().templates.rows = rows;
-                model.set_template_choices(QString::from(json.as_str()));
-            }));
-        });
-    }
-
-    pub fn create_from_template(mut self: Pin<&mut Self>, key: &QString, name: &QString) {
-        if self.rust().busy || self.rust().creating_directory {
-            return;
-        }
-        let Some(source) = self
-            .rust()
-            .templates
-            .rows
-            .get(&key.to_string())
-            .filter(|s| Some(&s.parent) == self.rust().uri.as_ref())
-            .cloned()
-        else {
-            self.set_creation_error(message(codes::SOURCE_CHANGED, &[]));
-            return;
-        };
-        let Ok(name) = EntryName::new(name.to_string().into_bytes()) else {
-            self.set_creation_error(message(codes::INVALID_ENTRY_NAME, &[]));
-            return;
-        };
-        self.as_mut().rust_mut().rename_target = None;
-        self.start_namespace_change(name, None, true, Some(source));
-    }
 }
 
 #[cfg(test)]

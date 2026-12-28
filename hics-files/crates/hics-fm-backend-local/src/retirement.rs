@@ -16,6 +16,8 @@ use std::{
 };
 #[path = "sys/retirement.rs"]
 mod native;
+use claim::claim;
+use verification::{root, verify};
 
 /// One exact source/target pair from a fully covered tree-copy plan.
 #[derive(Clone, Debug)]
@@ -70,30 +72,71 @@ pub enum RetirementDisposition {
     /// Changed/uncertain source retained; original-name occupant was never overwritten.
     RetainedChanged,
 }
-fn reopen(file: &File) -> Result<File, VfsError> {
-    crate::namespace::opened(file, c".", libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW, 0)
-        .map_err(|error| invalid(format!("retirement directory descriptor: {error}")))
+#[derive(Clone, Copy)]
+enum ClaimStage {
+    BeforeRename,
+    AfterRename,
 }
-fn invalid(message: impl Into<String>) -> VfsError {
-    VfsError::InvalidInput(message.into())
+
+/// Persisted identities strengthen a later restore; paths alone never authorize it.
+#[derive(Clone, Copy, Debug)]
+pub struct RetainedSourceAnchor {
+    /// Original directory containing the selected source.
+    pub source_parent: LocalIdentity,
+    /// Owner-only quarantine directory.
+    pub quarantine: LocalIdentity,
+    /// Actual retained root, not a freshly accepted replacement.
+    pub payload: LocalIdentity,
 }
-fn failure(error: io::Error, uri: &Uri) -> VfsError {
-    VfsError::from_io(error, uri)
+/// Explicit restore result. Unknown never means rollback or verified restoration.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum RetainedSourceRestore {
+    /// Selected inode was observed at its original name after durable directory sync.
+    Restored {
+        /// Confirmed original source URI.
+        source: Uri,
+        /// Post-publication selected identity observation.
+        observed: LocalIdentity,
+    },
+    /// Data is preserved; these are observations and intended recovery locations only.
+    Unknown {
+        /// Intended claim location, never a confirmed-path fallback.
+        claim: Uri,
+        /// Confirmed selected payload location, if known.
+        confirmed: Option<Uri>,
+        /// Reason requiring explicit review.
+        detail: String,
+    },
 }
-fn component(bytes: &[u8]) -> Result<CString, VfsError> {
-    EntryName::new(bytes.to_vec()).map_err(|error| invalid(error.to_string()))?;
-    CString::new(bytes).map_err(|error| invalid(error.to_string()))
-}
-fn stat(file: &File) -> Result<hics_fm_vfs::StatxLike, VfsError> {
-    crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
-        .map_err(|error| invalid(format!("retirement descriptor metadata: {error}")))
-}
-fn opened(parent: &File, name: &[u8], flags: i32) -> Result<File, VfsError> {
-    crate::namespace::opened(parent, &component(name)?, flags | libc::O_NOFOLLOW, 0)
-        .map_err(|error| invalid(format!("retirement child descriptor: {error}")))
+/// Explicit terminal removal of a verified retained payload. Unknown requires review;
+/// this is never an automatic purge and never means the destination was verified here.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum RetainedSourcePurge {
+    /// Retained payload was durably removed after anchor validation.
+    Purged {
+        /// Confirmed retained payload URI that was removed.
+        payload: Uri,
+        /// Kind observed before removal.
+        kind: EntryKind,
+        /// Identity observed before removal.
+        observed: LocalIdentity,
+    },
+    /// The mutation may have happened; callers must review the retained state.
+    Unknown {
+        /// Reason requiring explicit review.
+        detail: String,
+    },
 }
 mod verification;
-use verification::{root, verify};
+#[derive(Clone, Copy)]
+enum RestoreStage {
+    BeforeClaim,
+    AfterClaim,
+    BeforePublish,
+    AfterPublish,
+}
 impl crate::LocalBackend {
     /// Pin and verify a fully covered copy. Bounded memory/workers; no source mutation.
     pub fn prepare_retirement(
@@ -157,10 +200,60 @@ impl crate::LocalBackend {
         })
     }
 }
-#[derive(Clone, Copy)]
-enum ClaimStage {
-    BeforeRename,
-    AfterRename,
+impl crate::LocalBackend {
+    /// Caller must persist a correlated restore intent with `claim_name` BEFORE invoking.
+    /// Every rename is no-clobber. No remove, unlink, purge or automatic rollback exists.
+    pub fn restore_retained_source(
+        &self,
+        source: Uri,
+        payload: Uri,
+        anchor: RetainedSourceAnchor,
+        claim_name: Vec<u8>,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourceRestore, VfsError>> + Send + Sync>> {
+        crate::blocking::run_mutation(context, move |context| {
+            restore(source, payload, anchor, claim_name, context, |_| Ok(()))
+        })
+    }
+    /// Permanently remove an already-verified retained payload after explicit review.
+    /// The caller must have persisted a purge intent and confirmed the destination first.
+    /// The source parent and private quarantine/payload anchors are revalidated; no
+    /// user pathname is used for deletion. A missing birth identity is refused.
+    pub fn purge_retained_source(
+        &self,
+        source: Uri,
+        payload: Uri,
+        anchor: RetainedSourceAnchor,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourcePurge, VfsError>> + Send + Sync>> {
+        crate::blocking::run_mutation(context, move |context| {
+            purge(source, payload, anchor, context)
+        })
+    }
+}
+fn reopen(file: &File) -> Result<File, VfsError> {
+    crate::namespace::opened(file, c".", libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW, 0)
+        .map_err(|error| invalid(format!("retirement directory descriptor: {error}")))
+}
+fn invalid(message: impl Into<String>) -> VfsError {
+    VfsError::InvalidInput(message.into())
+}
+fn failure(error: io::Error, uri: &Uri) -> VfsError {
+    VfsError::from_io(error, uri)
+}
+fn component(bytes: &[u8]) -> Result<CString, VfsError> {
+    EntryName::new(bytes.to_vec()).map_err(|error| invalid(error.to_string()))?;
+    CString::new(bytes).map_err(|error| invalid(error.to_string()))
+}
+
+mod claim;
+fn stat(file: &File) -> Result<hics_fm_vfs::StatxLike, VfsError> {
+    crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        .map_err(|error| invalid(format!("retirement descriptor metadata: {error}")))
+}
+fn opened(parent: &File, name: &[u8], flags: i32) -> Result<File, VfsError> {
+    crate::namespace::opened(parent, &component(name)?, flags | libc::O_NOFOLLOW, 0)
+        .map_err(|error| invalid(format!("retirement child descriptor: {error}")))
 }
 /// Resolve a live descriptor and prove the resulting path still identifies it.
 /// This is an observation, not a capability for a later path-based mutation.
@@ -225,9 +318,6 @@ fn check_destination(prepared: &PreparedRetirement) -> Result<(), VfsError> {
     Ok(())
 }
 
-mod claim;
-use claim::claim;
-
 fn purge(
     source: Uri,
     payload: Uri,
@@ -280,96 +370,6 @@ fn purge(
     }
     private.sync_all().map_err(|source| VfsError::Published { uri: payload.clone(), source })?;
     Ok(RetainedSourcePurge::Purged { payload, kind: metadata.kind, observed: anchor.payload })
-}
-
-/// Persisted identities strengthen a later restore; paths alone never authorize it.
-#[derive(Clone, Copy, Debug)]
-pub struct RetainedSourceAnchor {
-    /// Original directory containing the selected source.
-    pub source_parent: LocalIdentity,
-    /// Owner-only quarantine directory.
-    pub quarantine: LocalIdentity,
-    /// Actual retained root, not a freshly accepted replacement.
-    pub payload: LocalIdentity,
-}
-/// Explicit restore result. Unknown never means rollback or verified restoration.
-#[derive(Debug)]
-#[non_exhaustive]
-pub enum RetainedSourceRestore {
-    /// Selected inode was observed at its original name after durable directory sync.
-    Restored {
-        /// Confirmed original source URI.
-        source: Uri,
-        /// Post-publication selected identity observation.
-        observed: LocalIdentity,
-    },
-    /// Data is preserved; these are observations and intended recovery locations only.
-    Unknown {
-        /// Intended claim location, never a confirmed-path fallback.
-        claim: Uri,
-        /// Confirmed selected payload location, if known.
-        confirmed: Option<Uri>,
-        /// Reason requiring explicit review.
-        detail: String,
-    },
-}
-/// Explicit terminal removal of a verified retained payload. Unknown requires review;
-/// this is never an automatic purge and never means the destination was verified here.
-#[derive(Debug)]
-#[non_exhaustive]
-pub enum RetainedSourcePurge {
-    /// Retained payload was durably removed after anchor validation.
-    Purged {
-        /// Confirmed retained payload URI that was removed.
-        payload: Uri,
-        /// Kind observed before removal.
-        kind: EntryKind,
-        /// Identity observed before removal.
-        observed: LocalIdentity,
-    },
-    /// The mutation may have happened; callers must review the retained state.
-    Unknown {
-        /// Reason requiring explicit review.
-        detail: String,
-    },
-}
-#[derive(Clone, Copy)]
-enum RestoreStage {
-    BeforeClaim,
-    AfterClaim,
-    BeforePublish,
-    AfterPublish,
-}
-impl crate::LocalBackend {
-    /// Caller must persist a correlated restore intent with `claim_name` BEFORE invoking.
-    /// Every rename is no-clobber. No remove, unlink, purge or automatic rollback exists.
-    pub fn restore_retained_source(
-        &self,
-        source: Uri,
-        payload: Uri,
-        anchor: RetainedSourceAnchor,
-        claim_name: Vec<u8>,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourceRestore, VfsError>> + Send + Sync>> {
-        crate::blocking::run_mutation(context, move |context| {
-            restore(source, payload, anchor, claim_name, context, |_| Ok(()))
-        })
-    }
-    /// Permanently remove an already-verified retained payload after explicit review.
-    /// The caller must have persisted a purge intent and confirmed the destination first.
-    /// The source parent and private quarantine/payload anchors are revalidated; no
-    /// user pathname is used for deletion. A missing birth identity is refused.
-    pub fn purge_retained_source(
-        &self,
-        source: Uri,
-        payload: Uri,
-        anchor: RetainedSourceAnchor,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourcePurge, VfsError>> + Send + Sync>> {
-        crate::blocking::run_mutation(context, move |context| {
-            purge(source, payload, anchor, context)
-        })
-    }
 }
 fn restore(
     source: Uri,

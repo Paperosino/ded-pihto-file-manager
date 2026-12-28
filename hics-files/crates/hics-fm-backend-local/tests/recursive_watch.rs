@@ -11,6 +11,7 @@ use std::{
     path::Path,
     time::Duration,
 };
+const CHANGED: WatchEvent = WatchEvent::Rescan { reason: RescanReason::Changed };
 
 type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 async fn observe(path: &Path, mode: WatchMode) -> Result<Box<dyn WatchSubscription>> {
@@ -20,7 +21,6 @@ async fn observe(path: &Path, mode: WatchMode) -> Result<Box<dyn WatchSubscripti
 async fn next(w: &mut dyn WatchSubscription) -> Result<WatchEvent> {
     Ok(tokio::time::timeout(Duration::from_secs(6), w.next_event()).await??.ok_or("watch ended")?)
 }
-const CHANGED: WatchEvent = WatchEvent::Rescan { reason: RescanReason::Changed };
 
 #[tokio::test(start_paused = true)]
 async fn default_5000_directories_share_one_instance_and_poll_the_tail() -> Result {

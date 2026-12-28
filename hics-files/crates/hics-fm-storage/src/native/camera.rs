@@ -37,17 +37,6 @@ impl Drop for Session {
         self.stop.cancel();
     }
 }
-/// # Errors: returns an error when the operation fails.
-pub(super) async fn present(row: Value) -> Result<()> {
-    if tokio::task::spawn_blocking(move || crate::mtp::devices().contains(&row))
-        .await
-        .map_err(|_| GONE)?
-    {
-        Ok(())
-    } else {
-        Err(GONE)
-    }
-}
 impl Browser {
     /// # Errors: returns an error when the operation fails.
     /// Resolve a picked camera object in this live folder. A row is usable only
@@ -418,5 +407,16 @@ impl Session {
         }
         self.valid = true;
         Ok(())
+    }
+}
+/// # Errors: returns an error when the operation fails.
+pub(super) async fn present(row: Value) -> Result<()> {
+    if tokio::task::spawn_blocking(move || crate::mtp::devices().contains(&row))
+        .await
+        .map_err(|_| GONE)?
+    {
+        Ok(())
+    } else {
+        Err(GONE)
     }
 }

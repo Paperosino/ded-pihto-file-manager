@@ -25,16 +25,12 @@ use std::{
     pin::Pin,
 };
 
-type Test = Result<(), Box<dyn Error>>;
-
 const MIB: u64 = 1024 * 1024;
 const READ_LIMIT: u32 = 1024 * 1024;
 const MEMBER: &str = "member.bin";
 const DIRECT_LEN: u64 = 2 * MIB + 123;
 
-fn cx() -> OpContext {
-    OpContext::new(DirGeneration(1))
-}
+type Test = Result<(), Box<dyn Error>>;
 
 // ---------------------------------------------------------------------------
 // Independent oracles
@@ -47,6 +43,45 @@ struct Sha256 {
     buffer: [u8; 64],
     used: usize,
 }
+
+/// A test-only IEEE CRC-32 oracle, independent of both `crc32fast` and the decoder.
+struct Crc32Oracle {
+    state: u32,
+}
+
+#[derive(Clone, Copy)]
+enum Pattern {
+    Periodic,
+    Mixed,
+}
+
+#[derive(Clone, Copy)]
+enum ZipFault {
+    None,
+    BadCrc,
+    CorruptTail,
+    Truncated,
+    WrongSize,
+}
+
+struct ZipOracle {
+    bytes: Vec<u8>,
+    crc: u32,
+}
+
+type ZipFixture = (ZipOracle, Option<[u8; 32]>);
+
+// ---------------------------------------------------------------------------
+// Direct stream reader coverage
+// ---------------------------------------------------------------------------
+
+struct DirectRead {
+    sha: [u8; 32],
+    requests: u64,
+    peak: u32,
+}
+
+struct OversizedStream;
 impl Sha256 {
     fn new() -> Self {
         Self {
@@ -163,11 +198,6 @@ impl Sha256 {
         out
     }
 }
-
-/// A test-only IEEE CRC-32 oracle, independent of both `crc32fast` and the decoder.
-struct Crc32Oracle {
-    state: u32,
-}
 impl Crc32Oracle {
     fn new() -> Self {
         Self { state: 0xffff_ffff }
@@ -184,6 +214,33 @@ impl Crc32Oracle {
     fn finish(self) -> u32 {
         !self.state
     }
+}
+
+impl StreamRead for OversizedStream {
+    fn read_next<'a>(
+        &'a mut self,
+        _max_length: u32,
+        cx: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>> {
+        Box::pin(async move {
+            cx.check()?;
+            Ok(vec![0u8; 8])
+        })
+    }
+    fn finish<'a>(
+        &'a mut self,
+        cx: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + Sync + 'a>>
+    {
+        Box::pin(async move {
+            cx.check()?;
+            Err(VfsError::InvalidInput("test stream has no verified identity".into()))
+        })
+    }
+}
+
+fn cx() -> OpContext {
+    OpContext::new(DirGeneration(1))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -217,12 +274,6 @@ fn independent_sha256_and_crc32_oracles_match_published_vectors() {
     let mut empty_crc = Crc32Oracle::new();
     empty_crc.update(b"");
     assert_eq!(empty_crc.finish(), 0, "CRC-32 of empty input");
-}
-
-#[derive(Clone, Copy)]
-enum Pattern {
-    Periodic,
-    Mixed,
 }
 
 fn payload_table() -> [u8; 251] {
@@ -353,22 +404,6 @@ fn write_tar_fixture(
     file.write_all(&[0u8; 1024])?;
     Ok(want_sha.then(|| sha.finish()))
 }
-
-#[derive(Clone, Copy)]
-enum ZipFault {
-    None,
-    BadCrc,
-    CorruptTail,
-    Truncated,
-    WrongSize,
-}
-
-struct ZipOracle {
-    bytes: Vec<u8>,
-    crc: u32,
-}
-
-type ZipFixture = (ZipOracle, Option<[u8; 32]>);
 
 fn push_u16(bytes: &mut Vec<u8>, value: u16) {
     bytes.extend_from_slice(&value.to_le_bytes());
@@ -612,16 +647,6 @@ fn archive_identity(
             Err(format!("{label}: stream source did not carry archive identity: {other:?}").into())
         },
     }
-}
-
-// ---------------------------------------------------------------------------
-// Direct stream reader coverage
-// ---------------------------------------------------------------------------
-
-struct DirectRead {
-    sha: [u8; 32],
-    requests: u64,
-    peak: u32,
 }
 
 async fn read_to_declared_end(
@@ -924,31 +949,6 @@ async fn container_stamp_change_and_path_replacement_mid_stream_fail_typed_witho
         );
     }
     Ok(())
-}
-
-struct OversizedStream;
-
-impl StreamRead for OversizedStream {
-    fn read_next<'a>(
-        &'a mut self,
-        _max_length: u32,
-        cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>> {
-        Box::pin(async move {
-            cx.check()?;
-            Ok(vec![0u8; 8])
-        })
-    }
-    fn finish<'a>(
-        &'a mut self,
-        cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + Sync + 'a>>
-    {
-        Box::pin(async move {
-            cx.check()?;
-            Err(VfsError::InvalidInput("test stream has no verified identity".into()))
-        })
-    }
 }
 
 #[tokio::test]

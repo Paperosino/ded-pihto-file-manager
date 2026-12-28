@@ -13,12 +13,21 @@ pub(super) const MODE: &str = "--hics-mounted-chmod";
 pub(super) const ACL: &str = "--hics-mounted-acl";
 const MAX_ACL: usize = 4 + 8 * crate::sys::acl_wire::MAX_ENTRIES;
 pub(super) const MAX_REPLY: usize = MAX_ACL + 64;
-type Guard = Option<(LocalIdentity, Option<u32>)>;
 const FLAGS: i32 = libc::O_PATH | libc::O_NOFOLLOW;
+type Guard = Option<(LocalIdentity, Option<u32>)>;
 
 pub(crate) struct Target {
     pin: File,
     token: Option<&'static [u8]>,
+}
+
+enum Edit {
+    Mode(Guard, u32, bool),
+    Acl(LocalIdentity, AclKind, Vec<AclEntry>, Vec<AclEntry>),
+}
+enum Applied {
+    Mode(PermissionChange, Option<AclSnapshot>),
+    Acl(AclSnapshot),
 }
 impl Target {
     #[cfg(test)]
@@ -50,58 +59,6 @@ impl Target {
         }
         namespace::reopen_pin(&pin, false)
     }
-}
-
-enum Edit {
-    Mode(Guard, u32, bool),
-    Acl(LocalIdentity, AclKind, Vec<AclEntry>, Vec<AclEntry>),
-}
-enum Applied {
-    Mode(PermissionChange, Option<AclSnapshot>),
-    Acl(AclSnapshot),
-}
-
-pub(crate) async fn mode(
-    uri: Uri,
-    selected: Guard,
-    bits: u32,
-    keep: bool,
-    cx: OpContext,
-) -> Result<(PermissionChange, Option<AclSnapshot>), VfsError> {
-    match dispatch(&uri, Edit::Mode(selected, bits, keep), cx).await? {
-        Applied::Mode(change, acl) => Ok((change, acl)),
-        _ => Err(mkdir::uncertain(&uri)),
-    }
-}
-pub(crate) async fn acl(
-    uri: Uri,
-    id: LocalIdentity,
-    kind: AclKind,
-    previous: Vec<AclEntry>,
-    entries: Vec<AclEntry>,
-    cx: OpContext,
-) -> Result<AclSnapshot, VfsError> {
-    match dispatch(&uri, Edit::Acl(id, kind, previous, entries), cx).await? {
-        Applied::Acl(value) => Ok(value),
-        _ => Err(mkdir::uncertain(&uri)),
-    }
-}
-fn invalid() -> io::Error {
-    io::ErrorKind::InvalidData.into()
-}
-fn encode(entries: Vec<AclEntry>) -> io::Result<Vec<u8>> {
-    if entries.is_empty() {
-        return Ok(vec![0]);
-    }
-    PosixAcl::new(entries).encode()
-}
-fn decode(bytes: &[u8]) -> io::Result<Vec<AclEntry>> {
-    if bytes == [0] {
-        return Ok(Vec::new());
-    }
-    let entries = crate::sys::acl_wire::decode(bytes)?;
-    PosixAcl::new(entries.clone()).validate()?;
-    Ok(entries)
 }
 impl Edit {
     fn command(&self) -> (&'static str, &'static [u8]) {
@@ -190,6 +147,49 @@ impl Edit {
             Ok(Self::Acl(id, kind, decode(&packet(MAX_ACL)?)?, decode(&packet(MAX_ACL)?)?))
         }
     }
+}
+
+pub(crate) async fn mode(
+    uri: Uri,
+    selected: Guard,
+    bits: u32,
+    keep: bool,
+    cx: OpContext,
+) -> Result<(PermissionChange, Option<AclSnapshot>), VfsError> {
+    match dispatch(&uri, Edit::Mode(selected, bits, keep), cx).await? {
+        Applied::Mode(change, acl) => Ok((change, acl)),
+        _ => Err(mkdir::uncertain(&uri)),
+    }
+}
+pub(crate) async fn acl(
+    uri: Uri,
+    id: LocalIdentity,
+    kind: AclKind,
+    previous: Vec<AclEntry>,
+    entries: Vec<AclEntry>,
+    cx: OpContext,
+) -> Result<AclSnapshot, VfsError> {
+    match dispatch(&uri, Edit::Acl(id, kind, previous, entries), cx).await? {
+        Applied::Acl(value) => Ok(value),
+        _ => Err(mkdir::uncertain(&uri)),
+    }
+}
+fn invalid() -> io::Error {
+    io::ErrorKind::InvalidData.into()
+}
+fn encode(entries: Vec<AclEntry>) -> io::Result<Vec<u8>> {
+    if entries.is_empty() {
+        return Ok(vec![0]);
+    }
+    PosixAcl::new(entries).encode()
+}
+fn decode(bytes: &[u8]) -> io::Result<Vec<AclEntry>> {
+    if bytes == [0] {
+        return Ok(Vec::new());
+    }
+    let entries = crate::sys::acl_wire::decode(bytes)?;
+    PosixAcl::new(entries.clone()).validate()?;
+    Ok(entries)
 }
 
 async fn dispatch(uri: &Uri, edit: Edit, cx: OpContext) -> Result<Applied, VfsError> {

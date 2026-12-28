@@ -11,6 +11,7 @@ use hics_fm_vfs::{DirEntry, EntryKind, Follow, OpContext, StatSync, VfsError, st
 use std::sync::Arc;
 
 use crate::model::qobject;
+pub(crate) use grouping::EntrySort;
 
 /// Per-model immutable observations, swapped only after worker collection completes.
 /// Locks cover memory lookup/swap only, never database or source-file I/O.
@@ -33,6 +34,16 @@ struct MimeDescription {
 type Leaves = std::collections::BTreeMap<Box<str>, Arc<CachedMime>>;
 #[derive(Default, Debug)]
 pub(crate) struct MimeIndex(std::collections::BTreeMap<Box<str>, Leaves>);
+pub(crate) type MimeRows = std::sync::RwLock<MimeIndex>;
+
+// Keep equality exact: a hash collision must never revive an obsolete observation.
+#[derive(Debug, PartialEq, Eq)]
+struct MimeFingerprint {
+    kind: EntryKind,
+    identity: Option<hics_fm_vfs::LocalIdentity>,
+    size: Option<u64>,
+    modified: Option<hics_fm_vfs::Timestamp>,
+}
 impl MimeIndex {
     fn split(key: &str) -> (&str, &str) {
         key.split_at(key.rfind('/').map_or(0, |i| i + 1))
@@ -80,7 +91,6 @@ impl MimeIndex {
         self.0.values().flat_map(Leaves::values)
     }
 }
-pub(crate) type MimeRows = std::sync::RwLock<MimeIndex>;
 pub(crate) fn cached_mime(uri: &Uri, entry: &DirEntry, mimes: &MimeRows) -> Option<String> {
     let cache = mimes.read().ok()?;
     if cache.is_empty() {
@@ -99,15 +109,6 @@ pub(crate) fn cached_mime_at<'a>(
         .get(key)
         .filter(|row| row.fingerprint == mime_fingerprint(entry))
         .map(|row| row.description.mime.as_str())
-}
-
-// Keep equality exact: a hash collision must never revive an obsolete observation.
-#[derive(Debug, PartialEq, Eq)]
-struct MimeFingerprint {
-    kind: EntryKind,
-    identity: Option<hics_fm_vfs::LocalIdentity>,
-    size: Option<u64>,
-    modified: Option<hics_fm_vfs::Timestamp>,
 }
 
 fn mime_fingerprint(entry: &DirEntry) -> MimeFingerprint {
@@ -481,6 +482,7 @@ pub(crate) fn decode_sort_field(field: i32) -> Option<SortField> {
         _ => None,
     }
 }
+mod grouping;
 /// Capture the process collation policy before Qt initializes its locale.
 pub fn byte_order() -> bool {
     // A single startup policy for the whole order, including invalid UTF-8.
@@ -493,8 +495,6 @@ pub fn byte_order() -> bool {
             .is_some_and(|v| v == "C" || v == "POSIX")
     })
 }
-mod grouping;
-pub(crate) use grouping::EntrySort;
 fn key(entry: &DirEntry) -> SortEntry<'_> {
     SortEntry {
         name: entry.name.as_bytes(),

@@ -20,6 +20,12 @@ pub enum ArchiveFormat {
 // Even a dishonest decoded size cannot make an in-memory sink unbounded.
 #[derive(Default)]
 struct BoundedBytes(Vec<u8>);
+
+#[derive(Default)]
+struct FakeVfs(BTreeMap<Vec<u8>, Vec<u8>>);
+
+#[cfg(test)]
+type Test = std::result::Result<(), Box<dyn std::error::Error>>;
 impl Write for BoundedBytes {
     fn write(&mut self, data: &[u8]) -> io::Result<usize> {
         if data.len() > MAX_BYTES.saturating_sub(self.0.len()) {
@@ -32,9 +38,6 @@ impl Write for BoundedBytes {
         Ok(())
     }
 }
-
-#[derive(Default)]
-struct FakeVfs(BTreeMap<Vec<u8>, Vec<u8>>);
 
 impl FakeVfs {
     fn unpack(&mut self, data: &[u8], format: ArchiveFormat) -> Result<()> {
@@ -120,9 +123,6 @@ pub fn fuzz_extract(data: &[u8], format: ArchiveFormat) {
     }
     assert!(bytes <= MAX_BYTES + b"unchanged".len(), "memory destination exceeded budget");
 }
-
-#[cfg(test)]
-type Test = std::result::Result<(), Box<dyn std::error::Error>>;
 
 #[cfg(test)]
 mod tests {

@@ -1,6 +1,26 @@
 //! Document for view_store.
 use super::*;
 
+const VIEW_SCHEMA: u64 = 1;
+
+const STATE_KEYS: &[&str] = &[
+    "mode",
+    "zoom",
+    "sortField",
+    "sortDescending",
+    "secondarySort",
+    "groupField",
+    "collapsedGroups",
+    "propertyColumn",
+    "detailColumns",
+    "savedFilter",
+    "showHidden",
+    "widths",
+    "scroll",
+    "used",
+    "overrides",
+];
+
 /// Missing fields are legacy defaults; present fields must have their exact type.
 /// Integer ranges are the core storage types; overrides supports bits 0..=31.
 pub(super) fn parse_state(text: &str) -> io::Result<ViewState> {
@@ -80,8 +100,6 @@ pub(super) fn override_bits(
         .transpose()
 }
 
-const VIEW_SCHEMA: u64 = 1;
-
 pub(super) fn decode_document(body: &[u8]) -> io::Result<JsonObject> {
     let mut document = object(std::str::from_utf8(body).map_err(invalid)?)?;
     if let Some(version) = document.get("version") {
@@ -135,24 +153,6 @@ pub(super) fn merge_state(
     parse_state(&opaque::encode(&old)?)?;
     Ok(old)
 }
-
-const STATE_KEYS: &[&str] = &[
-    "mode",
-    "zoom",
-    "sortField",
-    "sortDescending",
-    "secondarySort",
-    "groupField",
-    "collapsedGroups",
-    "propertyColumn",
-    "detailColumns",
-    "savedFilter",
-    "showHidden",
-    "widths",
-    "scroll",
-    "used",
-    "overrides",
-];
 
 /// Canonical known state wins. Unknown alias values merge only when their raw
 /// JSON is identical or disjoint. Even whitespace differences fail closed: no

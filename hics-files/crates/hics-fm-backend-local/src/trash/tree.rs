@@ -4,22 +4,6 @@ use crate::namespace::{beneath, opened};
 use crate::trash_common::{pin_child, visit};
 use rustix::fs::{Mode, OFlags};
 
-/// Both path arguments are diagnostics only. A replaced parent cannot redirect the copy.
-pub(super) fn copy(
-    pin: &File,
-    dir: &File,
-    name: &CStr,
-    source: &Path,
-    target: &Path,
-    created: &mut bool,
-) -> Result<(), VfsError> {
-    let mut tree = CopyTree { source, target, created, root: None };
-    tree.insert(pin, dir, name, 0)?;
-    opened(dir, c".", libc::O_DIRECTORY, 0)
-        .and_then(|f| f.sync_all())
-        .map_err(|e| io_error(e, target))
-}
-
 struct CopyTree<'a> {
     source: &'a Path,
     target: &'a Path,
@@ -90,4 +74,20 @@ impl CopyTree<'_> {
         }
         Ok(())
     }
+}
+
+/// Both path arguments are diagnostics only. A replaced parent cannot redirect the copy.
+pub(super) fn copy(
+    pin: &File,
+    dir: &File,
+    name: &CStr,
+    source: &Path,
+    target: &Path,
+    created: &mut bool,
+) -> Result<(), VfsError> {
+    let mut tree = CopyTree { source, target, created, root: None };
+    tree.insert(pin, dir, name, 0)?;
+    opened(dir, c".", libc::O_DIRECTORY, 0)
+        .and_then(|f| f.sync_all())
+        .map_err(|e| io_error(e, target))
 }

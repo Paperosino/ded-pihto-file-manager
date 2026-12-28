@@ -24,6 +24,65 @@ pub(crate) enum Change {
     Remove { id: String },
     Move { id: String, delta: i32 },
 }
+
+/// Keep the lock and the document on the same directory through publication.
+pub(crate) struct Edit<'a> {
+    doc: crate::view_store::pinned::Document<'a>,
+    lock: fs::File,
+}
+
+impl<'a> Edit<'a> {
+    pub(crate) fn begin(path: &'a Path, limit: u64) -> io::Result<Self> {
+        use hics_fm_vfs::resolution::{retry, state_directory};
+        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+        let parent = state_directory(
+            path.parent().ok_or_else(|| invalid("missing bookmark parent"))?,
+            true,
+        )?;
+        let lock = fs::File::from(retry(|| {
+            openat2(
+                &parent,
+                "bookmarks.lock",
+                OFlags::CREATE | OFlags::RDWR | OFlags::NONBLOCK | OFlags::CLOEXEC,
+                Mode::RUSR | Mode::WUSR,
+                ResolveFlags::BENEATH
+                    | ResolveFlags::NO_MAGICLINKS
+                    | ResolveFlags::NO_SYMLINKS
+                    | ResolveFlags::NO_XDEV,
+            )
+        })?);
+        if !lock.metadata()?.is_file() {
+            return Err(invalid("invalid bookmark lock"));
+        }
+        hics_fm_backend_local::linux::try_exclusive_lock(&lock)?;
+        let doc = crate::view_store::pinned::Document::at(parent, path, limit)?;
+        let edit = Self { doc, lock };
+        edit.check_lock()?;
+        Ok(edit)
+    }
+
+    fn check_lock(&self) -> io::Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let held = self.lock.metadata()?;
+        let current = rustix::fs::statat(
+            self.doc.directory(),
+            "bookmarks.lock",
+            rustix::fs::AtFlags::SYMLINK_NOFOLLOW,
+        )?;
+        if held.nlink() != 1 || (held.dev(), held.ino()) != (current.st_dev, current.st_ino) {
+            return Err(invalid("bookmark lock replaced"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn read(&self) -> io::Result<Option<Vec<u8>>> {
+        self.doc.read()
+    }
+    pub(crate) fn publish(self, data: &[u8]) -> io::Result<()> {
+        self.check_lock()?;
+        self.doc.publish(data)
+    }
+}
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
@@ -133,65 +192,6 @@ fn load_document(input: Option<Vec<u8>>) -> io::Result<DocumentMut> {
 }
 pub(crate) fn load(path: &Path) -> io::Result<Vec<Bookmark>> {
     entries(&load_document(crate::view_store::read_bounded(path, MAX_BYTES)?)?)
-}
-
-/// Keep the lock and the document on the same directory through publication.
-pub(crate) struct Edit<'a> {
-    doc: crate::view_store::pinned::Document<'a>,
-    lock: fs::File,
-}
-
-impl<'a> Edit<'a> {
-    pub(crate) fn begin(path: &'a Path, limit: u64) -> io::Result<Self> {
-        use hics_fm_vfs::resolution::{retry, state_directory};
-        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-        let parent = state_directory(
-            path.parent().ok_or_else(|| invalid("missing bookmark parent"))?,
-            true,
-        )?;
-        let lock = fs::File::from(retry(|| {
-            openat2(
-                &parent,
-                "bookmarks.lock",
-                OFlags::CREATE | OFlags::RDWR | OFlags::NONBLOCK | OFlags::CLOEXEC,
-                Mode::RUSR | Mode::WUSR,
-                ResolveFlags::BENEATH
-                    | ResolveFlags::NO_MAGICLINKS
-                    | ResolveFlags::NO_SYMLINKS
-                    | ResolveFlags::NO_XDEV,
-            )
-        })?);
-        if !lock.metadata()?.is_file() {
-            return Err(invalid("invalid bookmark lock"));
-        }
-        hics_fm_backend_local::linux::try_exclusive_lock(&lock)?;
-        let doc = crate::view_store::pinned::Document::at(parent, path, limit)?;
-        let edit = Self { doc, lock };
-        edit.check_lock()?;
-        Ok(edit)
-    }
-
-    fn check_lock(&self) -> io::Result<()> {
-        use std::os::unix::fs::MetadataExt;
-        let held = self.lock.metadata()?;
-        let current = rustix::fs::statat(
-            self.doc.directory(),
-            "bookmarks.lock",
-            rustix::fs::AtFlags::SYMLINK_NOFOLLOW,
-        )?;
-        if held.nlink() != 1 || (held.dev(), held.ino()) != (current.st_dev, current.st_ino) {
-            return Err(invalid("bookmark lock replaced"));
-        }
-        Ok(())
-    }
-
-    pub(crate) fn read(&self) -> io::Result<Option<Vec<u8>>> {
-        self.doc.read()
-    }
-    pub(crate) fn publish(self, data: &[u8]) -> io::Result<()> {
-        self.check_lock()?;
-        self.doc.publish(data)
-    }
 }
 
 /// Read the latest document under the application lock, mutate only owned fields,

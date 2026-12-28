@@ -35,18 +35,6 @@ pub enum UriScheme {
     Search,
 }
 
-impl UriScheme {
-    /// Canonical lower-case scheme spelling used by `BackendRegistry`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::File => "file",
-            Self::Archive => "archive",
-            Self::Search => "search",
-        }
-    }
-}
-
 /// Typed canonical URI: either a local file path or a read-only archive member.
 ///
 /// Local invariants are unchanged: a `file://` URI always carries one exact absolute path
@@ -88,6 +76,18 @@ enum Target {
     File(Box<[u8]>),
     Archive(Box<[u8]>),
     Search(Box<[u8]>),
+}
+
+impl UriScheme {
+    /// Canonical lower-case scheme spelling used by `BackendRegistry`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::File => "file",
+            Self::Archive => "archive",
+            Self::Search => "search",
+        }
+    }
 }
 
 impl Uri {

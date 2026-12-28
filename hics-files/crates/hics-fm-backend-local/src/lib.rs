@@ -77,10 +77,6 @@ pub use sys::launch::spawn_desktop;
 pub use sys::reactor::{ReactorFd, monitor_namespace};
 pub use sys::removal::{purge_directory, remove_checked};
 pub use sys::{inotify, linux, sealed};
-/// Register the Linux syscall provider before the first VFS snapshot. No I/O here.
-pub fn install_mount_reader() {
-    hics_fm_vfs::mounts::install_reader(sys::mount_table::enumerate);
-}
 
 use std::{
     ffi::OsStr,
@@ -91,7 +87,19 @@ use hics_fm_core::{EntryId, EntryName, Uri};
 use hics_fm_vfs::{
     DirEntry, DirStream, DirectoryBatch, EntryKind, ListOptions, OpContext, VfsBackend, VfsError,
 };
+#[cfg(test)]
+use listing::ListStep;
+use listing::join_child;
+#[cfg(test)]
+use listing::list_directory;
 use tokio::sync::mpsc;
+mod listing;
+#[cfg(test)]
+use listing::observe_entries;
+use listing::start_listing;
+
+#[cfg(feature = "vfs-budget")]
+pub use sys::stat_batch::budget;
 
 /// Local filesystem listing backend. All blocking filesystem work lives in spawn_blocking.
 #[derive(Debug, Default)]
@@ -581,15 +589,6 @@ impl VfsBackend for LocalBackend {
             .measure(|| start_listing(uri, options, context, None, None))
     }
 }
-mod listing;
-#[cfg(test)]
-use listing::ListStep;
-use listing::join_child;
-#[cfg(test)]
-use listing::list_directory;
-#[cfg(test)]
-use listing::observe_entries;
-use listing::start_listing;
 
 impl LocalBackend {
     /// Count the entries of a directory (REQ-META-028).
@@ -773,15 +772,16 @@ impl LocalBackend {
         Box::pin(mounted_read::activation::open(uri, true, context))
     }
 }
+/// Register the Linux syscall provider before the first VFS snapshot. No I/O here.
+pub fn install_mount_reader() {
+    hics_fm_vfs::mounts::install_reader(sys::mount_table::enumerate);
+}
 
 // A single producer builds the next batch while one waits in the channel.
 // A second buffered slot would allow three batches ahead of the consumer.
 fn listing_channel<T>() -> (mpsc::Sender<T>, mpsc::Receiver<T>) {
     mpsc::channel(1)
 }
-
-#[cfg(feature = "vfs-budget")]
-pub use sys::stat_batch::budget;
 
 #[cfg(test)]
 mod tests {

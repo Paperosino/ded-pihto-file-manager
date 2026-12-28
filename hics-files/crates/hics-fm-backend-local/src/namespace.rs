@@ -7,165 +7,6 @@ use std::{
     io,
 };
 
-pub(crate) fn split(uri: &Uri) -> Result<(&[u8], CString), VfsError> {
-    let (parent, name) = split_entry(uri)?;
-    let name = CString::new(name).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    Ok((parent, name))
-}
-
-// rustix accepts raw bytes directly. Keep one validated name for all probes
-// of a child and reserve owned C strings for callers that require them.
-pub(crate) fn split_entry(uri: &Uri) -> Result<(&[u8], &[u8]), VfsError> {
-    let path = uri.local_bytes();
-    let split = path.iter().rposition(|&byte| byte == b'/').ok_or_else(|| {
-        VfsError::InvalidInput("namespace mutation requires an absolute child path".into())
-    })?;
-    let (parent, tail) = path
-        .split_at_checked(split)
-        .ok_or_else(|| VfsError::InvalidInput("missing parent".into()))?;
-    let leaf = tail
-        .strip_prefix(b"/")
-        .ok_or_else(|| VfsError::InvalidInput("missing separator".into()))?;
-    EntryName::validate(leaf).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    let parent = if split == 0 { b"/".as_slice() } else { parent };
-    Ok((parent, leaf))
-}
-
-#[must_use = "handle the opened resource or propagate the failure"]
-pub(crate) fn open(parent: &[u8], uri: &Uri) -> Result<File, VfsError> {
-    if !parent.starts_with(b"/") {
-        return Err(VfsError::InvalidInput("absolute namespace parent required".into()));
-    }
-    entry(parent, libc::O_PATH | libc::O_DIRECTORY).map_err(|error| VfsError::from_io(error, uri))
-}
-
-/// Enter the process namespace through a pinned root. This is the only
-/// boundary where ordinary absolute symlinks may restart at that root.
-/// Caller-generated procfs reopenings of pinned fds are a separate operation.
-pub(crate) fn entry(path: &[u8], flags: i32) -> io::Result<File> {
-    absolute(path, flags, 0).map(File::from)
-}
-
-pub(crate) fn absolute(path: &[u8], flags: i32, mode: u32) -> io::Result<std::os::fd::OwnedFd> {
-    resolve_absolute(path, flags, mode, false)
-}
-
-/// Retain the descriptor from the no-links lookup. Never reopen the spelling
-/// after checking it: an ancestor could turn into a network link in between.
-pub(crate) fn local_entry(path: &[u8], flags: i32) -> io::Result<Option<File>> {
-    if !crate::mounted_read::registered() {
-        return entry(path, flags).map(Some);
-    }
-    match resolve_absolute(path, flags, 0, true) {
-        Ok(fd) => Ok(Some(File::from(fd))),
-        Err(e) if matches!(e.raw_os_error(), Some(libc::ELOOP | libc::EXDEV)) => Ok(None),
-        Err(e) => Err(e),
-    }
-}
-
-fn resolve_absolute(
-    path: &[u8],
-    flags: i32,
-    mode: u32,
-    no_links: bool,
-) -> io::Result<std::os::fd::OwnedFd> {
-    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
-    if !path.starts_with(b"/") {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    if path.len() >= 4096 {
-        return Err(io::Error::from_raw_os_error(libc::ENAMETOOLONG));
-    }
-    // Trim only the leading separators. A trailing slash still requires
-    // a directory and neither '..' nor non-UTF-8 bytes may be normalized.
-    let mut path = path;
-    while let Some(tail) = path.strip_prefix(b"/") {
-        path = tail;
-    }
-    let path = if path.is_empty() { b".".as_slice() } else { path };
-    let root = File::from(retry_resolution(|| {
-        openat2(
-            CWD,
-            c"/",
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-            Mode::empty(),
-            ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
-        )
-    })?);
-    let flags = OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC;
-    let mode = Mode::from_raw_mode(mode);
-    let mut mask = ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS;
-    if no_links {
-        mask |= ResolveFlags::NO_SYMLINKS;
-    }
-    retry_resolution(|| match openat2(&root, path, flags, mode, mask) {
-        Err(rustix::io::Errno::XDEV) if !no_links => {
-            observation::enter(&root, path, flags, mode, mask)
-        },
-        result => result,
-    })
-    .map_err(io::Error::from)
-}
-
-pub(crate) fn opened(
-    parent: &File,
-    name: &CStr,
-    flags: i32,
-    mode: libc::mode_t,
-) -> io::Result<File> {
-    beneath(
-        parent,
-        name,
-        rustix::fs::OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())),
-        rustix::fs::Mode::from_raw_mode(mode),
-    )
-    .map(File::from)
-    .map_err(io::Error::from)
-}
-
-pub(crate) fn beneath(
-    parent: &File,
-    name: impl rustix::path::Arg + Copy,
-    flags: rustix::fs::OFlags,
-    mode: rustix::fs::Mode,
-) -> rustix::io::Result<std::os::fd::OwnedFd> {
-    confined(parent, name, flags, mode, rustix::fs::ResolveFlags::empty())
-}
-
-/// Callers may only strengthen the resolution policy, never replace its base flags.
-pub(crate) fn confined(
-    parent: &impl std::os::fd::AsFd,
-    name: impl rustix::path::Arg + Copy,
-    flags: rustix::fs::OFlags,
-    mode: rustix::fs::Mode,
-    extra: rustix::fs::ResolveFlags,
-) -> rustix::io::Result<std::os::fd::OwnedFd> {
-    use rustix::fs::{OFlags, ResolveFlags, openat2};
-    retry_resolution(|| {
-        openat2(
-            parent,
-            name,
-            flags | OFlags::CLOEXEC,
-            mode,
-            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS | extra,
-        )
-    })
-}
-
-pub(crate) fn retry_resolution<T>(
-    mut resolve: impl FnMut() -> rustix::io::Result<T>,
-) -> rustix::io::Result<T> {
-    let mut retries = 0;
-    loop {
-        match resolve() {
-            Err(rustix::io::Errno::AGAIN) if retries < 3 => retries += 1,
-            result => return result,
-        }
-    }
-}
-
-mod observation;
-
 /// Only explicit navigation may leave the current directory through a
 /// symbolic link. Never accept arbitrary relative paths, data access flags
 /// or a caller-specified resolution mask at this boundary.
@@ -174,62 +15,6 @@ pub(crate) enum Observation {
     Follow,
     Listing,
     AnchoredListing,
-}
-
-pub(crate) fn observe_target(
-    parent: &File,
-    name: &[u8],
-    policy: Observation,
-) -> rustix::io::Result<std::os::fd::OwnedFd> {
-    use rustix::fs::{Mode, OFlags, openat2};
-    if name != b"." {
-        EntryName::validate(name).map_err(|_| rustix::io::Errno::INVAL)?;
-    }
-    resolve_observation(policy, |flags, redirect| {
-        if redirect {
-            return observation::redirect(parent, name, flags);
-        }
-        openat2(parent, name, OFlags::PATH | OFlags::CLOEXEC, Mode::empty(), flags)
-    })
-}
-
-fn resolve_observation<T>(
-    policy: Observation,
-    mut lookup: impl FnMut(rustix::fs::ResolveFlags, bool) -> rustix::io::Result<T>,
-) -> rustix::io::Result<T> {
-    use rustix::fs::ResolveFlags;
-    let mut flags = ResolveFlags::NO_MAGICLINKS | ResolveFlags::BENEATH;
-    if policy != Observation::Follow {
-        flags |= ResolveFlags::NO_XDEV;
-    }
-    // The slow path changes descriptors, never resolution flags. The two
-    // phases share the same retry budget even when an ancestor races.
-    let mut redirect = false;
-    retry_resolution(|| match lookup(flags, redirect) {
-        Err(rustix::io::Errno::XDEV) if policy != Observation::AnchoredListing && !redirect => {
-            redirect = true;
-            lookup(flags, redirect)
-        },
-        result => result,
-    })
-}
-
-/// Random names for private scratch entries. Creation still requires exclusivity.
-pub(crate) fn nonce() -> io::Result<[u8; 16]> {
-    let mut nonce = [0u8; 16];
-    let mut filled = 0;
-    while filled < nonce.len() {
-        let remaining =
-            nonce.get_mut(filled..).ok_or_else(|| io::Error::other("invalid entropy offset"))?;
-        match rustix::rand::getrandom(&mut *remaining, rustix::rand::GetRandomFlags::empty()) {
-            Ok(0) => return Err(io::Error::other("no entropy returned")),
-            Ok(count) if count <= remaining.len() => filled += count,
-            Ok(_) => return Err(io::Error::other("invalid entropy length")),
-            Err(rustix::io::Errno::INTR) => {},
-            Err(error) => return Err(error.into()),
-        }
-    }
-    Ok(nonce)
 }
 
 /// Scoped to a single blocking task. Never persist across a fork or a
@@ -253,6 +38,21 @@ struct PinIdentity {
     inode: u64,
 }
 
+/// Keep the mount observation tied to its borrowed O_PATH descriptor.
+/// A copy can reuse the admission statx for the *original* half of the
+/// reopen check, but must always verify the newly opened descriptor.
+pub(crate) struct CopyObservation<'a> {
+    pin: &'a File,
+    identity: Option<hics_fm_vfs::LocalIdentity>,
+    regular: bool,
+}
+
+/// Keep both descriptors alive through the syscall.
+pub(crate) struct ProcPin<'a> {
+    directory: ProcDirectory,
+    file: &'a File,
+}
+
 impl PinIdentity {
     fn read(file: &File) -> io::Result<Self> {
         use rustix::fs::{AtFlags, FileType, StatxFlags, statx};
@@ -268,15 +68,6 @@ impl PinIdentity {
             inode: info.stx_ino,
         })
     }
-}
-
-/// Keep the mount observation tied to its borrowed O_PATH descriptor.
-/// A copy can reuse the admission statx for the *original* half of the
-/// reopen check, but must always verify the newly opened descriptor.
-pub(crate) struct CopyObservation<'a> {
-    pin: &'a File,
-    identity: Option<hics_fm_vfs::LocalIdentity>,
-    regular: bool,
 }
 
 impl<'a> CopyObservation<'a> {
@@ -412,12 +203,6 @@ impl ProcDirectory {
     }
 }
 
-/// Keep both descriptors alive through the syscall.
-pub(crate) struct ProcPin<'a> {
-    directory: ProcDirectory,
-    file: &'a File,
-}
-
 impl<'a> ProcPin<'a> {
     pub(crate) fn new(file: &'a File) -> io::Result<Self> {
         Ok(Self { directory: ProcDirectory::open()?, file })
@@ -443,6 +228,221 @@ impl<'a> ProcPin<'a> {
     pub(crate) fn publish(&self, parent: &File, name: &CStr) -> io::Result<()> {
         self.directory.publish(self.file, parent, name)
     }
+}
+
+pub(crate) fn split(uri: &Uri) -> Result<(&[u8], CString), VfsError> {
+    let (parent, name) = split_entry(uri)?;
+    let name = CString::new(name).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    Ok((parent, name))
+}
+
+// rustix accepts raw bytes directly. Keep one validated name for all probes
+// of a child and reserve owned C strings for callers that require them.
+pub(crate) fn split_entry(uri: &Uri) -> Result<(&[u8], &[u8]), VfsError> {
+    let path = uri.local_bytes();
+    let split = path.iter().rposition(|&byte| byte == b'/').ok_or_else(|| {
+        VfsError::InvalidInput("namespace mutation requires an absolute child path".into())
+    })?;
+    let (parent, tail) = path
+        .split_at_checked(split)
+        .ok_or_else(|| VfsError::InvalidInput("missing parent".into()))?;
+    let leaf = tail
+        .strip_prefix(b"/")
+        .ok_or_else(|| VfsError::InvalidInput("missing separator".into()))?;
+    EntryName::validate(leaf).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    let parent = if split == 0 { b"/".as_slice() } else { parent };
+    Ok((parent, leaf))
+}
+
+mod observation;
+
+#[must_use = "handle the opened resource or propagate the failure"]
+pub(crate) fn open(parent: &[u8], uri: &Uri) -> Result<File, VfsError> {
+    if !parent.starts_with(b"/") {
+        return Err(VfsError::InvalidInput("absolute namespace parent required".into()));
+    }
+    entry(parent, libc::O_PATH | libc::O_DIRECTORY).map_err(|error| VfsError::from_io(error, uri))
+}
+
+/// Enter the process namespace through a pinned root. This is the only
+/// boundary where ordinary absolute symlinks may restart at that root.
+/// Caller-generated procfs reopenings of pinned fds are a separate operation.
+pub(crate) fn entry(path: &[u8], flags: i32) -> io::Result<File> {
+    absolute(path, flags, 0).map(File::from)
+}
+
+pub(crate) fn absolute(path: &[u8], flags: i32, mode: u32) -> io::Result<std::os::fd::OwnedFd> {
+    resolve_absolute(path, flags, mode, false)
+}
+
+/// Retain the descriptor from the no-links lookup. Never reopen the spelling
+/// after checking it: an ancestor could turn into a network link in between.
+pub(crate) fn local_entry(path: &[u8], flags: i32) -> io::Result<Option<File>> {
+    if !crate::mounted_read::registered() {
+        return entry(path, flags).map(Some);
+    }
+    match resolve_absolute(path, flags, 0, true) {
+        Ok(fd) => Ok(Some(File::from(fd))),
+        Err(e) if matches!(e.raw_os_error(), Some(libc::ELOOP | libc::EXDEV)) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+fn resolve_absolute(
+    path: &[u8],
+    flags: i32,
+    mode: u32,
+    no_links: bool,
+) -> io::Result<std::os::fd::OwnedFd> {
+    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
+    if !path.starts_with(b"/") {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    if path.len() >= 4096 {
+        return Err(io::Error::from_raw_os_error(libc::ENAMETOOLONG));
+    }
+    // Trim only the leading separators. A trailing slash still requires
+    // a directory and neither '..' nor non-UTF-8 bytes may be normalized.
+    let mut path = path;
+    while let Some(tail) = path.strip_prefix(b"/") {
+        path = tail;
+    }
+    let path = if path.is_empty() { b".".as_slice() } else { path };
+    let root = File::from(retry_resolution(|| {
+        openat2(
+            CWD,
+            c"/",
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
+        )
+    })?);
+    let flags = OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC;
+    let mode = Mode::from_raw_mode(mode);
+    let mut mask = ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS;
+    if no_links {
+        mask |= ResolveFlags::NO_SYMLINKS;
+    }
+    retry_resolution(|| match openat2(&root, path, flags, mode, mask) {
+        Err(rustix::io::Errno::XDEV) if !no_links => {
+            observation::enter(&root, path, flags, mode, mask)
+        },
+        result => result,
+    })
+    .map_err(io::Error::from)
+}
+
+pub(crate) fn opened(
+    parent: &File,
+    name: &CStr,
+    flags: i32,
+    mode: libc::mode_t,
+) -> io::Result<File> {
+    beneath(
+        parent,
+        name,
+        rustix::fs::OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())),
+        rustix::fs::Mode::from_raw_mode(mode),
+    )
+    .map(File::from)
+    .map_err(io::Error::from)
+}
+
+pub(crate) fn beneath(
+    parent: &File,
+    name: impl rustix::path::Arg + Copy,
+    flags: rustix::fs::OFlags,
+    mode: rustix::fs::Mode,
+) -> rustix::io::Result<std::os::fd::OwnedFd> {
+    confined(parent, name, flags, mode, rustix::fs::ResolveFlags::empty())
+}
+
+/// Callers may only strengthen the resolution policy, never replace its base flags.
+pub(crate) fn confined(
+    parent: &impl std::os::fd::AsFd,
+    name: impl rustix::path::Arg + Copy,
+    flags: rustix::fs::OFlags,
+    mode: rustix::fs::Mode,
+    extra: rustix::fs::ResolveFlags,
+) -> rustix::io::Result<std::os::fd::OwnedFd> {
+    use rustix::fs::{OFlags, ResolveFlags, openat2};
+    retry_resolution(|| {
+        openat2(
+            parent,
+            name,
+            flags | OFlags::CLOEXEC,
+            mode,
+            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS | extra,
+        )
+    })
+}
+
+pub(crate) fn retry_resolution<T>(
+    mut resolve: impl FnMut() -> rustix::io::Result<T>,
+) -> rustix::io::Result<T> {
+    let mut retries = 0;
+    loop {
+        match resolve() {
+            Err(rustix::io::Errno::AGAIN) if retries < 3 => retries += 1,
+            result => return result,
+        }
+    }
+}
+
+pub(crate) fn observe_target(
+    parent: &File,
+    name: &[u8],
+    policy: Observation,
+) -> rustix::io::Result<std::os::fd::OwnedFd> {
+    use rustix::fs::{Mode, OFlags, openat2};
+    if name != b"." {
+        EntryName::validate(name).map_err(|_| rustix::io::Errno::INVAL)?;
+    }
+    resolve_observation(policy, |flags, redirect| {
+        if redirect {
+            return observation::redirect(parent, name, flags);
+        }
+        openat2(parent, name, OFlags::PATH | OFlags::CLOEXEC, Mode::empty(), flags)
+    })
+}
+
+fn resolve_observation<T>(
+    policy: Observation,
+    mut lookup: impl FnMut(rustix::fs::ResolveFlags, bool) -> rustix::io::Result<T>,
+) -> rustix::io::Result<T> {
+    use rustix::fs::ResolveFlags;
+    let mut flags = ResolveFlags::NO_MAGICLINKS | ResolveFlags::BENEATH;
+    if policy != Observation::Follow {
+        flags |= ResolveFlags::NO_XDEV;
+    }
+    // The slow path changes descriptors, never resolution flags. The two
+    // phases share the same retry budget even when an ancestor races.
+    let mut redirect = false;
+    retry_resolution(|| match lookup(flags, redirect) {
+        Err(rustix::io::Errno::XDEV) if policy != Observation::AnchoredListing && !redirect => {
+            redirect = true;
+            lookup(flags, redirect)
+        },
+        result => result,
+    })
+}
+
+/// Random names for private scratch entries. Creation still requires exclusivity.
+pub(crate) fn nonce() -> io::Result<[u8; 16]> {
+    let mut nonce = [0u8; 16];
+    let mut filled = 0;
+    while filled < nonce.len() {
+        let remaining =
+            nonce.get_mut(filled..).ok_or_else(|| io::Error::other("invalid entropy offset"))?;
+        match rustix::rand::getrandom(&mut *remaining, rustix::rand::GetRandomFlags::empty()) {
+            Ok(0) => return Err(io::Error::other("no entropy returned")),
+            Ok(count) if count <= remaining.len() => filled += count,
+            Ok(_) => return Err(io::Error::other("invalid entropy length")),
+            Err(rustix::io::Errno::INTR) => {},
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(nonce)
 }
 
 /// Obtain a fresh file description without resolving the caller's pathname twice.

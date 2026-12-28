@@ -27,6 +27,8 @@ mod ffi {
         ) -> Result<ParsedFileClipboard>;
     }
 }
+
+struct ArchiveOffer(hics_fm_backend_archive::drag::Export);
 fn decode_file_clipboard(
     uri: &[u8],
     gnome: &[u8],
@@ -67,8 +69,6 @@ fn encode_file_clipboard(
         text: payload.text,
     })
 }
-
-struct ArchiveOffer(hics_fm_backend_archive::drag::Export);
 
 fn prepare_offer(
     root: &str,

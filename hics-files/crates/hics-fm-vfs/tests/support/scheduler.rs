@@ -3,6 +3,9 @@ use std::{collections::VecDeque, future::Future, pin::Pin, time::Duration};
 use tokio::time::Instant;
 
 pub struct ManualClock(Instant);
+
+#[derive(Default)]
+pub struct FakeSpawner(VecDeque<Pin<Box<dyn Future<Output = ()> + Send>>>);
 impl ManualClock {
     pub fn new() -> Self {
         Self(Instant::now())
@@ -14,9 +17,6 @@ impl ManualClock {
         tokio::time::advance(Duration::from_secs(seconds)).await;
     }
 }
-
-#[derive(Default)]
-pub struct FakeSpawner(VecDeque<Pin<Box<dyn Future<Output = ()> + Send>>>);
 impl FakeSpawner {
     pub fn enqueue(&mut self, job: impl Future<Output = ()> + Send + 'static) {
         self.0.push_back(Box::pin(job));

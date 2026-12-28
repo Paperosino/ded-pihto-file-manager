@@ -1,5 +1,22 @@
 use super::*;
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum ListStep {
+    Admission,
+    Pinned,
+    Opened,
+    LocalVolume,
+    Volume,
+    Identity,
+    Read,
+    Decoded,
+    Names,
+    Attributes,
+    Link,
+    Batch,
+    End,
+}
+
 pub(super) fn start_listing(
     uri: &Uri,
     options: ListOptions,
@@ -179,23 +196,6 @@ pub(super) fn broken(directory: &std::fs::File, name: &[u8], anchored: bool) -> 
     namespace::observe_target(directory, name, policy).is_err_and(|e| {
         matches!(e, rustix::io::Errno::NOENT | rustix::io::Errno::NOTDIR | rustix::io::Errno::LOOP)
     })
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum ListStep {
-    Admission,
-    Pinned,
-    Opened,
-    LocalVolume,
-    Volume,
-    Identity,
-    Read,
-    Decoded,
-    Names,
-    Attributes,
-    Link,
-    Batch,
-    End,
 }
 
 pub(super) fn list_directory(

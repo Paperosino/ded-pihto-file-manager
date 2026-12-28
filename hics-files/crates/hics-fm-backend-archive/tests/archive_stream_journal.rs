@@ -37,12 +37,6 @@ use std::{
 };
 use tokio::sync::watch;
 
-type Test = Result<(), Box<dyn Error>>;
-type Canary = (PathBuf, Vec<u8>);
-type ReadRecord = (u64, u32, usize);
-type ReadLog = Arc<Mutex<Vec<ReadRecord>>>;
-type EvidenceProbe = Arc<Mutex<Option<StreamEvidence>>>;
-
 const MIB: u64 = 1024 * 1024;
 const READ_LIMIT: u32 = 1024 * 1024;
 const MEMBER: &str = "member.bin";
@@ -53,9 +47,11 @@ const CANCEL_LEN: u64 = 4 * MIB + 37;
 const READ_CHAR_CEILING: u64 = 256 * MIB;
 static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-fn cx() -> OpContext {
-    OpContext::new(DirGeneration(1))
-}
+type Test = Result<(), Box<dyn Error>>;
+type Canary = (PathBuf, Vec<u8>);
+type ReadRecord = (u64, u32, usize);
+type ReadLog = Arc<Mutex<Vec<ReadRecord>>>;
+type EvidenceProbe = Arc<Mutex<Option<StreamEvidence>>>;
 
 // ---------------------------------------------------------------------------
 // Independent payload and CRC-32 oracle
@@ -65,6 +61,318 @@ fn cx() -> OpContext {
 enum Pattern {
     Periodic,
     Mixed,
+}
+
+struct Crc32Oracle {
+    state: u32,
+}
+
+#[derive(Clone, Copy)]
+enum ZipFault {
+    None,
+    BadCrc,
+    CorruptTail,
+    Truncated,
+    WrongSize,
+}
+
+struct ZipOracle {
+    bytes: Vec<u8>,
+    crc: u32,
+}
+
+// ---------------------------------------------------------------------------
+// Mid-stream gating wrapper around the real archive stream reader
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum GateAt {
+    Opening,
+    Opened,
+    BeforeFirst,
+    BeforeSecond,
+    BeforeLast,
+    Verified,
+    First,
+    Last,
+    AtOrAfter(u64),
+    Finish,
+}
+
+struct ReadGate {
+    at: GateAt,
+    total: u64,
+    triggered: AtomicBool,
+    reached: watch::Sender<bool>,
+    release: watch::Receiver<bool>,
+}
+
+struct GateControl {
+    reached: watch::Receiver<bool>,
+    release: watch::Sender<bool>,
+}
+
+struct GatedReader {
+    inner: StreamCursor,
+    read_gate: Option<Arc<ReadGate>>,
+    finish_gate: Option<Arc<ReadGate>>,
+    delivered: u64,
+    reads: ReadLog,
+}
+
+#[derive(Clone)]
+struct InterceptArchive {
+    inner: ArchiveBackend,
+    read_gate: Option<Arc<ReadGate>>,
+    finish_gate: Option<Arc<ReadGate>>,
+    reads: ReadLog,
+    evidence_probe: EvidenceProbe,
+}
+
+type PlainArchive = (InterceptArchive, ReadLog, EvidenceProbe);
+impl Crc32Oracle {
+    fn new() -> Self {
+        Self { state: 0xffff_ffff }
+    }
+    fn update(&mut self, input: &[u8]) {
+        // Precompute the eight polynomial steps for each possible low byte.
+        static TABLE: std::sync::LazyLock<[u32; 256]> = std::sync::LazyLock::new(|| {
+            let mut table = [0; 256];
+            for index in 0..=u8::MAX {
+                let mut value = u32::from(index);
+                for _ in 0..8 {
+                    let mask = (value & 1).wrapping_neg();
+                    value = (value >> 1) ^ (0xedb8_8320 & mask);
+                }
+                table[usize::from(index)] = value;
+            }
+            table
+        });
+        let table = &*TABLE;
+        for &byte in input {
+            let index = self.state.to_le_bytes()[0] ^ byte;
+            self.state = (self.state >> 8) ^ table[usize::from(index)];
+        }
+    }
+    fn finish(self) -> u32 {
+        !self.state
+    }
+}
+
+impl ReadGate {
+    fn new(at: GateAt, total: u64) -> (Arc<Self>, GateControl) {
+        let (reached_tx, reached_rx) = watch::channel(false);
+        let (release_tx, release_rx) = watch::channel(false);
+        (
+            Arc::new(Self {
+                at,
+                total,
+                triggered: AtomicBool::new(false),
+                reached: reached_tx,
+                release: release_rx,
+            }),
+            GateControl { reached: reached_rx, release: release_tx },
+        )
+    }
+    fn matches(&self, start: u64, end: u64) -> bool {
+        match self.at {
+            GateAt::First => start == 0 && end > start,
+            GateAt::Last => end >= self.total && start < self.total,
+            GateAt::AtOrAfter(at) => start < self.total && end > at,
+            GateAt::Opening
+            | GateAt::Opened
+            | GateAt::BeforeFirst
+            | GateAt::BeforeSecond
+            | GateAt::BeforeLast
+            | GateAt::Finish
+            | GateAt::Verified => false,
+        }
+    }
+    async fn wait_release(&self, cx: &OpContext) -> Result<(), VfsError> {
+        let mut release = self.release.clone();
+        loop {
+            if *release.borrow() {
+                return cx.check();
+            }
+            tokio::select! {
+                biased;
+                _ = cx.cancellation.cancelled() => return Err(VfsError::Cancelled),
+                changed = release.changed() => {
+                    changed.map_err(|_| VfsError::Worker(
+                        "test gate release sender closed".into()
+                    ))?;
+                }
+            }
+        }
+    }
+    async fn stop_at(&self, at: GateAt, cx: &OpContext) -> Result<(), VfsError> {
+        if at != self.at || self.triggered.swap(true, Ordering::SeqCst) {
+            return Ok(());
+        }
+        self.reached
+            .send(true)
+            .map_err(|_| VfsError::Worker("test gate reached receiver closed".into()))?;
+        self.wait_release(cx).await
+    }
+}
+
+impl GateControl {
+    async fn reached(&mut self) -> Test {
+        let wait = self.reached.wait_for(|value| *value);
+        let ready = tokio::time::timeout(Duration::from_secs(30), wait)
+            .await
+            .map_err(|_| "copy did not reach the test gate in time")?
+            .map_err(|_| "test gate reached receiver closed")?;
+        assert!(*ready, "test gate reached signal was false");
+        Ok(())
+    }
+    fn release(&self) -> Test {
+        self.release.send(true).map_err(|_| "test gate release has no receiver")?;
+        Ok(())
+    }
+}
+
+impl StreamRead for GatedReader {
+    fn read_next<'a>(
+        &'a mut self,
+        max_length: u32,
+        cx: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>> {
+        Box::pin(async move {
+            cx.check()?;
+            let start = self.delivered;
+            let gate = self.read_gate.clone();
+            if let Some(gate) = &gate {
+                if start == 0 {
+                    gate.stop_at(GateAt::BeforeFirst, &cx).await?;
+                }
+                if start == u64::from(READ_LIMIT) {
+                    gate.stop_at(GateAt::BeforeSecond, &cx).await?;
+                }
+                if start < gate.total && gate.total - start <= u64::from(max_length) {
+                    gate.stop_at(GateAt::BeforeLast, &cx).await?;
+                }
+            }
+            let data = self.inner.read_next(max_length, cx.child()).await?;
+            let returned = data.len();
+            let end = start
+                .checked_add(
+                    u64::try_from(returned)
+                        .map_err(|_| VfsError::Worker("test stream length overflow".into()))?,
+                )
+                .ok_or_else(|| VfsError::Worker("test stream offset overflow".into()))?;
+            self.delivered = end;
+            {
+                let mut log = self
+                    .reads
+                    .lock()
+                    .map_err(|_| VfsError::Worker("test read log poisoned".into()))?;
+                log.push((start, max_length, returned));
+            }
+            if let Some(gate) = gate {
+                if gate.matches(start, end) {
+                    gate.stop_at(gate.at, &cx).await?;
+                }
+            }
+            Ok(data)
+        })
+    }
+    fn finish<'a>(
+        &'a mut self,
+        cx: OpContext,
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<hics_fm_vfs::VerifiedSourceIdentity, VfsError>>
+                + Send
+                + Sync
+                + 'a,
+        >,
+    > {
+        Box::pin(async move {
+            cx.check()?;
+            if let Some(gate) = self.finish_gate.clone() {
+                gate.stop_at(GateAt::Finish, &cx).await?;
+            }
+            let verified = self.inner.finish(cx.child()).await?;
+            if let Some(gate) = &self.finish_gate {
+                gate.stop_at(GateAt::Verified, &cx).await?;
+            }
+            Ok(verified)
+        })
+    }
+}
+
+impl InterceptArchive {
+    fn plain() -> PlainArchive {
+        let reads = Arc::new(Mutex::new(Vec::new()));
+        let probe = Arc::new(Mutex::new(None));
+        (
+            Self {
+                inner: ArchiveBackend::default(),
+                read_gate: None,
+                finish_gate: None,
+                reads: Arc::clone(&reads),
+                evidence_probe: Arc::clone(&probe),
+            },
+            reads,
+            probe,
+        )
+    }
+}
+
+impl VfsBackend for InterceptArchive {
+    fn open_stream_source(&self, uri: &Uri, cx: OpContext) -> StreamSourceRequest {
+        let inner = self.inner.clone();
+        let uri = uri.clone();
+        let read_gate = self.read_gate.clone();
+        let finish_gate = self.finish_gate.clone();
+        let reads = Arc::clone(&self.reads);
+        let probe = Arc::clone(&self.evidence_probe);
+        Box::pin(async move {
+            if let Some(gate) = &read_gate {
+                gate.stop_at(GateAt::Opening, &cx).await?;
+            }
+            let source = inner.open_stream_source(&uri, cx.child()).await?;
+            if let Some(gate) = &read_gate {
+                gate.stop_at(GateAt::Opened, &cx).await?;
+            }
+            let StreamSource { reader, identity, logical_bytes, evidence } = source;
+            {
+                let mut slot = probe
+                    .lock()
+                    .map_err(|_| VfsError::Worker("test evidence probe poisoned".into()))?;
+                *slot = Some(evidence.clone());
+            }
+            Ok(StreamSource {
+                reader: StreamCursor::new(GatedReader {
+                    inner: reader,
+                    read_gate,
+                    finish_gate,
+                    delivered: 0,
+                    reads,
+                }),
+                identity,
+                logical_bytes,
+                evidence,
+            })
+        })
+    }
+    fn stat(
+        &self,
+        uri: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        cx: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
+        self.inner.stat(uri, follow, sync, cx)
+    }
+    fn list(&self, uri: &Uri, options: ListOptions, cx: OpContext) -> Result<DirStream, VfsError> {
+        self.inner.list(uri, options, cx)
+    }
+}
+
+fn cx() -> OpContext {
+    OpContext::new(DirGeneration(1))
 }
 
 fn payload_table() -> [u8; 251] {
@@ -100,38 +408,6 @@ fn fill_payload(pattern: Pattern, offset: u64, out: &mut [u8]) {
                 at = at.wrapping_add(1);
             }
         },
-    }
-}
-
-struct Crc32Oracle {
-    state: u32,
-}
-impl Crc32Oracle {
-    fn new() -> Self {
-        Self { state: 0xffff_ffff }
-    }
-    fn update(&mut self, input: &[u8]) {
-        // Precompute the eight polynomial steps for each possible low byte.
-        static TABLE: std::sync::LazyLock<[u32; 256]> = std::sync::LazyLock::new(|| {
-            let mut table = [0; 256];
-            for index in 0..=u8::MAX {
-                let mut value = u32::from(index);
-                for _ in 0..8 {
-                    let mask = (value & 1).wrapping_neg();
-                    value = (value >> 1) ^ (0xedb8_8320 & mask);
-                }
-                table[usize::from(index)] = value;
-            }
-            table
-        });
-        let table = &*TABLE;
-        for &byte in input {
-            let index = self.state.to_le_bytes()[0] ^ byte;
-            self.state = (self.state >> 8) ^ table[usize::from(index)];
-        }
-    }
-    fn finish(self) -> u32 {
-        !self.state
     }
 }
 
@@ -243,20 +519,6 @@ fn write_tar_fixture(
     file.write_all(&vec![0u8; usize::try_from(padding)?])?;
     file.write_all(&[0u8; 1024])?;
     Ok(())
-}
-
-#[derive(Clone, Copy)]
-enum ZipFault {
-    None,
-    BadCrc,
-    CorruptTail,
-    Truncated,
-    WrongSize,
-}
-
-struct ZipOracle {
-    bytes: Vec<u8>,
-    crc: u32,
 }
 
 fn push_u16(bytes: &mut Vec<u8>, value: u16) {
@@ -621,268 +883,6 @@ async fn open_engine(
     )
     .await?;
     Ok((engine, journal))
-}
-
-// ---------------------------------------------------------------------------
-// Mid-stream gating wrapper around the real archive stream reader
-// ---------------------------------------------------------------------------
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum GateAt {
-    Opening,
-    Opened,
-    BeforeFirst,
-    BeforeSecond,
-    BeforeLast,
-    Verified,
-    First,
-    Last,
-    AtOrAfter(u64),
-    Finish,
-}
-
-struct ReadGate {
-    at: GateAt,
-    total: u64,
-    triggered: AtomicBool,
-    reached: watch::Sender<bool>,
-    release: watch::Receiver<bool>,
-}
-
-struct GateControl {
-    reached: watch::Receiver<bool>,
-    release: watch::Sender<bool>,
-}
-
-impl ReadGate {
-    fn new(at: GateAt, total: u64) -> (Arc<Self>, GateControl) {
-        let (reached_tx, reached_rx) = watch::channel(false);
-        let (release_tx, release_rx) = watch::channel(false);
-        (
-            Arc::new(Self {
-                at,
-                total,
-                triggered: AtomicBool::new(false),
-                reached: reached_tx,
-                release: release_rx,
-            }),
-            GateControl { reached: reached_rx, release: release_tx },
-        )
-    }
-    fn matches(&self, start: u64, end: u64) -> bool {
-        match self.at {
-            GateAt::First => start == 0 && end > start,
-            GateAt::Last => end >= self.total && start < self.total,
-            GateAt::AtOrAfter(at) => start < self.total && end > at,
-            GateAt::Opening
-            | GateAt::Opened
-            | GateAt::BeforeFirst
-            | GateAt::BeforeSecond
-            | GateAt::BeforeLast
-            | GateAt::Finish
-            | GateAt::Verified => false,
-        }
-    }
-    async fn wait_release(&self, cx: &OpContext) -> Result<(), VfsError> {
-        let mut release = self.release.clone();
-        loop {
-            if *release.borrow() {
-                return cx.check();
-            }
-            tokio::select! {
-                biased;
-                _ = cx.cancellation.cancelled() => return Err(VfsError::Cancelled),
-                changed = release.changed() => {
-                    changed.map_err(|_| VfsError::Worker(
-                        "test gate release sender closed".into()
-                    ))?;
-                }
-            }
-        }
-    }
-    async fn stop_at(&self, at: GateAt, cx: &OpContext) -> Result<(), VfsError> {
-        if at != self.at || self.triggered.swap(true, Ordering::SeqCst) {
-            return Ok(());
-        }
-        self.reached
-            .send(true)
-            .map_err(|_| VfsError::Worker("test gate reached receiver closed".into()))?;
-        self.wait_release(cx).await
-    }
-}
-
-impl GateControl {
-    async fn reached(&mut self) -> Test {
-        let wait = self.reached.wait_for(|value| *value);
-        let ready = tokio::time::timeout(Duration::from_secs(30), wait)
-            .await
-            .map_err(|_| "copy did not reach the test gate in time")?
-            .map_err(|_| "test gate reached receiver closed")?;
-        assert!(*ready, "test gate reached signal was false");
-        Ok(())
-    }
-    fn release(&self) -> Test {
-        self.release.send(true).map_err(|_| "test gate release has no receiver")?;
-        Ok(())
-    }
-}
-
-struct GatedReader {
-    inner: StreamCursor,
-    read_gate: Option<Arc<ReadGate>>,
-    finish_gate: Option<Arc<ReadGate>>,
-    delivered: u64,
-    reads: ReadLog,
-}
-
-impl StreamRead for GatedReader {
-    fn read_next<'a>(
-        &'a mut self,
-        max_length: u32,
-        cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>> {
-        Box::pin(async move {
-            cx.check()?;
-            let start = self.delivered;
-            let gate = self.read_gate.clone();
-            if let Some(gate) = &gate {
-                if start == 0 {
-                    gate.stop_at(GateAt::BeforeFirst, &cx).await?;
-                }
-                if start == u64::from(READ_LIMIT) {
-                    gate.stop_at(GateAt::BeforeSecond, &cx).await?;
-                }
-                if start < gate.total && gate.total - start <= u64::from(max_length) {
-                    gate.stop_at(GateAt::BeforeLast, &cx).await?;
-                }
-            }
-            let data = self.inner.read_next(max_length, cx.child()).await?;
-            let returned = data.len();
-            let end = start
-                .checked_add(
-                    u64::try_from(returned)
-                        .map_err(|_| VfsError::Worker("test stream length overflow".into()))?,
-                )
-                .ok_or_else(|| VfsError::Worker("test stream offset overflow".into()))?;
-            self.delivered = end;
-            {
-                let mut log = self
-                    .reads
-                    .lock()
-                    .map_err(|_| VfsError::Worker("test read log poisoned".into()))?;
-                log.push((start, max_length, returned));
-            }
-            if let Some(gate) = gate {
-                if gate.matches(start, end) {
-                    gate.stop_at(gate.at, &cx).await?;
-                }
-            }
-            Ok(data)
-        })
-    }
-    fn finish<'a>(
-        &'a mut self,
-        cx: OpContext,
-    ) -> Pin<
-        Box<
-            dyn Future<Output = Result<hics_fm_vfs::VerifiedSourceIdentity, VfsError>>
-                + Send
-                + Sync
-                + 'a,
-        >,
-    > {
-        Box::pin(async move {
-            cx.check()?;
-            if let Some(gate) = self.finish_gate.clone() {
-                gate.stop_at(GateAt::Finish, &cx).await?;
-            }
-            let verified = self.inner.finish(cx.child()).await?;
-            if let Some(gate) = &self.finish_gate {
-                gate.stop_at(GateAt::Verified, &cx).await?;
-            }
-            Ok(verified)
-        })
-    }
-}
-
-#[derive(Clone)]
-struct InterceptArchive {
-    inner: ArchiveBackend,
-    read_gate: Option<Arc<ReadGate>>,
-    finish_gate: Option<Arc<ReadGate>>,
-    reads: ReadLog,
-    evidence_probe: EvidenceProbe,
-}
-
-type PlainArchive = (InterceptArchive, ReadLog, EvidenceProbe);
-
-impl InterceptArchive {
-    fn plain() -> PlainArchive {
-        let reads = Arc::new(Mutex::new(Vec::new()));
-        let probe = Arc::new(Mutex::new(None));
-        (
-            Self {
-                inner: ArchiveBackend::default(),
-                read_gate: None,
-                finish_gate: None,
-                reads: Arc::clone(&reads),
-                evidence_probe: Arc::clone(&probe),
-            },
-            reads,
-            probe,
-        )
-    }
-}
-
-impl VfsBackend for InterceptArchive {
-    fn open_stream_source(&self, uri: &Uri, cx: OpContext) -> StreamSourceRequest {
-        let inner = self.inner.clone();
-        let uri = uri.clone();
-        let read_gate = self.read_gate.clone();
-        let finish_gate = self.finish_gate.clone();
-        let reads = Arc::clone(&self.reads);
-        let probe = Arc::clone(&self.evidence_probe);
-        Box::pin(async move {
-            if let Some(gate) = &read_gate {
-                gate.stop_at(GateAt::Opening, &cx).await?;
-            }
-            let source = inner.open_stream_source(&uri, cx.child()).await?;
-            if let Some(gate) = &read_gate {
-                gate.stop_at(GateAt::Opened, &cx).await?;
-            }
-            let StreamSource { reader, identity, logical_bytes, evidence } = source;
-            {
-                let mut slot = probe
-                    .lock()
-                    .map_err(|_| VfsError::Worker("test evidence probe poisoned".into()))?;
-                *slot = Some(evidence.clone());
-            }
-            Ok(StreamSource {
-                reader: StreamCursor::new(GatedReader {
-                    inner: reader,
-                    read_gate,
-                    finish_gate,
-                    delivered: 0,
-                    reads,
-                }),
-                identity,
-                logical_bytes,
-                evidence,
-            })
-        })
-    }
-    fn stat(
-        &self,
-        uri: &Uri,
-        follow: Follow,
-        sync: StatSync,
-        cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
-        self.inner.stat(uri, follow, sync, cx)
-    }
-    fn list(&self, uri: &Uri, options: ListOptions, cx: OpContext) -> Result<DirStream, VfsError> {
-        self.inner.list(uri, options, cx)
-    }
 }
 
 fn probe_evidence(probe: &EvidenceProbe, label: &str) -> Result<StreamEvidence, Box<dyn Error>> {

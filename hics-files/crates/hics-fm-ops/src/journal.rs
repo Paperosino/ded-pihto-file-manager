@@ -12,26 +12,13 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 mod validation;
+pub use crate::journal_copy_batch::CopyBatchEntry;
+pub use limits::Limits;
+const IMAGE_LIMIT: usize = 2 * 1024 * 1024;
 /// Globally unique operation identity, using canonical ULID serialization.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct OpId(pub ulid::Ulid);
-impl TryFrom<String> for OpId {
-    type Error = ulid::DecodeError;
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        ulid::Ulid::from_string(&value).map(Self)
-    }
-}
-impl From<OpId> for String {
-    fn from(value: OpId) -> Self {
-        value.0.to_string()
-    }
-}
-impl std::fmt::Display for OpId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
-    }
-}
 /// Observed filesystem identity, not by itself proof of ownership or permission to undo.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ObjectIdentity {
@@ -43,34 +30,6 @@ pub struct ObjectIdentity {
     pub inode: u64,
     /// Optional birth timestamp (seconds, nanoseconds) strengthens reconciliation.
     pub birth: Option<(i64, u32)>,
-}
-impl From<hics_fm_vfs::LocalIdentity> for ObjectIdentity {
-    fn from(value: hics_fm_vfs::LocalIdentity) -> Self {
-        Self {
-            device_major: value.device_major,
-            device_minor: value.device_minor,
-            inode: value.inode,
-            birth: value.birth,
-        }
-    }
-}
-impl OpId {
-    /// # Errors: returns an error when the operation fails.
-    /// Create an ID using UTC milliseconds and OS randomness. Not a monotonic clock.
-    pub fn new() -> Result<Self, JournalError> {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
-        let millis = u64::try_from(now.as_millis()).map_err(|_| JournalError::Clock)?;
-        if millis >= (1_u64 << 48) {
-            return Err(JournalError::Clock);
-        }
-        let mut random = [0; 16];
-        getrandom::fill(&mut random).map_err(|error| {
-            JournalError::Entropy(std::io::Error::from_raw_os_error(
-                error.raw_os_error().unwrap_or(libc::EIO),
-            ))
-        })?;
-        Ok(Self(ulid::Ulid::from_parts(millis, u128::from_be_bytes(random))))
-    }
 }
 /// Currently supported mutation intents. More kinds require explicit recovery policy.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -115,53 +74,6 @@ pub enum MutationKind {
     /// that looks complete, so it can never be assumed whole.
     #[serde(rename = "copy_unsafe")]
     CopyFileUnsafe,
-}
-pub(crate) fn storage_action(action: &str) -> bool {
-    matches!(
-        action,
-        "upload"
-            | "copy"
-            | "replace"
-            | "rename"
-            | "renameReplace"
-            | "delete"
-            | "folder"
-            | "download"
-            | "importJpeg"
-            | "sendCamera"
-            | "portalTrash"
-    )
-}
-impl MutationKind {
-    /// Whether a completed operation of this kind may be assumed whole (REQ-OPS-950).
-    /// Recovery reads this instead of trusting the target name: the unsafe kind means the
-    /// object must be re-verified before anything depends on its contents.
-    #[must_use]
-    pub fn is_unsafe(self) -> bool {
-        matches!(self, MutationKind::CopyFileUnsafe)
-    }
-    /// The stable name used in reports (REQ-OPS-955).
-    #[must_use]
-    pub fn report_name(self) -> &'static str {
-        match self {
-            MutationKind::Trash => "trash",
-            MutationKind::RestoreTrash => "restore-trash",
-            MutationKind::Permissions => "permissions",
-            MutationKind::Acl => "acl",
-            MutationKind::UserMetadata => "user-metadata",
-            MutationKind::Storage => "storage",
-            MutationKind::DeletePermanent => "delete-permanent-irreversible",
-            MutationKind::BatchRename => "batch-rename",
-            MutationKind::CopySymlink => "copy-symlink",
-            MutationKind::DirectoryMetadata => "directory-metadata",
-            MutationKind::Hardlink => "hardlink",
-            MutationKind::Mkdir => "mkdir",
-            MutationKind::CreateFile => "create-file",
-            MutationKind::Rename => "rename",
-            MutationKind::CopyFile => "copy",
-            MutationKind::CopyFileUnsafe => "copy-unsafe",
-        }
-    }
 }
 /// Version-one journal event payload.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -296,7 +208,6 @@ pub enum RetirementIntent {
     /// Explicit terminal removal of an already-reviewed retained payload.
     PurgeSource,
 }
-pub use crate::journal_copy_batch::CopyBatchEntry;
 /// One readable JSONL record. Unknown versions are rejected before any append.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Event {
@@ -355,41 +266,6 @@ pub struct Event {
     #[serde(flatten)]
     pub kind: EventKind,
 }
-impl Event {
-    /// # Errors: returns an error when the operation fails.
-    /// Construct an ordinary version-one record, using wall time for diagnostics only.
-    pub fn new(op: OpId, kind: EventKind) -> Result<Self, JournalError> {
-        Ok(Self {
-            v: if matches!(
-                kind,
-                EventKind::BatchBegin { .. }
-                    | EventKind::BatchPlan { .. }
-                    | EventKind::BatchReady
-                    | EventKind::BatchRolledBack
-            ) {
-                3
-            } else {
-                1
-            },
-            retirement: None,
-            permission_modes: None,
-            trash_chain: None,
-            trash_anchors: None,
-            move_parents: None,
-            copy_method: None,
-            archive_source: None,
-            archive_declared: None,
-            archive_verified: None,
-            retained_anchor: None,
-            restore_of: None,
-            restore_claim: None,
-            restore_result: None,
-            op,
-            ts: timestamp()?,
-            kind,
-        })
-    }
-}
 /// Persisted operation status, reconstructed without touching user files.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -406,8 +282,6 @@ pub enum State {
     /// Outcome was explicitly reviewed, without claiming a reversible successful operation.
     Reviewed,
 }
-mod limits;
-pub use limits::Limits;
 /// Journal failure. Failure to record a boundary must prevent starting a new mutation.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -443,8 +317,6 @@ pub enum JournalError {
     #[error("operation ID entropy: {0}")]
     Entropy(#[source] std::io::Error),
 }
-mod retention;
-const IMAGE_LIMIT: usize = 2 * 1024 * 1024;
 /// Exclusive bounded JSONL writer. Opening/replay never removes or alters user files.
 /// A torn final line remains byte-for-byte intact. Append is blocked until a future
 /// recovery/segment-rotation layer reconciles it. Drop releases the flock.
@@ -466,6 +338,118 @@ pub struct Journal {
     read_only: bool,
     reservations: BTreeMap<OpId, (usize, usize)>,
 }
+impl TryFrom<String> for OpId {
+    type Error = ulid::DecodeError;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        ulid::Ulid::from_string(&value).map(Self)
+    }
+}
+impl From<OpId> for String {
+    fn from(value: OpId) -> Self {
+        value.0.to_string()
+    }
+}
+impl std::fmt::Display for OpId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+impl From<hics_fm_vfs::LocalIdentity> for ObjectIdentity {
+    fn from(value: hics_fm_vfs::LocalIdentity) -> Self {
+        Self {
+            device_major: value.device_major,
+            device_minor: value.device_minor,
+            inode: value.inode,
+            birth: value.birth,
+        }
+    }
+}
+mod limits;
+impl OpId {
+    /// # Errors: returns an error when the operation fails.
+    /// Create an ID using UTC milliseconds and OS randomness. Not a monotonic clock.
+    pub fn new() -> Result<Self, JournalError> {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
+        let millis = u64::try_from(now.as_millis()).map_err(|_| JournalError::Clock)?;
+        if millis >= (1_u64 << 48) {
+            return Err(JournalError::Clock);
+        }
+        let mut random = [0; 16];
+        getrandom::fill(&mut random).map_err(|error| {
+            JournalError::Entropy(std::io::Error::from_raw_os_error(
+                error.raw_os_error().unwrap_or(libc::EIO),
+            ))
+        })?;
+        Ok(Self(ulid::Ulid::from_parts(millis, u128::from_be_bytes(random))))
+    }
+}
+impl MutationKind {
+    /// Whether a completed operation of this kind may be assumed whole (REQ-OPS-950).
+    /// Recovery reads this instead of trusting the target name: the unsafe kind means the
+    /// object must be re-verified before anything depends on its contents.
+    #[must_use]
+    pub fn is_unsafe(self) -> bool {
+        matches!(self, MutationKind::CopyFileUnsafe)
+    }
+    /// The stable name used in reports (REQ-OPS-955).
+    #[must_use]
+    pub fn report_name(self) -> &'static str {
+        match self {
+            MutationKind::Trash => "trash",
+            MutationKind::RestoreTrash => "restore-trash",
+            MutationKind::Permissions => "permissions",
+            MutationKind::Acl => "acl",
+            MutationKind::UserMetadata => "user-metadata",
+            MutationKind::Storage => "storage",
+            MutationKind::DeletePermanent => "delete-permanent-irreversible",
+            MutationKind::BatchRename => "batch-rename",
+            MutationKind::CopySymlink => "copy-symlink",
+            MutationKind::DirectoryMetadata => "directory-metadata",
+            MutationKind::Hardlink => "hardlink",
+            MutationKind::Mkdir => "mkdir",
+            MutationKind::CreateFile => "create-file",
+            MutationKind::Rename => "rename",
+            MutationKind::CopyFile => "copy",
+            MutationKind::CopyFileUnsafe => "copy-unsafe",
+        }
+    }
+}
+mod retention;
+impl Event {
+    /// # Errors: returns an error when the operation fails.
+    /// Construct an ordinary version-one record, using wall time for diagnostics only.
+    pub fn new(op: OpId, kind: EventKind) -> Result<Self, JournalError> {
+        Ok(Self {
+            v: if matches!(
+                kind,
+                EventKind::BatchBegin { .. }
+                    | EventKind::BatchPlan { .. }
+                    | EventKind::BatchReady
+                    | EventKind::BatchRolledBack
+            ) {
+                3
+            } else {
+                1
+            },
+            retirement: None,
+            permission_modes: None,
+            trash_chain: None,
+            trash_anchors: None,
+            move_parents: None,
+            copy_method: None,
+            archive_source: None,
+            archive_declared: None,
+            archive_verified: None,
+            retained_anchor: None,
+            restore_of: None,
+            restore_claim: None,
+            restore_result: None,
+            op,
+            ts: timestamp()?,
+            kind,
+        })
+    }
+}
 impl Drop for Journal {
     fn drop(&mut self) {
         // Only the owner may unlock. A fork can retain a duplicate after close.
@@ -477,11 +461,6 @@ impl Drop for Journal {
         }
     }
 }
-mod capacity;
-mod copy_records;
-mod event_validation;
-mod history;
-mod opening;
 impl Journal {
     /// Valid preceding events, in original order.
     pub fn events(&self) -> &[Event] {
@@ -632,6 +611,27 @@ impl Journal {
         }
         self.events.push(event);
     }
+}
+mod capacity;
+mod copy_records;
+mod event_validation;
+mod history;
+mod opening;
+pub(crate) fn storage_action(action: &str) -> bool {
+    matches!(
+        action,
+        "upload"
+            | "copy"
+            | "replace"
+            | "rename"
+            | "renameReplace"
+            | "delete"
+            | "folder"
+            | "download"
+            | "importJpeg"
+            | "sendCamera"
+            | "portalTrash"
+    )
 }
 /// # Errors: returns an error when the operation fails.
 pub(crate) fn history_cutoff() -> Result<String, JournalError> {

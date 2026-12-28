@@ -22,32 +22,6 @@ const NAME: &str = "known_hosts";
 const RESOLVE: ResolveFlags =
     ResolveFlags::BENEATH.union(ResolveFlags::NO_MAGICLINKS).union(ResolveFlags::NO_SYMLINKS);
 
-fn directory(path: &Path, create: bool) -> Result<Option<File>> {
-    match state_directory(path, create) {
-        Ok(file) => Ok(Some(file)),
-        Err(e) if !create && e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(_) => Err(HostKey),
-    }
-}
-
-#[must_use = "check the descriptor or reject the trust file"]
-fn open(dir: &File, flags: OFlags, mode: Mode) -> rustix::io::Result<File> {
-    retry(|| {
-        fs::openat2(
-            dir,
-            NAME,
-            flags | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOFOLLOW,
-            mode,
-            RESOLVE,
-        )
-    })
-    .map(File::from)
-}
-
-fn stamp(meta: &Metadata) -> (u64, u64, u64, i64, i64) {
-    (meta.dev(), meta.ino(), meta.len(), meta.ctime(), meta.ctime_nsec())
-}
-
 struct Source {
     file: File,
     before: Metadata,
@@ -84,6 +58,32 @@ impl Source {
         verify()?;
         Ok(keys)
     }
+}
+
+fn directory(path: &Path, create: bool) -> Result<Option<File>> {
+    match state_directory(path, create) {
+        Ok(file) => Ok(Some(file)),
+        Err(e) if !create && e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(HostKey),
+    }
+}
+
+#[must_use = "check the descriptor or reject the trust file"]
+fn open(dir: &File, flags: OFlags, mode: Mode) -> rustix::io::Result<File> {
+    retry(|| {
+        fs::openat2(
+            dir,
+            NAME,
+            flags | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOFOLLOW,
+            mode,
+            RESOLVE,
+        )
+    })
+    .map(File::from)
+}
+
+fn stamp(meta: &Metadata) -> (u64, u64, u64, i64, i64) {
+    (meta.dev(), meta.ino(), meta.len(), meta.ctime(), meta.ctime_nsec())
 }
 
 fn endpoint(host: &str, port: u16) -> String {

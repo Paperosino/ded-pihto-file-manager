@@ -24,17 +24,11 @@ pub(super) struct Catalog {
     dir: Arc<File>,
     callbacks: Arc<WatchCallbackList>,
 }
+struct Writer(File);
 impl std::fmt::Debug for Catalog {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Catalog")
     }
-}
-fn leaf(path: &Path) -> io::Result<CString> {
-    let bytes = path.as_os_str().as_bytes();
-    if matches!(bytes, b"" | b"." | b"..") || bytes.contains(&b'/') {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    Ok(CString::new(bytes)?)
 }
 impl Catalog {
     pub(super) fn new(dir: &File) -> io::Result<Self> {
@@ -62,7 +56,6 @@ impl Catalog {
         })
     }
 }
-struct Writer(File);
 impl Write for Writer {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.0.write(buf)
@@ -166,6 +159,13 @@ impl Directory for Catalog {
     fn watch(&self, callback: WatchCallback) -> tantivy::Result<WatchHandle> {
         Ok(self.callbacks.subscribe(callback))
     }
+}
+fn leaf(path: &Path) -> io::Result<CString> {
+    let bytes = path.as_os_str().as_bytes();
+    if matches!(bytes, b"" | b"." | b"..") || bytes.contains(&b'/') {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(CString::new(bytes)?)
 }
 
 #[test]

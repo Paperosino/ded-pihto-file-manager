@@ -16,6 +16,12 @@ struct Limited<W> {
     writer: W,
     remaining: usize,
 }
+/// A validated diagnostic snapshot; never an operation/replay capability.
+pub(crate) struct Loaded {
+    pub report: Value,
+    pub summary: String,
+    pub path: PathBuf,
+}
 impl<W: Write> Write for Limited<W> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         if bytes.len() > self.remaining {
@@ -61,12 +67,6 @@ pub(crate) fn save(report: &Value, directory: &Path) -> io::Result<Saved> {
     let durability_warning =
         File::open(directory).and_then(|file| file.sync_all()).err().map(|error| error.to_string());
     Ok(Saved { path, durability_warning })
-}
-/// A validated diagnostic snapshot; never an operation/replay capability.
-pub(crate) struct Loaded {
-    pub report: Value,
-    pub summary: String,
-    pub path: PathBuf,
 }
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)

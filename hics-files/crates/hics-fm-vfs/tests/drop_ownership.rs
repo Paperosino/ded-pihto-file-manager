@@ -9,6 +9,14 @@ use std::{
 };
 use tokio::sync::{mpsc, oneshot};
 
+struct Reader(Arc<Mutex<Option<OpContext>>>);
+impl ReadSource for Reader {
+    fn read_at(&self, _: u64, _: usize, cx: OpContext) -> ReadRequest {
+        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cx);
+        Box::pin(pending())
+    }
+}
+
 fn poll_once<F: Future>(future: std::pin::Pin<&mut F>) {
     assert!(
         future.poll(&mut Context::from_waker(Waker::noop())).is_pending(),
@@ -42,14 +50,6 @@ async fn dropping_listing_or_interrupted_close_releases_worker()
         );
     }
     Ok(())
-}
-
-struct Reader(Arc<Mutex<Option<OpContext>>>);
-impl ReadSource for Reader {
-    fn read_at(&self, _: u64, _: usize, cx: OpContext) -> ReadRequest {
-        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cx);
-        Box::pin(pending())
-    }
 }
 
 #[test]

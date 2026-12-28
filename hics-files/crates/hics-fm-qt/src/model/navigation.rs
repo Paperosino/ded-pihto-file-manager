@@ -1,134 +1,6 @@
 //! navigation module for model.
 use super::*;
 
-// The shared read-only flag gates the whole local mutation surface. A provider
-// with only a subset must not inherit unsupported actions via the volume probe.
-fn provider_read_only(scheme: hics_fm_core::UriScheme) -> bool {
-    use hics_fm_core::UriScheme;
-    use hics_fm_vfs::{Capability as C, capability::Provider};
-    let capabilities = match scheme {
-        UriScheme::File => Provider::capabilities(&LocalBackend),
-        UriScheme::Archive => {
-            Provider::capabilities(&hics_fm_backend_archive::ArchiveBackend::default())
-        },
-        UriScheme::Search => Provider::capabilities(&hics_fm_search::SearchBackend::default()),
-        _ => return true,
-    };
-    [C::Create, C::Mkdir, C::Copy, C::RenameNoReplace, C::Trash, C::Unlink, C::RemoveEmpty]
-        .iter()
-        .any(|action| !capabilities.contains(action))
-}
-
-pub(super) fn initial_read_only(previous: Option<&Uri>, next: &Uri, read_only: bool) -> bool {
-    provider_read_only(next.scheme()) || (previous == Some(next) && read_only)
-}
-
-fn volume_probe_current(
-    requested: (u64, u64, u64),
-    current: (u64, u64, u64),
-    disconnected: bool,
-) -> bool {
-    requested == current && !disconnected
-}
-
-fn navigation_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
-    if text.starts_with("archive://") {
-        hics_fm_backend_archive::Address::parse(text, 2)
-            .map_err(|_| hics_fm_core::UriError::Invalid)?;
-        return Uri::parse(text);
-    }
-    if text.starts_with("search://") {
-        return Uri::parse(text);
-    }
-    canonical_location_uri(text)
-}
-
-pub(super) fn parent_of(uri: &Uri) -> Option<Uri> {
-    if uri.is_search() {
-        return None;
-    }
-    if uri.is_archive() {
-        use hics_fm_backend_archive::{Address, MAX_ARCHIVE_CHAIN_DEPTH};
-        return Address::parse(uri.as_str(), MAX_ARCHIVE_CHAIN_DEPTH)
-            .ok()?
-            .navigation_parent()
-            .ok();
-    }
-    ancestor_at(uri, 1)
-}
-pub(super) fn folder_label_for(uri: &Uri) -> String {
-    let bytes = uri.path_bytes();
-    let path = Path::new(std::ffi::OsStr::from_bytes(&bytes));
-    path.file_name()
-        .and_then(|name| hics_fm_core::EntryName::new(name.as_bytes().to_vec()).ok())
-        .map_or_else(|| location_text(uri).to_owned(), |name| name.display_one_line().into_owned())
-}
-pub(super) fn child_from_home(home: Uri, text: &str) -> Option<Uri> {
-    if text == "~" {
-        return Some(home);
-    }
-    text.strip_prefix("~/")?
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .try_fold(home, |uri, part| uri.join(part.as_bytes()).ok())
-}
-
-// Keep only labels in the model. Building a full URI for every prefix would
-// duplicate a quadratic amount of data for a deeply nested path.
-pub(super) fn crumb_labels_for(uri: &Uri) -> Vec<String> {
-    let bytes = uri.path_bytes();
-    Path::new(std::ffi::OsStr::from_bytes(&bytes))
-        .components()
-        .rev()
-        .map(|part| {
-            let raw = part.as_os_str().as_bytes();
-            hics_fm_core::EntryName::new(raw.to_vec()).map_or_else(
-                |_| String::from_utf8_lossy(raw).into_owned(),
-                |name| name.display_one_line().into_owned(),
-            )
-        })
-        .collect()
-}
-pub(super) fn ancestor_at(uri: &Uri, levels: i32) -> Option<Uri> {
-    if uri.is_search() {
-        return None;
-    }
-    if uri.is_archive() {
-        if levels < 0 {
-            return None;
-        }
-        let mut current = uri.clone();
-        for _ in 0..levels {
-            current = parent_of(&current)?;
-        }
-        return Some(current);
-    }
-    let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
-    let ancestor = path.ancestors().nth(usize::try_from(levels).ok()?)?;
-    Uri::from_absolute_bytes(ancestor.as_os_str().as_bytes()).ok()
-}
-// Restore only. Ordinary navigation must never silently open a different
-// directory. Do not mask access, transport or I/O errors by climbing higher.
-fn restored_directory(original: &Uri) -> Uri {
-    let Some(path) = local_path_of(original) else { return original.clone() };
-    for candidate in path.ancestors() {
-        match std::fs::metadata(candidate) {
-            Ok(meta) if meta.is_dir() => {
-                return Uri::from_absolute_bytes(candidate.as_os_str().as_bytes())
-                    .unwrap_or_else(|_| original.clone());
-            },
-            Ok(_) => {},
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-                ) => {},
-            Err(_) => return original.clone(),
-        }
-    }
-    original.clone()
-}
-
 impl qobject::FolderModel {
     pub fn archive_candidate(&self, name: &QString) -> bool {
         let lower = name.to_string().to_ascii_lowercase();
@@ -675,20 +547,6 @@ impl qobject::FolderModel {
     }
 }
 
-fn valid_drop_effect(raw: &str, gnome: &str, kde: &str, cut: bool) -> bool {
-    use hics_fm_core::{ClipboardEffect, FileClipboardOffer, parse_file_clipboard};
-    if gnome.is_empty() && kde.is_empty() {
-        return !cut;
-    }
-    parse_file_clipboard(FileClipboardOffer {
-        uri_list: Some(raw.as_bytes()),
-        gnome: (!gnome.is_empty()).then_some(gnome.as_bytes()),
-        kde_cut: (!kde.is_empty()).then_some(kde.as_bytes()),
-        text: None,
-    })
-    .is_ok_and(|offer| (offer.effect == ClipboardEffect::Cut) == cut)
-}
-
 impl qobject::FolderModel {
     pub fn checkpoint_journal(self: Pin<&mut Self>, cycle: i32) {
         let Some(runtime) = crate::runtime_handle() else {
@@ -768,6 +626,148 @@ impl qobject::FolderModel {
             }));
         });
     }
+}
+
+// The shared read-only flag gates the whole local mutation surface. A provider
+// with only a subset must not inherit unsupported actions via the volume probe.
+fn provider_read_only(scheme: hics_fm_core::UriScheme) -> bool {
+    use hics_fm_core::UriScheme;
+    use hics_fm_vfs::{Capability as C, capability::Provider};
+    let capabilities = match scheme {
+        UriScheme::File => Provider::capabilities(&LocalBackend),
+        UriScheme::Archive => {
+            Provider::capabilities(&hics_fm_backend_archive::ArchiveBackend::default())
+        },
+        UriScheme::Search => Provider::capabilities(&hics_fm_search::SearchBackend::default()),
+        _ => return true,
+    };
+    [C::Create, C::Mkdir, C::Copy, C::RenameNoReplace, C::Trash, C::Unlink, C::RemoveEmpty]
+        .iter()
+        .any(|action| !capabilities.contains(action))
+}
+
+pub(super) fn initial_read_only(previous: Option<&Uri>, next: &Uri, read_only: bool) -> bool {
+    provider_read_only(next.scheme()) || (previous == Some(next) && read_only)
+}
+
+fn volume_probe_current(
+    requested: (u64, u64, u64),
+    current: (u64, u64, u64),
+    disconnected: bool,
+) -> bool {
+    requested == current && !disconnected
+}
+
+fn navigation_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
+    if text.starts_with("archive://") {
+        hics_fm_backend_archive::Address::parse(text, 2)
+            .map_err(|_| hics_fm_core::UriError::Invalid)?;
+        return Uri::parse(text);
+    }
+    if text.starts_with("search://") {
+        return Uri::parse(text);
+    }
+    canonical_location_uri(text)
+}
+
+pub(super) fn parent_of(uri: &Uri) -> Option<Uri> {
+    if uri.is_search() {
+        return None;
+    }
+    if uri.is_archive() {
+        use hics_fm_backend_archive::{Address, MAX_ARCHIVE_CHAIN_DEPTH};
+        return Address::parse(uri.as_str(), MAX_ARCHIVE_CHAIN_DEPTH)
+            .ok()?
+            .navigation_parent()
+            .ok();
+    }
+    ancestor_at(uri, 1)
+}
+pub(super) fn folder_label_for(uri: &Uri) -> String {
+    let bytes = uri.path_bytes();
+    let path = Path::new(std::ffi::OsStr::from_bytes(&bytes));
+    path.file_name()
+        .and_then(|name| hics_fm_core::EntryName::new(name.as_bytes().to_vec()).ok())
+        .map_or_else(|| location_text(uri).to_owned(), |name| name.display_one_line().into_owned())
+}
+pub(super) fn child_from_home(home: Uri, text: &str) -> Option<Uri> {
+    if text == "~" {
+        return Some(home);
+    }
+    text.strip_prefix("~/")?
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .try_fold(home, |uri, part| uri.join(part.as_bytes()).ok())
+}
+
+// Keep only labels in the model. Building a full URI for every prefix would
+// duplicate a quadratic amount of data for a deeply nested path.
+pub(super) fn crumb_labels_for(uri: &Uri) -> Vec<String> {
+    let bytes = uri.path_bytes();
+    Path::new(std::ffi::OsStr::from_bytes(&bytes))
+        .components()
+        .rev()
+        .map(|part| {
+            let raw = part.as_os_str().as_bytes();
+            hics_fm_core::EntryName::new(raw.to_vec()).map_or_else(
+                |_| String::from_utf8_lossy(raw).into_owned(),
+                |name| name.display_one_line().into_owned(),
+            )
+        })
+        .collect()
+}
+pub(super) fn ancestor_at(uri: &Uri, levels: i32) -> Option<Uri> {
+    if uri.is_search() {
+        return None;
+    }
+    if uri.is_archive() {
+        if levels < 0 {
+            return None;
+        }
+        let mut current = uri.clone();
+        for _ in 0..levels {
+            current = parent_of(&current)?;
+        }
+        return Some(current);
+    }
+    let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
+    let ancestor = path.ancestors().nth(usize::try_from(levels).ok()?)?;
+    Uri::from_absolute_bytes(ancestor.as_os_str().as_bytes()).ok()
+}
+// Restore only. Ordinary navigation must never silently open a different
+// directory. Do not mask access, transport or I/O errors by climbing higher.
+fn restored_directory(original: &Uri) -> Uri {
+    let Some(path) = local_path_of(original) else { return original.clone() };
+    for candidate in path.ancestors() {
+        match std::fs::metadata(candidate) {
+            Ok(meta) if meta.is_dir() => {
+                return Uri::from_absolute_bytes(candidate.as_os_str().as_bytes())
+                    .unwrap_or_else(|_| original.clone());
+            },
+            Ok(_) => {},
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                ) => {},
+            Err(_) => return original.clone(),
+        }
+    }
+    original.clone()
+}
+
+fn valid_drop_effect(raw: &str, gnome: &str, kde: &str, cut: bool) -> bool {
+    use hics_fm_core::{ClipboardEffect, FileClipboardOffer, parse_file_clipboard};
+    if gnome.is_empty() && kde.is_empty() {
+        return !cut;
+    }
+    parse_file_clipboard(FileClipboardOffer {
+        uri_list: Some(raw.as_bytes()),
+        gnome: (!gnome.is_empty()).then_some(gnome.as_bytes()),
+        kde_cut: (!kde.is_empty()).then_some(kde.as_bytes()),
+        text: None,
+    })
+    .is_ok_and(|offer| (offer.effect == ClipboardEffect::Cut) == cut)
 }
 
 #[cfg(test)]

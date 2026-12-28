@@ -14,16 +14,7 @@ pub struct FakeVfs<C> {
     pub read_only: bool,
     pub partial: Option<NonZeroUsize>,
 }
-
-fn error(kind: i32, path: &Uri) -> VfsError {
-    VfsError::from_write(io::Error::from_raw_os_error(kind), path)
-}
-fn leaf(path: &Uri) -> Result<&[u8], VfsError> {
-    path.local_bytes()
-        .strip_prefix(b"/")
-        .filter(|p| !p.is_empty() && !p.contains(&b'/'))
-        .ok_or_else(|| VfsError::NotFound { uri: path.clone() })
-}
+type Reply<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
 impl<C: Fn() -> u64> FakeVfs<C> {
     pub fn new(seed: u64, clock: C, quota: usize) -> Self {
         Self {
@@ -65,16 +56,6 @@ impl<C: Fn() -> u64> FakeVfs<C> {
     fn limit(&self, n: usize) -> usize {
         self.partial.map_or(n, |cap| cap.get().min(n))
     }
-}
-type Reply<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
-fn check(cx: &OpContext) -> Result<(), VfsError> {
-    if cx.cancellation.is_cancelled() {
-        return Err(VfsError::Cancelled);
-    }
-    if cx.deadline.is_some() {
-        return Err(VfsError::Unsupported { op: "wall deadline", scheme: "fake" });
-    }
-    Ok(())
 }
 impl<C: Fn() -> u64 + Send + Sync + 'static> VfsBackend for FakeVfs<C> {
     fn filesystem_space(&self, path: &Uri, cx: OpContext) -> Reply<FilesystemSpace> {
@@ -167,4 +148,23 @@ impl<C: Fn() -> u64 + Send + Sync + 'static> VfsBackend for FakeVfs<C> {
         });
         Ok(DirStream::new(rx, cx, worker))
     }
+}
+
+fn error(kind: i32, path: &Uri) -> VfsError {
+    VfsError::from_write(io::Error::from_raw_os_error(kind), path)
+}
+fn leaf(path: &Uri) -> Result<&[u8], VfsError> {
+    path.local_bytes()
+        .strip_prefix(b"/")
+        .filter(|p| !p.is_empty() && !p.contains(&b'/'))
+        .ok_or_else(|| VfsError::NotFound { uri: path.clone() })
+}
+fn check(cx: &OpContext) -> Result<(), VfsError> {
+    if cx.cancellation.is_cancelled() {
+        return Err(VfsError::Cancelled);
+    }
+    if cx.deadline.is_some() {
+        return Err(VfsError::Unsupported { op: "wall deadline", scheme: "fake" });
+    }
+    Ok(())
 }

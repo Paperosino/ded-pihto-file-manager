@@ -135,103 +135,6 @@ impl Drop for PasteJobRust {
         self.cancellation.cancel();
     }
 }
-fn failure(error: impl ToString) -> String {
-    admission_failure(error, 0)
-}
-fn admission_failure(error: impl ToString, total: usize) -> String {
-    json!({"phase":5,"total":total,"processed":0,"copied":0,"failed":0,"warnings":0,"error":crate::model::message("paste_failed", &[&error.to_string()]).to_string(),"rows":[]}).to_string()
-}
-async fn observe(uri: Uri, context: &OpContext, directory: bool) -> Result<Source, String> {
-    let metadata = LocalBackend
-        .stat(&uri, Follow::NoFollow, StatSync::Refresh, context.child())
-        .await
-        .map_err(|e| e.to_string())?;
-    if directory && metadata.kind != EntryKind::Directory {
-        return Err(crate::model::message("paste_folder", &[]).to_string());
-    }
-    let expected = metadata
-        .local_identity
-        .ok_or_else(|| crate::model::message("paste_identity", &[]).to_string())?;
-    Ok(Source { uri, expected: Some(expected) })
-}
-async fn inspect_destination(text: &str, context: &OpContext) -> Option<(String, bool)> {
-    let uri = hics_fm_vfs::transfer_uri(text).ok()?;
-    let target = observe(uri.clone(), context, true).await.ok()?;
-    let space = LocalBackend.filesystem_space(&uri, context.child()).await.ok()?;
-    if space.read_only {
-        return Some((String::new(), true));
-    }
-    Some((copy_sources::encode(&[target]).ok()?, false))
-}
-
-fn parse_uris(text: &str) -> Result<Vec<Uri>, String> {
-    if text.len() > copy_sources::MAX_BYTES {
-        return Err(crate::model::message("paste_size", &[]).to_string());
-    }
-    let raw: Vec<String> = serde_json::from_str(text)
-        .map_err(|_| crate::model::message("paste_list", &[]).to_string())?;
-    let uris = raw
-        .into_iter()
-        .map(|uri| hics_fm_vfs::transfer_uri(&uri).map_err(|e| e.to_string()))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(FileClipboard::from_uris(uris, ClipboardEffect::Copy).map_err(|e| e.to_string())?.uris)
-}
-fn cut_batch_completed(
-    total: usize,
-    committed: usize,
-    failed: usize,
-    warnings: usize,
-    cancelled: bool,
-) -> bool {
-    total > 0 && committed == total && failed == 0 && warnings == 0 && !cancelled
-}
-fn offered_files(raw: &str) -> Option<Vec<Uri>> {
-    use hics_fm_core::{FileClipboardOffer, parse_file_clipboard};
-    if raw.contains(char::REPLACEMENT_CHARACTER) {
-        return None;
-    }
-    let files = parse_file_clipboard(FileClipboardOffer {
-        uri_list: Some(raw.as_bytes()),
-        ..Default::default()
-    })
-    .ok()?;
-    if files.uris.iter().any(|u| u.local_bytes().len() <= 1) {
-        return None;
-    }
-    Some(files.uris)
-}
-
-async fn inspect_members(
-    raw: &str,
-    pinned: &str,
-    capture: &str,
-    cx: &OpContext,
-) -> Option<(String, bool)> {
-    let uris = offered_files(raw)?;
-    let target = copy_sources::decode(capture).ok()?.first()?.expected?;
-    let entries = if pinned.is_empty() {
-        let mut entries = Vec::new();
-        for uri in uris {
-            entries.push(observe(uri, cx, false).await.ok()?);
-        }
-        entries
-    } else {
-        let entries = copy_sources::decode(pinned).ok()?;
-        if entries.len() != uris.len() || !entries.iter().map(|s| &s.uri).eq(uris.iter()) {
-            return None;
-        }
-        entries
-    };
-    let same = !entries.is_empty()
-        && entries.iter().all(|source| {
-            source.expected.is_some_and(|id| {
-                id.device_major == target.device_major
-                    && id.device_minor == target.device_minor
-                    && id.mount_id.zip(target.mount_id).is_none_or(|(a, b)| a == b)
-            })
-        });
-    Some((copy_sources::encode(&entries).ok()?, same))
-}
 
 impl qobject::PasteJob {
     pub fn drop_list(&self, raw: &QString) -> QString {
@@ -679,6 +582,103 @@ impl qobject::PasteJob {
             }
         });
     }
+}
+fn failure(error: impl ToString) -> String {
+    admission_failure(error, 0)
+}
+fn admission_failure(error: impl ToString, total: usize) -> String {
+    json!({"phase":5,"total":total,"processed":0,"copied":0,"failed":0,"warnings":0,"error":crate::model::message("paste_failed", &[&error.to_string()]).to_string(),"rows":[]}).to_string()
+}
+async fn observe(uri: Uri, context: &OpContext, directory: bool) -> Result<Source, String> {
+    let metadata = LocalBackend
+        .stat(&uri, Follow::NoFollow, StatSync::Refresh, context.child())
+        .await
+        .map_err(|e| e.to_string())?;
+    if directory && metadata.kind != EntryKind::Directory {
+        return Err(crate::model::message("paste_folder", &[]).to_string());
+    }
+    let expected = metadata
+        .local_identity
+        .ok_or_else(|| crate::model::message("paste_identity", &[]).to_string())?;
+    Ok(Source { uri, expected: Some(expected) })
+}
+async fn inspect_destination(text: &str, context: &OpContext) -> Option<(String, bool)> {
+    let uri = hics_fm_vfs::transfer_uri(text).ok()?;
+    let target = observe(uri.clone(), context, true).await.ok()?;
+    let space = LocalBackend.filesystem_space(&uri, context.child()).await.ok()?;
+    if space.read_only {
+        return Some((String::new(), true));
+    }
+    Some((copy_sources::encode(&[target]).ok()?, false))
+}
+
+fn parse_uris(text: &str) -> Result<Vec<Uri>, String> {
+    if text.len() > copy_sources::MAX_BYTES {
+        return Err(crate::model::message("paste_size", &[]).to_string());
+    }
+    let raw: Vec<String> = serde_json::from_str(text)
+        .map_err(|_| crate::model::message("paste_list", &[]).to_string())?;
+    let uris = raw
+        .into_iter()
+        .map(|uri| hics_fm_vfs::transfer_uri(&uri).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(FileClipboard::from_uris(uris, ClipboardEffect::Copy).map_err(|e| e.to_string())?.uris)
+}
+fn cut_batch_completed(
+    total: usize,
+    committed: usize,
+    failed: usize,
+    warnings: usize,
+    cancelled: bool,
+) -> bool {
+    total > 0 && committed == total && failed == 0 && warnings == 0 && !cancelled
+}
+fn offered_files(raw: &str) -> Option<Vec<Uri>> {
+    use hics_fm_core::{FileClipboardOffer, parse_file_clipboard};
+    if raw.contains(char::REPLACEMENT_CHARACTER) {
+        return None;
+    }
+    let files = parse_file_clipboard(FileClipboardOffer {
+        uri_list: Some(raw.as_bytes()),
+        ..Default::default()
+    })
+    .ok()?;
+    if files.uris.iter().any(|u| u.local_bytes().len() <= 1) {
+        return None;
+    }
+    Some(files.uris)
+}
+
+async fn inspect_members(
+    raw: &str,
+    pinned: &str,
+    capture: &str,
+    cx: &OpContext,
+) -> Option<(String, bool)> {
+    let uris = offered_files(raw)?;
+    let target = copy_sources::decode(capture).ok()?.first()?.expected?;
+    let entries = if pinned.is_empty() {
+        let mut entries = Vec::new();
+        for uri in uris {
+            entries.push(observe(uri, cx, false).await.ok()?);
+        }
+        entries
+    } else {
+        let entries = copy_sources::decode(pinned).ok()?;
+        if entries.len() != uris.len() || !entries.iter().map(|s| &s.uri).eq(uris.iter()) {
+            return None;
+        }
+        entries
+    };
+    let same = !entries.is_empty()
+        && entries.iter().all(|source| {
+            source.expected.is_some_and(|id| {
+                id.device_major == target.device_major
+                    && id.device_minor == target.device_minor
+                    && id.mount_id.zip(target.mount_id).is_none_or(|(a, b)| a == b)
+            })
+        });
+    Some((copy_sources::encode(&entries).ok()?, same))
 }
 #[cfg(test)]
 mod tests {

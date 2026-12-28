@@ -1,5 +1,10 @@
 //! Process-wide admission budgets. Never grow a queue from an unbounded environment value.
 use std::sync::LazyLock;
+static POOLS: LazyLock<Pools> = LazyLock::new(|| {
+    limits(std::thread::available_parallelism().map_or(1, usize::from), |name| {
+        std::env::var(name).ok()
+    })
+});
 
 struct Pools {
     blocking: usize,
@@ -20,11 +25,6 @@ fn limits(cpu: usize, read: impl Fn(&str) -> Option<String>) -> Pools {
         index: u32::try_from(get("HICS_FM_POOL_INDEX", 1, 4, 1)).unwrap_or(1),
     }
 }
-static POOLS: LazyLock<Pools> = LazyLock::new(|| {
-    limits(std::thread::available_parallelism().map_or(1, usize::from), |name| {
-        std::env::var(name).ok()
-    })
-});
 
 /// Blocking worker limit for the application-owned runtime.
 pub fn blocking_limit() -> usize {

@@ -8,10 +8,17 @@ use std::{
 use tokio::sync::{mpsc, watch};
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 use zbus::{Connection, MatchRule, MessageStream, export::futures_core::Stream, message::Type};
-type FailureNotice = Arc<dyn Fn() + Send + Sync>;
-type Request = (Arrival, FailureNotice);
 static POLICY: LazyLock<watch::Sender<Option<FailureNotice>>> =
     LazyLock::new(|| watch::channel(None).0);
+type FailureNotice = Arc<dyn Fn() + Send + Sync>;
+type Request = (Arrival, FailureNotice);
+
+struct CancelMount(hics_fm_storage::Cancellable);
+impl Drop for CancelMount {
+    fn drop(&mut self) {
+        hics_fm_storage::cancel(&self.0);
+    }
+}
 
 pub(super) fn configure(enabled: bool, failure: impl Fn() + Send + Sync + 'static) {
     drop(POLICY.send_replace(enabled.then(|| Arc::new(failure) as FailureNotice)));
@@ -39,13 +46,6 @@ fn arrival(message: &zbus::Message) -> Option<Arrival> {
             .and_then(|v| <&str>::try_from(v).ok())
             .map(str::to_owned),
     })
-}
-
-struct CancelMount(hics_fm_storage::Cancellable);
-impl Drop for CancelMount {
-    fn drop(&mut self) {
-        hics_fm_storage::cancel(&self.0);
-    }
 }
 
 // One worker for the whole application. Never hold up namespace invalidation

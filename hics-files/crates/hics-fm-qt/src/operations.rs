@@ -4,11 +4,24 @@ use hics_fm_core::Uri;
 use hics_fm_ops::{JournalError, Limits, Mutation, OperationEngine, OperationError, Receipt};
 use hics_fm_vfs::OpContext;
 use std::{path::PathBuf, sync::Arc, time::Duration};
+// Never open a second journal handle during lazy initialization.
+static STARTUP: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+static ENGINE: tokio::sync::OnceCell<OperationEngine> = tokio::sync::OnceCell::const_new();
 type OperationProviders = (
     Arc<dyn hics_fm_vfs::VfsBackend>,
     Arc<hics_fm_vfs::BackendRegistry>,
     Arc<dyn hics_fm_vfs::StreamDestination>,
 );
+
+/// Journaled GUI move outcome. A copied source is never reported as a completed move.
+pub(crate) enum MoveResult {
+    Renamed(hics_fm_ops::OpId),
+    /// No copy is implied: the rename or guarded copy refused a busy object.
+    Busy,
+    SourceRetained(Box<Receipt>),
+    Review(Box<Result<crate::move_tree::MoveTreeOutcome, crate::move_tree::MoveTreeFailure>>),
+}
 fn operation_providers() -> Result<OperationProviders, hics_fm_vfs::VfsError> {
     let mut registry = hics_fm_vfs::BackendRegistry::default();
     let local: Arc<dyn hics_fm_vfs::VfsBackend> = Arc::new(LocalBackend);
@@ -17,8 +30,6 @@ fn operation_providers() -> Result<OperationProviders, hics_fm_vfs::VfsError> {
     hics_fm_backend_archive::ArchiveBackend::default().register(&mut registry)?;
     Ok((local, Arc::new(registry), stream))
 }
-// Never open a second journal handle during lazy initialization.
-static STARTUP: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Run after the first frame; an absent journal stays absent.
 pub async fn cleanup_abandoned_extractions() {
@@ -55,8 +66,6 @@ pub async fn cleanup_abandoned_extractions() {
         },
     }
 }
-
-static ENGINE: tokio::sync::OnceCell<OperationEngine> = tokio::sync::OnceCell::const_new();
 pub(crate) async fn engine() -> Result<&'static OperationEngine, OperationError> {
     ENGINE
         .get_or_try_init(|| async {
@@ -353,15 +362,6 @@ pub(crate) async fn create_file(
     engine
         .execute(Mutation::CreateFileChecked { target, mode: 0o666, expected_parent }, context)
         .await
-}
-
-/// Journaled GUI move outcome. A copied source is never reported as a completed move.
-pub(crate) enum MoveResult {
-    Renamed(hics_fm_ops::OpId),
-    /// No copy is implied: the rename or guarded copy refused a busy object.
-    Busy,
-    SourceRetained(Box<Receipt>),
-    Review(Box<Result<crate::move_tree::MoveTreeOutcome, crate::move_tree::MoveTreeFailure>>),
 }
 
 pub(crate) async fn move_entry(

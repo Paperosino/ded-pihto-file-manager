@@ -34,25 +34,6 @@ pub struct CopyFileOptions {
     /// Sync the completed inode before publication and destination directory afterwards.
     pub strict_durability: bool,
 }
-impl CopyFileOptions {
-    /// Construct an explicit private data copy; this is not the application's copy default.
-    #[must_use]
-    pub const fn private_data() -> Self {
-        Self {
-            expected_source: None,
-            expected_target_parent: None,
-            reflink: true,
-            preserve_sparse: true,
-            preserve_mode: false,
-            preserve_owner: false,
-            preserve_times: false,
-            preserve_xattrs: false,
-            preserve_acl: false,
-            allow_metadata_warnings: false,
-            strict_durability: false,
-        }
-    }
-}
 /// Transfer path used for the final data extent (earlier extents may use faster paths).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -86,18 +67,6 @@ pub struct CopyWarnings {
     pub nfs_server_denied: bool,
     /// The final owner differs from the source, so S_ISUID/S_ISGID were removed.
     pub special_bits_cleared: bool,
-}
-impl CopyWarnings {
-    /// No metadata degradation was reported.
-    #[must_use]
-    pub const fn is_empty(self) -> bool {
-        !self.xattrs_unsupported
-            && !self.selinux_denied
-            && !self.capabilities_denied
-            && !self.owner_denied
-            && !self.nfs_server_denied
-            && !self.special_bits_cleared
-    }
 }
 /// Exact container stamp and declared member metadata for a non-local stream source.
 ///
@@ -187,62 +156,11 @@ pub struct VerifiedSourceIdentity {
     /// True only when the pinned descriptor and current path were revalidated at EOF.
     pub container_revalidated: bool,
 }
-impl VerifiedSourceIdentity {
-    /// Whether verified EOF evidence confirms the declaration opened by the source.
-    #[must_use]
-    pub fn confirms(&self, declared: &ArchiveSourceIdentity) -> bool {
-        self.member_uri == declared.member_uri
-            && self.verified_size == declared.member_size
-            && self.declared_crc32 == declared.member_crc32
-            && self.container_device_major == declared.container_device_major
-            && self.container_device_minor == declared.container_device_minor
-            && self.container_inode == declared.container_inode
-            && self.container_size == declared.container_size
-            && self.container_mtime_sec == declared.container_mtime_sec
-            && self.container_mtime_nsec == declared.container_mtime_nsec
-            && self.container_ctime_sec == declared.container_ctime_sec
-            && self.container_ctime_nsec == declared.container_ctime_nsec
-            && self.container_revalidated
-            && match self.crc_policy {
-                StreamCrcPolicy::Declared => {
-                    self.declared_crc32.is_some() && self.verified_crc32 == self.declared_crc32
-                },
-                StreamCrcPolicy::NotDeclared => {
-                    self.declared_crc32.is_none() && self.verified_crc32.is_none()
-                },
-            }
-    }
-}
 /// Shared handle that stays empty until a stream's `finish` succeeds and verifies its member.
 #[derive(Clone, Debug, Default)]
 pub struct StreamEvidence {
     // LOCK: The producer publishes one verified identity for the consumer of the same stream.
     verified: std::sync::Arc<std::sync::Mutex<Option<VerifiedSourceIdentity>>>,
-}
-impl StreamEvidence {
-    /// Construct an empty evidence handle.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-    /// Publish verified EOF evidence. Returns false when evidence was already published.
-    ///
-    /// Only the source reader may call this from a successful `finish`, after size, CRC policy
-    /// and container revalidation passed. It is not a success receipt for a source that merely
-    /// returned all bytes without verification.
-    pub fn publish(&self, evidence: VerifiedSourceIdentity) -> bool {
-        let mut slot = self.verified.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if slot.is_some() {
-            return false;
-        }
-        *slot = Some(evidence);
-        true
-    }
-    /// Verified EOF evidence, or `None` while the member has not been verified.
-    #[must_use]
-    pub fn verified(&self) -> Option<VerifiedSourceIdentity> {
-        self.verified.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
-    }
 }
 /// One-shot backend reader for a forward-only decoded stream.
 ///
@@ -267,46 +185,6 @@ pub trait StreamRead: Send + Sync {
 }
 /// Non-clone owner of one forward-only decoded stream cursor.
 pub struct StreamCursor(Option<Box<dyn StreamRead>>);
-impl StreamCursor {
-    /// Take ownership of a backend stream reader.
-    #[must_use]
-    pub fn new(reader: impl StreamRead + 'static) -> Self {
-        Self(Some(Box::new(reader)))
-    }
-    /// # Errors: returns an error when the operation fails.
-    /// Consume the next bounded chunk. Empty means EOF; only `finish` publishes evidence.
-    pub async fn read_next(&mut self, max_length: u32, cx: OpContext) -> Result<Vec<u8>, VfsError> {
-        cx.check()?;
-        if max_length == 0 || max_length > 1024 * 1024 {
-            return Err(VfsError::InvalidInput("invalid stream read length".into()));
-        }
-        let reader = self
-            .0
-            .as_mut()
-            .ok_or_else(|| VfsError::InvalidInput("archive stream failed".into()))?;
-        let data = reader.read_next(max_length, cx.child()).await?;
-        cx.check()?;
-        if data.len() > usize::try_from(max_length).unwrap_or(usize::MAX) {
-            return Err(VfsError::InvalidInput("oversized stream chunk".into()));
-        }
-        Ok(data)
-    }
-    /// # Errors: returns an error when the operation fails.
-    /// Revalidate the container and return verified EOF evidence.
-    ///
-    /// Take the reader before checking cancellation. A failed or abandoned finish
-    /// permanently closes this cursor, including when the delegate never started.
-    /// Successful publication of evidence belongs to the backend. A later cancellation
-    /// can still stop the destination, but cannot undo successful verification.
-    pub async fn finish(&mut self, cx: OpContext) -> Result<VerifiedSourceIdentity, VfsError> {
-        let mut reader =
-            self.0.take().ok_or_else(|| VfsError::InvalidInput("archive stream failed".into()))?;
-        cx.check()?;
-        let verified = reader.finish(cx.child()).await?;
-        self.0 = Some(reader);
-        Ok(verified)
-    }
-}
 /// Read-only VFS source ready for a cross-backend stream copy.
 ///
 /// `reader` is forward-only and one-shot. `evidence` is shared with the opened source and
@@ -381,6 +259,162 @@ pub enum CopySafety {
     Direct,
 }
 
+/// Current data-transfer stage. Data completion does not authorize success or Undo.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum CopyStage {
+    /// Admission, source validation or destination preparation has not finished.
+    #[default]
+    Preparing,
+    /// Logical file extents are being copied (holes/reflink count as logical coverage).
+    Data,
+    /// Data is staged; validation, metadata, durability and publication remain.
+    Finalizing,
+}
+/// One bounded observation of a single copy attempt, independent of its terminal receipt.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct CopyProgressSnapshot {
+    /// Observation epoch for retries of the same file; zero means no attempt.
+    pub attempt: u64,
+    /// Logical bytes staged so far; not physical disk/network traffic.
+    pub logical_bytes: u64,
+    /// Measured data bytes for an extent-aware transfer. None when the
+    /// backend reports logical progress only (e.g. whole-file cloning).
+    pub data_bytes: Option<u64>,
+    /// Pinned source length, once known. Unknown is distinct from an empty file.
+    pub total_bytes: Option<u64>,
+    /// Data transfer or nonterminal finalization.
+    pub stage: CopyStage,
+}
+/// Constant-memory latest-value transfer observation. Never calls user/UI code.
+#[derive(Debug, Default)]
+pub struct CopyProgress(
+    std::sync::Mutex<CopyProgressSnapshot>,
+    std::sync::Mutex<Option<hics_fm_core::Uri>>,
+);
+impl CopyFileOptions {
+    /// Construct an explicit private data copy; this is not the application's copy default.
+    #[must_use]
+    pub const fn private_data() -> Self {
+        Self {
+            expected_source: None,
+            expected_target_parent: None,
+            reflink: true,
+            preserve_sparse: true,
+            preserve_mode: false,
+            preserve_owner: false,
+            preserve_times: false,
+            preserve_xattrs: false,
+            preserve_acl: false,
+            allow_metadata_warnings: false,
+            strict_durability: false,
+        }
+    }
+}
+impl CopyWarnings {
+    /// No metadata degradation was reported.
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        !self.xattrs_unsupported
+            && !self.selinux_denied
+            && !self.capabilities_denied
+            && !self.owner_denied
+            && !self.nfs_server_denied
+            && !self.special_bits_cleared
+    }
+}
+impl VerifiedSourceIdentity {
+    /// Whether verified EOF evidence confirms the declaration opened by the source.
+    #[must_use]
+    pub fn confirms(&self, declared: &ArchiveSourceIdentity) -> bool {
+        self.member_uri == declared.member_uri
+            && self.verified_size == declared.member_size
+            && self.declared_crc32 == declared.member_crc32
+            && self.container_device_major == declared.container_device_major
+            && self.container_device_minor == declared.container_device_minor
+            && self.container_inode == declared.container_inode
+            && self.container_size == declared.container_size
+            && self.container_mtime_sec == declared.container_mtime_sec
+            && self.container_mtime_nsec == declared.container_mtime_nsec
+            && self.container_ctime_sec == declared.container_ctime_sec
+            && self.container_ctime_nsec == declared.container_ctime_nsec
+            && self.container_revalidated
+            && match self.crc_policy {
+                StreamCrcPolicy::Declared => {
+                    self.declared_crc32.is_some() && self.verified_crc32 == self.declared_crc32
+                },
+                StreamCrcPolicy::NotDeclared => {
+                    self.declared_crc32.is_none() && self.verified_crc32.is_none()
+                },
+            }
+    }
+}
+impl StreamEvidence {
+    /// Construct an empty evidence handle.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Publish verified EOF evidence. Returns false when evidence was already published.
+    ///
+    /// Only the source reader may call this from a successful `finish`, after size, CRC policy
+    /// and container revalidation passed. It is not a success receipt for a source that merely
+    /// returned all bytes without verification.
+    pub fn publish(&self, evidence: VerifiedSourceIdentity) -> bool {
+        let mut slot = self.verified.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if slot.is_some() {
+            return false;
+        }
+        *slot = Some(evidence);
+        true
+    }
+    /// Verified EOF evidence, or `None` while the member has not been verified.
+    #[must_use]
+    pub fn verified(&self) -> Option<VerifiedSourceIdentity> {
+        self.verified.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
+}
+impl StreamCursor {
+    /// Take ownership of a backend stream reader.
+    #[must_use]
+    pub fn new(reader: impl StreamRead + 'static) -> Self {
+        Self(Some(Box::new(reader)))
+    }
+    /// # Errors: returns an error when the operation fails.
+    /// Consume the next bounded chunk. Empty means EOF; only `finish` publishes evidence.
+    pub async fn read_next(&mut self, max_length: u32, cx: OpContext) -> Result<Vec<u8>, VfsError> {
+        cx.check()?;
+        if max_length == 0 || max_length > 1024 * 1024 {
+            return Err(VfsError::InvalidInput("invalid stream read length".into()));
+        }
+        let reader = self
+            .0
+            .as_mut()
+            .ok_or_else(|| VfsError::InvalidInput("archive stream failed".into()))?;
+        let data = reader.read_next(max_length, cx.child()).await?;
+        cx.check()?;
+        if data.len() > usize::try_from(max_length).unwrap_or(usize::MAX) {
+            return Err(VfsError::InvalidInput("oversized stream chunk".into()));
+        }
+        Ok(data)
+    }
+    /// # Errors: returns an error when the operation fails.
+    /// Revalidate the container and return verified EOF evidence.
+    ///
+    /// Take the reader before checking cancellation. A failed or abandoned finish
+    /// permanently closes this cursor, including when the delegate never started.
+    /// Successful publication of evidence belongs to the backend. A later cancellation
+    /// can still stop the destination, but cannot undo successful verification.
+    pub async fn finish(&mut self, cx: OpContext) -> Result<VerifiedSourceIdentity, VfsError> {
+        let mut reader =
+            self.0.take().ok_or_else(|| VfsError::InvalidInput("archive stream failed".into()))?;
+        cx.check()?;
+        let verified = reader.finish(cx.child()).await?;
+        self.0 = Some(reader);
+        Ok(verified)
+    }
+}
+
 impl CopySafety {
     /// The stable name used in operation reports (REQ-OPS-955).
     #[must_use]
@@ -421,40 +455,6 @@ impl CopyReceipt {
         self
     }
 }
-
-/// Current data-transfer stage. Data completion does not authorize success or Undo.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum CopyStage {
-    /// Admission, source validation or destination preparation has not finished.
-    #[default]
-    Preparing,
-    /// Logical file extents are being copied (holes/reflink count as logical coverage).
-    Data,
-    /// Data is staged; validation, metadata, durability and publication remain.
-    Finalizing,
-}
-/// One bounded observation of a single copy attempt, independent of its terminal receipt.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct CopyProgressSnapshot {
-    /// Observation epoch for retries of the same file; zero means no attempt.
-    pub attempt: u64,
-    /// Logical bytes staged so far; not physical disk/network traffic.
-    pub logical_bytes: u64,
-    /// Measured data bytes for an extent-aware transfer. None when the
-    /// backend reports logical progress only (e.g. whole-file cloning).
-    pub data_bytes: Option<u64>,
-    /// Pinned source length, once known. Unknown is distinct from an empty file.
-    pub total_bytes: Option<u64>,
-    /// Data transfer or nonterminal finalization.
-    pub stage: CopyStage,
-}
-/// Constant-memory latest-value transfer observation. Never calls user/UI code.
-#[derive(Debug, Default)]
-pub struct CopyProgress(
-    std::sync::Mutex<CopyProgressSnapshot>,
-    std::sync::Mutex<Option<hics_fm_core::Uri>>,
-);
 impl CopyProgress {
     /// Record the actual exclusive name, including any keep-both suffix.
     pub fn direct_publication(&self, path: &hics_fm_core::Uri) {

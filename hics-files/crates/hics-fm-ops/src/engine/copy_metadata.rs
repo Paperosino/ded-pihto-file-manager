@@ -5,17 +5,6 @@ use super::{OperationError, VfsError};
 // refusal before flattening it. Never search a filename or an arbitrary cause.
 const NFS_COPY_PUBLISHED: &str = "vfs.published.nfs_metadata_denied ";
 
-pub(super) fn recovery_detail(error: &VfsError) -> String {
-    let VfsError::Published { source, .. } = error else { return error.to_string() };
-    if matches!(
-        source.get_ref().and_then(|e| e.downcast_ref::<VfsError>()),
-        Some(VfsError::NfsMetadataDenied { .. })
-    ) {
-        return format!("{NFS_COPY_PUBLISHED}{error}");
-    }
-    error.to_string()
-}
-
 impl OperationError {
     /// An NFS copy metadata write failed, possibly after publication.
     #[must_use]
@@ -26,6 +15,17 @@ impl OperationError {
             _ => false,
         }
     }
+}
+
+pub(super) fn recovery_detail(error: &VfsError) -> String {
+    let VfsError::Published { source, .. } = error else { return error.to_string() };
+    if matches!(
+        source.get_ref().and_then(|e| e.downcast_ref::<VfsError>()),
+        Some(VfsError::NfsMetadataDenied { .. })
+    ) {
+        return format!("{NFS_COPY_PUBLISHED}{error}");
+    }
+    error.to_string()
 }
 
 #[cfg(test)]

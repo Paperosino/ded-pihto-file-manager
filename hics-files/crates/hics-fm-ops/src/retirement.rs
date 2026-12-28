@@ -4,6 +4,7 @@ use super::{OperationEngine, OperationError, wait};
 use crate::{Event, EventKind, MutationKind, ObjectIdentity, OpId, RetirementIntent};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{LocalIdentity, OpContext};
+use retained::retained_source_page;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -20,13 +21,6 @@ pub struct RetainedSourceAnchor {
     pub quarantine: ObjectIdentity,
     /// Actual retained payload.
     pub payload: ObjectIdentity,
-}
-impl RetainedSourceAnchor {
-    pub(crate) fn valid(self) -> bool {
-        [self.source_parent, self.quarantine, self.payload]
-            .into_iter()
-            .all(|id| id.birth.is_none_or(|(_, ns)| ns < 1_000_000_000))
-    }
 }
 /// Explicit anchored restore outcome. Unknown requires review and never claims rollback.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -56,25 +50,6 @@ pub enum RetainedSourceRestore {
         /// Identity observed before removal.
         observed: ObjectIdentity,
     },
-}
-impl RetainedSourceRestore {
-    pub(crate) fn valid(&self) -> bool {
-        match self {
-            Self::Restored { source, observed } => {
-                Uri::parse(source).is_ok()
-                    && observed.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)
-            },
-            Self::Unknown { claim, confirmed, detail } => {
-                Uri::parse(claim).is_ok()
-                    && confirmed.as_ref().is_none_or(|s| Uri::parse(s).is_ok())
-                    && detail.len() <= 4096
-            },
-            Self::Purged { payload, observed } => {
-                Uri::parse(payload).is_ok()
-                    && observed.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)
-            },
-        }
-    }
 }
 /// Journal-derived restore inputs. Exact URI encoding preserves arbitrary filename bytes.
 #[derive(Clone, Debug)]
@@ -108,14 +83,6 @@ pub struct RetirementReview {
     _admission: OwnedSemaphorePermit,
     _running: OwnedSemaphorePermit,
 }
-impl Drop for RetirementReview {
-    fn drop(&mut self) {
-        self.dropped.store(true, Ordering::SeqCst);
-        if self.armed.load(Ordering::SeqCst) {
-            self.engine.0.paused.store(true, Ordering::Release);
-        }
-    }
-}
 /// The mutation result remains available even when persisting its retained observation fails.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -140,32 +107,6 @@ pub enum RetirementExecutionError<T> {
         source: hics_fm_vfs::WorkerCause,
     },
 }
-impl<T: std::fmt::Debug + 'static> std::error::Error for RetirementExecutionError<T> {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Backend(error) => Some(error),
-            Self::Journal { error, .. } => Some(error),
-            Self::WorkerFailure { source, .. } => Some(&**source),
-            Self::Worker(_) => None,
-        }
-    }
-}
-impl<T: std::fmt::Debug> std::fmt::Display for RetirementExecutionError<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Backend(error) => write!(f, "retirement backend: {error}"),
-            Self::Journal { outcome, error } => {
-                write!(f, "retirement retained={outcome:?}; journal={error}")
-            },
-            Self::Worker(error) => write!(f, "retirement worker: {error}"),
-            Self::WorkerFailure { op, source } => {
-                write!(f, "retirement worker at {op}: {source}")
-            },
-        }
-    }
-}
-#[path = "retirement/review.rs"]
-mod review;
 /// Persistent retained-source history. Explicit review does not hide it or authorize purge.
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct RetainedSourceReview {
@@ -202,22 +143,68 @@ pub struct RetainedSourcePage {
     /// Whether records remain after the returned slice; request the next offset to read them.
     pub truncated: bool,
 }
-/// # Errors: returns an error when the operation fails.
-/// Inspect retained-source history from an existing journal using a read-only snapshot.
-/// Does not create files or directories, repair a torn tail, or initialize an engine.
-/// This blocking read belongs on a worker or CLI thread, never the UI thread.
-pub fn inspect_retained_source_file(
-    path: &std::path::Path,
-    limits: crate::Limits,
-    offset: usize,
-    limit: usize,
-) -> Result<RetainedSourcePage, crate::JournalError> {
-    let journal = crate::Journal::open_snapshot(path, limits)?;
-    Ok(retained_source_page(&journal, offset, limit))
+impl RetainedSourceAnchor {
+    pub(crate) fn valid(self) -> bool {
+        [self.source_parent, self.quarantine, self.payload]
+            .into_iter()
+            .all(|id| id.birth.is_none_or(|(_, ns)| ns < 1_000_000_000))
+    }
+}
+impl RetainedSourceRestore {
+    pub(crate) fn valid(&self) -> bool {
+        match self {
+            Self::Restored { source, observed } => {
+                Uri::parse(source).is_ok()
+                    && observed.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)
+            },
+            Self::Unknown { claim, confirmed, detail } => {
+                Uri::parse(claim).is_ok()
+                    && confirmed.as_ref().is_none_or(|s| Uri::parse(s).is_ok())
+                    && detail.len() <= 4096
+            },
+            Self::Purged { payload, observed } => {
+                Uri::parse(payload).is_ok()
+                    && observed.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)
+            },
+        }
+    }
+}
+#[path = "retirement/review.rs"]
+mod review;
+impl Drop for RetirementReview {
+    fn drop(&mut self) {
+        self.dropped.store(true, Ordering::SeqCst);
+        if self.armed.load(Ordering::SeqCst) {
+            self.engine.0.paused.store(true, Ordering::Release);
+        }
+    }
+}
+impl<T: std::fmt::Debug + 'static> std::error::Error for RetirementExecutionError<T> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Backend(error) => Some(error),
+            Self::Journal { error, .. } => Some(error),
+            Self::WorkerFailure { source, .. } => Some(&**source),
+            Self::Worker(_) => None,
+        }
+    }
+}
+impl<T: std::fmt::Debug> std::fmt::Display for RetirementExecutionError<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Backend(error) => write!(f, "retirement backend: {error}"),
+            Self::Journal { outcome, error } => {
+                write!(f, "retirement retained={outcome:?}; journal={error}")
+            },
+            Self::Worker(error) => write!(f, "retirement worker: {error}"),
+            Self::WorkerFailure { op, source } => {
+                write!(f, "retirement worker at {op}: {source}")
+            },
+        }
+    }
 }
 #[path = "retirement/retained.rs"]
 mod retained;
-use retained::retained_source_page;
 impl OperationEngine {
     /// # Errors: returns an error when the operation fails.
     /// Admit a durable source→quarantine review marker before any source claim.
@@ -293,6 +280,19 @@ impl OperationEngine {
         .await?;
         Ok(guard)
     }
+}
+/// # Errors: returns an error when the operation fails.
+/// Inspect retained-source history from an existing journal using a read-only snapshot.
+/// Does not create files or directories, repair a torn tail, or initialize an engine.
+/// This blocking read belongs on a worker or CLI thread, never the UI thread.
+pub fn inspect_retained_source_file(
+    path: &std::path::Path,
+    limits: crate::Limits,
+    offset: usize,
+    limit: usize,
+) -> Result<RetainedSourcePage, crate::JournalError> {
+    let journal = crate::Journal::open_snapshot(path, limits)?;
+    Ok(retained_source_page(&journal, offset, limit))
 }
 
 #[cfg(test)]

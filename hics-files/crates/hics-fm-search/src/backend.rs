@@ -30,71 +30,6 @@ impl SearchBackend {
     }
 }
 
-// A cold durable catalog needs several synchronous commits before the first
-// VFS batch. Probe only a bounded prefix relative to the already pinned scope.
-// The real walk still applies exclusions, verifies identities and handles races.
-pub(super) fn small_flat_directory(scope: &crate::Scope) -> bool {
-    use rustix::fs::{Dir, FileType, Mode, OFlags, openat};
-    let Ok(mut entries) = openat(
-        &scope.file,
-        ".",
-        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )
-    .and_then(Dir::new) else {
-        return false;
-    };
-    let mut count = 0;
-    for entry in &mut entries {
-        let Ok(entry) = entry else { return false };
-        if matches!(entry.file_name().to_bytes(), b"." | b"..") {
-            continue;
-        }
-        count += 1;
-        if count > 64 || entry.file_type() != FileType::RegularFile {
-            return false;
-        }
-    }
-    true
-}
-
-fn saved_path(uri: &Uri) -> Result<std::path::PathBuf, VfsError> {
-    if !uri.is_search() {
-        return Err(VfsError::InvalidInput("search URI required".into()));
-    }
-    use std::os::unix::ffi::OsStringExt;
-    let bytes = uri.path_bytes();
-    if !bytes.starts_with(b"/") {
-        return Err(VfsError::InvalidInput("search query must be absolute".into()));
-    }
-    Ok(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
-}
-
-fn root_stat() -> StatxLike {
-    StatxLike {
-        mask: 0,
-        kind: EntryKind::Directory,
-        mode: None,
-        nlink: None,
-        uid: None,
-        gid: None,
-        ino: None,
-        size: None,
-        blocks: None,
-        blksize: 0,
-        atime: None,
-        mtime: None,
-        ctime: None,
-        btime: None,
-        dev: (0, 0),
-        rdev: (0, 0),
-        mnt_id: None,
-        attributes: 0,
-        attributes_mask: 0,
-        local_identity: None,
-    }
-}
-
 impl VfsBackend for SearchBackend {
     fn capabilities(&self) -> &'static [Capability] {
         &[Capability::Stat, Capability::List]
@@ -218,6 +153,71 @@ impl VfsBackend for SearchBackend {
                 }
             }
         })
+    }
+}
+
+// A cold durable catalog needs several synchronous commits before the first
+// VFS batch. Probe only a bounded prefix relative to the already pinned scope.
+// The real walk still applies exclusions, verifies identities and handles races.
+pub(super) fn small_flat_directory(scope: &crate::Scope) -> bool {
+    use rustix::fs::{Dir, FileType, Mode, OFlags, openat};
+    let Ok(mut entries) = openat(
+        &scope.file,
+        ".",
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .and_then(Dir::new) else {
+        return false;
+    };
+    let mut count = 0;
+    for entry in &mut entries {
+        let Ok(entry) = entry else { return false };
+        if matches!(entry.file_name().to_bytes(), b"." | b"..") {
+            continue;
+        }
+        count += 1;
+        if count > 64 || entry.file_type() != FileType::RegularFile {
+            return false;
+        }
+    }
+    true
+}
+
+fn saved_path(uri: &Uri) -> Result<std::path::PathBuf, VfsError> {
+    if !uri.is_search() {
+        return Err(VfsError::InvalidInput("search URI required".into()));
+    }
+    use std::os::unix::ffi::OsStringExt;
+    let bytes = uri.path_bytes();
+    if !bytes.starts_with(b"/") {
+        return Err(VfsError::InvalidInput("search query must be absolute".into()));
+    }
+    Ok(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
+}
+
+fn root_stat() -> StatxLike {
+    StatxLike {
+        mask: 0,
+        kind: EntryKind::Directory,
+        mode: None,
+        nlink: None,
+        uid: None,
+        gid: None,
+        ino: None,
+        size: None,
+        blocks: None,
+        blksize: 0,
+        atime: None,
+        mtime: None,
+        ctime: None,
+        btime: None,
+        dev: (0, 0),
+        rdev: (0, 0),
+        mnt_id: None,
+        attributes: 0,
+        attributes_mask: 0,
+        local_identity: None,
     }
 }
 

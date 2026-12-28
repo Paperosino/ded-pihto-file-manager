@@ -1,29 +1,10 @@
 //! Local descriptor preparation and portal activation or an explicit application selection.
 // GLib converts both inputs to C strings. Reject embedded NUL rather than
 // panicking in the binding or silently parsing an attacker-controlled prefix.
-#[cfg(feature = "fuzz")]
-fn glib_input(data: &[u8]) -> Option<&str> {
-    std::str::from_utf8(data).ok().filter(|s| !s.as_bytes().contains(&0))
-}
 
-/// Exercise the GLib desktop-entry parser on untrusted text.
-#[cfg(feature = "fuzz")]
-pub fn fuzz_desktop_entry(data: &[u8]) {
-    if let Some(text) = glib_input(data) {
-        let file = gio::glib::KeyFile::new();
-        // Malformed fuzz input is expected. Only a panic is a parser failure here.
-        drop(file.load_from_data(text, gio::glib::KeyFileFlags::NONE));
-    }
-}
-
-/// Exercise the real GLib Exec quoting parser on untrusted text.
-#[cfg(feature = "fuzz")]
-pub fn fuzz_exec_string(data: &[u8]) {
-    if let Some(text) = glib_input(data) {
-        // Malformed fuzz input is expected. Only a panic is a parser failure here.
-        drop(gio::glib::shell_parse_argv(text));
-    }
-}
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+use hics_fm_backend_local::{LocalBackend, PreparedFile, PreparedOpen};
 
 mod desktop;
 #[cxx_qt::bridge(namespace = "hics")]
@@ -113,9 +94,6 @@ mod qobject {
     }
     impl cxx_qt::Threading for FileActivation {}
 }
-use cxx_qt::{CxxQtType, Threading};
-use cxx_qt_lib::QString;
-use hics_fm_backend_local::{LocalBackend, PreparedFile, PreparedOpen};
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::OpContext;
 use std::{
@@ -564,5 +542,28 @@ impl qobject::FileActivation {
                 }
             }));
         });
+    }
+}
+#[cfg(feature = "fuzz")]
+fn glib_input(data: &[u8]) -> Option<&str> {
+    std::str::from_utf8(data).ok().filter(|s| !s.as_bytes().contains(&0))
+}
+
+/// Exercise the GLib desktop-entry parser on untrusted text.
+#[cfg(feature = "fuzz")]
+pub fn fuzz_desktop_entry(data: &[u8]) {
+    if let Some(text) = glib_input(data) {
+        let file = gio::glib::KeyFile::new();
+        // Malformed fuzz input is expected. Only a panic is a parser failure here.
+        drop(file.load_from_data(text, gio::glib::KeyFileFlags::NONE));
+    }
+}
+
+/// Exercise the real GLib Exec quoting parser on untrusted text.
+#[cfg(feature = "fuzz")]
+pub fn fuzz_exec_string(data: &[u8]) {
+    if let Some(text) = glib_input(data) {
+        // Malformed fuzz input is expected. Only a panic is a parser failure here.
+        drop(gio::glib::shell_parse_argv(text));
     }
 }

@@ -10,7 +10,148 @@ use std::{io, path::PathBuf};
 use hics_fm_core::{EntryId, ViewMode, ViewState};
 #[path = "important_places_watch.rs"]
 pub(crate) mod important_places_watch;
+use document::*;
 pub use important_places_watch::ImportantPlacesWatch;
+use locations::*;
+pub(crate) use locations::{home_bytes, path_uri, read_bounded, user_dir_value};
+use opaque::{Fragment, JsonObject, object, raw_object};
+use tab_views::validated_views;
+
+pub(crate) mod pinned;
+
+pub(crate) const USER_DIRS: [(&str, &[u8]); 8] = [
+    ("XDG_DESKTOP_DIR", b"Desktop"),
+    ("XDG_DOCUMENTS_DIR", b"Documents"),
+    ("XDG_DOWNLOAD_DIR", b"Downloads"),
+    ("XDG_MUSIC_DIR", b"Music"),
+    ("XDG_PICTURES_DIR", b"Pictures"),
+    ("XDG_VIDEOS_DIR", b"Videos"),
+    ("XDG_PUBLICSHARE_DIR", b"Public"),
+    ("XDG_TEMPLATES_DIR", b"Templates"),
+];
+const USER_DIRS_BUDGET: usize = 64 * 1024;
+const VIEWS_BUDGET: usize = 64 * 1024 * 1024;
+
+const TREE_ROOTS: usize = 64;
+
+mod opaque;
+const TREE_NODES: usize = 256;
+const TREE_BYTES: usize = 128 * 1024;
+
+mod document;
+
+const PICKER_LIMIT: usize = 32;
+static STORE: std::sync::OnceLock<std::sync::Mutex<RuntimeStore>> = std::sync::OnceLock::new();
+static INITIALIZED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+// Snapshot the first startup result only; subsequent writes/retries cannot turn
+// this into a live persistence-error channel.
+static STARTUP_ERROR: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+static PENDING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+// Shared by the debounce worker and shutdown. Advance only after publication.
+static SAVED: tokio::sync::Mutex<u64> = tokio::sync::Mutex::const_new(0);
+
+mod locations;
+type Records = std::collections::BTreeMap<String, JsonObject>;
+
+/// Logical client size. Window placement belongs to the compositor.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub(crate) struct WindowGeometry {
+    width: i32,
+    height: i32,
+    maximized: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
+struct Session {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    archive_encodings: Vec<(String, usize)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    picker_folders: Vec<(String, String)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    window: Option<WindowGeometry>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    primary: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tabs: Option<(usize, Vec<String>)>,
+    #[serde(skip_serializing_if = "serde_json::Value::is_null")]
+    tab_views: serde_json::Value,
+    split: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    primary_percent: Option<i32>,
+    use_modes: bool,
+    trees: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+struct RuntimeStore {
+    session: Session,
+    views: hics_fm_core::ViewStore,
+    protected: std::collections::BTreeSet<String>,
+}
+
+impl WindowGeometry {
+    fn valid(self) -> bool {
+        (640..=32768).contains(&self.width) && (480..=32768).contains(&self.height)
+    }
+}
+
+impl Session {
+    fn validate(&mut self) {
+        self.archive_encodings.retain(|(k, v)| k.len() <= 16384 && matches!(*v, 1..=5));
+        self.archive_encodings.truncate(500);
+        let mut seen = std::collections::BTreeSet::new();
+        self.picker_folders.retain(|(category, uri)| {
+            valid_picker_entry(category, uri) && seen.insert(category.clone())
+        });
+        self.picker_folders.truncate(PICKER_LIMIT);
+        self.primary_percent = self.primary_percent.filter(|n| (20..=80).contains(n));
+        self.window = self.window.filter(|geometry| geometry.valid());
+        self.tabs = self.tabs.take().and_then(valid_tabs);
+        self.tab_views = validated_views(&self.tabs, self.tab_views.take());
+        self.primary = canonical_folder_key(&self.primary).unwrap_or_default();
+        self.split = canonical_folder_key(&self.split).unwrap_or_default();
+        self.trees.retain(|root, nodes| {
+            if canonical_folder_key(root).as_ref() != Some(root) {
+                return false;
+            }
+            let prefix = format!("{}/", root.trim_end_matches('/'));
+            nodes.retain(|v| {
+                v.starts_with(&prefix) && canonical_folder_key(v).as_ref() == Some(v) && v != root
+            });
+            nodes.truncate(TREE_NODES);
+            !nodes.is_empty() && nodes.iter().map(String::len).sum::<usize>() <= TREE_BYTES
+        });
+        while self.trees.len() > TREE_ROOTS {
+            self.trees.pop_last();
+        }
+    }
+}
+
+impl Session {
+    fn record_picker(&mut self, category: &str, uri: &str) -> bool {
+        if !valid_picker_entry(category, uri)
+            || self.picker_folders.first().is_some_and(|(k, v)| k == category && v == uri)
+        {
+            return false;
+        }
+        self.picker_folders.retain(|(key, _)| key != category);
+        self.picker_folders.insert(0, (category.to_owned(), uri.to_owned()));
+        self.picker_folders.truncate(PICKER_LIMIT);
+        true
+    }
+}
+impl RuntimeStore {
+    fn with_places(protected: std::collections::BTreeSet<String>) -> Self {
+        let mut views = hics_fm_core::ViewStore::default();
+        // The resolver produces at most nine distinct keys; the production limit is 5000.
+        views.set_important_paths(protected.iter().cloned());
+        Self { views, protected, session: Session::default() }
+    }
+    fn memory_default() -> Self {
+        Self::with_places(important_places(home_bytes().as_deref(), &[]))
+    }
+}
 
 /// Start the application-owned, event-driven XDG user-directory observer.
 pub(crate) async fn start_important_places_watch() -> io::Result<ImportantPlacesWatch> {
@@ -75,8 +216,6 @@ fn save_at(
 ) -> io::Result<()> {
     write_at(path, entries, global, overrides, None)
 }
-
-pub(crate) mod pinned;
 fn write_at(
     path: &std::path::Path,
     entries: &[(String, ViewState)],
@@ -130,12 +269,7 @@ fn invalid(error: impl std::fmt::Display) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, error.to_string())
 }
 
-mod opaque;
-use opaque::{Fragment, JsonObject, object, raw_object};
-type Records = std::collections::BTreeMap<String, JsonObject>;
-
-mod document;
-use document::*;
+mod tab_views;
 #[cfg(test)]
 fn parse(body: &str) -> io::Result<Vec<(String, ViewState)>> {
     let document = decode_document(body.as_bytes())?;
@@ -150,37 +284,6 @@ fn mode_name(mode: ViewMode) -> &'static str {
         ViewMode::Gallery => "gallery",
         ViewMode::Columns => "columns",
         _ => "details",
-    }
-}
-
-pub(crate) const USER_DIRS: [(&str, &[u8]); 8] = [
-    ("XDG_DESKTOP_DIR", b"Desktop"),
-    ("XDG_DOCUMENTS_DIR", b"Documents"),
-    ("XDG_DOWNLOAD_DIR", b"Downloads"),
-    ("XDG_MUSIC_DIR", b"Music"),
-    ("XDG_PICTURES_DIR", b"Pictures"),
-    ("XDG_VIDEOS_DIR", b"Videos"),
-    ("XDG_PUBLICSHARE_DIR", b"Public"),
-    ("XDG_TEMPLATES_DIR", b"Templates"),
-];
-const USER_DIRS_BUDGET: usize = 64 * 1024;
-const VIEWS_BUDGET: usize = 64 * 1024 * 1024;
-
-mod locations;
-use locations::*;
-pub(crate) use locations::{home_bytes, path_uri, read_bounded, user_dir_value};
-
-/// Logical client size. Window placement belongs to the compositor.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
-pub(crate) struct WindowGeometry {
-    width: i32,
-    height: i32,
-    maximized: bool,
-}
-
-impl WindowGeometry {
-    fn valid(self) -> bool {
-        (640..=32768).contains(&self.width) && (480..=32768).contains(&self.height)
     }
 }
 
@@ -200,86 +303,12 @@ pub(crate) fn remember_geometry(width: i32, height: i32, maximized: bool) {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(default)]
-struct Session {
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    archive_encodings: Vec<(String, usize)>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    picker_folders: Vec<(String, String)>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    window: Option<WindowGeometry>,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    primary: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    tabs: Option<(usize, Vec<String>)>,
-    #[serde(skip_serializing_if = "serde_json::Value::is_null")]
-    tab_views: serde_json::Value,
-    split: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    primary_percent: Option<i32>,
-    use_modes: bool,
-    trees: std::collections::BTreeMap<String, Vec<String>>,
-}
-
-const TREE_ROOTS: usize = 64;
-const TREE_NODES: usize = 256;
-const TREE_BYTES: usize = 128 * 1024;
-
-impl Session {
-    fn validate(&mut self) {
-        self.archive_encodings.retain(|(k, v)| k.len() <= 16384 && matches!(*v, 1..=5));
-        self.archive_encodings.truncate(500);
-        let mut seen = std::collections::BTreeSet::new();
-        self.picker_folders.retain(|(category, uri)| {
-            valid_picker_entry(category, uri) && seen.insert(category.clone())
-        });
-        self.picker_folders.truncate(PICKER_LIMIT);
-        self.primary_percent = self.primary_percent.filter(|n| (20..=80).contains(n));
-        self.window = self.window.filter(|geometry| geometry.valid());
-        self.tabs = self.tabs.take().and_then(valid_tabs);
-        self.tab_views = validated_views(&self.tabs, self.tab_views.take());
-        self.primary = canonical_folder_key(&self.primary).unwrap_or_default();
-        self.split = canonical_folder_key(&self.split).unwrap_or_default();
-        self.trees.retain(|root, nodes| {
-            if canonical_folder_key(root).as_ref() != Some(root) {
-                return false;
-            }
-            let prefix = format!("{}/", root.trim_end_matches('/'));
-            nodes.retain(|v| {
-                v.starts_with(&prefix) && canonical_folder_key(v).as_ref() == Some(v) && v != root
-            });
-            nodes.truncate(TREE_NODES);
-            !nodes.is_empty() && nodes.iter().map(String::len).sum::<usize>() <= TREE_BYTES
-        });
-        while self.trees.len() > TREE_ROOTS {
-            self.trees.pop_last();
-        }
-    }
-}
-
-const PICKER_LIMIT: usize = 32;
-
 fn valid_picker_entry(category: &str, uri: &str) -> bool {
     (1..=48).contains(&category.len())
         && category.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
         && uri.len() <= 12 * 1024
         && uri.starts_with("file://")
         && crate::model::canonical_location_uri(uri).is_ok_and(|parsed| parsed.as_str() == uri)
-}
-
-impl Session {
-    fn record_picker(&mut self, category: &str, uri: &str) -> bool {
-        if !valid_picker_entry(category, uri)
-            || self.picker_folders.first().is_some_and(|(k, v)| k == category && v == uri)
-        {
-            return false;
-        }
-        self.picker_folders.retain(|(key, _)| key != category);
-        self.picker_folders.insert(0, (category.to_owned(), uri.to_owned()));
-        self.picker_folders.truncate(PICKER_LIMIT);
-        true
-    }
 }
 
 pub(crate) fn picker_folder(category: &str) -> String {
@@ -318,9 +347,6 @@ fn valid_tabs((active, mut paths): (usize, Vec<String>)) -> Option<(usize, Vec<S
     }
     Some((active, paths))
 }
-
-mod tab_views;
-use tab_views::validated_views;
 
 pub(crate) fn tabs_json() -> String {
     let state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -480,28 +506,6 @@ pub(crate) fn mode_preference(uri: &hics_fm_core::Uri, change: Option<(ViewMode,
     .to_owned()
 }
 
-struct RuntimeStore {
-    session: Session,
-    views: hics_fm_core::ViewStore,
-    protected: std::collections::BTreeSet<String>,
-}
-impl RuntimeStore {
-    fn with_places(protected: std::collections::BTreeSet<String>) -> Self {
-        let mut views = hics_fm_core::ViewStore::default();
-        // The resolver produces at most nine distinct keys; the production limit is 5000.
-        views.set_important_paths(protected.iter().cloned());
-        Self { views, protected, session: Session::default() }
-    }
-    fn memory_default() -> Self {
-        Self::with_places(important_places(home_bytes().as_deref(), &[]))
-    }
-}
-static STORE: std::sync::OnceLock<std::sync::Mutex<RuntimeStore>> = std::sync::OnceLock::new();
-static INITIALIZED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
-// Snapshot the first startup result only; subsequent writes/retries cannot turn
-// this into a live persistence-error channel.
-static STARTUP_ERROR: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-
 /// Memory-only startup diagnostic. Empty after successful startup (or before initialization).
 pub(crate) fn startup_error() -> &'static str {
     // A successful explicit retry before constructing QML supersedes the failure.
@@ -638,10 +642,6 @@ pub fn store<T>(with: impl FnOnce(&mut hics_fm_core::ViewStore) -> T) -> T {
     let mut guard = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     with(&mut guard.views)
 }
-
-static PENDING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-// Shared by the debounce worker and shutdown. Advance only after publication.
-static SAVED: tokio::sync::Mutex<u64> = tokio::sync::Mutex::const_new(0);
 
 /// Queue an atomic write of the store.
 /// REQ-VIEW-006: debounce two seconds, with disk I/O on the blocking pool.

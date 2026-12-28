@@ -10,43 +10,6 @@
 //!   Showing the number instead of "unknown" is what lets a person still act on the file
 //!   (REQ-META-006/007).
 
-/// A symbolic permission string such as `rwxr-xr-x`.
-///
-/// The special bits follow `ls`: set-uid shows as `s` (or `S` when the execute bit is
-/// clear), set-gid as `s`/`S` in the group triplet, and sticky as `t`/`T` on other-execute.
-#[must_use]
-pub fn symbolic_mode(mode: u32) -> String {
-    let mut out = String::with_capacity(9);
-    for (shift, special, special_char) in
-        [(6u32, 0o4000u32, 's'), (3, 0o2000, 's'), (0, 0o1000, 't')]
-    {
-        let triple = (mode >> shift) & 0o7;
-        let read = triple & 0o4 != 0;
-        let write = triple & 0o2 != 0;
-        let execute = triple & 0o1 != 0;
-        out.push(if read { 'r' } else { '-' });
-        out.push(if write { 'w' } else { '-' });
-        let has_special = mode & special != 0;
-        out.push(match (has_special, execute) {
-            (true, true) => special_char,
-            // The bit is set but the execute bit is not: upper case says "set, but no
-            // permission to use it", which is exactly what `ls -l` shows.
-            (true, false) => special_char.to_ascii_uppercase(),
-            (false, true) => 'x',
-            (false, false) => '-',
-        });
-    }
-    out
-}
-
-/// The octal form shown in a tooltip (REQ-META-005).
-///
-/// Four digits, because `0755` and `4755` differ in a way people compare at a glance.
-#[must_use]
-pub fn octal_mode(mode: u32) -> String {
-    format!("{:04o}", mode & 0o7777)
-}
-
 /// One side of the ownership pair, resolved against whatever the system can tell us.
 ///
 /// Use numeric IDs when a lookup fails and keep unavailable times absent.
@@ -66,6 +29,116 @@ pub enum Owner {
     Named(String),
     /// The id is known but no name: the number is shown so the file is still actionable.
     Numeric(u32),
+}
+
+/// The kind of an entry as the interface names it (REQ-META-002).
+///
+/// The type column is the one place a user reads "what is this thing", so collapsing
+/// symlinks and sockets into "File" is a real misstatement: a symlink can be deleted
+/// without touching its target, and a socket is not copied like a file. Each kind gets its
+/// own label and its own icon.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum EntryType {
+    /// A directory.
+    Directory,
+    /// A regular file.
+    File,
+    /// A symbolic link, not followed.
+    Symlink,
+    /// A device, pipe or socket.
+    Special,
+    /// The backend has not reported the type yet.
+    Unknown,
+}
+
+/// How a name that is not valid UTF-8 is presented (REQ-META-001).
+///
+/// Two things must be true at once: the user must be able to *read* the name, and the
+/// exact bytes must remain available. A replacement character alone loses which byte it
+/// replaced, so each invalid byte carries its value; and the tooltip needs the whole name
+/// as a hex dump, because a name can be invalid in ways the marker makes ambiguous (a
+/// valid `[FF]` in the name looks the same as a marker).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MalformedName {
+    /// The readable form, with `U+FFFD[XX]` for each invalid byte.
+    pub display: String,
+    /// The whole name as space-separated upper-case hex byte pairs.
+    pub hex: String,
+}
+
+/// How many entries a directory holds, and how sure the number is (REQ-META-028).
+///
+/// Two sources answer this, and they answer differently:
+///
+/// * reading the directory gives the exact count but costs a pass over it;
+/// * `st_nlink - 2` is free, because every subdirectory carries a `..` link back into its
+///   parent, so the count is the number of *subdirectories only* — files in the directory
+///   do not add a link.
+///
+/// On filesystems with this link-count convention, the second number is a lower bound,
+/// which is why the interface shows `12+`
+/// rather than `12`: a directory holding three folders and nine files has `nlink` 5 and
+/// would otherwise claim to hold three things. Filesystems such as btrfs report directory
+/// link counts below two; there the heuristic is unavailable and entries must be counted.
+///
+/// Prefer a completed count over the directory link estimate.
+///
+/// ```
+/// use hics_fm_core::{EntryCount, EntryType, block_size_text, device_number};
+/// let dir = EntryType::Directory;
+/// assert!(dir.is_directory() && dir.matches_name("Folder"));
+/// assert_eq!(dir.id(), "directory");
+/// assert_eq!(dir.symbol(), "folder");
+/// assert_eq!(device_number(dir, (8, 1)), None);
+/// assert_eq!(block_size_text(4096).as_deref(), Some("4096"));
+/// let estimate = EntryCount::from_nlink(5).unwrap();
+/// assert!(estimate.is_lower_bound());
+/// assert_eq!(estimate.lower(), 3);
+/// assert_eq!(EntryCount::best(Some(10), Some(5)).unwrap().display(), "10");
+/// ```
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum EntryCount {
+    /// A counted total.
+    Exact(u64),
+    /// At least this many, from the link count.
+    AtLeast(u64),
+}
+
+/// Running total for a recursive directory size (REQ-META-029/030).
+///
+/// Two rules make this different from summing every file:
+///
+/// * a hard link seen twice must be counted once, or a directory of links reports a size
+///   that is not on the disk;
+/// * a file's *allocated* size differs from its logical size, and the question "how much
+///   does this folder occupy" means the allocated one.
+///
+/// The set is keyed by `(device, inode)`, because an inode number alone is only unique
+/// within its filesystem: the same number exists on every device.
+///
+/// Show a link badge for each name but count disk usage only once.
+///
+/// ```
+/// use hics_fm_core::{SizeTally, has_other_links, link_badge};
+/// assert!(has_other_links(Some(2), false));
+/// assert_eq!(link_badge(Some(2), false).as_deref(), Some("2"));
+/// let mut tally = SizeTally::default();
+/// tally.add(Some((1, 7)), 4096, 100);
+/// tally.add(Some((1, 7)), 4096, 100);
+/// assert_eq!((tally.entries(), tally.duplicates(), tally.skipped), (2, 1, 0));
+/// assert_eq!((tally.allocated(), tally.logical()), (4096, 100));
+/// ```
+#[derive(Debug, Default)]
+pub struct SizeTally {
+    /// Descendants skipped due to access denial or disappearance.
+    pub skipped: u64,
+    seen: std::collections::HashSet<(u64, u64)>,
+    allocated: u64,
+    logical: u64,
+    entries: u64,
+    duplicates: u64,
 }
 
 impl Owner {
@@ -92,37 +165,6 @@ impl Owner {
     pub fn pair(owner: &Self, group: &Self) -> String {
         format!("{}:{}", owner.display(), group.display())
     }
-}
-
-/// Whether a time has a value the file can show.
-///
-/// `btime` is absent on filesystems that do not record creation time. REQ-META-011 says the
-/// row is *hidden* in that case, not shown as a dash: a dash suggests "we looked and found
-/// nothing", while an absent creation time means the filesystem cannot answer at all.
-#[must_use]
-pub fn optional_time(value: Option<i64>) -> Option<String> {
-    value.map(|seconds| seconds.to_string())
-}
-
-/// The kind of an entry as the interface names it (REQ-META-002).
-///
-/// The type column is the one place a user reads "what is this thing", so collapsing
-/// symlinks and sockets into "File" is a real misstatement: a symlink can be deleted
-/// without touching its target, and a socket is not copied like a file. Each kind gets its
-/// own label and its own icon.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum EntryType {
-    /// A directory.
-    Directory,
-    /// A regular file.
-    File,
-    /// A symbolic link, not followed.
-    Symlink,
-    /// A device, pipe or socket.
-    Special,
-    /// The backend has not reported the type yet.
-    Unknown,
 }
 
 impl EntryType {
@@ -175,19 +217,142 @@ impl EntryType {
     }
 }
 
-/// How a name that is not valid UTF-8 is presented (REQ-META-001).
+impl EntryCount {
+    /// The lower bound of the count.
+    #[must_use]
+    pub fn lower(self) -> u64 {
+        match self {
+            Self::Exact(count) | Self::AtLeast(count) => count,
+        }
+    }
+
+    /// Whether the count is a lower bound rather than a total.
+    #[must_use]
+    pub fn is_lower_bound(self) -> bool {
+        matches!(self, Self::AtLeast(_))
+    }
+
+    /// The count from a directory's link count.
+    ///
+    /// The subdirectory heuristic requires at least two links. Some filesystems, including
+    /// btrfs, report one for directories; such counts yield no estimate rather than a
+    /// wrapped-around number.
+    #[must_use]
+    pub fn from_nlink(nlink: u32) -> Option<Self> {
+        (nlink >= 2).then(|| Self::AtLeast(u64::from(nlink - 2)))
+    }
+
+    /// Combine a free lower bound with a counted total.
+    ///
+    /// The total wins when it is available, because it is the number the user asked for;
+    /// the bound stays available when counting was refused or is still running.
+    #[must_use]
+    pub fn best(counted: Option<u64>, nlink: Option<u32>) -> Option<Self> {
+        counted.map(Self::Exact).or_else(|| nlink.and_then(Self::from_nlink))
+    }
+}
+
+impl EntryCount {
+    /// The number as shown: `12` for a total, `12+` for a lower bound (REQ-META-028).
+    ///
+    /// The plus is the whole point. A bare `12` over a directory holding forty entries is
+    /// a wrong statement, and the user has no way to tell it from a right one.
+    #[must_use]
+    pub fn display(self) -> String {
+        match self {
+            Self::Exact(count) => count.to_string(),
+            Self::AtLeast(count) => format!("{count}+"),
+        }
+    }
+}
+
+impl SizeTally {
+    /// Account for one entry.
+    ///
+    /// `identity` is `(device, inode)`; entries without one — a backend that did not
+    /// report it — are always counted, because wrongly skipping a file would understate
+    /// the total while wrongly counting a link only overstates it for links that exist.
+    pub fn add(&mut self, identity: Option<(u64, u64)>, allocated: u64, logical: u64) {
+        self.entries = self.entries.saturating_add(1);
+        if let Some(key) = identity {
+            if !self.seen.insert(key) {
+                self.duplicates = self.duplicates.saturating_add(1);
+                return;
+            }
+        }
+        self.allocated = self.allocated.saturating_add(allocated);
+        self.logical = self.logical.saturating_add(logical);
+    }
+
+    /// Bytes occupied on disk, counting each inode once.
+    #[must_use]
+    pub fn allocated(&self) -> u64 {
+        self.allocated
+    }
+
+    /// Sum of the logical sizes, counting each inode once.
+    #[must_use]
+    pub fn logical(&self) -> u64 {
+        self.logical
+    }
+
+    /// How many entries were seen, including duplicates.
+    #[must_use]
+    pub fn entries(&self) -> u64 {
+        self.entries
+    }
+
+    /// How many were skipped as already counted.
+    #[must_use]
+    pub fn duplicates(&self) -> u64 {
+        self.duplicates
+    }
+}
+/// A symbolic permission string such as `rwxr-xr-x`.
 ///
-/// Two things must be true at once: the user must be able to *read* the name, and the
-/// exact bytes must remain available. A replacement character alone loses which byte it
-/// replaced, so each invalid byte carries its value; and the tooltip needs the whole name
-/// as a hex dump, because a name can be invalid in ways the marker makes ambiguous (a
-/// valid `[FF]` in the name looks the same as a marker).
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct MalformedName {
-    /// The readable form, with `U+FFFD[XX]` for each invalid byte.
-    pub display: String,
-    /// The whole name as space-separated upper-case hex byte pairs.
-    pub hex: String,
+/// The special bits follow `ls`: set-uid shows as `s` (or `S` when the execute bit is
+/// clear), set-gid as `s`/`S` in the group triplet, and sticky as `t`/`T` on other-execute.
+#[must_use]
+pub fn symbolic_mode(mode: u32) -> String {
+    let mut out = String::with_capacity(9);
+    for (shift, special, special_char) in
+        [(6u32, 0o4000u32, 's'), (3, 0o2000, 's'), (0, 0o1000, 't')]
+    {
+        let triple = (mode >> shift) & 0o7;
+        let read = triple & 0o4 != 0;
+        let write = triple & 0o2 != 0;
+        let execute = triple & 0o1 != 0;
+        out.push(if read { 'r' } else { '-' });
+        out.push(if write { 'w' } else { '-' });
+        let has_special = mode & special != 0;
+        out.push(match (has_special, execute) {
+            (true, true) => special_char,
+            // The bit is set but the execute bit is not: upper case says "set, but no
+            // permission to use it", which is exactly what `ls -l` shows.
+            (true, false) => special_char.to_ascii_uppercase(),
+            (false, true) => 'x',
+            (false, false) => '-',
+        });
+    }
+    out
+}
+
+/// The octal form shown in a tooltip (REQ-META-005).
+///
+/// Four digits, because `0755` and `4755` differ in a way people compare at a glance.
+#[must_use]
+pub fn octal_mode(mode: u32) -> String {
+    format!("{:04o}", mode & 0o7777)
+}
+
+/// Whether a time has a value the file can show.
+///
+/// `btime` is absent on filesystems that do not record creation time. REQ-META-011 says the
+/// row is *hidden* in that case, not shown as a dash: a dash suggests "we looked and found
+/// nothing", while an absent creation time means the filesystem cannot answer at all.
+#[must_use]
+pub fn optional_time(value: Option<i64>) -> Option<String> {
+    value.map(|seconds| seconds.to_string())
 }
 
 /// Present a name that may contain invalid UTF-8.
@@ -317,94 +482,6 @@ pub fn block_size_text(block_size: u32) -> Option<String> {
     (block_size > 0).then(|| block_size.to_string())
 }
 
-/// How many entries a directory holds, and how sure the number is (REQ-META-028).
-///
-/// Two sources answer this, and they answer differently:
-///
-/// * reading the directory gives the exact count but costs a pass over it;
-/// * `st_nlink - 2` is free, because every subdirectory carries a `..` link back into its
-///   parent, so the count is the number of *subdirectories only* — files in the directory
-///   do not add a link.
-///
-/// On filesystems with this link-count convention, the second number is a lower bound,
-/// which is why the interface shows `12+`
-/// rather than `12`: a directory holding three folders and nine files has `nlink` 5 and
-/// would otherwise claim to hold three things. Filesystems such as btrfs report directory
-/// link counts below two; there the heuristic is unavailable and entries must be counted.
-///
-/// Prefer a completed count over the directory link estimate.
-///
-/// ```
-/// use hics_fm_core::{EntryCount, EntryType, block_size_text, device_number};
-/// let dir = EntryType::Directory;
-/// assert!(dir.is_directory() && dir.matches_name("Folder"));
-/// assert_eq!(dir.id(), "directory");
-/// assert_eq!(dir.symbol(), "folder");
-/// assert_eq!(device_number(dir, (8, 1)), None);
-/// assert_eq!(block_size_text(4096).as_deref(), Some("4096"));
-/// let estimate = EntryCount::from_nlink(5).unwrap();
-/// assert!(estimate.is_lower_bound());
-/// assert_eq!(estimate.lower(), 3);
-/// assert_eq!(EntryCount::best(Some(10), Some(5)).unwrap().display(), "10");
-/// ```
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum EntryCount {
-    /// A counted total.
-    Exact(u64),
-    /// At least this many, from the link count.
-    AtLeast(u64),
-}
-
-impl EntryCount {
-    /// The lower bound of the count.
-    #[must_use]
-    pub fn lower(self) -> u64 {
-        match self {
-            Self::Exact(count) | Self::AtLeast(count) => count,
-        }
-    }
-
-    /// Whether the count is a lower bound rather than a total.
-    #[must_use]
-    pub fn is_lower_bound(self) -> bool {
-        matches!(self, Self::AtLeast(_))
-    }
-
-    /// The count from a directory's link count.
-    ///
-    /// The subdirectory heuristic requires at least two links. Some filesystems, including
-    /// btrfs, report one for directories; such counts yield no estimate rather than a
-    /// wrapped-around number.
-    #[must_use]
-    pub fn from_nlink(nlink: u32) -> Option<Self> {
-        (nlink >= 2).then(|| Self::AtLeast(u64::from(nlink - 2)))
-    }
-
-    /// Combine a free lower bound with a counted total.
-    ///
-    /// The total wins when it is available, because it is the number the user asked for;
-    /// the bound stays available when counting was refused or is still running.
-    #[must_use]
-    pub fn best(counted: Option<u64>, nlink: Option<u32>) -> Option<Self> {
-        counted.map(Self::Exact).or_else(|| nlink.and_then(Self::from_nlink))
-    }
-}
-
-impl EntryCount {
-    /// The number as shown: `12` for a total, `12+` for a lower bound (REQ-META-028).
-    ///
-    /// The plus is the whole point. A bare `12` over a directory holding forty entries is
-    /// a wrong statement, and the user has no way to tell it from a right one.
-    #[must_use]
-    pub fn display(self) -> String {
-        match self {
-            Self::Exact(count) => count.to_string(),
-            Self::AtLeast(count) => format!("{count}+"),
-        }
-    }
-}
-
 /// Whether an entry has another name somewhere (REQ-META-013).
 ///
 /// A hard link is not a copy: both names are the same file, so editing through one changes
@@ -425,84 +502,6 @@ pub fn link_badge(nlink: Option<u32>, directory: bool) -> Option<String> {
         return None;
     }
     Some(nlink.unwrap_or(0).to_string())
-}
-
-/// Running total for a recursive directory size (REQ-META-029/030).
-///
-/// Two rules make this different from summing every file:
-///
-/// * a hard link seen twice must be counted once, or a directory of links reports a size
-///   that is not on the disk;
-/// * a file's *allocated* size differs from its logical size, and the question "how much
-///   does this folder occupy" means the allocated one.
-///
-/// The set is keyed by `(device, inode)`, because an inode number alone is only unique
-/// within its filesystem: the same number exists on every device.
-///
-/// Show a link badge for each name but count disk usage only once.
-///
-/// ```
-/// use hics_fm_core::{SizeTally, has_other_links, link_badge};
-/// assert!(has_other_links(Some(2), false));
-/// assert_eq!(link_badge(Some(2), false).as_deref(), Some("2"));
-/// let mut tally = SizeTally::default();
-/// tally.add(Some((1, 7)), 4096, 100);
-/// tally.add(Some((1, 7)), 4096, 100);
-/// assert_eq!((tally.entries(), tally.duplicates(), tally.skipped), (2, 1, 0));
-/// assert_eq!((tally.allocated(), tally.logical()), (4096, 100));
-/// ```
-#[derive(Debug, Default)]
-pub struct SizeTally {
-    /// Descendants skipped due to access denial or disappearance.
-    pub skipped: u64,
-    seen: std::collections::HashSet<(u64, u64)>,
-    allocated: u64,
-    logical: u64,
-    entries: u64,
-    duplicates: u64,
-}
-
-impl SizeTally {
-    /// Account for one entry.
-    ///
-    /// `identity` is `(device, inode)`; entries without one — a backend that did not
-    /// report it — are always counted, because wrongly skipping a file would understate
-    /// the total while wrongly counting a link only overstates it for links that exist.
-    pub fn add(&mut self, identity: Option<(u64, u64)>, allocated: u64, logical: u64) {
-        self.entries = self.entries.saturating_add(1);
-        if let Some(key) = identity {
-            if !self.seen.insert(key) {
-                self.duplicates = self.duplicates.saturating_add(1);
-                return;
-            }
-        }
-        self.allocated = self.allocated.saturating_add(allocated);
-        self.logical = self.logical.saturating_add(logical);
-    }
-
-    /// Bytes occupied on disk, counting each inode once.
-    #[must_use]
-    pub fn allocated(&self) -> u64 {
-        self.allocated
-    }
-
-    /// Sum of the logical sizes, counting each inode once.
-    #[must_use]
-    pub fn logical(&self) -> u64 {
-        self.logical
-    }
-
-    /// How many entries were seen, including duplicates.
-    #[must_use]
-    pub fn entries(&self) -> u64 {
-        self.entries
-    }
-
-    /// How many were skipped as already counted.
-    #[must_use]
-    pub fn duplicates(&self) -> u64 {
-        self.duplicates
-    }
 }
 
 #[cfg(test)]

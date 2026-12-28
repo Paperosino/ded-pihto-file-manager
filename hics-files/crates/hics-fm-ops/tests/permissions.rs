@@ -3,6 +3,7 @@ use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_ops::{EventKind, Journal, Limits, Mutation, MutationKind, OperationEngine, State};
 use hics_fm_vfs::{Follow, OpContext, StatSync, VfsBackend};
+use std::os::unix::fs::PermissionsExt;
 use std::{fs, os::unix::fs::symlink, path::Path, sync::Arc};
 type Test<T = ()> = Result<T, Box<dyn std::error::Error>>;
 fn cx() -> OpContext {
@@ -17,7 +18,6 @@ async fn capture(path: &Path) -> Test<Mutation> {
         .ok_or("fixture identity")?;
     Ok(Mutation::Permissions { source, expected, previous: 0o600, mode: 0o640, keep_special: true })
 }
-use std::os::unix::fs::PermissionsExt;
 fn fixture(file: &Path) -> Test {
     fs::write(file, b"fixture")?;
     fs::set_permissions(file, fs::Permissions::from_mode(0o600))?;

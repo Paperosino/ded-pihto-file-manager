@@ -17,27 +17,6 @@ const FLAGS: ResolveFlags = ResolveFlags::NO_MAGICLINKS
     .union(ResolveFlags::NO_XDEV)
     .union(ResolveFlags::BENEATH);
 type Stamp = (u64, u64, i64, i64);
-fn stamp(m: &Metadata) -> Stamp {
-    (m.dev(), m.ino(), m.ctime(), m.ctime_nsec())
-}
-
-fn directory(path: &Path) -> Result<File> {
-    if !path.is_absolute() || path.components().any(|c| c == std::path::Component::ParentDir) {
-        return Err(Error::Invalid("absolute directory without parent traversal required"));
-    }
-    Ok(hics_fm_vfs::resolution::endpoint(path, OFlags::DIRECTORY | OFlags::RDONLY)?)
-}
-fn child(dir: &File, relative: &Path) -> Result<File> {
-    Ok(File::from(hics_fm_vfs::resolution::retry(|| {
-        fs::openat2(
-            dir,
-            relative,
-            OFlags::PATH | OFlags::CLOEXEC | OFlags::NOFOLLOW,
-            Mode::empty(),
-            FLAGS,
-        )
-    })?))
-}
 
 struct Change {
     relative: PathBuf,
@@ -52,31 +31,6 @@ pub struct Plan {
     changes: Vec<Change>,
     scanned: usize,
     skipped: usize,
-}
-/// Keep unrelated tokens byte-for-byte, including whitespace and backslashes.
-fn replacement(raw: &str, old: &str, new: &str) -> Result<Option<String>> {
-    if !raw.split(',').any(|s| codec::key(s.trim()) == old) {
-        return Ok(None);
-    }
-    let dest = codec::key(new);
-    let mut inserted = false;
-    let mut result = Vec::new();
-    for token in raw.split(',') {
-        let id = codec::key(token.trim());
-        if id == old || id == dest {
-            if !inserted {
-                result.push(new);
-                inserted = true;
-            }
-        } else {
-            result.push(token)
-        }
-    }
-    let text = result.join(",");
-    if result.len() > 64 || text.len() > 4096 {
-        return Err(Error::Invalid("tag list exceeds 64 tags or 4 KiB"));
-    }
-    Ok((text != raw).then_some(text))
 }
 impl Plan {
     /// # Errors: returns an error when the operation fails.
@@ -238,4 +192,50 @@ impl Plan {
         };
         verify().map_err(|e| Error::Written(Box::new(e)))
     }
+}
+fn stamp(m: &Metadata) -> Stamp {
+    (m.dev(), m.ino(), m.ctime(), m.ctime_nsec())
+}
+
+fn directory(path: &Path) -> Result<File> {
+    if !path.is_absolute() || path.components().any(|c| c == std::path::Component::ParentDir) {
+        return Err(Error::Invalid("absolute directory without parent traversal required"));
+    }
+    Ok(hics_fm_vfs::resolution::endpoint(path, OFlags::DIRECTORY | OFlags::RDONLY)?)
+}
+fn child(dir: &File, relative: &Path) -> Result<File> {
+    Ok(File::from(hics_fm_vfs::resolution::retry(|| {
+        fs::openat2(
+            dir,
+            relative,
+            OFlags::PATH | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+            Mode::empty(),
+            FLAGS,
+        )
+    })?))
+}
+/// Keep unrelated tokens byte-for-byte, including whitespace and backslashes.
+fn replacement(raw: &str, old: &str, new: &str) -> Result<Option<String>> {
+    if !raw.split(',').any(|s| codec::key(s.trim()) == old) {
+        return Ok(None);
+    }
+    let dest = codec::key(new);
+    let mut inserted = false;
+    let mut result = Vec::new();
+    for token in raw.split(',') {
+        let id = codec::key(token.trim());
+        if id == old || id == dest {
+            if !inserted {
+                result.push(new);
+                inserted = true;
+            }
+        } else {
+            result.push(token)
+        }
+    }
+    let text = result.join(",");
+    if result.len() > 64 || text.len() > 4096 {
+        return Err(Error::Invalid("tag list exceeds 64 tags or 4 KiB"));
+    }
+    Ok((text != raw).then_some(text))
 }

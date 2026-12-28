@@ -3,8 +3,8 @@ use super::*;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 const LIMIT: usize = 256 * 1024;
-type Dimensions = (u32, u32);
 static INDEX: Mutex<BTreeMap<Fingerprint, Dimensions>> = Mutex::new(BTreeMap::new());
+type Dimensions = (u32, u32);
 pub(super) fn remember(id: Fingerprint, size: Dimensions) {
     {
         let mut map = crate::worker::lock(&INDEX);

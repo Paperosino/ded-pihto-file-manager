@@ -3,6 +3,14 @@ use super::*;
 use hics_fm_meta::{PropertyId, Provider, Value};
 
 struct Unix;
+
+#[derive(Default)]
+pub struct DetailColumnsRust {
+    pub(super) property_value: QString,
+    pub(super) owner: QString,
+    pub(super) link_target: QString,
+    cancellation: CancellationToken,
+}
 impl Provider for Unix {
     fn numeric(&self, id: &str) -> Option<bool> {
         match id {
@@ -23,18 +31,6 @@ impl Provider for Unix {
             _ => return None,
         })
     }
-}
-
-pub(crate) fn column_class(id: &str) -> Option<bool> {
-    PropertyId::resolve(id, &Unix).map(|property| property.numeric())
-}
-
-#[derive(Default)]
-pub struct DetailColumnsRust {
-    pub(super) property_value: QString,
-    pub(super) owner: QString,
-    pub(super) link_target: QString,
-    cancellation: CancellationToken,
 }
 
 impl Drop for DetailColumnsRust {
@@ -95,6 +91,10 @@ impl qobject::DetailColumns {
             }));
         });
     }
+}
+
+pub(crate) fn column_class(id: &str) -> Option<bool> {
+    PropertyId::resolve(id, &Unix).map(|property| property.numeric())
 }
 
 fn fetch(text: &str, owner: bool, link: bool, id: &str) -> Option<(String, String, String)> {

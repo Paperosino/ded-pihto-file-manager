@@ -6,10 +6,10 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 use tokio::sync::watch;
+static ACTIVE: LazyLock<Mutex<HashMap<Key, Receiver>>> = LazyLock::new(Mutex::default);
 
 type Key = (Vec<u8>, bool);
 type Receiver = watch::Receiver<Option<StatxLike>>;
-static ACTIVE: LazyLock<Mutex<HashMap<Key, Receiver>>> = LazyLock::new(Mutex::default);
 struct Leader(Key);
 impl Drop for Leader {
     fn drop(&mut self) {

@@ -17,10 +17,10 @@ use std::{
     sync::Arc,
     time::{Duration, SystemTime},
 };
-
-type Test<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const PAYLOAD: &[u8] = b"unpublished member\0\xff";
 const LATER: Duration = Duration::from_secs(25 * 3600);
+
+type Test<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 fn fixture(name: &str) -> Test<Option<tempfile::TempDir>> {
     let dir = std::env::temp_dir();

@@ -32,31 +32,6 @@ pub(crate) struct Parents {
     pub(crate) target: File,
     token: Option<&'static [u8]>,
 }
-
-fn local(uri: &Uri) -> Result<Option<File>, VfsError> {
-    let path = namespace::split_entry(uri)?.0;
-    let file = namespace::local_entry(path, libc::O_PATH | libc::O_DIRECTORY)
-        .map_err(|e| VfsError::from_io(e, uri))?;
-    Ok(file.filter(|f| !super::remote(f)))
-}
-
-pub(crate) fn directory(uri: &Uri, isolated: bool) -> Result<Option<File>, VfsError> {
-    namespace::split(uri)?;
-    let flags = libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW;
-    let map = |e| VfsError::from_io(e, uri);
-    let pin = if isolated {
-        namespace::entry(uri.local_bytes(), flags).map_err(map)?
-    } else {
-        let Some(pin) = namespace::local_entry(uri.local_bytes(), flags)
-            .map_err(map)?
-            .filter(|f| !super::remote(f))
-        else {
-            return Ok(None);
-        };
-        pin
-    };
-    namespace::reopen_pin(&pin, false).map(Some).map_err(map)
-}
 impl Parents {
     pub(crate) fn directories(a: &Uri, b: &Uri) -> Result<Self, VfsError> {
         Ok(Self {
@@ -90,12 +65,6 @@ impl Parents {
             local(to)?.ok_or_else(|| VfsError::DestinationChanged { uri: to.clone() })
         }
     }
-}
-fn invalid() -> io::Error {
-    io::ErrorKind::InvalidData.into()
-}
-pub(crate) fn unknown(uri: &Uri) -> VfsError {
-    mkdir::uncertain(uri)
 }
 
 impl Plan {
@@ -195,6 +164,37 @@ impl Plan {
         options.sync_parent = *s != 0;
         Ok(Self::Soft(options))
     }
+}
+
+fn local(uri: &Uri) -> Result<Option<File>, VfsError> {
+    let path = namespace::split_entry(uri)?.0;
+    let file = namespace::local_entry(path, libc::O_PATH | libc::O_DIRECTORY)
+        .map_err(|e| VfsError::from_io(e, uri))?;
+    Ok(file.filter(|f| !super::remote(f)))
+}
+
+pub(crate) fn directory(uri: &Uri, isolated: bool) -> Result<Option<File>, VfsError> {
+    namespace::split(uri)?;
+    let flags = libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW;
+    let map = |e| VfsError::from_io(e, uri);
+    let pin = if isolated {
+        namespace::entry(uri.local_bytes(), flags).map_err(map)?
+    } else {
+        let Some(pin) = namespace::local_entry(uri.local_bytes(), flags)
+            .map_err(map)?
+            .filter(|f| !super::remote(f))
+        else {
+            return Ok(None);
+        };
+        pin
+    };
+    namespace::reopen_pin(&pin, false).map(Some).map_err(map)
+}
+fn invalid() -> io::Error {
+    io::ErrorKind::InvalidData.into()
+}
+pub(crate) fn unknown(uri: &Uri) -> VfsError {
+    mkdir::uncertain(uri)
 }
 
 pub(crate) async fn dispatch(

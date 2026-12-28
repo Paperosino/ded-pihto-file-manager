@@ -11,41 +11,6 @@ pub struct Address {
     pub(crate) inner: Vec<u8>,
 }
 
-pub(crate) fn sanitize(raw: &[u8]) -> Result<Vec<u8>> {
-    let mut path = raw.to_vec();
-    path.iter_mut().filter(|c| **c == b'\\').for_each(|c| *c = b'/');
-    if path.last() == Some(&b'/') {
-        path.pop();
-    }
-    if path.len() > 4096 || path.split(|c| *c == b'/').any(|p| p.len() > 255) {
-        return invalid("ZIP name exceeds component (255 bytes) or path (4096 bytes) limit");
-    }
-    if path.is_empty()
-        || path.contains(&0)
-        || path.split(|c| *c == b'/').any(|p| {
-            p.is_empty()
-                || p == b".."
-                || p == b"."
-                || p.get(1) == Some(&b':') && p.first().is_some_and(u8::is_ascii_alphabetic)
-        })
-    {
-        return invalid("unsafe archive entry name");
-    }
-    Ok(path)
-}
-
-fn encode(path: &[u8]) -> String {
-    let mut result = String::new();
-    for &byte in path {
-        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
-            result.push(char::from(byte));
-        } else {
-            result.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    result
-}
-
 impl Address {
     /// Parse an archive URI. The outermost ZIP counts as level one.
     pub fn parse(text: &str, max_chain_depth: usize) -> Result<Self> {
@@ -187,6 +152,41 @@ impl Address {
         }
         prefix
     }
+}
+
+pub(crate) fn sanitize(raw: &[u8]) -> Result<Vec<u8>> {
+    let mut path = raw.to_vec();
+    path.iter_mut().filter(|c| **c == b'\\').for_each(|c| *c = b'/');
+    if path.last() == Some(&b'/') {
+        path.pop();
+    }
+    if path.len() > 4096 || path.split(|c| *c == b'/').any(|p| p.len() > 255) {
+        return invalid("ZIP name exceeds component (255 bytes) or path (4096 bytes) limit");
+    }
+    if path.is_empty()
+        || path.contains(&0)
+        || path.split(|c| *c == b'/').any(|p| {
+            p.is_empty()
+                || p == b".."
+                || p == b"."
+                || p.get(1) == Some(&b':') && p.first().is_some_and(u8::is_ascii_alphabetic)
+        })
+    {
+        return invalid("unsafe archive entry name");
+    }
+    Ok(path)
+}
+
+fn encode(path: &[u8]) -> String {
+    let mut result = String::new();
+    for &byte in path {
+        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
+            result.push(char::from(byte));
+        } else {
+            result.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    result
 }
 
 #[cfg(test)]

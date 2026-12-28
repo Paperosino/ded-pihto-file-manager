@@ -4,10 +4,10 @@ use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::{OpContext, VfsError};
 use std::{fs, path::Path, sync::Arc};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+type Window = (OpContext, Vec<(Uri, Uri)>);
 fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
     Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())
 }
-type Window = (OpContext, Vec<(Uri, Uri)>);
 fn fixture(root: &Path) -> Result<Window, Box<dyn std::error::Error>> {
     let dst = root.join("out");
     fs::create_dir(&dst)?;

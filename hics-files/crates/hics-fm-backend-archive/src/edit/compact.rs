@@ -7,40 +7,6 @@ use super::{
 use index::Record;
 use std::io::SeekFrom;
 
-fn transfer(input: &mut File, out: &mut File, mut size: u64, ctx: &OpContext) -> Result<()> {
-    while size > 0 {
-        ctx.check()?;
-        let n = usize::try_from(size.min(4 << 20))?;
-        let count = match rustix::fs::copy_file_range(&*input, None, &*out, None, n) {
-            Ok(k) => u64::try_from(k)?,
-            Err(rustix::io::Errno::INTR) => continue,
-            Err(
-                rustix::io::Errno::NOSYS
-                | rustix::io::Errno::OPNOTSUPP
-                | rustix::io::Errno::INVAL
-                | rustix::io::Errno::XDEV,
-            ) => io::copy(&mut (&mut *input).take(u64::try_from(n)?), &mut *out)?,
-            Err(e) => return Err(e.into()),
-        };
-        if count == 0 {
-            return Err("short ZIP input".into());
-        }
-        size -= count;
-    }
-    Ok(())
-}
-
-// Classic ZIP sentinel fields consume values from extra 0x0001 in the
-// order size, compressed size, offset. A local header never has an offset.
-fn narrow(value: u64, extra: &mut Vec<u8>) -> u32 {
-    if value >= u64::from(u32::MAX) {
-        extra.extend_from_slice(&value.to_le_bytes());
-        u32::MAX
-    } else {
-        u32::try_from(value).unwrap_or(u32::MAX)
-    }
-}
-
 struct Member<'a> {
     name: &'a str,
     record: &'a Record,
@@ -87,6 +53,40 @@ impl Member<'_> {
             out.write_all(&extra)?;
         }
         Ok(())
+    }
+}
+
+fn transfer(input: &mut File, out: &mut File, mut size: u64, ctx: &OpContext) -> Result<()> {
+    while size > 0 {
+        ctx.check()?;
+        let n = usize::try_from(size.min(4 << 20))?;
+        let count = match rustix::fs::copy_file_range(&*input, None, &*out, None, n) {
+            Ok(k) => u64::try_from(k)?,
+            Err(rustix::io::Errno::INTR) => continue,
+            Err(
+                rustix::io::Errno::NOSYS
+                | rustix::io::Errno::OPNOTSUPP
+                | rustix::io::Errno::INVAL
+                | rustix::io::Errno::XDEV,
+            ) => io::copy(&mut (&mut *input).take(u64::try_from(n)?), &mut *out)?,
+            Err(e) => return Err(e.into()),
+        };
+        if count == 0 {
+            return Err("short ZIP input".into());
+        }
+        size -= count;
+    }
+    Ok(())
+}
+
+// Classic ZIP sentinel fields consume values from extra 0x0001 in the
+// order size, compressed size, offset. A local header never has an offset.
+fn narrow(value: u64, extra: &mut Vec<u8>) -> u32 {
+    if value >= u64::from(u32::MAX) {
+        extra.extend_from_slice(&value.to_le_bytes());
+        u32::MAX
+    } else {
+        u32::try_from(value).unwrap_or(u32::MAX)
     }
 }
 

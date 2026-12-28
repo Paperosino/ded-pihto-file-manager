@@ -20,11 +20,6 @@ pub struct TreeLimits {
     /// Maximum nested directory depth; the selected root has depth zero.
     pub depth: usize,
 }
-impl Default for TreeLimits {
-    fn default() -> Self {
-        Self { entries: 100_000, uri_bytes: 16 * 1024 * 1024, depth: 10_000 }
-    }
-}
 /// One source observation, retaining exact names and identities for execution-time revalidation.
 #[derive(Debug)]
 pub struct PlannedEntry {
@@ -61,6 +56,16 @@ pub struct TreePlan {
     /// This is not a physical allocation or free-space requirement.
     pub logical_bytes: Option<u128>,
 }
+
+enum Work {
+    Enter(usize, usize),
+    Finish(usize),
+}
+impl Default for TreeLimits {
+    fn default() -> Self {
+        Self { entries: 100_000, uri_bytes: 16 * 1024 * 1024, depth: 10_000 }
+    }
+}
 impl TreePlan {
     /// # Errors: returns an error when the operation fails.
     /// Observe destination ancestry against every captured source directory.
@@ -86,11 +91,6 @@ impl TreePlan {
             .collect::<Result<Vec<_>, _>>()?;
         backend.check_tree_destination(parent, expected_parent, sources, context).await
     }
-}
-
-enum Work {
-    Enter(usize, usize),
-    Finish(usize),
 }
 fn invalid(message: &str) -> VfsError {
     VfsError::InvalidInput(message.into())

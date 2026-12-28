@@ -21,114 +21,6 @@ use std::{
 };
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 type Request<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
-fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
-    use std::os::unix::ffi::OsStrExt;
-    Uri::from_absolute_bytes(path.as_os_str().as_bytes())
-}
-fn context() -> OpContext {
-    OpContext::new(DirGeneration(1))
-}
-fn copy(source: &Path, target: &Path) -> Result<Mutation, hics_fm_core::UriError> {
-    Ok(Mutation::CopyFile {
-        source: uri(source)?,
-        target: uri(target)?,
-        options: CopyFileOptions::private_data(),
-    })
-}
-/// REQ-TEST-006: a stalled drain must say what timed out and what that costs.
-async fn assert_drain(engine: &OperationEngine) -> TestResult {
-    assert!(
-        engine.drain(Duration::from_secs(2)).await,
-        "drain must finish the journal task within 2 s, otherwise the commit is not durable"
-    );
-    Ok(())
-}
-fn events(path: &Path) -> Result<Vec<Event>, Box<dyn std::error::Error>> {
-    std::fs::read_to_string(path)?
-        .lines()
-        .map(|line| serde_json::from_str(line).map_err(Into::into))
-        .collect()
-}
-#[tokio::test]
-async fn actual_copy_records_policy_distinct_inodes_bytes_and_conflict_abort() -> TestResult {
-    let root = tempfile::tempdir()?;
-    let path = root.path().join("undo.jsonl");
-    let source = root.path().join("source");
-    let target = root.path().join("target");
-    let bytes = vec![0xb9; 1024 * 1024 + 19];
-    std::fs::write(&source, &bytes)?;
-    let engine =
-        OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await?;
-    let receipt = engine.execute(copy(&source, &target)?, context()).await?;
-    assert_eq!(receipt.copied.map(|copy| copy.logical_bytes), Some(u64::try_from(bytes.len())?));
-    assert_eq!(std::fs::read(&target)?, bytes);
-    let rows = events(&path)?;
-    assert_eq!(rows.len(), 3);
-    assert_eq!(
-        rows[2].copy_method,
-        receipt.copied.map(|copy| copy.method),
-        "persisted transfer path must match actual backend receipt for {target:?}"
-    );
-    let mut legacy = serde_json::to_value(&rows[2])?;
-    legacy.as_object_mut().ok_or("commit object")?.remove("copy_method").ok_or("missing method")?;
-    assert_eq!(
-        serde_json::from_value::<Event>(legacy)?.copy_method,
-        None,
-        "an old commit must not invent a transfer path"
-    );
-    match &rows[0].kind {
-        EventKind::Begin {
-            symlink: None,
-            directory_metadata: None,
-            hardlink: None,
-            mkdir: None,
-            create_file: None,
-            kind: MutationKind::CopyFile,
-            source: Some(from),
-            target: to,
-            observed: Some(source_id),
-            copy: Some(policy),
-        } => {
-            assert_eq!(from, &uri(&source)?.to_string());
-            assert_eq!(to, &uri(&target)?.to_string());
-            assert_ne!(source_id.inode, receipt.observed.inode);
-            assert!(
-                policy.reflink && policy.preserve_sparse,
-                "same-filesystem copy keeps reflink and sparse holes: {policy:?}"
-            );
-            assert!(
-                !policy.preserve_xattrs && !policy.preserve_mode,
-                "a plain copy must not claim to preserve xattrs or mode: {policy:?}"
-            );
-        },
-        other => return Err(format!("unexpected begin: {other:?}").into()),
-    }
-    assert!(
-        matches!(rows[2].kind,EventKind::Commit { warnings: None,items:1,bytes: n} if n == u64::try_from(bytes.len())?),
-        "the commit reports one item and the exact byte count: {:?}",
-        rows[2]
-    );
-    assert!(
-        matches!(engine.execute(copy(&source,&target)?,context()).await,Err(OperationError::Backend(VfsError::Io {source,..})) if source.raw_os_error()==Some(libc::EEXIST)),
-        "copying onto an existing target must fail EEXIST instead of replacing it"
-    );
-    assert_eq!(std::fs::read(&target)?, bytes);
-    let rows = events(&path)?;
-    assert_eq!(rows.len(), 5, "the EEXIST copy adds begin and abort rows: {rows:?}");
-    assert!(
-        matches!(rows[4].kind, EventKind::Abort { .. }),
-        "the refused copy is closed by an abort: {rows:?}"
-    );
-    drop(engine);
-    let journal = Journal::open_existing(&path, Limits::default())?;
-    assert_eq!(journal.state(receipt.op), Some(State::Committed));
-    assert!(
-        journal.unresolved().next().is_none(),
-        "the copy committed and the refused one aborted: {:?}",
-        journal.events()
-    );
-    Ok(())
-}
 #[derive(Clone, Copy)]
 enum Fault {
     Published,
@@ -262,6 +154,114 @@ impl VfsBackend for Backend {
             Ok(receipt)
         })
     }
+}
+fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
+    use std::os::unix::ffi::OsStrExt;
+    Uri::from_absolute_bytes(path.as_os_str().as_bytes())
+}
+fn context() -> OpContext {
+    OpContext::new(DirGeneration(1))
+}
+fn copy(source: &Path, target: &Path) -> Result<Mutation, hics_fm_core::UriError> {
+    Ok(Mutation::CopyFile {
+        source: uri(source)?,
+        target: uri(target)?,
+        options: CopyFileOptions::private_data(),
+    })
+}
+/// REQ-TEST-006: a stalled drain must say what timed out and what that costs.
+async fn assert_drain(engine: &OperationEngine) -> TestResult {
+    assert!(
+        engine.drain(Duration::from_secs(2)).await,
+        "drain must finish the journal task within 2 s, otherwise the commit is not durable"
+    );
+    Ok(())
+}
+fn events(path: &Path) -> Result<Vec<Event>, Box<dyn std::error::Error>> {
+    std::fs::read_to_string(path)?
+        .lines()
+        .map(|line| serde_json::from_str(line).map_err(Into::into))
+        .collect()
+}
+#[tokio::test]
+async fn actual_copy_records_policy_distinct_inodes_bytes_and_conflict_abort() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    let bytes = vec![0xb9; 1024 * 1024 + 19];
+    std::fs::write(&source, &bytes)?;
+    let engine =
+        OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let receipt = engine.execute(copy(&source, &target)?, context()).await?;
+    assert_eq!(receipt.copied.map(|copy| copy.logical_bytes), Some(u64::try_from(bytes.len())?));
+    assert_eq!(std::fs::read(&target)?, bytes);
+    let rows = events(&path)?;
+    assert_eq!(rows.len(), 3);
+    assert_eq!(
+        rows[2].copy_method,
+        receipt.copied.map(|copy| copy.method),
+        "persisted transfer path must match actual backend receipt for {target:?}"
+    );
+    let mut legacy = serde_json::to_value(&rows[2])?;
+    legacy.as_object_mut().ok_or("commit object")?.remove("copy_method").ok_or("missing method")?;
+    assert_eq!(
+        serde_json::from_value::<Event>(legacy)?.copy_method,
+        None,
+        "an old commit must not invent a transfer path"
+    );
+    match &rows[0].kind {
+        EventKind::Begin {
+            symlink: None,
+            directory_metadata: None,
+            hardlink: None,
+            mkdir: None,
+            create_file: None,
+            kind: MutationKind::CopyFile,
+            source: Some(from),
+            target: to,
+            observed: Some(source_id),
+            copy: Some(policy),
+        } => {
+            assert_eq!(from, &uri(&source)?.to_string());
+            assert_eq!(to, &uri(&target)?.to_string());
+            assert_ne!(source_id.inode, receipt.observed.inode);
+            assert!(
+                policy.reflink && policy.preserve_sparse,
+                "same-filesystem copy keeps reflink and sparse holes: {policy:?}"
+            );
+            assert!(
+                !policy.preserve_xattrs && !policy.preserve_mode,
+                "a plain copy must not claim to preserve xattrs or mode: {policy:?}"
+            );
+        },
+        other => return Err(format!("unexpected begin: {other:?}").into()),
+    }
+    assert!(
+        matches!(rows[2].kind,EventKind::Commit { warnings: None,items:1,bytes: n} if n == u64::try_from(bytes.len())?),
+        "the commit reports one item and the exact byte count: {:?}",
+        rows[2]
+    );
+    assert!(
+        matches!(engine.execute(copy(&source,&target)?,context()).await,Err(OperationError::Backend(VfsError::Io {source,..})) if source.raw_os_error()==Some(libc::EEXIST)),
+        "copying onto an existing target must fail EEXIST instead of replacing it"
+    );
+    assert_eq!(std::fs::read(&target)?, bytes);
+    let rows = events(&path)?;
+    assert_eq!(rows.len(), 5, "the EEXIST copy adds begin and abort rows: {rows:?}");
+    assert!(
+        matches!(rows[4].kind, EventKind::Abort { .. }),
+        "the refused copy is closed by an abort: {rows:?}"
+    );
+    drop(engine);
+    let journal = Journal::open_existing(&path, Limits::default())?;
+    assert_eq!(journal.state(receipt.op), Some(State::Committed));
+    assert!(
+        journal.unresolved().next().is_none(),
+        "the copy committed and the refused one aborted: {:?}",
+        journal.events()
+    );
+    Ok(())
 }
 fn backend(path: PathBuf, source: PathBuf, target: PathBuf, fault: Fault) -> Backend {
     Backend {

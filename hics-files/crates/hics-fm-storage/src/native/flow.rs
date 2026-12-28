@@ -24,6 +24,7 @@ struct State {
     baseline: Option<Duration>,
     epoch: u64,
 }
+struct Active<'a>(&'a Flow, u64);
 impl State {
     fn feedback(&mut self, max: usize, epoch: u64, delay: Duration, success: bool) {
         // Only one decrease per burst of requests admitted at the old rate.
@@ -47,7 +48,6 @@ impl State {
         }
     }
 }
-struct Active<'a>(&'a Flow, u64);
 impl Drop for Active<'_> {
     fn drop(&mut self) {
         self.0.lock().active -= 1;

@@ -10,13 +10,13 @@ use object_store::{
 
 #[derive(Debug)]
 pub(super) struct Connector;
+#[derive(Debug)]
+struct Observed(HttpClient);
 impl HttpConnector for Connector {
     fn connect(&self, options: &ClientOptions) -> object_store::Result<HttpClient> {
         Ok(HttpClient::new(Observed(ReqwestConnector::default().connect(options)?)))
     }
 }
-#[derive(Debug)]
-struct Observed(HttpClient);
 
 #[async_trait::async_trait]
 impl HttpService for Observed {

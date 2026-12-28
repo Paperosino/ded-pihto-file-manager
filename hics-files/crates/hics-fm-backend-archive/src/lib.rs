@@ -36,6 +36,45 @@ use std::{
     os::unix::{ffi::OsStrExt, fs::MetadataExt},
 };
 
+/// Default compressed input block size in bytes.
+pub const DEFAULT_CHUNK: usize = 256 * 1024;
+
+/// Maximum decoded member size accepted by the bounded streaming reader.
+///
+/// This is the spec default `archive.max_entry_bytes` (16 GiB), independent of the 64 MiB /
+/// 80 MiB snapshot limits used by `Archive::open_entry`, so streaming can deliver larger
+/// members without materializing them.
+pub const MAX_STREAM_MEMBER_BYTES: u64 = 16_u64 << 30;
+
+/// Maximum accepted decoded-to-compressed ratio for a streamed member (`archive.max_ratio_entry`).
+pub const MAX_STREAM_COMPRESSION_RATIO: u64 = 1000;
+
+/// Maximum compressed bytes read from the container into the streaming input buffer.
+pub const MAX_STREAM_INPUT_BLOCK: usize = 256 * 1024;
+
+/// Maximum decoded bytes returned by one stream read.
+pub const MAX_STREAM_READ: usize = 1024 * 1024;
+
+/// Maximum ZIP central-directory bytes the archive index parses into memory.
+pub const MAX_ARCHIVE_INDEX_BYTES: u64 = 32 << 20;
+
+/// Hard ZIP entry ceiling accepted by the archive index.
+pub const MAX_ARCHIVE_ENTRIES: u64 = 1_000_000;
+
+/// Configured ZIP entry ceiling accepted by the archive index.
+pub const MAX_ARCHIVE_CONFIGURED_ENTRIES: u64 = 100_000;
+
+/// Maximum TAR entries accepted by the seek-only index.
+pub const MAX_TAR_ENTRIES: usize = 100_000;
+
+/// Maximum TAR name bytes retained by the seek-only index.
+pub const MAX_TAR_NAME_BYTES: usize = 32 << 20;
+
+/// Maximum archive chain depth (also the configured ceiling).
+pub const MAX_ARCHIVE_CHAIN_DEPTH: usize = 8;
+
+const OUTPUT_BLOCK: usize = 1024 * 1024;
+
 /// Archive errors never include member payloads.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -80,15 +119,7 @@ pub enum Error {
     #[error(transparent)]
     Vfs(#[from] hics_fm_vfs::VfsError),
 }
-impl From<&'static str> for Error {
-    fn from(message: &'static str) -> Self {
-        Self::Invalid(message)
-    }
-}
 type Result<T> = std::result::Result<T, Error>;
-fn invalid<T>(message: &'static str) -> Result<T> {
-    Err(Error::Invalid(message))
-}
 
 /// One immediate child of an archive directory.
 pub struct Entry {
@@ -120,106 +151,6 @@ pub struct Entry {
     pub special: bool,
 }
 
-fn stamp(meta: &Metadata) -> (u64, i64, i64, i64, i64) {
-    (meta.len(), meta.mtime(), meta.mtime_nsec(), meta.ctime(), meta.ctime_nsec())
-}
-
-/// Default compressed input block size in bytes.
-pub const DEFAULT_CHUNK: usize = 256 * 1024;
-
-/// Maximum decoded member size accepted by the bounded streaming reader.
-///
-/// This is the spec default `archive.max_entry_bytes` (16 GiB), independent of the 64 MiB /
-/// 80 MiB snapshot limits used by `Archive::open_entry`, so streaming can deliver larger
-/// members without materializing them.
-pub const MAX_STREAM_MEMBER_BYTES: u64 = 16_u64 << 30;
-
-/// Maximum accepted decoded-to-compressed ratio for a streamed member (`archive.max_ratio_entry`).
-pub const MAX_STREAM_COMPRESSION_RATIO: u64 = 1000;
-
-/// Maximum compressed bytes read from the container into the streaming input buffer.
-pub const MAX_STREAM_INPUT_BLOCK: usize = 256 * 1024;
-
-/// Maximum decoded bytes returned by one stream read.
-pub const MAX_STREAM_READ: usize = 1024 * 1024;
-
-/// Maximum ZIP central-directory bytes the archive index parses into memory.
-pub const MAX_ARCHIVE_INDEX_BYTES: u64 = 32 << 20;
-
-/// Hard ZIP entry ceiling accepted by the archive index.
-pub const MAX_ARCHIVE_ENTRIES: u64 = 1_000_000;
-
-/// Configured ZIP entry ceiling accepted by the archive index.
-pub const MAX_ARCHIVE_CONFIGURED_ENTRIES: u64 = 100_000;
-
-/// Maximum TAR entries accepted by the seek-only index.
-pub const MAX_TAR_ENTRIES: usize = 100_000;
-
-/// Maximum TAR name bytes retained by the seek-only index.
-pub const MAX_TAR_NAME_BYTES: usize = 32 << 20;
-
-/// Maximum archive chain depth (also the configured ceiling).
-pub const MAX_ARCHIVE_CHAIN_DEPTH: usize = 8;
-
-const OUTPUT_BLOCK: usize = 1024 * 1024;
-
-fn inflate(
-    input: &mut dyn Input,
-    compressed: u64,
-    size: u64,
-    chunk: usize,
-    ctx: Option<&OpContext>,
-    emit: &mut impl FnMut(&[u8]) -> Result<()>,
-) -> Result<()> {
-    use flate2::{Decompress, FlushDecompress, Status};
-    let mut state = Decompress::new(false);
-    let mut block = vec![0; chunk];
-    // An extra byte detects excess output even if the claimed CRC matches the prefix.
-    let mut output = vec![0; (usize::try_from(size)? + 1).min(OUTPUT_BLOCK)];
-    let mut left = compressed;
-    let mut available = &[] as &[u8];
-    loop {
-        if let Some(ctx) = ctx {
-            ctx.check()?;
-        }
-        if available.is_empty() && left > 0 {
-            let n = chunk.min(usize::try_from(left)?);
-            input.read_exact(block.get_mut(..n).ok_or(Error::Invalid("invalid archive range"))?)?;
-            available = block.get(..n).ok_or(Error::Invalid("invalid archive range"))?;
-            left -= u64::try_from(n)?;
-        }
-        let consumed = state.total_in();
-        let produced = state.total_out();
-        let end = output.len().min(usize::try_from(size - produced)? + 1);
-        let status = state
-            .decompress(
-                available,
-                output.get_mut(..end).ok_or(Error::Invalid("invalid archive range"))?,
-                FlushDecompress::None,
-            )
-            .map_err(|_| Error::Invalid("invalid ZIP deflate stream"))?;
-        available = available
-            .get(usize::try_from(state.total_in() - consumed)?..)
-            .ok_or(Error::Invalid("invalid archive range"))?;
-        if state.total_out() > size {
-            return invalid("deflate output exceeds ZIP size");
-        }
-        let n = usize::try_from(state.total_out() - produced)?;
-        if n > 0 {
-            emit(output.get(..n).ok_or(Error::Invalid("invalid archive range"))?)?;
-        }
-        if status == Status::StreamEnd {
-            if state.total_in() != compressed || state.total_out() != size {
-                return invalid("inconsistent deflate lengths");
-            }
-            return Ok(());
-        }
-        if state.total_in() == consumed && state.total_out() == produced {
-            return invalid("incomplete ZIP deflate stream");
-        }
-    }
-}
-
 /// Descriptor-pinned archive view. Consumers must call it outside the GUI thread.
 pub struct Archive {
     snapshot: bool,
@@ -233,11 +164,9 @@ pub struct Archive {
     address: Address,
     chunk: usize,
 }
-fn browse_index(input: &mut dyn Input, cx: Option<&OpContext>) -> Result<(Vec<Record>, u64, bool)> {
-    match index::load(input, cx) {
-        Ok((r, n)) => Ok((r, n, false)),
-        Err(Error::Invalid("absent EOCD")) => recovery::scan(input, cx).map(|(r, n)| (r, n, true)),
-        Err(e) => Err(e),
+impl From<&'static str> for Error {
+    fn from(message: &'static str) -> Self {
+        Self::Invalid(message)
     }
 }
 impl Archive {
@@ -528,6 +457,94 @@ impl Archive {
     }
 }
 
+impl Archive {
+    /// Enumerate canonical member paths and stable record numbers for a read-only mount.
+    /// No payload is exposed until the corresponding record passes verification.
+    pub fn mount_members(&self) -> impl Iterator<Item = (usize, &[u8], bool, u64)> {
+        self.records.iter().enumerate().map(|(i, r)| (i, r.path.as_slice(), r.dir, r.size))
+    }
+
+    /// Materialize into a private, unpublished sink. Discard the sink on any error.
+    pub fn materialize_member(&mut self, index: usize, sink: &mut File) -> Result<()> {
+        self.check()?;
+        let r = self.records.get(index).ok_or(Error::Invalid("invalid archive member"))?;
+        check_stream_limits(r)?;
+        Self::stream(&mut *self.input, r, self.boundary, self.chunk, None, sink)?;
+        self.check()
+    }
+}
+fn invalid<T>(message: &'static str) -> Result<T> {
+    Err(Error::Invalid(message))
+}
+
+fn stamp(meta: &Metadata) -> (u64, i64, i64, i64, i64) {
+    (meta.len(), meta.mtime(), meta.mtime_nsec(), meta.ctime(), meta.ctime_nsec())
+}
+
+fn inflate(
+    input: &mut dyn Input,
+    compressed: u64,
+    size: u64,
+    chunk: usize,
+    ctx: Option<&OpContext>,
+    emit: &mut impl FnMut(&[u8]) -> Result<()>,
+) -> Result<()> {
+    use flate2::{Decompress, FlushDecompress, Status};
+    let mut state = Decompress::new(false);
+    let mut block = vec![0; chunk];
+    // An extra byte detects excess output even if the claimed CRC matches the prefix.
+    let mut output = vec![0; (usize::try_from(size)? + 1).min(OUTPUT_BLOCK)];
+    let mut left = compressed;
+    let mut available = &[] as &[u8];
+    loop {
+        if let Some(ctx) = ctx {
+            ctx.check()?;
+        }
+        if available.is_empty() && left > 0 {
+            let n = chunk.min(usize::try_from(left)?);
+            input.read_exact(block.get_mut(..n).ok_or(Error::Invalid("invalid archive range"))?)?;
+            available = block.get(..n).ok_or(Error::Invalid("invalid archive range"))?;
+            left -= u64::try_from(n)?;
+        }
+        let consumed = state.total_in();
+        let produced = state.total_out();
+        let end = output.len().min(usize::try_from(size - produced)? + 1);
+        let status = state
+            .decompress(
+                available,
+                output.get_mut(..end).ok_or(Error::Invalid("invalid archive range"))?,
+                FlushDecompress::None,
+            )
+            .map_err(|_| Error::Invalid("invalid ZIP deflate stream"))?;
+        available = available
+            .get(usize::try_from(state.total_in() - consumed)?..)
+            .ok_or(Error::Invalid("invalid archive range"))?;
+        if state.total_out() > size {
+            return invalid("deflate output exceeds ZIP size");
+        }
+        let n = usize::try_from(state.total_out() - produced)?;
+        if n > 0 {
+            emit(output.get(..n).ok_or(Error::Invalid("invalid archive range"))?)?;
+        }
+        if status == Status::StreamEnd {
+            if state.total_in() != compressed || state.total_out() != size {
+                return invalid("inconsistent deflate lengths");
+            }
+            return Ok(());
+        }
+        if state.total_in() == consumed && state.total_out() == produced {
+            return invalid("incomplete ZIP deflate stream");
+        }
+    }
+}
+fn browse_index(input: &mut dyn Input, cx: Option<&OpContext>) -> Result<(Vec<Record>, u64, bool)> {
+    match index::load(input, cx) {
+        Ok((r, n)) => Ok((r, n, false)),
+        Err(Error::Invalid("absent EOCD")) => recovery::scan(input, cx).map(|(r, n)| (r, n, true)),
+        Err(e) => Err(e),
+    }
+}
+
 /// Locate a regular member's payload without imposing the snapshot size limit.
 fn payload_cursor(reader: &mut dyn Input, r: &Record, boundary: u64) -> Result<u64> {
     if r.dir || r.special {
@@ -586,23 +603,6 @@ fn check_stream_limits(r: &Record) -> Result<()> {
         }
     }
     Ok(())
-}
-
-impl Archive {
-    /// Enumerate canonical member paths and stable record numbers for a read-only mount.
-    /// No payload is exposed until the corresponding record passes verification.
-    pub fn mount_members(&self) -> impl Iterator<Item = (usize, &[u8], bool, u64)> {
-        self.records.iter().enumerate().map(|(i, r)| (i, r.path.as_slice(), r.dir, r.size))
-    }
-
-    /// Materialize into a private, unpublished sink. Discard the sink on any error.
-    pub fn materialize_member(&mut self, index: usize, sink: &mut File) -> Result<()> {
-        self.check()?;
-        let r = self.records.get(index).ok_or(Error::Invalid("invalid archive member"))?;
-        check_stream_limits(r)?;
-        Self::stream(&mut *self.input, r, self.boundary, self.chunk, None, sink)?;
-        self.check()
-    }
 }
 
 #[cfg(test)]

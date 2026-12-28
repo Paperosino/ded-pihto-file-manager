@@ -1,4 +1,6 @@
 use super::*;
+
+use std::time::Duration;
 #[test]
 fn expected_fields_may_strengthen_but_known_observations_may_not_weaken_or_change() {
     let full = LocalIdentity {
@@ -31,8 +33,6 @@ fn expected_fields_may_strengthen_but_known_observations_may_not_weaken_or_chang
         );
     }
 }
-
-use std::time::Duration;
 
 #[test]
 fn override_wins_over_label_and_join_preserves_bytes() -> Result<(), Box<dyn std::error::Error>> {

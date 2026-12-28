@@ -2,6 +2,8 @@
 use std::{future::Future, pin::Pin, sync::LazyLock};
 use tokio_util::task::TaskTracker;
 
+static SERVICES: LazyLock<TrackedSpawner> = LazyLock::new(TrackedSpawner::default);
+
 /// A job remains registered until completion, including cancellation or panic.
 pub trait Spawner: Send + Sync {
     /// Register before returning to the caller.
@@ -39,8 +41,6 @@ impl Spawner for TrackedSpawner {
         Box::pin(self.0.wait())
     }
 }
-
-static SERVICES: LazyLock<TrackedSpawner> = LazyLock::new(TrackedSpawner::default);
 
 /// Track an adapter job whose lifetime is controlled by its own channel or token.
 pub fn track_service(job: impl Future<Output = ()> + Send + 'static) {

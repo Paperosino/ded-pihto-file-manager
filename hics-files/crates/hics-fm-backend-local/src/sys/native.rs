@@ -3,6 +3,21 @@ use std::{ffi::CString, io, mem::MaybeUninit, os::fd::RawFd};
 
 use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, StatSync, StatxLike, Timestamp, VfsError};
 
+/// The fields a listing row needs: exactly `STATX_BASIC_STATS` (REQ-META-036).
+///
+/// A row shows type, mode, owner, size, blocks and modification time, and uses the inode
+/// to tell entries apart; nothing it displays comes from `btime`, `mnt_id` or
+/// `stx_attributes`. Asking for those on every entry of a large folder is a request for
+/// work the row cannot use.
+pub(crate) const LISTING_MASK: u32 = libc::STATX_BASIC_STATS;
+
+/// The lazy path's mask: the listing fields plus birth time and mount id (REQ-META-036).
+///
+/// Properties, headers and identity re-validation compare birth time and mount id; they
+/// run for one entry, not for a folder, so the extra fields are affordable there.
+pub(crate) const LAZY_MASK: u32 =
+    libc::STATX_BASIC_STATS | libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK;
+
 pub(crate) fn read_directory(fd: RawFd, buffer: &mut [u8]) -> io::Result<usize> {
     loop {
         // SAFETY: fd remains owned by the caller for this synchronous syscall; buffer is writable
@@ -56,21 +71,6 @@ pub(crate) fn kind(value: u8) -> EntryKind {
         _ => EntryKind::Special,
     }
 }
-
-/// The fields a listing row needs: exactly `STATX_BASIC_STATS` (REQ-META-036).
-///
-/// A row shows type, mode, owner, size, blocks and modification time, and uses the inode
-/// to tell entries apart; nothing it displays comes from `btime`, `mnt_id` or
-/// `stx_attributes`. Asking for those on every entry of a large folder is a request for
-/// work the row cannot use.
-pub(crate) const LISTING_MASK: u32 = libc::STATX_BASIC_STATS;
-
-/// The lazy path's mask: the listing fields plus birth time and mount id (REQ-META-036).
-///
-/// Properties, headers and identity re-validation compare birth time and mount id; they
-/// run for one entry, not for a folder, so the extra fields are affordable there.
-pub(crate) const LAZY_MASK: u32 =
-    libc::STATX_BASIC_STATS | libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK;
 
 /// A timestamp only when `mask` says it was returned (REQ-META-038).
 ///

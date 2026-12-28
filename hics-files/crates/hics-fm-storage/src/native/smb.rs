@@ -2,13 +2,15 @@
 use super::*;
 use std::process::Stdio;
 
+use tokio::io::{AsyncWrite, AsyncWriteExt};
+
+type Source<'a> = (&'a mut tokio::fs::File, transfer::Stamp);
+
 pub(super) fn valid_component(name: &str) -> bool {
     valid_name(name)
         && !name.contains(['<', '>', ':', '"', '|', '?', '*'])
         && !name.ends_with([' ', '.'])
 }
-
-use tokio::io::{AsyncWrite, AsyncWriteExt};
 
 /// # Errors: returns an error when the operation fails.
 pub(super) async fn run(
@@ -39,8 +41,6 @@ pub(super) async fn upload(
     )
     .await
 }
-
-type Source<'a> = (&'a mut tokio::fs::File, transfer::Stamp);
 /// # Errors: returns an error when the operation fails.
 pub(super) async fn request(
     url: &Url,

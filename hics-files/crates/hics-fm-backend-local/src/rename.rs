@@ -3,6 +3,22 @@ use hics_fm_core::Uri;
 use hics_fm_vfs::{OpContext, RenameFlags, VfsError};
 use std::os::fd::AsRawFd;
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Step {
+    Admission,
+    SourceParent,
+    TargetParent,
+    NamePolicy,
+    SourceGuard,
+    TargetGuard,
+    SourceStat,
+    Ancestry,
+    Pinned,
+    Descriptor,
+    NameChecked,
+    Committed,
+}
+
 pub(crate) fn rename(
     from: Uri,
     to: Uri,
@@ -25,22 +41,6 @@ pub(crate) fn rename(
             crate::mounted_read::rename::request(from, to, flags, context).await
         }
     })
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Step {
-    Admission,
-    SourceParent,
-    TargetParent,
-    NamePolicy,
-    SourceGuard,
-    TargetGuard,
-    SourceStat,
-    Ancestry,
-    Pinned,
-    Descriptor,
-    NameChecked,
-    Committed,
 }
 
 #[cfg(test)]

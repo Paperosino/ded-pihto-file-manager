@@ -13,6 +13,9 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::OnceLock;
 
+/// What an unrecognised file shows.
+pub(crate) const FALLBACK: &str = "draft";
+
 /// A Material Symbols name for `mime`, or `None` when nothing specific fits.
 ///
 /// A `None` is not a failure: the caller falls back to the generic document symbol, which
@@ -78,9 +81,6 @@ pub fn symbol_for(mime: &str, directory: bool) -> &'static str {
     }
     symbol_for_mime(mime).unwrap_or(FALLBACK)
 }
-
-/// What an unrecognised file shows.
-pub(crate) const FALLBACK: &str = "draft";
 
 /// The table. Groups are ordered from most specific to least, but lookup is exact, so the
 /// order documents intent rather than deciding the answer.

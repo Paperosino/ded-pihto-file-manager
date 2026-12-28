@@ -24,6 +24,19 @@ struct Node {
     size: u64,
     children: BTreeMap<OsString, u64>,
 }
+struct Backing {
+    file: File,
+    used: u64,
+    pins: u64,
+}
+struct View {
+    archive: Archive,
+    nodes: HashMap<u64, Node>,
+    cache: HashMap<u64, Backing>,
+    bytes: u64,
+    clock: u64,
+    root: PathBuf,
+}
 impl Node {
     fn new(parent: u64) -> Self {
         Self { parent, member: None, size: 0, children: BTreeMap::new() }
@@ -53,19 +66,6 @@ impl Node {
             flags: 0,
         }
     }
-}
-struct Backing {
-    file: File,
-    used: u64,
-    pins: u64,
-}
-struct View {
-    archive: Archive,
-    nodes: HashMap<u64, Node>,
-    cache: HashMap<u64, Backing>,
-    bytes: u64,
-    clock: u64,
-    root: PathBuf,
 }
 impl View {
     fn new(archive: Archive, root: PathBuf) -> io::Result<Self> {

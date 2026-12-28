@@ -25,6 +25,13 @@ enum Stamp {
         size: Option<u64>,
     },
 }
+struct PollSubscription {
+    target: Uri,
+    context: OpContext,
+    stamp: Stamp,
+    policy: PollPolicy,
+    next_due: Instant,
+}
 impl From<StatxLike> for Stamp {
     fn from(stat: StatxLike) -> Self {
         Self::Present {
@@ -37,40 +44,6 @@ impl From<StatxLike> for Stamp {
             ctime: stat.ctime,
             size: stat.size,
         }
-    }
-}
-struct PollSubscription {
-    target: Uri,
-    context: OpContext,
-    stamp: Stamp,
-    policy: PollPolicy,
-    next_due: Instant,
-}
-#[must_use = "handle the opened resource or propagate the failure"]
-pub(crate) async fn open(
-    target: Uri,
-    context: OpContext,
-) -> Result<Box<dyn WatchSubscription>, VfsError> {
-    open_with_policy(target, context, PollPolicy::new(Instant::now())).await
-}
-pub(crate) async fn open_with_policy(
-    target: Uri,
-    context: OpContext,
-    policy: PollPolicy,
-) -> Result<Box<dyn WatchSubscription>, VfsError> {
-    let stamp = probe(&target, &context).await?;
-    let now = Instant::now();
-    let delay = policy.interval(now).unwrap_or(Duration::ZERO);
-    Ok(Box::new(PollSubscription { target, context, stamp, policy, next_due: now + delay }))
-}
-async fn probe(target: &Uri, context: &OpContext) -> Result<Stamp, VfsError> {
-    let mut request = context.child();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    request.deadline = Some(request.deadline.map_or(deadline, |at| at.min(deadline)));
-    match LocalBackend.stat(target, Follow::Follow, StatSync::Cached, request).await {
-        Ok(stat) => Ok(stat.into()),
-        Err(VfsError::NotFound { .. }) => Ok(Stamp::Missing),
-        Err(error) => Err(error),
     }
 }
 impl WatchSubscription for PollSubscription {
@@ -126,6 +99,33 @@ impl WatchSubscription for PollSubscription {
                 }
             }
         })
+    }
+}
+#[must_use = "handle the opened resource or propagate the failure"]
+pub(crate) async fn open(
+    target: Uri,
+    context: OpContext,
+) -> Result<Box<dyn WatchSubscription>, VfsError> {
+    open_with_policy(target, context, PollPolicy::new(Instant::now())).await
+}
+pub(crate) async fn open_with_policy(
+    target: Uri,
+    context: OpContext,
+    policy: PollPolicy,
+) -> Result<Box<dyn WatchSubscription>, VfsError> {
+    let stamp = probe(&target, &context).await?;
+    let now = Instant::now();
+    let delay = policy.interval(now).unwrap_or(Duration::ZERO);
+    Ok(Box::new(PollSubscription { target, context, stamp, policy, next_due: now + delay }))
+}
+async fn probe(target: &Uri, context: &OpContext) -> Result<Stamp, VfsError> {
+    let mut request = context.child();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    request.deadline = Some(request.deadline.map_or(deadline, |at| at.min(deadline)));
+    match LocalBackend.stat(target, Follow::Follow, StatSync::Cached, request).await {
+        Ok(stat) => Ok(stat.into()),
+        Err(VfsError::NotFound { .. }) => Ok(Stamp::Missing),
+        Err(error) => Err(error),
     }
 }
 async fn wait(at: Option<Instant>) {

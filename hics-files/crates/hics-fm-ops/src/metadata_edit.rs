@@ -21,6 +21,22 @@ pub enum MetadataRefusal {
     Io(std::io::ErrorKind),
 }
 
+/// An observed in-place annotation edit. Dropping an unsettled intent leaves a
+/// reviewable begin record. It never grants authority to delete or replay a file.
+#[must_use]
+pub struct MetadataEdit {
+    journal: Journal,
+    intent: Intent,
+}
+
+pub(crate) struct Intent {
+    pub(crate) op: OpId,
+    observed: ObjectIdentity,
+}
+
+/// Exclusive clean journal retained between verified metadata changes.
+pub struct MetadataBatch(Journal);
+
 impl From<&std::io::Error> for MetadataRefusal {
     fn from(error: &std::io::Error) -> Self {
         use std::io::ErrorKind;
@@ -49,22 +65,6 @@ impl MetadataRefusal {
         }
     }
 }
-
-/// An observed in-place annotation edit. Dropping an unsettled intent leaves a
-/// reviewable begin record. It never grants authority to delete or replay a file.
-#[must_use]
-pub struct MetadataEdit {
-    journal: Journal,
-    intent: Intent,
-}
-
-pub(crate) struct Intent {
-    pub(crate) op: OpId,
-    observed: ObjectIdentity,
-}
-
-/// Exclusive clean journal retained between verified metadata changes.
-pub struct MetadataBatch(Journal);
 
 impl MetadataEdit {
     /// # Errors: returns an error when the operation fails.

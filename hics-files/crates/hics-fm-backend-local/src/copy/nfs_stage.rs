@@ -11,10 +11,6 @@ pub(crate) struct Stage<'a> {
     removed: bool,
 }
 
-fn identity(metadata: &Metadata) -> (u64, u64) {
-    (metadata.dev(), metadata.ino())
-}
-
 impl<'a> Stage<'a> {
     pub(crate) fn create(parent: &'a File) -> io::Result<(Self, File)> {
         let random = crate::namespace::nonce()?;
@@ -72,6 +68,10 @@ impl Drop for Stage<'_> {
     }
 }
 
+fn identity(metadata: &Metadata) -> (u64, u64) {
+    (metadata.dev(), metadata.ino())
+}
+
 pub(crate) fn recover(parent: &File, dir: File, label: String, payload: File) -> io::Result<()> {
     let suffix = label.strip_prefix(".hics-copy-").ok_or(io::ErrorKind::InvalidData)?;
     let meta = dir.metadata()?;
@@ -120,10 +120,13 @@ mod tests {
                 fs::rename(&leaf, folder.join("old"))?;
             }
             fs::write(&leaf, b"foreign")?;
-            assert!(recover(&parent, stage.dir.try_clone()?, stage.label.clone(), file).is_err());
+            assert!(
+                recover(&parent, stage.dir.try_clone()?, stage.label.clone(), file).is_err(),
+                "recovery accepted replacement at {leaf:?} (directory swapped: {moved})"
+            );
             assert_eq!(fs::read(&leaf)?, b"foreign");
             let original = if moved { work.path().join("moved/data") } else { folder.join("old") };
-            assert!(original.is_file());
+            assert!(original.is_file(), "recovery lost original payload {original:?}");
         }
         Ok(())
     }

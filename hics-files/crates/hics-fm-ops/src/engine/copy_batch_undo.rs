@@ -3,10 +3,6 @@ use super::*;
 use crate::journal::CopyBatchEntry;
 use std::collections::HashSet;
 
-fn invalid(message: &str) -> OperationError {
-    VfsError::InvalidInput(message.into()).into()
-}
-
 impl OperationEngine {
     /// # Errors: returns an error when the operation fails.
     /// Persist the single copy-batch Undo record after a successful batch.
@@ -96,6 +92,10 @@ impl OperationEngine {
         }
         Ok(receipts)
     }
+}
+
+fn invalid(message: &str) -> OperationError {
+    VfsError::InvalidInput(message.into()).into()
 }
 
 #[cfg(test)]

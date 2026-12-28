@@ -15,6 +15,61 @@ use std::{
     time::Duration,
 };
 type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
+struct ReplaceAfterBegin {
+    source: PathBuf,
+    saved: PathBuf,
+    journal: PathBuf,
+}
+impl VfsBackend for ReplaceAfterBegin {
+    fn list(
+        &self,
+        uri: &Uri,
+        options: ListOptions,
+        context: OpContext,
+    ) -> Result<DirStream, VfsError> {
+        LocalBackend.list(uri, options, context)
+    }
+    fn stat(
+        &self,
+        uri: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> ResultFuture<StatxLike> {
+        LocalBackend.stat(uri, follow, sync, context)
+    }
+    fn rename(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        flags: RenameFlags,
+        context: OpContext,
+    ) -> ResultFuture<()> {
+        let from = from.clone();
+        let to = to.clone();
+        let source = self.source.clone();
+        let saved = self.saved.clone();
+        let journal = self.journal.clone();
+        Box::pin(async move {
+            assert!(
+                matches!(flags, RenameFlags::NoReplaceChecked { .. }),
+                "backend received unchecked rename flags"
+            );
+            tokio::task::spawn_blocking(move || -> Result<(), std::io::Error> {
+                let records = std::fs::read_to_string(journal)?;
+                assert_eq!(records.lines().count(), 1);
+                assert!(records.contains("op.begin"), "backend ran without durable begin record");
+                std::fs::rename(source.clone(), saved)?;
+                std::fs::write(source, b"replacement")?;
+                Ok(())
+            })
+            .await
+            .map_err(|error| VfsError::Worker(error.to_string()))?
+            .map_err(|source| VfsError::Io { source, uri: None })?;
+            LocalBackend.rename(&from, &to, flags, context).await
+        })
+    }
+}
 fn context() -> OpContext {
     OpContext::new(DirGeneration(1))
 }
@@ -74,61 +129,6 @@ async fn stale_ui_observation_is_refused_before_begin_without_moving_replacement
     assert_eq!(std::fs::read(&saved)?, b"original");
     hics_fm_test_fs::assert_absent!(target);
     Ok(())
-}
-struct ReplaceAfterBegin {
-    source: PathBuf,
-    saved: PathBuf,
-    journal: PathBuf,
-}
-impl VfsBackend for ReplaceAfterBegin {
-    fn list(
-        &self,
-        uri: &Uri,
-        options: ListOptions,
-        context: OpContext,
-    ) -> Result<DirStream, VfsError> {
-        LocalBackend.list(uri, options, context)
-    }
-    fn stat(
-        &self,
-        uri: &Uri,
-        follow: Follow,
-        sync: StatSync,
-        context: OpContext,
-    ) -> ResultFuture<StatxLike> {
-        LocalBackend.stat(uri, follow, sync, context)
-    }
-    fn rename(
-        &self,
-        from: &Uri,
-        to: &Uri,
-        flags: RenameFlags,
-        context: OpContext,
-    ) -> ResultFuture<()> {
-        let from = from.clone();
-        let to = to.clone();
-        let source = self.source.clone();
-        let saved = self.saved.clone();
-        let journal = self.journal.clone();
-        Box::pin(async move {
-            assert!(
-                matches!(flags, RenameFlags::NoReplaceChecked { .. }),
-                "backend received unchecked rename flags"
-            );
-            tokio::task::spawn_blocking(move || -> Result<(), std::io::Error> {
-                let records = std::fs::read_to_string(journal)?;
-                assert_eq!(records.lines().count(), 1);
-                assert!(records.contains("op.begin"), "backend ran without durable begin record");
-                std::fs::rename(source.clone(), saved)?;
-                std::fs::write(source, b"replacement")?;
-                Ok(())
-            })
-            .await
-            .map_err(|error| VfsError::Worker(error.to_string()))?
-            .map_err(|source| VfsError::Io { source, uri: None })?;
-            LocalBackend.rename(&from, &to, flags, context).await
-        })
-    }
 }
 #[tokio::test]
 async fn backend_rechecks_after_begin_and_logs_abort_instead_of_commit()

@@ -1,5 +1,6 @@
 //! Keep the selected directory alive across policy checks and catalog publication.
 use super::*;
+pub(super) use hics_fm_vfs::resolution::retry as resolve;
 use rustix::fs::{AtFlags, Mode, OFlags, ResolveFlags, StatxFlags, openat2, statx};
 #[cfg(test)]
 use std::os::fd::AsRawFd;
@@ -11,7 +12,13 @@ pub(super) struct Scope {
     pub mount: u64,
     pub id: Identity,
 }
-pub(super) use hics_fm_vfs::resolution::retry as resolve;
+
+/// Resolve a parent once for adjacent entries. statx sees only a single leaf,
+/// never an unchecked path containing intermediate links.
+pub(super) struct StampReader<'a> {
+    scope: &'a Scope,
+    parent: Option<(PathBuf, fs::File)>,
+}
 impl Scope {
     /// # Errors: returns an error when the operation fails.
     pub(crate) fn select(path: &Path) -> Result<Self> {
@@ -95,13 +102,6 @@ impl Scope {
         }
         Ok(value)
     }
-}
-
-/// Resolve a parent once for adjacent entries. statx sees only a single leaf,
-/// never an unchecked path containing intermediate links.
-pub(super) struct StampReader<'a> {
-    scope: &'a Scope,
-    parent: Option<(PathBuf, fs::File)>,
 }
 
 impl<'a> StampReader<'a> {

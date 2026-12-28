@@ -15,57 +15,20 @@ use std::{
 const DIRECTORY: OFlags = OFlags::DIRECTORY.union(OFlags::RDONLY);
 const LOCK: FlockOperation = FlockOperation::NonBlockingLockExclusive;
 
-fn leaf(name: &OsStr) -> io::Result<()> {
-    if name.is_empty() || name == "." || name == ".." || name.as_bytes().contains(&b'/') {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    Ok(())
-}
-
-fn child(dir: &File, name: &str, flags: OFlags, mode: Mode) -> rustix::io::Result<File> {
-    retry(|| {
-        fs::openat2(
-            dir,
-            name,
-            flags | OFlags::CLOEXEC | OFlags::NOFOLLOW,
-            mode,
-            ResolveFlags::BENEATH
-                | ResolveFlags::NO_MAGICLINKS
-                | ResolveFlags::NO_SYMLINKS
-                | ResolveFlags::NO_XDEV,
-        )
-    })
-    .map(File::from)
-}
-
-fn private(dir: &File, uid: u32) -> io::Result<()> {
-    let meta = dir.metadata()?;
-    if !meta.is_dir() || meta.uid() != uid || meta.mode() & 0o077 != 0 {
-        return Err(io::ErrorKind::PermissionDenied.into());
-    }
-    Ok(())
-}
-
-fn verify(dir: &File, name: &OsStr, lock: &File) -> io::Result<()> {
-    let held = lock.metadata()?;
-    let current = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)?;
-    if !held.is_file()
-        || held.len() != 0
-        || current.st_size != 0
-        || current.st_nlink != 1
-        || current.st_dev != held.dev()
-        || current.st_ino != held.ino()
-    {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
-    Ok(())
-}
-
 /// A pinned owner-only hics-fm directory in the runtime area.
 pub struct Root {
     dir: File,
     path: PathBuf,
     uid: u32,
+}
+
+/// Holds the underlying directory, marker lock and parent until teardown.
+pub struct PinnedLease {
+    root: Root,
+    mount: File,
+    lock: File,
+    path: PathBuf,
+    marker: String,
 }
 
 impl Root {
@@ -165,15 +128,6 @@ impl Root {
     }
 }
 
-/// Holds the underlying directory, marker lock and parent until teardown.
-pub struct PinnedLease {
-    root: Root,
-    mount: File,
-    lock: File,
-    path: PathBuf,
-    marker: String,
-}
-
 impl PinnedLease {
     /// Path for external mount helpers. Internal cleanup always uses the pinned parent.
     #[must_use]
@@ -196,6 +150,52 @@ impl Drop for PinnedLease {
             }
         }
     }
+}
+
+fn leaf(name: &OsStr) -> io::Result<()> {
+    if name.is_empty() || name == "." || name == ".." || name.as_bytes().contains(&b'/') {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(())
+}
+
+fn child(dir: &File, name: &str, flags: OFlags, mode: Mode) -> rustix::io::Result<File> {
+    retry(|| {
+        fs::openat2(
+            dir,
+            name,
+            flags | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+            mode,
+            ResolveFlags::BENEATH
+                | ResolveFlags::NO_MAGICLINKS
+                | ResolveFlags::NO_SYMLINKS
+                | ResolveFlags::NO_XDEV,
+        )
+    })
+    .map(File::from)
+}
+
+fn private(dir: &File, uid: u32) -> io::Result<()> {
+    let meta = dir.metadata()?;
+    if !meta.is_dir() || meta.uid() != uid || meta.mode() & 0o077 != 0 {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(())
+}
+
+fn verify(dir: &File, name: &OsStr, lock: &File) -> io::Result<()> {
+    let held = lock.metadata()?;
+    let current = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)?;
+    if !held.is_file()
+        || held.len() != 0
+        || current.st_size != 0
+        || current.st_nlink != 1
+        || current.st_dev != held.dev()
+        || current.st_ino != held.ino()
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(())
 }
 
 fn release_at(

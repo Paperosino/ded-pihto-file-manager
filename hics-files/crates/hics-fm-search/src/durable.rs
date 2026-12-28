@@ -9,49 +9,18 @@ use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
 use std::os::unix::ffi::OsStringExt;
 
+const RULES: [&str; 3] = [".gitignore", ".ignore", ".git/info/exclude"];
+const MARK: &str = ".hics-index";
+// Leave time for the worst permitted per-document extraction before the
+// five second deadline. An interrupted incremental replacement cannot be
+// reused as a complete snapshot, even if its directory timestamp matches.
+const CHECKPOINT_INTERVAL: Duration = Duration::from_secs(2);
+const RESCAN: &str = ".rescan";
+
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
 struct GlobalIgnore {
     path: Vec<u8>,
     stamp: Option<Stamp>,
-}
-fn global_ignore(respect: bool) -> Option<GlobalIgnore> {
-    if !respect {
-        return None;
-    }
-    let path = ignore::gitignore::gitconfig_excludes_path()?;
-    Some(GlobalIgnore {
-        stamp: path.metadata().ok().map(|m| stamp(&m)),
-        path: path.into_os_string().into_vec(),
-    })
-}
-
-const RULES: [&str; 3] = [".gitignore", ".ignore", ".git/info/exclude"];
-
-// A new rule above the selected root does not touch any indexed directory.
-// Store absence explicitly. A missing field in an old checkpoint forces a rebuild.
-fn inherited(root: &Path, respect: bool) -> Result<Vec<GlobalIgnore>> {
-    let mut rules = Vec::new();
-    if respect {
-        for parent in root.ancestors().skip(1) {
-            for name in RULES {
-                let path = parent.join(name);
-                let saved = match path.metadata() {
-                    Ok(meta) => Some(stamp(&meta)),
-                    Err(error)
-                        if matches!(
-                            error.kind(),
-                            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-                        ) =>
-                    {
-                        None
-                    },
-                    Err(error) => return Err(error.into()),
-                };
-                rules.push(GlobalIgnore { path: path.into_os_string().into_vec(), stamp: saved });
-            }
-        }
-    }
-    Ok(rules)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -78,6 +47,21 @@ struct Record {
     #[serde(default)]
     markers: std::collections::BTreeSet<Vec<u8>>,
     stamps: Vec<(Vec<u8>, Stamp)>,
+}
+
+pub(super) struct IndexLock(fs::File);
+
+/// Watches only directories confirmed by the filtered walk. Events are hints.
+/// A bounded wakeup suffices because refresh reconciles all stamps on every wake.
+pub(super) struct Changes {
+    _watcher: notify::RecommendedWatcher,
+    scope: Scope,
+    respect: bool,
+    inherited: Vec<GlobalIgnore>,
+    global: Option<GlobalIgnore>,
+    markers: Vec<Vec<u8>>,
+    cursor: std::cell::Cell<usize>,
+    events: std::sync::mpsc::Receiver<()>,
 }
 impl Record {
     fn binding(&self) -> Result<Scope> {
@@ -120,8 +104,6 @@ impl Record {
     }
 }
 
-pub(super) struct IndexLock(fs::File);
-
 impl Drop for IndexLock {
     fn drop(&mut self) {
         // Closing one fd does not release flock while a forked child still
@@ -131,6 +113,171 @@ impl Drop for IndexLock {
             crate::diagnostics::warn("durable", "hics-fm: index unlock failed", &error);
         }
     }
+}
+
+impl Changes {
+    /// # Errors: returns an error when the operation fails.
+    pub(super) fn attach(base: &Path, full: bool, cancel: &impl Fn() -> bool) -> Result<Self> {
+        use notify::{RecursiveMode, Watcher};
+        let lock = exclusive(base)?;
+        let watched_slot = slot::existing(&lock.0, full)?.ok_or("missing watched slot")?;
+        let index = Index::open(Catalog::new(&watched_slot)?)?;
+        let record: Record =
+            serde_json::from_str(&index.load_metas()?.payload.ok_or("missing payload")?)?;
+        if record.version != VERSION || record.cursor.is_some() {
+            return Err("incomplete scan".into());
+        }
+        let scope = record.binding()?;
+        let policies = record.inherited.ok_or("missing policy snapshot")?;
+        if policies != inherited(&scope.path, record.respect)? || !indexing_allowed(&scope.path)? {
+            return Err("scope policy changed".into());
+        }
+        let (tx, events) = std::sync::mpsc::sync_channel(1);
+        let signal = tx.clone();
+        let owner = std::thread::current();
+
+        let gap_slot = watched_slot.try_clone()?;
+        let mut watcher =
+            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                if !needs_wake(&watched_slot, event) {
+                    return;
+                }
+                use std::sync::mpsc::TrySendError;
+                match signal.try_send(()) {
+                    Ok(()) | Err(TrySendError::Full(())) => owner.unpark(), // one pending wake covers this event
+                    Err(TrySendError::Disconnected(())) => {}, // owner dropped the subscription
+                }
+            })?;
+        let mut attached = 0;
+        for (raw, expected) in &record.stamps {
+            if cancel() {
+                return Err("cancelled".into());
+            }
+            if !record.dirs.contains(raw) {
+                continue;
+            }
+            let path = Path::new(std::ffi::OsStr::from_bytes(raw));
+            let verify = || -> Result<()> {
+                let meta = scope.metadata(path)?;
+                if !meta.is_dir() || (meta.dev(), meta.ino()) != (expected.0, expected.1) {
+                    return Err("watch directory replaced".into());
+                }
+                Ok(())
+            };
+            verify()?;
+            watcher.watch(path, RecursiveMode::NonRecursive)?;
+            verify()?;
+            attached += 1;
+        }
+        if attached != record.dirs.len() {
+            return Err("missing watched directory stamp".into());
+        }
+        scope.verify()?;
+        // Close the gap between snapshot publication and watcher installation.
+        let mut reader = scope::StampReader::new(&scope);
+        for (raw, expected) in record.stamps {
+            if cancel() {
+                return Err("cancelled".into());
+            }
+            let path = Path::new(std::ffi::OsStr::from_bytes(&raw));
+            if !reader.read(path).is_ok_and(|(now, _)| now == expected) {
+                recovery::pending(&gap_slot)?;
+                if let Err(std::sync::mpsc::TrySendError::Disconnected(())) = tx.try_send(()) {
+                    return Err("subscription closed".into());
+                }
+                break;
+            }
+        }
+        Ok(Self {
+            _watcher: watcher,
+            events,
+            scope,
+            respect: record.respect,
+            inherited: policies,
+            global: record.global_ignore,
+            markers: record.markers.into_iter().collect(),
+            cursor: std::cell::Cell::new(0),
+        })
+    }
+    pub(super) fn policy_changed(&self) -> bool {
+        // Bound work per policy tick even for many excluded directories.
+        for _ in 0..self.markers.len().min(64) {
+            let i = self.cursor.get();
+            let Some(marker) = self.markers.get(i) else { return true };
+            self.cursor.set((i + 1) % self.markers.len());
+            if self.scope.metadata(Path::new(std::ffi::OsStr::from_bytes(marker))).is_err() {
+                return true;
+            }
+        }
+        self.scope.verify().is_err()
+            || !indexing_allowed(&self.scope.path).unwrap_or(false)
+            || global_ignore(self.respect) != self.global
+            || !inherited(&self.scope.path, self.respect)
+                .is_ok_and(|current| current == self.inherited)
+    }
+    #[cfg(test)]
+    pub(super) fn wait_for_notification(&self) -> Result<()> {
+        self.events.recv().map_err(|_| "watcher disconnected before notification")?;
+        Ok(())
+    }
+    pub(super) fn pending(&self) -> bool {
+        !matches!(self.events.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty))
+    }
+    pub(super) fn changed(&self, cancel: &impl Fn() -> bool) -> bool {
+        while !cancel() {
+            match self.events.recv_timeout(Duration::from_millis(50)) {
+                Ok(()) => {
+                    let end = Instant::now() + Duration::from_millis(250);
+                    while !cancel()
+                        && Instant::now() < end
+                        && self.events.recv_timeout(Duration::from_millis(35)).is_ok()
+                    {
+                    }
+                    return !cancel();
+                },
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {},
+                Err(_) => return false,
+            }
+        }
+        false
+    }
+}
+fn global_ignore(respect: bool) -> Option<GlobalIgnore> {
+    if !respect {
+        return None;
+    }
+    let path = ignore::gitignore::gitconfig_excludes_path()?;
+    Some(GlobalIgnore {
+        stamp: path.metadata().ok().map(|m| stamp(&m)),
+        path: path.into_os_string().into_vec(),
+    })
+}
+
+// A new rule above the selected root does not touch any indexed directory.
+// Store absence explicitly. A missing field in an old checkpoint forces a rebuild.
+fn inherited(root: &Path, respect: bool) -> Result<Vec<GlobalIgnore>> {
+    let mut rules = Vec::new();
+    if respect {
+        for parent in root.ancestors().skip(1) {
+            for name in RULES {
+                let path = parent.join(name);
+                let saved = match path.metadata() {
+                    Ok(meta) => Some(stamp(&meta)),
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                        ) =>
+                    {
+                        None
+                    },
+                    Err(error) => return Err(error.into()),
+                };
+                rules.push(GlobalIgnore { path: path.into_os_string().into_vec(), stamp: saved });
+            }
+        }
+    }
+    Ok(rules)
 }
 
 /// # Errors: returns an error when the operation fails.
@@ -241,11 +388,6 @@ pub(super) fn purge(guard: &IndexLock) -> Result<()> {
     }
     Ok(())
 }
-const MARK: &str = ".hics-index";
-// Leave time for the worst permitted per-document extraction before the
-// five second deadline. An interrupted incremental replacement cannot be
-// reused as a complete snapshot, even if its directory timestamp matches.
-const CHECKPOINT_INTERVAL: Duration = Duration::from_secs(2);
 
 fn interim(writer: &mut tantivy::IndexWriter, record: &mut Record) -> Result<()> {
     let version = std::mem::replace(&mut record.version, 0);
@@ -627,20 +769,6 @@ fn refresh(
     Ok(dirty.len())
 }
 
-/// Watches only directories confirmed by the filtered walk. Events are hints.
-/// A bounded wakeup suffices because refresh reconciles all stamps on every wake.
-pub(super) struct Changes {
-    _watcher: notify::RecommendedWatcher,
-    scope: Scope,
-    respect: bool,
-    inherited: Vec<GlobalIgnore>,
-    global: Option<GlobalIgnore>,
-    markers: Vec<Vec<u8>>,
-    cursor: std::cell::Cell<usize>,
-    events: std::sync::mpsc::Receiver<()>,
-}
-const RESCAN: &str = ".rescan";
-
 /// Persist loss before coalescing wakeups. A stale subscription can only mark
 /// the generation it was attached to, never the replacement at the same path.
 fn needs_wake(slot: &fs::File, event: notify::Result<notify::Event>) -> bool {
@@ -657,134 +785,6 @@ fn needs_wake(slot: &fs::File, event: notify::Result<notify::Event>) -> bool {
         crate::diagnostics::warn("durable", "search pending marker unavailable", &e);
     }
     true
-}
-
-impl Changes {
-    /// # Errors: returns an error when the operation fails.
-    pub(super) fn attach(base: &Path, full: bool, cancel: &impl Fn() -> bool) -> Result<Self> {
-        use notify::{RecursiveMode, Watcher};
-        let lock = exclusive(base)?;
-        let watched_slot = slot::existing(&lock.0, full)?.ok_or("missing watched slot")?;
-        let index = Index::open(Catalog::new(&watched_slot)?)?;
-        let record: Record =
-            serde_json::from_str(&index.load_metas()?.payload.ok_or("missing payload")?)?;
-        if record.version != VERSION || record.cursor.is_some() {
-            return Err("incomplete scan".into());
-        }
-        let scope = record.binding()?;
-        let policies = record.inherited.ok_or("missing policy snapshot")?;
-        if policies != inherited(&scope.path, record.respect)? || !indexing_allowed(&scope.path)? {
-            return Err("scope policy changed".into());
-        }
-        let (tx, events) = std::sync::mpsc::sync_channel(1);
-        let signal = tx.clone();
-        let owner = std::thread::current();
-
-        let gap_slot = watched_slot.try_clone()?;
-        let mut watcher =
-            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                if !needs_wake(&watched_slot, event) {
-                    return;
-                }
-                use std::sync::mpsc::TrySendError;
-                match signal.try_send(()) {
-                    Ok(()) | Err(TrySendError::Full(())) => owner.unpark(), // one pending wake covers this event
-                    Err(TrySendError::Disconnected(())) => {}, // owner dropped the subscription
-                }
-            })?;
-        let mut attached = 0;
-        for (raw, expected) in &record.stamps {
-            if cancel() {
-                return Err("cancelled".into());
-            }
-            if !record.dirs.contains(raw) {
-                continue;
-            }
-            let path = Path::new(std::ffi::OsStr::from_bytes(raw));
-            let verify = || -> Result<()> {
-                let meta = scope.metadata(path)?;
-                if !meta.is_dir() || (meta.dev(), meta.ino()) != (expected.0, expected.1) {
-                    return Err("watch directory replaced".into());
-                }
-                Ok(())
-            };
-            verify()?;
-            watcher.watch(path, RecursiveMode::NonRecursive)?;
-            verify()?;
-            attached += 1;
-        }
-        if attached != record.dirs.len() {
-            return Err("missing watched directory stamp".into());
-        }
-        scope.verify()?;
-        // Close the gap between snapshot publication and watcher installation.
-        let mut reader = scope::StampReader::new(&scope);
-        for (raw, expected) in record.stamps {
-            if cancel() {
-                return Err("cancelled".into());
-            }
-            let path = Path::new(std::ffi::OsStr::from_bytes(&raw));
-            if !reader.read(path).is_ok_and(|(now, _)| now == expected) {
-                recovery::pending(&gap_slot)?;
-                if let Err(std::sync::mpsc::TrySendError::Disconnected(())) = tx.try_send(()) {
-                    return Err("subscription closed".into());
-                }
-                break;
-            }
-        }
-        Ok(Self {
-            _watcher: watcher,
-            events,
-            scope,
-            respect: record.respect,
-            inherited: policies,
-            global: record.global_ignore,
-            markers: record.markers.into_iter().collect(),
-            cursor: std::cell::Cell::new(0),
-        })
-    }
-    pub(super) fn policy_changed(&self) -> bool {
-        // Bound work per policy tick even for many excluded directories.
-        for _ in 0..self.markers.len().min(64) {
-            let i = self.cursor.get();
-            let Some(marker) = self.markers.get(i) else { return true };
-            self.cursor.set((i + 1) % self.markers.len());
-            if self.scope.metadata(Path::new(std::ffi::OsStr::from_bytes(marker))).is_err() {
-                return true;
-            }
-        }
-        self.scope.verify().is_err()
-            || !indexing_allowed(&self.scope.path).unwrap_or(false)
-            || global_ignore(self.respect) != self.global
-            || !inherited(&self.scope.path, self.respect)
-                .is_ok_and(|current| current == self.inherited)
-    }
-    #[cfg(test)]
-    pub(super) fn wait_for_notification(&self) -> Result<()> {
-        self.events.recv().map_err(|_| "watcher disconnected before notification")?;
-        Ok(())
-    }
-    pub(super) fn pending(&self) -> bool {
-        !matches!(self.events.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty))
-    }
-    pub(super) fn changed(&self, cancel: &impl Fn() -> bool) -> bool {
-        while !cancel() {
-            match self.events.recv_timeout(Duration::from_millis(50)) {
-                Ok(()) => {
-                    let end = Instant::now() + Duration::from_millis(250);
-                    while !cancel()
-                        && Instant::now() < end
-                        && self.events.recv_timeout(Duration::from_millis(35)).is_ok()
-                    {
-                    }
-                    return !cancel();
-                },
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {},
-                Err(_) => return false,
-            }
-        }
-        false
-    }
 }
 
 /// # Errors: returns an error when the operation fails.

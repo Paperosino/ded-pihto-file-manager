@@ -7,6 +7,8 @@ use std::{
     sync::OnceLock,
 };
 
+static PROFILE: OnceLock<Option<QtProfile>> = OnceLock::new();
+
 /// Host-selected persistent directories for one Qt process.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -44,8 +46,6 @@ impl QtProfile {
         &self.state
     }
 }
-
-static PROFILE: OnceLock<Option<QtProfile>> = OnceLock::new();
 
 pub(crate) fn bind(profile: Option<&QtProfile>) -> bool {
     PROFILE.get_or_init(|| profile.cloned()).as_ref() == profile

@@ -24,6 +24,16 @@ pub struct SymlinkCopyOptions {
     /// A symlink O_PATH descriptor itself cannot be fsynced as a regular data file.
     pub sync_parent: bool,
 }
+/// One newly created literal symlink, not an ownership or Undo token.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SymlinkCopyReceipt {
+    /// Post-creation identity of the link inode.
+    pub identity: LocalIdentity,
+    /// Number of literal link bytes, not the referent's data size.
+    pub link_bytes: u64,
+    /// Explicit nonfatal attribute losses.
+    pub warnings: CopyWarnings,
+}
 impl SymlinkCopyOptions {
     /// Literal link with no optional metadata, strict parent durability and no
     /// silent degradation. Callers restoring a captured policy must validate it.
@@ -84,14 +94,4 @@ impl SymlinkCopyOptions {
         }
         Ok(())
     }
-}
-/// One newly created literal symlink, not an ownership or Undo token.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct SymlinkCopyReceipt {
-    /// Post-creation identity of the link inode.
-    pub identity: LocalIdentity,
-    /// Number of literal link bytes, not the referent's data size.
-    pub link_bytes: u64,
-    /// Explicit nonfatal attribute losses.
-    pub warnings: CopyWarnings,
 }

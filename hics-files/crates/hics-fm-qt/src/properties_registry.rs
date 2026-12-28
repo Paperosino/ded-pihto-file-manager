@@ -21,6 +21,8 @@ enum Format {
     Timestamp,
     Mime,
 }
+#[derive(Default, Serialize, Deserialize, PartialEq, Debug)]
+pub(crate) struct Summary(BTreeMap<PropertyId, PropertyValue>);
 impl PropertyId {
     fn format(self) -> Format {
         match self {
@@ -50,8 +52,6 @@ impl PropertyId {
         }
     }
 }
-#[derive(Default, Serialize, Deserialize, PartialEq, Debug)]
-pub(crate) struct Summary(BTreeMap<PropertyId, PropertyValue>);
 impl Summary {
     pub(crate) fn add(&mut self, mime: &str, size: Option<u64>, seconds: Option<i64>) {
         use PropertyId::{Count, Earliest, Latest, Size, Types};

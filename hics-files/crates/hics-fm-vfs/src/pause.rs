@@ -20,6 +20,12 @@ pub struct PauseObservation {
     requested: bool,
     parked: usize,
 }
+/// Shared cooperative gate. Waiting never polls or interrupts an in-flight syscall.
+#[derive(Debug)]
+pub struct CopyPause {
+    state: watch::Sender<PauseObservation>,
+}
+struct Parked<'a>(&'a CopyPause);
 impl PauseObservation {
     /// Interpret the latest request and parked worker acknowledgement.
     #[must_use]
@@ -33,17 +39,11 @@ impl PauseObservation {
         }
     }
 }
-/// Shared cooperative gate. Waiting never polls or interrupts an in-flight syscall.
-#[derive(Debug)]
-pub struct CopyPause {
-    state: watch::Sender<PauseObservation>,
-}
 impl Default for CopyPause {
     fn default() -> Self {
         Self { state: watch::channel(PauseObservation::default()).0 }
     }
 }
-struct Parked<'a>(&'a CopyPause);
 impl Drop for Parked<'_> {
     fn drop(&mut self) {
         self.0.state.send_modify(|state| state.parked = state.parked.saturating_sub(1));

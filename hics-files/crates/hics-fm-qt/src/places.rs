@@ -90,46 +90,6 @@ impl Drop for PlacesModelRust {
         }
     }
 }
-// One version byte and a bit per section. Reject unknown versions rather
-// than overwriting newer preferences when downgrading.
-fn section_state(parent: &std::path::Path, toggle: Option<i32>) -> io::Result<i32> {
-    let path = parent.with_file_name("places-sections");
-    if toggle.is_some_and(|bit| !matches!(bit, 1 | 2 | 4 | 8)) {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let edit = toggle.map(|_| bookmarks::Edit::begin(&path, 2)).transpose()?;
-    let data = match &edit {
-        Some(doc) => doc.read()?,
-        None => match crate::view_store::pinned::Document::existing(&path, 2) {
-            Ok(doc) => doc.read()?,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-            Err(e) => return Err(e),
-        },
-    };
-    let mut bits = match data.as_deref() {
-        Some([1, v @ 0..=15]) => i32::from(*v),
-        None => 0,
-        _ => return Err(io::ErrorKind::InvalidData.into()),
-    };
-    if let (Some(bit), Some(doc)) = (toggle, edit) {
-        bits ^= bit;
-        doc.publish(&[1, u8::try_from(bits).map_err(io::Error::other)?])?;
-    }
-    Ok(bits)
-}
-
-fn paths_for(profile: &crate::QtProfile) -> [PathBuf; 3] {
-    let base = profile.search.config_root();
-    [
-        base.join("user-dirs.dirs"),
-        base.join("user-dirs.locale"),
-        base.join("hics-fm/bookmarks.toml"),
-    ]
-}
-fn profile() -> io::Result<&'static crate::QtProfile> {
-    crate::qt_profile::current()
-        .ok_or_else(|| io::Error::other("missing XDG configuration directory"))
-}
 
 impl crate::QtProfile {
     /// Read the places projection without installing a process-wide Qt session.
@@ -139,201 +99,6 @@ impl crate::QtProfile {
     pub fn places_json(&self) -> io::Result<String> {
         snapshot(self).map(|(entries, _)| entries)
     }
-}
-fn local_path(uri: &str) -> Option<PathBuf> {
-    let uri = Uri::parse(uri).ok()?;
-    let bytes = crate::model::local_uri_bytes(&uri).ok()?;
-    Some(PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
-}
-// REQ-SRC-102. A routable server bookmark is not proof of connectivity.
-// Do not contact a server (or ask for credentials) during sidebar refresh.
-fn remote_target(text: &str) -> Option<String> {
-    let (scheme, tail) = text.split_once("://")?;
-    if matches!(scheme, "file" | "archive" | "search")
-        || !hics_fm_storage::valid_server_address(text)
-        || bookmarks::canonical_uri(text).is_err()
-    {
-        return None;
-    }
-    Some(format!("{}://{tail}", scheme.to_ascii_lowercase()))
-}
-
-fn archive_target(text: &str) -> bool {
-    text.starts_with("archive://")
-        && hics_fm_backend_archive::Address::parse(text, 2).is_ok()
-        && Uri::parse(text).is_ok()
-}
-
-fn favorite(text: &str) -> Option<Change> {
-    let address = bookmarks::canonical_uri(text).ok()?;
-    let (uri, title) = if address.starts_with("file://") || archive_target(&address) {
-        let local = Uri::parse(&address).ok()?;
-        let path = local.path_bytes();
-        let name = path.split(|&v| v == b'/').rfind(|leaf| !leaf.is_empty()).unwrap_or(b"/");
-        let name = if local.is_archive() && address.ends_with("!/") {
-            name.strip_suffix(b"!").unwrap_or(name)
-        } else {
-            name
-        };
-        let label = String::from_utf8_lossy(name).into_owned();
-        (address, label)
-    } else {
-        let server = remote_target(&address)?;
-        let (_, tail) = server.split_once("://")?;
-        let title = tail.trim_end_matches('/').to_owned();
-        (server, title)
-    };
-    let mut label = String::new();
-    for c in title.chars().filter(|c| !c.is_control()) {
-        if label.len() + c.len_utf8() > 256 {
-            break;
-        }
-        label.push(c);
-    }
-    if label.trim().is_empty() {
-        label = uri.chars().take(64).collect();
-    }
-    Some(Change::Add { uri, label })
-}
-
-fn row(id: &str, uri: &str, label: &str, icon: &str, group: &str, kind: &str) -> Value {
-    let available = local_path(uri).is_some_and(|path| path.is_dir())
-        || archive_target(uri)
-        || remote_target(uri).is_some();
-    let badge = if available {
-        ""
-    } else if uri.starts_with("file://") {
-        "unavailable"
-    } else {
-        "backend"
-    };
-    json!({"id":id,"uri":uri,"label":label,"icon":icon,"group":group,"kind":kind,
-        "badge":badge,"available":available,"bookmarkId":"","bookmarkIndex":-1})
-}
-fn system_rows(home: Option<&[u8]>, body: &[u8], locale: &[u8]) -> Vec<Value> {
-    let mut rows = vec![row("root", "file:///", "", "hard_drive", "places", "system")];
-    let Some(home) = home.filter(|home| view_store::path_uri(home).is_some()) else { return rows };
-    if let Some(uri) = view_store::path_uri(home) {
-        rows.insert(0, row("home", &uri, "", "home", "places", "system"));
-    }
-    let localized = !locale.trim_ascii().is_empty() && std::str::from_utf8(locale).is_ok();
-    for (key, suffix) in view_store::USER_DIRS {
-        let mut path = home.to_vec();
-        if !path.ends_with(b"/") {
-            path.push(b'/');
-        }
-        path.extend_from_slice(suffix);
-        let mut configured = false;
-        for line in body.split(|byte| *byte == b'\n') {
-            let mut pair = line.splitn(2, |byte| *byte == b'=');
-            let (Some(key_name), Some(assignment)) = (pair.next(), pair.next()) else { continue };
-            if key_name.trim_ascii() == key.as_bytes() {
-                if let Some(value) = view_store::user_dir_value(assignment, Some(home))
-                    .filter(|value| view_store::path_uri(value).is_some())
-                {
-                    path = value;
-                    configured = true;
-                }
-            }
-        }
-        let Some(uri) = view_store::path_uri(&path) else { continue };
-        // xdg-user-dirs disables an item by pointing it to HOME. Avoid eight copies.
-        if view_store::path_uri(home).as_deref() == Some(&uri) {
-            continue;
-        }
-        let label = if localized && configured {
-            PathBuf::from(std::ffi::OsString::from_vec(path))
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| String::from_utf8_lossy(suffix).into_owned())
-        } else {
-            String::from_utf8_lossy(suffix).into_owned()
-        };
-        let icon = match key {
-            "XDG_DESKTOP_DIR" => "desktop_windows",
-            "XDG_DOCUMENTS_DIR" => "description",
-            "XDG_DOWNLOAD_DIR" => "download",
-            "XDG_MUSIC_DIR" => "music_note",
-            "XDG_PICTURES_DIR" => "image",
-            "XDG_VIDEOS_DIR" => "video_library",
-            "XDG_PUBLICSHARE_DIR" => "folder_shared",
-            _ => "folder",
-        };
-        // Same canonical URI retains the stable first system identity.
-        if rows.iter().any(|row| row.get("uri").and_then(|v| v.as_str()) == Some(uri.as_str())) {
-            continue;
-        }
-        rows.push(row(key, &uri, &label, icon, "places", "xdg"));
-    }
-    rows
-}
-/// Read the same places as the sidebar without starting a GUI or watcher.
-///
-/// # Errors
-/// Returns configuration and snapshot read errors.
-pub fn places_json() -> io::Result<String> {
-    profile()?.places_json()
-}
-
-// Do not use row(): its availability check visits the target. Search scopes
-// can be offline mounts and are opened only by the explicit VFS list call.
-fn saved_rows(paths: &crate::SearchPaths) -> Result<Vec<Value>, hics_fm_search::SearchError> {
-    use hics_fm_search::saved;
-    saved::list(paths)?
-        .into_iter()
-        .filter(|search| search.show_in_places)
-        .map(|search| {
-            let uri = saved::saved_uri(&search.id)?;
-            Ok(json!({
-                "id":format!("saved:{}",search.id), "uri":uri.as_str(),
-                "label":search.name, "icon":"search", "group":"places", "kind":"saved",
-                "badge":"", "available":true, "bookmarkId":"", "bookmarkIndex":-1
-            }))
-        })
-        .collect()
-}
-
-fn snapshot(profile: &crate::QtProfile) -> io::Result<(String, bool)> {
-    let home = view_store::home_bytes();
-    let [dirs, locale_file, marks] = &paths_for(profile);
-    let body = view_store::read_bounded(dirs, 64 * 1024)?.unwrap_or_default();
-    let locale = view_store::read_bounded(locale_file, 256)?.unwrap_or_default();
-    let mut rows = system_rows(home.as_deref(), &body, &locale);
-    for (index, bookmark) in bookmarks::load(marks)?.into_iter().enumerate() {
-        if let Some(row) = rows
-            .iter_mut()
-            .find(|row| row.get("uri").and_then(|v| v.as_str()) == Some(bookmark.uri.as_str()))
-        {
-            let fields =
-                row.as_object_mut().ok_or_else(|| io::Error::other("invalid bookmark row"))?;
-            fields.insert("bookmarkId".into(), json!(bookmark.id));
-            fields.insert("bookmarkIndex".into(), json!(index));
-            fields.insert("label".into(), json!(bookmark.label));
-            continue;
-        }
-        let mut item = row(
-            &bookmark.id,
-            &bookmark.uri,
-            &bookmark.label,
-            &bookmark.icon,
-            "bookmarks",
-            "bookmark",
-        );
-        let fields =
-            item.as_object_mut().ok_or_else(|| io::Error::other("invalid bookmark row"))?;
-        fields.insert("bookmarkId".into(), json!(bookmark.id));
-        fields.insert("bookmarkIndex".into(), json!(index));
-        rows.push(item);
-    }
-    let saved = saved_rows(&profile.search);
-    let saved_error = saved.is_err();
-    match saved {
-        Ok(items) => rows.extend(items),
-        Err(error) => {
-            tracing::warn!(target: "hics_files", component = "places", kind = ?std::mem::discriminant(&error), "saved searches unavailable")
-        },
-    }
-    Ok((serde_json::to_string(&rows).map_err(io::Error::other)?, saved_error))
 }
 impl qobject::PlacesModel {
     fn set_entries(mut self: Pin<&mut Self>, value: QString) {
@@ -552,6 +317,241 @@ impl qobject::PlacesModel {
             }));
         });
     }
+}
+// One version byte and a bit per section. Reject unknown versions rather
+// than overwriting newer preferences when downgrading.
+fn section_state(parent: &std::path::Path, toggle: Option<i32>) -> io::Result<i32> {
+    let path = parent.with_file_name("places-sections");
+    if toggle.is_some_and(|bit| !matches!(bit, 1 | 2 | 4 | 8)) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let edit = toggle.map(|_| bookmarks::Edit::begin(&path, 2)).transpose()?;
+    let data = match &edit {
+        Some(doc) => doc.read()?,
+        None => match crate::view_store::pinned::Document::existing(&path, 2) {
+            Ok(doc) => doc.read()?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        },
+    };
+    let mut bits = match data.as_deref() {
+        Some([1, v @ 0..=15]) => i32::from(*v),
+        None => 0,
+        _ => return Err(io::ErrorKind::InvalidData.into()),
+    };
+    if let (Some(bit), Some(doc)) = (toggle, edit) {
+        bits ^= bit;
+        doc.publish(&[1, u8::try_from(bits).map_err(io::Error::other)?])?;
+    }
+    Ok(bits)
+}
+
+fn paths_for(profile: &crate::QtProfile) -> [PathBuf; 3] {
+    let base = profile.search.config_root();
+    [
+        base.join("user-dirs.dirs"),
+        base.join("user-dirs.locale"),
+        base.join("hics-fm/bookmarks.toml"),
+    ]
+}
+fn profile() -> io::Result<&'static crate::QtProfile> {
+    crate::qt_profile::current()
+        .ok_or_else(|| io::Error::other("missing XDG configuration directory"))
+}
+fn local_path(uri: &str) -> Option<PathBuf> {
+    let uri = Uri::parse(uri).ok()?;
+    let bytes = crate::model::local_uri_bytes(&uri).ok()?;
+    Some(PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
+}
+// REQ-SRC-102. A routable server bookmark is not proof of connectivity.
+// Do not contact a server (or ask for credentials) during sidebar refresh.
+fn remote_target(text: &str) -> Option<String> {
+    let (scheme, tail) = text.split_once("://")?;
+    if matches!(scheme, "file" | "archive" | "search")
+        || !hics_fm_storage::valid_server_address(text)
+        || bookmarks::canonical_uri(text).is_err()
+    {
+        return None;
+    }
+    Some(format!("{}://{tail}", scheme.to_ascii_lowercase()))
+}
+
+fn archive_target(text: &str) -> bool {
+    text.starts_with("archive://")
+        && hics_fm_backend_archive::Address::parse(text, 2).is_ok()
+        && Uri::parse(text).is_ok()
+}
+
+fn favorite(text: &str) -> Option<Change> {
+    let address = bookmarks::canonical_uri(text).ok()?;
+    let (uri, title) = if address.starts_with("file://") || archive_target(&address) {
+        let local = Uri::parse(&address).ok()?;
+        let path = local.path_bytes();
+        let name = path.split(|&v| v == b'/').rfind(|leaf| !leaf.is_empty()).unwrap_or(b"/");
+        let name = if local.is_archive() && address.ends_with("!/") {
+            name.strip_suffix(b"!").unwrap_or(name)
+        } else {
+            name
+        };
+        let label = String::from_utf8_lossy(name).into_owned();
+        (address, label)
+    } else {
+        let server = remote_target(&address)?;
+        let (_, tail) = server.split_once("://")?;
+        let title = tail.trim_end_matches('/').to_owned();
+        (server, title)
+    };
+    let mut label = String::new();
+    for c in title.chars().filter(|c| !c.is_control()) {
+        if label.len() + c.len_utf8() > 256 {
+            break;
+        }
+        label.push(c);
+    }
+    if label.trim().is_empty() {
+        label = uri.chars().take(64).collect();
+    }
+    Some(Change::Add { uri, label })
+}
+
+fn row(id: &str, uri: &str, label: &str, icon: &str, group: &str, kind: &str) -> Value {
+    let available = local_path(uri).is_some_and(|path| path.is_dir())
+        || archive_target(uri)
+        || remote_target(uri).is_some();
+    let badge = if available {
+        ""
+    } else if uri.starts_with("file://") {
+        "unavailable"
+    } else {
+        "backend"
+    };
+    json!({"id":id,"uri":uri,"label":label,"icon":icon,"group":group,"kind":kind,
+        "badge":badge,"available":available,"bookmarkId":"","bookmarkIndex":-1})
+}
+fn system_rows(home: Option<&[u8]>, body: &[u8], locale: &[u8]) -> Vec<Value> {
+    let mut rows = vec![row("root", "file:///", "", "hard_drive", "places", "system")];
+    let Some(home) = home.filter(|home| view_store::path_uri(home).is_some()) else { return rows };
+    if let Some(uri) = view_store::path_uri(home) {
+        rows.insert(0, row("home", &uri, "", "home", "places", "system"));
+    }
+    let localized = !locale.trim_ascii().is_empty() && std::str::from_utf8(locale).is_ok();
+    for (key, suffix) in view_store::USER_DIRS {
+        let mut path = home.to_vec();
+        if !path.ends_with(b"/") {
+            path.push(b'/');
+        }
+        path.extend_from_slice(suffix);
+        let mut configured = false;
+        for line in body.split(|byte| *byte == b'\n') {
+            let mut pair = line.splitn(2, |byte| *byte == b'=');
+            let (Some(key_name), Some(assignment)) = (pair.next(), pair.next()) else { continue };
+            if key_name.trim_ascii() == key.as_bytes() {
+                if let Some(value) = view_store::user_dir_value(assignment, Some(home))
+                    .filter(|value| view_store::path_uri(value).is_some())
+                {
+                    path = value;
+                    configured = true;
+                }
+            }
+        }
+        let Some(uri) = view_store::path_uri(&path) else { continue };
+        // xdg-user-dirs disables an item by pointing it to HOME. Avoid eight copies.
+        if view_store::path_uri(home).as_deref() == Some(&uri) {
+            continue;
+        }
+        let label = if localized && configured {
+            PathBuf::from(std::ffi::OsString::from_vec(path))
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| String::from_utf8_lossy(suffix).into_owned())
+        } else {
+            String::from_utf8_lossy(suffix).into_owned()
+        };
+        let icon = match key {
+            "XDG_DESKTOP_DIR" => "desktop_windows",
+            "XDG_DOCUMENTS_DIR" => "description",
+            "XDG_DOWNLOAD_DIR" => "download",
+            "XDG_MUSIC_DIR" => "music_note",
+            "XDG_PICTURES_DIR" => "image",
+            "XDG_VIDEOS_DIR" => "video_library",
+            "XDG_PUBLICSHARE_DIR" => "folder_shared",
+            _ => "folder",
+        };
+        // Same canonical URI retains the stable first system identity.
+        if rows.iter().any(|row| row.get("uri").and_then(|v| v.as_str()) == Some(uri.as_str())) {
+            continue;
+        }
+        rows.push(row(key, &uri, &label, icon, "places", "xdg"));
+    }
+    rows
+}
+/// Read the same places as the sidebar without starting a GUI or watcher.
+///
+/// # Errors
+/// Returns configuration and snapshot read errors.
+pub fn places_json() -> io::Result<String> {
+    profile()?.places_json()
+}
+
+// Do not use row(): its availability check visits the target. Search scopes
+// can be offline mounts and are opened only by the explicit VFS list call.
+fn saved_rows(paths: &crate::SearchPaths) -> Result<Vec<Value>, hics_fm_search::SearchError> {
+    use hics_fm_search::saved;
+    saved::list(paths)?
+        .into_iter()
+        .filter(|search| search.show_in_places)
+        .map(|search| {
+            let uri = saved::saved_uri(&search.id)?;
+            Ok(json!({
+                "id":format!("saved:{}",search.id), "uri":uri.as_str(),
+                "label":search.name, "icon":"search", "group":"places", "kind":"saved",
+                "badge":"", "available":true, "bookmarkId":"", "bookmarkIndex":-1
+            }))
+        })
+        .collect()
+}
+
+fn snapshot(profile: &crate::QtProfile) -> io::Result<(String, bool)> {
+    let home = view_store::home_bytes();
+    let [dirs, locale_file, marks] = &paths_for(profile);
+    let body = view_store::read_bounded(dirs, 64 * 1024)?.unwrap_or_default();
+    let locale = view_store::read_bounded(locale_file, 256)?.unwrap_or_default();
+    let mut rows = system_rows(home.as_deref(), &body, &locale);
+    for (index, bookmark) in bookmarks::load(marks)?.into_iter().enumerate() {
+        if let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.get("uri").and_then(|v| v.as_str()) == Some(bookmark.uri.as_str()))
+        {
+            let fields =
+                row.as_object_mut().ok_or_else(|| io::Error::other("invalid bookmark row"))?;
+            fields.insert("bookmarkId".into(), json!(bookmark.id));
+            fields.insert("bookmarkIndex".into(), json!(index));
+            fields.insert("label".into(), json!(bookmark.label));
+            continue;
+        }
+        let mut item = row(
+            &bookmark.id,
+            &bookmark.uri,
+            &bookmark.label,
+            &bookmark.icon,
+            "bookmarks",
+            "bookmark",
+        );
+        let fields =
+            item.as_object_mut().ok_or_else(|| io::Error::other("invalid bookmark row"))?;
+        fields.insert("bookmarkId".into(), json!(bookmark.id));
+        fields.insert("bookmarkIndex".into(), json!(index));
+        rows.push(item);
+    }
+    let saved = saved_rows(&profile.search);
+    let saved_error = saved.is_err();
+    match saved {
+        Ok(items) => rows.extend(items),
+        Err(error) => {
+            tracing::warn!(target: "hics_files", component = "places", kind = ?std::mem::discriminant(&error), "saved searches unavailable")
+        },
+    }
+    Ok((serde_json::to_string(&rows).map_err(io::Error::other)?, saved_error))
 }
 async fn watch(token: CancellationToken, notify: impl Fn()) -> io::Result<()> {
     use view_store::important_places_watch::Observation;

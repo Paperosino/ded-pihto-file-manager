@@ -14,6 +14,23 @@ pub enum Value {
     /// Width then height, in pixels.
     Dimensions(u32, u32),
 }
+
+/// A compiled-in provider may extend the registry without owning paths or opening files.
+pub trait Provider: Send + Sync {
+    /// Return the alignment class for recognized identifiers.
+    fn numeric(&self, id: &str) -> Option<bool>;
+    /// Read one cell from the already pinned file. Missing values are distinct from zero.
+    fn read(&self, id: &str, file: &File) -> Option<Value>;
+}
+
+/// Validated property with its provider. Identifiers are stable across translations.
+pub struct PropertyId<'a> {
+    id: &'a str,
+    provider: &'a dyn Provider,
+    numeric: bool,
+}
+
+struct Native;
 impl Value {
     /// Bounded single-line label suitable for a plain-text cell.
     #[must_use]
@@ -43,21 +60,6 @@ impl Value {
             },
         }
     }
-}
-
-/// A compiled-in provider may extend the registry without owning paths or opening files.
-pub trait Provider: Send + Sync {
-    /// Return the alignment class for recognized identifiers.
-    fn numeric(&self, id: &str) -> Option<bool>;
-    /// Read one cell from the already pinned file. Missing values are distinct from zero.
-    fn read(&self, id: &str, file: &File) -> Option<Value>;
-}
-
-/// Validated property with its provider. Identifiers are stable across translations.
-pub struct PropertyId<'a> {
-    id: &'a str,
-    provider: &'a dyn Provider,
-    numeric: bool,
 }
 impl<'a> PropertyId<'a> {
     /// Resolve against built-ins and one application provider. Built-ins take precedence.
@@ -90,8 +92,6 @@ impl<'a> PropertyId<'a> {
         }
     }
 }
-
-struct Native;
 impl Provider for Native {
     fn numeric(&self, id: &str) -> Option<bool> {
         match id {

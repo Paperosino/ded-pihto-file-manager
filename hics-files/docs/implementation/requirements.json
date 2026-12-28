@@ -4232,17 +4232,18 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 353,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/check-rust-order.py",
         "qa/rust-contracts/src/bin/rust-order.rs",
-        "qa/eng-016/acceptance.py"
+        "qa/eng-016/acceptance.py",
+        "scripts/rust-order-reorder.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-016.json",
-        "docs/implementation/audits/eng016-0901.md"
-      ],
-      "remaining": "В run170 обнаружено 516 обратных переходов в 226 из 567 файлов. Проверить порядок либо обосновать отступления. Перечень в eng016-0901.md относится к прежней ревизии."
+        "docs/implementation/audits/eng016-1b2a1094.md",
+        "scripts/test-rust-order-reorder.py"
+      ]
     },
     {
       "id": "REQ-ENG-017",

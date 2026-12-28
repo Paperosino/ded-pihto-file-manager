@@ -6,6 +6,10 @@ use std::io::{self, Read};
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
+// XDG caches are replaceable inputs, not a reason to block the application
+// on a FIFO or allocate the whole address space for a bogus sparse file.
+const CACHE_LIMIT: u64 = 64 * 1024 * 1024;
+
 pub(super) struct Source<'a> {
     parent: File,
     leaf: &'a [u8],
@@ -56,10 +60,6 @@ impl<'a> Source<'a> {
         Ok(file)
     }
 }
-
-// XDG caches are replaceable inputs, not a reason to block the application
-// on a FIFO or allocate the whole address space for a bogus sparse file.
-const CACHE_LIMIT: u64 = 64 * 1024 * 1024;
 pub(super) fn read_cache(path: &Path) -> io::Result<Vec<u8>> {
     let source = Source::pin(path)?;
     let file = if source.metadata.is_symlink() {

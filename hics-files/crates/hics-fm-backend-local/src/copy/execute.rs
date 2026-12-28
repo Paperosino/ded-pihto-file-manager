@@ -1,5 +1,14 @@
 use super::*;
 
+struct WindowTarget<'a> {
+    root: &'a File,
+    parent: &'a [u8],
+    name: CString,
+    fd: &'a File,
+    identity: hics_fm_vfs::LocalIdentity,
+    descriptors: &'a mut Option<crate::namespace::ProcDirectory>,
+}
+
 pub(crate) fn copy_inner(
     from: &Uri,
     to: &Uri,
@@ -31,15 +40,6 @@ fn window_source(root: &File, from: &Uri, context: &OpContext) -> Result<File, V
         Err(rustix::io::Errno::XDEV) => crate::prepare::pin_copy_source(from, context),
         result => result.map(File::from).map_err(|e| VfsError::from_io(e.into(), from)),
     }
-}
-
-struct WindowTarget<'a> {
-    root: &'a File,
-    parent: &'a [u8],
-    name: CString,
-    fd: &'a File,
-    identity: hics_fm_vfs::LocalIdentity,
-    descriptors: &'a mut Option<crate::namespace::ProcDirectory>,
 }
 
 pub(super) fn private_window(

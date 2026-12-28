@@ -1,5 +1,6 @@
 //! Shared Linux mount classification for watch and listing scheduling.
 pub mod lease;
+pub use priority::{Foreground, Maintenance};
 use std::{
     ffi::OsStr,
     fs::File,
@@ -8,46 +9,28 @@ use std::{
     path::Path,
     sync::{Arc, Mutex},
 };
-/// Decode kernel mountinfo field escapes, preserving non-UTF8 bytes.
-pub fn unescape(mut bytes: &[u8]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(bytes.len());
-    while let Some((&byte, rest)) = bytes.split_first() {
-        bytes = rest;
-        if byte == b'\\' {
-            let (octal, tail) = bytes.split_at_checked(3)?;
-            out.push(match octal {
-                b"040" => b' ',
-                b"011" => b'\t',
-                b"012" => b'\n',
-                b"134" => b'\\',
-                _ => return None,
-            });
-            bytes = tail;
-        } else {
-            out.push(byte);
-        }
-    }
-    Some(out)
-}
 
 /// Classify using mountinfo without statting a possibly blocked mount point.
 mod priority;
 mod volume;
-pub use priority::{Foreground, Maintenance};
 pub use volume::{Volume, VolumeKey, pseudo, share_id, uuid_id};
 
-fn mount_record(line: &[u8]) -> Option<(std::path::PathBuf, Option<MountedKind>)> {
-    let mut fields = line.split(|b| *b == b' ');
-    let mount = unescape(fields.nth(4)?)?;
-    fields.find(|f| *f == b"-")?;
-    let kind = match fields.next()? {
-        b"cifs" | b"smb3" => Some(MountedKind::Smb),
-        b"nfs" | b"nfs4" => Some(MountedKind::Nfs),
-        fs if fs.starts_with(b"fuse.") => Some(MountedKind::Fuse),
-        _ => None,
-    };
-    Some((Path::new(OsStr::from_bytes(&mount)).to_owned(), kind))
-}
+/// Upper bound for individual observations even when the kernel cannot interrupt a syscall.
+pub const STAT_LIMIT: std::time::Duration = std::time::Duration::from_secs(4);
+/// Bound the first listing response from a user-space mount.
+pub const FIRST_BATCH: std::time::Duration = std::time::Duration::from_secs(5);
+/// Foreground attribute revalidation interval for remote volumes.
+pub const ACTIVE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
+/// Background attribute revalidation interval.
+pub const BACKGROUND_TTL: std::time::Duration = std::time::Duration::from_secs(30);
+static ISSUES: std::sync::Mutex<std::collections::BTreeMap<u64, MountIssue>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+static CACHE: Mutex<Cache> =
+    Mutex::new(Cache { current: None, retired: None, next_proc_read: None });
+static NATIVE: std::sync::OnceLock<Reader> = std::sync::OnceLock::new();
+static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static REMOVALS: std::sync::LazyLock<tokio::sync::broadcast::Sender<VolumeRemoved>> =
+    std::sync::LazyLock::new(|| tokio::sync::broadcast::channel(32).0);
 
 /// Mounted paths with blocking remote directory operations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,15 +44,6 @@ pub enum MountedKind {
     Fuse,
 }
 
-/// Upper bound for individual observations even when the kernel cannot interrupt a syscall.
-pub const STAT_LIMIT: std::time::Duration = std::time::Duration::from_secs(4);
-/// Bound the first listing response from a user-space mount.
-pub const FIRST_BATCH: std::time::Duration = std::time::Duration::from_secs(5);
-/// Foreground attribute revalidation interval for remote volumes.
-pub const ACTIVE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
-/// Background attribute revalidation interval.
-pub const BACKGROUND_TTL: std::time::Duration = std::time::Duration::from_secs(30);
-
 /// Observed volume state, keyed by Linux mount ID, never by server address.
 #[derive(Clone, Copy, Eq, PartialEq, Debug)]
 #[non_exhaustive]
@@ -78,34 +52,6 @@ pub enum MountIssue {
     Stale,
     /// A userspace filesystem stopped serving requests.
     Disconnected,
-}
-static ISSUES: std::sync::Mutex<std::collections::BTreeMap<u64, MountIssue>> =
-    std::sync::Mutex::new(std::collections::BTreeMap::new());
-/// Mark the failing mount until a successful fresh probe.
-pub fn mark(id: u64, issue: Option<MountIssue>) {
-    let mut map = ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(issue) = issue {
-        if map.len() >= 256 && !map.contains_key(&id) {
-            map.pop_first();
-        }
-        map.insert(id, issue);
-    } else {
-        map.remove(&id);
-    }
-}
-/// Get the last unresolved issue of a volume.
-pub fn issue(id: u64) -> Option<MountIssue> {
-    ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&id).copied()
-}
-
-/// Resolve on the blocking pool. A mount type is only a scheduling hint.
-pub async fn listing_kind(uri: &hics_fm_core::Uri) -> Option<MountedKind> {
-    listing_mount(uri).await.map(|(kind, _)| kind)
-}
-
-/// Return the classification and mount ID in one mountinfo traversal.
-pub async fn listing_mount(uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)> {
-    MountPlan::load().await.lookup(uri)
 }
 
 /// One traversal uses one mountinfo snapshot. A nested local mount masks a
@@ -128,45 +74,8 @@ struct Cache {
     retired: Option<Arc<volume::Records>>,
     next_proc_read: Option<std::time::Instant>,
 }
-static CACHE: Mutex<Cache> =
-    Mutex::new(Cache { current: None, retired: None, next_proc_read: None });
-
-fn wait_for_read(deadline: std::time::Instant) -> std::io::Result<()> {
-    // Only the elected blocking reader waits. Use a monotonic deadline so
-    // signals cannot shorten the interval or restart the entire timeout.
-    use rustix::event::{Timespec, poll};
-    while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
-        let timeout = Timespec::try_from(left).map_err(std::io::Error::other)?;
-        match poll(&mut [], Some(&timeout)) {
-            Ok(_) | Err(rustix::io::Errno::INTR) => {},
-            Err(error) => return Err(error.into()),
-        }
-    }
-    Ok(())
-}
 
 type Reader = fn() -> std::io::Result<Vec<u8>>;
-static NATIVE: std::sync::OnceLock<Reader> = std::sync::OnceLock::new();
-/// Wire the local backend before workers start. Only the first registration is used.
-pub fn install_reader(reader: Reader) {
-    NATIVE.get_or_init(|| reader);
-}
-static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-/// Invalidate without blocking the D-Bus dispatcher on filesystem access.
-pub fn invalidate() {
-    discard_observations();
-    EPOCH.fetch_add(1, std::sync::atomic::Ordering::Release);
-}
-// These IDs are reusable. A failed reload must not keep an old mount's
-// failure attached to its successor until the next successful snapshot.
-fn discard_observations() {
-    ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
-    crate::view_cache::invalidate();
-}
-
-fn epoch() -> u64 {
-    EPOCH.load(std::sync::atomic::Ordering::Acquire)
-}
 
 #[derive(PartialEq, Eq, Debug)]
 enum Change {
@@ -175,20 +84,20 @@ enum Change {
     Kernel,
 }
 
-fn change(kernel: bool, notified: bool) -> Change {
-    if kernel {
-        Change::Kernel
-    } else if notified {
-        Change::Notification
-    } else {
-        Change::Stable
-    }
-}
-
 struct Monitor {
     file: File,
     watch: Option<std::os::fd::OwnedFd>,
     epoch: u64,
+}
+/// A previously observed mount disappeared or was replaced.
+#[derive(Clone, Debug)]
+pub struct VolumeRemoved(pub Volume);
+
+/// A subscription belongs to a single tab and a single mount generation.
+pub struct VolumeWatch {
+    key: VolumeKey,
+    path: std::path::PathBuf,
+    events: tokio::sync::broadcast::Receiver<VolumeRemoved>,
 }
 impl Monitor {
     fn new() -> std::io::Result<Self> {
@@ -220,103 +129,6 @@ impl Monitor {
             self.epoch != epoch() || events.iter().any(|e| !e.revents().is_empty()),
         ))
     }
-}
-fn table(
-    cache: &mut Cache,
-    native: Option<Reader>,
-    procfs: impl FnOnce() -> std::io::Result<Vec<u8>>,
-) -> std::io::Result<Vec<u8>> {
-    if let Some(reader) = native {
-        if let Ok(bytes) = reader() {
-            return Ok(bytes);
-        }
-    }
-    if let Some(deadline) = cache.next_proc_read {
-        wait_for_read(deadline)?;
-    }
-    let bytes = procfs();
-    cache.next_proc_read = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
-    bytes
-}
-
-fn read_procfs() -> std::io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    File::open("/proc/self/mountinfo")?.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-    Ok(bytes)
-}
-/// A previously observed mount disappeared or was replaced.
-#[derive(Clone, Debug)]
-pub struct VolumeRemoved(pub Volume);
-static REMOVALS: std::sync::LazyLock<tokio::sync::broadcast::Sender<VolumeRemoved>> =
-    std::sync::LazyLock::new(|| tokio::sync::broadcast::channel(32).0);
-/// Observe losses from completed mount snapshots. A lagged consumer must reload.
-pub fn removals() -> tokio::sync::broadcast::Receiver<VolumeRemoved> {
-    REMOVALS.subscribe()
-}
-
-fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
-    let mut cache = CACHE.lock().unwrap_or_else(|error| {
-        // Poll may already have consumed the generation change. Force a fresh
-        // snapshot while preserving the rate limit and removal baseline.
-        let mut cache = error.into_inner();
-        if let Some(previous) = cache.current.take() {
-            cache.retired = Some(previous.plan.1);
-        }
-        discard_observations();
-        CACHE.clear_poison();
-        cache
-    });
-    if let Some(current) = cache.current.as_ref() {
-        match current.monitor.changed() {
-            Ok(Change::Stable) => return Ok(select(current)),
-            Ok(Change::Kernel) => {},
-            Ok(Change::Notification) | Err(_) => {
-                wait_for_read(std::time::Instant::now() + std::time::Duration::from_millis(100))?;
-            },
-        }
-    }
-    // A poll consumes the event. Never reuse that generation after a failed reload.
-    if let Some(previous) = cache.current.take() {
-        cache.retired = Some(previous.plan.1);
-        discard_observations();
-    }
-    const MAX: u64 = 8 * 1024 * 1024;
-    for _ in 0..3 {
-        let monitor = Monitor::new()?;
-        let bytes = table(&mut cache, NATIVE.get().copied(), read_procfs)?;
-        if bytes.len() as u64 > MAX || !bytes.ends_with(b"\n") {
-            return Err(std::io::Error::other("incomplete mount table"));
-        }
-        let plan = MountPlan::read(bytes.as_slice())?;
-        if monitor.changed()? == Change::Stable {
-            if let Some(old) = cache.retired.take() {
-                for (key, v) in old.iter() {
-                    if !plan.1.contains_key(key) {
-                        let _receivers = REMOVALS.send(VolumeRemoved(v.clone()));
-                    }
-                }
-            }
-            ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
-            return Ok(select(cache.current.insert(Snapshot { monitor, plan, raw: bytes.into() })));
-        }
-    }
-    Err(std::io::Error::other("unstable mount table"))
-}
-
-/// # Errors: returns an error when the operation fails.
-/// Read the cached generation from a blocking worker.
-pub fn cached_plan() -> std::io::Result<MountPlan> {
-    snapshot(|s| s.plan.clone())
-}
-
-/// # Errors: returns an error when the operation fails.
-/// Blocking storage-worker access to the same event-validated generation.
-/// Contains private mount options. Never log this buffer or send it to the UI.
-pub fn mountinfo_bytes() -> Result<Arc<[u8]>, crate::VfsError> {
-    snapshot(|s| s.raw.clone()).map_err(|_| crate::VfsError::BackendUnavailable {
-        scheme: "file".into(),
-        reason: "mount_table_unavailable",
-    })
 }
 
 impl MountPlan {
@@ -462,13 +274,6 @@ impl MountPlan {
             .and_then(|(_, volume)| *volume)
     }
 }
-
-/// A subscription belongs to a single tab and a single mount generation.
-pub struct VolumeWatch {
-    key: VolumeKey,
-    path: std::path::PathBuf,
-    events: tokio::sync::broadcast::Receiver<VolumeRemoved>,
-}
 impl VolumeWatch {
     /// Subscribe before reading the plan, avoiding a missed detach during setup.
     pub async fn subscribe(uri: &hics_fm_core::Uri) -> Option<Self> {
@@ -492,6 +297,201 @@ impl VolumeWatch {
             }
         }
     }
+}
+/// Decode kernel mountinfo field escapes, preserving non-UTF8 bytes.
+pub fn unescape(mut bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(bytes.len());
+    while let Some((&byte, rest)) = bytes.split_first() {
+        bytes = rest;
+        if byte == b'\\' {
+            let (octal, tail) = bytes.split_at_checked(3)?;
+            out.push(match octal {
+                b"040" => b' ',
+                b"011" => b'\t',
+                b"012" => b'\n',
+                b"134" => b'\\',
+                _ => return None,
+            });
+            bytes = tail;
+        } else {
+            out.push(byte);
+        }
+    }
+    Some(out)
+}
+
+fn mount_record(line: &[u8]) -> Option<(std::path::PathBuf, Option<MountedKind>)> {
+    let mut fields = line.split(|b| *b == b' ');
+    let mount = unescape(fields.nth(4)?)?;
+    fields.find(|f| *f == b"-")?;
+    let kind = match fields.next()? {
+        b"cifs" | b"smb3" => Some(MountedKind::Smb),
+        b"nfs" | b"nfs4" => Some(MountedKind::Nfs),
+        fs if fs.starts_with(b"fuse.") => Some(MountedKind::Fuse),
+        _ => None,
+    };
+    Some((Path::new(OsStr::from_bytes(&mount)).to_owned(), kind))
+}
+/// Mark the failing mount until a successful fresh probe.
+pub fn mark(id: u64, issue: Option<MountIssue>) {
+    let mut map = ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(issue) = issue {
+        if map.len() >= 256 && !map.contains_key(&id) {
+            map.pop_first();
+        }
+        map.insert(id, issue);
+    } else {
+        map.remove(&id);
+    }
+}
+/// Get the last unresolved issue of a volume.
+pub fn issue(id: u64) -> Option<MountIssue> {
+    ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&id).copied()
+}
+
+/// Resolve on the blocking pool. A mount type is only a scheduling hint.
+pub async fn listing_kind(uri: &hics_fm_core::Uri) -> Option<MountedKind> {
+    listing_mount(uri).await.map(|(kind, _)| kind)
+}
+
+/// Return the classification and mount ID in one mountinfo traversal.
+pub async fn listing_mount(uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)> {
+    MountPlan::load().await.lookup(uri)
+}
+
+fn wait_for_read(deadline: std::time::Instant) -> std::io::Result<()> {
+    // Only the elected blocking reader waits. Use a monotonic deadline so
+    // signals cannot shorten the interval or restart the entire timeout.
+    use rustix::event::{Timespec, poll};
+    while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
+        let timeout = Timespec::try_from(left).map_err(std::io::Error::other)?;
+        match poll(&mut [], Some(&timeout)) {
+            Ok(_) | Err(rustix::io::Errno::INTR) => {},
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
+}
+/// Wire the local backend before workers start. Only the first registration is used.
+pub fn install_reader(reader: Reader) {
+    NATIVE.get_or_init(|| reader);
+}
+/// Invalidate without blocking the D-Bus dispatcher on filesystem access.
+pub fn invalidate() {
+    discard_observations();
+    EPOCH.fetch_add(1, std::sync::atomic::Ordering::Release);
+}
+// These IDs are reusable. A failed reload must not keep an old mount's
+// failure attached to its successor until the next successful snapshot.
+fn discard_observations() {
+    ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+    crate::view_cache::invalidate();
+}
+
+fn epoch() -> u64 {
+    EPOCH.load(std::sync::atomic::Ordering::Acquire)
+}
+
+fn change(kernel: bool, notified: bool) -> Change {
+    if kernel {
+        Change::Kernel
+    } else if notified {
+        Change::Notification
+    } else {
+        Change::Stable
+    }
+}
+fn table(
+    cache: &mut Cache,
+    native: Option<Reader>,
+    procfs: impl FnOnce() -> std::io::Result<Vec<u8>>,
+) -> std::io::Result<Vec<u8>> {
+    if let Some(reader) = native {
+        if let Ok(bytes) = reader() {
+            return Ok(bytes);
+        }
+    }
+    if let Some(deadline) = cache.next_proc_read {
+        wait_for_read(deadline)?;
+    }
+    let bytes = procfs();
+    cache.next_proc_read = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
+    bytes
+}
+
+fn read_procfs() -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open("/proc/self/mountinfo")?.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+/// Observe losses from completed mount snapshots. A lagged consumer must reload.
+pub fn removals() -> tokio::sync::broadcast::Receiver<VolumeRemoved> {
+    REMOVALS.subscribe()
+}
+
+fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
+    let mut cache = CACHE.lock().unwrap_or_else(|error| {
+        // Poll may already have consumed the generation change. Force a fresh
+        // snapshot while preserving the rate limit and removal baseline.
+        let mut cache = error.into_inner();
+        if let Some(previous) = cache.current.take() {
+            cache.retired = Some(previous.plan.1);
+        }
+        discard_observations();
+        CACHE.clear_poison();
+        cache
+    });
+    if let Some(current) = cache.current.as_ref() {
+        match current.monitor.changed() {
+            Ok(Change::Stable) => return Ok(select(current)),
+            Ok(Change::Kernel) => {},
+            Ok(Change::Notification) | Err(_) => {
+                wait_for_read(std::time::Instant::now() + std::time::Duration::from_millis(100))?;
+            },
+        }
+    }
+    // A poll consumes the event. Never reuse that generation after a failed reload.
+    if let Some(previous) = cache.current.take() {
+        cache.retired = Some(previous.plan.1);
+        discard_observations();
+    }
+    const MAX: u64 = 8 * 1024 * 1024;
+    for _ in 0..3 {
+        let monitor = Monitor::new()?;
+        let bytes = table(&mut cache, NATIVE.get().copied(), read_procfs)?;
+        if bytes.len() as u64 > MAX || !bytes.ends_with(b"\n") {
+            return Err(std::io::Error::other("incomplete mount table"));
+        }
+        let plan = MountPlan::read(bytes.as_slice())?;
+        if monitor.changed()? == Change::Stable {
+            if let Some(old) = cache.retired.take() {
+                for (key, v) in old.iter() {
+                    if !plan.1.contains_key(key) {
+                        let _receivers = REMOVALS.send(VolumeRemoved(v.clone()));
+                    }
+                }
+            }
+            ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+            return Ok(select(cache.current.insert(Snapshot { monitor, plan, raw: bytes.into() })));
+        }
+    }
+    Err(std::io::Error::other("unstable mount table"))
+}
+
+/// # Errors: returns an error when the operation fails.
+/// Read the cached generation from a blocking worker.
+pub fn cached_plan() -> std::io::Result<MountPlan> {
+    snapshot(|s| s.plan.clone())
+}
+
+/// # Errors: returns an error when the operation fails.
+/// Blocking storage-worker access to the same event-validated generation.
+/// Contains private mount options. Never log this buffer or send it to the UI.
+pub fn mountinfo_bytes() -> Result<Arc<[u8]>, crate::VfsError> {
+    snapshot(|s| s.raw.clone()).map_err(|_| crate::VfsError::BackendUnavailable {
+        scheme: "file".into(),
+        reason: "mount_table_unavailable",
+    })
 }
 
 #[cfg(test)]

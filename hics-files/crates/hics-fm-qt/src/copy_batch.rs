@@ -8,6 +8,14 @@ mod window;
 use window::{Group, Window};
 
 use super::preflight::preflight_step;
+
+#[derive(Clone, Copy)]
+enum NamedCopy<'a> {
+    File(CopyFileOptions),
+    Link(SymlinkCopyOptions),
+    Hardlink(hics_fm_vfs::LocalIdentity, hics_fm_vfs::LocalIdentity),
+    Tree(&'a TreePlan, CopyFileOptions),
+}
 pub(super) async fn run_batch(
     engine: &OperationEngine,
     backend: &dyn VfsBackend,
@@ -926,14 +934,6 @@ fn receipt_has_warnings(r: &hics_fm_ops::Receipt) -> bool {
 }
 fn link_key(id: hics_fm_vfs::LocalIdentity) -> (u32, u32, u64, Option<(i64, u32)>) {
     (id.device_major, id.device_minor, id.inode, id.birth)
-}
-
-#[derive(Clone, Copy)]
-enum NamedCopy<'a> {
-    File(CopyFileOptions),
-    Link(SymlinkCopyOptions),
-    Hardlink(hics_fm_vfs::LocalIdentity, hics_fm_vfs::LocalIdentity),
-    Tree(&'a TreePlan, CopyFileOptions),
 }
 fn single_receipt(
     mut receipts: Vec<hics_fm_ops::Receipt>,

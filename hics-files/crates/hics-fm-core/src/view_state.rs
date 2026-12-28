@@ -17,6 +17,12 @@ use crate::EntryId;
 /// How many folders are remembered before eviction starts.
 pub const DEFAULT_LIMIT: usize = 5_000;
 
+/// Number of resizable list columns: name, size, modified, type.
+pub const COLUMN_COUNT: usize = 4;
+
+/// Smallest width a column may be dragged to, so a header stays readable.
+pub const MIN_COLUMN_WIDTH: u16 = 48;
+
 /// Which list layout a folder uses.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 #[non_exhaustive]
@@ -79,26 +85,77 @@ pub struct ViewState {
     pub used: u64,
 }
 
-/// Number of resizable list columns: name, size, modified, type.
-pub const COLUMN_COUNT: usize = 4;
-
-/// Smallest width a column may be dragged to, so a header stays readable.
-pub const MIN_COLUMN_WIDTH: u16 = 48;
-
-/// Width one column needs for `text`, given the measured advance of the whole string.
+/// The fields a folder can override individually (REQ-VIEW-003).
 ///
-/// Auto-fit (a double click on the divider) uses this: the column takes the width of its
-/// widest cell plus padding, never less than [`MIN_COLUMN_WIDTH`].
-#[must_use]
-pub fn auto_fit_width(measured: f64, padding: f64) -> u16 {
-    let wanted = (measured + padding).ceil();
-    if !wanted.is_finite() || wanted <= 0.0 {
-        return MIN_COLUMN_WIDTH;
-    }
-    // Around 128 screen widths: any sane measurement fits far below this.
-    const LIMIT: f64 = 16_384.0;
-    let width = num_traits::ToPrimitive::to_u16(&wanted.min(LIMIT)).unwrap_or(MIN_COLUMN_WIDTH);
-    width.max(MIN_COLUMN_WIDTH)
+/// A global default applies to every folder; a folder that the user changed stores only
+/// the fields they touched, so changing the global mode still affects folders that never
+/// chose their own. Storing whole states per folder, as before, would freeze yesterday's
+/// default into every visited directory.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Overrides(u16);
+
+/// The three facts about a folder the store needs.
+#[derive(Clone, Copy, Debug)]
+pub struct FolderKey<'a> {
+    /// Canonical folder URI; legacy callers may also use an absolute UTF-8 path.
+    pub path: &'a str,
+    /// Compatibility hint for callers without an explicit protected policy.
+    /// Production installs the bounded exact Home/XDG set through set_important_paths;
+    /// that policy takes precedence over this flag (REQ-VIEW-004).
+    pub important: bool,
+}
+
+/// The whole store.
+///
+/// Round-trip a folder override while allowing global preferences to change.
+///
+/// ```
+/// use hics_fm_core::{COLUMN_COUNT, DEFAULT_VIEW_LIMIT, FolderKey, MIN_COLUMN_WIDTH,
+///     ViewMode, ViewOverrides as O, ViewState, ViewStore, auto_fit_width};
+/// let mut store = ViewStore::new(DEFAULT_VIEW_LIMIT);
+/// assert!(store.is_empty());
+/// let key = FolderKey { path: "file:///docs", important: true };
+/// store.set_important_paths([key.path.to_owned()]);
+/// let mut global = ViewState::default();
+/// global.mode = ViewMode::Icons;
+/// store.set_global(&global);
+/// let mut local = store.global().clone();
+/// local.mode = ViewMode::Details;
+/// local.show_hidden = !global.show_hidden;
+/// assert!(local.differs(&global));
+/// let bits = local.overrides_against(&global);
+/// assert!(O::NONE.is_empty());
+/// assert_eq!(O::from_bits(bits.bits()), O::MODE.union(O::HIDDEN));
+/// assert!(!bits.contains(O::ZOOM.union(O::SORT).union(O::WIDTHS)));
+/// assert_eq!(global.clone().apply_overrides(&local, bits).mode, ViewMode::Details);
+/// store.remember(&key, &local);
+/// assert!(!store.remember_if_changed(&key, &local));
+/// assert_eq!(store.overrides_of(key.path), bits);
+/// assert_eq!(store.len(), 1);
+/// assert_eq!(store.paths(), vec![key.path]);
+/// assert!(store.encode().contains(key.path));
+/// let mut restored = ViewStore::new(1);
+/// for (path, state, flags) in store.snapshot() {
+///     restored.import(&path, state, Some(flags));
+/// }
+/// global.column_widths = [auto_fit_width(0.0, 0.0); COLUMN_COUNT];
+/// restored.set_global(&global);
+/// let resolved = restored.resolve(&key);
+/// assert_eq!(resolved.mode, ViewMode::Details);
+/// assert_eq!(resolved.column_widths[0], MIN_COLUMN_WIDTH);
+/// ```
+#[derive(Debug)]
+pub struct ViewStore {
+    entries: BTreeMap<String, ViewState>,
+    /// Which fields each folder overrides; a folder absent here follows the global default.
+    overrides: BTreeMap<String, Overrides>,
+    /// The default every folder starts from (REQ-VIEW-003).
+    global: ViewState,
+    /// Exact paths eviction must protect; production installs a bounded Home/XDG set.
+    important: std::collections::BTreeSet<String>,
+    important_policy: bool,
+    limit: usize,
+    clock: u64,
 }
 
 impl Default for ViewState {
@@ -122,15 +179,6 @@ impl Default for ViewState {
         }
     }
 }
-
-/// The fields a folder can override individually (REQ-VIEW-003).
-///
-/// A global default applies to every folder; a folder that the user changed stores only
-/// the fields they touched, so changing the global mode still affects folders that never
-/// chose their own. Storing whole states per folder, as before, would freeze yesterday's
-/// default into every visited directory.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Overrides(u16);
 
 impl Overrides {
     /// Nothing overridden: the folder follows the global default entirely.
@@ -278,70 +326,6 @@ impl ViewState {
             || self.detail_columns != other.detail_columns
             || self.column_widths != other.column_widths
     }
-}
-
-/// The three facts about a folder the store needs.
-#[derive(Clone, Copy, Debug)]
-pub struct FolderKey<'a> {
-    /// Canonical folder URI; legacy callers may also use an absolute UTF-8 path.
-    pub path: &'a str,
-    /// Compatibility hint for callers without an explicit protected policy.
-    /// Production installs the bounded exact Home/XDG set through set_important_paths;
-    /// that policy takes precedence over this flag (REQ-VIEW-004).
-    pub important: bool,
-}
-
-/// The whole store.
-///
-/// Round-trip a folder override while allowing global preferences to change.
-///
-/// ```
-/// use hics_fm_core::{COLUMN_COUNT, DEFAULT_VIEW_LIMIT, FolderKey, MIN_COLUMN_WIDTH,
-///     ViewMode, ViewOverrides as O, ViewState, ViewStore, auto_fit_width};
-/// let mut store = ViewStore::new(DEFAULT_VIEW_LIMIT);
-/// assert!(store.is_empty());
-/// let key = FolderKey { path: "file:///docs", important: true };
-/// store.set_important_paths([key.path.to_owned()]);
-/// let mut global = ViewState::default();
-/// global.mode = ViewMode::Icons;
-/// store.set_global(&global);
-/// let mut local = store.global().clone();
-/// local.mode = ViewMode::Details;
-/// local.show_hidden = !global.show_hidden;
-/// assert!(local.differs(&global));
-/// let bits = local.overrides_against(&global);
-/// assert!(O::NONE.is_empty());
-/// assert_eq!(O::from_bits(bits.bits()), O::MODE.union(O::HIDDEN));
-/// assert!(!bits.contains(O::ZOOM.union(O::SORT).union(O::WIDTHS)));
-/// assert_eq!(global.clone().apply_overrides(&local, bits).mode, ViewMode::Details);
-/// store.remember(&key, &local);
-/// assert!(!store.remember_if_changed(&key, &local));
-/// assert_eq!(store.overrides_of(key.path), bits);
-/// assert_eq!(store.len(), 1);
-/// assert_eq!(store.paths(), vec![key.path]);
-/// assert!(store.encode().contains(key.path));
-/// let mut restored = ViewStore::new(1);
-/// for (path, state, flags) in store.snapshot() {
-///     restored.import(&path, state, Some(flags));
-/// }
-/// global.column_widths = [auto_fit_width(0.0, 0.0); COLUMN_COUNT];
-/// restored.set_global(&global);
-/// let resolved = restored.resolve(&key);
-/// assert_eq!(resolved.mode, ViewMode::Details);
-/// assert_eq!(resolved.column_widths[0], MIN_COLUMN_WIDTH);
-/// ```
-#[derive(Debug)]
-pub struct ViewStore {
-    entries: BTreeMap<String, ViewState>,
-    /// Which fields each folder overrides; a folder absent here follows the global default.
-    overrides: BTreeMap<String, Overrides>,
-    /// The default every folder starts from (REQ-VIEW-003).
-    global: ViewState,
-    /// Exact paths eviction must protect; production installs a bounded Home/XDG set.
-    important: std::collections::BTreeSet<String>,
-    important_policy: bool,
-    limit: usize,
-    clock: u64,
 }
 
 impl Default for ViewStore {
@@ -614,6 +598,22 @@ impl ViewStore {
         out.push_str("}}");
         out
     }
+}
+
+/// Width one column needs for `text`, given the measured advance of the whole string.
+///
+/// Auto-fit (a double click on the divider) uses this: the column takes the width of its
+/// widest cell plus padding, never less than [`MIN_COLUMN_WIDTH`].
+#[must_use]
+pub fn auto_fit_width(measured: f64, padding: f64) -> u16 {
+    let wanted = (measured + padding).ceil();
+    if !wanted.is_finite() || wanted <= 0.0 {
+        return MIN_COLUMN_WIDTH;
+    }
+    // Around 128 screen widths: any sane measurement fits far below this.
+    const LIMIT: f64 = 16_384.0;
+    let width = num_traits::ToPrimitive::to_u16(&wanted.min(LIMIT)).unwrap_or(MIN_COLUMN_WIDTH);
+    width.max(MIN_COLUMN_WIDTH)
 }
 
 /// Quote a string as a JSON string literal.

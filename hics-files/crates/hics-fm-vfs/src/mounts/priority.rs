@@ -3,28 +3,20 @@
 use crate::{CopyPause, OpContext, VfsError};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, Weak};
+static VOLUMES: Mutex<BTreeMap<u64, Weak<Traffic>>> = Mutex::new(BTreeMap::new());
 
 #[derive(Default)]
 struct Traffic {
     users: Mutex<usize>,
     maintenance: CopyPause,
 }
-static VOLUMES: Mutex<BTreeMap<u64, Weak<Traffic>>> = Mutex::new(BTreeMap::new());
-
-fn traffic(id: u64) -> Arc<Traffic> {
-    let mut all = VOLUMES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(t) = all.get(&id).and_then(Weak::upgrade) {
-        return t;
-    }
-    all.retain(|_, v| v.strong_count() != 0);
-    let t = Arc::new(Traffic::default());
-    all.insert(id, Arc::downgrade(&t));
-    t
-}
 
 /// Holds priority while an interactive open or visible listing is active.
 #[must_use]
 pub struct Foreground(Arc<Traffic>);
+
+/// Cooperative gate for low-priority directory scans.
+pub struct Maintenance(Arc<Traffic>);
 impl Foreground {
     /// Maintenance resumes only when the last foreground owner leaves.
     pub fn start(id: u64) -> Self {
@@ -48,9 +40,6 @@ impl Drop for Foreground {
         }
     }
 }
-
-/// Cooperative gate for low-priority directory scans.
-pub struct Maintenance(Arc<Traffic>);
 impl Maintenance {
     /// Join the same volume as an interactive operation.
     #[must_use]
@@ -72,6 +61,17 @@ impl Maintenance {
     pub fn checkpoint(&self, context: &OpContext) -> Result<(), VfsError> {
         self.0.maintenance.blocking_step(context)
     }
+}
+
+fn traffic(id: u64) -> Arc<Traffic> {
+    let mut all = VOLUMES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(t) = all.get(&id).and_then(Weak::upgrade) {
+        return t;
+    }
+    all.retain(|_, v| v.strong_count() != 0);
+    let t = Arc::new(Traffic::default());
+    all.insert(id, Arc::downgrade(&t));
+    t
 }
 
 #[cfg(test)]

@@ -245,16 +245,6 @@ pub enum OperationError {
         source: hics_fm_vfs::WorkerCause,
     },
 }
-
-impl OperationError {
-    /// Preserve a worker/serialization cause while adding a static operation stage.
-    pub fn worker_failure(
-        op: &'static str,
-        source: impl std::error::Error + Send + Sync + 'static,
-    ) -> Self {
-        Self::WorkerFailure { op, source: hics_fm_vfs::WorkerCause::new(source) }
-    }
-}
 struct Inner {
     spawner: Arc<dyn hics_fm_vfs::spawner::Spawner>,
     backend: Arc<dyn VfsBackend>,
@@ -272,6 +262,16 @@ struct Inner {
 #[derive(Clone)]
 pub struct OperationEngine(Arc<Inner>);
 struct CancelOnDrop(OpContext);
+
+impl OperationError {
+    /// Preserve a worker/serialization cause while adding a static operation stage.
+    pub fn worker_failure(
+        op: &'static str,
+        source: impl std::error::Error + Send + Sync + 'static,
+    ) -> Self {
+        Self::WorkerFailure { op, source: hics_fm_vfs::WorkerCause::new(source) }
+    }
+}
 impl Drop for CancelOnDrop {
     fn drop(&mut self) {
         self.0.cancellation.cancel();

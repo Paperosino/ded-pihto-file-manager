@@ -1,12 +1,12 @@
 //! dav module for native.
 use super::{Entry, MAX_ROWS, Result, Url, decode, strong_tag, valid_name};
+
+use std::io::{self, BufReader, Cursor, Read};
 #[derive(Default)]
 pub(super) struct Quota {
     pub available: Option<u64>,
     pub used: Option<u64>,
 }
-
-use std::io::{self, BufReader, Cursor, Read};
 
 // Only the blocking XML worker waits here. Dropping the async producer wakes it.
 pub(super) struct Body {

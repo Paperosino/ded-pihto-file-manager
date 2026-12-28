@@ -28,6 +28,32 @@ pub struct ArchiveBackend {
     chunk: usize,
 }
 
+struct ContainerStamp {
+    device_major: u32,
+    device_minor: u32,
+    inode: u64,
+    size: u64,
+    mtime_sec: i64,
+    mtime_nsec: i64,
+    ctime_sec: i64,
+    ctime_nsec: i64,
+}
+
+struct ArchiveFile {
+    bytes: Arc<[u8]>,
+}
+
+/// Forward-only adapter over the archive-owned member cursor.
+///
+/// The container descriptor and decoder live in `MemberStream`; this adapter only maps its
+/// errors to VFS errors and keeps the same pinned fd alive until every forward read and
+/// `finish`. Futures borrow the reader so a test can wrap or gate it without losing the
+/// cursor's one-shot ownership.
+struct ArchiveStream {
+    stream: MemberStream,
+    uri: Uri,
+}
+
 impl Default for ArchiveBackend {
     fn default() -> Self {
         Self { max_chain_depth: 2, chunk: DEFAULT_CHUNK }
@@ -116,21 +142,6 @@ impl ArchiveBackend {
     }
 }
 
-struct ContainerStamp {
-    device_major: u32,
-    device_minor: u32,
-    inode: u64,
-    size: u64,
-    mtime_sec: i64,
-    mtime_nsec: i64,
-    ctime_sec: i64,
-    ctime_nsec: i64,
-}
-
-struct ArchiveFile {
-    bytes: Arc<[u8]>,
-}
-
 impl ReadSource for ArchiveFile {
     fn read_at(&self, offset: u64, length: usize, cx: OpContext) -> ReadRequest {
         let bytes = Arc::clone(&self.bytes);
@@ -156,17 +167,6 @@ impl ReadSource for ArchiveFile {
             Ok(data)
         })
     }
-}
-
-/// Forward-only adapter over the archive-owned member cursor.
-///
-/// The container descriptor and decoder live in `MemberStream`; this adapter only maps its
-/// errors to VFS errors and keeps the same pinned fd alive until every forward read and
-/// `finish`. Futures borrow the reader so a test can wrap or gate it without losing the
-/// cursor's one-shot ownership.
-struct ArchiveStream {
-    stream: MemberStream,
-    uri: Uri,
 }
 
 impl StreamRead for ArchiveStream {

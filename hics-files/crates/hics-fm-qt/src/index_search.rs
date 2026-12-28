@@ -91,31 +91,6 @@ impl Drop for SearchModelRust {
         self.usage_token.cancel();
     }
 }
-// A saved scope is a local UTF-8 path in searches.toml. Never convert a
-// provider URI or a non-UTF-8 path into a different search via lossy decoding.
-fn save_definition(
-    paths: &hics_fm_search::SearchPaths,
-    root: &str,
-    query: String,
-    name: String,
-) -> Option<()> {
-    use hics_fm_search::saved::{SavedSearch, update};
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    let uri = hics_fm_core::Uri::parse(root).ok()?;
-    let path = std::str::from_utf8(crate::model::local_uri_bytes(&uri).ok()?).ok()?;
-    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_nanos();
-    let row = SavedSearch {
-        id: format!("query_{}_{stamp}", std::process::id()),
-        name,
-        query,
-        scope: format!("subtree:{path}"),
-        icon: "search".into(),
-        show_in_places: true,
-    };
-    // update validates the complete record and rejects an existing identifier.
-    update(paths, &row.id, Some(&row)).ok()
-}
 
 impl qobject::SearchModel {
     fn save_to_places(self: Pin<&mut Self>, root: QString, query: QString, name: QString) {
@@ -464,6 +439,31 @@ impl qobject::SearchModel {
             }));
         });
     }
+}
+// A saved scope is a local UTF-8 path in searches.toml. Never convert a
+// provider URI or a non-UTF-8 path into a different search via lossy decoding.
+fn save_definition(
+    paths: &hics_fm_search::SearchPaths,
+    root: &str,
+    query: String,
+    name: String,
+) -> Option<()> {
+    use hics_fm_search::saved::{SavedSearch, update};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    let uri = hics_fm_core::Uri::parse(root).ok()?;
+    let path = std::str::from_utf8(crate::model::local_uri_bytes(&uri).ok()?).ok()?;
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_nanos();
+    let row = SavedSearch {
+        id: format!("query_{}_{stamp}", std::process::id()),
+        name,
+        query,
+        scope: format!("subtree:{path}"),
+        icon: "search".into(),
+        show_in_places: true,
+    };
+    // update validates the complete record and rejects an existing identifier.
+    update(paths, &row.id, Some(&row)).ok()
 }
 
 pub(crate) async fn drained(timeout: std::time::Duration) -> bool {

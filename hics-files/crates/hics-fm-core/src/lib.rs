@@ -77,10 +77,12 @@ mod type_ahead;
 mod uri;
 mod view_state;
 
+pub use batch_rename::*;
 pub use history::NavigationHistory;
 pub use name::{EntryName, NameError};
 pub use name_text::{NameTextError, log_name, needs_text_escaping};
 pub use selection::Selection;
+pub use selection_context::{SelectionContext, SelectionObservation, SelectionRename};
 pub use sort::{EntrySort, NameSort, SortEntry, SortField, natural_compare};
 pub use type_ahead::{
     MatchKind, MatchRank, MatchText, type_ahead_find, type_ahead_rank, type_ahead_rows,
@@ -113,16 +115,14 @@ pub struct DirGeneration(pub u64);
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct JobId(pub u64);
 
+mod selection_context;
+
 /// Session identity of a mounted volume.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct VolumeId(pub u32);
 
+mod batch_rename;
+
 /// Position in a projected view, deliberately distinct from [`EntryId`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EntryIndex(pub u32);
-
-mod selection_context;
-pub use selection_context::{SelectionContext, SelectionObservation, SelectionRename};
-
-mod batch_rename;
-pub use batch_rename::*;

@@ -1,6 +1,8 @@
 //! One admitted, durable two-phase namespace operation, including its inverse.
 use super::*;
 use crate::batch_entry::PersistedEntry;
+use folder_selection::NewFolder;
+use group_move::Pair;
 use hics_fm_vfs::LocalIdentity;
 use std::collections::BTreeSet;
 
@@ -26,6 +28,10 @@ pub struct BatchRenameEntry {
     /// Captured common parent identity.
     pub expected_parent: LocalIdentity,
 }
+#[path = "folder_selection.rs"]
+mod folder_selection;
+#[path = "group_move.rs"]
+mod group_move;
 /// One journal operation and one ordered group for Undo.
 #[derive(Clone, Debug)]
 pub struct BatchRenameReceipt {
@@ -64,23 +70,6 @@ impl PersistedEntry {
             },
         })
     }
-}
-#[path = "folder_selection.rs"]
-mod folder_selection;
-#[path = "group_move.rs"]
-mod group_move;
-use folder_selection::NewFolder;
-use group_move::Pair;
-
-fn stage(source: &Uri, op: OpId, index: u64) -> Result<Uri, VfsError> {
-    let parent =
-        Uri::parse(&parent_key(source)?).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-    parent
-        .join(format!(".hics-rn-{op}-{index}").as_bytes())
-        .map_err(|e| VfsError::InvalidInput(e.to_string()))
-}
-fn invalid(message: &str) -> OperationError {
-    VfsError::InvalidInput(message.into()).into()
 }
 impl OperationEngine {
     /// # Errors: returns an error when the operation fails.
@@ -577,6 +566,17 @@ impl OperationEngine {
         })
         .await
     }
+}
+
+fn stage(source: &Uri, op: OpId, index: u64) -> Result<Uri, VfsError> {
+    let parent =
+        Uri::parse(&parent_key(source)?).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+    parent
+        .join(format!(".hics-rn-{op}-{index}").as_bytes())
+        .map_err(|e| VfsError::InvalidInput(e.to_string()))
+}
+fn invalid(message: &str) -> OperationError {
+    VfsError::InvalidInput(message.into()).into()
 }
 fn plan_count(records: &[Event]) -> usize {
     records.iter().filter(|e| matches!(e.kind, EventKind::BatchPlan { .. })).count()

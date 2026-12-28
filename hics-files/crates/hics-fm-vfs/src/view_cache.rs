@@ -1,20 +1,45 @@
 //! Speculative directory previews. Never consult this cache for file operations.
 use crate::{DirEntry, EntryKind, LocalIdentity};
 use hics_fm_core::Uri;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::{
     collections::{BTreeMap, VecDeque},
     sync::{Arc, LazyLock, Mutex},
     time::{Duration, Instant},
 };
+static POLICY: LazyLock<Policy> = LazyLock::new(|| Policy::read(|n| std::env::var(n).ok()));
+static EPOCH: AtomicU64 = AtomicU64::new(0);
+static CACHE: Mutex<Cache> = Mutex::new(Cache {
+    generation: 0,
+    views: VecDeque::new(),
+    attributes: BTreeMap::new(),
+    used: 0,
+    space: None,
+});
 type Key = (u32, u32, u64);
-fn key(id: LocalIdentity) -> Key {
-    (id.device_major, id.device_minor, id.inode)
-}
 
 #[derive(Debug, PartialEq)]
 struct Policy {
     limit: usize,
     seconds: [u64; 6],
+}
+struct Snapshot {
+    uri: String,
+    order: String,
+    rows: Arc<[DirEntry]>,
+    cost: usize,
+}
+struct Attribute {
+    row: DirEntry,
+    at: Instant,
+}
+#[derive(Default)]
+struct Cache {
+    generation: u64,
+    views: VecDeque<Snapshot>,
+    attributes: BTreeMap<Key, Attribute>,
+    used: usize,
+    space: Option<(String, Instant, crate::FilesystemSpace)>,
 }
 impl Policy {
     fn read(get: impl Fn(&str) -> Option<String>) -> Self {
@@ -35,43 +60,6 @@ impl Policy {
         .map(|(suffix, d)| read(&format!("HICS_FM_TTL_{suffix}"), d).min(86400));
         Self { limit, seconds }
     }
-}
-static POLICY: LazyLock<Policy> = LazyLock::new(|| Policy::read(|n| std::env::var(n).ok()));
-struct Snapshot {
-    uri: String,
-    order: String,
-    rows: Arc<[DirEntry]>,
-    cost: usize,
-}
-struct Attribute {
-    row: DirEntry,
-    at: Instant,
-}
-#[derive(Default)]
-struct Cache {
-    generation: u64,
-    views: VecDeque<Snapshot>,
-    attributes: BTreeMap<Key, Attribute>,
-    used: usize,
-    space: Option<(String, Instant, crate::FilesystemSpace)>,
-}
-use std::sync::atomic::{AtomicU64, Ordering};
-static EPOCH: AtomicU64 = AtomicU64::new(0);
-static CACHE: Mutex<Cache> = Mutex::new(Cache {
-    generation: 0,
-    views: VecDeque::new(),
-    attributes: BTreeMap::new(),
-    used: 0,
-    space: None,
-});
-fn cache() -> std::sync::MutexGuard<'static, Cache> {
-    let mut guard = CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let epoch = generation();
-    if guard.generation != epoch {
-        guard.clear();
-        guard.generation = epoch;
-    }
-    guard
 }
 impl Cache {
     fn clear(&mut self) {
@@ -150,6 +138,18 @@ impl Cache {
         }
         Some((rows, hits, attempts))
     }
+}
+fn key(id: LocalIdentity) -> Key {
+    (id.device_major, id.device_minor, id.inode)
+}
+fn cache() -> std::sync::MutexGuard<'static, Cache> {
+    let mut guard = CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let epoch = generation();
+    if guard.generation != epoch {
+        guard.clear();
+        guard.generation = epoch;
+    }
+    guard
 }
 /// Discard all aliases and reject in-flight results predating the event.
 pub fn invalidate() {

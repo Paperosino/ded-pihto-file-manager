@@ -10,14 +10,6 @@ use std::{
     time::Instant as Clock,
 };
 
-pub(super) fn limit(max: usize) -> usize {
-    (max / 2).min(65536)
-}
-
-pub(super) fn reserve() -> Option<OwnedSemaphorePermit> {
-    BUDGET.get()?.marks.clone().try_acquire_owned().ok()
-}
-
 #[derive(Clone)]
 struct Plan {
     root: Uri,
@@ -32,15 +24,6 @@ struct Stamp {
     changed: (i64, i64),
     size: u64,
 }
-impl From<&fs::Metadata> for Stamp {
-    fn from(m: &fs::Metadata) -> Self {
-        Self {
-            modified: (m.mtime(), m.mtime_nsec()),
-            changed: (m.ctime(), m.ctime_nsec()),
-            size: m.size(),
-        }
-    }
-}
 
 // Preorder, retaining only fallback nodes and their ancestors. A tick opens
 // one component at a time, has O(depth) live descriptors and never calls readdir.
@@ -51,54 +34,34 @@ struct Probe {
     stamp: Option<Stamp>,
 }
 
-fn probe_changes(plan: &Plan, cx: &OpContext, nodes: &[Probe]) -> Result<bool, VfsError> {
-    let mut stack: Vec<File> = Vec::new();
-    let map = |e| VfsError::from_io(e, &plan.root);
-    if nodes.is_empty() {
-        // A missing root must resume when its name reappears.
-        return match crate::namespace::entry(
-            plan.root.local_bytes(),
-            libc::O_PATH | libc::O_NOFOLLOW,
-        ) {
-            Ok(_) => Ok(true),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
-            Err(e) => Err(map(e)),
-        };
-    }
-    for node in nodes {
-        cx.check()?;
-        stack.truncate(usize::from(node.depth));
-        let parent = stack.last();
-        let file = match crate::sys::open_at(
-            parent,
-            &node.name,
-            libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
-            0,
-        ) {
-            Ok(fd) => File::from(fd),
-            Err(e)
-                if matches!(e.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP)) =>
-            {
-                return Ok(true);
-            },
-            Err(e) => return Err(map(e)),
-        };
-        let m = file.metadata().map_err(map)?;
-        if node.key != (m.dev(), m.ino())
-            || node.stamp.as_ref().is_some_and(|s| *s != Stamp::from(&m))
-        {
-            return Ok(true);
-        }
-        stack.push(file);
-    }
-    Ok(false)
-}
-
 #[derive(Default)]
 struct Scan {
     native: Option<Native>,
     seen: BTreeSet<(u64, u64)>,
     probes: Vec<Probe>,
+}
+type Job<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
+
+struct Tree {
+    plan: Plan,
+    context: OpContext,
+    policy: PollPolicy,
+    due: Instant,
+    native: Option<Subscription>,
+    probes: Arc<Vec<Probe>>,
+    polled: usize,
+    tick: Option<Job<bool>>,
+    rebuild: bool,
+    job: Option<Job<Scan>>,
+}
+impl From<&fs::Metadata> for Stamp {
+    fn from(m: &fs::Metadata) -> Self {
+        Self {
+            modified: (m.mtime(), m.mtime_nsec()),
+            changed: (m.ctime(), m.ctime_nsec()),
+            size: m.size(),
+        }
+    }
 }
 impl Scan {
     fn mark(&mut self, plan: &Plan, proc: &ProcDirectory, dir: &File) -> Result<(), VfsError> {
@@ -191,94 +154,6 @@ impl Scan {
         }
         Ok(())
     }
-}
-type Job<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
-fn scan(plan: Plan, context: &OpContext) -> Job<Scan> {
-    let cx = context.child();
-    let stop = cx.cancellation.clone().drop_guard();
-    let worker = crate::blocking::run(cx.clone(), move || {
-        let mut scan = Scan::default();
-        if plan.budget > 0 {
-            if let Ok(permit) = plan.slots.clone().try_acquire_owned() {
-                match instance(&plan.root) {
-                    Ok(fd) => {
-                        scan.native =
-                            Some(Native { fd, wd: -1, _permit: permit, marks: Vec::new() })
-                    },
-                    Err(e) if fallback_error(&e) => (),
-                    Err(e) => return Err(e),
-                }
-            }
-        }
-        let root = CString::new(plan.root.local_bytes())
-            .map_err(|_| VfsError::InvalidInput("invalid watch root".into()))?;
-        // Validate the procfs anchor once per worker walk. Keep it out of
-        // Scan, which crosses threads, and avoid it entirely for pure polling.
-        let proc = if scan.native.is_some() {
-            match ProcDirectory::open().map_err(|e| VfsError::from_io(e, &plan.root)) {
-                Ok(dir) => Some(dir),
-                Err(e) if fallback_error(&e) => {
-                    scan.native = None;
-                    None
-                },
-                Err(e) => return Err(e),
-            }
-        } else {
-            None
-        };
-        scan.visit(&plan, &cx, proc.as_ref(), None, root, 0)?;
-        Ok(scan)
-    });
-    Box::pin(async move {
-        let _stop = stop;
-        worker.await
-    })
-}
-
-struct Tree {
-    plan: Plan,
-    context: OpContext,
-    policy: PollPolicy,
-    due: Instant,
-    native: Option<Subscription>,
-    probes: Arc<Vec<Probe>>,
-    polled: usize,
-    tick: Option<Job<bool>>,
-    rebuild: bool,
-    job: Option<Job<Scan>>,
-}
-#[must_use = "handle the opened resource or propagate the failure"]
-pub(super) async fn open(
-    root: Uri,
-    context: OpContext,
-    slots: Arc<Semaphore>,
-    depth: u8,
-    max_dirs: u32,
-    network: bool,
-) -> Result<Box<dyn WatchSubscription>, VfsError> {
-    let policy =
-        if network { PollPolicy::network(Clock::now()) } else { PollPolicy::new(Clock::now()) };
-    let budget = if network || std::env::var("HICS_FM_WATCH_MODE").as_deref() == Ok("poll") {
-        0
-    } else {
-        usize::try_from(max_dirs).unwrap_or(usize::MAX).min(65536)
-    };
-    let plan = Plan { root, slots, depth, budget };
-    let initial = scan(plan.clone(), &context).await?;
-    let mut tree = Tree {
-        plan,
-        context,
-        policy,
-        due: Instant::now(),
-        native: None,
-        probes: Arc::default(),
-        polled: 0,
-        tick: None,
-        rebuild: false,
-        job: None,
-    };
-    tree.install(initial)?;
-    Ok(Box::new(tree))
 }
 impl Tree {
     fn install(&mut self, scan: Scan) -> Result<(), VfsError> {
@@ -393,6 +268,131 @@ impl WatchSubscription for Tree {
     {
         Box::pin(self.receive())
     }
+}
+
+pub(super) fn limit(max: usize) -> usize {
+    (max / 2).min(65536)
+}
+
+pub(super) fn reserve() -> Option<OwnedSemaphorePermit> {
+    BUDGET.get()?.marks.clone().try_acquire_owned().ok()
+}
+
+fn probe_changes(plan: &Plan, cx: &OpContext, nodes: &[Probe]) -> Result<bool, VfsError> {
+    let mut stack: Vec<File> = Vec::new();
+    let map = |e| VfsError::from_io(e, &plan.root);
+    if nodes.is_empty() {
+        // A missing root must resume when its name reappears.
+        return match crate::namespace::entry(
+            plan.root.local_bytes(),
+            libc::O_PATH | libc::O_NOFOLLOW,
+        ) {
+            Ok(_) => Ok(true),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(map(e)),
+        };
+    }
+    for node in nodes {
+        cx.check()?;
+        stack.truncate(usize::from(node.depth));
+        let parent = stack.last();
+        let file = match crate::sys::open_at(
+            parent,
+            &node.name,
+            libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+            0,
+        ) {
+            Ok(fd) => File::from(fd),
+            Err(e)
+                if matches!(e.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP)) =>
+            {
+                return Ok(true);
+            },
+            Err(e) => return Err(map(e)),
+        };
+        let m = file.metadata().map_err(map)?;
+        if node.key != (m.dev(), m.ino())
+            || node.stamp.as_ref().is_some_and(|s| *s != Stamp::from(&m))
+        {
+            return Ok(true);
+        }
+        stack.push(file);
+    }
+    Ok(false)
+}
+fn scan(plan: Plan, context: &OpContext) -> Job<Scan> {
+    let cx = context.child();
+    let stop = cx.cancellation.clone().drop_guard();
+    let worker = crate::blocking::run(cx.clone(), move || {
+        let mut scan = Scan::default();
+        if plan.budget > 0 {
+            if let Ok(permit) = plan.slots.clone().try_acquire_owned() {
+                match instance(&plan.root) {
+                    Ok(fd) => {
+                        scan.native =
+                            Some(Native { fd, wd: -1, _permit: permit, marks: Vec::new() })
+                    },
+                    Err(e) if fallback_error(&e) => (),
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        let root = CString::new(plan.root.local_bytes())
+            .map_err(|_| VfsError::InvalidInput("invalid watch root".into()))?;
+        // Validate the procfs anchor once per worker walk. Keep it out of
+        // Scan, which crosses threads, and avoid it entirely for pure polling.
+        let proc = if scan.native.is_some() {
+            match ProcDirectory::open().map_err(|e| VfsError::from_io(e, &plan.root)) {
+                Ok(dir) => Some(dir),
+                Err(e) if fallback_error(&e) => {
+                    scan.native = None;
+                    None
+                },
+                Err(e) => return Err(e),
+            }
+        } else {
+            None
+        };
+        scan.visit(&plan, &cx, proc.as_ref(), None, root, 0)?;
+        Ok(scan)
+    });
+    Box::pin(async move {
+        let _stop = stop;
+        worker.await
+    })
+}
+#[must_use = "handle the opened resource or propagate the failure"]
+pub(super) async fn open(
+    root: Uri,
+    context: OpContext,
+    slots: Arc<Semaphore>,
+    depth: u8,
+    max_dirs: u32,
+    network: bool,
+) -> Result<Box<dyn WatchSubscription>, VfsError> {
+    let policy =
+        if network { PollPolicy::network(Clock::now()) } else { PollPolicy::new(Clock::now()) };
+    let budget = if network || std::env::var("HICS_FM_WATCH_MODE").as_deref() == Ok("poll") {
+        0
+    } else {
+        usize::try_from(max_dirs).unwrap_or(usize::MAX).min(65536)
+    };
+    let plan = Plan { root, slots, depth, budget };
+    let initial = scan(plan.clone(), &context).await?;
+    let mut tree = Tree {
+        plan,
+        context,
+        policy,
+        due: Instant::now(),
+        native: None,
+        probes: Arc::default(),
+        polled: 0,
+        tick: None,
+        rebuild: false,
+        job: None,
+    };
+    tree.install(initial)?;
+    Ok(Box::new(tree))
 }
 
 #[cfg(test)]

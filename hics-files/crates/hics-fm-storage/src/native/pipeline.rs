@@ -15,96 +15,6 @@ pub(super) struct Reader {
     pub(super) size: u64,
     pub(super) mtime: Option<u32>,
 }
-fn failure(e: Error) -> crate::StorageError {
-    crate::protocol::sftp(e, crate::StorageError::Connection)
-}
-async fn channel(
-    link: link::Link,
-    connection: &client::Handle<KnownHost>,
-) -> Result<Option<(RawSftpSession, Option<russh_sftp::extensions::LimitsExtension>)>> {
-    let channel = match connection.channel_open_session().await {
-        Ok(c) => c,
-        Err(_) if !connection.is_closed() => return Ok(None),
-        Err(_) => return Err(crate::StorageError::Connection),
-    };
-    channel.request_subsystem(true, "sftp").await.map_err(|_| crate::StorageError::Connection)?;
-    let raw = RawSftpSession::new(channel.into_stream());
-    raw.set_timeout(link.seconds(8)).await;
-    let start = raw.init().await.map_err(failure)?;
-
-    let limits = if start.extensions.get("limits@openssh.com").is_some_and(|v| v == "1") {
-        Some(raw.limits().await.map_err(failure)?)
-    } else {
-        None
-    };
-    Ok(Some((raw, limits)))
-}
-
-/// # Errors: returns an error when the operation fails.
-/// The high-level read_dir buffers the entire directory. Use a dedicated
-/// subsystem for incremental listing when available. Dropping it on error
-/// or cancellation also releases the directory handle on the server.
-pub(super) async fn listing(
-    connection: &client::Handle<KnownHost>,
-    link: link::Link,
-    path: &str,
-) -> Result<Option<Vec<(String, bool, FileAttributes)>>> {
-    let channel = match connection.channel_open_session().await {
-        Ok(channel) => channel,
-        Err(_) if !connection.is_closed() => return Ok(None),
-        Err(_) => return Err(crate::StorageError::Connection),
-    };
-    channel.request_subsystem(true, "sftp").await.map_err(|_| crate::StorageError::Connection)?;
-    let raw = RawSftpSession::new(channel.into_stream());
-    raw.set_timeout(link.seconds(10)).await;
-    raw.init().await.map_err(failure)?;
-    let handle = raw
-        .opendir(path)
-        .await
-        .map_err(|err| crate::protocol::sftp(err, crate::StorageError::MissingFolder))?
-        .handle;
-    let mut rows = Vec::new();
-    let mut received = 0;
-    let mut published = false;
-    loop {
-        let page = match raw.readdir(&handle).await {
-            Ok(page) => page.files,
-            Err(Error::Status(s)) if s.status_code == russh_sftp::protocol::StatusCode::Eof => {
-                break;
-            },
-            Err(err) => return Err(failure(err)),
-        };
-        if page.is_empty() {
-            return Err(crate::StorageError::Connection);
-        }
-        received += page.len();
-        if received > MAX_ROWS + 2 {
-            return Err(crate::StorageError::Limit);
-        }
-        for item in page {
-            let kind = item.attrs.file_type();
-            if valid_name(&item.filename) && (kind.is_dir() || kind.is_file()) {
-                rows.push((item.filename, kind.is_dir(), item.attrs));
-            }
-        }
-        if rows.len() > MAX_ROWS {
-            return Err(crate::StorageError::Limit);
-        }
-        if !published && !rows.is_empty() {
-            let items: Vec<_> = rows
-                .iter()
-                .take(128)
-                .map(|(label, folder, _)| json!({"label":label,"folder":folder}))
-                .collect();
-            EARLY_ROWS.with(|send| {
-                send(json!({"items":items,"scheme":"sftp","pending":true,"caps":{}}).to_string())
-            });
-            published = true;
-        }
-    }
-    raw.close(handle).await.map_err(failure)?;
-    Ok(Some(rows))
-}
 
 pub(super) struct Writer {
     flow: Arc<flow::Flow>,
@@ -240,6 +150,96 @@ impl Reader {
         self.finish().await?;
         Ok(bytes)
     }
+}
+fn failure(e: Error) -> crate::StorageError {
+    crate::protocol::sftp(e, crate::StorageError::Connection)
+}
+async fn channel(
+    link: link::Link,
+    connection: &client::Handle<KnownHost>,
+) -> Result<Option<(RawSftpSession, Option<russh_sftp::extensions::LimitsExtension>)>> {
+    let channel = match connection.channel_open_session().await {
+        Ok(c) => c,
+        Err(_) if !connection.is_closed() => return Ok(None),
+        Err(_) => return Err(crate::StorageError::Connection),
+    };
+    channel.request_subsystem(true, "sftp").await.map_err(|_| crate::StorageError::Connection)?;
+    let raw = RawSftpSession::new(channel.into_stream());
+    raw.set_timeout(link.seconds(8)).await;
+    let start = raw.init().await.map_err(failure)?;
+
+    let limits = if start.extensions.get("limits@openssh.com").is_some_and(|v| v == "1") {
+        Some(raw.limits().await.map_err(failure)?)
+    } else {
+        None
+    };
+    Ok(Some((raw, limits)))
+}
+
+/// # Errors: returns an error when the operation fails.
+/// The high-level read_dir buffers the entire directory. Use a dedicated
+/// subsystem for incremental listing when available. Dropping it on error
+/// or cancellation also releases the directory handle on the server.
+pub(super) async fn listing(
+    connection: &client::Handle<KnownHost>,
+    link: link::Link,
+    path: &str,
+) -> Result<Option<Vec<(String, bool, FileAttributes)>>> {
+    let channel = match connection.channel_open_session().await {
+        Ok(channel) => channel,
+        Err(_) if !connection.is_closed() => return Ok(None),
+        Err(_) => return Err(crate::StorageError::Connection),
+    };
+    channel.request_subsystem(true, "sftp").await.map_err(|_| crate::StorageError::Connection)?;
+    let raw = RawSftpSession::new(channel.into_stream());
+    raw.set_timeout(link.seconds(10)).await;
+    raw.init().await.map_err(failure)?;
+    let handle = raw
+        .opendir(path)
+        .await
+        .map_err(|err| crate::protocol::sftp(err, crate::StorageError::MissingFolder))?
+        .handle;
+    let mut rows = Vec::new();
+    let mut received = 0;
+    let mut published = false;
+    loop {
+        let page = match raw.readdir(&handle).await {
+            Ok(page) => page.files,
+            Err(Error::Status(s)) if s.status_code == russh_sftp::protocol::StatusCode::Eof => {
+                break;
+            },
+            Err(err) => return Err(failure(err)),
+        };
+        if page.is_empty() {
+            return Err(crate::StorageError::Connection);
+        }
+        received += page.len();
+        if received > MAX_ROWS + 2 {
+            return Err(crate::StorageError::Limit);
+        }
+        for item in page {
+            let kind = item.attrs.file_type();
+            if valid_name(&item.filename) && (kind.is_dir() || kind.is_file()) {
+                rows.push((item.filename, kind.is_dir(), item.attrs));
+            }
+        }
+        if rows.len() > MAX_ROWS {
+            return Err(crate::StorageError::Limit);
+        }
+        if !published && !rows.is_empty() {
+            let items: Vec<_> = rows
+                .iter()
+                .take(128)
+                .map(|(label, folder, _)| json!({"label":label,"folder":folder}))
+                .collect();
+            EARLY_ROWS.with(|send| {
+                send(json!({"items":items,"scheme":"sftp","pending":true,"caps":{}}).to_string())
+            });
+            published = true;
+        }
+    }
+    raw.close(handle).await.map_err(failure)?;
+    Ok(Some(rows))
 }
 
 fn chunk_size(read: u64, packet: u64, overhead: u64) -> Result<usize> {

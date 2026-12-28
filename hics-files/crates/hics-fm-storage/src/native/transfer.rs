@@ -21,84 +21,15 @@ mod rename_sftp;
 mod send_sftp;
 pub(super) mod suffix;
 mod upload;
+use destination::target;
+use snapshot::dav_snapshot;
 use suffix::validate_suffix;
 pub(super) use upload::Attempts;
-
-const CHUNK: usize = 32768;
-
-/// # Errors: returns an error when the operation fails.
-pub(super) fn local_path(uri: &str) -> Result<PathBuf> {
-    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
-    let value = hics_fm_core::Uri::parse(uri).map_err(|_| crate::StorageError::Invalid)?;
-    Ok(PathBuf::from(OsStr::from_bytes(value.local_bytes())))
-}
 mod positioned;
 mod snapshot;
-use snapshot::dav_snapshot;
 
-fn pin(path: &Path, dir: bool) -> Result<File> {
-    let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::RDONLY;
-    let flags = if dir { flags | OFlags::DIRECTORY } else { flags };
-    let file =
-        hics_fm_vfs::resolution::endpoint(path, flags).map_err(|_| crate::StorageError::Local)?;
-    let m = file.metadata().map_err(|_| crate::StorageError::Local)?;
-    if !dir && !m.is_file() {
-        return Err(crate::StorageError::Local);
-    }
-    Ok(file)
-}
-pub(super) fn identity(m: &Metadata) -> (u64, u64, u64, i64, i64) {
-    (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec())
-}
-mod destination;
-use destination::target;
-
-fn stage(base: &Url) -> Result<Url> {
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).map_err(|_| crate::StorageError::Local)?;
-    let nonce = u128::from_le_bytes(bytes);
-    // Nextcloud exposes virtual .part paths even before creation.
-    let suffix = if base.scheme() == "https" { "upload" } else { "part" };
-    target(base, &format!(".hics-{nonce:032x}.{suffix}"))
-}
-/// # Errors: returns an error when the operation fails.
-/// Copy a bounded stream using the conservative SFTP packet size.
-pub async fn pump(
-    mut reader: impl AsyncRead + Unpin,
-    mut writer: impl AsyncWrite + Unpin,
-) -> Result<u64> {
-    let mut buf = vec![0; CHUNK];
-    let mut sum = 0;
-    loop {
-        let len = reader.read(&mut buf).await.map_err(|_| crate::StorageError::Connection)?;
-        if len == 0 {
-            break;
-        }
-        writer
-            .write_all(buf.get(..len).ok_or(crate::StorageError::Transfer)?)
-            .await
-            .map_err(|_| crate::StorageError::Transfer)?;
-        sum += len as u64;
-    }
-    writer.flush().await.map_err(|_| crate::StorageError::Transfer)?;
-    Ok(sum)
-}
-
-fn publish(parent: &File, expected: &Path, file: &File, name: &str) -> Result<()> {
-    let a = parent.metadata().map_err(|_| crate::StorageError::Local)?;
-    let b = pin(expected, true)?.metadata().map_err(|_| crate::StorageError::Local)?;
-    if (a.dev(), a.ino()) != (b.dev(), b.ino()) {
-        return Err(crate::StorageError::Changed);
-    }
-    hics_fm_vfs::resolution::link_anonymous(file, parent, name.as_bytes()).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::AlreadyExists {
-            crate::StorageError::Exists
-        } else {
-            crate::StorageError::Local
-        }
-    })?;
-    parent.sync_all().map_err(|_| crate::StorageError::Unconfirmed)
-}
+const CHUNK: usize = 32768;
+pub(super) type Stamp = (u64, u64, u64, i64, i64);
 
 impl Browser {
     /// # Errors: returns an error when the operation fails.
@@ -631,7 +562,76 @@ impl Browser {
         }
     }
 }
-pub(super) type Stamp = (u64, u64, u64, i64, i64);
+mod destination;
+
+/// # Errors: returns an error when the operation fails.
+pub(super) fn local_path(uri: &str) -> Result<PathBuf> {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    let value = hics_fm_core::Uri::parse(uri).map_err(|_| crate::StorageError::Invalid)?;
+    Ok(PathBuf::from(OsStr::from_bytes(value.local_bytes())))
+}
+
+fn pin(path: &Path, dir: bool) -> Result<File> {
+    let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::RDONLY;
+    let flags = if dir { flags | OFlags::DIRECTORY } else { flags };
+    let file =
+        hics_fm_vfs::resolution::endpoint(path, flags).map_err(|_| crate::StorageError::Local)?;
+    let m = file.metadata().map_err(|_| crate::StorageError::Local)?;
+    if !dir && !m.is_file() {
+        return Err(crate::StorageError::Local);
+    }
+    Ok(file)
+}
+pub(super) fn identity(m: &Metadata) -> (u64, u64, u64, i64, i64) {
+    (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec())
+}
+
+fn stage(base: &Url) -> Result<Url> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(|_| crate::StorageError::Local)?;
+    let nonce = u128::from_le_bytes(bytes);
+    // Nextcloud exposes virtual .part paths even before creation.
+    let suffix = if base.scheme() == "https" { "upload" } else { "part" };
+    target(base, &format!(".hics-{nonce:032x}.{suffix}"))
+}
+/// # Errors: returns an error when the operation fails.
+/// Copy a bounded stream using the conservative SFTP packet size.
+pub async fn pump(
+    mut reader: impl AsyncRead + Unpin,
+    mut writer: impl AsyncWrite + Unpin,
+) -> Result<u64> {
+    let mut buf = vec![0; CHUNK];
+    let mut sum = 0;
+    loop {
+        let len = reader.read(&mut buf).await.map_err(|_| crate::StorageError::Connection)?;
+        if len == 0 {
+            break;
+        }
+        writer
+            .write_all(buf.get(..len).ok_or(crate::StorageError::Transfer)?)
+            .await
+            .map_err(|_| crate::StorageError::Transfer)?;
+        sum += len as u64;
+    }
+    writer.flush().await.map_err(|_| crate::StorageError::Transfer)?;
+    Ok(sum)
+}
+
+fn publish(parent: &File, expected: &Path, file: &File, name: &str) -> Result<()> {
+    let a = parent.metadata().map_err(|_| crate::StorageError::Local)?;
+    let b = pin(expected, true)?.metadata().map_err(|_| crate::StorageError::Local)?;
+    if (a.dev(), a.ino()) != (b.dev(), b.ino()) {
+        return Err(crate::StorageError::Changed);
+    }
+    hics_fm_vfs::resolution::link_anonymous(file, parent, name.as_bytes()).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            crate::StorageError::Exists
+        } else {
+            crate::StorageError::Local
+        }
+    })?;
+    parent.sync_all().map_err(|_| crate::StorageError::Unconfirmed)
+}
 /// # Errors: returns an error when the operation fails.
 pub(super) async fn open_source(
     source: &str,

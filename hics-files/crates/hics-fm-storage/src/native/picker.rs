@@ -1,31 +1,6 @@
 //! Resolve a picker start inside a committed network listing.
 use super::{Browser, Entry, Result, Url, Value, endpoint};
 
-// Only walk known children of the authenticated directory. Never synthesize
-// a URL for a request or follow a reference to another authority.
-fn picker_child(base: &Url, target: &Url, rows: &[Entry]) -> Result<usize> {
-    let bad = crate::StorageError::Invalid;
-    if !base.path().ends_with('/') || !target.as_str().starts_with(base.as_str()) {
-        return Err(bad);
-    }
-    let rest = target.path().strip_prefix(base.path()).ok_or(bad)?;
-    let segment = rest.split_once('/').ok_or(crate::StorageError::Invalid)?.0;
-    if segment.is_empty() {
-        return Err(crate::StorageError::Invalid);
-    }
-    let next = target
-        .as_str()
-        .get(..base.as_str().len() + segment.len() + 1)
-        .ok_or(crate::StorageError::Invalid)?;
-    let mut found =
-        rows.iter().enumerate().filter(|(_, row)| row.directory && row.url.as_str() == next);
-    let (index, _) = found.next().ok_or(crate::StorageError::Changed)?;
-    if found.next().is_some() {
-        return Err(crate::StorageError::Changed);
-    }
-    Ok(index)
-}
-
 impl Browser {
     /// # Errors: returns an error when the operation fails.
     /// Advance exactly one committed listing towards an explicit picker start.
@@ -51,6 +26,31 @@ impl Browser {
         }
         Ok(&target == base)
     }
+}
+
+// Only walk known children of the authenticated directory. Never synthesize
+// a URL for a request or follow a reference to another authority.
+fn picker_child(base: &Url, target: &Url, rows: &[Entry]) -> Result<usize> {
+    let bad = crate::StorageError::Invalid;
+    if !base.path().ends_with('/') || !target.as_str().starts_with(base.as_str()) {
+        return Err(bad);
+    }
+    let rest = target.path().strip_prefix(base.path()).ok_or(bad)?;
+    let segment = rest.split_once('/').ok_or(crate::StorageError::Invalid)?.0;
+    if segment.is_empty() {
+        return Err(crate::StorageError::Invalid);
+    }
+    let next = target
+        .as_str()
+        .get(..base.as_str().len() + segment.len() + 1)
+        .ok_or(crate::StorageError::Invalid)?;
+    let mut found =
+        rows.iter().enumerate().filter(|(_, row)| row.directory && row.url.as_str() == next);
+    let (index, _) = found.next().ok_or(crate::StorageError::Changed)?;
+    if found.next().is_some() {
+        return Err(crate::StorageError::Changed);
+    }
+    Ok(index)
 }
 
 #[cfg(test)]

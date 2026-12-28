@@ -3,6 +3,9 @@ use crate::EntryName;
 use regex::bytes::{Regex, RegexBuilder};
 use std::collections::{HashMap, HashSet};
 
+const MAX_TEXT: usize = 16 * 1024;
+const MAX_OUTPUT: usize = 64 * 1024;
+
 #[derive(Clone, Debug)]
 /// One selected entry; callers supply display order and metadata.
 pub struct BatchRenameItem {
@@ -86,11 +89,6 @@ pub struct Numbering {
     /// Assign sequence values from the final displayed item backwards.
     pub reverse: bool,
 }
-impl Default for Numbering {
-    fn default() -> Self {
-        Self { start: 1, step: 1, padding: 0, reverse: false }
-    }
-}
 #[derive(Clone, Debug)]
 /// Pure batch rename instructions.
 ///
@@ -144,23 +142,6 @@ pub struct BatchRenameSpec {
     /// Conflict handling; transliteration defaults to suffixes.
     pub conflict_strategy: ConflictStrategy,
 }
-impl Default for BatchRenameSpec {
-    fn default() -> Self {
-        Self {
-            mode: BatchMode::Pattern,
-            pattern: "{name}".into(),
-            find: String::new(),
-            replacement: String::new(),
-            regex: false,
-            numbering: Numbering::default(),
-            case: CaseTransform::None,
-            translit: false,
-            apply_to: RenameScope::Name,
-            locale: String::new(),
-            conflict_strategy: ConflictStrategy::Block,
-        }
-    }
-}
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Outcome for one preview row.
 #[non_exhaustive]
@@ -204,9 +185,29 @@ pub struct BatchPreview {
 #[error("{0}")]
 /// Invalid batch specification or duplicate source identity.
 pub struct BatchRenameError(#[doc = "Stable diagnostic key."] pub String);
-
-const MAX_TEXT: usize = 16 * 1024;
-const MAX_OUTPUT: usize = 64 * 1024;
+type Key<'a> = (&'a [u8], &'a [u8]);
+impl Default for Numbering {
+    fn default() -> Self {
+        Self { start: 1, step: 1, padding: 0, reverse: false }
+    }
+}
+impl Default for BatchRenameSpec {
+    fn default() -> Self {
+        Self {
+            mode: BatchMode::Pattern,
+            pattern: "{name}".into(),
+            find: String::new(),
+            replacement: String::new(),
+            regex: false,
+            numbering: Numbering::default(),
+            case: CaseTransform::None,
+            translit: false,
+            apply_to: RenameScope::Name,
+            locale: String::new(),
+            conflict_strategy: ConflictStrategy::Block,
+        }
+    }
+}
 fn parts(bytes: &[u8], directory: bool) -> (&[u8], &[u8]) {
     let split =
         (!directory).then(|| bytes.iter().rposition(|b| *b == b'.')).flatten().filter(|p| *p > 0);
@@ -489,7 +490,6 @@ fn regex_replace(re: &Regex, input: &[u8], replacement: &[u8]) -> Result<Vec<u8>
     }
     Ok(out)
 }
-type Key<'a> = (&'a [u8], &'a [u8]);
 fn collisions(
     items: &[BatchRenameItem],
     rows: &[BatchPreviewRow],

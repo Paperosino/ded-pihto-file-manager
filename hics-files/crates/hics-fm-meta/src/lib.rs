@@ -42,12 +42,12 @@ pub enum Error {
     #[error(transparent)]
     Database(#[from] rusqlite::Error),
 }
+type Result<T> = std::result::Result<T, Error>;
 impl From<rustix::io::Errno> for Error {
     fn from(e: rustix::io::Errno) -> Self {
         Self::Io(e.into())
     }
 }
-type Result<T> = std::result::Result<T, Error>;
 
 #[cfg(test)]
 mod tests {

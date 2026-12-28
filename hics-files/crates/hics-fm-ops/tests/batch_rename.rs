@@ -22,6 +22,98 @@ use std::{
 };
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
+
+struct Fault {
+    calls: AtomicUsize,
+    fail_at: usize,
+    foreign: Option<PathBuf>,
+    cancel_after_first: Option<OpContext>,
+}
+
+struct SyncFault {
+    inner: Fault,
+    sync_calls: AtomicUsize,
+    fail_at: usize,
+    unsupported: bool,
+}
+impl VfsBackend for Fault {
+    fn mkdir_checked(
+        &self,
+        u: &Uri,
+        mode: u32,
+        parent: LocalIdentity,
+        c: OpContext,
+    ) -> ResultFuture<LocalIdentity> {
+        LocalBackend.mkdir_checked(u, mode, parent, c)
+    }
+    fn rmdir_checked(&self, u: &Uri, expected: LocalIdentity, c: OpContext) -> ResultFuture<()> {
+        LocalBackend.rmdir_checked(u, expected, c)
+    }
+    fn sync_directory(
+        &self,
+        uri: &Uri,
+        expected: LocalIdentity,
+        context: OpContext,
+    ) -> ResultFuture<()> {
+        LocalBackend.sync_directory(uri, expected, context)
+    }
+
+    fn list(&self, u: &Uri, o: ListOptions, c: OpContext) -> Result<DirStream, VfsError> {
+        LocalBackend.list(u, o, c)
+    }
+    fn stat(&self, u: &Uri, f: Follow, s: StatSync, c: OpContext) -> ResultFuture<StatxLike> {
+        LocalBackend.stat(u, f, s, c)
+    }
+    fn rename(&self, from: &Uri, to: &Uri, flags: RenameFlags, c: OpContext) -> ResultFuture<()> {
+        assert!(
+            matches!(flags, RenameFlags::NoReplaceChecked { .. }),
+            "batch bypassed checked no-replace rename"
+        );
+        assert!(c.destination_guard.is_some(), "batch omitted destination guard");
+        assert!(c.rename_source_guard.is_some(), "batch omitted source parent guard");
+        let index = self.calls.fetch_add(1, Ordering::SeqCst);
+        if index == self.fail_at {
+            if let Some(path) = &self.foreign {
+                assert!(std::fs::write(path, b"foreign").is_ok(), "inject conflict");
+            }
+            return Box::pin(async { Err(VfsError::InvalidInput("injected failure".into())) });
+        }
+        let future = LocalBackend.rename(from, to, flags, c.clone());
+        let cancel = self.cancel_after_first.clone().filter(|_| index == 0);
+        Box::pin(async move {
+            future.await?;
+            if let Some(scope) = cancel {
+                scope.cancellation.cancel();
+            }
+            Ok(())
+        })
+    }
+}
+impl VfsBackend for SyncFault {
+    fn list(&self, u: &Uri, o: ListOptions, c: OpContext) -> Result<DirStream, VfsError> {
+        self.inner.list(u, o, c)
+    }
+    fn stat(&self, u: &Uri, f: Follow, s: StatSync, c: OpContext) -> ResultFuture<StatxLike> {
+        self.inner.stat(u, f, s, c)
+    }
+    fn rename(&self, a: &Uri, b: &Uri, flags: RenameFlags, c: OpContext) -> ResultFuture<()> {
+        self.inner.rename(a, b, flags, c)
+    }
+    fn sync_directory(&self, u: &Uri, expected: LocalIdentity, c: OpContext) -> ResultFuture<()> {
+        if self.sync_calls.fetch_add(1, Ordering::SeqCst) == self.fail_at {
+            let error = if self.unsupported {
+                VfsError::Unsupported { op: "sync_directory", scheme: "fixture" }
+            } else {
+                VfsError::Io {
+                    uri: Some(u.clone()),
+                    source: std::io::Error::from_raw_os_error(libc::EIO),
+                }
+            };
+            return Box::pin(async move { Err(error) });
+        }
+        LocalBackend.sync_directory(u, expected, c)
+    }
+}
 fn context() -> OpContext {
     OpContext::new(DirGeneration(1))
 }
@@ -142,66 +234,6 @@ async fn occupied_destination_rolls_back_without_clobber_and_stale_undo_refuses(
     hics_fm_test_fs::assert_absent!(a);
     close(engine).await;
     Ok(())
-}
-
-struct Fault {
-    calls: AtomicUsize,
-    fail_at: usize,
-    foreign: Option<PathBuf>,
-    cancel_after_first: Option<OpContext>,
-}
-impl VfsBackend for Fault {
-    fn mkdir_checked(
-        &self,
-        u: &Uri,
-        mode: u32,
-        parent: LocalIdentity,
-        c: OpContext,
-    ) -> ResultFuture<LocalIdentity> {
-        LocalBackend.mkdir_checked(u, mode, parent, c)
-    }
-    fn rmdir_checked(&self, u: &Uri, expected: LocalIdentity, c: OpContext) -> ResultFuture<()> {
-        LocalBackend.rmdir_checked(u, expected, c)
-    }
-    fn sync_directory(
-        &self,
-        uri: &Uri,
-        expected: LocalIdentity,
-        context: OpContext,
-    ) -> ResultFuture<()> {
-        LocalBackend.sync_directory(uri, expected, context)
-    }
-
-    fn list(&self, u: &Uri, o: ListOptions, c: OpContext) -> Result<DirStream, VfsError> {
-        LocalBackend.list(u, o, c)
-    }
-    fn stat(&self, u: &Uri, f: Follow, s: StatSync, c: OpContext) -> ResultFuture<StatxLike> {
-        LocalBackend.stat(u, f, s, c)
-    }
-    fn rename(&self, from: &Uri, to: &Uri, flags: RenameFlags, c: OpContext) -> ResultFuture<()> {
-        assert!(
-            matches!(flags, RenameFlags::NoReplaceChecked { .. }),
-            "batch bypassed checked no-replace rename"
-        );
-        assert!(c.destination_guard.is_some(), "batch omitted destination guard");
-        assert!(c.rename_source_guard.is_some(), "batch omitted source parent guard");
-        let index = self.calls.fetch_add(1, Ordering::SeqCst);
-        if index == self.fail_at {
-            if let Some(path) = &self.foreign {
-                assert!(std::fs::write(path, b"foreign").is_ok(), "inject conflict");
-            }
-            return Box::pin(async { Err(VfsError::InvalidInput("injected failure".into())) });
-        }
-        let future = LocalBackend.rename(from, to, flags, c.clone());
-        let cancel = self.cancel_after_first.clone().filter(|_| index == 0);
-        Box::pin(async move {
-            future.await?;
-            if let Some(scope) = cancel {
-                scope.cancellation.cancel();
-            }
-            Ok(())
-        })
-    }
 }
 #[tokio::test]
 async fn phase_two_failure_and_cancellation_restore_entire_group() -> TestResult {
@@ -387,38 +419,6 @@ async fn ancestor_overlap_is_refused_before_intent_and_preserves_namespace() -> 
     }
     close(engine).await;
     Ok(())
-}
-
-struct SyncFault {
-    inner: Fault,
-    sync_calls: AtomicUsize,
-    fail_at: usize,
-    unsupported: bool,
-}
-impl VfsBackend for SyncFault {
-    fn list(&self, u: &Uri, o: ListOptions, c: OpContext) -> Result<DirStream, VfsError> {
-        self.inner.list(u, o, c)
-    }
-    fn stat(&self, u: &Uri, f: Follow, s: StatSync, c: OpContext) -> ResultFuture<StatxLike> {
-        self.inner.stat(u, f, s, c)
-    }
-    fn rename(&self, a: &Uri, b: &Uri, flags: RenameFlags, c: OpContext) -> ResultFuture<()> {
-        self.inner.rename(a, b, flags, c)
-    }
-    fn sync_directory(&self, u: &Uri, expected: LocalIdentity, c: OpContext) -> ResultFuture<()> {
-        if self.sync_calls.fetch_add(1, Ordering::SeqCst) == self.fail_at {
-            let error = if self.unsupported {
-                VfsError::Unsupported { op: "sync_directory", scheme: "fixture" }
-            } else {
-                VfsError::Io {
-                    uri: Some(u.clone()),
-                    source: std::io::Error::from_raw_os_error(libc::EIO),
-                }
-            };
-            return Box::pin(async move { Err(error) });
-        }
-        LocalBackend.sync_directory(u, expected, c)
-    }
 }
 #[tokio::test]
 async fn unsupported_directory_sync_refuses_before_begin_or_rename() -> TestResult {

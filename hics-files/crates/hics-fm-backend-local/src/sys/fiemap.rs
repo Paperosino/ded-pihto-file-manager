@@ -1,6 +1,7 @@
 //! Linux uapi/linux/fiemap.h. Only report positive sharing evidence.
 use linux_raw_sys::ioctl::{FIEMAP_EXTENT_LAST, FIEMAP_EXTENT_SHARED, FS_IOC_FIEMAP};
 use std::{fs::File, os::fd::AsRawFd};
+const _: () = assert!(size_of::<Extent>() == 56 && std::mem::offset_of!(Map, extents) == 32);
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -22,7 +23,6 @@ struct Map {
     reserved: u32,
     extents: [Extent; 64],
 }
-const _: () = assert!(size_of::<Extent>() == 56 && std::mem::offset_of!(Map, extents) == 32);
 
 pub(crate) fn shared(file: &File, cx: &hics_fm_vfs::OpContext) -> bool {
     let mut start = 0;

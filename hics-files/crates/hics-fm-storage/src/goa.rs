@@ -11,9 +11,9 @@ use tokio_util::sync::CancellationToken;
 const SERVICE_NAME: &str = "org.gnome.OnlineAccounts";
 const FILES: &str = "org.gnome.OnlineAccounts.Files";
 const ACCOUNT: &str = "org.gnome.OnlineAccounts.Account";
-type Schedule = tokio::sync::Mutex<Option<Instant>>;
 static ACTIVE: LazyLock<Mutex<BTreeMap<String, Weak<Schedule>>>> = LazyLock::new(Mutex::default);
 static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+type Schedule = tokio::sync::Mutex<Option<Instant>>;
 
 fn schedule(id: &str) -> Option<Arc<Schedule>> {
     let mut entries = ACTIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

@@ -6,8 +6,8 @@ then ``use`` items, ``const``/``static``, types and traits, ``impl`` blocks,
 free functions and finally ``#[cfg(test)] mod tests``. The probe verifies the
 syntax-based checker itself: positive and negative parser tests, strict/report
 exit codes on real fixture files, and a deterministic inventory of the
-workspace. Finding inversions does not fail this probe: the SHOULD status and
-the per-file remainder belong to the requirement matrix.
+workspace. The current workspace has no exceptions. Fail on any new inversion
+until the corresponding order or explicitly reviewed exception is resolved.
 """
 from __future__ import annotations
 
@@ -100,16 +100,16 @@ def main() -> int:
         sample.rmdir()
 
     files = workspace_files()
-    inventory = run(cargo("report", *files))
+    inventory = run(cargo("strict", *files))
     summary = inventory.stdout.splitlines()[-1] if inventory.stdout.splitlines() else ""
     ok = inventory.returncode == 0 and summary.startswith("files=")
     if ok:
         fields = dict(item.split("=", 1) for item in summary.split() if "=" in item)
         ok = (int(fields["files"]) == len(files)
               and int(fields["classified"]) > 0
-              and int(fields["affected"]) <= int(fields["files"]))
+              and int(fields["affected"]) == 0 and int(fields["inversions"]) == 0)
     results.append((ok, f"workspace inventory {summary}" if ok else
-                    f"workspace inventory failed: {inventory.stderr.strip()[-200:]}"))
+                    f"workspace inventory failed: {summary} {inventory.stderr.strip()[-200:]}"))
 
     for ok, detail in results:
         if ok:
@@ -119,7 +119,7 @@ def main() -> int:
             failed += 1
             print(f"FAIL REQ-ENG-016 {detail}")
     if ok and summary:
-        print(f"MEASURE eng-016 {summary} (advisory SHOULD report, matrix carries status)")
+        print(f"MEASURE eng-016 {summary} (strict workspace inventory)")
     print(f"SUMMARY eng-016: {passed} PASS, {failed} FAIL/GAP; 1 ids covered")
     return int(bool(failed))
 

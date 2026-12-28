@@ -7,6 +7,17 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 use tokio::sync::Notify;
+const ROUND: [usize; 11] = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2];
+
+static QUEUE: LazyLock<Mutex<Queue>> = LazyLock::new(Mutex::default);
+static WAKE: Notify = Notify::const_new();
+
+// One charge per GUI consumer is one MiB, covering the 512 KiB compressed,
+// base64, UTF-16 strings, the 256² raster and texture conservatively. The
+// configured budget is in MiB, so the unit must match the limit. Held until
+// cancellation/destruction.
+const COST: usize = 1;
+static USED: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Priority {
@@ -14,7 +25,6 @@ pub(super) enum Priority {
     Prefetch,
     Background,
 }
-const ROUND: [usize; 11] = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2];
 
 #[derive(Default)]
 struct Queue {
@@ -26,6 +36,12 @@ struct Queue {
     battery: bool,
     paused: bool,
 }
+pub(super) struct Ticket {
+    id: u64,
+    heavy: bool,
+    active: bool,
+}
+pub(super) struct Lease;
 
 impl Queue {
     fn permits_source(&self, mime: &str) -> bool {
@@ -68,6 +84,29 @@ impl Queue {
         true
     }
 }
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        {
+            let mut q = crate::worker::lock(&QUEUE);
+            if self.active {
+                q.running -= 1;
+                if self.heavy {
+                    q.heavy = false;
+                }
+            } else {
+                for lane in &mut q.lanes {
+                    lane.retain(|(id, _)| *id != self.id);
+                }
+            }
+        }
+        WAKE.notify_waiters();
+    }
+}
+impl Drop for Lease {
+    fn drop(&mut self) {
+        USED.fetch_sub(COST, Ordering::Relaxed);
+    }
+}
 
 pub(super) fn set_paused(paused: bool) {
     // Admission and the last active ticket share a lock. No new ticket can
@@ -91,32 +130,6 @@ pub(super) async fn drained(timeout: Duration) -> bool {
         if tokio::time::timeout_at(until, wake).await.is_err() {
             return false;
         }
-    }
-}
-
-static QUEUE: LazyLock<Mutex<Queue>> = LazyLock::new(Mutex::default);
-static WAKE: Notify = Notify::const_new();
-pub(super) struct Ticket {
-    id: u64,
-    heavy: bool,
-    active: bool,
-}
-impl Drop for Ticket {
-    fn drop(&mut self) {
-        {
-            let mut q = crate::worker::lock(&QUEUE);
-            if self.active {
-                q.running -= 1;
-                if self.heavy {
-                    q.heavy = false;
-                }
-            } else {
-                for lane in &mut q.lanes {
-                    lane.retain(|(id, _)| *id != self.id);
-                }
-            }
-        }
-        WAKE.notify_waiters();
     }
 }
 
@@ -153,19 +166,6 @@ pub(super) async fn acquire(
             _=tokio::time::sleep_until(deadline.into())=>return Err("timeout"),
             ()=wake=>{}
         }
-    }
-}
-
-// One charge per GUI consumer is one MiB, covering the 512 KiB compressed,
-// base64, UTF-16 strings, the 256² raster and texture conservatively. The
-// configured budget is in MiB, so the unit must match the limit. Held until
-// cancellation/destruction.
-const COST: usize = 1;
-static USED: AtomicUsize = AtomicUsize::new(0);
-pub(super) struct Lease;
-impl Drop for Lease {
-    fn drop(&mut self) {
-        USED.fetch_sub(COST, Ordering::Relaxed);
     }
 }
 fn reserve(used: &AtomicUsize, limit: usize) -> bool {

@@ -38,6 +38,18 @@ pub enum PreparedOpen {
     File(PreparedFile),
 }
 
+impl crate::LocalBackend {
+    /// Pin a regular document with O_PATH once and derive its identity from that exact handle.
+    pub async fn pin_document(
+        &self,
+        uri: Uri,
+        context: hics_fm_vfs::OpContext,
+    ) -> Result<(File, hics_fm_vfs::LocalIdentity), VfsError> {
+        crate::namespace::split_entry(&uri)?;
+        crate::mounted_read::activation::pin(uri, context).await
+    }
+}
+
 pub(crate) fn inspect(
     uri: &Uri,
     external_file: bool,
@@ -113,18 +125,6 @@ pub(crate) fn pin_copy_source(
     )
     .map(File::from)
     .map_err(|error| fail(error.into()))
-}
-
-impl crate::LocalBackend {
-    /// Pin a regular document with O_PATH once and derive its identity from that exact handle.
-    pub async fn pin_document(
-        &self,
-        uri: Uri,
-        context: hics_fm_vfs::OpContext,
-    ) -> Result<(File, hics_fm_vfs::LocalIdentity), VfsError> {
-        crate::namespace::split_entry(&uri)?;
-        crate::mounted_read::activation::pin(uri, context).await
-    }
 }
 
 pub(crate) fn document(

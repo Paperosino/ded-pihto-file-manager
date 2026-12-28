@@ -5,27 +5,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-fn root(create: bool) -> io::Result<Root> {
-    let base = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or(io::ErrorKind::NotFound)?);
-    Root::open(&base, rustix::process::getuid().as_raw(), create)
-}
-
-fn marker_id(name: &str) -> Option<&str> {
-    let id = name.strip_prefix(".archive-")?;
-    ulid::Ulid::from_string(id).is_ok_and(|value| value.to_string() == id).then_some(id)
-}
-
-/// Remove only empty, tagged, unlocked directories.
-/// # Errors
-/// Returns errors opening and enumerating the private runtime directory.
-pub fn sweep() -> io::Result<()> {
-    let base = match root(false) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-        result => result?,
-    };
-    base.sweep(usize::MAX, marker_id)
-}
-
 /// Held for the entire session, including teardown.
 pub struct Lease(PinnedLease);
 impl Lease {
@@ -48,6 +27,27 @@ impl Lease {
     pub fn backing_root(&self) -> &Path {
         self.path().parent().unwrap_or(self.path())
     }
+}
+
+fn root(create: bool) -> io::Result<Root> {
+    let base = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or(io::ErrorKind::NotFound)?);
+    Root::open(&base, rustix::process::getuid().as_raw(), create)
+}
+
+fn marker_id(name: &str) -> Option<&str> {
+    let id = name.strip_prefix(".archive-")?;
+    ulid::Ulid::from_string(id).is_ok_and(|value| value.to_string() == id).then_some(id)
+}
+
+/// Remove only empty, tagged, unlocked directories.
+/// # Errors
+/// Returns errors opening and enumerating the private runtime directory.
+pub fn sweep() -> io::Result<()> {
+    let base = match root(false) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        result => result?,
+    };
+    base.sweep(usize::MAX, marker_id)
 }
 
 #[cfg(test)]

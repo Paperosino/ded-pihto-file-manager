@@ -1,6 +1,22 @@
 //! Archive-wide Russian legacy encoding inference, independent of raw identity.
 use super::index::Record;
 use encoding_rs::{Encoding, IBM866, WINDOWS_1251};
+/// Decoder for legacy names without a reliable Unicode spelling.
+#[derive(Clone, Copy, Default)]
+#[non_exhaustive]
+pub enum Legacy {
+    /// Score evidence across all entries.
+    #[default]
+    Auto,
+    /// Russian DOS filenames.
+    Dos,
+    /// Russian Windows filenames.
+    Windows,
+}
+pub(super) struct Choice {
+    pub encoding: &'static Encoding,
+    pub uncertain: bool,
+}
 
 fn score(text: &str) -> i64 {
     let mut value = 0;
@@ -47,22 +63,6 @@ fn score(text: &str) -> i64 {
         }
     }
     value
-}
-/// Decoder for legacy names without a reliable Unicode spelling.
-#[derive(Clone, Copy, Default)]
-#[non_exhaustive]
-pub enum Legacy {
-    /// Score evidence across all entries.
-    #[default]
-    Auto,
-    /// Russian DOS filenames.
-    Dos,
-    /// Russian Windows filenames.
-    Windows,
-}
-pub(super) struct Choice {
-    pub encoding: &'static Encoding,
-    pub uncertain: bool,
 }
 
 pub(super) fn detect(records: &[Record], policy: Legacy) -> Choice {

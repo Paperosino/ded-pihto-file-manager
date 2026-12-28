@@ -8,86 +8,11 @@ use std::{
     os::unix::fs::{MetadataExt, PermissionsExt},
     path::Path,
 };
-/// Read-only user configuration can link to another ordinary file. Resolve
-/// external targets explicitly, never retry an escaping lookup with weaker flags.
-pub(crate) fn open_input(path: &Path) -> io::Result<(File, File)> {
-    use std::os::unix::ffi::OsStrExt;
-    let base = path.parent().ok_or_else(|| invalid("missing input parent"))?;
-    let dir = state_directory(base, false)?;
-    let name = path.file_name().ok_or_else(|| invalid("missing input name"))?;
-    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK;
-    let open = |parent: &File, target: &Path| {
-        retry(|| {
-            openat2(
-                parent,
-                target,
-                flags,
-                Mode::empty(),
-                ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
-            )
-        })
-    };
-    let fd = match open(&dir, Path::new(name)) {
-        Err(rustix::io::Errno::XDEV) => {
-            let raw = rustix::fs::readlinkat(&dir, name, Vec::new())?;
-            let target = Path::new(std::ffi::OsStr::from_bytes(raw.as_bytes()));
-            let absolute = base.join(target);
-            let root = state_directory(Path::new("/"), false)?;
-            let fd = open(&root, absolute.strip_prefix("/").map_err(invalid)?)?;
-            // A relative external link must still belong to the initial directory.
-            if target.is_relative() {
-                let current = state_directory(base, false)?.metadata()?;
-                let held = dir.metadata()?;
-                if (current.dev(), current.ino()) != (held.dev(), held.ino()) {
-                    return Err(invalid("input parent replaced"));
-                }
-            }
-            fd
-        },
-        result => result?,
-    };
-    Ok((dir, File::from(fd)))
-}
-
-pub(super) fn parent(dir: &Path, create: bool) -> io::Result<File> {
-    let file = state_directory(dir, create)?;
-    if dir.file_name() == Some(std::ffi::OsStr::new("hics-fm")) {
-        let meta = file.metadata()?;
-        if meta.uid() != hics_fm_backend_local::linux::effective_uid() {
-            return Err(invalid("foreign history directory"));
-        }
-        if meta.mode() & 0o777 != 0o700 {
-            file.set_permissions(Permissions::from_mode(0o700))?;
-        }
-    }
-    Ok(file)
-}
 pub(crate) struct Document<'a> {
     parent: File,
     leaf: &'a str,
     limit: u64,
     original: Option<(File, Metadata)>,
-}
-fn source(parent: &File, leaf: &str) -> io::Result<Option<File>> {
-    match retry(|| {
-        openat2(
-            parent,
-            leaf,
-            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
-            Mode::empty(),
-            ResolveFlags::BENEATH
-                | ResolveFlags::NO_MAGICLINKS
-                | ResolveFlags::NO_SYMLINKS
-                | ResolveFlags::NO_XDEV,
-        )
-    }) {
-        Ok(fd) => Ok(Some(File::from(fd))),
-        Err(rustix::io::Errno::NOENT) => Ok(None),
-        Err(e) => Err(e.into()),
-    }
-}
-fn stamp(meta: &Metadata) -> (u64, u64, u64, i64, i64) {
-    (meta.dev(), meta.ino(), meta.len(), meta.ctime(), meta.ctime_nsec())
 }
 impl<'a> Document<'a> {
     pub(super) fn open(path: &'a Path, create: bool) -> io::Result<Self> {
@@ -143,6 +68,81 @@ impl<'a> Document<'a> {
         })?;
         self.parent.sync_all()
     }
+}
+/// Read-only user configuration can link to another ordinary file. Resolve
+/// external targets explicitly, never retry an escaping lookup with weaker flags.
+pub(crate) fn open_input(path: &Path) -> io::Result<(File, File)> {
+    use std::os::unix::ffi::OsStrExt;
+    let base = path.parent().ok_or_else(|| invalid("missing input parent"))?;
+    let dir = state_directory(base, false)?;
+    let name = path.file_name().ok_or_else(|| invalid("missing input name"))?;
+    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK;
+    let open = |parent: &File, target: &Path| {
+        retry(|| {
+            openat2(
+                parent,
+                target,
+                flags,
+                Mode::empty(),
+                ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
+            )
+        })
+    };
+    let fd = match open(&dir, Path::new(name)) {
+        Err(rustix::io::Errno::XDEV) => {
+            let raw = rustix::fs::readlinkat(&dir, name, Vec::new())?;
+            let target = Path::new(std::ffi::OsStr::from_bytes(raw.as_bytes()));
+            let absolute = base.join(target);
+            let root = state_directory(Path::new("/"), false)?;
+            let fd = open(&root, absolute.strip_prefix("/").map_err(invalid)?)?;
+            // A relative external link must still belong to the initial directory.
+            if target.is_relative() {
+                let current = state_directory(base, false)?.metadata()?;
+                let held = dir.metadata()?;
+                if (current.dev(), current.ino()) != (held.dev(), held.ino()) {
+                    return Err(invalid("input parent replaced"));
+                }
+            }
+            fd
+        },
+        result => result?,
+    };
+    Ok((dir, File::from(fd)))
+}
+
+pub(super) fn parent(dir: &Path, create: bool) -> io::Result<File> {
+    let file = state_directory(dir, create)?;
+    if dir.file_name() == Some(std::ffi::OsStr::new("hics-fm")) {
+        let meta = file.metadata()?;
+        if meta.uid() != hics_fm_backend_local::linux::effective_uid() {
+            return Err(invalid("foreign history directory"));
+        }
+        if meta.mode() & 0o777 != 0o700 {
+            file.set_permissions(Permissions::from_mode(0o700))?;
+        }
+    }
+    Ok(file)
+}
+fn source(parent: &File, leaf: &str) -> io::Result<Option<File>> {
+    match retry(|| {
+        openat2(
+            parent,
+            leaf,
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
+            Mode::empty(),
+            ResolveFlags::BENEATH
+                | ResolveFlags::NO_MAGICLINKS
+                | ResolveFlags::NO_SYMLINKS
+                | ResolveFlags::NO_XDEV,
+        )
+    }) {
+        Ok(fd) => Ok(Some(File::from(fd))),
+        Err(rustix::io::Errno::NOENT) => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+fn stamp(meta: &Metadata) -> (u64, u64, u64, i64, i64) {
+    (meta.dev(), meta.ino(), meta.len(), meta.ctime(), meta.ctime_nsec())
 }
 
 #[test]

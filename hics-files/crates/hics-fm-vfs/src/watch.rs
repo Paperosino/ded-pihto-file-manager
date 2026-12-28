@@ -19,12 +19,6 @@ pub enum WatchMode {
         max_dirs: u32,
     },
 }
-impl WatchMode {
-    /// Recursive watch budget from VFS §9.2. Depth zero covers the root only.
-    pub const fn recursive(depth: u8) -> Self {
-        Self::Recursive { depth, max_dirs: 2000 }
-    }
-}
 /// Why exact events are unavailable and a fresh listing is needed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
@@ -99,6 +93,12 @@ pub struct RegisteredWatch {
     inner: Box<dyn WatchSubscription>,
     reported: WatchMechanism,
     debug: bool,
+}
+impl WatchMode {
+    /// Recursive watch budget from VFS §9.2. Depth zero covers the root only.
+    pub const fn recursive(depth: u8) -> Self {
+        Self::Recursive { depth, max_dirs: 2000 }
+    }
 }
 
 impl RegisteredWatch {

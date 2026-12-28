@@ -1,10 +1,14 @@
 //! Atomic no-clobber regular-file copy. Unpublished O_TMPFILE is reclaimed by FD lifetime.
 pub(crate) mod nfs_stage;
 use crate::namespace::opened;
+pub(crate) use admission::copy;
+pub use directory::batch_directory;
+pub(crate) use directory::check_directory;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{
     CopyFileOptions, CopyMethod, CopyReceipt, Follow, OpContext, StatSync, VfsError,
 };
+use source_check::{source_unchanged, unchanged_strictly};
 use std::{
     ffi::CString,
     fs::{File, Metadata, Permissions},
@@ -14,9 +18,24 @@ use std::{
         unix::fs::{FileExt, MetadataExt, PermissionsExt},
     },
 };
+mod directory;
+pub(crate) use execute::copy_inner;
+
+use crate::sys::copy_io::seek;
+
+mod admission;
+pub(crate) use buffered::write_chunk;
+use buffered::{invalid_buffer, stream_sparse_tail};
+mod privilege;
+mod source_check;
+mod targets;
+use transfer::TransferPaths;
+
+mod execute;
 const MAX_EXTENTS: usize = 1_000_000;
 const CHUNK: usize = 1024 * 1024;
 const BUFFER: usize = 256 * 1024;
+mod buffered;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Checkpoint {
     BeforeDirect,
@@ -36,37 +55,18 @@ pub(crate) enum Checkpoint {
     BeforePublish,
     Published,
 }
-mod directory;
-pub use directory::batch_directory;
-pub(crate) use directory::check_directory;
-
-mod admission;
-pub(crate) use admission::copy;
 
 fn unsupported(op: &'static str) -> VfsError {
     VfsError::Unsupported { op, scheme: "file" }
 }
-mod privilege;
-mod source_check;
-mod targets;
-use source_check::{source_unchanged, unchanged_strictly};
 
-mod execute;
-pub(crate) use execute::copy_inner;
+mod transfer;
 fn capability_error(error: &io::Error) -> bool {
     matches!(
         error.raw_os_error(),
         Some(libc::ENOSYS | libc::EOPNOTSUPP | libc::EXDEV | libc::EINVAL)
     )
 }
-
-use crate::sys::copy_io::seek;
-mod buffered;
-pub(crate) use buffered::write_chunk;
-use buffered::{invalid_buffer, stream_sparse_tail};
-
-mod transfer;
-use transfer::TransferPaths;
 
 #[cfg(test)]
 mod tests {

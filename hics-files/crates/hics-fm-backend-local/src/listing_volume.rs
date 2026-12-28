@@ -7,6 +7,30 @@ use std::{
     sync::{Condvar, Mutex},
     time::Duration,
 };
+static ACTIVE: Mutex<u8> = Mutex::new(0);
+static FREE: Condvar = Condvar::new();
+pub(super) struct Permit;
+impl Permit {
+    pub(super) fn acquire(context: &OpContext) -> Result<Self, VfsError> {
+        let mut count = ACTIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        while *count >= 8 {
+            context.check()?;
+            count = FREE
+                .wait_timeout(count, Duration::from_millis(25))
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .0;
+        }
+        *count += 1;
+        Ok(Self)
+    }
+}
+impl Drop for Permit {
+    fn drop(&mut self) {
+        let mut count = ACTIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        *count -= 1;
+        FREE.notify_one();
+    }
+}
 
 fn known(magic: i64) -> Option<&'static [u8]> {
     match magic {
@@ -65,30 +89,6 @@ pub(super) fn network(name: &[u8]) -> bool {
 }
 pub(super) fn remote(file: &File) -> bool {
     filesystem(file).map_or(true, |name| network(&name))
-}
-static ACTIVE: Mutex<u8> = Mutex::new(0);
-static FREE: Condvar = Condvar::new();
-pub(super) struct Permit;
-impl Permit {
-    pub(super) fn acquire(context: &OpContext) -> Result<Self, VfsError> {
-        let mut count = ACTIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        while *count >= 8 {
-            context.check()?;
-            count = FREE
-                .wait_timeout(count, Duration::from_millis(25))
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .0;
-        }
-        *count += 1;
-        Ok(Self)
-    }
-}
-impl Drop for Permit {
-    fn drop(&mut self) {
-        let mut count = ACTIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        *count -= 1;
-        FREE.notify_one();
-    }
 }
 #[cfg(test)]
 mod tests {

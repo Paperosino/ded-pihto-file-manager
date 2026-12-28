@@ -21,6 +21,9 @@ struct State {
     done: u64,
     total: Option<u64>,
 }
+#[derive(Clone)]
+// LOCK: Concurrent transfers update correlated byte counts and timing in one transaction.
+pub(crate) struct Meter(Arc<Mutex<State>>, Option<crate::metrics::Sample>);
 impl State {
     fn new(now: Instant) -> Self {
         Self { start: now, last: now, done: 0, total: None }
@@ -50,9 +53,6 @@ impl State {
         Sample { rate, remaining, slow }
     }
 }
-#[derive(Clone)]
-// LOCK: Concurrent transfers update correlated byte counts and timing in one transaction.
-pub(crate) struct Meter(Arc<Mutex<State>>, Option<crate::metrics::Sample>);
 tokio::task_local! {static ACTIVE:Meter;}
 impl Meter {
     pub(crate) fn current() -> Option<Self> {

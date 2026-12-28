@@ -21,30 +21,6 @@ impl Default for EntrySort {
         }
     }
 }
-fn extension(entry: SortEntry<'_>) -> (bool, &[u8]) {
-    if entry.directory {
-        return (false, b"");
-    }
-    let suffix = entry
-        .name
-        .iter()
-        .rposition(|b| *b == b'.')
-        .filter(|p| *p > 0)
-        .map_or(&[] as &[u8], |p| entry.name.get(p + 1..).unwrap_or_default());
-    (true, suffix)
-}
-fn initial(name: &[u8]) -> Option<char> {
-    let len = match name.first()? {
-        0..=127 => 1,
-        192..=223 => 2,
-        224..=239 => 3,
-        _ => 4,
-    };
-    std::str::from_utf8(name.get(..len)?).ok()?.chars().next()?.to_uppercase().next()
-}
-fn bucket(size: u64) -> usize {
-    [1, 1000, 1_000_000, 1_000_000_000].partition_point(|limit| size >= *limit)
-}
 impl EntrySort {
     // Persistence uses the same equivalence classes as group_cmp. Never use
     // translated/display labels (notably for non-UTF8 extensions).
@@ -100,11 +76,6 @@ impl EntrySort {
             order.compare_with(a, b, compare_names)
         })
     }
-}
-fn period(entry: SortEntry<'_>, group: i32) -> Option<(i32, u32)> {
-    use chrono::Datelike;
-    let date = chrono::DateTime::from_timestamp(entry.modified?.0, 0)?;
-    Some((date.year(), if group == 6 { date.month() } else { 0 }))
 }
 
 impl EntrySort {
@@ -175,6 +146,35 @@ impl EntrySort {
         };
         Some(serde_json::json!({"kind":kind,"label":value,"count":end-first}).to_string())
     }
+}
+fn extension(entry: SortEntry<'_>) -> (bool, &[u8]) {
+    if entry.directory {
+        return (false, b"");
+    }
+    let suffix = entry
+        .name
+        .iter()
+        .rposition(|b| *b == b'.')
+        .filter(|p| *p > 0)
+        .map_or(&[] as &[u8], |p| entry.name.get(p + 1..).unwrap_or_default());
+    (true, suffix)
+}
+fn initial(name: &[u8]) -> Option<char> {
+    let len = match name.first()? {
+        0..=127 => 1,
+        192..=223 => 2,
+        224..=239 => 3,
+        _ => 4,
+    };
+    std::str::from_utf8(name.get(..len)?).ok()?.chars().next()?.to_uppercase().next()
+}
+fn bucket(size: u64) -> usize {
+    [1, 1000, 1_000_000, 1_000_000_000].partition_point(|limit| size >= *limit)
+}
+fn period(entry: SortEntry<'_>, group: i32) -> Option<(i32, u32)> {
+    use chrono::Datelike;
+    let date = chrono::DateTime::from_timestamp(entry.modified?.0, 0)?;
+    Some((date.year(), if group == 6 { date.month() } else { 0 }))
 }
 #[cfg(test)]
 mod tests {

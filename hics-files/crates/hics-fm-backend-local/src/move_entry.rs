@@ -59,92 +59,6 @@ struct SourceSnapshot {
     size: Option<u64>,
 }
 
-/// The parent directory of an absolute target URI.
-fn to_parent(target: &Uri) -> Result<Uri, VfsError> {
-    let bytes = target.local_bytes();
-    let split = bytes
-        .iter()
-        .rposition(|byte| *byte == b'/')
-        .filter(|at| *at > 0)
-        .ok_or_else(|| VfsError::InvalidInput("target has no parent directory".into()))?;
-    Uri::from_absolute_bytes(
-        bytes.get(..split).ok_or_else(|| VfsError::InvalidInput("missing parent".into()))?,
-    )
-    .map_err(|error| VfsError::InvalidInput(error.to_string()))
-}
-
-/// Whether the native error means "different filesystem", which needs the copy path.
-fn is_cross_device(error: &VfsError) -> bool {
-    matches!(error, VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::EXDEV))
-}
-
-fn path_of(uri: &Uri) -> PathBuf {
-    PathBuf::from(OsStr::from_bytes(uri.local_bytes()))
-}
-
-/// Build copy options that preserve what a move should keep.
-fn move_options() -> CopyFileOptions {
-    let mut options = CopyFileOptions::private_data();
-    options.preserve_mode = true;
-    options.preserve_owner = true;
-    options.preserve_times = true;
-    options.preserve_xattrs = true;
-    options.preserve_acl = true;
-    options.allow_metadata_warnings = true;
-    options.strict_durability = true;
-    options
-}
-
-fn unsupported(op: &'static str) -> VfsError {
-    VfsError::Unsupported { op, scheme: "file" }
-}
-
-/// A refusal after the copy was published (or a copy refused because the source changed).
-/// Always reports a partial move: the target may exist, the source was never removed.
-fn partial(from: &Uri, error: VfsError) -> VfsError {
-    match error {
-        VfsError::SourceChanged { .. } => VfsError::Published {
-            uri: from.clone(),
-            source: io::Error::other(
-                "copy verification failed: source changed, source left in place",
-            ),
-        },
-        error => error,
-    }
-}
-
-/// Check the captured object without following a replacement symlink. The
-/// source can still change after this observation, so it must always be retained.
-fn directory_is_empty(from: &Uri, expected: LocalIdentity) -> Result<bool, VfsError> {
-    use std::os::fd::AsRawFd;
-    let (parent, name) = crate::namespace::split(from)?;
-    let parent = crate::namespace::open(parent, from)?;
-    let changed = || VfsError::SourceChanged { uri: from.clone() };
-    let dir = crate::namespace::opened(
-        &parent,
-        &name,
-        libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW,
-        0,
-    )
-    .map_err(|error| match error.raw_os_error() {
-        Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP) => changed(),
-        _ => VfsError::from_io(error, from),
-    })?;
-    let observed = crate::sys::stat_at(dir.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
-        .map_err(|error| VfsError::from_io(error, from))?;
-    if observed.local_identity != Some(expected) {
-        return Err(changed());
-    }
-    let map = |error: rustix::io::Errno| VfsError::from_io(error.into(), from);
-    let mut entries = rustix::fs::Dir::new(dir).map_err(map)?;
-    while let Some(entry) = entries.read() {
-        if !matches!(entry.map_err(map)?.file_name().to_bytes(), b"." | b"..") {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
 impl LocalBackend {
     /// Move `from` to `to`. The destination must not exist.
     ///
@@ -284,6 +198,92 @@ impl LocalBackend {
             captured_kind: Some(captured.kind),
         })
     }
+}
+
+/// The parent directory of an absolute target URI.
+fn to_parent(target: &Uri) -> Result<Uri, VfsError> {
+    let bytes = target.local_bytes();
+    let split = bytes
+        .iter()
+        .rposition(|byte| *byte == b'/')
+        .filter(|at| *at > 0)
+        .ok_or_else(|| VfsError::InvalidInput("target has no parent directory".into()))?;
+    Uri::from_absolute_bytes(
+        bytes.get(..split).ok_or_else(|| VfsError::InvalidInput("missing parent".into()))?,
+    )
+    .map_err(|error| VfsError::InvalidInput(error.to_string()))
+}
+
+/// Whether the native error means "different filesystem", which needs the copy path.
+fn is_cross_device(error: &VfsError) -> bool {
+    matches!(error, VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::EXDEV))
+}
+
+fn path_of(uri: &Uri) -> PathBuf {
+    PathBuf::from(OsStr::from_bytes(uri.local_bytes()))
+}
+
+/// Build copy options that preserve what a move should keep.
+fn move_options() -> CopyFileOptions {
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_mode = true;
+    options.preserve_owner = true;
+    options.preserve_times = true;
+    options.preserve_xattrs = true;
+    options.preserve_acl = true;
+    options.allow_metadata_warnings = true;
+    options.strict_durability = true;
+    options
+}
+
+fn unsupported(op: &'static str) -> VfsError {
+    VfsError::Unsupported { op, scheme: "file" }
+}
+
+/// A refusal after the copy was published (or a copy refused because the source changed).
+/// Always reports a partial move: the target may exist, the source was never removed.
+fn partial(from: &Uri, error: VfsError) -> VfsError {
+    match error {
+        VfsError::SourceChanged { .. } => VfsError::Published {
+            uri: from.clone(),
+            source: io::Error::other(
+                "copy verification failed: source changed, source left in place",
+            ),
+        },
+        error => error,
+    }
+}
+
+/// Check the captured object without following a replacement symlink. The
+/// source can still change after this observation, so it must always be retained.
+fn directory_is_empty(from: &Uri, expected: LocalIdentity) -> Result<bool, VfsError> {
+    use std::os::fd::AsRawFd;
+    let (parent, name) = crate::namespace::split(from)?;
+    let parent = crate::namespace::open(parent, from)?;
+    let changed = || VfsError::SourceChanged { uri: from.clone() };
+    let dir = crate::namespace::opened(
+        &parent,
+        &name,
+        libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+        0,
+    )
+    .map_err(|error| match error.raw_os_error() {
+        Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP) => changed(),
+        _ => VfsError::from_io(error, from),
+    })?;
+    let observed = crate::sys::stat_at(dir.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        .map_err(|error| VfsError::from_io(error, from))?;
+    if observed.local_identity != Some(expected) {
+        return Err(changed());
+    }
+    let map = |error: rustix::io::Errno| VfsError::from_io(error.into(), from);
+    let mut entries = rustix::fs::Dir::new(dir).map_err(map)?;
+    while let Some(entry) = entries.read() {
+        if !matches!(entry.map_err(map)?.file_name().to_bytes(), b"." | b"..") {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 #[cfg(test)]

@@ -26,12 +26,12 @@ pub use shares::{MountedKind, listing_kind};
 use std::{collections::BTreeMap, os::unix::ffi::OsStrExt, path::Path};
 mod error;
 pub use error::StorageError;
-type Result<T> = std::result::Result<T, StorageError>;
 const SERVICE: &str = "org.freedesktop.UDisks2";
 const ROOT: &str = "/org/freedesktop/UDisks2";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
 const BLOCK: &str = "org.freedesktop.UDisks2.Block";
 const FS: &str = "org.freedesktop.UDisks2.Filesystem";
+type Result<T> = std::result::Result<T, StorageError>;
 type Props = BTreeMap<String, Variant>;
 type Objects = BTreeMap<ObjectPath, BTreeMap<String, Props>>;
 fn local(path: &Path) -> Result<String> {

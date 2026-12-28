@@ -1,8 +1,8 @@
 //! Race injection between admission and the real xattr write.
 use hics_fm_meta::rename::Plan;
 use std::{fs, os::unix::fs::symlink, path::Path};
-type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 const TAG: &str = "user.xdg.tags";
+type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn put(path: &Path, text: &str) -> Result {
     rustix::fs::setxattr(path, TAG, text.as_bytes(), rustix::fs::XattrFlags::empty())?;
     Ok(())

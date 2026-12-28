@@ -1,5 +1,6 @@
 // REQ-KBD-092. Each case starts in the main view with a single directory.
 #include <QAbstractItemModel>
+#include <QFile>
 #include <QGuiApplication>
 #include <QPointer>
 #include <QQuickItem>
@@ -161,6 +162,364 @@ static void probe() {
             return;
           return finish(
               "context menu opened application chooser for nested.txt");
+        }
+      } else if (scenario == 17) {
+        auto *editor = w->findChild<QObject *>("annotationEditor");
+        auto *metadata = w->findChild<QObject *>("propertiesModel");
+        auto *first = w->findChild<QQuickItem *>("annotationFirst");
+        auto *save = w->findChild<QQuickItem *>("annotationSave");
+        auto focusName = [&] {
+          return w->activeFocusItem() ? w->activeFocusItem()->objectName()
+                                      : QString();
+        };
+        if (!step)
+          press(Qt::Key_Return);
+        else if (step == 1) {
+          if (model->property("location").toString() != "/work/home/child" ||
+              !view->hasActiveFocus())
+            return;
+          press(Qt::Key_End);
+        } else if (step == 2) {
+          if (view->property("currentIndex").toInt() != model->rowCount() - 1)
+            return;
+          press(Qt::Key_Return, Qt::AltModifier);
+        } else if (step == 3) {
+          if (!opened("propertiesDialog"))
+            return;
+          if (focusName() != "editMetadata") {
+            press(Qt::Key_Tab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 4) {
+          if (!editor || !editor->property("opened").toBool() || !first ||
+              !first->hasActiveFocus())
+            return;
+          for (char c : QByteArray("keyboard-tag"))
+            QTest::keyClick(w, c);
+        } else if (step == 5) {
+          if (!first || first->property("text").toString() != "keyboard-tag")
+            return;
+          if (!save || !save->hasActiveFocus()) {
+            press(Qt::Key_Tab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 6) {
+          const int status =
+              metadata ? metadata->property("annotationStatus").toInt() : -1;
+          const bool editorOpen =
+              editor && editor->property("opened").toBool();
+          if (status == 1 || editorOpen)
+            return;
+          if (status != 0 && status != 2)
+            qFatal("annotation save failed with status %d", status);
+          press(Qt::Key_Escape);
+        } else {
+          if (opened("propertiesDialog") || !view->hasActiveFocus())
+            return;
+          return finish("tag added with keyboard and properties closed");
+        }
+      } else if (scenario == 18) {
+        auto *editor = w->findChild<QObject *>("annotationEditor");
+        auto *metadata = w->findChild<QObject *>("propertiesModel");
+        auto *first = w->findChild<QQuickItem *>("annotationFirst");
+        auto *second = w->findChild<QQuickItem *>("annotationSecond");
+        auto focusName = [&] {
+          return w->activeFocusItem() ? w->activeFocusItem()->objectName()
+                                      : QString();
+        };
+        if (!step)
+          press(Qt::Key_Return);
+        else if (step == 1) {
+          if (model->property("location").toString() != "/work/home/child" ||
+              !view->hasActiveFocus())
+            return;
+          press(Qt::Key_End);
+        } else if (step == 2) {
+          if (view->property("currentIndex").toInt() != model->rowCount() - 1)
+            return;
+          press(Qt::Key_Return, Qt::AltModifier);
+        } else if (step == 3) {
+          if (!opened("propertiesDialog"))
+            return;
+          if (focusName() != "editMetadata") {
+            press(Qt::Key_Tab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 4) {
+          if (!editor || !editor->property("opened").toBool())
+            return;
+          if (focusName() != "annotationGroup1") {
+            press(Qt::Key_Backtab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 5) {
+          if (focusName() != "annotationAction0") {
+            press(Qt::Key_Tab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 6) {
+          if (!second || !second->isVisible())
+            return;
+          if (focusName() != "annotationFirst") {
+            press(Qt::Key_Tab);
+            return;
+          }
+          for (char c : QByteArray("custom"))
+            QTest::keyClick(w, c);
+        } else if (step == 7) {
+          if (!first || first->property("text").toString() != "custom")
+            return;
+          if (focusName() != "annotationSecond") {
+            press(Qt::Key_Tab);
+            return;
+          }
+          QTest::keyClick(w, '5');
+        } else if (step == 8) {
+          if (!second || second->property("text").toString() != "5")
+            return;
+          if (focusName() != "annotationSave") {
+            press(Qt::Key_Tab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 9) {
+          const int status =
+              metadata ? metadata->property("annotationStatus").toInt() : -1;
+          if (status == 1 || (editor && editor->property("opened").toBool()))
+            return;
+          if (status != 0 && status != 2)
+            qFatal("annotation field save failed with status %d", status);
+          press(Qt::Key_Escape);
+        } else {
+          if (opened("propertiesDialog") || !view->hasActiveFocus())
+            return;
+          return finish("custom field added with keyboard and properties closed");
+        }
+      } else if (scenario == 19) {
+        auto *editor = w->findChild<QObject *>("annotationEditor");
+        auto *first = w->findChild<QQuickItem *>("annotationFirst");
+        auto *issue = w->findChild<QQuickItem *>("annotationIssue");
+        auto *save = w->findChild<QQuickItem *>("annotationSave");
+        auto focusName = [&] {
+          return w->activeFocusItem() ? w->activeFocusItem()->objectName()
+                                      : QString();
+        };
+        if (!step)
+          press(Qt::Key_Return);
+        else if (step == 1) {
+          if (model->property("location").toString() != "/work/home/child" ||
+              !view->hasActiveFocus())
+            return;
+          press(Qt::Key_End);
+        } else if (step == 2) {
+          if (view->property("currentIndex").toInt() != model->rowCount() - 1)
+            return;
+          press(Qt::Key_Return, Qt::AltModifier);
+        } else if (step == 3) {
+          if (!opened("propertiesDialog"))
+            return;
+          if (focusName() != "editMetadata") {
+            press(Qt::Key_Tab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 4) {
+          if (!editor || !editor->property("opened").toBool() || !first ||
+              !first->hasActiveFocus())
+            return;
+          for (char c : QByteArray("bad,tag"))
+            QTest::keyClick(w, c);
+        } else if (step == 5) {
+          if (!first || first->property("text").toString() != "bad,tag")
+            return;
+          if (!save || !save->hasActiveFocus()) {
+            press(Qt::Key_Tab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 6) {
+          if (!issue || !issue->isVisible() ||
+              issue->property("text").toString().isEmpty())
+            return;
+          press(Qt::Key_Escape);
+        } else if (step == 7) {
+          if (editor && editor->property("opened").toBool())
+            return;
+          press(Qt::Key_Escape);
+        } else {
+          if (opened("propertiesDialog") || !view->hasActiveFocus())
+            return;
+          return finish("invalid tag rejected with keyboard and focus restored");
+        }
+      } else if (scenario == 20) {
+        auto *palette = w->findChild<QObject *>("commandPalette");
+        auto *query = w->findChild<QQuickItem *>("commandQuery");
+        auto *chooser = w->findChild<QObject *>("propertyChooser");
+        auto focusName = [&] {
+          return w->activeFocusItem() ? w->activeFocusItem()->objectName()
+                                      : QString();
+        };
+        const QString location = model->property("location").toString();
+        if (!step)
+          press(Qt::Key_Return);
+        else if (step == 1) {
+          if (location != "/work/home/child" || !view->hasActiveFocus())
+            return;
+          press(Qt::Key_2, Qt::ControlModifier);
+        } else if (step == 2) {
+          if (view->property("mode") != "list")
+            return;
+          press(Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+        } else if (step == 3) {
+          if (!query || !query->hasActiveFocus())
+            return;
+          for (char c : QByteArray("propertycolumn"))
+            QTest::keyClick(w, c);
+        } else if (step == 4) {
+          if (!palette ||
+              palette->property("selectedCode").toString() != "propertyColumn") {
+            fprintf(stderr, "20 selected code %s\n",
+                    palette ? qPrintable(
+                                  palette->property("selectedCode").toString())
+                            : "missing");
+            return;
+          }
+          press(Qt::Key_Return);
+        } else if (step == 5) {
+          if (!chooser || !chooser->property("opened").toBool())
+            return;
+          if (focusName() != "propertyOption-tags") {
+            press(Qt::Key_Backtab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 6) {
+          if (focusName() != "propertyApply") {
+            press(Qt::Key_Tab);
+            return;
+          }
+          press(Qt::Key_Space);
+        } else if (step == 7) {
+          if ((chooser && chooser->property("opened").toBool()) ||
+              view->property("propertyId").toString() != "tags")
+            return;
+          press(Qt::Key_Up, Qt::AltModifier);
+        } else if (step == 8) {
+          if (location != "/work/home" || !view->hasActiveFocus())
+            return;
+          press(Qt::Key_Home);
+        } else if (step == 9) {
+          if (view->property("currentIndex").toInt() != 0)
+            return;
+          press(Qt::Key_Down);
+        } else if (step == 10) {
+          if (view->property("currentIndex").toInt() != 1)
+            return;
+          press(Qt::Key_Return);
+        } else if (step == 11) {
+          if (location != "/work/home/second" || !view->hasActiveFocus() ||
+              !view->property("propertyId").toString().isEmpty())
+            return;
+          press(Qt::Key_Up, Qt::AltModifier);
+        } else if (step == 12) {
+          if (location != "/work/home" || !view->hasActiveFocus())
+            return;
+          press(Qt::Key_Home);
+        } else if (step == 13) {
+          if (view->property("currentIndex").toInt() != 0)
+            return;
+          press(Qt::Key_Return);
+        } else {
+          if (location != "/work/home/child" || !view->hasActiveFocus() ||
+              view->property("propertyId").toString() != "tags" ||
+              view->property("mode") != "list")
+            return;
+          return finish("per-folder property column kept across folders");
+        }
+      } else if (scenario == 21) {
+        static QPointer<QQuickItem> placesList;
+        auto *places = w->activeFocusItem();
+        while (places && places->objectName() != "placesList")
+          places = places->parentItem();
+        if (places)
+          placesList = places;
+        auto visibleText = [&](const QString &needle) {
+          for (auto *item : w->findChildren<QQuickItem *>()) {
+            if (item->isVisible() &&
+                item->property("text").toString().contains(needle))
+              return true;
+          }
+          return false;
+        };
+        if (!step)
+          press(Qt::Key_F6);
+        else if (step == 1) {
+          if (!places || !places->hasActiveFocus())
+            return;
+          placesList = places;
+          press(Qt::Key_Home);
+        } else if (step == 2) {
+          if (!placesList)
+            return;
+          auto *current =
+              placesList->property("currentItem").value<QQuickItem *>();
+          QString label;
+          if (current) {
+            for (auto *child : current->findChildren<QQuickItem *>()) {
+              const QString name = child->objectName();
+              if (name == "recentButton" || name.startsWith("place-")) {
+                label = child->property("text").toString();
+                break;
+              }
+            }
+          }
+          if (label != "Missing") {
+            press(Qt::Key_Down);
+            return;
+          }
+          press(Qt::Key_Return);
+        } else {
+          if (!visibleText("bookmark has been kept"))
+            return;
+          if (model->property("location").toString() != "/work/home")
+            return;
+          return finish("unavailable bookmark kept with explicit error");
+        }
+      } else if (scenario == 22) {
+        auto *address = w->findChild<QQuickItem *>("addressField");
+        const QString archiveUri = "archive:///work/home/sample.zip!/";
+        if (!step)
+          press(Qt::Key_L, Qt::ControlModifier);
+        else if (step == 1) {
+          if (!address || !address->hasActiveFocus())
+            return;
+          for (char c : QByteArray("archive:///work/home/sample.zip!/"))
+            QTest::keyClick(w, c);
+        } else if (step == 2) {
+          press(Qt::Key_Return);
+        } else if (step == 3) {
+          if (model->property("location").toString() != archiveUri ||
+              model->rowCount() != 1 || !view->hasActiveFocus())
+            return;
+          press(Qt::Key_D, Qt::ControlModifier);
+        } else if (step == 4) {
+          if (!w->activeFocusItem() ||
+              w->activeFocusItem()->objectName() != "bookmarkName")
+            return;
+          press(Qt::Key_Return);
+        } else {
+          QFile file(QString::fromLocal8Bit(qgetenv("XDG_CONFIG_HOME"))
+                     + "/hics-fm/bookmarks.toml");
+          if (!file.open(QIODevice::ReadOnly))
+            return;
+          if (!file.readAll().contains("sample.zip"))
+            return;
+          return finish("archive pinned with keyboard");
         }
       }
       fprintf(stderr, "stage %d focus %s location %s\n", ++step,

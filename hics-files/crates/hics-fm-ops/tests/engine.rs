@@ -20,6 +20,113 @@ use std::{
     time::Duration,
 };
 type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
+
+/// Native EROFS is injected at the mutation boundary; read observations are real.
+struct ReadOnlyBackend;
+
+struct ControlledBackend {
+    path: std::path::PathBuf,
+    committed: Arc<AtomicBool>,
+    reject_observation: bool,
+    fail_after_commit: bool,
+    notify: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    release: Arc<tokio::sync::Semaphore>,
+    entered: Arc<tokio::sync::Semaphore>,
+}
+impl VfsBackend for ReadOnlyBackend {
+    fn stat(
+        &self,
+        uri: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> ResultFuture<StatxLike> {
+        LocalBackend.stat(uri, follow, sync, context)
+    }
+    fn list(
+        &self,
+        uri: &Uri,
+        options: ListOptions,
+        context: OpContext,
+    ) -> Result<DirStream, VfsError> {
+        LocalBackend.list(uri, options, context)
+    }
+    fn mkdir(&self, uri: &Uri, _mode: u32, context: OpContext) -> ResultFuture<()> {
+        let uri = uri.clone();
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::from_io(std::io::Error::from_raw_os_error(libc::EROFS), &uri))
+        })
+    }
+}
+impl VfsBackend for ControlledBackend {
+    fn stat(
+        &self,
+        uri: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> ResultFuture<StatxLike> {
+        if self.reject_observation && self.committed.load(Ordering::Acquire) {
+            return Box::pin(async {
+                Err(VfsError::Worker("injected post-commit metadata failure".into()))
+            });
+        }
+        LocalBackend.stat(uri, follow, sync, context)
+    }
+    fn list(
+        &self,
+        uri: &Uri,
+        options: ListOptions,
+        context: OpContext,
+    ) -> Result<DirStream, VfsError> {
+        LocalBackend.list(uri, options, context)
+    }
+    fn rename(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        flags: RenameFlags,
+        context: OpContext,
+    ) -> ResultFuture<()> {
+        LocalBackend.rename(from, to, flags, context)
+    }
+    fn mkdir(&self, uri: &Uri, mode: u32, context: OpContext) -> ResultFuture<()> {
+        let operation = LocalBackend.mkdir(uri, mode, context);
+        let path = self.path.clone();
+        let signal = self.notify.lock().ok().and_then(|mut sender| sender.take());
+        let release = self.release.clone();
+        let entered = self.entered.clone();
+        let committed = self.committed.clone();
+        let fail_after_commit = self.fail_after_commit;
+        Box::pin(async move {
+            let begin = tokio::task::spawn_blocking(move || std::fs::read_to_string(path))
+                .await
+                .map_err(|error| VfsError::Worker(error.to_string()))?
+                .map_err(|error| VfsError::Worker(error.to_string()))?;
+            assert!(
+                begin.contains("op.begin"),
+                "a mutation must be durable before its syscall: {begin}"
+            );
+            assert!(!begin.contains("op.commit"), "no commit row may precede the syscall: {begin}");
+            operation.await?;
+            committed.store(true, Ordering::Release);
+            entered.add_permits(1);
+            if let Some(signal) = signal {
+                let _ = signal.send(());
+            }
+            let _permit =
+                release.acquire().await.map_err(|error| VfsError::Worker(error.to_string()))?;
+            if fail_after_commit {
+                return Err(VfsError::Io {
+                    source: std::io::Error::from_raw_os_error(libc::EIO),
+                    uri: None,
+                });
+            }
+            Ok(())
+        })
+    }
+}
 fn uri(path: &Path) -> Result<Uri, Box<dyn std::error::Error>> {
     use std::os::unix::ffi::OsStrExt;
     Ok(Uri::from_absolute_bytes(path.as_os_str().as_bytes())?)
@@ -121,35 +228,6 @@ async fn actual_mutations_have_durable_begin_steps_commit_and_conflict_abort()
     Ok(())
 }
 
-/// Native EROFS is injected at the mutation boundary; read observations are real.
-struct ReadOnlyBackend;
-impl VfsBackend for ReadOnlyBackend {
-    fn stat(
-        &self,
-        uri: &Uri,
-        follow: Follow,
-        sync: StatSync,
-        context: OpContext,
-    ) -> ResultFuture<StatxLike> {
-        LocalBackend.stat(uri, follow, sync, context)
-    }
-    fn list(
-        &self,
-        uri: &Uri,
-        options: ListOptions,
-        context: OpContext,
-    ) -> Result<DirStream, VfsError> {
-        LocalBackend.list(uri, options, context)
-    }
-    fn mkdir(&self, uri: &Uri, _mode: u32, context: OpContext) -> ResultFuture<()> {
-        let uri = uri.clone();
-        Box::pin(async move {
-            context.check()?;
-            Err(VfsError::from_io(std::io::Error::from_raw_os_error(libc::EROFS), &uri))
-        })
-    }
-}
-
 #[tokio::test]
 async fn read_only_refusal_aborts_without_observation_or_recovery()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -186,84 +264,6 @@ async fn read_only_refusal_aborts_without_observation_or_recovery()
         "expected terminal abort, got {rows:?}"
     );
     Ok(())
-}
-
-struct ControlledBackend {
-    path: std::path::PathBuf,
-    committed: Arc<AtomicBool>,
-    reject_observation: bool,
-    fail_after_commit: bool,
-    notify: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
-    release: Arc<tokio::sync::Semaphore>,
-    entered: Arc<tokio::sync::Semaphore>,
-}
-impl VfsBackend for ControlledBackend {
-    fn stat(
-        &self,
-        uri: &Uri,
-        follow: Follow,
-        sync: StatSync,
-        context: OpContext,
-    ) -> ResultFuture<StatxLike> {
-        if self.reject_observation && self.committed.load(Ordering::Acquire) {
-            return Box::pin(async {
-                Err(VfsError::Worker("injected post-commit metadata failure".into()))
-            });
-        }
-        LocalBackend.stat(uri, follow, sync, context)
-    }
-    fn list(
-        &self,
-        uri: &Uri,
-        options: ListOptions,
-        context: OpContext,
-    ) -> Result<DirStream, VfsError> {
-        LocalBackend.list(uri, options, context)
-    }
-    fn rename(
-        &self,
-        from: &Uri,
-        to: &Uri,
-        flags: RenameFlags,
-        context: OpContext,
-    ) -> ResultFuture<()> {
-        LocalBackend.rename(from, to, flags, context)
-    }
-    fn mkdir(&self, uri: &Uri, mode: u32, context: OpContext) -> ResultFuture<()> {
-        let operation = LocalBackend.mkdir(uri, mode, context);
-        let path = self.path.clone();
-        let signal = self.notify.lock().ok().and_then(|mut sender| sender.take());
-        let release = self.release.clone();
-        let entered = self.entered.clone();
-        let committed = self.committed.clone();
-        let fail_after_commit = self.fail_after_commit;
-        Box::pin(async move {
-            let begin = tokio::task::spawn_blocking(move || std::fs::read_to_string(path))
-                .await
-                .map_err(|error| VfsError::Worker(error.to_string()))?
-                .map_err(|error| VfsError::Worker(error.to_string()))?;
-            assert!(
-                begin.contains("op.begin"),
-                "a mutation must be durable before its syscall: {begin}"
-            );
-            assert!(!begin.contains("op.commit"), "no commit row may precede the syscall: {begin}");
-            operation.await?;
-            committed.store(true, Ordering::Release);
-            entered.add_permits(1);
-            if let Some(signal) = signal {
-                let _ = signal.send(());
-            }
-            let _permit =
-                release.acquire().await.map_err(|error| VfsError::Worker(error.to_string()))?;
-            if fail_after_commit {
-                return Err(VfsError::Io {
-                    source: std::io::Error::from_raw_os_error(libc::EIO),
-                    uri: None,
-                });
-            }
-            Ok(())
-        })
-    }
 }
 #[tokio::test]
 async fn dropping_caller_after_commit_still_finishes_owned_journal_task()

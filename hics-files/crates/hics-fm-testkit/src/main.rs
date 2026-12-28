@@ -18,6 +18,12 @@ struct TreeGen {
     bytes: usize,
     seed: u64,
 }
+
+struct Sample {
+    ns: u64,
+    windows: usize,
+    batched: usize,
+}
 impl TreeGen {
     fn new(name: &str, seed: u64) -> Result<Self> {
         let (count, bytes) = match name {
@@ -115,12 +121,6 @@ fn version(tool: &str) -> Result<String> {
 }
 fn uri(p: &Path) -> Result<Uri> {
     Ok(Uri::from_absolute_bytes(p.as_os_str().as_encoded_bytes())?)
-}
-
-struct Sample {
-    ns: u64,
-    windows: usize,
-    batched: usize,
 }
 
 async fn sample(tree: TreeGen, src: &Path, tool: &str, cold: bool) -> Result<Sample> {

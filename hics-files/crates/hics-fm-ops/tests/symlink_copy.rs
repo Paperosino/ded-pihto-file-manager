@@ -16,6 +16,74 @@ use std::{
     pin::Pin,
     sync::Arc,
 };
+#[derive(Clone, Copy, Debug)]
+enum Boundary {
+    Replace,
+    Published,
+    Cancel,
+    Unsupported,
+    WarningAllowed,
+    WarningDenied,
+}
+struct Backend {
+    boundary: Boundary,
+    retained: PathBuf,
+    cancel: OpContext,
+}
+impl VfsBackend for Backend {
+    fn stat(
+        &self,
+        source: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
+        LocalBackend.stat(source, follow, sync, context)
+    }
+    fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
+        Err(VfsError::Unsupported { op: "list", scheme: "fixture" })
+    }
+    fn copy_symlink(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        options: SymlinkCopyOptions,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send + Sync>> {
+        let from = from.clone();
+        let to = to.clone();
+        let boundary = self.boundary;
+        let retained = self.retained.clone();
+        let cancel = self.cancel.clone();
+        Box::pin(async move {
+            if matches!(boundary, Boundary::Unsupported) {
+                return Err(VfsError::Unsupported { op: "copy_symlink", scheme: "fixture" });
+            }
+            let mut receipt = LocalBackend.copy_symlink(&from, &to, options, context).await?;
+            match boundary {
+                Boundary::Replace => {
+                    let path = std::ffi::OsStr::from_bytes(to.local_bytes());
+                    std::fs::rename(path, retained)
+                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+                    symlink("changed", path)
+                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+                },
+                Boundary::Published => {
+                    return Err(VfsError::Published {
+                        uri: to,
+                        source: std::io::Error::from_raw_os_error(libc::EINVAL),
+                    });
+                },
+                Boundary::Cancel => cancel.cancellation.cancel(),
+                Boundary::WarningAllowed | Boundary::WarningDenied => {
+                    receipt.warnings.xattrs_unsupported = true
+                },
+                Boundary::Unsupported => {},
+            }
+            Ok(receipt)
+        })
+    }
+}
 fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
     Uri::from_absolute_bytes(path.as_os_str().as_bytes())
 }
@@ -127,74 +195,6 @@ async fn literal_link_has_exact_intent_new_inode_zero_data_bytes_and_no_referent
     drop(engine);
     assert_eq!(Journal::open(&path, Limits::default())?.unresolved().count(), 0);
     Ok(())
-}
-#[derive(Clone, Copy, Debug)]
-enum Boundary {
-    Replace,
-    Published,
-    Cancel,
-    Unsupported,
-    WarningAllowed,
-    WarningDenied,
-}
-struct Backend {
-    boundary: Boundary,
-    retained: PathBuf,
-    cancel: OpContext,
-}
-impl VfsBackend for Backend {
-    fn stat(
-        &self,
-        source: &Uri,
-        follow: Follow,
-        sync: StatSync,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
-        LocalBackend.stat(source, follow, sync, context)
-    }
-    fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
-        Err(VfsError::Unsupported { op: "list", scheme: "fixture" })
-    }
-    fn copy_symlink(
-        &self,
-        from: &Uri,
-        to: &Uri,
-        options: SymlinkCopyOptions,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send + Sync>> {
-        let from = from.clone();
-        let to = to.clone();
-        let boundary = self.boundary;
-        let retained = self.retained.clone();
-        let cancel = self.cancel.clone();
-        Box::pin(async move {
-            if matches!(boundary, Boundary::Unsupported) {
-                return Err(VfsError::Unsupported { op: "copy_symlink", scheme: "fixture" });
-            }
-            let mut receipt = LocalBackend.copy_symlink(&from, &to, options, context).await?;
-            match boundary {
-                Boundary::Replace => {
-                    let path = std::ffi::OsStr::from_bytes(to.local_bytes());
-                    std::fs::rename(path, retained)
-                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
-                    symlink("changed", path)
-                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
-                },
-                Boundary::Published => {
-                    return Err(VfsError::Published {
-                        uri: to,
-                        source: std::io::Error::from_raw_os_error(libc::EINVAL),
-                    });
-                },
-                Boundary::Cancel => cancel.cancellation.cancel(),
-                Boundary::WarningAllowed | Boundary::WarningDenied => {
-                    receipt.warnings.xattrs_unsupported = true
-                },
-                Boundary::Unsupported => {},
-            }
-            Ok(receipt)
-        })
-    }
 }
 #[tokio::test]
 async fn copied_symlink_postpublication_faults_stay_pending_late_cancel_and_allowed_warning_commit()

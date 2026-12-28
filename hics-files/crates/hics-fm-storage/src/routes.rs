@@ -30,6 +30,31 @@ enum Provider {
     Native,
     Gvfs,
 }
+#[derive(Deserialize, Clone, Copy, Debug)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Windows {
+    #[serde(deserialize_with = "window_size")]
+    interactive: usize,
+    #[serde(deserialize_with = "window_size")]
+    transfer: usize,
+    #[serde(deserialize_with = "window_size")]
+    bulk: usize,
+    bulk_enabled: bool,
+}
+impl Default for Windows {
+    fn default() -> Self {
+        Self { interactive: 8, transfer: 32, bulk: 64, bulk_enabled: false }
+    }
+}
+#[cfg(feature = "native-sftp")]
+impl Windows {
+    pub(crate) fn preview(self) -> usize {
+        self.interactive
+    }
+    pub(crate) fn transfer(self) -> usize {
+        if self.bulk_enabled { self.bulk } else { self.transfer }
+    }
+}
 
 fn choose(text: &str, smb_gvfs: bool, sftp: bool) -> Value {
     let parsed = toml::from_str::<Network>(text);
@@ -80,31 +105,6 @@ fn window_size<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<usiz
         Ok(n)
     } else {
         Err(serde::de::Error::custom("SFTP window outside 1..64"))
-    }
-}
-#[derive(Deserialize, Clone, Copy, Debug)]
-#[serde(default, deny_unknown_fields)]
-pub(crate) struct Windows {
-    #[serde(deserialize_with = "window_size")]
-    interactive: usize,
-    #[serde(deserialize_with = "window_size")]
-    transfer: usize,
-    #[serde(deserialize_with = "window_size")]
-    bulk: usize,
-    bulk_enabled: bool,
-}
-impl Default for Windows {
-    fn default() -> Self {
-        Self { interactive: 8, transfer: 32, bulk: 64, bulk_enabled: false }
-    }
-}
-#[cfg(feature = "native-sftp")]
-impl Windows {
-    pub(crate) fn preview(self) -> usize {
-        self.interactive
-    }
-    pub(crate) fn transfer(self) -> usize {
-        if self.bulk_enabled { self.bulk } else { self.transfer }
     }
 }
 

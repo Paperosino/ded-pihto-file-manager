@@ -22,6 +22,13 @@ struct Column {
     title: String,
 }
 
+impl qobject::FolderModel {
+    /// An empty string disables the optional view. No filesystem access on this path.
+    pub fn view_provider_json(&self) -> QString {
+        QString::from(TABLE.get().map_or("", String::as_str))
+    }
+}
+
 fn label(text: &str) -> bool {
     !text.trim().is_empty()
         && text.chars().count() <= 48
@@ -74,13 +81,6 @@ pub(crate) fn initialize() {
             String::new()
         })
     });
-}
-
-impl qobject::FolderModel {
-    /// An empty string disables the optional view. No filesystem access on this path.
-    pub fn view_provider_json(&self) -> QString {
-        QString::from(TABLE.get().map_or("", String::as_str))
-    }
 }
 
 #[cfg(test)]

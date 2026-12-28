@@ -8,7 +8,12 @@ use std::{
     os::unix::fs::{MetadataExt, PermissionsExt, symlink},
 };
 use zip::{ZipWriter, write::SimpleFileOptions};
+
+// Cross the 256-member window with a short tail. Unpadded names make sorting
+// by filename instead of using central-directory order observable.
+const SMALL_COUNT: usize = 259;
 type Test = Result<(), Box<dyn std::error::Error>>;
+type Names = std::collections::BTreeSet<std::ffi::OsString>;
 
 #[test]
 fn replacing_a_created_directory_never_redirects_the_next_write() -> Test {
@@ -133,11 +138,6 @@ fn archive_extraction_strips_suid_by_default_and_preserves_when_requested() -> T
     assert_eq!(preserved & 0o4000, 0o4000, "SUID was not preserved: {preserved:o}");
     Ok(())
 }
-
-// Cross the 256-member window with a short tail. Unpadded names make sorting
-// by filename instead of using central-directory order observable.
-const SMALL_COUNT: usize = 259;
-type Names = std::collections::BTreeSet<std::ffi::OsString>;
 
 fn small_zip(
     dir: &std::path::Path,

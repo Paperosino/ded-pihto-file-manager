@@ -26,25 +26,12 @@ use std::{
 
 #[path = "support/trash_home.rs"]
 mod trash_home;
-type TestResult = Result<(), Box<dyn Error>>;
 
 const FIFO_BUDGET: Duration = Duration::from_secs(5);
 
 /// The type bits of an `lstat` mode for a FIFO.
 const S_IFIFO: u32 = 0o010_000;
-
-fn write(path: &Path, body: &[u8]) -> Result<(), Box<dyn Error>> {
-    fs::write(path, body)?;
-    Ok(())
-}
-
-fn fi_mode(path: &Path) -> Result<u32, Box<dyn Error>> {
-    Ok(fs::symlink_metadata(path)?.mode() & 0o170_000)
-}
-
-fn perms(path: &Path) -> Result<u32, Box<dyn Error>> {
-    Ok(fs::symlink_metadata(path)?.mode() & 0o7777)
-}
+type TestResult = Result<(), Box<dyn Error>>;
 
 /// A trash root plus a "neighbour" directory holding an unrelated, precious file.
 struct Layout {
@@ -120,6 +107,19 @@ impl Layout {
                 !bytes.is_empty() && bytes != b"." && bytes != b".." && !bytes.contains(&b'/')
             })
     }
+}
+
+fn write(path: &Path, body: &[u8]) -> Result<(), Box<dyn Error>> {
+    fs::write(path, body)?;
+    Ok(())
+}
+
+fn fi_mode(path: &Path) -> Result<u32, Box<dyn Error>> {
+    Ok(fs::symlink_metadata(path)?.mode() & 0o170_000)
+}
+
+fn perms(path: &Path) -> Result<u32, Box<dyn Error>> {
+    Ok(fs::symlink_metadata(path)?.mode() & 0o7777)
 }
 
 /// Substring that identifies the report about the object called `object_name`.

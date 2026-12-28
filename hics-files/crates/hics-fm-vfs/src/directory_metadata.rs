@@ -27,6 +27,14 @@ pub struct DirectoryMetadataOptions {
     /// Sync the modified directory before success.
     pub strict_durability: bool,
 }
+/// Applied metadata observation; never an Undo/ownership capability.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DirectoryMetadataReceipt {
+    /// Modified target's identity from its owned descriptor.
+    pub identity: LocalIdentity,
+    /// Explicit nonfatal xattr/security losses.
+    pub warnings: CopyWarnings,
+}
 impl DirectoryMetadataOptions {
     /// Start with only the required identity guards, preserving no optional metadata.
     /// Call validate after restoring any additional policy fields.
@@ -105,12 +113,4 @@ impl DirectoryMetadataOptions {
         }
         Ok(())
     }
-}
-/// Applied metadata observation; never an Undo/ownership capability.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct DirectoryMetadataReceipt {
-    /// Modified target's identity from its owned descriptor.
-    pub identity: LocalIdentity,
-    /// Explicit nonfatal xattr/security losses.
-    pub warnings: CopyWarnings,
 }

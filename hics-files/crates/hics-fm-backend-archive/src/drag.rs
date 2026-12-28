@@ -20,6 +20,13 @@ pub struct Export {
     directory: Offer,
     urls: Vec<String>,
 }
+
+struct Offer {
+    parent: File,
+    name: String,
+    dir: File,
+    cleanup: bool,
+}
 impl Export {
     /// Hand off a verified file to an external application until the hourly expiry.
     pub fn retain_until_expiry(mut self) {
@@ -29,6 +36,34 @@ impl Export {
     /// Fully encoded local URIs, available only while this lease is held.
     pub fn urls(&self) -> &[String] {
         &self.urls
+    }
+}
+impl Offer {
+    fn create(root: &Path) -> Result<Self> {
+        let parent = private_dir(root)?;
+        // Keep the 16-character on-disk format used by the existing sweeper.
+        let id = ulid::Ulid::new().to_string();
+        let name = format!("offer-{}", id.get(10..).ok_or("invalid offer id")?);
+        fs::mkdirat(&parent, name.as_str(), Mode::RWXU)?;
+        // If locking fails we have no verified inode to remove. A later
+        // sweep may reclaim the empty, expired directory.
+        let dir = lock(&parent, &name)?;
+        Ok(Self { parent, name, dir, cleanup: true })
+    }
+    fn verify_url_root(&self, root: &Path) -> Result<()> {
+        let current = crate::namespace::entry(root, DIRECTORY)?;
+        if identity(&current)? != identity(&self.parent)? {
+            return Err("archive cache replaced".into());
+        }
+        check(&current, &self.name, &self.dir)
+    }
+}
+impl Drop for Offer {
+    fn drop(&mut self) {
+        if self.cleanup {
+            // A failed cleanup stays eligible for the hourly sweep.
+            let _cleanup = remove(&self.parent, &self.name, &self.dir);
+        }
     }
 }
 
@@ -90,41 +125,6 @@ fn remove(parent: &File, name: &str, dir: &File) -> Result<()> {
     check(parent, name, dir)?;
     fs::unlinkat(parent, name, AtFlags::REMOVEDIR)?;
     Ok(())
-}
-
-struct Offer {
-    parent: File,
-    name: String,
-    dir: File,
-    cleanup: bool,
-}
-impl Offer {
-    fn create(root: &Path) -> Result<Self> {
-        let parent = private_dir(root)?;
-        // Keep the 16-character on-disk format used by the existing sweeper.
-        let id = ulid::Ulid::new().to_string();
-        let name = format!("offer-{}", id.get(10..).ok_or("invalid offer id")?);
-        fs::mkdirat(&parent, name.as_str(), Mode::RWXU)?;
-        // If locking fails we have no verified inode to remove. A later
-        // sweep may reclaim the empty, expired directory.
-        let dir = lock(&parent, &name)?;
-        Ok(Self { parent, name, dir, cleanup: true })
-    }
-    fn verify_url_root(&self, root: &Path) -> Result<()> {
-        let current = crate::namespace::entry(root, DIRECTORY)?;
-        if identity(&current)? != identity(&self.parent)? {
-            return Err("archive cache replaced".into());
-        }
-        check(&current, &self.name, &self.dir)
-    }
-}
-impl Drop for Offer {
-    fn drop(&mut self) {
-        if self.cleanup {
-            // A failed cleanup stays eligible for the hourly sweep.
-            let _cleanup = remove(&self.parent, &self.name, &self.dir);
-        }
-    }
 }
 
 /// Reap abandoned sessions only. A second application cannot expire an active drag.

@@ -4,6 +4,13 @@ use super::{Wire, invalid};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{CopyFileOptions, CopyMethod, CopyReceipt, CopySafety, VfsError};
 use std::io;
+const METHODS: [CopyMethod; 5] = [
+    CopyMethod::NoData,
+    CopyMethod::Reflink,
+    CopyMethod::CopyFileRange,
+    CopyMethod::Sendfile,
+    CopyMethod::Buffered,
+];
 
 pub(super) fn policy(o: CopyFileOptions, direct: bool, portal: bool) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
@@ -48,13 +55,6 @@ pub(super) fn options(mut data: &[u8]) -> io::Result<(CopyFileOptions, bool, boo
     o.strict_durability = *sync != 0;
     Ok((o, *direct != 0, *portal != 0))
 }
-const METHODS: [CopyMethod; 5] = [
-    CopyMethod::NoData,
-    CopyMethod::Reflink,
-    CopyMethod::CopyFileRange,
-    CopyMethod::Sendfile,
-    CopyMethod::Buffered,
-];
 fn receipt(r: CopyReceipt) -> io::Result<Vec<u8>> {
     let mut out = vec![0; 5];
     let method = METHODS.iter().position(|m| *m == r.method).ok_or_else(invalid)?;

@@ -1,43 +1,6 @@
 //! sort module for src.
 use std::cmp::Ordering;
 
-/// Compare names naturally without parsing arbitrary-length numeric runs into integers.
-/// Equal numeric values use run length and then byte order for a deterministic total order.
-///
-/// ```
-/// use hics_fm_core::natural_compare;
-/// assert!(natural_compare(b"file2", b"file10").is_lt());
-/// ```
-#[must_use]
-pub fn natural_compare(mut left: &[u8], mut right: &[u8]) -> Ordering {
-    while let (Some(&a), Some(&b)) = (left.first(), right.first()) {
-        if a.is_ascii_digit() && b.is_ascii_digit() {
-            let la = left.iter().take_while(|c| c.is_ascii_digit()).count();
-            let lb = right.iter().take_while(|c| c.is_ascii_digit()).count();
-            let (aa, ar) = left.split_at(la);
-            let (bb, br) = right.split_at(lb);
-            let az = aa.iter().position(|&c| c != b'0').unwrap_or(aa.len());
-            let bz = bb.iter().position(|&c| c != b'0').unwrap_or(bb.len());
-            let an = aa.get(az..).unwrap_or_default();
-            let bn = bb.get(bz..).unwrap_or_default();
-            let order = an.len().cmp(&bn.len()).then_with(|| an.cmp(bn)).then(la.cmp(&lb));
-            if order != Ordering::Equal {
-                return order;
-            }
-            left = ar;
-            right = br;
-        } else {
-            let order = a.cmp(&b);
-            if order != Ordering::Equal {
-                return order;
-            }
-            left = left.get(1..).unwrap_or_default();
-            right = right.get(1..).unwrap_or_default();
-        }
-    }
-    left.len().cmp(&right.len())
-}
-
 /// Natural name ordering policy, independent of filesystem access and view rows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
@@ -46,32 +9,6 @@ pub struct NameSort {
     pub descending: bool,
     /// Keep directories before other entries in either direction.
     pub directories_first: bool,
-}
-impl Default for NameSort {
-    fn default() -> Self {
-        Self { descending: false, directories_first: true }
-    }
-}
-impl NameSort {
-    /// Compare raw names. Equal names remain equal; callers use EntryId as a final tie-break.
-    #[must_use]
-    pub fn compare(
-        self,
-        left: &[u8],
-        left_directory: bool,
-        right: &[u8],
-        right_directory: bool,
-    ) -> Ordering {
-        let group = if self.directories_first {
-            right_directory.cmp(&left_directory)
-        } else {
-            Ordering::Equal
-        };
-        group.then_with(|| {
-            let names = natural_compare(left, right);
-            if self.descending { names.reverse() } else { names }
-        })
-    }
 }
 
 /// A primary field for directory ordering. Unknown metadata is always last.
@@ -140,6 +77,32 @@ pub struct EntrySort {
     /// Group directories before files independently from primary-field direction.
     pub directories_first: bool,
 }
+impl Default for NameSort {
+    fn default() -> Self {
+        Self { descending: false, directories_first: true }
+    }
+}
+impl NameSort {
+    /// Compare raw names. Equal names remain equal; callers use EntryId as a final tie-break.
+    #[must_use]
+    pub fn compare(
+        self,
+        left: &[u8],
+        left_directory: bool,
+        right: &[u8],
+        right_directory: bool,
+    ) -> Ordering {
+        let group = if self.directories_first {
+            right_directory.cmp(&left_directory)
+        } else {
+            Ordering::Equal
+        };
+        group.then_with(|| {
+            let names = natural_compare(left, right);
+            if self.descending { names.reverse() } else { names }
+        })
+    }
+}
 impl Default for EntrySort {
     fn default() -> Self {
         Self { secondary: None, field: SortField::Name, descending: false, directories_first: true }
@@ -181,6 +144,43 @@ impl EntrySort {
         .then_with(|| self.secondary.map_or(Ordering::Equal, |(field, desc)| by(field, desc)))
         .then_with(|| left.id.cmp(&right.id))
     }
+}
+
+/// Compare names naturally without parsing arbitrary-length numeric runs into integers.
+/// Equal numeric values use run length and then byte order for a deterministic total order.
+///
+/// ```
+/// use hics_fm_core::natural_compare;
+/// assert!(natural_compare(b"file2", b"file10").is_lt());
+/// ```
+#[must_use]
+pub fn natural_compare(mut left: &[u8], mut right: &[u8]) -> Ordering {
+    while let (Some(&a), Some(&b)) = (left.first(), right.first()) {
+        if a.is_ascii_digit() && b.is_ascii_digit() {
+            let la = left.iter().take_while(|c| c.is_ascii_digit()).count();
+            let lb = right.iter().take_while(|c| c.is_ascii_digit()).count();
+            let (aa, ar) = left.split_at(la);
+            let (bb, br) = right.split_at(lb);
+            let az = aa.iter().position(|&c| c != b'0').unwrap_or(aa.len());
+            let bz = bb.iter().position(|&c| c != b'0').unwrap_or(bb.len());
+            let an = aa.get(az..).unwrap_or_default();
+            let bn = bb.get(bz..).unwrap_or_default();
+            let order = an.len().cmp(&bn.len()).then_with(|| an.cmp(bn)).then(la.cmp(&lb));
+            if order != Ordering::Equal {
+                return order;
+            }
+            left = ar;
+            right = br;
+        } else {
+            let order = a.cmp(&b);
+            if order != Ordering::Equal {
+                return order;
+            }
+            left = left.get(1..).unwrap_or_default();
+            right = right.get(1..).unwrap_or_default();
+        }
+    }
+    left.len().cmp(&right.len())
 }
 fn compare_optional<T: Ord>(left: Option<T>, right: Option<T>, descending: bool) -> Ordering {
     match (left, right) {

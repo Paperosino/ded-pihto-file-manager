@@ -18,13 +18,189 @@ use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore},
     time::Instant,
 };
+static BUDGET: OnceLock<Budget> = OnceLock::new();
+const MASK: u32 = libc::IN_CREATE
+    | libc::IN_DELETE
+    | libc::IN_MODIFY
+    | libc::IN_ATTRIB
+    | libc::IN_CLOSE_WRITE
+    | libc::IN_MOVED_FROM
+    | libc::IN_MOVED_TO
+    | libc::IN_DELETE_SELF
+    | libc::IN_MOVE_SELF
+    | libc::IN_ONLYDIR
+    | libc::IN_EXCL_UNLINK;
+const WINDOW: Duration = Duration::from_millis(200);
 
 // One instance per subscription; recursive descendants share that instance.
 struct Budget {
     instances: Arc<Semaphore>,
     marks: Arc<Semaphore>,
 }
-static BUDGET: OnceLock<Budget> = OnceLock::new();
+struct Native<F = OwnedFd> {
+    fd: F,
+    wd: i32,
+    _permit: OwnedSemaphorePermit,
+    marks: Vec<OwnedSemaphorePermit>,
+}
+struct Subscription {
+    native: Native<crate::ReactorFd>,
+    context: OpContext,
+    pending: Option<Instant>,
+    terminal: bool,
+    topology_changed: bool,
+    after_overflow: Option<WatchEvent>,
+    buffer: Box<[u8; 65536]>,
+}
+struct AdaptiveSubscription {
+    inner: Option<Box<dyn WatchSubscription>>,
+    pending_event: Option<WatchEvent>,
+    target: Uri,
+    context: OpContext,
+    policy: hics_fm_vfs::PollPolicy,
+}
+/// Decode with unaligned byte reads: native records need not align with Rust structs.
+struct Decoded {
+    topology_changed: bool,
+    event: Option<WatchEvent>,
+    after_overflow: Option<WatchEvent>,
+}
+impl Native {
+    fn register(self) -> Result<Native<crate::ReactorFd>, VfsError> {
+        let fd =
+            crate::ReactorFd::new(self.fd).map_err(|source| VfsError::Io { source, uri: None })?;
+        Ok(Native { fd, wd: self.wd, _permit: self._permit, marks: self.marks })
+    }
+}
+impl Watcher for LocalBackend {
+    fn watch(
+        &self,
+        target: &Uri,
+        mode: WatchMode,
+        context: OpContext,
+    ) -> hics_fm_vfs::WatchRegistration {
+        let target = target.clone();
+        Box::pin(async move {
+            context.check()?;
+            let slots = budget().await?.instances.clone();
+            let stream = watch_with_budget(target, mode, context, slots).await?;
+            Ok(Box::new(hics_fm_vfs::RegisteredWatch::new(stream)?) as Box<dyn WatchSubscription>)
+        })
+    }
+}
+impl WatchSubscription for AdaptiveSubscription {
+    fn mechanism(&self) -> hics_fm_vfs::WatchMechanism {
+        self.inner.as_ref().map_or(hics_fm_vfs::WatchMechanism::Polling, |inner| inner.mechanism())
+    }
+    fn set_poll_state(&mut self, state: hics_fm_vfs::PollState) {
+        self.policy.set_state(state, std::time::Instant::now());
+        if let Some(inner) = &mut self.inner {
+            inner.set_poll_state(state);
+        }
+    }
+    fn touch(&mut self) {
+        self.policy.touch(std::time::Instant::now());
+        if let Some(inner) = &mut self.inner {
+            inner.touch();
+        }
+    }
+    fn next_event(
+        &mut self,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + Sync + '_>>
+    {
+        Box::pin(async move {
+            loop {
+                self.context.check()?;
+                if self.inner.is_none() {
+                    // Persist transition state across cancellation of this receive future.
+                    // Activity changes may drop next_event while registration waits for a slot.
+                    self.inner = Some(
+                        crate::poll::open_with_policy(
+                            self.target.clone(),
+                            self.context.clone(),
+                            self.policy.clone(),
+                        )
+                        .await?,
+                    );
+                    return Ok(self.pending_event.take());
+                }
+                let Some(inner) = &mut self.inner else {
+                    continue;
+                };
+                let native = inner.mechanism() == hics_fm_vfs::WatchMechanism::Inotify;
+                let event = inner.next_event().await;
+                let lost = native
+                    && (matches!(
+                        &event,
+                        Ok(None
+                            | Some(
+                                WatchEvent::Unmounted
+                                    | WatchEvent::Rescan { reason: RescanReason::Invalidated }
+                            ))
+                    ) || event.as_ref().is_err_and(fallback_error));
+                if !lost {
+                    return event;
+                }
+                // Release the old inode watch before probing the displayed path again.
+                self.inner = None;
+                self.pending_event = Some(match event {
+                    Ok(Some(event)) => event,
+                    _ => WatchEvent::Rescan { reason: RescanReason::Changed },
+                });
+            }
+        })
+    }
+}
+impl WatchSubscription for Subscription {
+    fn mechanism(&self) -> hics_fm_vfs::WatchMechanism {
+        hics_fm_vfs::WatchMechanism::Inotify
+    }
+    fn next_event(
+        &mut self,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + Sync + '_>>
+    {
+        Box::pin(async move {
+            loop {
+                self.context.check()?;
+                if self.terminal {
+                    return Ok(None);
+                }
+                if let Some(event) = self.after_overflow.take() {
+                    self.terminal =
+                        !matches!(event, WatchEvent::Rescan { reason: RescanReason::Changed });
+                    return Ok(Some(event));
+                }
+                let window = self.pending;
+                let deadline = self.context.deadline.map(Instant::from_std);
+                tokio::select! {
+                    biased;
+                    _=self.context.cancellation.cancelled()=>return Err(VfsError::Cancelled),
+                    _=wait(deadline)=>return Err(VfsError::Timeout),
+                    _=wait(window)=>{self.pending=None;return Ok(Some(WatchEvent::Rescan{reason:RescanReason::Changed}));},
+                    ready=self.native.fd.readable()=>{
+                        let mut ready=ready.map_err(|source|VfsError::Io{source,uri:None})?;
+                        let buffer=&mut *self.buffer;
+                        let result=ready.try_io(|native|crate::inotify::read(native.get_ref(),buffer));
+                        let size=match result {Err(_)=>continue,Ok(Err(error)) if error.kind()==io::ErrorKind::Interrupted=>continue,Ok(Err(source))=>return Err(VfsError::Io{source,uri:None}),Ok(Ok(size))=>size};
+                        if size==0 {return Err(VfsError::InvalidInput("unexpected inotify EOF".into()));}
+                        let decoded=decode(self.buffer.get(..size).ok_or_else(||VfsError::InvalidInput("invalid inotify count".into()))?,self.native.wd)?;
+                        self.topology_changed |= decoded.topology_changed;
+                        self.after_overflow=decoded.after_overflow;
+                        match decoded.event {
+                            Some(WatchEvent::Rescan{reason:RescanReason::Changed})=>{self.pending.get_or_insert_with(||Instant::now()+WINDOW);},
+                            Some(event)=>{
+                                self.pending=None;
+                                self.terminal=matches!(event,WatchEvent::Unmounted|WatchEvent::Rescan{reason:RescanReason::Invalidated});
+                                return Ok(Some(event));
+                            },
+                            None=>{},
+                        }
+                    }
+                }
+            }
+        })
+    }
+}
 
 fn read_limits(mut read: impl FnMut(&str) -> Option<String>) -> Budget {
     let mut value =
@@ -92,56 +268,6 @@ async fn budget() -> Result<&'static Budget, VfsError> {
             .map_err(|e| VfsError::worker_failure("local.watch.budget", e))?;
     }
     BUDGET.get().ok_or_else(|| VfsError::Worker("missing watch budget".into()))
-}
-const MASK: u32 = libc::IN_CREATE
-    | libc::IN_DELETE
-    | libc::IN_MODIFY
-    | libc::IN_ATTRIB
-    | libc::IN_CLOSE_WRITE
-    | libc::IN_MOVED_FROM
-    | libc::IN_MOVED_TO
-    | libc::IN_DELETE_SELF
-    | libc::IN_MOVE_SELF
-    | libc::IN_ONLYDIR
-    | libc::IN_EXCL_UNLINK;
-const WINDOW: Duration = Duration::from_millis(200);
-struct Native<F = OwnedFd> {
-    fd: F,
-    wd: i32,
-    _permit: OwnedSemaphorePermit,
-    marks: Vec<OwnedSemaphorePermit>,
-}
-struct Subscription {
-    native: Native<crate::ReactorFd>,
-    context: OpContext,
-    pending: Option<Instant>,
-    terminal: bool,
-    topology_changed: bool,
-    after_overflow: Option<WatchEvent>,
-    buffer: Box<[u8; 65536]>,
-}
-impl Native {
-    fn register(self) -> Result<Native<crate::ReactorFd>, VfsError> {
-        let fd =
-            crate::ReactorFd::new(self.fd).map_err(|source| VfsError::Io { source, uri: None })?;
-        Ok(Native { fd, wd: self.wd, _permit: self._permit, marks: self.marks })
-    }
-}
-impl Watcher for LocalBackend {
-    fn watch(
-        &self,
-        target: &Uri,
-        mode: WatchMode,
-        context: OpContext,
-    ) -> hics_fm_vfs::WatchRegistration {
-        let target = target.clone();
-        Box::pin(async move {
-            context.check()?;
-            let slots = budget().await?.instances.clone();
-            let stream = watch_with_budget(target, mode, context, slots).await?;
-            Ok(Box::new(hics_fm_vfs::RegisteredWatch::new(stream)?) as Box<dyn WatchSubscription>)
-        })
-    }
 }
 fn watch_with_budget(
     target: Uri,
@@ -211,76 +337,6 @@ fn watch_with_budget(
         }) as Box<dyn WatchSubscription>)
     })
 }
-struct AdaptiveSubscription {
-    inner: Option<Box<dyn WatchSubscription>>,
-    pending_event: Option<WatchEvent>,
-    target: Uri,
-    context: OpContext,
-    policy: hics_fm_vfs::PollPolicy,
-}
-impl WatchSubscription for AdaptiveSubscription {
-    fn mechanism(&self) -> hics_fm_vfs::WatchMechanism {
-        self.inner.as_ref().map_or(hics_fm_vfs::WatchMechanism::Polling, |inner| inner.mechanism())
-    }
-    fn set_poll_state(&mut self, state: hics_fm_vfs::PollState) {
-        self.policy.set_state(state, std::time::Instant::now());
-        if let Some(inner) = &mut self.inner {
-            inner.set_poll_state(state);
-        }
-    }
-    fn touch(&mut self) {
-        self.policy.touch(std::time::Instant::now());
-        if let Some(inner) = &mut self.inner {
-            inner.touch();
-        }
-    }
-    fn next_event(
-        &mut self,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + Sync + '_>>
-    {
-        Box::pin(async move {
-            loop {
-                self.context.check()?;
-                if self.inner.is_none() {
-                    // Persist transition state across cancellation of this receive future.
-                    // Activity changes may drop next_event while registration waits for a slot.
-                    self.inner = Some(
-                        crate::poll::open_with_policy(
-                            self.target.clone(),
-                            self.context.clone(),
-                            self.policy.clone(),
-                        )
-                        .await?,
-                    );
-                    return Ok(self.pending_event.take());
-                }
-                let Some(inner) = &mut self.inner else {
-                    continue;
-                };
-                let native = inner.mechanism() == hics_fm_vfs::WatchMechanism::Inotify;
-                let event = inner.next_event().await;
-                let lost = native
-                    && (matches!(
-                        &event,
-                        Ok(None
-                            | Some(
-                                WatchEvent::Unmounted
-                                    | WatchEvent::Rescan { reason: RescanReason::Invalidated }
-                            ))
-                    ) || event.as_ref().is_err_and(fallback_error));
-                if !lost {
-                    return event;
-                }
-                // Release the old inode watch before probing the displayed path again.
-                self.inner = None;
-                self.pending_event = Some(match event {
-                    Ok(Some(event)) => event,
-                    _ => WatchEvent::Rescan { reason: RescanReason::Changed },
-                });
-            }
-        })
-    }
-}
 fn instance(target: &Uri) -> Result<OwnedFd, VfsError> {
     crate::inotify::open().map_err(|error| VfsError::from_io(error, target))
 }
@@ -304,12 +360,6 @@ fn add(
 }
 fn fallback_error(error: &VfsError) -> bool {
     matches!(error, VfsError::Io { source, .. } if matches!(source.raw_os_error(), Some(libc::ENOSPC | libc::EMFILE | libc::ENFILE | libc::ENOMEM | libc::ENOSYS | libc::EOPNOTSUPP)))
-}
-/// Decode with unaligned byte reads: native records need not align with Rust structs.
-struct Decoded {
-    topology_changed: bool,
-    event: Option<WatchEvent>,
-    after_overflow: Option<WatchEvent>,
 }
 fn decode(bytes: &[u8], wd: i32) -> Result<Decoded, VfsError> {
     let mut offset = 0usize;
@@ -371,56 +421,6 @@ fn decode(bytes: &[u8], wd: i32) -> Result<Decoded, VfsError> {
         after_overflow: overflow
             .then_some(terminal.unwrap_or(WatchEvent::Rescan { reason: RescanReason::Changed })),
     })
-}
-impl WatchSubscription for Subscription {
-    fn mechanism(&self) -> hics_fm_vfs::WatchMechanism {
-        hics_fm_vfs::WatchMechanism::Inotify
-    }
-    fn next_event(
-        &mut self,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + Sync + '_>>
-    {
-        Box::pin(async move {
-            loop {
-                self.context.check()?;
-                if self.terminal {
-                    return Ok(None);
-                }
-                if let Some(event) = self.after_overflow.take() {
-                    self.terminal =
-                        !matches!(event, WatchEvent::Rescan { reason: RescanReason::Changed });
-                    return Ok(Some(event));
-                }
-                let window = self.pending;
-                let deadline = self.context.deadline.map(Instant::from_std);
-                tokio::select! {
-                    biased;
-                    _=self.context.cancellation.cancelled()=>return Err(VfsError::Cancelled),
-                    _=wait(deadline)=>return Err(VfsError::Timeout),
-                    _=wait(window)=>{self.pending=None;return Ok(Some(WatchEvent::Rescan{reason:RescanReason::Changed}));},
-                    ready=self.native.fd.readable()=>{
-                        let mut ready=ready.map_err(|source|VfsError::Io{source,uri:None})?;
-                        let buffer=&mut *self.buffer;
-                        let result=ready.try_io(|native|crate::inotify::read(native.get_ref(),buffer));
-                        let size=match result {Err(_)=>continue,Ok(Err(error)) if error.kind()==io::ErrorKind::Interrupted=>continue,Ok(Err(source))=>return Err(VfsError::Io{source,uri:None}),Ok(Ok(size))=>size};
-                        if size==0 {return Err(VfsError::InvalidInput("unexpected inotify EOF".into()));}
-                        let decoded=decode(self.buffer.get(..size).ok_or_else(||VfsError::InvalidInput("invalid inotify count".into()))?,self.native.wd)?;
-                        self.topology_changed |= decoded.topology_changed;
-                        self.after_overflow=decoded.after_overflow;
-                        match decoded.event {
-                            Some(WatchEvent::Rescan{reason:RescanReason::Changed})=>{self.pending.get_or_insert_with(||Instant::now()+WINDOW);},
-                            Some(event)=>{
-                                self.pending=None;
-                                self.terminal=matches!(event,WatchEvent::Unmounted|WatchEvent::Rescan{reason:RescanReason::Invalidated});
-                                return Ok(Some(event));
-                            },
-                            None=>{},
-                        }
-                    }
-                }
-            }
-        })
-    }
 }
 async fn wait(at: Option<Instant>) {
     match at {

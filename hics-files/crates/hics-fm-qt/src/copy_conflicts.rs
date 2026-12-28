@@ -65,37 +65,6 @@ impl qobject::CopyJob {
     }
 }
 
-pub(crate) async fn conflicts(
-    sources: &str,
-    target: &str,
-    context: &OpContext,
-) -> Option<Vec<usize>> {
-    context.check().ok()?;
-    let (sources, dir) = parse_request_for_copy(sources, target, true).ok()?;
-    let mut seen = HashSet::new();
-    let mut conflicts = Vec::new();
-    for (i, source) in sources.iter().enumerate() {
-        context.check().ok()?;
-        let leaf = source.uri.local_bytes().rsplit(|b| *b == b'/').next()?;
-        if !seen.insert(leaf) {
-            conflicts.push(i);
-            continue;
-        }
-        let mut bytes = dir.local_bytes().to_vec();
-        if !bytes.ends_with(b"/") {
-            bytes.push(b'/');
-        }
-        bytes.extend_from_slice(leaf);
-        let uri = Uri::from_absolute_bytes(&bytes).ok()?;
-        match LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, context.child()).await {
-            Ok(_) => conflicts.push(i),
-            Err(VfsError::NotFound { .. }) => {},
-            Err(_) => return None,
-        }
-    }
-    Some(conflicts)
-}
-
 impl qobject::CopyJob {
     pub fn compare_conflict(
         mut self: Pin<&mut Self>,
@@ -131,6 +100,37 @@ impl qobject::CopyJob {
             }));
         });
     }
+}
+
+pub(crate) async fn conflicts(
+    sources: &str,
+    target: &str,
+    context: &OpContext,
+) -> Option<Vec<usize>> {
+    context.check().ok()?;
+    let (sources, dir) = parse_request_for_copy(sources, target, true).ok()?;
+    let mut seen = HashSet::new();
+    let mut conflicts = Vec::new();
+    for (i, source) in sources.iter().enumerate() {
+        context.check().ok()?;
+        let leaf = source.uri.local_bytes().rsplit(|b| *b == b'/').next()?;
+        if !seen.insert(leaf) {
+            conflicts.push(i);
+            continue;
+        }
+        let mut bytes = dir.local_bytes().to_vec();
+        if !bytes.ends_with(b"/") {
+            bytes.push(b'/');
+        }
+        bytes.extend_from_slice(leaf);
+        let uri = Uri::from_absolute_bytes(&bytes).ok()?;
+        match LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, context.child()).await {
+            Ok(_) => conflicts.push(i),
+            Err(VfsError::NotFound { .. }) => {},
+            Err(_) => return None,
+        }
+    }
+    Some(conflicts)
 }
 
 async fn facts(uri: &Uri, ctx: &OpContext) -> Option<Value> {

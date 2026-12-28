@@ -5,87 +5,64 @@ pub mod child_guard;
 pub mod publication;
 pub mod resolution;
 pub mod spawner;
-/// Original cause of a failed worker handoff. Dereferencing preserves the
-/// concrete error at the first link of the diagnostic source chain.
-#[derive(Debug)]
-pub struct WorkerCause(Box<dyn std::error::Error + Send + Sync>);
-
-impl WorkerCause {
-    /// Retain the original error without formatting or dropping its source.
-    pub fn new(error: impl std::error::Error + Send + Sync + 'static) -> Self {
-        Self(Box::new(error))
-    }
-}
-impl std::ops::Deref for WorkerCause {
-    type Target = dyn std::error::Error + Send + Sync;
-    fn deref(&self) -> &Self::Target {
-        self.0.as_ref()
-    }
-}
-impl std::fmt::Display for WorkerCause {
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(&**self, out)
-    }
-}
-/// # Errors: returns an error when the operation fails.
-/// Pin a single-consumer request without requiring its captures to be shared.
-///
-/// The returned handle can be referenced from multiple threads. Only an
-/// exclusive pinned borrow can poll the inner future. Dropping this handle
-/// drops the future immediately, without spawning a worker or taking a lock.
-pub fn boxed_request<'a, T: 'a>(
-    future: impl Future<Output = Result<T, VfsError>> + Send + 'a,
-) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync + 'a>> {
-    Box::pin(sync_wrapper::SyncFuture::new(future))
-}
-
-/// Ordered results for a no-follow observation of sibling entries.
-pub type StatGroup =
-    Pin<Box<dyn Future<Output = Result<Vec<Result<StatxLike, VfsError>>, VfsError>> + Send + Sync>>;
-/// Kernel-unique mount identity for file observations, distinct from mountinfo row IDs.
-pub const UNIQUE_MOUNT_MASK: u32 = linux_raw_sys::general::STATX_MNT_ID_UNIQUE;
-mod diagnostics;
 pub use diagnostics::UiError;
-mod handle;
 pub use handle::{FileHandle, ReadRequest, ReadSource};
-pub mod blocking;
-pub mod capability;
-/// Opening an opaque reader using a backend-owned worker.
-pub type OpenRequest = Pin<Box<dyn Future<Output = Result<FileHandle, VfsError>> + Send + Sync>>;
-mod registry;
-pub use registry::{BackendRegistry, transfer_uri};
-pub mod mounts;
-mod poll;
-pub mod telemetry;
-pub mod view_cache;
+pub use pause::{CopyPause, PauseObservation, PauseStatus};
+pub use platform::check_linux_release;
 pub use poll::{PollPolicy, PollState};
-mod watch;
+pub use registry::{BackendRegistry, transfer_uri};
 pub use watch::{
     RegisteredWatch, RescanReason, WatchEvent, WatchMechanism, WatchMode, WatchRegistration,
     WatchSubscription, Watcher,
 };
-
-mod platform;
-pub use platform::check_linux_release;
-mod pause;
-pub use pause::{CopyPause, PauseObservation, PauseStatus};
-mod copy;
+mod diagnostics;
 pub use copy::{
     ArchiveSourceIdentity, CopyFileOptions, CopyMethod, CopyProgress, CopyProgressSnapshot,
     CopyReceipt, CopySafety, CopyStage, CopyWarnings, SourceIdentity, StreamCrcPolicy,
     StreamCursor, StreamDestination, StreamEvidence, StreamRead, StreamSource, StreamSourceRequest,
     VerifiedSourceIdentity,
 };
-mod batch;
+mod handle;
 pub use batch::{stat_batch, statx_batch};
-mod symlink_copy;
+pub mod blocking;
+pub mod capability;
 pub use symlink_copy::{SymlinkCopyOptions, SymlinkCopyReceipt};
-mod directory_metadata;
+mod registry;
 pub use directory_metadata::{DirectoryMetadataOptions, DirectoryMetadataReceipt};
-mod metadata;
+pub mod mounts;
+mod poll;
+pub mod telemetry;
+pub mod view_cache;
 pub use metadata::{
     AclEntry, AclKind, AclSnapshot, Follow, PermissionChange, StatSync, StatxLike, Timestamp,
 };
+mod watch;
+
+use std::{future::Future, io, pin::Pin, time::Instant};
+
+mod platform;
+
+use hics_fm_core::{DirGeneration, EntryId, EntryName, Uri};
+mod pause;
+use tokio::{sync::mpsc, task::JoinHandle};
+mod copy;
+use tokio_util::sync::CancellationToken;
+mod batch;
+/// Kernel-unique mount identity for file observations, distinct from mountinfo row IDs.
+pub const UNIQUE_MOUNT_MASK: u32 = linux_raw_sys::general::STATX_MNT_ID_UNIQUE;
+mod symlink_copy;
+/// Original cause of a failed worker handoff. Dereferencing preserves the
+/// concrete error at the first link of the diagnostic source chain.
+#[derive(Debug)]
+pub struct WorkerCause(Box<dyn std::error::Error + Send + Sync>);
+mod directory_metadata;
+
+/// Ordered results for a no-follow observation of sibling entries.
+pub type StatGroup =
+    Pin<Box<dyn Future<Output = Result<Vec<Result<StatxLike, VfsError>>, VfsError>> + Send + Sync>>;
+mod metadata;
+/// Opening an opaque reader using a backend-owned worker.
+pub type OpenRequest = Pin<Box<dyn Future<Output = Result<FileHandle, VfsError>> + Send + Sync>>;
 
 /// A filesystem observation, not a reservation or a quota guarantee.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -101,12 +78,6 @@ pub struct FilesystemSpace {
     /// Reported maximum directory-entry length in bytes, if known.
     pub max_name_bytes: Option<u64>,
 }
-
-use std::{future::Future, io, pin::Pin, time::Instant};
-
-use hics_fm_core::{DirGeneration, EntryId, EntryName, Uri};
-use tokio::{sync::mpsc, task::JoinHandle};
-use tokio_util::sync::CancellationToken;
 
 /// Machine-readable backend errors. UI translation belongs at the presentation boundary.
 #[derive(Debug, thiserror::Error)]
@@ -262,66 +233,6 @@ pub enum VfsError {
     InvalidInput(String),
 }
 
-impl VfsError {
-    /// Stable error code. Parameters and native causes remain in the typed variant.
-    #[must_use]
-    pub const fn code(&self) -> &'static str {
-        match self {
-            Self::BackendUnavailable { .. } => "vfs.backend_unavailable",
-            Self::Protocol { .. } => "vfs.protocol",
-            Self::NotFound { .. } => "vfs.not_found",
-            Self::Immutable { .. } => "vfs.immutable",
-            Self::AppendOnly { .. } => "vfs.append_only",
-            Self::PermissionDenied { .. } | Self::NfsMetadataDenied { .. } => {
-                "vfs.permission_denied"
-            },
-            Self::Unsupported { .. } => "vfs.unsupported",
-            Self::NoSpace { quota: true, .. } => "vfs.quota",
-            Self::NoSpace { quota: false, .. } => "vfs.no_space",
-            Self::Io { .. } => "vfs.io",
-            Self::ReadOnly { .. } => "vfs.EROFS",
-            Self::NameTooLong { .. } => "vfs.ENAMETOOLONG",
-            Self::Published { .. } => "vfs.published",
-            Self::SourceChanged { .. } => "vfs.source_changed",
-            Self::DestinationChanged { .. } => "vfs.destination_changed",
-            Self::DestinationInsideSource { .. } => "vfs.destination_inside_source",
-            Self::Cancelled => "vfs.cancelled",
-            Self::Timeout => "vfs.timeout",
-            Self::Worker(..) | Self::WorkerFailure { .. } => "vfs.worker",
-            Self::UnsupportedRelease(..) => "vfs.unsupported_release",
-            Self::InvalidInput(..) => "vfs.invalid_input",
-        }
-    }
-
-    /// Preserve a runtime failure and the static handoff stage in the error chain.
-    pub fn worker_failure(
-        op: &'static str,
-        source: impl std::error::Error + Send + Sync + 'static,
-    ) -> Self {
-        Self::WorkerFailure { op, source: WorkerCause::new(source) }
-    }
-
-    /// Map native errors without discarding errno or location.
-    pub fn from_io(source: io::Error, uri: &Uri) -> Self {
-        // An interrupted syscall can be retried. Only explicit native cancellation
-        // has the same meaning as cancellation via OpContext.
-        if source.raw_os_error() == Some(rustix::io::Errno::CANCELED.raw_os_error()) {
-            return Self::Cancelled;
-        }
-        if source.raw_os_error() == Some(libc::EROFS) {
-            return Self::ReadOnly { uri: uri.clone(), source };
-        }
-        if source.raw_os_error() == Some(libc::ENAMETOOLONG) {
-            return Self::NameTooLong { uri: uri.clone(), max: None, source };
-        }
-        match source.kind() {
-            io::ErrorKind::NotFound => Self::NotFound { uri: uri.clone() },
-            io::ErrorKind::PermissionDenied => Self::PermissionDenied { uri: uri.clone() },
-            _ => Self::Io { source, uri: Some(uri.clone()) },
-        }
-    }
-}
-
 /// Entry type obtained without opening its content.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
@@ -355,20 +266,6 @@ pub struct LocalIdentity {
     pub mount_id: Option<u64>,
     /// Birth timestamp (Unix seconds, nanoseconds), absent if STATX_BTIME is unsupported.
     pub birth: Option<(i64, u32)>,
-}
-
-impl LocalIdentity {
-    /// Compare a captured expectation against a fresh observation. Unknown expected
-    /// birth/mount fields may strengthen; known fields may not disappear or differ.
-    /// This is a precondition check, not an atomic namespace authorization primitive.
-    #[must_use]
-    pub fn matches_observation(self, actual: Self) -> bool {
-        self.device_major == actual.device_major
-            && self.device_minor == actual.device_minor
-            && self.inode == actual.inode
-            && self.birth.is_none_or(|value| actual.birth == Some(value))
-            && self.mount_id.is_none_or(|value| actual.mount_id == Some(value))
-    }
 }
 
 /// Display spellings for a ZIP listing. Never use as an address.
@@ -429,67 +326,6 @@ pub struct DirEntry {
     pub group_key: Option<std::sync::Arc<str>>,
 }
 
-impl DirEntry {
-    /// Apply no-follow metadata identically to eager and visible-window rows.
-    pub fn apply_observation(&mut self, meta: &StatxLike) {
-        if meta.kind != EntryKind::Unknown {
-            self.kind = meta.kind;
-        }
-        self.size = meta.size;
-        self.uid = meta.uid;
-        self.gid = meta.gid;
-        self.nlink = meta.nlink;
-        // REQ-META-004: the allocated size is what a sparse file actually
-        // occupies; the logical size alone overstates it by the size of
-        // every hole.
-        self.allocated = meta.blocks.and_then(|blocks| blocks.checked_mul(512));
-        self.modified = meta.mtime;
-        self.local_identity = meta.local_identity;
-    }
-
-    /// # Errors: returns an error when the operation fails.
-    /// Prefer the backend target, deriving an ordinary child only when absent.
-    pub fn resolve_uri(&self, parent: &Uri) -> Result<Uri, hics_fm_core::UriError> {
-        self.resolve_with(|| parent.join(self.name.as_bytes()))
-    }
-
-    /// # Errors: returns an error when the operation fails.
-    /// Virtual containers (e.g. search results) have no joinable directory.
-    /// Their location is only needed if the producer omitted an explicit target.
-    pub fn resolve_location(&self, location: &str) -> Result<Uri, hics_fm_core::UriError> {
-        self.resolve_with(|| Uri::parse(location)?.join(self.name.as_bytes()))
-    }
-
-    fn resolve_with(
-        &self,
-        derive: impl FnOnce() -> Result<Uri, hics_fm_core::UriError>,
-    ) -> Result<Uri, hics_fm_core::UriError> {
-        self.uri_override.clone().map_or_else(derive, Ok)
-    }
-
-    /// Construct an entry with lazily unknown metadata.
-    #[must_use]
-    pub fn new(id: EntryId, name: EntryName, kind: EntryKind) -> Self {
-        Self {
-            id,
-            name,
-            kind,
-            broken_link: false,
-            uri_override: None,
-            archive_truncated: false,
-            archive_names: None,
-            size: None,
-            uid: None,
-            gid: None,
-            nlink: None,
-            allocated: None,
-            modified: None,
-            local_identity: None,
-            group_key: None,
-        }
-    }
-}
-
 /// A batch is associated with its request epoch; old epochs must not update new views.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -500,14 +336,6 @@ pub struct DirectoryBatch {
     pub entries: Vec<DirEntry>,
     /// True only after the backend reached directory EOF successfully.
     pub complete: bool,
-}
-
-impl DirectoryBatch {
-    /// Construct a batch; completion must reflect the actual backend EOF.
-    #[must_use]
-    pub fn new(generation: DirGeneration, entries: Vec<DirEntry>, complete: bool) -> Self {
-        Self { generation, entries, complete }
-    }
 }
 
 /// Directory listing policy. Batch size is validated rather than silently clamped.
@@ -538,22 +366,6 @@ pub struct ListOptions {
     pub allow_missing_metadata: bool,
     /// Attribute synchronization policy when metadata is requested.
     pub stat_sync: StatSync,
-}
-
-impl Default for ListOptions {
-    fn default() -> Self {
-        Self {
-            expected_directory: None,
-            dirent_buffer_kib: 64,
-            batch_max: 1024,
-            include_hidden: true,
-            stat_all: false,
-            defer_large_view: None,
-            persistent_identity: false,
-            allow_missing_metadata: false,
-            stat_sync: StatSync::Cached,
-        }
-    }
 }
 
 /// Cancellation and an absolute deadline, shared across every phase of a request.
@@ -589,77 +401,6 @@ pub struct OpContext {
     pub copy_pause: Option<std::sync::Arc<CopyPause>>,
 }
 
-impl OpContext {
-    /// Construct a request context without a time limit.
-    #[must_use]
-    pub fn new(generation: DirGeneration) -> Self {
-        Self {
-            cancellation: CancellationToken::new(),
-            first_byte: std::time::Duration::from_millis(1200),
-            deadline: None,
-            generation,
-            direct_copy_confirmed: false,
-            copy_progress: None,
-            destination_guard: None,
-            rename_source_guard: None,
-            portal_sources: None,
-            batch_directory: None,
-            creation_parent: None,
-            copy_pause: None,
-        }
-    }
-
-    /// Create an independently cancellable child request scope.
-    #[must_use]
-    pub fn child(&self) -> Self {
-        Self {
-            cancellation: self.cancellation.child_token(),
-            first_byte: self.first_byte,
-            deadline: self.deadline,
-            generation: self.generation,
-            direct_copy_confirmed: self.direct_copy_confirmed,
-            copy_progress: self.copy_progress.clone(),
-            destination_guard: self.destination_guard.clone(),
-            rename_source_guard: self.rename_source_guard.clone(),
-            portal_sources: self.portal_sources.clone(),
-            batch_directory: self.batch_directory.clone(),
-            creation_parent: self.creation_parent,
-            copy_pause: self.copy_pause.clone(),
-        }
-    }
-
-    /// # Errors: returns an error when the operation fails.
-    /// Pause a copy at a safe async boundary, while preserving cancellation/deadlines.
-    pub async fn copy_step(&self) -> Result<(), VfsError> {
-        self.check()?;
-        if let Some(pause) = &self.copy_pause {
-            pause.wait(self).await?;
-        }
-        self.check()
-    }
-    /// # Errors: returns an error when the operation fails.
-    /// Check a copy boundary from a backend blocking worker only.
-    pub fn blocking_copy_step(&self) -> Result<(), VfsError> {
-        self.check()?;
-        if let Some(pause) = &self.copy_pause {
-            pause.blocking_step(self)?;
-        }
-        self.check()
-    }
-
-    /// # Errors: returns an error when the operation fails.
-    /// Check cancellation before deadlines to preserve an explicit user cancellation.
-    pub fn check(&self) -> Result<(), VfsError> {
-        if self.cancellation.is_cancelled() {
-            return Err(VfsError::Cancelled);
-        }
-        if self.deadline.is_some_and(|deadline| Instant::now() >= deadline) {
-            return Err(VfsError::Timeout);
-        }
-        Ok(())
-    }
-}
-
 /// Bounded directory stream. Dropping its owner cancels the blocking producer.
 #[derive(Debug)]
 pub struct DirStream {
@@ -672,140 +413,6 @@ pub struct DirStream {
     terminal: bool,
     worker: Option<JoinHandle<()>>,
     admission: Option<std::sync::Arc<tokio::sync::SemaphorePermit<'static>>>,
-}
-
-impl DirStream {
-    /// Assemble an owned producer/consumer pair.
-    /// # Errors: returns an error when the operation fails.
-    #[must_use]
-    pub fn new(
-        receiver: mpsc::Receiver<Result<DirectoryBatch, VfsError>>,
-        context: OpContext,
-        worker: JoinHandle<()>,
-    ) -> Self {
-        Self {
-            listing: telemetry::Listing::default(),
-            first_until: tokio::time::Instant::now().into_std().checked_add(context.first_byte),
-            remote: None,
-            idle_until: None,
-            receiver,
-            context,
-            terminal: false,
-            worker: Some(worker),
-            admission: None,
-        }
-    }
-
-    /// Bound waits on a potentially blocking mount. The producer clears this
-    /// flag before the first send only when the pinned directory is local.
-    #[must_use]
-    pub fn with_mount_watchdog(
-        mut self,
-        remote: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    ) -> Self {
-        self.remote = Some(remote);
-        self
-    }
-
-    fn mount_deadline(&self) -> Option<Instant> {
-        self.remote.as_ref().and_then(|remote| {
-            remote
-                .load(std::sync::atomic::Ordering::Acquire)
-                .then(|| (tokio::time::Instant::now() + mounts::FIRST_BATCH).into_std())
-        })
-    }
-
-    /// Keep the listing slot until both the producer and its handle are gone.
-    #[must_use]
-    pub fn with_admission(
-        mut self,
-        slot: std::sync::Arc<tokio::sync::SemaphorePermit<'static>>,
-    ) -> Self {
-        self.admission = Some(slot);
-        self
-    }
-
-    /// # Errors: returns an error when the operation fails.
-    /// Receive the next batch or error without blocking the calling event loop.
-    pub async fn next(&mut self) -> Option<Result<DirectoryBatch, VfsError>> {
-        if self.terminal {
-            return None;
-        }
-        // Charge only time waiting for the producer, never consumer processing.
-        if self.first_until.is_none() && self.idle_until.is_none() {
-            self.idle_until = self.mount_deadline();
-        }
-        let until = self.first_until.or(self.idle_until);
-        let deadline = async {
-            match self.context.deadline.into_iter().chain(until).min() {
-                Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
-                None => std::future::pending::<()>().await,
-            }
-        };
-        let value = tokio::select! {
-            biased;
-            _ = self.context.cancellation.cancelled() => Some(Err(VfsError::Cancelled)),
-            _ = deadline => Some(Err(VfsError::Timeout)),
-            value = async {
-                if let Some(batch) = self.receiver.recv().await {
-                    return Some(batch);
-                }
-                // A disconnected sender can also mean a panicked producer.
-                // Keep ownership across cancellation of next() until the join is ready.
-                if let Some(worker) = self.worker.as_mut() {
-                    let result = worker.await;
-                    self.worker.take();
-                    if let Err(error) = result {
-                        return Some(Err(VfsError::worker_failure("directory.next", error)));
-                    }
-                }
-                None
-            } => value,
-        };
-        self.listing.delivered(value.as_ref());
-        self.first_until = None;
-        self.idle_until = None;
-        if matches!(value, Some(Err(_))) {
-            self.context.cancellation.cancel();
-            self.admission.take();
-        }
-        if value.is_none() || matches!(value, Some(Err(_))) {
-            self.terminal = true;
-            self.receiver.close();
-        }
-        value
-    }
-
-    /// # Errors: returns an error when the operation fails.
-    /// Cancel and join. A mount timeout leaves any blocked syscall holding
-    /// its own admission permit until it actually returns.
-    pub async fn close(mut self) -> Result<(), VfsError> {
-        self.context.cancellation.cancel();
-        self.receiver.close();
-        let until = self.mount_deadline();
-        if let Some(worker) = self.worker.as_mut() {
-            let result = match until {
-                Some(at) => tokio::time::timeout_at(at.into(), worker)
-                    .await
-                    .map_err(|_| VfsError::Timeout)?,
-                None => worker.await,
-            };
-            result.map_err(|e| VfsError::worker_failure("directory.close", e))?;
-        }
-        Ok(())
-    }
-}
-
-impl Drop for DirStream {
-    fn drop(&mut self) {
-        self.context.cancellation.cancel();
-        self.receiver.close();
-        // Abort pending async producers. An active blocking syscall instead
-        // observes the token and closed receiver at its next safe boundary.
-        if let Some(worker) = self.worker.take() {
-            worker.abort();
-        }
-    }
 }
 
 /// Atomic rename policy. Additional policies require explicit implementation and tests.
@@ -1314,6 +921,399 @@ pub type PermissionRequest = Pin<
             + Sync,
     >,
 >;
+
+impl WorkerCause {
+    /// Retain the original error without formatting or dropping its source.
+    pub fn new(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self(Box::new(error))
+    }
+}
+impl std::ops::Deref for WorkerCause {
+    type Target = dyn std::error::Error + Send + Sync;
+    fn deref(&self) -> &Self::Target {
+        self.0.as_ref()
+    }
+}
+impl std::fmt::Display for WorkerCause {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(&**self, out)
+    }
+}
+
+impl VfsError {
+    /// Stable error code. Parameters and native causes remain in the typed variant.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::BackendUnavailable { .. } => "vfs.backend_unavailable",
+            Self::Protocol { .. } => "vfs.protocol",
+            Self::NotFound { .. } => "vfs.not_found",
+            Self::Immutable { .. } => "vfs.immutable",
+            Self::AppendOnly { .. } => "vfs.append_only",
+            Self::PermissionDenied { .. } | Self::NfsMetadataDenied { .. } => {
+                "vfs.permission_denied"
+            },
+            Self::Unsupported { .. } => "vfs.unsupported",
+            Self::NoSpace { quota: true, .. } => "vfs.quota",
+            Self::NoSpace { quota: false, .. } => "vfs.no_space",
+            Self::Io { .. } => "vfs.io",
+            Self::ReadOnly { .. } => "vfs.EROFS",
+            Self::NameTooLong { .. } => "vfs.ENAMETOOLONG",
+            Self::Published { .. } => "vfs.published",
+            Self::SourceChanged { .. } => "vfs.source_changed",
+            Self::DestinationChanged { .. } => "vfs.destination_changed",
+            Self::DestinationInsideSource { .. } => "vfs.destination_inside_source",
+            Self::Cancelled => "vfs.cancelled",
+            Self::Timeout => "vfs.timeout",
+            Self::Worker(..) | Self::WorkerFailure { .. } => "vfs.worker",
+            Self::UnsupportedRelease(..) => "vfs.unsupported_release",
+            Self::InvalidInput(..) => "vfs.invalid_input",
+        }
+    }
+
+    /// Preserve a runtime failure and the static handoff stage in the error chain.
+    pub fn worker_failure(
+        op: &'static str,
+        source: impl std::error::Error + Send + Sync + 'static,
+    ) -> Self {
+        Self::WorkerFailure { op, source: WorkerCause::new(source) }
+    }
+
+    /// Map native errors without discarding errno or location.
+    pub fn from_io(source: io::Error, uri: &Uri) -> Self {
+        // An interrupted syscall can be retried. Only explicit native cancellation
+        // has the same meaning as cancellation via OpContext.
+        if source.raw_os_error() == Some(rustix::io::Errno::CANCELED.raw_os_error()) {
+            return Self::Cancelled;
+        }
+        if source.raw_os_error() == Some(libc::EROFS) {
+            return Self::ReadOnly { uri: uri.clone(), source };
+        }
+        if source.raw_os_error() == Some(libc::ENAMETOOLONG) {
+            return Self::NameTooLong { uri: uri.clone(), max: None, source };
+        }
+        match source.kind() {
+            io::ErrorKind::NotFound => Self::NotFound { uri: uri.clone() },
+            io::ErrorKind::PermissionDenied => Self::PermissionDenied { uri: uri.clone() },
+            _ => Self::Io { source, uri: Some(uri.clone()) },
+        }
+    }
+}
+
+impl LocalIdentity {
+    /// Compare a captured expectation against a fresh observation. Unknown expected
+    /// birth/mount fields may strengthen; known fields may not disappear or differ.
+    /// This is a precondition check, not an atomic namespace authorization primitive.
+    #[must_use]
+    pub fn matches_observation(self, actual: Self) -> bool {
+        self.device_major == actual.device_major
+            && self.device_minor == actual.device_minor
+            && self.inode == actual.inode
+            && self.birth.is_none_or(|value| actual.birth == Some(value))
+            && self.mount_id.is_none_or(|value| actual.mount_id == Some(value))
+    }
+}
+
+impl DirEntry {
+    /// Apply no-follow metadata identically to eager and visible-window rows.
+    pub fn apply_observation(&mut self, meta: &StatxLike) {
+        if meta.kind != EntryKind::Unknown {
+            self.kind = meta.kind;
+        }
+        self.size = meta.size;
+        self.uid = meta.uid;
+        self.gid = meta.gid;
+        self.nlink = meta.nlink;
+        // REQ-META-004: the allocated size is what a sparse file actually
+        // occupies; the logical size alone overstates it by the size of
+        // every hole.
+        self.allocated = meta.blocks.and_then(|blocks| blocks.checked_mul(512));
+        self.modified = meta.mtime;
+        self.local_identity = meta.local_identity;
+    }
+
+    /// # Errors: returns an error when the operation fails.
+    /// Prefer the backend target, deriving an ordinary child only when absent.
+    pub fn resolve_uri(&self, parent: &Uri) -> Result<Uri, hics_fm_core::UriError> {
+        self.resolve_with(|| parent.join(self.name.as_bytes()))
+    }
+
+    /// # Errors: returns an error when the operation fails.
+    /// Virtual containers (e.g. search results) have no joinable directory.
+    /// Their location is only needed if the producer omitted an explicit target.
+    pub fn resolve_location(&self, location: &str) -> Result<Uri, hics_fm_core::UriError> {
+        self.resolve_with(|| Uri::parse(location)?.join(self.name.as_bytes()))
+    }
+
+    fn resolve_with(
+        &self,
+        derive: impl FnOnce() -> Result<Uri, hics_fm_core::UriError>,
+    ) -> Result<Uri, hics_fm_core::UriError> {
+        self.uri_override.clone().map_or_else(derive, Ok)
+    }
+
+    /// Construct an entry with lazily unknown metadata.
+    #[must_use]
+    pub fn new(id: EntryId, name: EntryName, kind: EntryKind) -> Self {
+        Self {
+            id,
+            name,
+            kind,
+            broken_link: false,
+            uri_override: None,
+            archive_truncated: false,
+            archive_names: None,
+            size: None,
+            uid: None,
+            gid: None,
+            nlink: None,
+            allocated: None,
+            modified: None,
+            local_identity: None,
+            group_key: None,
+        }
+    }
+}
+
+impl DirectoryBatch {
+    /// Construct a batch; completion must reflect the actual backend EOF.
+    #[must_use]
+    pub fn new(generation: DirGeneration, entries: Vec<DirEntry>, complete: bool) -> Self {
+        Self { generation, entries, complete }
+    }
+}
+
+impl Default for ListOptions {
+    fn default() -> Self {
+        Self {
+            expected_directory: None,
+            dirent_buffer_kib: 64,
+            batch_max: 1024,
+            include_hidden: true,
+            stat_all: false,
+            defer_large_view: None,
+            persistent_identity: false,
+            allow_missing_metadata: false,
+            stat_sync: StatSync::Cached,
+        }
+    }
+}
+
+impl OpContext {
+    /// Construct a request context without a time limit.
+    #[must_use]
+    pub fn new(generation: DirGeneration) -> Self {
+        Self {
+            cancellation: CancellationToken::new(),
+            first_byte: std::time::Duration::from_millis(1200),
+            deadline: None,
+            generation,
+            direct_copy_confirmed: false,
+            copy_progress: None,
+            destination_guard: None,
+            rename_source_guard: None,
+            portal_sources: None,
+            batch_directory: None,
+            creation_parent: None,
+            copy_pause: None,
+        }
+    }
+
+    /// Create an independently cancellable child request scope.
+    #[must_use]
+    pub fn child(&self) -> Self {
+        Self {
+            cancellation: self.cancellation.child_token(),
+            first_byte: self.first_byte,
+            deadline: self.deadline,
+            generation: self.generation,
+            direct_copy_confirmed: self.direct_copy_confirmed,
+            copy_progress: self.copy_progress.clone(),
+            destination_guard: self.destination_guard.clone(),
+            rename_source_guard: self.rename_source_guard.clone(),
+            portal_sources: self.portal_sources.clone(),
+            batch_directory: self.batch_directory.clone(),
+            creation_parent: self.creation_parent,
+            copy_pause: self.copy_pause.clone(),
+        }
+    }
+
+    /// # Errors: returns an error when the operation fails.
+    /// Pause a copy at a safe async boundary, while preserving cancellation/deadlines.
+    pub async fn copy_step(&self) -> Result<(), VfsError> {
+        self.check()?;
+        if let Some(pause) = &self.copy_pause {
+            pause.wait(self).await?;
+        }
+        self.check()
+    }
+    /// # Errors: returns an error when the operation fails.
+    /// Check a copy boundary from a backend blocking worker only.
+    pub fn blocking_copy_step(&self) -> Result<(), VfsError> {
+        self.check()?;
+        if let Some(pause) = &self.copy_pause {
+            pause.blocking_step(self)?;
+        }
+        self.check()
+    }
+
+    /// # Errors: returns an error when the operation fails.
+    /// Check cancellation before deadlines to preserve an explicit user cancellation.
+    pub fn check(&self) -> Result<(), VfsError> {
+        if self.cancellation.is_cancelled() {
+            return Err(VfsError::Cancelled);
+        }
+        if self.deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            return Err(VfsError::Timeout);
+        }
+        Ok(())
+    }
+}
+
+impl DirStream {
+    /// Assemble an owned producer/consumer pair.
+    /// # Errors: returns an error when the operation fails.
+    #[must_use]
+    pub fn new(
+        receiver: mpsc::Receiver<Result<DirectoryBatch, VfsError>>,
+        context: OpContext,
+        worker: JoinHandle<()>,
+    ) -> Self {
+        Self {
+            listing: telemetry::Listing::default(),
+            first_until: tokio::time::Instant::now().into_std().checked_add(context.first_byte),
+            remote: None,
+            idle_until: None,
+            receiver,
+            context,
+            terminal: false,
+            worker: Some(worker),
+            admission: None,
+        }
+    }
+
+    /// Bound waits on a potentially blocking mount. The producer clears this
+    /// flag before the first send only when the pinned directory is local.
+    #[must_use]
+    pub fn with_mount_watchdog(
+        mut self,
+        remote: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) -> Self {
+        self.remote = Some(remote);
+        self
+    }
+
+    fn mount_deadline(&self) -> Option<Instant> {
+        self.remote.as_ref().and_then(|remote| {
+            remote
+                .load(std::sync::atomic::Ordering::Acquire)
+                .then(|| (tokio::time::Instant::now() + mounts::FIRST_BATCH).into_std())
+        })
+    }
+
+    /// Keep the listing slot until both the producer and its handle are gone.
+    #[must_use]
+    pub fn with_admission(
+        mut self,
+        slot: std::sync::Arc<tokio::sync::SemaphorePermit<'static>>,
+    ) -> Self {
+        self.admission = Some(slot);
+        self
+    }
+
+    /// # Errors: returns an error when the operation fails.
+    /// Receive the next batch or error without blocking the calling event loop.
+    pub async fn next(&mut self) -> Option<Result<DirectoryBatch, VfsError>> {
+        if self.terminal {
+            return None;
+        }
+        // Charge only time waiting for the producer, never consumer processing.
+        if self.first_until.is_none() && self.idle_until.is_none() {
+            self.idle_until = self.mount_deadline();
+        }
+        let until = self.first_until.or(self.idle_until);
+        let deadline = async {
+            match self.context.deadline.into_iter().chain(until).min() {
+                Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
+                None => std::future::pending::<()>().await,
+            }
+        };
+        let value = tokio::select! {
+            biased;
+            _ = self.context.cancellation.cancelled() => Some(Err(VfsError::Cancelled)),
+            _ = deadline => Some(Err(VfsError::Timeout)),
+            value = async {
+                if let Some(batch) = self.receiver.recv().await {
+                    return Some(batch);
+                }
+                // A disconnected sender can also mean a panicked producer.
+                // Keep ownership across cancellation of next() until the join is ready.
+                if let Some(worker) = self.worker.as_mut() {
+                    let result = worker.await;
+                    self.worker.take();
+                    if let Err(error) = result {
+                        return Some(Err(VfsError::worker_failure("directory.next", error)));
+                    }
+                }
+                None
+            } => value,
+        };
+        self.listing.delivered(value.as_ref());
+        self.first_until = None;
+        self.idle_until = None;
+        if matches!(value, Some(Err(_))) {
+            self.context.cancellation.cancel();
+            self.admission.take();
+        }
+        if value.is_none() || matches!(value, Some(Err(_))) {
+            self.terminal = true;
+            self.receiver.close();
+        }
+        value
+    }
+
+    /// # Errors: returns an error when the operation fails.
+    /// Cancel and join. A mount timeout leaves any blocked syscall holding
+    /// its own admission permit until it actually returns.
+    pub async fn close(mut self) -> Result<(), VfsError> {
+        self.context.cancellation.cancel();
+        self.receiver.close();
+        let until = self.mount_deadline();
+        if let Some(worker) = self.worker.as_mut() {
+            let result = match until {
+                Some(at) => tokio::time::timeout_at(at.into(), worker)
+                    .await
+                    .map_err(|_| VfsError::Timeout)?,
+                None => worker.await,
+            };
+            result.map_err(|e| VfsError::worker_failure("directory.close", e))?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for DirStream {
+    fn drop(&mut self) {
+        self.context.cancellation.cancel();
+        self.receiver.close();
+        // Abort pending async producers. An active blocking syscall instead
+        // observes the token and closed receiver at its next safe boundary.
+        if let Some(worker) = self.worker.take() {
+            worker.abort();
+        }
+    }
+}
+/// # Errors: returns an error when the operation fails.
+/// Pin a single-consumer request without requiring its captures to be shared.
+///
+/// The returned handle can be referenced from multiple threads. Only an
+/// exclusive pinned borrow can poll the inner future. Dropping this handle
+/// drops the future immediately, without spawning a worker or taking a lock.
+pub fn boxed_request<'a, T: 'a>(
+    future: impl Future<Output = Result<T, VfsError>> + Send + 'a,
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync + 'a>> {
+    Box::pin(sync_wrapper::SyncFuture::new(future))
+}
 
 /// # Errors: returns an error when the operation fails.
 /// Reject supported statx protection bits before destructive mutation.

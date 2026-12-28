@@ -3,16 +3,16 @@
 use super::*;
 use std::time::SystemTime;
 
-/// # Errors: returns an error when the operation fails.
-pub(super) fn budget(guard: &IndexLock) -> Result<u64> {
-    let stat = rustix::fs::fstatvfs(&guard.0)?;
-    Ok((2_u64 << 30).min(stat.f_bavail.saturating_mul(stat.f_frsize) / 20))
-}
-
 #[derive(Default)]
 struct Usage {
     slots: Vec<(bool, fs::File, u64)>,
     last_seen: Option<SystemTime>,
+}
+
+/// # Errors: returns an error when the operation fails.
+pub(super) fn budget(guard: &IndexLock) -> Result<u64> {
+    let stat = rustix::fs::fstatvfs(&guard.0)?;
+    Ok((2_u64 << 30).min(stat.f_bavail.saturating_mul(stat.f_frsize) / 20))
 }
 
 /// # Errors: returns an error when the operation fails.

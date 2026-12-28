@@ -1,108 +1,5 @@
 //! Retained for retirement.
 use super::*;
-
-pub(super) fn retained_source_page(
-    journal: &crate::Journal,
-    offset: usize,
-    limit: usize,
-) -> RetainedSourcePage {
-    // Index the last observation once. Borrow payloads and clone only returned rows.
-    let mut payloads = std::collections::BTreeMap::new();
-    let mut anchors = std::collections::BTreeMap::new();
-    let mut correlations = std::collections::BTreeMap::new();
-    let mut known_restores = std::collections::BTreeSet::new();
-    let mut known_purges = std::collections::BTreeSet::new();
-    for event in journal.events() {
-        if let Some(original) = event.restore_of {
-            correlations.insert(event.op, original);
-        }
-        if let EventKind::StepDone { created, .. } = &event.kind {
-            payloads.insert(event.op, created.as_ref());
-            if let Some(anchor) = event.retained_anchor {
-                anchors.insert(event.op, anchor);
-            }
-            if matches!(event.restore_result, Some(RetainedSourceRestore::Restored { .. })) {
-                known_restores.insert(event.op);
-            }
-            if matches!(event.restore_result, Some(RetainedSourceRestore::Purged { .. })) {
-                known_purges.insert(event.op);
-            }
-        }
-    }
-    let mut restored = std::collections::BTreeSet::new();
-    let mut purged = std::collections::BTreeSet::new();
-    let mut attempted = std::collections::BTreeSet::new();
-    for (restore, original) in correlations {
-        let state = journal.state(restore);
-        if state == Some(crate::State::Committed) && known_restores.contains(&restore) {
-            restored.insert(original);
-        }
-        if state == Some(crate::State::Committed) && known_purges.contains(&restore) {
-            purged.insert(original);
-        }
-        if state != Some(crate::State::Reviewed) {
-            attempted.insert(original);
-        }
-    }
-    let mut total = 0usize;
-    let mut items = Vec::new();
-    for event in journal.events() {
-        let EventKind::Begin { source: Some(source), target, kind: MutationKind::Rename, .. } =
-            &event.kind
-        else {
-            continue;
-        };
-        if event.retirement != Some(RetirementIntent::RetainedSource) {
-            continue;
-        }
-        let index = total;
-        total += 1;
-        if index < offset || items.len() >= limit.min(200) {
-            continue;
-        }
-        let payload = payloads.get(&event.op).copied().flatten().cloned();
-        let reviewed = journal.state(event.op) == Some(crate::State::Reviewed);
-        let restore_unavailable_reason = if restored.contains(&event.op) {
-            Some("source already restored")
-        } else if purged.contains(&event.op) {
-            Some("retained payload already purged")
-        } else if attempted.contains(&event.op) {
-            Some("previous restore requires review")
-        } else if payload.is_none() {
-            Some("retained payload location is unconfirmed")
-        } else if !anchors.get(&event.op).is_some_and(|anchor| {
-            let selected = match &event.kind {
-                EventKind::Begin { observed, .. } => *observed,
-                _ => None,
-            };
-            selected == Some(anchor.payload)
-                && [anchor.source_parent, anchor.quarantine, anchor.payload]
-                    .into_iter()
-                    .all(|id| id.birth.is_some())
-        }) {
-            Some("persisted source parent, quarantine and payload birth identities are required")
-        } else {
-            None
-        };
-        items.push(RetainedSourceReview {
-            op: event.op,
-            source: source.clone(),
-            intended_payload: target.clone(),
-            payload,
-            reviewed,
-            restored: restored.contains(&event.op),
-            purged: purged.contains(&event.op),
-            can_purge: reviewed
-                && !restored.contains(&event.op)
-                && !purged.contains(&event.op)
-                && restore_unavailable_reason.is_none(),
-            can_restore: restore_unavailable_reason.is_none(),
-            restore_unavailable_reason: restore_unavailable_reason.map(str::to_owned),
-        });
-    }
-    let truncated = offset.saturating_add(items.len()) < total;
-    RetainedSourcePage { items, total, truncated }
-}
 impl OperationEngine {
     /// # Errors: returns an error when the operation fails.
     /// Bounded journal-derived retained-source history, including already reviewed
@@ -519,4 +416,107 @@ impl OperationEngine {
         drop(cancellation);
         result?
     }
+}
+
+pub(super) fn retained_source_page(
+    journal: &crate::Journal,
+    offset: usize,
+    limit: usize,
+) -> RetainedSourcePage {
+    // Index the last observation once. Borrow payloads and clone only returned rows.
+    let mut payloads = std::collections::BTreeMap::new();
+    let mut anchors = std::collections::BTreeMap::new();
+    let mut correlations = std::collections::BTreeMap::new();
+    let mut known_restores = std::collections::BTreeSet::new();
+    let mut known_purges = std::collections::BTreeSet::new();
+    for event in journal.events() {
+        if let Some(original) = event.restore_of {
+            correlations.insert(event.op, original);
+        }
+        if let EventKind::StepDone { created, .. } = &event.kind {
+            payloads.insert(event.op, created.as_ref());
+            if let Some(anchor) = event.retained_anchor {
+                anchors.insert(event.op, anchor);
+            }
+            if matches!(event.restore_result, Some(RetainedSourceRestore::Restored { .. })) {
+                known_restores.insert(event.op);
+            }
+            if matches!(event.restore_result, Some(RetainedSourceRestore::Purged { .. })) {
+                known_purges.insert(event.op);
+            }
+        }
+    }
+    let mut restored = std::collections::BTreeSet::new();
+    let mut purged = std::collections::BTreeSet::new();
+    let mut attempted = std::collections::BTreeSet::new();
+    for (restore, original) in correlations {
+        let state = journal.state(restore);
+        if state == Some(crate::State::Committed) && known_restores.contains(&restore) {
+            restored.insert(original);
+        }
+        if state == Some(crate::State::Committed) && known_purges.contains(&restore) {
+            purged.insert(original);
+        }
+        if state != Some(crate::State::Reviewed) {
+            attempted.insert(original);
+        }
+    }
+    let mut total = 0usize;
+    let mut items = Vec::new();
+    for event in journal.events() {
+        let EventKind::Begin { source: Some(source), target, kind: MutationKind::Rename, .. } =
+            &event.kind
+        else {
+            continue;
+        };
+        if event.retirement != Some(RetirementIntent::RetainedSource) {
+            continue;
+        }
+        let index = total;
+        total += 1;
+        if index < offset || items.len() >= limit.min(200) {
+            continue;
+        }
+        let payload = payloads.get(&event.op).copied().flatten().cloned();
+        let reviewed = journal.state(event.op) == Some(crate::State::Reviewed);
+        let restore_unavailable_reason = if restored.contains(&event.op) {
+            Some("source already restored")
+        } else if purged.contains(&event.op) {
+            Some("retained payload already purged")
+        } else if attempted.contains(&event.op) {
+            Some("previous restore requires review")
+        } else if payload.is_none() {
+            Some("retained payload location is unconfirmed")
+        } else if !anchors.get(&event.op).is_some_and(|anchor| {
+            let selected = match &event.kind {
+                EventKind::Begin { observed, .. } => *observed,
+                _ => None,
+            };
+            selected == Some(anchor.payload)
+                && [anchor.source_parent, anchor.quarantine, anchor.payload]
+                    .into_iter()
+                    .all(|id| id.birth.is_some())
+        }) {
+            Some("persisted source parent, quarantine and payload birth identities are required")
+        } else {
+            None
+        };
+        items.push(RetainedSourceReview {
+            op: event.op,
+            source: source.clone(),
+            intended_payload: target.clone(),
+            payload,
+            reviewed,
+            restored: restored.contains(&event.op),
+            purged: purged.contains(&event.op),
+            can_purge: reviewed
+                && !restored.contains(&event.op)
+                && !purged.contains(&event.op)
+                && restore_unavailable_reason.is_none(),
+            can_restore: restore_unavailable_reason.is_none(),
+            restore_unavailable_reason: restore_unavailable_reason.map(str::to_owned),
+        });
+    }
+    let truncated = offset.saturating_add(items.len()) < total;
+    RetainedSourcePage { items, total, truncated }
 }

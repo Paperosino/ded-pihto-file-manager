@@ -10,14 +10,6 @@ use tokio::sync::Semaphore;
 
 static SLOTS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(8)));
 
-/// Debug hook: a blocking operation must never be scheduled from the Qt main thread.
-#[cfg(debug_assertions)]
-pub fn debug_assert_not_main_thread(operation: &str) {
-    let ui_thread =
-        std::thread::current().name().is_some_and(|name| name == "main" || name.starts_with("Qt"));
-    assert!(!ui_thread, "HICS_FM_DEBUG_IO: blocking I/O on main thread: {operation}");
-}
-
 struct Request<T> {
     context: OpContext,
     worker: tokio::task::JoinHandle<Result<T, VfsError>>,
@@ -28,6 +20,14 @@ impl<T> Drop for Request<T> {
         // Tokio can abort queued blocking work, but cannot interrupt an already running syscall.
         self.worker.abort();
     }
+}
+
+/// Debug hook: a blocking operation must never be scheduled from the Qt main thread.
+#[cfg(debug_assertions)]
+pub fn debug_assert_not_main_thread(operation: &str) {
+    let ui_thread =
+        std::thread::current().name().is_some_and(|name| name == "main" || name.starts_with("Qt"));
+    assert!(!ui_thread, "HICS_FM_DEBUG_IO: blocking I/O on main thread: {operation}");
 }
 
 /// # Errors: returns an error when the operation fails.

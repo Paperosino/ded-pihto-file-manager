@@ -29,40 +29,9 @@ static OUTPUT: LazyLock<mpsc::SyncSender<Value>> = LazyLock::new(|| {
     });
     tx
 });
-/// Monotonic, process-relative timestamps also cover the UI cancellation edge.
-pub fn leaving() {
-    if *ENABLED {
-        emit(json!({"scheme":"other","op":"leave"}));
-    }
-}
-fn emit(mut row: Value) {
-    if !*ENABLED {
-        return;
-    }
-    static EPOCH: LazyLock<Instant> = LazyLock::new(Instant::now);
-    let Some(fields) = row.as_object_mut() else { return };
-    fields.insert("at_us".into(), json!(EPOCH.elapsed().as_micros()));
-    // Backpressure from a log reader must not stall transfers.
-    let _dropped = OUTPUT.try_send(row);
-}
 const SCHEMES: [&str; 10] =
     ["sftp", "smb", "ftp", "ftps", "davs", "s3", "mtp", "nfs", "fuse", "other"];
 static ACTIVE: [AtomicUsize; SCHEMES.len()] = [const { AtomicUsize::new(0) }; SCHEMES.len()];
-fn scheme(location: &str) -> usize {
-    let key = location.split(':').next().unwrap_or_default();
-    let key = if key == "https" { "davs" } else { key };
-    SCHEMES.iter().position(|s| *s == key).unwrap_or(SCHEMES.len() - 1)
-}
-fn kind(err: &str) -> &'static str {
-    match err {
-        "connection" | "offline" | "refused" => "connection",
-        "signIn" | "denied" => "access",
-        "timeout" => "timeout",
-        "cancelled" => "cancelled",
-        "locked" | "changed" | "exists" => "conflict",
-        _ => "other",
-    }
-}
 #[derive(Default)]
 struct Counts {
     bytes: u64,
@@ -73,39 +42,6 @@ struct Counts {
 // LOCK: Cloned probes update counters together and take a coherent sample.
 pub(crate) struct Sample(Arc<Mutex<Counts>>);
 tokio::task_local! {static CURRENT:Sample;}
-impl Sample {
-    pub(crate) fn current() -> Option<Self> {
-        CURRENT.try_with(Clone::clone).ok()
-    }
-    pub(crate) fn bytes(&self, n: u64) {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).bytes = n;
-    }
-}
-pub(crate) fn window(n: usize) {
-    let _sample = CURRENT.try_with(|s| {
-        s.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).window = Some(n)
-    });
-}
-/// Count a recovery attempt in the current operation only.
-pub fn reconnect() {
-    let _sample = CURRENT
-        .try_with(|s| s.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).retries += 1);
-}
-pub(crate) fn cache_hit(address: &str) {
-    if *ENABLED {
-        emit(
-            json!({"scheme":SCHEMES.get(scheme(address)).copied().unwrap_or("other"),"offline_cache_hits":1}),
-        );
-    }
-}
-#[cfg(feature = "native-sftp")]
-pub(crate) fn bridge(read: bool, elapsed: Duration) {
-    if *ENABLED {
-        emit(
-            json!({"scheme":"fuse","op":if read{"read"}else{"stat"},"bridge_ops":1,"bridge_latency_us":elapsed.as_micros()}),
-        );
-    }
-}
 struct Operation {
     counter: &'static AtomicUsize,
     scheme: &'static str,
@@ -116,6 +52,17 @@ struct Operation {
     result: Option<&'static str>,
     rows: Option<usize>,
     connection: Option<String>,
+}
+
+/// Scope the native operation, never passing addresses or application data to the sink.
+pub struct Scope(Option<(usize, &'static str, Option<String>)>);
+impl Sample {
+    pub(crate) fn current() -> Option<Self> {
+        CURRENT.try_with(Clone::clone).ok()
+    }
+    pub(crate) fn bytes(&self, n: u64) {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).bytes = n;
+    }
 }
 impl Operation {
     fn row(&self, active: usize) -> Value {
@@ -153,25 +100,6 @@ impl Drop for Operation {
         emit(self.row(remaining));
     }
 }
-/// A folder change takes precedence over a simultaneously ready result.
-/// Drop all operation-owned futures before returning control to the model.
-pub async fn until_leave<T>(
-    token: &tokio_util::sync::CancellationToken,
-    work: impl Future<Output = T>,
-) -> Option<T> {
-    tokio::select! {
-        biased;
-        _=token.cancelled()=>None,
-        result=work=>Some(result),
-    }
-}
-
-#[cfg(all(test, feature = "network-acceptance"))]
-#[path = "../../../tests/network/leave.rs"]
-mod leave;
-
-/// Scope the native operation, never passing addresses or application data to the sink.
-pub struct Scope(Option<(usize, &'static str, Option<String>)>);
 impl Scope {
     /// Capture only protocol, operation class and opaque connection identity.
     pub fn new(location: &str, op: &str, browser: Option<&crate::native::Browser>) -> Self {
@@ -232,6 +160,78 @@ impl Scope {
             .and_then(|v| v.get("items").and_then(Value::as_array))
             .map(Vec::len);
         result
+    }
+}
+/// Monotonic, process-relative timestamps also cover the UI cancellation edge.
+pub fn leaving() {
+    if *ENABLED {
+        emit(json!({"scheme":"other","op":"leave"}));
+    }
+}
+fn emit(mut row: Value) {
+    if !*ENABLED {
+        return;
+    }
+    static EPOCH: LazyLock<Instant> = LazyLock::new(Instant::now);
+    let Some(fields) = row.as_object_mut() else { return };
+    fields.insert("at_us".into(), json!(EPOCH.elapsed().as_micros()));
+    // Backpressure from a log reader must not stall transfers.
+    let _dropped = OUTPUT.try_send(row);
+}
+fn scheme(location: &str) -> usize {
+    let key = location.split(':').next().unwrap_or_default();
+    let key = if key == "https" { "davs" } else { key };
+    SCHEMES.iter().position(|s| *s == key).unwrap_or(SCHEMES.len() - 1)
+}
+fn kind(err: &str) -> &'static str {
+    match err {
+        "connection" | "offline" | "refused" => "connection",
+        "signIn" | "denied" => "access",
+        "timeout" => "timeout",
+        "cancelled" => "cancelled",
+        "locked" | "changed" | "exists" => "conflict",
+        _ => "other",
+    }
+}
+pub(crate) fn window(n: usize) {
+    let _sample = CURRENT.try_with(|s| {
+        s.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).window = Some(n)
+    });
+}
+/// Count a recovery attempt in the current operation only.
+pub fn reconnect() {
+    let _sample = CURRENT
+        .try_with(|s| s.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).retries += 1);
+}
+pub(crate) fn cache_hit(address: &str) {
+    if *ENABLED {
+        emit(
+            json!({"scheme":SCHEMES.get(scheme(address)).copied().unwrap_or("other"),"offline_cache_hits":1}),
+        );
+    }
+}
+
+#[cfg(all(test, feature = "network-acceptance"))]
+#[path = "../../../tests/network/leave.rs"]
+mod leave;
+#[cfg(feature = "native-sftp")]
+pub(crate) fn bridge(read: bool, elapsed: Duration) {
+    if *ENABLED {
+        emit(
+            json!({"scheme":"fuse","op":if read{"read"}else{"stat"},"bridge_ops":1,"bridge_latency_us":elapsed.as_micros()}),
+        );
+    }
+}
+/// A folder change takes precedence over a simultaneously ready result.
+/// Drop all operation-owned futures before returning control to the model.
+pub async fn until_leave<T>(
+    token: &tokio_util::sync::CancellationToken,
+    work: impl Future<Output = T>,
+) -> Option<T> {
+    tokio::select! {
+        biased;
+        _=token.cancelled()=>None,
+        result=work=>Some(result),
     }
 }
 

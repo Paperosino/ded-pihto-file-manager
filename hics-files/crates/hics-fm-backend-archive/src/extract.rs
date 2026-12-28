@@ -11,6 +11,8 @@ use std::{
     os::unix::fs::MetadataExt,
 };
 
+const RESOLVE: ResolveFlags = ResolveFlags::NO_XDEV;
+
 /// Extraction limits are independent of the ability to list large ZIP64 directories.
 #[derive(Clone, Copy)]
 #[non_exhaustive]
@@ -26,37 +28,12 @@ pub struct ExtractionOptions {
     /// Preserve Unix SUID/SGID bits from the archive (off by default).
     pub preserve_suid: bool,
 }
-impl Default for ExtractionOptions {
-    fn default() -> Self {
-        Self {
-            max_total_bytes: 4 << 30,
-            raw_names: false,
-            encoding: Legacy::Auto,
-            confirm_ratio: false,
-            preserve_suid: false,
-        }
-    }
-}
 
 /// One relative creation in parent-before-child order.
 pub struct Step {
     path: Vec<u8>,
     member: Option<usize>,
     renamed: bool,
-}
-impl Step {
-    /// Exact relative output name, with normalized slash separators.
-    pub fn path(&self) -> &[u8] {
-        &self.path
-    }
-    /// True if the entry is a directory.
-    pub fn directory(&self) -> bool {
-        self.member.is_none()
-    }
-    /// A name collision was resolved using an explicit suffix.
-    pub fn renamed(&self) -> bool {
-        self.renamed
-    }
 }
 
 /// A single-use extraction with an immutable plan.
@@ -76,13 +53,30 @@ struct Planner {
     steps: Vec<Step>,
     memory: usize,
 }
-fn join(parent: &[u8], name: &[u8]) -> Vec<u8> {
-    let mut path = parent.to_vec();
-    if !path.is_empty() {
-        path.push(b'/');
+impl Default for ExtractionOptions {
+    fn default() -> Self {
+        Self {
+            max_total_bytes: 4 << 30,
+            raw_names: false,
+            encoding: Legacy::Auto,
+            confirm_ratio: false,
+            preserve_suid: false,
+        }
     }
-    path.extend_from_slice(name);
-    path
+}
+impl Step {
+    /// Exact relative output name, with normalized slash separators.
+    pub fn path(&self) -> &[u8] {
+        &self.path
+    }
+    /// True if the entry is a directory.
+    pub fn directory(&self) -> bool {
+        self.member.is_none()
+    }
+    /// A name collision was resolved using an explicit suffix.
+    pub fn renamed(&self) -> bool {
+        self.renamed
+    }
 }
 impl Planner {
     fn add(&mut self, raw: &[u8], decoded: &[u8], member: Option<usize>) -> Result<()> {
@@ -245,18 +239,6 @@ impl Archive {
             preserve_suid: options.preserve_suid,
         })
     }
-}
-
-const RESOLVE: ResolveFlags = ResolveFlags::NO_XDEV;
-#[must_use = "check the directory descriptor before accessing its children"]
-fn open_directory(root: &File, path: &[u8]) -> Result<File> {
-    Ok(confined(
-        root,
-        path,
-        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-        RESOLVE,
-    )?)
 }
 
 impl Extraction {
@@ -595,6 +577,24 @@ impl Archive {
         }
         Self::stream(&mut *self.input, r, self.boundary, self.chunk, Some(ctx), file)
     }
+}
+fn join(parent: &[u8], name: &[u8]) -> Vec<u8> {
+    let mut path = parent.to_vec();
+    if !path.is_empty() {
+        path.push(b'/');
+    }
+    path.extend_from_slice(name);
+    path
+}
+#[must_use = "check the directory descriptor before accessing its children"]
+fn open_directory(root: &File, path: &[u8]) -> Result<File> {
+    Ok(confined(
+        root,
+        path,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+        RESOLVE,
+    )?)
 }
 
 fn anonymous(parent: &File) -> rustix::io::Result<File> {

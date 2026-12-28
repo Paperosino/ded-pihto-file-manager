@@ -115,6 +115,9 @@ mod cadence;
 mod portal_transfer;
 use crate::copy_sources::{self, Source};
 use crate::transfer_estimate::{Estimate, TransferEstimate, UPDATE_PERIOD};
+#[cfg(test)]
+use batch::{copy_with_policy, estimate_bytes};
+use batch::{error_message, run_batch};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
@@ -135,6 +138,10 @@ use std::{
     time::Instant,
 };
 use tokio_util::sync::CancellationToken;
+#[path = "copy_controller.rs"]
+mod controller;
+#[path = "copy_preflight.rs"]
+mod preflight;
 
 #[derive(Default)]
 pub struct CopyJobRust {
@@ -173,98 +180,6 @@ pub struct CopyJobRust {
     serial: u64,
     cancellation: CancellationToken,
     undo_op: Option<hics_fm_ops::OpId>,
-}
-impl Drop for CopyJobRust {
-    fn drop(&mut self) {
-        self.detail_probe.cancel();
-        self.probe.cancel();
-        self.cancellation.cancel();
-        self.page_cancellation.cancel();
-    }
-}
-#[path = "copy_controller.rs"]
-mod controller;
-#[path = "copy_preflight.rs"]
-mod preflight;
-// Prepared off the GUI thread from all results, independent of preview and paging.
-// An oversized export must never silently copy just the first few errors.
-fn report_errors(archive: &Value) -> String {
-    const LIMIT: usize = 4 * 1024 * 1024;
-    let mut text = String::new();
-    let reason = archive
-        .get("summary")
-        .and_then(|v| v.get("error"))
-        .and_then(|v| v.as_str())
-        .unwrap_or_default();
-    if reason.len() > LIMIT {
-        return String::new();
-    }
-    text.push_str(reason);
-    for row in archive.get("results").and_then(|v| v.as_array()).into_iter().flatten() {
-        if row.get("status").and_then(Value::as_str) != Some("error") {
-            continue;
-        }
-        let uri = row.get("uri").and_then(|v| v.as_str()).unwrap_or_default();
-        let detail = row.get("detail").and_then(|v| v.as_str()).unwrap_or_default();
-        if text.len() + usize::from(!text.is_empty()) + uri.len() + 2 + detail.len() > LIMIT {
-            return String::new();
-        }
-        if !text.is_empty() {
-            text.push('\n');
-        }
-        text.push_str(uri);
-        text.push_str(": ");
-        text.push_str(detail);
-    }
-    text
-}
-
-fn archive_report(report: Report, requested: Vec<Value>, target: String) -> Value {
-    let mut summary = report.snapshot_value(false);
-    if let Value::Object(fields) = &mut summary {
-        fields.remove("rows");
-        fields.remove("truncated");
-        fields.insert("previewTruncated".into(), Value::Bool(report.processed > 200));
-        fields.insert("unprocessed".into(), json!(report.total.saturating_sub(report.processed)));
-    }
-    Value::Object(serde_json::Map::from_iter([
-        ("format".into(), Value::String("hics-copy-report".into())),
-        ("version".into(), json!(1)),
-        (
-            "requestedTarget".into(),
-            if target.len() <= 12_288 { Value::String(target) } else { Value::Null },
-        ),
-        ("requestedSources".into(), Value::Array(requested)),
-        ("summary".into(), summary),
-        ("resultsComplete".into(), Value::Bool(report.rows.len() == report.processed)),
-        ("results".into(), Value::Array(report.rows)),
-    ]))
-}
-fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), String> {
-    parse_request_for_copy(sources, target, false)
-}
-fn parse_request_for_copy(
-    sources: &str,
-    target: &str,
-    allow_documents: bool,
-) -> Result<(Vec<Source>, Uri), String> {
-    if sources.len() > 4 * 1024 * 1024 || target.len() > 12_288 {
-        return Err(crate::model::message("job_size", &[]).to_string());
-    }
-    let uris = copy_sources::decode_selection(sources, allow_documents)?;
-    let target = if target.starts_with('/') {
-        Uri::from_absolute_bytes(target.as_bytes())
-    } else {
-        Uri::parse(target)
-    }
-    .map_err(|_| crate::model::message("job_absolute", &[]).to_string())?;
-    if crate::model::local_uri_bytes(&target).is_err() {
-        return Err(crate::model::message("job_absolute", &[]).to_string());
-    }
-    if target.local_bytes().split(|b| *b == b'/').any(|part| part == b"..") {
-        return Err(crate::model::message("job_parent", &[]).to_string());
-    }
-    Ok((uris, target))
 }
 #[derive(Clone)]
 struct Report {
@@ -309,6 +224,47 @@ struct Report {
     copy_safety: String,
     created_targets: Vec<(String, hics_fm_vfs::LocalIdentity)>,
     undo_op: Option<hics_fm_ops::OpId>,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LinkMode {
+    Portal,
+    None,
+    Symbolic,
+    Hard,
+}
+struct SpacePrompt {
+    sources: String,
+    target: String,
+    policy: ConflictPolicy,
+    mode: LinkMode,
+    short: bool,
+}
+
+#[derive(PartialEq, Eq)]
+struct ConflictPolicy {
+    keep_both: bool,
+    exceptions: std::collections::BTreeSet<usize>,
+}
+#[derive(Clone, Default)]
+struct BatchOptions {
+    exceptions: std::collections::BTreeSet<usize>,
+    hardlinks: bool,
+    symbolic_links: bool,
+    allow_low_space: bool,
+    keep_both: bool,
+}
+#[derive(Clone, Copy)]
+struct ConflictNaming {
+    keep_both: bool,
+    max_name_bytes: usize,
+}
+impl Drop for CopyJobRust {
+    fn drop(&mut self) {
+        self.detail_probe.cancel();
+        self.probe.cancel();
+        self.cancellation.cancel();
+        self.page_cancellation.cancel();
+    }
 }
 impl Default for Report {
     fn default() -> Self {
@@ -504,26 +460,6 @@ impl Report {
         self.rows.push(row);
     }
 }
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum LinkMode {
-    Portal,
-    None,
-    Symbolic,
-    Hard,
-}
-struct SpacePrompt {
-    sources: String,
-    target: String,
-    policy: ConflictPolicy,
-    mode: LinkMode,
-    short: bool,
-}
-
-#[derive(PartialEq, Eq)]
-struct ConflictPolicy {
-    keep_both: bool,
-    exceptions: std::collections::BTreeSet<usize>,
-}
 impl ConflictPolicy {
     fn decode(keep_both: bool, encoded: &str) -> Option<Self> {
         if encoded.len() > 65536 {
@@ -540,18 +476,59 @@ impl ConflictPolicy {
         Some(Self { keep_both, exceptions })
     }
 }
-#[derive(Clone, Default)]
-struct BatchOptions {
-    exceptions: std::collections::BTreeSet<usize>,
-    hardlinks: bool,
-    symbolic_links: bool,
-    allow_low_space: bool,
-    keep_both: bool,
+// Prepared off the GUI thread from all results, independent of preview and paging.
+// An oversized export must never silently copy just the first few errors.
+fn report_errors(archive: &Value) -> String {
+    const LIMIT: usize = 4 * 1024 * 1024;
+    let mut text = String::new();
+    let reason = archive
+        .get("summary")
+        .and_then(|v| v.get("error"))
+        .and_then(|v| v.as_str())
+        .unwrap_or_default();
+    if reason.len() > LIMIT {
+        return String::new();
+    }
+    text.push_str(reason);
+    for row in archive.get("results").and_then(|v| v.as_array()).into_iter().flatten() {
+        if row.get("status").and_then(Value::as_str) != Some("error") {
+            continue;
+        }
+        let uri = row.get("uri").and_then(|v| v.as_str()).unwrap_or_default();
+        let detail = row.get("detail").and_then(|v| v.as_str()).unwrap_or_default();
+        if text.len() + usize::from(!text.is_empty()) + uri.len() + 2 + detail.len() > LIMIT {
+            return String::new();
+        }
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(uri);
+        text.push_str(": ");
+        text.push_str(detail);
+    }
+    text
 }
-#[derive(Clone, Copy)]
-struct ConflictNaming {
-    keep_both: bool,
-    max_name_bytes: usize,
+
+fn archive_report(report: Report, requested: Vec<Value>, target: String) -> Value {
+    let mut summary = report.snapshot_value(false);
+    if let Value::Object(fields) = &mut summary {
+        fields.remove("rows");
+        fields.remove("truncated");
+        fields.insert("previewTruncated".into(), Value::Bool(report.processed > 200));
+        fields.insert("unprocessed".into(), json!(report.total.saturating_sub(report.processed)));
+    }
+    Value::Object(serde_json::Map::from_iter([
+        ("format".into(), Value::String("hics-copy-report".into())),
+        ("version".into(), json!(1)),
+        (
+            "requestedTarget".into(),
+            if target.len() <= 12_288 { Value::String(target) } else { Value::Null },
+        ),
+        ("requestedSources".into(), Value::Array(requested)),
+        ("summary".into(), summary),
+        ("resultsComplete".into(), Value::Bool(report.rows.len() == report.processed)),
+        ("results".into(), Value::Array(report.rows)),
+    ]))
 }
 #[path = "copy_batch.rs"]
 mod batch;
@@ -559,9 +536,32 @@ mod batch;
 pub(crate) mod conflicts;
 #[path = "link_batch.rs"]
 mod link_batch;
-#[cfg(test)]
-use batch::{copy_with_policy, estimate_bytes};
-use batch::{error_message, run_batch};
+fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), String> {
+    parse_request_for_copy(sources, target, false)
+}
+fn parse_request_for_copy(
+    sources: &str,
+    target: &str,
+    allow_documents: bool,
+) -> Result<(Vec<Source>, Uri), String> {
+    if sources.len() > 4 * 1024 * 1024 || target.len() > 12_288 {
+        return Err(crate::model::message("job_size", &[]).to_string());
+    }
+    let uris = copy_sources::decode_selection(sources, allow_documents)?;
+    let target = if target.starts_with('/') {
+        Uri::from_absolute_bytes(target.as_bytes())
+    } else {
+        Uri::parse(target)
+    }
+    .map_err(|_| crate::model::message("job_absolute", &[]).to_string())?;
+    if crate::model::local_uri_bytes(&target).is_err() {
+        return Err(crate::model::message("job_absolute", &[]).to_string());
+    }
+    if target.local_bytes().split(|b| *b == b'/').any(|part| part == b"..") {
+        return Err(crate::model::message("job_parent", &[]).to_string());
+    }
+    Ok((uris, target))
+}
 
 // Drive exactly one progress tick after the pause is acknowledged. During
 // real filesystem waits the runtime must not skip over a stat deadline.

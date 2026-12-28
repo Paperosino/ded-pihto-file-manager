@@ -30,6 +30,13 @@ const IO: u8 = 44;
 const DENIED: u8 = 45;
 const FAILED: u8 = 46;
 
+enum Event {
+    Started(Kill),
+    Finished(i32),
+    Failed,
+    Cancelled,
+}
+
 fn inspect(id: u64) -> Result<u8> {
     let table = hics_fm_vfs::mounts::mountinfo_bytes().map_err(|_| StorageError::Unavailable)?;
     let wanted = id.to_string();
@@ -78,13 +85,6 @@ pub fn mounted_probe_process() -> Option<ExitCode> {
     }
     let code = id.filter(|_| args.next().is_none()).and_then(|n| inspect(n).ok());
     Some(ExitCode::from(code.unwrap_or(FAILED)))
-}
-
-enum Event {
-    Started(Kill),
-    Finished(i32),
-    Failed,
-    Cancelled,
 }
 
 fn reap(mut cmd: Command, tx: mpsc::Sender<Event>, _slot: tokio::sync::SemaphorePermit<'static>) {

@@ -6,6 +6,7 @@ use tokio::{
     sync::mpsc,
     time::{Instant, advance},
 };
+type Test = Result<(), Box<dyn std::error::Error>>;
 
 fn context() -> OpContext {
     OpContext::new(DirGeneration(1))
@@ -13,7 +14,6 @@ fn context() -> OpContext {
 fn batch() -> DirectoryBatch {
     DirectoryBatch::new(DirGeneration(1), vec![], false)
 }
-type Test = Result<(), Box<dyn std::error::Error>>;
 
 #[tokio::test(start_paused = true)]
 async fn failed_producer_after_partial_batch_never_looks_like_clean_eof() -> Test {

@@ -18,19 +18,37 @@ const OWN_PATH: &str = "/org/hics/Files";
 
 static REQUESTS: OnceLock<Mutex<Option<mpsc::Receiver<String>>>> = OnceLock::new();
 
-pub(crate) fn receiver() -> Option<mpsc::Receiver<String>> {
-    crate::worker::lock(REQUESTS.get()?).take()
-}
-
 struct Endpoint(mpsc::Sender<String>);
 struct Manager(Endpoint);
+
+include!(concat!(env!("OUT_DIR"), "/file_manager.rs"));
+
+/// Keep the primary connection alive through the event loop, even if a different
+/// file manager already owns the optional standard alias.
+#[non_exhaustive]
+pub enum DesktopOwner {
+    /// This process owns the application name.
+    Primary(Connection),
+    /// A running owner received the activation.
+    Forwarded,
+    /// Existing instance rejected activation or timed out.
+    Rejected,
+    /// No usable bus. Continue with the normal standalone window.
+    Standalone,
+}
+
+#[derive(Default)]
+struct Startup {
+    separate: bool,
+    select: bool,
+    uris: Vec<String>,
+}
 
 impl Manager {
     fn dispatch(&self, kind: &str, uris: Vec<String>, token: String) -> zbus::fdo::Result<()> {
         self.0.dispatch(kind, uris, token)
     }
 }
-include!(concat!(env!("OUT_DIR"), "/file_manager.rs"));
 
 impl Endpoint {
     fn dispatch(&self, kind: &str, uris: Vec<String>, startup_id: String) -> zbus::fdo::Result<()> {
@@ -87,27 +105,6 @@ impl Endpoint {
     }
 }
 
-/// Keep the primary connection alive through the event loop, even if a different
-/// file manager already owns the optional standard alias.
-#[non_exhaustive]
-pub enum DesktopOwner {
-    /// This process owns the application name.
-    Primary(Connection),
-    /// A running owner received the activation.
-    Forwarded,
-    /// Existing instance rejected activation or timed out.
-    Rejected,
-    /// No usable bus. Continue with the normal standalone window.
-    Standalone,
-}
-
-#[derive(Default)]
-struct Startup {
-    separate: bool,
-    select: bool,
-    uris: Vec<String>,
-}
-
 impl Startup {
     fn parse(args: impl Iterator<Item = String>) -> Option<Self> {
         let mut start = Self::default();
@@ -138,6 +135,10 @@ impl Startup {
     fn method(&self) -> &'static str {
         if self.select { "ShowItems" } else { "ShowFolders" }
     }
+}
+
+pub(crate) fn receiver() -> Option<mpsc::Receiver<String>> {
+    crate::worker::lock(REQUESTS.get()?).take()
 }
 
 async fn register(start: &Startup, tx: mpsc::Sender<String>) -> zbus::Result<DesktopOwner> {

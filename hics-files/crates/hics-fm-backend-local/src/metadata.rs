@@ -7,6 +7,66 @@ use std::{ffi::CString, fs::File, future::Future, io, os::fd::AsRawFd, pin::Pin}
 
 mod flight;
 
+/// One named entry, addressed through its parent directory's descriptor.
+///
+/// The parent is pinned once. The name can still be replaced, so each
+/// observation must take its metadata from the descriptor it acquired.
+pub(crate) struct EntryPath {
+    parent: File,
+    name: CString,
+}
+
+impl EntryPath {
+    pub(crate) fn new(path: &[u8]) -> io::Result<Self> {
+        let split = path
+            .iter()
+            .rposition(|byte| *byte == b'/')
+            .ok_or_else(|| io::Error::other("stat requires an absolute path"))?;
+        let (parent, tail) = path.split_at_checked(split).ok_or(io::ErrorKind::InvalidInput)?;
+        let name = tail.strip_prefix(b"/").ok_or(io::ErrorKind::InvalidInput)?;
+        let (parent, name) = if name.is_empty() {
+            (path, b".".as_slice())
+        } else {
+            (if split == 0 { b"/".as_slice() } else { parent }, name)
+        };
+        // O_PATH needs search permission, not read permission on the parent directory.
+        let parent = crate::namespace::entry(parent, libc::O_PATH | libc::O_DIRECTORY)?;
+        let name = CString::new(name).map_err(io::Error::other)?;
+        Ok(Self { parent, name })
+    }
+
+    /// Open the entry itself, without following a final symbolic link.
+    ///
+    /// REQ-META-037: the observation is about the link, not its target, so `O_NOFOLLOW` is
+    /// not an optimisation — an opened *target* would report the target's mode, size and
+    /// xattrs under the link's name. `O_PATH` avoids needing read permission.
+    pub(crate) fn open_entry(&self) -> io::Result<File> {
+        crate::sys::open_at(
+            Some(&self.parent),
+            &self.name,
+            libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            0,
+        )
+        .map(File::from)
+    }
+
+    /// The `statx` view of the entry the descriptor pin is about.
+    pub(crate) fn observe(&self, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
+        let entry = match follow {
+            Follow::NoFollow => self.open_entry()?,
+            // Explicit navigation may follow absolute links or links to siblings.
+            // Never hand the original name back to statx for a second resolution.
+            Follow::Follow => File::from(crate::namespace::observe_target(
+                &self.parent,
+                self.name.to_bytes(),
+                crate::namespace::Observation::Follow,
+            )?),
+            _ => return Err(io::ErrorKind::Unsupported.into()),
+        };
+        super::sys::stat_at(entry.as_raw_fd(), b"", Follow::NoFollow, sync)
+    }
+}
+
 pub(crate) fn siblings(
     uris: &[Uri],
     sync: StatSync,
@@ -137,66 +197,6 @@ pub(crate) fn access_acl(
     context: OpContext,
 ) -> Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send + Sync>> {
     crate::blocking::run(context.clone(), move || read_acl(&uri, &context))
-}
-
-/// One named entry, addressed through its parent directory's descriptor.
-///
-/// The parent is pinned once. The name can still be replaced, so each
-/// observation must take its metadata from the descriptor it acquired.
-pub(crate) struct EntryPath {
-    parent: File,
-    name: CString,
-}
-
-impl EntryPath {
-    pub(crate) fn new(path: &[u8]) -> io::Result<Self> {
-        let split = path
-            .iter()
-            .rposition(|byte| *byte == b'/')
-            .ok_or_else(|| io::Error::other("stat requires an absolute path"))?;
-        let (parent, tail) = path.split_at_checked(split).ok_or(io::ErrorKind::InvalidInput)?;
-        let name = tail.strip_prefix(b"/").ok_or(io::ErrorKind::InvalidInput)?;
-        let (parent, name) = if name.is_empty() {
-            (path, b".".as_slice())
-        } else {
-            (if split == 0 { b"/".as_slice() } else { parent }, name)
-        };
-        // O_PATH needs search permission, not read permission on the parent directory.
-        let parent = crate::namespace::entry(parent, libc::O_PATH | libc::O_DIRECTORY)?;
-        let name = CString::new(name).map_err(io::Error::other)?;
-        Ok(Self { parent, name })
-    }
-
-    /// Open the entry itself, without following a final symbolic link.
-    ///
-    /// REQ-META-037: the observation is about the link, not its target, so `O_NOFOLLOW` is
-    /// not an optimisation — an opened *target* would report the target's mode, size and
-    /// xattrs under the link's name. `O_PATH` avoids needing read permission.
-    pub(crate) fn open_entry(&self) -> io::Result<File> {
-        crate::sys::open_at(
-            Some(&self.parent),
-            &self.name,
-            libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-            0,
-        )
-        .map(File::from)
-    }
-
-    /// The `statx` view of the entry the descriptor pin is about.
-    pub(crate) fn observe(&self, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
-        let entry = match follow {
-            Follow::NoFollow => self.open_entry()?,
-            // Explicit navigation may follow absolute links or links to siblings.
-            // Never hand the original name back to statx for a second resolution.
-            Follow::Follow => File::from(crate::namespace::observe_target(
-                &self.parent,
-                self.name.to_bytes(),
-                crate::namespace::Observation::Follow,
-            )?),
-            _ => return Err(io::ErrorKind::Unsupported.into()),
-        };
-        super::sys::stat_at(entry.as_raw_fd(), b"", Follow::NoFollow, sync)
-    }
 }
 
 fn observe(uri: &Uri, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {

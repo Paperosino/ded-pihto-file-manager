@@ -71,12 +71,7 @@ mod schedule;
 mod thumbnail_jobs;
 #[path = "thumbnail_runtime.rs"]
 mod thumbnail_runtime;
-pub(crate) async fn drained(timeout: Duration) -> bool {
-    schedule::drained(timeout).await
-}
-pub(crate) fn set_thumbnail_paused(paused: bool) {
-    schedule::set_paused(paused);
-}
+pub(crate) use mime::isolated_mime;
 use std::{
     fs::{File, OpenOptions},
     io::{self, Read},
@@ -92,6 +87,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio_util::sync::CancellationToken;
+use worker::*;
 #[path = "preview_inspector.rs"]
 mod inspector;
 #[path = "preview_transport.rs"]
@@ -101,22 +97,8 @@ const MAX_OUTPUT: usize = 32 * 1024 * 1024;
 const MAX_THUMB_OUTPUT: usize = 512 * 1024;
 const MEDIA_HEADER: usize = 64;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
-impl PreviewMode {
-    fn budget(self) -> Duration {
-        match self {
-            Self::Facts | Self::Full | Self::Playback => Duration::from_secs(2),
-            Self::CacheOnly => Duration::from_secs(10),
-            Self::Thumbnail | Self::Prefetch => Duration::from_secs(5),
-        }
-    }
-}
 
 struct TextureTicket(u64);
-impl Drop for TextureTicket {
-    fn drop(&mut self) {
-        qobject::release_preview(self.0);
-    }
-}
 
 #[derive(Default)]
 pub struct PreviewModelRust {
@@ -136,11 +118,6 @@ pub struct PreviewModelRust {
     generation: u64,
     cancellation: CancellationToken,
 }
-impl Drop for PreviewModelRust {
-    fn drop(&mut self) {
-        self.cancellation.cancel();
-    }
-}
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PreviewMode {
     Facts,
@@ -149,6 +126,43 @@ enum PreviewMode {
     Thumbnail,
     Prefetch,
     CacheOnly,
+}
+#[derive(Debug, PartialEq, Eq, Clone)]
+enum Prepared {
+    Image(String),
+    EnlargedThumbnail(String),
+    Text { text: String, truncated: bool },
+    Media { kind: &'static str, source: String },
+}
+type Fingerprint = (u64, u64, u64, i64, i64, i64, i64);
+#[derive(Clone)]
+struct PreparedReply {
+    prepared: Result<Prepared, &'static str>,
+    isolation: String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum MediaKind {
+    Audio,
+    Video,
+}
+impl PreviewMode {
+    fn budget(self) -> Duration {
+        match self {
+            Self::Facts | Self::Full | Self::Playback => Duration::from_secs(2),
+            Self::CacheOnly => Duration::from_secs(10),
+            Self::Thumbnail | Self::Prefetch => Duration::from_secs(5),
+        }
+    }
+}
+impl Drop for TextureTicket {
+    fn drop(&mut self) {
+        qobject::release_preview(self.0);
+    }
+}
+impl Drop for PreviewModelRust {
+    fn drop(&mut self) {
+        self.cancellation.cancel();
+    }
 }
 
 impl qobject::PreviewModel {
@@ -368,6 +382,20 @@ impl qobject::PreviewModel {
         });
     }
 }
+impl MediaKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Audio => "audio",
+            Self::Video => "video",
+        }
+    }
+}
+pub(crate) async fn drained(timeout: Duration) -> bool {
+    schedule::drained(timeout).await
+}
+pub(crate) fn set_thumbnail_paused(paused: bool) {
+    schedule::set_paused(paused);
+}
 async fn full_preview(
     parsed: Uri,
     cancellation: &CancellationToken,
@@ -402,14 +430,6 @@ async fn playback_preview(
 fn accept_reply(reply: u64, current: u64, cancellation: &CancellationToken) -> bool {
     reply == current && !cancellation.is_cancelled()
 }
-#[derive(Debug, PartialEq, Eq, Clone)]
-enum Prepared {
-    Image(String),
-    EnlargedThumbnail(String),
-    Text { text: String, truncated: bool },
-    Media { kind: &'static str, source: String },
-}
-type Fingerprint = (u64, u64, u64, i64, i64, i64, i64);
 fn fingerprint(metadata: &std::fs::Metadata) -> Fingerprint {
     (
         metadata.dev(),
@@ -467,11 +487,6 @@ fn helper_path() -> Result<PathBuf, &'static str> {
         }
     }
     Err("helper_unavailable")
-}
-#[derive(Clone)]
-struct PreparedReply {
-    prepared: Result<Prepared, &'static str>,
-    isolation: String,
 }
 fn prepare(
     uri: &Uri,
@@ -560,19 +575,6 @@ fn prepare(
 }
 fn media_failure_applies(kind: &str, current: &str, source: &str) -> bool {
     !current.is_empty() && current == source && matches!(kind, "audio" | "video")
-}
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum MediaKind {
-    Audio,
-    Video,
-}
-impl MediaKind {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Audio => "audio",
-            Self::Video => "video",
-        }
-    }
 }
 /// Playback path: classify local audio/video from one bounded header read so the QML
 /// MediaPlayer streams the source instead of the parent loading the file.
@@ -702,6 +704,7 @@ fn probe_media(
     }
     Ok(None)
 }
+mod mime;
 fn isolation_header(bytes: &[u8]) -> Result<(&str, &[u8]), &'static str> {
     let end = bytes.iter().position(|b| *b == b'\n').ok_or("invalid_reply")?;
     if end > 64 || !bytes.starts_with(b"S:") {
@@ -724,6 +727,7 @@ fn isolation_header(bytes: &[u8]) -> Result<(&str, &[u8]), &'static str> {
     }
     Ok((level, bytes.get(end + 1..).ok_or("invalid_reply")?))
 }
+mod worker;
 fn bwrap_available(
     cancellation: &CancellationToken,
     deadline: Instant,
@@ -792,10 +796,6 @@ fn bwrap_available(
         }
     }
 }
-mod mime;
-pub(crate) use mime::isolated_mime;
-mod worker;
-use worker::*;
 fn parse_reply(bytes: Vec<u8>) -> Result<Prepared, &'static str> {
     if let Some(png) = bytes.strip_prefix(b"P\n") {
         if png.len() > MAX_OUTPUT - 2 || !hics_fm_backend_local::valid_preview_png(png) {

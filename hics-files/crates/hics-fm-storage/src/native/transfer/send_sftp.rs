@@ -13,6 +13,8 @@ struct Pending {
     sent: u64,
 }
 
+struct Guard(Option<Pending>);
+
 impl Pending {
     async fn verified(&mut self, flags: OpenFlags) -> Result<Remote> {
         if identity(&self.source.metadata().await.map_err(|_| crate::StorageError::Local)?)
@@ -140,8 +142,6 @@ impl Pending {
         Ok(())
     }
 }
-
-struct Guard(Option<Pending>);
 impl Drop for Guard {
     fn drop(&mut self) {
         if let (Some(pending), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current())

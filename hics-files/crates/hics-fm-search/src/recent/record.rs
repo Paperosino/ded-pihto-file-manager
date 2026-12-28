@@ -2,14 +2,14 @@
 use super::*;
 pub(super) use hics_fm_vfs::resolution::state_directory as directory;
 use std::{io, os::unix::fs::MetadataExt};
+use xml::update;
 const HISTORY: &str = "recently-used.xbel";
+
+mod xml;
 
 pub(super) fn source(parent: &fs::File) -> io::Result<fs::File> {
     hics_fm_backend_local::linux::open_report(parent, c"recently-used.xbel")
 }
-
-mod xml;
-use xml::update;
 
 fn merge(dir: &Path, uri: &Uri) -> Result<()> {
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());

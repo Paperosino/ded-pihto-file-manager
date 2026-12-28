@@ -2,12 +2,12 @@
 use hics_fm_storage::native::pump;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
+use tokio::io::AsyncReadExt;
 
 fn budget(operation: &str, elapsed: Duration, millis: u64) {
     println!("OpenSSH subsystem {operation}: {elapsed:?}");
     assert!(elapsed <= Duration::from_micros(millis * 1250), "{operation}: {elapsed:?}");
 }
-use tokio::io::AsyncReadExt;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

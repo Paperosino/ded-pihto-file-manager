@@ -816,10 +816,94 @@ use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, EntryId, EntryName, NavigationHistory, Selection, Uri};
 use hics_fm_vfs::{DirEntry, EntryKind, ListOptions, OpContext, StatSync, VfsBackend, VfsError};
+use publication::{publication_entry_matches, publication_selection_admitted};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::{os::unix::ffi::OsStrExt, path::Path, pin::Pin};
 use tokio_util::sync::CancellationToken;
+use tree_delete::TreeDeleteSelectionIntent;
+mod publication;
+
+use collection::listing_failure_kind;
+
+pub(crate) use crate::row::{
+    EntrySort, compare_entries, decode_sort_field, enrich_sort_metadata, make_row, sort_indices,
+};
+pub(crate) use collection::collect;
+use collection::list_tree_children;
+pub(crate) use support::{canonical_location_uri, local_uri_bytes, matching_visible_source_ids};
+
+mod tree_delete;
+
+pub(crate) use support::location_text;
+
+use destructive_sources::{
+    CheckedTrashSource, checked_trash_source, destructive_sources, preflight_tree_trash,
+    source_names_snapshot, strict_tree_sources, tree_trash_groups,
+};
+use support::local_path_of;
+
+#[path = "model/listing.rs"]
+mod listing;
+mod listing_pace;
+#[path = "model/mutations.rs"]
+mod mutations;
+#[path = "model/namespace_edits.rs"]
+mod namespace_edits;
+#[path = "model/navigation.rs"]
+mod navigation;
+#[path = "model/ordering.rs"]
+mod ordering;
+#[path = "model/selection.rs"]
+mod selection;
+#[path = "model/tabs.rs"]
+mod tabs;
+#[path = "model/templates.rs"]
+mod templates;
+#[path = "model/thumbnail_batch.rs"]
+mod thumbnail_batch;
+#[path = "model/tree.rs"]
+mod tree;
+#[path = "model/type_ahead.rs"]
+mod type_ahead;
+#[path = "model/view_provider.rs"]
+pub(crate) mod view_provider;
+#[path = "model/views.rs"]
+mod views;
+#[path = "model/window.rs"]
+mod window;
+pub(crate) use trash_errors::vfs_guidance;
+
+/// Bit positions of the open layers for [`FolderModel::escape_layer`], mirroring the
+/// interface's own flags so a call site reads as a set rather than seven booleans.
+pub(crate) mod escape_flags {
+    /// The filter field has text.
+    pub(crate) const FILTER: u32 = 1;
+    /// The quick view is open.
+    pub(crate) const QUICK_VIEW: u32 = 2;
+    /// A modal dialog is open.
+    pub(crate) const DIALOG: u32 = 4;
+    /// A context menu is open.
+    pub(crate) const MENU: u32 = 8;
+    /// A rename field is active.
+    pub(crate) const RENAME: u32 = 16;
+    /// A new-folder field is active.
+    pub(crate) const NEW_FOLDER: u32 = 32;
+    /// The type-ahead buffer has text.
+    pub(crate) const TYPE_AHEAD: u32 = 64;
+}
+use trash_errors::{describe_checked_trash_error, describe_trash_error};
+
+#[path = "model/collection.rs"]
+mod collection;
+
+use views::folder_state_key;
+
+use crate::row::child_uri;
+use tree_rename_helpers::{remap_tree_uri, rename_scope_matches, tree_rename_source};
+use tree_snapshot::{tree_state, uri_child_is_directory};
+
+pub(crate) use ordering::secondary_key;
 
 #[derive(Clone)]
 struct RenameTarget {
@@ -845,18 +929,14 @@ struct PendingCreated {
     after_generation: u64,
     create: bool,
 }
-mod publication;
-use publication::{publication_entry_matches, publication_selection_admitted};
-fn namespace_receipt_identity(
-    receipt: &hics_fm_ops::Receipt,
-    renamed: Option<hics_fm_vfs::LocalIdentity>,
-) -> Option<hics_fm_vfs::LocalIdentity> {
-    let identity = renamed
-        .or(receipt.created_directory)
-        .or(receipt.created_file)
-        .or_else(|| receipt.copied.as_ref()?.published_identity)?;
-    (hics_fm_ops::ObjectIdentity::from(identity) == receipt.observed).then_some(identity)
-}
+
+/// Location keys, child URIs and source identity checks shared with the model.
+///
+/// These sit beside the controller rather than inside it because they are pure functions of
+/// a URI and an entry: keeping them out of the CXX-Qt bridge module keeps `model.rs` to the
+/// bridge plus its lifecycle, and lets `model_support_tests` exercise them directly.
+#[path = "model_support.rs"]
+mod support;
 struct TypeAheadRequest {
     prefix: String,
     current: Option<EntryId>,
@@ -869,14 +949,7 @@ type TreeReceipt = (String, hics_fm_vfs::LocalIdentity);
 type TreeSelectionOwner =
     Arc<std::sync::Mutex<hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>>>;
 
-mod tree_delete;
-use tree_delete::TreeDeleteSelectionIntent;
-fn validated_tree_successor(
-    candidate: TreeReceipt,
-    observed: Option<hics_fm_vfs::LocalIdentity>,
-) -> Option<TreeReceipt> {
-    (observed == Some(candidate.1)).then_some(candidate)
-}
+mod destructive_sources;
 
 #[derive(Default)]
 pub struct FolderModelRust {
@@ -999,66 +1072,24 @@ pub struct FolderModelRust {
     mime_rows: Arc<crate::row::MimeRows>,
     uri: Option<Uri>,
 }
-
-#[path = "model/listing.rs"]
-mod listing;
-mod listing_pace;
-#[path = "model/mutations.rs"]
-mod mutations;
-#[path = "model/namespace_edits.rs"]
-mod namespace_edits;
-#[path = "model/navigation.rs"]
-mod navigation;
-#[path = "model/ordering.rs"]
-mod ordering;
-#[path = "model/selection.rs"]
-mod selection;
-#[path = "model/tabs.rs"]
-mod tabs;
-#[path = "model/templates.rs"]
-mod templates;
-#[path = "model/thumbnail_batch.rs"]
-mod thumbnail_batch;
-#[path = "model/tree.rs"]
-mod tree;
-#[path = "model/type_ahead.rs"]
-mod type_ahead;
-#[path = "model/view_provider.rs"]
-pub(crate) mod view_provider;
-#[path = "model/views.rs"]
-mod views;
-#[path = "model/window.rs"]
-mod window;
-
-use collection::listing_failure_kind;
-
-/// Bit positions of the open layers for [`FolderModel::escape_layer`], mirroring the
-/// interface's own flags so a call site reads as a set rather than seven booleans.
-pub(crate) mod escape_flags {
-    /// The filter field has text.
-    pub(crate) const FILTER: u32 = 1;
-    /// The quick view is open.
-    pub(crate) const QUICK_VIEW: u32 = 2;
-    /// A modal dialog is open.
-    pub(crate) const DIALOG: u32 = 4;
-    /// A context menu is open.
-    pub(crate) const MENU: u32 = 8;
-    /// A rename field is active.
-    pub(crate) const RENAME: u32 = 16;
-    /// A new-folder field is active.
-    pub(crate) const NEW_FOLDER: u32 = 32;
-    /// The type-ahead buffer has text.
-    pub(crate) const TYPE_AHEAD: u32 = 64;
+fn namespace_receipt_identity(
+    receipt: &hics_fm_ops::Receipt,
+    renamed: Option<hics_fm_vfs::LocalIdentity>,
+) -> Option<hics_fm_vfs::LocalIdentity> {
+    let identity = renamed
+        .or(receipt.created_directory)
+        .or(receipt.created_file)
+        .or_else(|| receipt.copied.as_ref()?.published_identity)?;
+    (hics_fm_ops::ObjectIdentity::from(identity) == receipt.observed).then_some(identity)
 }
 
-pub(crate) use crate::row::{
-    EntrySort, compare_entries, decode_sort_field, enrich_sort_metadata, make_row, sort_indices,
-};
-
-#[path = "model/collection.rs"]
-mod collection;
-pub(crate) use collection::collect;
-use collection::list_tree_children;
+mod trash_errors;
+fn validated_tree_successor(
+    candidate: TreeReceipt,
+    observed: Option<hics_fm_vfs::LocalIdentity>,
+) -> Option<TreeReceipt> {
+    (observed == Some(candidate.1)).then_some(candidate)
+}
 pub(crate) fn engine_ready(engine: &cxx_qt_lib::QQmlApplicationEngine) -> bool {
     qobject::roots_ready(engine)
 }
@@ -1083,24 +1114,7 @@ pub(crate) fn prepare_blob_probe_graphics() {
     qobject::prepare_blob_probe_graphics();
 }
 
-/// Location keys, child URIs and source identity checks shared with the model.
-///
-/// These sit beside the controller rather than inside it because they are pure functions of
-/// a URI and an entry: keeping them out of the CXX-Qt bridge module keeps `model.rs` to the
-/// bridge plus its lifecycle, and lets `model_support_tests` exercise them directly.
-#[path = "model_support.rs"]
-mod support;
-pub(crate) use support::{canonical_location_uri, local_uri_bytes, matching_visible_source_ids};
-
-pub(crate) use support::location_text;
-
-use support::local_path_of;
-
-mod destructive_sources;
-use destructive_sources::{
-    CheckedTrashSource, checked_trash_source, destructive_sources, preflight_tree_trash,
-    source_names_snapshot, strict_tree_sources, tree_trash_groups,
-};
+mod tree_snapshot;
 
 /// Human-readable reason for a failed move (REQ-OPS-041/043).
 fn describe_move_error(error: &VfsError) -> QString {
@@ -1113,12 +1127,15 @@ fn describe_move_error(error: &VfsError) -> QString {
         other => describe_trash_error(other),
     }
 }
+mod extraction;
 
-mod trash_errors;
-pub(crate) use trash_errors::vfs_guidance;
-use trash_errors::{describe_checked_trash_error, describe_trash_error};
-
-use views::folder_state_key;
+/// Stable message codes reported to the Qt layer.
+///
+/// The Rust side never carries display text (REQ-I18N-002): a code plus positional
+/// parameters goes to `hics_message`, which produces the localized sentence from the
+/// catalog context `Hics::Files::Errors`.
+#[path = "model/codes.rs"]
+pub(crate) mod codes;
 
 /// The backend's own detail for an error, used as a parameter, never as UI text.
 fn error_message(error: &VfsError) -> &str {
@@ -1130,8 +1147,6 @@ fn error_message(error: &VfsError) -> &str {
     }
 }
 
-use crate::row::child_uri;
-
 fn entry_source_snapshot(parent: &Uri, entry: &DirEntry) -> Option<String> {
     let expected = entry.local_identity?;
     let uri = entry.resolve_uri(parent).ok()?;
@@ -1139,17 +1154,7 @@ fn entry_source_snapshot(parent: &Uri, entry: &DirEntry) -> Option<String> {
         .ok()
 }
 
-mod tree_snapshot;
-use tree_snapshot::{tree_state, uri_child_is_directory};
-mod extraction;
-
-/// Stable message codes reported to the Qt layer.
-///
-/// The Rust side never carries display text (REQ-I18N-002): a code plus positional
-/// parameters goes to `hics_message`, which produces the localized sentence from the
-/// catalog context `Hics::Files::Errors`.
-#[path = "model/codes.rs"]
-pub(crate) mod codes;
+mod tree_rename_helpers;
 
 /// Localized text for a message code, with optional positional parameters.
 pub(crate) fn message(code: &str, arguments: &[&str]) -> QString {
@@ -1161,11 +1166,6 @@ pub(crate) fn message(code: &str, arguments: &[&str]) -> QString {
 pub(crate) fn internal_state(key: &str) -> QString {
     message(codes::INTERNAL_STATE, &[key])
 }
-
-mod tree_rename_helpers;
-use tree_rename_helpers::{remap_tree_uri, rename_scope_matches, tree_rename_source};
-
-pub(crate) use ordering::secondary_key;
 
 fn filter_mode_id(mode: hics_fm_core::MatchMode) -> i32 {
     use hics_fm_core::MatchMode;

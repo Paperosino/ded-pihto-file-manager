@@ -8,10 +8,35 @@ use hics_fm_backend_local::sealed as sys;
 use hics_fm_backend_local::{
     SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail, runtime_metadata,
 };
+use reply::{dimensions, fits_source, source_reply, split_normal};
 use std::os::unix::fs::MetadataExt;
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use sys::sealed_input;
+
+const DISK_BYTES: u64 = 64 * 1024 * 1024;
+const DISK_ENTRIES: usize = 256;
+
+#[path = "thumbnail_encoder.rs"]
+mod encoder;
+static ROOTS: LazyLock<Option<(PathBuf, PathBuf)>> = LazyLock::new(|| {
+    let base = crate::qt_profile::current()?.search.cache_root();
+    Some((base.join("thumbnails"), base.join("hics-fm/thumbs")))
+});
+static STATS: LazyLock<RuntimeStats> = LazyLock::new(RuntimeStats::default);
+#[derive(Default)]
+struct RuntimeStats {
+    helper_launches: AtomicU64,
+    cache_hits: AtomicU64,
+    cache_decodes: AtomicU64,
+    source_generations: AtomicU64,
+}
+struct CacheContext<'a> {
+    cache_only: bool,
+    roots: Option<&'a (PathBuf, PathBuf)>,
+    stats: &'a RuntimeStats,
+    config: Option<&'a Path>,
+}
 
 fn cache_result<T>(
     directory: &'static str,
@@ -73,9 +98,6 @@ fn run_l2_encoder(
     command.args(args);
     encoder::exchange(command, png, cancel, deadline)
 }
-
-#[path = "thumbnail_encoder.rs"]
-mod encoder;
 
 fn encode_l2(
     codec: &str,
@@ -163,27 +185,6 @@ fn publish_shared(cache: &ThumbnailCache, class: SizeClass, png: &[u8], meta: &T
     }
 }
 
-const DISK_BYTES: u64 = 64 * 1024 * 1024;
-const DISK_ENTRIES: usize = 256;
-static ROOTS: LazyLock<Option<(PathBuf, PathBuf)>> = LazyLock::new(|| {
-    let base = crate::qt_profile::current()?.search.cache_root();
-    Some((base.join("thumbnails"), base.join("hics-fm/thumbs")))
-});
-#[derive(Default)]
-struct RuntimeStats {
-    helper_launches: AtomicU64,
-    cache_hits: AtomicU64,
-    cache_decodes: AtomicU64,
-    source_generations: AtomicU64,
-}
-static STATS: LazyLock<RuntimeStats> = LazyLock::new(RuntimeStats::default);
-struct CacheContext<'a> {
-    cache_only: bool,
-    roots: Option<&'a (PathBuf, PathBuf)>,
-    stats: &'a RuntimeStats,
-    config: Option<&'a Path>,
-}
-
 fn stamp(metadata: &std::fs::Metadata) -> String {
     let (dev, ino, size, mt, mn, ct, cn) = fingerprint(metadata);
     format!("{dev}:{ino}:{size}:{mt}:{mn}:{ct}:{cn}")
@@ -198,6 +199,8 @@ pub(super) fn source_current(file: &File, uri: &Uri, before: &std::fs::Metadata)
             .and_then(|current| current.metadata())
             .is_ok_and(|now| now.is_file() && fingerprint(&now) == expected)
 }
+#[path = "thumbnail_reply.rs"]
+mod reply;
 fn check_current(
     file: &File,
     uri: &Uri,
@@ -215,9 +218,6 @@ fn check_current(
         Ok(())
     }
 }
-#[path = "thumbnail_reply.rs"]
-mod reply;
-use reply::{dimensions, fits_source, source_reply, split_normal};
 
 pub(super) fn record_unreadable(uri: &Uri) {
     let Some(roots) = ROOTS.as_ref() else { return };

@@ -9,6 +9,42 @@ struct Profile {
     scheme: String,
     bindings: BTreeMap<String, Vec<String>>,
 }
+impl qobject::PreferencesModel {
+    pub(super) fn keyboard_request(mut self: Pin<&mut Self>, operation: QString, data: QString) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        let Some(runtime) = crate::runtime_handle() else { return };
+        let qt = self.qt_thread();
+        let op = operation.to_string();
+        let payload = data.to_string();
+        self.as_mut().rust_mut().busy = true;
+        self.as_mut().busy_changed();
+        runtime.spawn(async move {
+            let result = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(move || {
+                    transact(&config_path().ok_or_else(invalid)?, &op, &payload)
+                }),
+            )
+            .await
+            .unwrap_or_else(|_| Ok(Err(invalid())))
+            .unwrap_or_else(|_| Err(invalid()));
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                let ok = result.is_ok();
+                let text = QString::from(&result.unwrap_or_else(|e| e.details));
+                if ok && operation.to_string() == "apply" {
+                    model.as_mut().rust_mut().bindings_json = text.clone();
+                    model.as_mut().bindings_json_changed();
+                }
+                model.as_mut().rust_mut().busy = false;
+                model.as_mut().busy_changed();
+                model.keyboard_finished(operation, ok, text);
+            }));
+        });
+    }
+}
 
 fn invalid() -> Failure {
     Failure::new("invalid", "invalid keyboard profile")
@@ -163,42 +199,6 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
     }
     transaction.publish(bytes.as_bytes()).map_err(io)?;
     Ok(result)
-}
-impl qobject::PreferencesModel {
-    pub(super) fn keyboard_request(mut self: Pin<&mut Self>, operation: QString, data: QString) {
-        if *self.busy() || !*self.ready() {
-            return;
-        }
-        let Some(runtime) = crate::runtime_handle() else { return };
-        let qt = self.qt_thread();
-        let op = operation.to_string();
-        let payload = data.to_string();
-        self.as_mut().rust_mut().busy = true;
-        self.as_mut().busy_changed();
-        runtime.spawn(async move {
-            let result = tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                tokio::task::spawn_blocking(move || {
-                    transact(&config_path().ok_or_else(invalid)?, &op, &payload)
-                }),
-            )
-            .await
-            .unwrap_or_else(|_| Ok(Err(invalid())))
-            .unwrap_or_else(|_| Err(invalid()));
-            crate::delivery(qt.queue(move |mut model| {
-                crate::require_gui_thread();
-                let ok = result.is_ok();
-                let text = QString::from(&result.unwrap_or_else(|e| e.details));
-                if ok && operation.to_string() == "apply" {
-                    model.as_mut().rust_mut().bindings_json = text.clone();
-                    model.as_mut().bindings_json_changed();
-                }
-                model.as_mut().rust_mut().busy = false;
-                model.as_mut().busy_changed();
-                model.keyboard_finished(operation, ok, text);
-            }));
-        });
-    }
 }
 #[cfg(test)]
 mod tests {

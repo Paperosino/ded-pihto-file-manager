@@ -5,6 +5,24 @@ use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, StatSync, VfsError};
 use std::{ffi::CStr, os::unix::fs::MetadataExt};
 use std::{fs::File, io, os::fd::AsRawFd};
 
+pub(crate) use hics_fm_vfs::check_mutation_flags as preflight;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Step {
+    Admission,
+    Parent,
+    Pinned,
+    Descriptor,
+    DescriptorIdentity,
+    DescriptorFlags,
+    DescriptorType,
+    Name,
+    NameIdentity,
+    NameFlags,
+    NameType,
+    Committed,
+}
+
 pub(crate) fn denied(error: io::Error, pin: &File, uri: &Uri) -> VfsError {
     if error.raw_os_error() == Some(libc::EPERM) {
         if let Ok(s) = super::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh) {
@@ -15,8 +33,6 @@ pub(crate) fn denied(error: io::Error, pin: &File, uri: &Uri) -> VfsError {
     }
     VfsError::from_io(error, uri)
 }
-
-pub(crate) use hics_fm_vfs::check_mutation_flags as preflight;
 
 /// Remove a single non-directory whose identity was observed by the listing.
 /// Call on a blocking worker. Linux provides no atomic compare-and-unlink:
@@ -58,22 +74,6 @@ pub(crate) async fn dispatch(
     } else {
         crate::mounted_read::remove::request(uri, expected, context, directory).await
     }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Step {
-    Admission,
-    Parent,
-    Pinned,
-    Descriptor,
-    DescriptorIdentity,
-    DescriptorFlags,
-    DescriptorType,
-    Name,
-    NameIdentity,
-    NameFlags,
-    NameType,
-    Committed,
 }
 
 pub(crate) fn remove_one(

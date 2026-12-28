@@ -3,6 +3,47 @@ use super::*;
 
 static DATA_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
+/// A filesystem as seen from one path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MountFacts {
+    /// `st_dev` of the path (or of its nearest existing ancestor).
+    pub device: u64,
+    /// `statx` mount id when the kernel reports one: a unique mount instance, so two
+    /// btrfs subvolumes (which share `st_dev`) still differ.
+    pub mount_id: Option<u64>,
+    /// `statvfs(3)` flags of the filesystem.
+    pub flags: u64,
+}
+
+/// Result of applying the spec's two top-directory methods on one top directory.
+#[derive(Debug)]
+enum MountTrashOutcome {
+    /// A per-mount trash root, already carrying `files/` and `info/`.
+    Ready(PathBuf),
+    /// Neither method (1) nor (2) worked; the spec then allows the home trash.
+    Unavailable,
+}
+
+impl MountFacts {
+    /// Whether two paths are on the same filesystem.
+    ///
+    /// “Same filesystem” is decided conservatively: a differing `st_dev`, a differing
+    /// mount id or a differing flag set all mean “different”, so an object is never
+    /// renamed across a filesystem boundary. `st_dev` alone is not sufficient, because a
+    /// btrfs filesystem gives every subvolume the same device number and a bind mount
+    /// reports the mounted filesystem's device; the mount id closes both gaps, and the
+    /// flag set closes the case of one device mounted read-only elsewhere.
+    #[must_use]
+    pub fn same_filesystem(&self, other: &Self) -> bool {
+        self.device == other.device
+            && match (self.mount_id, other.mount_id) {
+                (Some(left), Some(right)) => left == right,
+                _ => true,
+            }
+            && self.flags == other.flags
+    }
+}
+
 /// Select the trusted absolute host data directory before using home trash.
 /// Rebinding a live backend to a different namespace is not supported.
 pub fn install_data_home(path: impl AsRef<std::path::Path>) -> Result<(), VfsError> {
@@ -162,38 +203,6 @@ fn mount_points(stop: &impl Fn() -> bool) -> Vec<PathBuf> {
 pub fn current_uid() -> u32 {
     // SAFETY: `getuid` has no preconditions and cannot fail.
     crate::linux::real_uid()
-}
-
-/// A filesystem as seen from one path.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MountFacts {
-    /// `st_dev` of the path (or of its nearest existing ancestor).
-    pub device: u64,
-    /// `statx` mount id when the kernel reports one: a unique mount instance, so two
-    /// btrfs subvolumes (which share `st_dev`) still differ.
-    pub mount_id: Option<u64>,
-    /// `statvfs(3)` flags of the filesystem.
-    pub flags: u64,
-}
-
-impl MountFacts {
-    /// Whether two paths are on the same filesystem.
-    ///
-    /// “Same filesystem” is decided conservatively: a differing `st_dev`, a differing
-    /// mount id or a differing flag set all mean “different”, so an object is never
-    /// renamed across a filesystem boundary. `st_dev` alone is not sufficient, because a
-    /// btrfs filesystem gives every subvolume the same device number and a bind mount
-    /// reports the mounted filesystem's device; the mount id closes both gaps, and the
-    /// flag set closes the case of one device mounted read-only elsewhere.
-    #[must_use]
-    pub fn same_filesystem(&self, other: &Self) -> bool {
-        self.device == other.device
-            && match (self.mount_id, other.mount_id) {
-                (Some(left), Some(right)) => left == right,
-                _ => true,
-            }
-            && self.flags == other.flags
-    }
 }
 
 /// Mount facts of a path; a symlinked path is followed, because the operation touches
@@ -424,15 +433,6 @@ fn private_trash_root(topdir: &Path, uid: u32) -> PathBuf {
 /// Whether a top directory can carry a per-mount trash at all.
 fn topdir_accepts_trash(topdir: &Path) -> bool {
     !topdir.as_os_str().is_empty() && is_writable_directory(topdir)
-}
-
-/// Result of applying the spec's two top-directory methods on one top directory.
-#[derive(Debug)]
-enum MountTrashOutcome {
-    /// A per-mount trash root, already carrying `files/` and `info/`.
-    Ready(PathBuf),
-    /// Neither method (1) nor (2) worked; the spec then allows the home trash.
-    Unavailable,
 }
 
 /// Apply the spec's method (1) then method (2) on one top directory.

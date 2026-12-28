@@ -49,6 +49,21 @@ pub struct UndoState {
     pub kind: Option<UndoKind>,
 }
 
+pub(super) struct CreatePlan {
+    parent: ObjectIdentity,
+    kind: UndoKind,
+    pub(super) op: OpId,
+    target: String,
+    expected: ObjectIdentity,
+}
+
+/// Owned by one user gesture. Never reconstruct selection membership by time,
+/// names, or proximity of removals in a shared journal.
+pub struct TrashSelection {
+    tail: Option<OpId>,
+    requested: usize,
+}
+
 impl Journal {
     /// Read the offer before a writer is attached.
     ///
@@ -188,18 +203,6 @@ impl Journal {
             kind,
         }))
     }
-}
-
-fn parse(raw: &str) -> Result<Uri, VfsError> {
-    Uri::parse(raw).map_err(|e| VfsError::InvalidInput(e.to_string()))
-}
-
-pub(super) struct CreatePlan {
-    parent: ObjectIdentity,
-    kind: UndoKind,
-    pub(super) op: OpId,
-    target: String,
-    expected: ObjectIdentity,
 }
 
 impl OperationEngine {
@@ -395,13 +398,6 @@ impl OperationEngine {
     }
 }
 
-/// Owned by one user gesture. Never reconstruct selection membership by time,
-/// names, or proximity of removals in a shared journal.
-pub struct TrashSelection {
-    tail: Option<OpId>,
-    requested: usize,
-}
-
 impl TrashSelection {
     /// Start a new Delete gesture with the number of admitted top-level items.
     #[must_use]
@@ -545,4 +541,8 @@ impl OperationEngine {
             op = previous;
         }
     }
+}
+
+fn parse(raw: &str) -> Result<Uri, VfsError> {
+    Uri::parse(raw).map_err(|e| VfsError::InvalidInput(e.to_string()))
 }

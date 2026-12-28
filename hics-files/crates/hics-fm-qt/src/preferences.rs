@@ -143,6 +143,7 @@ mod qobject {
 mod keyboard;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
+use decode::*;
 use std::{
     fs,
     io::{self, Read},
@@ -150,6 +151,19 @@ use std::{
     pin::Pin,
 };
 use toml_edit::{DocumentMut, value};
+
+use persistence::*;
+static READER: std::sync::OnceLock<Reader> = std::sync::OnceLock::new();
+
+const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
+
+/// Read once per job on a blocking worker. An unreadable policy must
+/// never silently opt the user back into sharing extents.
+static EXEC_REMEMBERED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+const FAIL_TTL: &str = "org.hics.files.thumbs.fail_ttl_days";
+const WRITE_ALL: &str = "org.hics.files.thumbs.write_all_classes";
+const L2_CODEC: &str = "org.hics.files.thumbs.l2_codec";
 
 /// Projection of one application-owned preference store, shared by all panels.
 pub struct PreferencesModelRust {
@@ -178,6 +192,54 @@ pub struct PreferencesModelRust {
     view_state_error: QString,
     view_state_folder_uri: QString,
 }
+
+#[derive(Clone, Copy)]
+enum Change {
+    SizeUnits(SizeUnits),
+    ScrollLimit(i32),
+    DragOpen(i32),
+    SingleClick(bool),
+    AutoMount(bool),
+    Telemetry(bool),
+    HoverPreview(bool),
+    RenameSelection(bool),
+    UiScale(i32),
+    ReduceMotion(bool),
+    HighContrast(bool),
+    CompactRows(bool),
+    ThemeMode(i32),
+}
+
+#[derive(Debug)]
+struct Failure {
+    code: &'static str,
+    details: String,
+}
+
+type Reader = fn(bool) -> io::Result<String>;
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CopySettings {
+    pub reflink: bool,
+    pub normal_batch: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SizeUnits {
+    Si,
+    Iec,
+    Bytes,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct DesktopPolicy {
+    telemetry: Option<bool>,
+    auto_mount: bool,
+}
+
+type Policies =
+    (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, bool, i32, i32, DesktopPolicy);
+type LoadedConfig = (Policies, Option<String>);
 
 impl Default for PreferencesModelRust {
     fn default() -> Self {
@@ -212,23 +274,6 @@ impl Default for PreferencesModelRust {
         }
     }
 }
-
-#[derive(Clone, Copy)]
-enum Change {
-    SizeUnits(SizeUnits),
-    ScrollLimit(i32),
-    DragOpen(i32),
-    SingleClick(bool),
-    AutoMount(bool),
-    Telemetry(bool),
-    HoverPreview(bool),
-    RenameSelection(bool),
-    UiScale(i32),
-    ReduceMotion(bool),
-    HighContrast(bool),
-    CompactRows(bool),
-    ThemeMode(i32),
-}
 impl Change {
     fn setting(self) -> (&'static str, &'static str, toml_edit::Item) {
         match self {
@@ -250,49 +295,9 @@ impl Change {
         }
     }
 }
-
-#[derive(Debug)]
-struct Failure {
-    code: &'static str,
-    details: String,
-}
 impl Failure {
     fn new(code: &'static str, details: impl ToString) -> Self {
         Self { code, details: details.to_string() }
-    }
-}
-
-// Use the same URI and single locked read-modify-write as the other view fields.
-// ViewState stores icon pixels, not indices into a particular QML theme.
-fn remember_zoom(
-    store: &mut hics_fm_core::ViewStore,
-    key: &hics_fm_core::FolderKey<'_>,
-    zoom: u16,
-) -> bool {
-    let state = {
-        let mut settings = store.resolve(key);
-        settings.zoom = zoom;
-        settings
-    };
-    store.remember_if_changed(key, &state)
-}
-
-type Reader = fn(bool) -> io::Result<String>;
-static READER: std::sync::OnceLock<Reader> = std::sync::OnceLock::new();
-
-/// Register the application's validated, read-only crash viewer before starting Qt.
-///
-/// # Errors
-/// A second registration cannot replace an active reader.
-pub fn install_report_reader(reader: fn(bool) -> io::Result<String>) -> io::Result<()> {
-    READER.set(reader).map_err(|_| io::ErrorKind::AlreadyExists.into())
-}
-
-fn report_text(native: bool) -> String {
-    match READER.get().map(|read| read(native)) {
-        Some(Ok(text)) => text.trim_end().to_owned(),
-        Some(Err(e)) if e.kind() == io::ErrorKind::NotFound => String::new(),
-        _ => "!".into(),
     }
 }
 
@@ -655,12 +660,59 @@ impl qobject::PreferencesModel {
     }
 }
 
+impl SizeUnits {
+    fn parse(name: &str) -> Option<Self> {
+        match name {
+            "si" => Some(Self::Si),
+            "iec" => Some(Self::Iec),
+            "bytes" => Some(Self::Bytes),
+            _ => None,
+        }
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Self::Si => "si",
+            Self::Iec => "iec",
+            Self::Bytes => "bytes",
+        }
+    }
+}
+
+// Use the same URI and single locked read-modify-write as the other view fields.
+// ViewState stores icon pixels, not indices into a particular QML theme.
+fn remember_zoom(
+    store: &mut hics_fm_core::ViewStore,
+    key: &hics_fm_core::FolderKey<'_>,
+    zoom: u16,
+) -> bool {
+    let state = {
+        let mut settings = store.resolve(key);
+        settings.zoom = zoom;
+        settings
+    };
+    store.remember_if_changed(key, &state)
+}
+
+/// Register the application's validated, read-only crash viewer before starting Qt.
+///
+/// # Errors
+/// A second registration cannot replace an active reader.
+pub fn install_report_reader(reader: fn(bool) -> io::Result<String>) -> io::Result<()> {
+    READER.set(reader).map_err(|_| io::ErrorKind::AlreadyExists.into())
+}
+
+fn report_text(native: bool) -> String {
+    match READER.get().map(|read| read(native)) {
+        Some(Ok(text)) => text.trim_end().to_owned(),
+        Some(Err(e)) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        _ => "!".into(),
+    }
+}
+
 pub(crate) fn config_path() -> Option<PathBuf> {
     // Reuse the existing XDG policy rather than introducing a second home resolver.
     crate::view_store::views_path().map(|path| path.with_file_name("config.toml"))
 }
-
-const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
 
 fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
     Ok(read_pinned(path)?.map(|(_, bytes)| bytes))
@@ -684,10 +736,6 @@ fn read_pinned(path: &Path) -> Result<Option<(fs::File, Vec<u8>)>, Failure> {
     }
     Ok(Some((parent, bytes)))
 }
-
-/// Read once per job on a blocking worker. An unreadable policy must
-/// never silently opt the user back into sharing extents.
-static EXEC_REMEMBERED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 pub(crate) fn remember_exec_double_click(value: &str) {
     let encoded = match value {
@@ -730,12 +778,6 @@ fn remembered_exec_mode() -> u8 {
     EXEC_REMEMBERED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-#[derive(Clone, Copy, Default)]
-pub(crate) struct CopySettings {
-    pub reflink: bool,
-    pub normal_batch: bool,
-}
-
 pub(crate) fn copy_settings() -> CopySettings {
     let Some(path) = config_path() else { return CopySettings::default() };
     let bytes = match read(&path) {
@@ -745,6 +787,8 @@ pub(crate) fn copy_settings() -> CopySettings {
     };
     copy_settings_from(&bytes)
 }
+
+mod decode;
 
 fn copy_settings_from(bytes: &[u8]) -> CopySettings {
     let Ok(doc) = decode(bytes) else { return CopySettings::default() };
@@ -848,13 +892,6 @@ pub(crate) fn preview_max_pixels(path: Option<&Path>) -> u64 {
         .unwrap_or(MAX)
 }
 
-const FAIL_TTL: &str = "org.hics.files.thumbs.fail_ttl_days";
-const WRITE_ALL: &str = "org.hics.files.thumbs.write_all_classes";
-const L2_CODEC: &str = "org.hics.files.thumbs.l2_codec";
-
-mod decode;
-use decode::*;
-
 #[cfg(test)]
 fn load_policies(path: &Path) -> Result<Policies, Failure> {
     load_config(path).map(|config| config.0)
@@ -863,41 +900,6 @@ fn load_policies(path: &Path) -> Result<Policies, Failure> {
 fn valid_ui_scale(percent: i32) -> bool {
     (100..=200).contains(&percent) && percent % 25 == 0
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SizeUnits {
-    Si,
-    Iec,
-    Bytes,
-}
-
-impl SizeUnits {
-    fn parse(name: &str) -> Option<Self> {
-        match name {
-            "si" => Some(Self::Si),
-            "iec" => Some(Self::Iec),
-            "bytes" => Some(Self::Bytes),
-            _ => None,
-        }
-    }
-    fn name(self) -> &'static str {
-        match self {
-            Self::Si => "si",
-            Self::Iec => "iec",
-            Self::Bytes => "bytes",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct DesktopPolicy {
-    telemetry: Option<bool>,
-    auto_mount: bool,
-}
-
-type Policies =
-    (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, bool, i32, i32, DesktopPolicy);
-type LoadedConfig = (Policies, Option<String>);
 
 fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     let Some((parent, bytes)) = read_pinned(path)? else {
@@ -930,14 +932,12 @@ fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     Ok((policies(&document), Some(keyboard::bindings(&document)?)))
 }
 
+mod persistence;
+
 #[cfg(test)]
 fn load(path: &Path) -> Result<bool, Failure> {
     load_policies(path).map(|policies| policies.0)
 }
-
-mod persistence;
-
-use persistence::*;
 
 #[cfg(test)]
 mod tests;

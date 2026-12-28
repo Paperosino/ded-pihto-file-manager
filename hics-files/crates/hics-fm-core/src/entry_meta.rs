@@ -12,6 +12,15 @@
 //! along, and a path here would be a second source of truth next to the URI.
 use crate::EntryType;
 
+/// The fields a directory listing reads eagerly, before anything is asked for.
+pub const EAGER: MetaHave = MetaHave(
+    MetaHave::KIND.bits()
+        | MetaHave::MODE.bits()
+        | MetaHave::NLINK.bits()
+        | MetaHave::SIZE.bits()
+        | MetaHave::MTIME.bits(),
+);
+
 /// A point in time, as an inode reports it.
 ///
 /// Defined here rather than reusing the VFS type because the dependency direction runs the
@@ -27,71 +36,6 @@ pub struct Timestamp {
 /// Which fields have been fetched, independent of whether they have values.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MetaHave(u32);
-
-impl MetaHave {
-    /// The kind was fetched.
-    pub const KIND: Self = Self(1 << 0);
-    /// The permission bits were fetched.
-    pub const MODE: Self = Self(1 << 1);
-    /// The link count was fetched.
-    pub const NLINK: Self = Self(1 << 2);
-    /// The owner was fetched.
-    pub const UID: Self = Self(1 << 3);
-    /// The group was fetched.
-    pub const GID: Self = Self(1 << 4);
-    /// The logical size was fetched.
-    pub const SIZE: Self = Self(1 << 5);
-    /// The allocated size was fetched.
-    pub const BLOCKS: Self = Self(1 << 6);
-    /// The modification time was fetched.
-    pub const MTIME: Self = Self(1 << 7);
-    /// The change time was fetched (a T2 field: read only when it is shown).
-    pub const CTIME: Self = Self(1 << 8);
-    /// The access time was fetched.
-    pub const ATIME: Self = Self(1 << 9);
-    /// The birth time was fetched — which is *not* the same as the filesystem having one.
-    pub const BTIME: Self = Self(1 << 10);
-    /// The filesystem actually reported a birth time. Kept apart from [`MetaHave::BTIME`]
-    /// so "asked and got nothing" stays distinguishable from "asked and got a time".
-    pub const BTIME_PRESENT: Self = Self(1 << 12);
-    /// The device identity was fetched.
-    pub const IDENTITY: Self = Self(1 << 11);
-    /// Nothing fetched.
-    pub const NONE: Self = Self(0);
-
-    /// Whether every bit of `other` is present.
-    #[must_use]
-    pub fn contains(self, other: Self) -> bool {
-        self.0 & other.0 == other.0
-    }
-
-    /// The union of two sets.
-    #[must_use]
-    pub fn union(self, other: Self) -> Self {
-        Self(self.0 | other.0)
-    }
-
-    /// Whether nothing has been fetched.
-    #[must_use]
-    pub fn is_empty(self) -> bool {
-        self.0 == 0
-    }
-
-    /// The raw bits, for storage and tests.
-    #[must_use]
-    pub const fn bits(self) -> u32 {
-        self.0
-    }
-}
-
-/// The fields a directory listing reads eagerly, before anything is asked for.
-pub const EAGER: MetaHave = MetaHave(
-    MetaHave::KIND.bits()
-        | MetaHave::MODE.bits()
-        | MetaHave::NLINK.bits()
-        | MetaHave::SIZE.bits()
-        | MetaHave::MTIME.bits(),
-);
 
 /// One file's metadata.
 ///
@@ -147,10 +91,60 @@ pub struct EntryMeta {
     inode: Option<u64>,
 }
 
-/// Mark `field` fetched and store `value`.
-fn record<T>(field: MetaHave, have: &mut MetaHave, slot: &mut Option<T>, value: T) {
-    *slot = Some(value);
-    *have = have.union(field);
+impl MetaHave {
+    /// The kind was fetched.
+    pub const KIND: Self = Self(1 << 0);
+    /// The permission bits were fetched.
+    pub const MODE: Self = Self(1 << 1);
+    /// The link count was fetched.
+    pub const NLINK: Self = Self(1 << 2);
+    /// The owner was fetched.
+    pub const UID: Self = Self(1 << 3);
+    /// The group was fetched.
+    pub const GID: Self = Self(1 << 4);
+    /// The logical size was fetched.
+    pub const SIZE: Self = Self(1 << 5);
+    /// The allocated size was fetched.
+    pub const BLOCKS: Self = Self(1 << 6);
+    /// The modification time was fetched.
+    pub const MTIME: Self = Self(1 << 7);
+    /// The change time was fetched (a T2 field: read only when it is shown).
+    pub const CTIME: Self = Self(1 << 8);
+    /// The access time was fetched.
+    pub const ATIME: Self = Self(1 << 9);
+    /// The birth time was fetched — which is *not* the same as the filesystem having one.
+    pub const BTIME: Self = Self(1 << 10);
+    /// The filesystem actually reported a birth time. Kept apart from [`MetaHave::BTIME`]
+    /// so "asked and got nothing" stays distinguishable from "asked and got a time".
+    pub const BTIME_PRESENT: Self = Self(1 << 12);
+    /// The device identity was fetched.
+    pub const IDENTITY: Self = Self(1 << 11);
+    /// Nothing fetched.
+    pub const NONE: Self = Self(0);
+
+    /// Whether every bit of `other` is present.
+    #[must_use]
+    pub fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// The union of two sets.
+    #[must_use]
+    pub fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// Whether nothing has been fetched.
+    #[must_use]
+    pub fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// The raw bits, for storage and tests.
+    #[must_use]
+    pub const fn bits(self) -> u32 {
+        self.0
+    }
 }
 
 impl EntryMeta {
@@ -400,6 +394,12 @@ impl EntryMeta {
         let btime_tracked = true;
         values_tracked && identity_whole && btime_tracked
     }
+}
+
+/// Mark `field` fetched and store `value`.
+fn record<T>(field: MetaHave, have: &mut MetaHave, slot: &mut Option<T>, value: T) {
+    *slot = Some(value);
+    *have = have.union(field);
 }
 
 #[cfg(test)]

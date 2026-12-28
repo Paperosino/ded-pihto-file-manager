@@ -35,6 +35,32 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+pub use crate::mounted_read::recycled_view::{PanelEntries, PanelRow, panel_entries, panel_size};
+pub use crate::trash_common::TrashLocation;
+use crate::trash_common::children;
+pub(crate) use crate::trash_common::{invalid, io_error, percent_decode, percent_encode};
+pub use hics_fm_vfs::TrashEntry;
+pub use listing::index_of;
+pub use listing::list;
+pub use listing::list_with_context;
+pub use location::*;
+pub(crate) use manage::matches_receipt;
+pub use manage::original_path_of;
+pub(crate) use publish::trash_impl as trash_authorized;
+use publish::trash_impl;
+
+#[path = "trash/location.rs"]
+mod location;
+#[path = "trash/tree.rs"]
+pub(crate) mod tree;
+pub use manage::purge;
+pub(crate) use manage::purge_checked;
+pub use manage::remove_info;
+pub use manage::restore;
+pub(crate) use manage::restore_observed;
+pub use manage::restore_target;
+pub use portal::portal_candidate;
+
 /// `[Trash Info]`, the mandatory first line of every `.trashinfo`
 /// (<https://specifications.freedesktop.org/trash/1.0/#contents-of-a-trash-directory>).
 const GROUP_HEADER: &str = "[Trash Info]";
@@ -42,11 +68,8 @@ const GROUP_HEADER: &str = "[Trash Info]";
 /// Longest `.trashinfo` body accepted from another application.
 const MAX_INFO_BYTES: u64 = 64 * 1024;
 
-pub use crate::mounted_read::recycled_view::{PanelEntries, PanelRow, panel_entries, panel_size};
-pub use crate::trash_common::TrashLocation;
-use crate::trash_common::children;
-pub(crate) use crate::trash_common::{invalid, io_error, percent_decode, percent_encode};
-pub use hics_fm_vfs::TrashEntry;
+/// The `.trashinfo` suffix as bytes, so names never pass through text.
+const INFO_SUFFIX: &[u8] = b".trashinfo";
 
 /// Result of moving one object into the trash.
 #[derive(Debug, Clone)]
@@ -59,6 +82,19 @@ pub struct TrashedObject {
     pub anchors: Option<[LocalIdentity; 3]>,
     /// Description paired with the published payload.
     pub info: PathBuf,
+}
+
+struct Record {
+    original: PathBuf,
+    date: String,
+    identity: (u64, u64),
+}
+
+/// One object name claimed by an already created `info/<name>.trashinfo`.
+struct Claim {
+    name: OsString,
+    info_path: PathBuf,
+    info: File,
 }
 
 /// Validate decoded bytes before resolving an optional, explicitly known base.
@@ -92,6 +128,8 @@ fn recorded_path_with_base(bytes: Vec<u8>, base: Option<&Path>) -> Result<PathBu
 fn recorded_path(bytes: Vec<u8>) -> Result<PathBuf, VfsError> {
     recorded_path_with_base(bytes, None)
 }
+
+mod listing;
 
 /// Resolve relative Paths only for a known home trash or a verified mount layout.
 /// Merely naming a directory `.Trash-UID` does not make its parent a mount topdir.
@@ -162,12 +200,6 @@ fn open_directory(path: &Path) -> Result<File, VfsError> {
     crate::namespace::entry(path.as_os_str().as_encoded_bytes(), libc::O_PATH | libc::O_DIRECTORY)
         .map_err(|error| io_error(error, path))
 }
-
-#[path = "trash/location.rs"]
-mod location;
-#[path = "trash/tree.rs"]
-pub(crate) mod tree;
-pub use location::*;
 /// Make a path absolute without touching the filesystem; `.` and `..` are resolved the
 /// way the kernel resolves them, so `/proc/mounts` prefixes compare byte-wise.
 fn absolute_lexical(path: &Path) -> Option<PathBuf> {
@@ -305,12 +337,6 @@ fn read_info_checked(info_path: &Path, base: Option<&Path>) -> Result<(PathBuf, 
     read_record(&open_info(&dir, info_path)?, info_path, base).map(|r| (r.original, r.date))
 }
 
-struct Record {
-    original: PathBuf,
-    date: String,
-    identity: (u64, u64),
-}
-
 fn read_record(file: &File, info_path: &Path, base: Option<&Path>) -> Result<Record, VfsError> {
     let meta = file.metadata().map_err(|error| io_error(error, info_path))?;
     if !meta.is_file() {
@@ -329,6 +355,8 @@ fn read_record(file: &File, info_path: &Path, base: Option<&Path>) -> Result<Rec
     Ok(Record { original, date, identity: (meta.dev(), meta.ino()) })
 }
 
+mod publish;
+
 /// Metadata is only a precheck: another writer can grow this same inode afterward.
 fn read_info_body(file: &File, info_path: &Path) -> Result<String, VfsError> {
     let mut body = Vec::new();
@@ -342,20 +370,12 @@ fn read_info_body(file: &File, info_path: &Path) -> Result<String, VfsError> {
         .map_err(|error| io_error(io::Error::new(io::ErrorKind::InvalidData, error), info_path))
 }
 
-/// The `.trashinfo` suffix as bytes, so names never pass through text.
-const INFO_SUFFIX: &[u8] = b".trashinfo";
-
 // Children of one pinned root, including when a partial layout is being
 // inspected. A missing child is not the same as a symlink or permission error.
 fn child_directory(root: &File, name: &CStr, hint: &Path) -> Result<File, VfsError> {
     crate::namespace::opened(root, name, libc::O_DIRECTORY | libc::O_NOFOLLOW, 0)
         .map_err(|error| io_error(error, hint))
 }
-
-mod listing;
-pub use listing::index_of;
-pub use listing::list;
-pub use listing::list_with_context;
 
 fn checkpoint(context: Option<&hics_fm_vfs::OpContext>) -> Result<(), VfsError> {
     context.map_or(Ok(()), hics_fm_vfs::OpContext::check)
@@ -378,13 +398,6 @@ fn unique_names(original: &OsStr) -> impl Iterator<Item = OsString> + '_ {
         }
         OsString::from_vec([stem, suffix.as_bytes(), extension].concat())
     })
-}
-
-/// One object name claimed by an already created `info/<name>.trashinfo`.
-struct Claim {
-    name: OsString,
-    info_path: PathBuf,
-    info: File,
 }
 
 /// Claim a free name by creating its `.trashinfo` with `O_EXCL`.
@@ -483,6 +496,8 @@ pub fn trash_checked(original: &Path, expected: LocalIdentity) -> Result<Trashed
     trash_impl(original, Some(expected), None, || Ok(()))
 }
 
+pub(crate) mod manage;
+
 /// The operation remains cancellable up to the final rename. After publication
 /// the receipt must describe the actual result even if cancellation arrives.
 pub fn trash_with_context(
@@ -509,10 +524,6 @@ fn observe_source(dir: &File, name: &[u8], uri: &Uri) -> Result<LocalIdentity, V
         .local_identity
         .ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })
 }
-
-mod publish;
-pub(crate) use publish::trash_impl as trash_authorized;
-use publish::trash_impl;
 
 /// A failed fallback and a failed rename have exactly one rollback owner.
 fn settle_claim(result: Result<(), VfsError>, rollback: impl FnOnce()) -> Result<(), VfsError> {
@@ -625,16 +636,6 @@ pub(crate) fn resolve_receipt(
     Ok(entry)
 }
 
-pub(crate) mod manage;
-pub(crate) use manage::matches_receipt;
-pub use manage::original_path_of;
-pub use manage::purge;
-pub(crate) use manage::purge_checked;
-pub use manage::remove_info;
-pub use manage::restore;
-pub(crate) use manage::restore_observed;
-pub use manage::restore_target;
-
 /// The entry's raw name as a single, non-special path component.
 ///
 /// An empty name, `.` and `..` would make the trash root itself the operand; a `/` or NUL
@@ -672,6 +673,8 @@ pub fn open_dir(path: &Path) -> Result<File, VfsError> {
         .map_err(|error| io_error(error, path))
 }
 
+mod portal;
+
 // Check both before mutating files/ and again immediately before unlinking the record.
 fn removable_info(entry: &TrashEntry) -> Result<(File, CString), VfsError> {
     let (device, inode) = entry.info_identity;
@@ -701,9 +704,6 @@ fn removable_info(entry: &TrashEntry) -> Result<(File, CString), VfsError> {
     let name = CString::new(info_name.as_bytes()).map_err(|_| invalid("invalid trashinfo name"))?;
     Ok((info_dir, name))
 }
-
-mod portal;
-pub use portal::portal_candidate;
 
 #[cfg(test)]
 mod tests;

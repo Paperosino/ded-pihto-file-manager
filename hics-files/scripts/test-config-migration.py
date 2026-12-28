@@ -10,13 +10,33 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/config-migration.py"
 
 
-def fake_app(path: Path, version: str, drop_bookmark: bool = False) -> None:
+def fake_app(path: Path, version: str, drop_bookmark: bool = False,
+             fail_corrupt: bool = False) -> None:
     path.write_text(
         "#!/usr/bin/env python3\n"
         "import json, os, sys, tomllib\n"
         "from pathlib import Path\n"
-        f"VERSION = {version!r}; DROP = {drop_bookmark!r}\n"
+        f"VERSION = {version!r}; DROP = {drop_bookmark!r}; FAIL_CORRUPT = {fail_corrupt!r}\n"
+        "def corrupt():\n"
+        "    if not FAIL_CORRUPT:\n"
+        "        return False\n"
+        "    config = Path(os.environ['XDG_CONFIG_HOME']) / 'hics-fm'\n"
+        "    for name in ('views.json', 'config.toml', 'bookmarks.toml'):\n"
+        "        path = config / name\n"
+        "        if not path.is_file():\n"
+        "            continue\n"
+        "        try:\n"
+        "            if name.endswith('.json'):\n"
+        "                json.loads(path.read_text())\n"
+        "            else:\n"
+        "                tomllib.loads(path.read_text())\n"
+        "        except Exception:\n"
+        "            return True\n"
+        "    return False\n"
         "if sys.argv[1:] == ['--diagnose']:\n"
+        "    if corrupt():\n"
+        "        print('invalid configuration', file=sys.stderr)\n"
+        "        sys.exit(1)\n"
         "    print('HICS Files diagnostic')\n"
         "    print('version: ' + VERSION)\n"
         "elif sys.argv[1:] == ['--places', '--json']:\n"
@@ -111,6 +131,112 @@ class Migration(unittest.TestCase):
                           "--current-version", "2.0.0")
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("bookmarks missing from places projection", missing.stderr)
+
+
+    def test_corrupt_configuration_rejected_without_touching_snapshot(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            profile = tmp / "hics-fm"
+            profile.mkdir()
+            (profile / "views.json").write_text("{not valid json\n")
+            (profile / "config.toml").write_text("version = 1\n")
+            old = tmp / "old-app"
+            new = tmp / "new-app"
+            fake_app(old, "0.1.0")
+            fake_app(new, "2.0.0", fail_corrupt=True)
+            snap = run("snapshot", "--profile", str(profile),
+                       "--output", str(tmp / "snap"), "--app", str(old))
+            self.assertEqual(snap.returncode, 0, snap.stderr)
+            source = tmp / "snap/profile"
+            before = {path.name: path.read_bytes() for path in source.iterdir()}
+            bad = run("verify", "--snapshot", str(tmp / "snap"),
+                      "--output", str(tmp / "out"), "--app", str(new),
+                      "--current-version", "2.0.0")
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn("current release failed --diagnose", bad.stderr)
+            after = {path.name: path.read_bytes() for path in source.iterdir()}
+            self.assertEqual(before, after, "snapshot source changed after a failed read")
+            self.assertFalse((tmp / "out/report.json").exists())
+
+    def test_verification_is_repeatable_and_keeps_unknown_values(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            profile = tmp / "hics-fm"
+            profile.mkdir()
+            views = '{"version":1,"_future":1.00,"views":{"file:///a":{"zoom":2}}}\n'
+            config = "version = 1\n[future]\nkey = 'kept'\n[view]\nzoom = 48\n"
+            (profile / "views.json").write_text(views)
+            (profile / "config.toml").write_text(config)
+            (profile / "bookmarks.toml").write_text(
+                "version = 1\n[[bookmark]]\nid = 'one'\nuri = 'file:///a'\n"
+                "label = 'Alpha'\norder = 1\n")
+            old = tmp / "old-app"
+            new = tmp / "new-app"
+            fake_app(old, "0.1.0")
+            fake_app(new, "2.0.0")
+            snap = run("snapshot", "--profile", str(profile),
+                       "--output", str(tmp / "snap"), "--app", str(old))
+            self.assertEqual(snap.returncode, 0, snap.stderr)
+            before = {path.name: path.read_bytes()
+                      for path in (tmp / "snap/profile").iterdir()}
+            first = run("verify", "--snapshot", str(tmp / "snap"),
+                        "--output", str(tmp / "out1"), "--app", str(new),
+                        "--current-version", "2.0.0")
+            second = run("verify", "--snapshot", str(tmp / "snap"),
+                         "--output", str(tmp / "out2"), "--app", str(new),
+                         "--current-version", "2.0.0")
+            self.assertEqual(first.returncode, 0, first.stderr)
+            self.assertEqual(second.returncode, 0, second.stderr)
+            report1 = json.loads((tmp / "out1/report.json").read_text())
+            report2 = json.loads((tmp / "out2/report.json").read_text())
+            self.assertEqual(report1, report2)
+            self.assertEqual(report1["changed"], [])
+            for name in ("views.json", "config.toml", "bookmarks.toml"):
+                self.assertEqual(
+                    (tmp / "out1/home/config/hics-fm" / name).read_text(),
+                    before[name].decode(), "user value changed or dropped")
+            after = {path.name: path.read_bytes()
+                     for path in (tmp / "snap/profile").iterdir()}
+            self.assertEqual(before, after)
+
+    def test_invalid_and_future_manifest_versions_are_rejected(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            profile = tmp / "hics-fm"
+            profile.mkdir()
+            (profile / "views.json").write_text('{"version":1}\n')
+            old = tmp / "old-app"
+            fake_app(old, "0.1.0")
+            snap = run("snapshot", "--profile", str(profile),
+                       "--output", str(tmp / "snap"), "--app", str(old))
+            self.assertEqual(snap.returncode, 0, snap.stderr)
+            manifest = tmp / "snap/manifest.json"
+            original = manifest.read_text()
+            manifest.write_text(original.replace('"0.1.0"', '"not-a-version"'))
+            invalid = run("verify", "--snapshot", str(tmp / "snap"),
+                          "--output", str(tmp / "invalid"), "--app", str(old),
+                          "--current-version", "2.0.0")
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertIn("invalid version", invalid.stderr)
+            manifest.write_text(original.replace('"0.1.0"', '"2.0.0"'))
+            future = run("verify", "--snapshot", str(tmp / "snap"),
+                         "--output", str(tmp / "future"), "--app", str(old),
+                         "--current-version", "1.0.0")
+            self.assertNotEqual(future.returncode, 0)
+            self.assertIn("previous MAJOR release is required", future.stderr)
+
+    def test_snapshot_requires_at_least_one_configuration_file(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            profile = tmp / "hics-fm"
+            profile.mkdir()
+            (profile / "unrelated.txt").write_text("[]\n")
+            old = tmp / "old-app"
+            fake_app(old, "0.1.0")
+            snap = run("snapshot", "--profile", str(profile),
+                       "--output", str(tmp / "snap"), "--app", str(old))
+            self.assertNotEqual(snap.returncode, 0)
+            self.assertIn("expected configuration files", snap.stderr)
 
 
 if __name__ == "__main__":

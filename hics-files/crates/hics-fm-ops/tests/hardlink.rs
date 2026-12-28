@@ -16,6 +16,70 @@ use std::{
     pin::Pin,
     sync::Arc,
 };
+#[derive(Clone, Copy)]
+enum Boundary {
+    Replace,
+    Published,
+    Cancel,
+    Unsupported,
+}
+struct Backend {
+    boundary: Boundary,
+    retained: PathBuf,
+    cancel: OpContext,
+}
+impl VfsBackend for Backend {
+    fn stat(
+        &self,
+        source: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
+        LocalBackend.stat(source, follow, sync, context)
+    }
+    fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
+        Err(VfsError::Unsupported { op: "list", scheme: "fixture" })
+    }
+    fn hard_link(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        source: LocalIdentity,
+        parent: LocalIdentity,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>> {
+        let from = from.clone();
+        let to = to.clone();
+        let boundary = self.boundary;
+        let retained = self.retained.clone();
+        let cancel = self.cancel.clone();
+        Box::pin(async move {
+            if matches!(boundary, Boundary::Unsupported) {
+                return Err(VfsError::Unsupported { op: "hard_link", scheme: "fixture" });
+            }
+            let observed = LocalBackend.hard_link(&from, &to, source, parent, context).await?;
+            match boundary {
+                Boundary::Replace => {
+                    let path = std::ffi::OsStr::from_bytes(to.local_bytes());
+                    std::fs::rename(path, retained)
+                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+                    std::fs::write(path, b"replacement")
+                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+                },
+                Boundary::Published => {
+                    return Err(VfsError::Published {
+                        uri: to,
+                        source: std::io::Error::from_raw_os_error(libc::EINVAL),
+                    });
+                },
+                Boundary::Cancel => cancel.cancellation.cancel(),
+                Boundary::Unsupported => {},
+            }
+            Ok(observed)
+        })
+    }
+}
 fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
     Uri::from_absolute_bytes(path.as_os_str().as_bytes())
 }
@@ -145,70 +209,6 @@ async fn copied_group_uses_one_new_inode_and_persists_exact_hardlink_intent()
     let journal = Journal::open(&journal, Limits::default())?;
     assert_eq!(journal.unresolved().count(), 0);
     Ok(())
-}
-#[derive(Clone, Copy)]
-enum Boundary {
-    Replace,
-    Published,
-    Cancel,
-    Unsupported,
-}
-struct Backend {
-    boundary: Boundary,
-    retained: PathBuf,
-    cancel: OpContext,
-}
-impl VfsBackend for Backend {
-    fn stat(
-        &self,
-        source: &Uri,
-        follow: Follow,
-        sync: StatSync,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
-        LocalBackend.stat(source, follow, sync, context)
-    }
-    fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
-        Err(VfsError::Unsupported { op: "list", scheme: "fixture" })
-    }
-    fn hard_link(
-        &self,
-        from: &Uri,
-        to: &Uri,
-        source: LocalIdentity,
-        parent: LocalIdentity,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>> {
-        let from = from.clone();
-        let to = to.clone();
-        let boundary = self.boundary;
-        let retained = self.retained.clone();
-        let cancel = self.cancel.clone();
-        Box::pin(async move {
-            if matches!(boundary, Boundary::Unsupported) {
-                return Err(VfsError::Unsupported { op: "hard_link", scheme: "fixture" });
-            }
-            let observed = LocalBackend.hard_link(&from, &to, source, parent, context).await?;
-            match boundary {
-                Boundary::Replace => {
-                    let path = std::ffi::OsStr::from_bytes(to.local_bytes());
-                    std::fs::rename(path, retained)
-                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
-                    std::fs::write(path, b"replacement")
-                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
-                },
-                Boundary::Published => {
-                    return Err(VfsError::Published {
-                        uri: to,
-                        source: std::io::Error::from_raw_os_error(libc::EINVAL),
-                    });
-                },
-                Boundary::Cancel => cancel.cancellation.cancel(),
-                Boundary::Unsupported => {},
-            }
-            Ok(observed)
-        })
-    }
 }
 #[tokio::test]
 async fn hardlink_postpublication_errors_are_pending_late_cancel_commits_and_unsupported_never_copies()

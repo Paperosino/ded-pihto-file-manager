@@ -45,22 +45,6 @@ pub enum ParseErrorCode {
     TooDeep,
 }
 
-impl ParseErrorCode {
-    /// Stable, language-independent diagnostic identifier. The byte span is separate.
-    #[must_use]
-    pub const fn key(self) -> &'static str {
-        match self {
-            Self::UnclosedQuote => "query.unclosed_quote",
-            Self::UnbalancedParen => "query.unbalanced_parenthesis",
-            Self::EmptyValue => "query.empty_value",
-            Self::BadNumber => "query.bad_number",
-            Self::BadDate => "query.bad_date",
-            Self::BadRange => "query.bad_range",
-            Self::TooDeep => "query.too_deep",
-        }
-    }
-}
-
 /// A parse failure with the byte span to highlight.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ParseError {
@@ -69,14 +53,6 @@ pub struct ParseError {
     /// Byte range in the original query.
     pub span: Span,
 }
-
-impl fmt::Display for ParseError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{} start={} end={}", self.code.key(), self.span.start, self.span.end)
-    }
-}
-
-impl std::error::Error for ParseError {}
 
 /// One term of the query.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -109,23 +85,6 @@ pub enum Field {
     Type,
     /// `in:` — a path prefix scope.
     In,
-}
-
-impl Field {
-    fn from_keyword(word: &str) -> Option<Self> {
-        match word.to_ascii_lowercase().as_str() {
-            "name" => Some(Self::Name),
-            "path" => Some(Self::Path),
-            "ext" => Some(Self::Ext),
-            "mime" => Some(Self::Mime),
-            "content" => Some(Self::Content),
-            "tag" => Some(Self::Tag),
-            "type" => Some(Self::Type),
-            "in" => Some(Self::In),
-            // `size:` and `mtime:` are range fields, handled before this lookup.
-            _ => None,
-        }
-    }
 }
 
 /// A comparison operator in a range expression.
@@ -170,6 +129,59 @@ pub struct Query {
     pub limit: usize,
 }
 
+struct Parser<'a> {
+    input: &'a str,
+    position: usize,
+    depth: usize,
+}
+
+#[derive(Clone, Copy)]
+enum RangeKind {
+    Size,
+    Time,
+}
+
+impl ParseErrorCode {
+    /// Stable, language-independent diagnostic identifier. The byte span is separate.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::UnclosedQuote => "query.unclosed_quote",
+            Self::UnbalancedParen => "query.unbalanced_parenthesis",
+            Self::EmptyValue => "query.empty_value",
+            Self::BadNumber => "query.bad_number",
+            Self::BadDate => "query.bad_date",
+            Self::BadRange => "query.bad_range",
+            Self::TooDeep => "query.too_deep",
+        }
+    }
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} start={} end={}", self.code.key(), self.span.start, self.span.end)
+    }
+}
+
+impl std::error::Error for ParseError {}
+
+impl Field {
+    fn from_keyword(word: &str) -> Option<Self> {
+        match word.to_ascii_lowercase().as_str() {
+            "name" => Some(Self::Name),
+            "path" => Some(Self::Path),
+            "ext" => Some(Self::Ext),
+            "mime" => Some(Self::Mime),
+            "content" => Some(Self::Content),
+            "tag" => Some(Self::Tag),
+            "type" => Some(Self::Type),
+            "in" => Some(Self::In),
+            // `size:` and `mtime:` are range fields, handled before this lookup.
+            _ => None,
+        }
+    }
+}
+
 impl Default for Query {
     fn default() -> Self {
         Self {
@@ -191,47 +203,6 @@ impl Query {
             && self.size.is_empty()
             && self.mtime.is_empty()
     }
-}
-
-/// # Errors: returns an error when the operation fails.
-/// Parse `input`.
-///
-/// `mode` selects how the text terms are matched later; the parser does not interpret
-/// wildcards itself (REQ-SEARCH-001: the mode is explicit).
-///
-/// Read field constraints and highlight an unfinished quote using its byte span.
-///
-/// ```
-/// use hics_fm_core::{DEFAULT_LIMIT, Field, MatchMode, ParseError, ParseErrorCode,
-///     Query, Span, TextTerm, parse_query};
-/// let q: Query = parse_query("name:report size:1M..10M mtime:>last7d", MatchMode::Plain).unwrap();
-/// assert!(!q.is_empty());
-/// assert_eq!(q.limit, DEFAULT_LIMIT);
-/// let term: &TextTerm = &q.terms[0];
-/// assert_eq!(term.text, "report");
-/// assert_eq!(term.field, Some(Field::Name));
-/// assert!(!term.negated && q.negated.is_empty());
-/// assert_eq!(q.size[0].value, 1024 * 1024);
-/// assert_ne!(q.size[0].comparison, q.size[1].comparison);
-/// assert!(q.mtime[0].relative);
-/// let input = "\"отчёт";
-/// let err: ParseError = parse_query(input, MatchMode::Plain).unwrap_err();
-/// assert_eq!(err.code, ParseErrorCode::UnclosedQuote);
-/// assert_eq!(err.code.key(), "query.unclosed_quote");
-/// let span: Span = err.span;
-/// assert_eq!(&input[span], input);
-/// ```
-pub fn parse(input: &str, mode: MatchMode) -> Result<Query, ParseError> {
-    // The mode only affects matching, not parsing, so it is not carried here.
-    let _ = mode;
-    let parser = Parser { input, position: 0, depth: 0 };
-    parser.parse_query()
-}
-
-struct Parser<'a> {
-    input: &'a str,
-    position: usize,
-    depth: usize,
 }
 
 impl Parser<'_> {
@@ -447,20 +418,6 @@ impl Parser<'_> {
     }
 }
 
-fn push_term(query: &mut Query, term: TextTerm, negated: bool) {
-    if negated {
-        query.negated.push(term);
-    } else {
-        query.terms.push(term);
-    }
-}
-
-#[derive(Clone, Copy)]
-enum RangeKind {
-    Size,
-    Time,
-}
-
 impl RangeKind {
     fn parse_bound(self, text: &str, span: Span) -> Result<Bound, ParseError> {
         let (comparison, rest) = if let Some(rest) = text.strip_prefix(">=") {
@@ -488,6 +445,49 @@ impl RangeKind {
         let relative = matches!(self, Self::Time)
             && rest.get(..4).is_some_and(|s| s.eq_ignore_ascii_case("last"));
         Ok(Bound { comparison, value, relative })
+    }
+}
+
+/// # Errors: returns an error when the operation fails.
+/// Parse `input`.
+///
+/// `mode` selects how the text terms are matched later; the parser does not interpret
+/// wildcards itself (REQ-SEARCH-001: the mode is explicit).
+///
+/// Read field constraints and highlight an unfinished quote using its byte span.
+///
+/// ```
+/// use hics_fm_core::{DEFAULT_LIMIT, Field, MatchMode, ParseError, ParseErrorCode,
+///     Query, Span, TextTerm, parse_query};
+/// let q: Query = parse_query("name:report size:1M..10M mtime:>last7d", MatchMode::Plain).unwrap();
+/// assert!(!q.is_empty());
+/// assert_eq!(q.limit, DEFAULT_LIMIT);
+/// let term: &TextTerm = &q.terms[0];
+/// assert_eq!(term.text, "report");
+/// assert_eq!(term.field, Some(Field::Name));
+/// assert!(!term.negated && q.negated.is_empty());
+/// assert_eq!(q.size[0].value, 1024 * 1024);
+/// assert_ne!(q.size[0].comparison, q.size[1].comparison);
+/// assert!(q.mtime[0].relative);
+/// let input = "\"отчёт";
+/// let err: ParseError = parse_query(input, MatchMode::Plain).unwrap_err();
+/// assert_eq!(err.code, ParseErrorCode::UnclosedQuote);
+/// assert_eq!(err.code.key(), "query.unclosed_quote");
+/// let span: Span = err.span;
+/// assert_eq!(&input[span], input);
+/// ```
+pub fn parse(input: &str, mode: MatchMode) -> Result<Query, ParseError> {
+    // The mode only affects matching, not parsing, so it is not carried here.
+    let _ = mode;
+    let parser = Parser { input, position: 0, depth: 0 };
+    parser.parse_query()
+}
+
+fn push_term(query: &mut Query, term: TextTerm, negated: bool) {
+    if negated {
+        query.negated.push(term);
+    } else {
+        query.terms.push(term);
     }
 }
 

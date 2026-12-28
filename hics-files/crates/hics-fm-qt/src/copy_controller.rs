@@ -2,20 +2,6 @@
 use super::*;
 use crate::worker::recover_worker;
 
-async fn finish_copy(
-    work: impl std::future::Future<Output = ()>,
-    finished: &AtomicBool,
-    cancellation: &CancellationToken,
-) -> Result<(), ()> {
-    let result = recover_worker("copy", work).await;
-    finished.store(true, Ordering::Release);
-    if result.is_err() {
-        // Stop any children still holding a token after the producer unwound.
-        cancellation.cancel();
-    }
-    result
-}
-
 impl qobject::CopyJob {
     fn apply_progress(
         mut self: Pin<&mut Self>,
@@ -722,6 +708,20 @@ impl qobject::CopyJob {
             }));
         });
     }
+}
+
+async fn finish_copy(
+    work: impl std::future::Future<Output = ()>,
+    finished: &AtomicBool,
+    cancellation: &CancellationToken,
+) -> Result<(), ()> {
+    let result = recover_worker("copy", work).await;
+    finished.store(true, Ordering::Release);
+    if result.is_err() {
+        // Stop any children still holding a token after the producer unwound.
+        cancellation.cancel();
+    }
+    result
 }
 
 #[cfg(test)]

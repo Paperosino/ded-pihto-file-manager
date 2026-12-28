@@ -11,16 +11,16 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
+static SAMPLES: Mutex<Vec<(Key, f64)>> = Mutex::new(Vec::new());
 
 struct Sample(Key);
-static SAMPLES: Mutex<Vec<(Key, f64)>> = Mutex::new(Vec::new());
+#[derive(Debug)]
+struct Capture;
 impl HistogramFn for Sample {
     fn record(&self, n: f64) {
         SAMPLES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((self.0.clone(), n));
     }
 }
-#[derive(Debug)]
-struct Capture;
 impl Recorder for Capture {
     fn describe_counter(&self, _: KeyName, _: Option<Unit>, _: SharedString) {}
     fn describe_gauge(&self, _: KeyName, _: Option<Unit>, _: SharedString) {}

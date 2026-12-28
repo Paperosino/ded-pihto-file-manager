@@ -12,31 +12,6 @@ pub(super) use hics_fm_vfs::resolution::{read_pin, retry};
 const WALK: ResolveFlags = ResolveFlags::BENEATH.union(ResolveFlags::NO_MAGICLINKS);
 const DIR: OFlags = OFlags::PATH.union(OFlags::DIRECTORY).union(OFlags::CLOEXEC);
 
-#[must_use = "use the pinned descriptor or propagate the lookup error"]
-pub(super) fn confined(
-    dir: &File,
-    name: impl rustix::path::Arg + Copy,
-    flags: OFlags,
-    mode: Mode,
-    extra: ResolveFlags,
-) -> rustix::io::Result<File> {
-    retry(|| {
-        fs::openat2(
-            dir,
-            name,
-            flags | OFlags::CLOEXEC,
-            mode,
-            WALK | ResolveFlags::NO_SYMLINKS | extra,
-        )
-    })
-    .map(File::from)
-}
-
-#[must_use = "use the pinned descriptor or propagate the lookup error"]
-pub(super) fn entry(path: &Path, flags: OFlags) -> io::Result<File> {
-    VolumeEntry::new(path)?.open(flags)
-}
-
 // Re-resolve the complete relative path on the same volume entry. Pinning
 // just the last directory would hide a rename of one of its ancestors.
 pub(super) struct VolumeEntry {
@@ -64,6 +39,31 @@ impl VolumeEntry {
             ResolveFlags::empty(),
         )?)
     }
+}
+
+#[must_use = "use the pinned descriptor or propagate the lookup error"]
+pub(super) fn confined(
+    dir: &File,
+    name: impl rustix::path::Arg + Copy,
+    flags: OFlags,
+    mode: Mode,
+    extra: ResolveFlags,
+) -> rustix::io::Result<File> {
+    retry(|| {
+        fs::openat2(
+            dir,
+            name,
+            flags | OFlags::CLOEXEC,
+            mode,
+            WALK | ResolveFlags::NO_SYMLINKS | extra,
+        )
+    })
+    .map(File::from)
+}
+
+#[must_use = "use the pinned descriptor or propagate the lookup error"]
+pub(super) fn entry(path: &Path, flags: OFlags) -> io::Result<File> {
+    VolumeEntry::new(path)?.open(flags)
 }
 
 pub(super) fn link_anonymous(file: &File, parent: &File, leaf: &[u8]) -> crate::Result<()> {

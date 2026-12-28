@@ -7,6 +7,8 @@ use std::{future::Future, os::fd::AsRawFd, pin::Pin};
 
 pub(super) const WIRE_BYTES: usize = 5 * size_of::<u64>();
 
+const DIRECTORY_FLAGS: i32 = libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW;
+
 enum Measurement {
     Ready(FilesystemSpace),
     Named(Uri),
@@ -59,8 +61,6 @@ pub(crate) fn query(
         }
     })
 }
-
-const DIRECTORY_FLAGS: i32 = libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW;
 
 fn directory_path(path: &[u8]) -> std::io::Result<&[u8]> {
     // Remove trailing separators so O_NOFOLLOW also protects "link/".

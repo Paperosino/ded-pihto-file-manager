@@ -7,6 +7,9 @@ const STALE_AFTER: Duration = Duration::from_secs(3);
 const MIN_ETA_AGE: Duration = Duration::from_secs(2);
 const MAX_ETA_SECONDS: f64 = 7.0 * 24.0 * 3600.0;
 
+/// One budget for preflight and transfer, including phase transitions.
+pub(crate) const UPDATE_PERIOD: Duration = Duration::from_millis(100);
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Estimate {
     pub speed_bps: Option<f64>,
@@ -108,9 +111,6 @@ impl TransferEstimate {
         Estimate { speed_bps: speed, eta_seconds: eta, stalled: false }
     }
 }
-
-/// One budget for preflight and transfer, including phase transitions.
-pub(crate) const UPDATE_PERIOD: Duration = Duration::from_millis(100);
 
 #[cfg(test)]
 mod tests {

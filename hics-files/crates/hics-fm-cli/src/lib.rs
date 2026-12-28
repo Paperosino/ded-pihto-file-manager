@@ -24,6 +24,20 @@ use std::{
     os::unix::ffi::OsStrExt,
     process::ExitCode,
 };
+use usage::Usage;
+/// Scheduling requested by a command after validation.
+#[derive(Clone, Copy)]
+#[non_exhaustive]
+pub enum RuntimeMode {
+    /// Poll the command on its calling thread.
+    Local,
+    /// Use the host worker pool for listing and metadata.
+    Parallel,
+}
+/// The binary constructs each command's executor only when needed.
+pub type RuntimeFactory = fn(RuntimeMode) -> io::Result<tokio::runtime::Runtime>;
+
+mod usage;
 
 // stderr is the last fallback. A broken diagnostic sink cannot be reported
 // recursively and must not overwrite the original operation's exit status.
@@ -40,20 +54,6 @@ fn report_failure(value: serde_json::Value) {
         stdout_failed(&error);
     }
 }
-
-mod usage;
-use usage::Usage;
-/// Scheduling requested by a command after validation.
-#[derive(Clone, Copy)]
-#[non_exhaustive]
-pub enum RuntimeMode {
-    /// Poll the command on its calling thread.
-    Local,
-    /// Use the host worker pool for listing and metadata.
-    Parallel,
-}
-/// The binary constructs each command's executor only when needed.
-pub type RuntimeFactory = fn(RuntimeMode) -> io::Result<tokio::runtime::Runtime>;
 
 /// Shared command entry for the public binary and its compatibility name.
 pub fn run_cli(factory: RuntimeFactory) -> ExitCode {

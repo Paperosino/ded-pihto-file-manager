@@ -3,6 +3,23 @@ use hics_fm_core::Uri;
 use hics_fm_vfs::{OpContext, VfsError};
 use std::os::fd::AsRawFd;
 
+type Identity = hics_fm_vfs::LocalIdentity;
+
+#[derive(Clone, Copy)]
+pub(crate) enum Creation {
+    Directory(Option<Identity>),
+    File(Identity),
+}
+
+impl Creation {
+    pub(crate) fn expected(self) -> Option<Identity> {
+        match self {
+            Self::Directory(id) => id,
+            Self::File(id) => Some(id),
+        }
+    }
+}
+
 pub(crate) fn create(
     uri: Uri,
     mode: u32,
@@ -34,23 +51,6 @@ pub(crate) fn create_checked(
                 source: std::io::Error::other("missing mkdir identity"),
             })
     })
-}
-
-type Identity = hics_fm_vfs::LocalIdentity;
-
-#[derive(Clone, Copy)]
-pub(crate) enum Creation {
-    Directory(Option<Identity>),
-    File(Identity),
-}
-
-impl Creation {
-    pub(crate) fn expected(self) -> Option<Identity> {
-        match self {
-            Self::Directory(id) => id,
-            Self::File(id) => Some(id),
-        }
-    }
 }
 
 pub(crate) async fn dispatch(

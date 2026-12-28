@@ -19,6 +19,9 @@
 //! cache lookup needs no syscall and costs microseconds.
 use std::path::{Path, PathBuf};
 
+/// How many bytes the magic rules may see (REQ-META-026).
+pub const SNIFF_LIMIT: usize = 8192;
+
 #[derive(Clone, Copy)]
 struct Suffix<'a> {
     rank: (u32, usize, bool),
@@ -42,39 +45,24 @@ pub enum CacheError {
     Format(&'static str),
 }
 
+/// What the interface can tell about an object before any content is read.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ObjectKind {
+    /// A directory.
+    Directory,
+    /// A symbolic link that is not followed.
+    Symlink,
+    /// A pipe, socket or device.
+    Special,
+    /// A regular file.
+    File,
+}
+
 impl From<std::io::Error> for CacheError {
     fn from(error: std::io::Error) -> Self {
         Self::Io(error)
     }
-}
-
-/// Read a big-endian u32 at `offset`, or nothing when it runs past the end.
-fn word(bytes: &[u8], offset: usize) -> Option<u32> {
-    let slice = bytes.get(offset..offset.checked_add(4)?)?;
-    Some(u32::from_be_bytes(slice.try_into().ok()?))
-}
-
-/// Number of stride-wide records that can actually fit after a table count.
-///
-/// The counters in a damaged mime.cache are untrusted 32-bit values. A loop must be
-/// limited by the bytes present in the cache, not by the value supplied by the file.
-fn table_capacity(bytes: &[u8], offset: usize, stride: usize) -> usize {
-    let start = offset.checked_add(4).unwrap_or(usize::MAX);
-    bytes.len().saturating_sub(start) / stride
-}
-
-/// Read a zero-terminated string at `offset`.
-fn text(bytes: &[u8], offset: usize) -> Option<String> {
-    borrowed_text(bytes, offset).map(str::to_owned)
-}
-
-fn borrowed_text(bytes: &[u8], offset: usize) -> Option<&str> {
-    if offset == 0 || offset >= bytes.len() {
-        return None;
-    }
-    let rest = bytes.get(offset..)?;
-    let end = rest.iter().position(|byte| *byte == 0)?;
-    std::str::from_utf8(rest.get(..end)?).ok()
 }
 
 impl MimeCache {
@@ -510,6 +498,37 @@ impl MimeCache {
     }
 }
 
+/// Read a big-endian u32 at `offset`, or nothing when it runs past the end.
+fn word(bytes: &[u8], offset: usize) -> Option<u32> {
+    let slice = bytes.get(offset..offset.checked_add(4)?)?;
+    Some(u32::from_be_bytes(slice.try_into().ok()?))
+}
+
+/// Number of stride-wide records that can actually fit after a table count.
+///
+/// The counters in a damaged mime.cache are untrusted 32-bit values. A loop must be
+/// limited by the bytes present in the cache, not by the value supplied by the file.
+fn table_capacity(bytes: &[u8], offset: usize, stride: usize) -> usize {
+    let start = offset.checked_add(4).unwrap_or(usize::MAX);
+    bytes.len().saturating_sub(start) / stride
+}
+
+/// Read a zero-terminated string at `offset`.
+fn text(bytes: &[u8], offset: usize) -> Option<String> {
+    borrowed_text(bytes, offset).map(str::to_owned)
+}
+
+fn borrowed_text(bytes: &[u8], offset: usize) -> Option<&str> {
+    if offset == 0 || offset >= bytes.len() {
+        return None;
+    }
+    let rest = bytes.get(offset..)?;
+    let end = rest.iter().position(|byte| *byte == 0)?;
+    std::str::from_utf8(rest.get(..end)?).ok()
+}
+
+mod source;
+
 /// The `mime.cache` files in the XDG search order.
 #[must_use]
 pub fn search_paths() -> Vec<PathBuf> {
@@ -617,8 +636,6 @@ pub fn matches_glob(pattern: &str, name: &str) -> bool {
     let name_chars: Vec<char> = name.chars().collect();
     walk(&pattern_chars, &name_chars)
 }
-
-mod source;
 
 /// Open a regular MIME input under its checked parent without following the leaf.
 /// # Errors
@@ -749,20 +766,6 @@ fn lookup_name(cache: Option<&MimeCache>, name: &str) -> Option<String> {
     Some(answer.to_owned())
 }
 
-/// What the interface can tell about an object before any content is read.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum ObjectKind {
-    /// A directory.
-    Directory,
-    /// A symbolic link that is not followed.
-    Symlink,
-    /// A pipe, socket or device.
-    Special,
-    /// A regular file.
-    File,
-}
-
 /// Resolve a MIME type in the order §12.2 prescribes.
 ///
 /// Each step exists for a reason, and the order is not interchangeable:
@@ -801,6 +804,8 @@ pub fn resolve(
     }
     resolve_custom(cache, kind, name, content)
 }
+
+mod elf;
 
 fn resolve_custom(
     cache: Option<&MimeCache>,
@@ -862,8 +867,6 @@ fn resolve_custom(
     standard
 }
 
-mod elf;
-
 // HICS extension. Refine only plain text. Never evaluate shell syntax or
 // run an interpreter supplied in the file.
 fn shebang_env(content: &[u8]) -> Option<&'static str> {
@@ -908,9 +911,6 @@ pub fn text_or_binary(content: Option<&[u8]>) -> &'static str {
     }
     "text/plain"
 }
-
-/// How many bytes the magic rules may see (REQ-META-026).
-pub const SNIFF_LIMIT: usize = 8192;
 
 #[cfg(test)]
 mod tests {

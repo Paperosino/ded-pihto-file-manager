@@ -28,21 +28,6 @@ pub struct CopyPolicy {
     /// Sync completed inode and published directory.
     pub strict_durability: bool,
 }
-impl From<CopyFileOptions> for CopyPolicy {
-    fn from(value: CopyFileOptions) -> Self {
-        Self {
-            reflink: value.reflink,
-            preserve_sparse: value.preserve_sparse,
-            preserve_mode: value.preserve_mode,
-            preserve_owner: value.preserve_owner,
-            preserve_times: value.preserve_times,
-            preserve_xattrs: value.preserve_xattrs,
-            preserve_acl: value.preserve_acl,
-            allow_metadata_warnings: value.allow_metadata_warnings,
-            strict_durability: value.strict_durability,
-        }
-    }
-}
 
 /// Durable copy warnings, independent of the runtime-neutral VFS serialization policy.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -63,6 +48,21 @@ pub struct MetadataWarnings {
     /// S_ISUID/S_ISGID were removed because ownership differs.
     #[serde(default)]
     pub special_bits_cleared: bool,
+}
+impl From<CopyFileOptions> for CopyPolicy {
+    fn from(value: CopyFileOptions) -> Self {
+        Self {
+            reflink: value.reflink,
+            preserve_sparse: value.preserve_sparse,
+            preserve_mode: value.preserve_mode,
+            preserve_owner: value.preserve_owner,
+            preserve_times: value.preserve_times,
+            preserve_xattrs: value.preserve_xattrs,
+            preserve_acl: value.preserve_acl,
+            allow_metadata_warnings: value.allow_metadata_warnings,
+            strict_durability: value.strict_durability,
+        }
+    }
 }
 impl From<hics_fm_vfs::CopyWarnings> for MetadataWarnings {
     fn from(value: hics_fm_vfs::CopyWarnings) -> Self {

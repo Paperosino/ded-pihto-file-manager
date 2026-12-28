@@ -1,10 +1,6 @@
 //! ordering module for model.
 use super::*;
 
-pub(crate) fn secondary_key(code: i32) -> Option<(hics_fm_core::SortField, bool)> {
-    decode_sort_field(code.checked_abs()? - 1).map(|field| (field, code < 0))
-}
-
 struct Projection {
     kept: Vec<usize>,
     candidate_count: usize,
@@ -26,137 +22,6 @@ struct ProjectionJob {
 }
 type ProjectionResult = Result<Projection, hics_fm_core::FilterError>;
 type FilteredIndices = Result<(Vec<usize>, usize), hics_fm_core::FilterError>;
-// Keep comparison transitive even when the owner cancels during a sort.
-// Each run is sorted independently and only the private projection is mutated.
-fn sort_until(
-    entries: &[DirEntry],
-    rows: &mut [usize],
-    sort: EntrySort,
-    mut cancelled: impl FnMut() -> bool,
-) -> Option<()> {
-    const RUN: usize = 2048;
-    for chunk in rows.chunks_mut(RUN) {
-        if cancelled() {
-            return None;
-        }
-        sort_indices(entries, chunk, sort);
-    }
-    let mut width = RUN;
-    let mut scratch = Vec::new();
-    while width < rows.len() {
-        for pair in rows.chunks_mut(width * 2) {
-            if cancelled() {
-                return None;
-            }
-            if pair.len() <= width {
-                continue;
-            }
-            let (left, right) = pair.split_at(width);
-            let compare = |a: &usize, b: &usize| {
-                Some(crate::row::compare_entries(sort, entries.get(*a)?, entries.get(*b)?))
-            };
-            if !compare(left.last()?, right.first()?)?.is_gt() {
-                continue;
-            }
-            scratch.clear();
-            let (mut a, mut b) = (left.iter().peekable(), right.iter().peekable());
-            while let (Some(x), Some(y)) = (a.peek(), b.peek()) {
-                if scratch.len() % RUN == 0 && cancelled() {
-                    return None;
-                }
-                scratch.push(if compare(x, y)?.is_gt() { *b.next()? } else { *a.next()? });
-            }
-            scratch.extend(a.copied());
-            scratch.extend(b.copied());
-            pair.copy_from_slice(&scratch);
-        }
-        width *= 2;
-    }
-    (!cancelled()).then_some(())
-}
-
-pub(super) fn filtered_indices(
-    entries: &[DirEntry],
-    uri: Option<&Uri>,
-    hidden: bool,
-    sort: EntrySort,
-    collapsed: &[String],
-    filter: &mut hics_fm_core::DirFilter,
-    cancel: &CancellationToken,
-) -> Option<FilteredIndices> {
-    // Prepare only visible names. A colon in a regex or ext: filter
-    // does not justify allocating a full path for every entry.
-    let mut sources = Vec::with_capacity(entries.len());
-    let mut names = Vec::with_capacity(entries.len());
-    let mut paths = Vec::new();
-    let needs_paths = filter.needs_paths();
-    let parent = uri.map(Uri::path_bytes).unwrap_or_default();
-    for (index, entry) in entries.iter().enumerate() {
-        if index % 1024 == 0 && cancel.is_cancelled() {
-            return None;
-        }
-        if !hidden && entry.name.is_hidden() {
-            continue;
-        }
-        sources.push(index);
-        names.push(entry.name.display());
-        if needs_paths {
-            let mut bytes = Vec::with_capacity(parent.len() + 1 + entry.name.as_bytes().len());
-            bytes.extend_from_slice(&parent);
-            if !bytes.ends_with(b"/") {
-                bytes.push(b'/');
-            }
-            bytes.extend_from_slice(entry.name.as_bytes());
-            paths.push(
-                String::from_utf8(bytes)
-                    .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()),
-            );
-        }
-    }
-    let mut list = Vec::with_capacity(sources.len());
-    for (index, (&source, name)) in sources.iter().zip(&names).enumerate() {
-        if index % 1024 == 0 && cancel.is_cancelled() {
-            return None;
-        }
-        let Some(entry) = entries.get(source) else {
-            return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
-        };
-        list.push(hics_fm_core::FilterEntry {
-            id: entry.id,
-            name: name.as_ref(),
-            size: entry.size,
-            modified: entry.modified.map(|time| time.sec),
-            kind: match entry.kind {
-                EntryKind::Directory => hics_fm_core::EntryClass::Directory,
-                EntryKind::Symlink => hics_fm_core::EntryClass::Symlink,
-                EntryKind::File => hics_fm_core::EntryClass::File,
-                _ => hics_fm_core::EntryClass::Special,
-            },
-            // The path is the parent plus the name; it is built here rather than kept
-            // per row so a filtered listing does not carry a second string per entry.
-            path: paths.get(index).map(String::as_str),
-        });
-    }
-
-    if cancel.is_cancelled() {
-        return None;
-    }
-    let visible = match filter.apply_until(&list, || cancel.is_cancelled()) {
-        Ok(v) => v?,
-        Err(e) => return Some(Err(e)),
-    };
-    if cancel.is_cancelled() {
-        return None;
-    }
-    let mut kept: Vec<_> = visible
-        .iter()
-        .filter_map(|index| usize::try_from(*index).ok())
-        .filter_map(|index| sources.get(index).copied())
-        .filter(|&i| entries.get(i).is_some_and(|entry| !sort.folded(entry, collapsed)))
-        .collect();
-    sort_until(entries, &mut kept, sort, || cancel.is_cancelled())?;
-    Some(Ok((kept, sources.len())))
-}
 impl ProjectionJob {
     fn launch(
         self,
@@ -225,31 +90,6 @@ impl ProjectionJob {
             .collect();
         Some(Ok(Projection { kept, candidate_count, inserted, removed, order, by_id }))
     }
-}
-
-/// Point at the invalid token in the editor's original text. A size-limit
-/// rejection has no syntax error, so mark the rejected expression as a whole.
-fn regex_error_span(text: &str) -> Option<hics_fm_core::Span> {
-    if text.is_empty() {
-        return None;
-    }
-    if text.len() > 4096 {
-        return Some(0..text.len());
-    }
-    let span = match regex_syntax::Parser::new().parse(text) {
-        Err(regex_syntax::Error::Parse(error)) => *error.span(),
-        Err(regex_syntax::Error::Translate(error)) => *error.span(),
-        _ => return Some(0..text.len()),
-    };
-    let start = span.start.offset;
-    let end = span.end.offset;
-    if start < end {
-        return Some(start..end);
-    }
-    if let Some(ch) = text.get(start..)?.chars().next() {
-        return Some(start..start + ch.len_utf8());
-    }
-    text.char_indices().next_back().map(|(last, _)| last..text.len())
 }
 
 impl qobject::FolderModel {
@@ -908,6 +748,166 @@ impl qobject::FolderModel {
         self.as_mut().set_show_hidden(state.show_hidden);
         self.as_mut().set_sort_descending(state.sort_descending);
     }
+}
+
+pub(crate) fn secondary_key(code: i32) -> Option<(hics_fm_core::SortField, bool)> {
+    decode_sort_field(code.checked_abs()? - 1).map(|field| (field, code < 0))
+}
+// Keep comparison transitive even when the owner cancels during a sort.
+// Each run is sorted independently and only the private projection is mutated.
+fn sort_until(
+    entries: &[DirEntry],
+    rows: &mut [usize],
+    sort: EntrySort,
+    mut cancelled: impl FnMut() -> bool,
+) -> Option<()> {
+    const RUN: usize = 2048;
+    for chunk in rows.chunks_mut(RUN) {
+        if cancelled() {
+            return None;
+        }
+        sort_indices(entries, chunk, sort);
+    }
+    let mut width = RUN;
+    let mut scratch = Vec::new();
+    while width < rows.len() {
+        for pair in rows.chunks_mut(width * 2) {
+            if cancelled() {
+                return None;
+            }
+            if pair.len() <= width {
+                continue;
+            }
+            let (left, right) = pair.split_at(width);
+            let compare = |a: &usize, b: &usize| {
+                Some(crate::row::compare_entries(sort, entries.get(*a)?, entries.get(*b)?))
+            };
+            if !compare(left.last()?, right.first()?)?.is_gt() {
+                continue;
+            }
+            scratch.clear();
+            let (mut a, mut b) = (left.iter().peekable(), right.iter().peekable());
+            while let (Some(x), Some(y)) = (a.peek(), b.peek()) {
+                if scratch.len() % RUN == 0 && cancelled() {
+                    return None;
+                }
+                scratch.push(if compare(x, y)?.is_gt() { *b.next()? } else { *a.next()? });
+            }
+            scratch.extend(a.copied());
+            scratch.extend(b.copied());
+            pair.copy_from_slice(&scratch);
+        }
+        width *= 2;
+    }
+    (!cancelled()).then_some(())
+}
+
+pub(super) fn filtered_indices(
+    entries: &[DirEntry],
+    uri: Option<&Uri>,
+    hidden: bool,
+    sort: EntrySort,
+    collapsed: &[String],
+    filter: &mut hics_fm_core::DirFilter,
+    cancel: &CancellationToken,
+) -> Option<FilteredIndices> {
+    // Prepare only visible names. A colon in a regex or ext: filter
+    // does not justify allocating a full path for every entry.
+    let mut sources = Vec::with_capacity(entries.len());
+    let mut names = Vec::with_capacity(entries.len());
+    let mut paths = Vec::new();
+    let needs_paths = filter.needs_paths();
+    let parent = uri.map(Uri::path_bytes).unwrap_or_default();
+    for (index, entry) in entries.iter().enumerate() {
+        if index % 1024 == 0 && cancel.is_cancelled() {
+            return None;
+        }
+        if !hidden && entry.name.is_hidden() {
+            continue;
+        }
+        sources.push(index);
+        names.push(entry.name.display());
+        if needs_paths {
+            let mut bytes = Vec::with_capacity(parent.len() + 1 + entry.name.as_bytes().len());
+            bytes.extend_from_slice(&parent);
+            if !bytes.ends_with(b"/") {
+                bytes.push(b'/');
+            }
+            bytes.extend_from_slice(entry.name.as_bytes());
+            paths.push(
+                String::from_utf8(bytes)
+                    .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()),
+            );
+        }
+    }
+    let mut list = Vec::with_capacity(sources.len());
+    for (index, (&source, name)) in sources.iter().zip(&names).enumerate() {
+        if index % 1024 == 0 && cancel.is_cancelled() {
+            return None;
+        }
+        let Some(entry) = entries.get(source) else {
+            return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
+        };
+        list.push(hics_fm_core::FilterEntry {
+            id: entry.id,
+            name: name.as_ref(),
+            size: entry.size,
+            modified: entry.modified.map(|time| time.sec),
+            kind: match entry.kind {
+                EntryKind::Directory => hics_fm_core::EntryClass::Directory,
+                EntryKind::Symlink => hics_fm_core::EntryClass::Symlink,
+                EntryKind::File => hics_fm_core::EntryClass::File,
+                _ => hics_fm_core::EntryClass::Special,
+            },
+            // The path is the parent plus the name; it is built here rather than kept
+            // per row so a filtered listing does not carry a second string per entry.
+            path: paths.get(index).map(String::as_str),
+        });
+    }
+
+    if cancel.is_cancelled() {
+        return None;
+    }
+    let visible = match filter.apply_until(&list, || cancel.is_cancelled()) {
+        Ok(v) => v?,
+        Err(e) => return Some(Err(e)),
+    };
+    if cancel.is_cancelled() {
+        return None;
+    }
+    let mut kept: Vec<_> = visible
+        .iter()
+        .filter_map(|index| usize::try_from(*index).ok())
+        .filter_map(|index| sources.get(index).copied())
+        .filter(|&i| entries.get(i).is_some_and(|entry| !sort.folded(entry, collapsed)))
+        .collect();
+    sort_until(entries, &mut kept, sort, || cancel.is_cancelled())?;
+    Some(Ok((kept, sources.len())))
+}
+
+/// Point at the invalid token in the editor's original text. A size-limit
+/// rejection has no syntax error, so mark the rejected expression as a whole.
+fn regex_error_span(text: &str) -> Option<hics_fm_core::Span> {
+    if text.is_empty() {
+        return None;
+    }
+    if text.len() > 4096 {
+        return Some(0..text.len());
+    }
+    let span = match regex_syntax::Parser::new().parse(text) {
+        Err(regex_syntax::Error::Parse(error)) => *error.span(),
+        Err(regex_syntax::Error::Translate(error)) => *error.span(),
+        _ => return Some(0..text.len()),
+    };
+    let start = span.start.offset;
+    let end = span.end.offset;
+    if start < end {
+        return Some(start..end);
+    }
+    if let Some(ch) = text.get(start..)?.chars().next() {
+        return Some(start..start + ch.len_utf8());
+    }
+    text.char_indices().next_back().map(|(last, _)| last..text.len())
 }
 
 #[cfg(test)]

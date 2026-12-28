@@ -6,14 +6,36 @@ use std::{
 };
 const PROCESS: usize = 64;
 const URI: usize = 3;
+static COUNTS: LazyLock<Mutex<Counts>> = LazyLock::new(Mutex::default);
+static HOSTS: LazyLock<Mutex<HashMap<String, HostCounts>>> = LazyLock::new(Mutex::default);
 #[derive(Default)]
 struct Counts {
     total: usize,
     pending: HashMap<String, usize>,
 }
-static COUNTS: LazyLock<Mutex<Counts>> = LazyLock::new(Mutex::default);
 /// A request owns its admission through completion, including cancellation of a blocking worker.
 pub struct Admission(String);
+
+// Reserve both control and data capacity for FTP, and room for asynchronous
+// recovery/cleanup on the other native transports. Two SFTP sessions at most.
+#[derive(Default)]
+struct HostCounts {
+    ranges: Option<std::sync::Arc<tokio::sync::Semaphore>>,
+    sessions: usize,
+    #[cfg(feature = "native-sftp")]
+    ssh: usize,
+}
+pub(crate) struct HostLease(
+    String,
+    std::sync::Arc<tokio::sync::Semaphore>,
+    tokio::sync::OwnedSemaphorePermit,
+    tokio::sync::Semaphore,
+);
+
+// A recovery attempt can overlap a previously stalled connection. Count the
+// SSH transport itself until russh drops its handler, not just Browser objects.
+#[cfg(feature = "native-sftp")]
+pub(crate) struct SshLease(std::sync::Arc<HostLease>);
 impl Admission {
     /// # Errors: returns an error when the operation fails.
     /// Enforce the per-location and process ceilings together.
@@ -58,23 +80,6 @@ impl Drop for Admission {
         }
     }
 }
-
-// Reserve both control and data capacity for FTP, and room for asynchronous
-// recovery/cleanup on the other native transports. Two SFTP sessions at most.
-#[derive(Default)]
-struct HostCounts {
-    ranges: Option<std::sync::Arc<tokio::sync::Semaphore>>,
-    sessions: usize,
-    #[cfg(feature = "native-sftp")]
-    ssh: usize,
-}
-static HOSTS: LazyLock<Mutex<HashMap<String, HostCounts>>> = LazyLock::new(Mutex::default);
-pub(crate) struct HostLease(
-    String,
-    std::sync::Arc<tokio::sync::Semaphore>,
-    tokio::sync::OwnedSemaphorePermit,
-    tokio::sync::Semaphore,
-);
 impl HostLease {
     /// # Errors: returns an error when the operation fails.
     pub(crate) fn reserve(url: &reqwest::Url) -> Result<std::sync::Arc<Self>> {
@@ -131,11 +136,6 @@ impl Drop for HostLease {
         }
     }
 }
-
-// A recovery attempt can overlap a previously stalled connection. Count the
-// SSH transport itself until russh drops its handler, not just Browser objects.
-#[cfg(feature = "native-sftp")]
-pub(crate) struct SshLease(std::sync::Arc<HostLease>);
 
 #[cfg(feature = "native-sftp")]
 impl HostLease {

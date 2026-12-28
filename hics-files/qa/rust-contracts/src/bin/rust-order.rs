@@ -56,9 +56,48 @@ fn inspect(file: &syn::File, mut report: impl FnMut(Group, usize, Group, usize))
     classified
 }
 
+// Compare complete items, including documentation and attributes. Stable
+// sorting checks order within groups except imports, which rustfmt sorts.
+// Macro scope needs separate review.
+fn normalized(source: &str) -> syn::Result<(Option<String>, String)> {
+    use quote::ToTokens;
+    let mut file = syn::parse_file(source)?;
+    file.items.sort_by_cached_key(|item| {
+        let import = matches!(item, Item::Use(_)).then(|| item.to_token_stream().to_string());
+        (group(item), import)
+    });
+    Ok((file.shebang.take(), file.into_token_stream().to_string()))
+}
+
+fn compare(paths: impl Iterator<Item = String>) -> ExitCode {
+    let mut paths = paths.peekable();
+    if paths.peek().is_none() {
+        return ExitCode::from(2);
+    }
+    while let Some(before) = paths.next() {
+        let Some(after) = paths.next() else { return ExitCode::from(2) };
+        let read = |path: &str| -> Result<_, Box<dyn std::error::Error>> {
+            Ok(normalized(&fs::read_to_string(path)?)?)
+        };
+        match (read(&before), read(&after)) {
+            (Ok(a), Ok(b)) if a == b => {},
+            (Ok(_), Ok(_)) => {
+                eprintln!("changed items or group order: {after}");
+                return ExitCode::FAILURE;
+            },
+            (Err(error), _) | (_, Err(error)) => {
+                eprintln!("{before} / {after}: {error}");
+                return ExitCode::from(2);
+            },
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let mut args = env::args().skip(1);
     let strict = match args.next().as_deref() {
+        Some("compare") => return compare(args),
         Some("strict") => true,
         Some("report") => false,
         _ => return ExitCode::from(2),
@@ -99,6 +138,21 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compares_whole_items_with_attributes() -> syn::Result<()> {
+        let original = normalized("#[cfg(test)] fn a() {} struct S; fn b() {}")?;
+        assert_eq!(original, normalized("struct S; #[cfg(test)] fn a() {} fn b() {}")?);
+        for changed in [
+            "struct S; fn a() {} #[cfg(test)] fn b() {}",
+            "struct S; #[cfg(test)] fn a() { run(); } fn b() {}",
+            "struct S; fn b() {} #[cfg(test)] fn a() {}",
+            "struct S; #[cfg(test)] fn a() {}",
+        ] {
+            assert_ne!(original, normalized(changed)?);
+        }
+        Ok(())
+    }
 
     #[test]
     fn ignores_nested_items_and_macro_tokens() -> syn::Result<()> {

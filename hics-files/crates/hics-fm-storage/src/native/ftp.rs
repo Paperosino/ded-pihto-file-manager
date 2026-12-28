@@ -33,58 +33,6 @@ impl Drop for Close {
         }
     }
 }
-async fn socket(addr: SocketAddr, sockets: &Sockets) -> std::io::Result<(TcpStream, link::Link)> {
-    let (stream, link) = tokio::time::timeout(TIMEOUT, link::dial(addr)).await??;
-    let stream = stream.into_std()?;
-    let timeout = Duration::from_secs(link.seconds(TIMEOUT.as_secs()));
-    stream.set_nonblocking(false)?;
-    stream.set_read_timeout(Some(timeout))?;
-    stream.set_write_timeout(Some(timeout))?;
-    sockets
-        .lock()
-        .map_err(|_| std::io::Error::other("closed"))?
-        .as_mut()
-        .ok_or_else(|| std::io::Error::other("closed"))?
-        .push(stream.try_clone()?);
-    Ok((stream, link))
-}
-
-fn secure(
-    stream: TcpStream,
-    host: &str,
-    implicit: bool,
-    choice: CertificateChoice,
-) -> Result<FtpStream> {
-    let roots = tls::roots().map_err(|_| crate::StorageError::FtpTls)?;
-    let provider = tls::provider();
-    let standard = rustls::client::WebPkiServerVerifier::builder_with_provider(
-        Arc::new(roots),
-        provider.clone(),
-    )
-    .build()
-    .map_err(|_| crate::StorageError::FtpTls)?;
-    let config = tls::builder(provider.clone())
-        .map_err(|_| crate::StorageError::FtpTls)?
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(trust::Check { standard, provider, choice }))
-        .with_no_client_auth();
-    let connector = suppaftp::RustlsConnector::from(Arc::new(config));
-    if implicit {
-        let mut secured = FtpStream::connect_secure_implicit_with_stream(stream, connector, host)
-            .map_err(|_| crate::StorageError::FtpTls)?;
-        for command in ["PBSZ 0", "PROT P"] {
-            secured
-                .custom_command(command, &[suppaftp::Status::CommandOk])
-                .map_err(|_| crate::StorageError::FtpTls)?;
-        }
-        Ok(secured)
-    } else {
-        FtpStream::connect_with_stream(stream)
-            .map_err(|_| crate::StorageError::Connection)?
-            .into_secure(connector, host)
-            .map_err(|_| crate::StorageError::FtpTls)
-    }
-}
 
 impl Login {
     async fn run<T: Send + 'static>(
@@ -247,6 +195,58 @@ impl Login {
             Ok(())
         })
         .await
+    }
+}
+async fn socket(addr: SocketAddr, sockets: &Sockets) -> std::io::Result<(TcpStream, link::Link)> {
+    let (stream, link) = tokio::time::timeout(TIMEOUT, link::dial(addr)).await??;
+    let stream = stream.into_std()?;
+    let timeout = Duration::from_secs(link.seconds(TIMEOUT.as_secs()));
+    stream.set_nonblocking(false)?;
+    stream.set_read_timeout(Some(timeout))?;
+    stream.set_write_timeout(Some(timeout))?;
+    sockets
+        .lock()
+        .map_err(|_| std::io::Error::other("closed"))?
+        .as_mut()
+        .ok_or_else(|| std::io::Error::other("closed"))?
+        .push(stream.try_clone()?);
+    Ok((stream, link))
+}
+
+fn secure(
+    stream: TcpStream,
+    host: &str,
+    implicit: bool,
+    choice: CertificateChoice,
+) -> Result<FtpStream> {
+    let roots = tls::roots().map_err(|_| crate::StorageError::FtpTls)?;
+    let provider = tls::provider();
+    let standard = rustls::client::WebPkiServerVerifier::builder_with_provider(
+        Arc::new(roots),
+        provider.clone(),
+    )
+    .build()
+    .map_err(|_| crate::StorageError::FtpTls)?;
+    let config = tls::builder(provider.clone())
+        .map_err(|_| crate::StorageError::FtpTls)?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(trust::Check { standard, provider, choice }))
+        .with_no_client_auth();
+    let connector = suppaftp::RustlsConnector::from(Arc::new(config));
+    if implicit {
+        let mut secured = FtpStream::connect_secure_implicit_with_stream(stream, connector, host)
+            .map_err(|_| crate::StorageError::FtpTls)?;
+        for command in ["PBSZ 0", "PROT P"] {
+            secured
+                .custom_command(command, &[suppaftp::Status::CommandOk])
+                .map_err(|_| crate::StorageError::FtpTls)?;
+        }
+        Ok(secured)
+    } else {
+        FtpStream::connect_with_stream(stream)
+            .map_err(|_| crate::StorageError::Connection)?
+            .into_secure(connector, host)
+            .map_err(|_| crate::StorageError::FtpTls)
     }
 }
 fn binary(ftp: &mut FtpStream) -> Result<()> {

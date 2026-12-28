@@ -16,6 +16,17 @@ pub(super) struct Source {
     #[cfg(test)]
     read_gate: Option<std::sync::Arc<tests::ReadGate>>,
 }
+pub(crate) struct Observation {
+    fd: ReactorFd,
+    names: BTreeMap<i32, Vec<Vec<u8>>>,
+}
+
+/// Application lifetime guard for the shared user-directory observer.
+/// Dropping cancels publication; call `shutdown` to also await its owned worker.
+pub struct ImportantPlacesWatch {
+    cancellation: CancellationToken,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
 impl Source {
     pub(super) fn environment() -> Self {
         let home = super::home_bytes().filter(|bytes| super::path_uri(bytes).is_some());
@@ -39,10 +50,6 @@ impl Source {
         };
         Ok(super::important_places(self.home.as_deref(), &body))
     }
-}
-pub(crate) struct Observation {
-    fd: ReactorFd,
-    names: BTreeMap<i32, Vec<Vec<u8>>>,
 }
 impl Observation {
     // Runs on the blocking pool. Every existing ancestor observes the next path
@@ -117,6 +124,34 @@ impl Observation {
         }
     }
 }
+impl ImportantPlacesWatch {
+    /// Cancel observation and await any already-started bounded configuration read.
+    pub async fn shutdown(self) {
+        if let Err(error) = self.shutdown_checked().await {
+            tracing::warn!(target:"hics_files", cancelled=error.is_cancelled(), "Places observer stopped unexpectedly");
+        }
+    }
+
+    /// Cancel and join the observer, propagating failure to the session supervisor.
+    ///
+    /// # Errors
+    /// Returns the worker join error if the worker panicked or was aborted.
+    pub async fn shutdown_checked(mut self) -> Result<(), tokio::task::JoinError> {
+        self.cancellation.cancel();
+        if let Some(task) = self.task.as_mut() {
+            task.await?;
+        }
+        Ok(())
+    }
+}
+impl Drop for ImportantPlacesWatch {
+    fn drop(&mut self) {
+        self.cancellation.cancel();
+        if let Some(task) = self.task.take() {
+            task.abort();
+        }
+    }
+}
 fn relevant(bytes: &[u8], names: &BTreeMap<i32, Vec<Vec<u8>>>) -> io::Result<bool> {
     let mut rest = bytes;
     let mut dirty = false;
@@ -149,41 +184,6 @@ fn relevant(bytes: &[u8], names: &BTreeMap<i32, Vec<Vec<u8>>>) -> io::Result<boo
         rest = next;
     }
     Ok(dirty)
-}
-
-/// Application lifetime guard for the shared user-directory observer.
-/// Dropping cancels publication; call `shutdown` to also await its owned worker.
-pub struct ImportantPlacesWatch {
-    cancellation: CancellationToken,
-    task: Option<tokio::task::JoinHandle<()>>,
-}
-impl ImportantPlacesWatch {
-    /// Cancel observation and await any already-started bounded configuration read.
-    pub async fn shutdown(self) {
-        if let Err(error) = self.shutdown_checked().await {
-            tracing::warn!(target:"hics_files", cancelled=error.is_cancelled(), "Places observer stopped unexpectedly");
-        }
-    }
-
-    /// Cancel and join the observer, propagating failure to the session supervisor.
-    ///
-    /// # Errors
-    /// Returns the worker join error if the worker panicked or was aborted.
-    pub async fn shutdown_checked(mut self) -> Result<(), tokio::task::JoinError> {
-        self.cancellation.cancel();
-        if let Some(task) = self.task.as_mut() {
-            task.await?;
-        }
-        Ok(())
-    }
-}
-impl Drop for ImportantPlacesWatch {
-    fn drop(&mut self) {
-        self.cancellation.cancel();
-        if let Some(task) = self.task.take() {
-            task.abort();
-        }
-    }
 }
 async fn prepare(source: Source) -> io::Result<(Observation, io::Result<BTreeSet<String>>)> {
     tokio::task::spawn_blocking(move || {

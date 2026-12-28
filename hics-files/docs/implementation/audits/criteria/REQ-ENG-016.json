@@ -2,15 +2,15 @@
   "version": 1,
   "id": "REQ-ENG-016",
   "spec": "| REQ-ENG-016 | Порядок элементов в файле SHOULD быть: `//!` модуля, `use`, `const`/`static`, типы, `impl`, свободные функции, `#[cfg(test)] mod tests`. | SHOULD | предсказуемая навигация | ревью |",
-  "build": "5167a9b9 + локальные правки DSH, Linux x86_64, Rust 1.85.0",
-  "review": "Локальная самопроверка DSH 28.12.2026: syn-парсер проверен положительным и отрицательным фикстурами и строгим/отчётным режимами; массовая перестановка файлов не выполнялась по границам задания. Диагностика run170 на 78e3fe21 с интеграцией DSH до 308ca0e6 и исправлениями вставки.",
+  "build": "1b2a1094 + интеграция 7cb1cb8b и 0acde939 с завершением порядка в 149 файлах, Rust 1.85.0",
+  "review": "Проверены 226 пар исходников до и после перестановки. Разобраны границы макросов. См. audits/eng016-1b2a1094.md. Инвентарь учитывает только верхний уровень каждого файла до раскрытия макросов.",
   "criteria": [
     {
       "condition": "Синтаксическая проверка порядка элементов отличает допустимый порядок от нарушений, включая вложенные элементы, макросы, внешние модули и тестовый модуль",
       "route": "qa/eng-016/acceptance.py → cargo run --manifest-path qa/rust-contracts/Cargo.toml --bin rust-order",
       "check": "python3 -B qa/eng-016/acceptance.py (парсерные self-tests, strict/report на фикстурах, инвентарь workspace)",
       "expected": "Парсер не раскрывает макросы и не обходит вложенные элементы; упорядоченный fixture даёт inversions=0 и strict exit 0, нарушающий fixture — inversions=2 и strict exit 1; report детерминирован",
-      "observed": "PASS parser self-tests, strict/report fixtures, files=567 classified=6844 skipped=484 affected=226 inversions=516",
+      "observed": "Положительные и отрицательные фикстуры strict/report и тесты syn прошли. Сравнение обнаруживает изменение атрибутов, тела и порядка внутри группы функций.",
       "verdict": "PASS",
       "reason": "",
       "basis": "",
@@ -20,14 +20,16 @@
     },
     {
       "condition": "Все Rust-файлы workspace расположены в рекомендуемом порядке: //! модуля, use, const/static, типы, impl, свободные функции, #[cfg(test)] mod tests",
-      "route": "python3 -B scripts/check-rust-order.py",
-      "check": "python3 -B scripts/check-rust-order.py; python3 -B qa/eng-016/acceptance.py (MEASURE eng-016)",
+      "route": "qa/eng-016/acceptance.py → rust-order strict",
+      "check": "python3 -B qa/eng-016/acceptance.py",
       "expected": "0 обратных переходов или явно обоснованные отступления при ревью",
-      "observed": "В run170 обнаружено 516 обратных переходов в 226 из 567 файлов. Проверить порядок либо обосновать отступления. Перечень в eng016-0901.md относится к прежней ревизии.",
-      "verdict": "FAIL",
-      "reason": "Остаются неразобранные отклонения.",
+      "observed": "MEASURE eng-016 files=574 classified=6953 skipped=491 affected=0 inversions=0 (strict workspace inventory)",
+      "verdict": "PASS",
+      "reason": "",
       "basis": "",
-      "probes": []
+      "probes": [
+        "script:eng-016"
+      ]
     }
   ]
 }

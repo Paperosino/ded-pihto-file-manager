@@ -17,6 +17,84 @@ use std::{
     pin::Pin,
     sync::Arc,
 };
+#[derive(Clone, Copy)]
+enum Boundary {
+    Replace,
+    Published,
+    Cancel,
+    Unsupported,
+    WarningAllowed,
+    WarningDenied,
+    ModeChanged,
+}
+struct Backend {
+    boundary: Boundary,
+    retained: PathBuf,
+    cancel: OpContext,
+}
+impl VfsBackend for Backend {
+    fn stat(
+        &self,
+        source: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
+        LocalBackend.stat(source, follow, sync, context)
+    }
+    fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
+        Err(VfsError::Unsupported { op: "list", scheme: "fixture" })
+    }
+    fn set_directory_metadata(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        options: DirectoryMetadataOptions,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send + Sync>>
+    {
+        let from = from.clone();
+        let to = to.clone();
+        let boundary = self.boundary;
+        let retained = self.retained.clone();
+        let cancel = self.cancel.clone();
+        Box::pin(async move {
+            if matches!(boundary, Boundary::Unsupported) {
+                return Err(VfsError::Unsupported {
+                    op: "set_directory_metadata",
+                    scheme: "fixture",
+                });
+            }
+            let mut receipt =
+                LocalBackend.set_directory_metadata(&from, &to, options, context).await?;
+            let path = std::ffi::OsStr::from_bytes(to.local_bytes());
+            match boundary {
+                Boundary::Replace => {
+                    std::fs::rename(path, retained)
+                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+                    std::fs::create_dir(path)
+                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+                },
+                Boundary::Published => {
+                    return Err(VfsError::Published {
+                        uri: to,
+                        source: std::io::Error::from_raw_os_error(libc::EINVAL),
+                    });
+                },
+                Boundary::Cancel => cancel.cancellation.cancel(),
+                Boundary::WarningAllowed | Boundary::WarningDenied => {
+                    receipt.warnings.xattrs_unsupported = true
+                },
+                Boundary::ModeChanged => {
+                    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o710))
+                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?
+                },
+                Boundary::Unsupported => {},
+            }
+            Ok(receipt)
+        })
+    }
+}
 fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
     Uri::from_absolute_bytes(path.as_os_str().as_bytes())
 }
@@ -140,84 +218,6 @@ async fn mkdir_population_then_metadata_restores_initial_directory_times_and_log
     drop(engine);
     assert_eq!(Journal::open(&journal, Limits::default())?.unresolved().count(), 0);
     Ok(())
-}
-#[derive(Clone, Copy)]
-enum Boundary {
-    Replace,
-    Published,
-    Cancel,
-    Unsupported,
-    WarningAllowed,
-    WarningDenied,
-    ModeChanged,
-}
-struct Backend {
-    boundary: Boundary,
-    retained: PathBuf,
-    cancel: OpContext,
-}
-impl VfsBackend for Backend {
-    fn stat(
-        &self,
-        source: &Uri,
-        follow: Follow,
-        sync: StatSync,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
-        LocalBackend.stat(source, follow, sync, context)
-    }
-    fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
-        Err(VfsError::Unsupported { op: "list", scheme: "fixture" })
-    }
-    fn set_directory_metadata(
-        &self,
-        from: &Uri,
-        to: &Uri,
-        options: DirectoryMetadataOptions,
-        context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send + Sync>>
-    {
-        let from = from.clone();
-        let to = to.clone();
-        let boundary = self.boundary;
-        let retained = self.retained.clone();
-        let cancel = self.cancel.clone();
-        Box::pin(async move {
-            if matches!(boundary, Boundary::Unsupported) {
-                return Err(VfsError::Unsupported {
-                    op: "set_directory_metadata",
-                    scheme: "fixture",
-                });
-            }
-            let mut receipt =
-                LocalBackend.set_directory_metadata(&from, &to, options, context).await?;
-            let path = std::ffi::OsStr::from_bytes(to.local_bytes());
-            match boundary {
-                Boundary::Replace => {
-                    std::fs::rename(path, retained)
-                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
-                    std::fs::create_dir(path)
-                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?;
-                },
-                Boundary::Published => {
-                    return Err(VfsError::Published {
-                        uri: to,
-                        source: std::io::Error::from_raw_os_error(libc::EINVAL),
-                    });
-                },
-                Boundary::Cancel => cancel.cancellation.cancel(),
-                Boundary::WarningAllowed | Boundary::WarningDenied => {
-                    receipt.warnings.xattrs_unsupported = true
-                },
-                Boundary::ModeChanged => {
-                    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o710))
-                        .map_err(|source| VfsError::Published { uri: to.clone(), source })?
-                },
-                Boundary::Unsupported => {},
-            }
-            Ok(receipt)
-        })
-    }
 }
 #[tokio::test]
 async fn partial_or_changed_metadata_is_pending_and_late_cancel_or_allowed_warning_commits()

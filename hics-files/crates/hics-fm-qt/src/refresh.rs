@@ -1,124 +1,5 @@
 //! Same-directory refresh. Navigation still creates a distinct view generation.
 use super::*;
-
-// Visibility is a projection, not authority to discard a frozen rename draft.
-fn rename_draft_present(entries: &[DirEntry], id: EntryId, name: &EntryName) -> bool {
-    entries.iter().any(|entry| entry.id == id && entry.name == *name)
-}
-
-fn reconcile(
-    old: &[DirEntry],
-    mut incoming: Vec<DirEntry>,
-    mut serial: u64,
-) -> Result<(Vec<DirEntry>, u64), VfsError> {
-    let by_name: BTreeMap<_, _> = old.iter().map(|entry| (entry.name.as_bytes(), entry)).collect();
-    let old_ids: BTreeSet<_> = old.iter().map(|entry| entry.id).collect();
-    if by_name.len() != old.len()
-        || old_ids.len() != old.len()
-        || old.iter().any(|entry| entry.id.0 > serial)
-    {
-        return Err(VfsError::InvalidInput("invalid old refresh snapshot".into()));
-    }
-    // If every slot is already a validated same-name match, all old IDs
-    // are reserved. No physical rename candidate can win. This also covers
-    // the initial provisional -> complete transition in large folders.
-    if old.len() == incoming.len()
-        && old.iter().zip(&incoming).all(|(a, b)| a.name == b.name && compatible(a, b))
-    {
-        for (previous, entry) in old.iter().zip(&mut incoming) {
-            entry.id = previous.id;
-        }
-        return Ok((incoming, serial));
-    }
-    drop(old_ids);
-    let mut seen = BTreeSet::new();
-    let mut old_physical = BTreeMap::<_, Option<&DirEntry>>::new();
-    let mut new_physical = BTreeMap::<_, usize>::new();
-    for entry in old {
-        if let Some(key) = strong_identity(entry) {
-            old_physical
-                .entry(key)
-                .and_modify(|candidate| *candidate = None)
-                .or_insert(Some(entry));
-        }
-    }
-    for entry in &incoming {
-        if !seen.insert(entry.name.as_bytes()) {
-            return Err(VfsError::InvalidInput("duplicate name in refreshed directory".into()));
-        }
-        if let Some(key) = strong_identity(entry) {
-            *new_physical.entry(key).or_default() += 1;
-        }
-    }
-    // Reserve every same-name match first: provisional records may never cause an ID
-    // to be assigned twice when a strong observation of a renamed inode also appears.
-    let retained: Vec<_> = incoming
-        .iter()
-        .map(|entry| {
-            by_name
-                .get(entry.name.as_bytes())
-                .filter(|old| compatible(old, entry))
-                .map(|entry| entry.id)
-        })
-        .collect();
-    let mut reserved: BTreeSet<_> = retained.iter().flatten().copied().collect();
-    drop(seen);
-    for (entry, retained) in incoming.iter_mut().zip(retained) {
-        let renamed = strong_identity(entry).and_then(|key| {
-            let candidate = old_physical.get(&key).copied().flatten()?;
-            if new_physical.get(&key) != Some(&1) {
-                return None;
-            }
-            (candidate.kind == entry.kind && !reserved.contains(&candidate.id))
-                .then_some(candidate.id)
-        });
-        entry.id = match retained.or(renamed) {
-            Some(id) => {
-                reserved.insert(id);
-                id
-            },
-            None => {
-                serial = serial
-                    .checked_add(1)
-                    .ok_or_else(|| VfsError::InvalidInput("view identity exhausted".into()))?;
-                EntryId(serial)
-            },
-        };
-    }
-    Ok((incoming, serial))
-}
-fn strong_identity(entry: &DirEntry) -> Option<hics_fm_vfs::LocalIdentity> {
-    let identity = entry.local_identity?;
-    identity.birth?;
-    identity.mount_id?;
-    Some(identity)
-}
-fn compatible(old: &DirEntry, entry: &DirEntry) -> bool {
-    old.kind == entry.kind
-        && match (old.local_identity, entry.local_identity) {
-            (Some(a), Some(b)) => {
-                a.device_major == b.device_major
-                    && a.device_minor == b.device_minor
-                    && a.inode == b.inode
-                    && !matches!((a.birth,b.birth),(Some(a),Some(b)) if a!=b)
-                    && !matches!((a.mount_id,b.mount_id),(Some(a),Some(b)) if a!=b)
-            },
-            _ => true, // Provisional raw-name matching is not a filesystem capability.
-        }
-}
-fn projected_entry(entries: &[DirEntry], index: usize) -> Result<&DirEntry, VfsError> {
-    entries.get(index).ok_or_else(|| VfsError::InvalidInput("refresh_projection_index".into()))
-}
-
-fn directory_key(uri: &Uri) -> Result<&[u8], hics_fm_core::UriError> {
-    // Local refresh keys only. Archive URIs are accepted by Uri::parse but are
-    // not local; reject them explicitly instead of slicing the empty
-    // local_bytes() projection as if it were the local root.
-    let bytes = crate::model::local_uri_bytes(uri)?;
-    let end =
-        bytes.iter().rposition(|byte| *byte != b'/').map_or(bytes.len().min(1), |index| index + 1);
-    bytes.get(..end).ok_or(hics_fm_core::UriError::Invalid)
-}
 impl qobject::FolderModel {
     pub fn refresh(self: Pin<&mut Self>) {
         if self.initial_timeout() {
@@ -548,6 +429,125 @@ impl qobject::FolderModel {
             }));
         });
     }
+}
+
+// Visibility is a projection, not authority to discard a frozen rename draft.
+fn rename_draft_present(entries: &[DirEntry], id: EntryId, name: &EntryName) -> bool {
+    entries.iter().any(|entry| entry.id == id && entry.name == *name)
+}
+
+fn reconcile(
+    old: &[DirEntry],
+    mut incoming: Vec<DirEntry>,
+    mut serial: u64,
+) -> Result<(Vec<DirEntry>, u64), VfsError> {
+    let by_name: BTreeMap<_, _> = old.iter().map(|entry| (entry.name.as_bytes(), entry)).collect();
+    let old_ids: BTreeSet<_> = old.iter().map(|entry| entry.id).collect();
+    if by_name.len() != old.len()
+        || old_ids.len() != old.len()
+        || old.iter().any(|entry| entry.id.0 > serial)
+    {
+        return Err(VfsError::InvalidInput("invalid old refresh snapshot".into()));
+    }
+    // If every slot is already a validated same-name match, all old IDs
+    // are reserved. No physical rename candidate can win. This also covers
+    // the initial provisional -> complete transition in large folders.
+    if old.len() == incoming.len()
+        && old.iter().zip(&incoming).all(|(a, b)| a.name == b.name && compatible(a, b))
+    {
+        for (previous, entry) in old.iter().zip(&mut incoming) {
+            entry.id = previous.id;
+        }
+        return Ok((incoming, serial));
+    }
+    drop(old_ids);
+    let mut seen = BTreeSet::new();
+    let mut old_physical = BTreeMap::<_, Option<&DirEntry>>::new();
+    let mut new_physical = BTreeMap::<_, usize>::new();
+    for entry in old {
+        if let Some(key) = strong_identity(entry) {
+            old_physical
+                .entry(key)
+                .and_modify(|candidate| *candidate = None)
+                .or_insert(Some(entry));
+        }
+    }
+    for entry in &incoming {
+        if !seen.insert(entry.name.as_bytes()) {
+            return Err(VfsError::InvalidInput("duplicate name in refreshed directory".into()));
+        }
+        if let Some(key) = strong_identity(entry) {
+            *new_physical.entry(key).or_default() += 1;
+        }
+    }
+    // Reserve every same-name match first: provisional records may never cause an ID
+    // to be assigned twice when a strong observation of a renamed inode also appears.
+    let retained: Vec<_> = incoming
+        .iter()
+        .map(|entry| {
+            by_name
+                .get(entry.name.as_bytes())
+                .filter(|old| compatible(old, entry))
+                .map(|entry| entry.id)
+        })
+        .collect();
+    let mut reserved: BTreeSet<_> = retained.iter().flatten().copied().collect();
+    drop(seen);
+    for (entry, retained) in incoming.iter_mut().zip(retained) {
+        let renamed = strong_identity(entry).and_then(|key| {
+            let candidate = old_physical.get(&key).copied().flatten()?;
+            if new_physical.get(&key) != Some(&1) {
+                return None;
+            }
+            (candidate.kind == entry.kind && !reserved.contains(&candidate.id))
+                .then_some(candidate.id)
+        });
+        entry.id = match retained.or(renamed) {
+            Some(id) => {
+                reserved.insert(id);
+                id
+            },
+            None => {
+                serial = serial
+                    .checked_add(1)
+                    .ok_or_else(|| VfsError::InvalidInput("view identity exhausted".into()))?;
+                EntryId(serial)
+            },
+        };
+    }
+    Ok((incoming, serial))
+}
+fn strong_identity(entry: &DirEntry) -> Option<hics_fm_vfs::LocalIdentity> {
+    let identity = entry.local_identity?;
+    identity.birth?;
+    identity.mount_id?;
+    Some(identity)
+}
+fn compatible(old: &DirEntry, entry: &DirEntry) -> bool {
+    old.kind == entry.kind
+        && match (old.local_identity, entry.local_identity) {
+            (Some(a), Some(b)) => {
+                a.device_major == b.device_major
+                    && a.device_minor == b.device_minor
+                    && a.inode == b.inode
+                    && !matches!((a.birth,b.birth),(Some(a),Some(b)) if a!=b)
+                    && !matches!((a.mount_id,b.mount_id),(Some(a),Some(b)) if a!=b)
+            },
+            _ => true, // Provisional raw-name matching is not a filesystem capability.
+        }
+}
+fn projected_entry(entries: &[DirEntry], index: usize) -> Result<&DirEntry, VfsError> {
+    entries.get(index).ok_or_else(|| VfsError::InvalidInput("refresh_projection_index".into()))
+}
+
+fn directory_key(uri: &Uri) -> Result<&[u8], hics_fm_core::UriError> {
+    // Local refresh keys only. Archive URIs are accepted by Uri::parse but are
+    // not local; reject them explicitly instead of slicing the empty
+    // local_bytes() projection as if it were the local root.
+    let bytes = crate::model::local_uri_bytes(uri)?;
+    let end =
+        bytes.iter().rposition(|byte| *byte != b'/').map_or(bytes.len().min(1), |index| index + 1);
+    bytes.get(..end).ok_or(hics_fm_core::UriError::Invalid)
 }
 
 #[cfg(test)]

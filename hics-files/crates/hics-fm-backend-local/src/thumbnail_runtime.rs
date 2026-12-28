@@ -15,22 +15,6 @@ const L2_MIME_MAX: usize = 1024;
 const L2_IDENTITY_MAX: usize = 256;
 const L2_MAX_EDGE: u32 = 1024;
 
-fn l2_code_byte(codec: &str) -> Option<u8> {
-    match codec {
-        "webp" => Some(0),
-        "avif" => Some(1),
-        _ => None,
-    }
-}
-
-fn l2_code_name(byte: u8) -> Option<&'static str> {
-    match byte {
-        0 => Some("webp"),
-        1 => Some("avif"),
-        _ => None,
-    }
-}
-
 struct L2Record {
     codec: &'static str,
     digest: [u8; 16],
@@ -38,232 +22,6 @@ struct L2Record {
     identity: String,
     width: u32,
     height: u32,
-}
-
-fn l2_record_bytes(
-    codec: &str,
-    digest: &[u8; 16],
-    meta: &ThumbnailMeta,
-    identity: &str,
-    width: u32,
-    height: u32,
-) -> Option<Vec<u8>> {
-    let code = l2_code_byte(codec)?;
-    if meta.uri.len() > L2_URI_MAX
-        || meta.mime_type.len() > L2_MIME_MAX
-        || identity.is_empty()
-        || identity.len() > L2_IDENTITY_MAX
-        || meta.uri.contains('\0')
-        || meta.mime_type.contains('\0')
-        || identity.contains('\0')
-        || width == 0
-        || height == 0
-        || width > L2_MAX_EDGE
-        || height > L2_MAX_EDGE
-    {
-        return None;
-    }
-    let mut out = Vec::new();
-    out.extend_from_slice(L2_RECORD_MAGIC);
-    out.extend_from_slice(digest);
-    out.push(code);
-    out.extend_from_slice(&width.to_le_bytes());
-    out.extend_from_slice(&height.to_le_bytes());
-    out.extend_from_slice(&meta.mtime.to_le_bytes());
-    match meta.size {
-        Some(size) => {
-            out.push(1);
-            out.extend_from_slice(&size.to_le_bytes());
-        },
-        None => out.push(0),
-    }
-    let uri = u32::try_from(meta.uri.len()).ok()?;
-    out.extend_from_slice(&uri.to_le_bytes());
-    out.extend_from_slice(meta.uri.as_bytes());
-    let mime = u32::try_from(meta.mime_type.len()).ok()?;
-    out.extend_from_slice(&mime.to_le_bytes());
-    out.extend_from_slice(meta.mime_type.as_bytes());
-    let id = u32::try_from(identity.len()).ok()?;
-    out.extend_from_slice(&id.to_le_bytes());
-    out.extend_from_slice(identity.as_bytes());
-    (out.len() <= MAX_L2_RECORD_BYTES).then_some(out)
-}
-
-fn l2_take<'a>(bytes: &'a [u8], at: &mut usize, count: usize) -> Option<&'a [u8]> {
-    let end = at.checked_add(count)?;
-    let slice = bytes.get(*at..end)?;
-    *at = end;
-    Some(slice)
-}
-
-fn l2_u32(bytes: &[u8], at: &mut usize) -> Option<u32> {
-    let raw: [u8; 4] = l2_take(bytes, at, 4)?.try_into().ok()?;
-    Some(u32::from_le_bytes(raw))
-}
-
-fn l2_text(bytes: &[u8], at: &mut usize, limit: usize) -> Option<String> {
-    let length = usize::try_from(l2_u32(bytes, at)?).ok()?;
-    if length > limit {
-        return None;
-    }
-    let text = std::str::from_utf8(l2_take(bytes, at, length)?).ok()?;
-    if text.contains('\0') {
-        return None;
-    }
-    Some(text.to_owned())
-}
-
-fn l2_record_parse(bytes: &[u8]) -> Option<L2Record> {
-    if bytes.len() > MAX_L2_RECORD_BYTES {
-        return None;
-    }
-    let mut at = 0usize;
-    if l2_take(bytes, &mut at, L2_RECORD_MAGIC.len())? != L2_RECORD_MAGIC {
-        return None;
-    }
-    let digest: [u8; 16] = l2_take(bytes, &mut at, 16)?.try_into().ok()?;
-    let code = *l2_take(bytes, &mut at, 1)?.first()?;
-    let codec = l2_code_name(code)?;
-    let width = l2_u32(bytes, &mut at)?;
-    let height = l2_u32(bytes, &mut at)?;
-    if width == 0 || height == 0 || width > L2_MAX_EDGE || height > L2_MAX_EDGE {
-        return None;
-    }
-    let mtime = i64::from_le_bytes(l2_take(bytes, &mut at, 8)?.try_into().ok()?);
-    let size_flag = *l2_take(bytes, &mut at, 1)?.first()?;
-    let size = match size_flag {
-        0 => None,
-        1 => {
-            let raw: [u8; 8] = l2_take(bytes, &mut at, 8)?.try_into().ok()?;
-            Some(u64::from_le_bytes(raw))
-        },
-        _ => return None,
-    };
-    let uri = l2_text(bytes, &mut at, L2_URI_MAX)?;
-    let mime_type = l2_text(bytes, &mut at, L2_MIME_MAX)?;
-    let identity = l2_text(bytes, &mut at, L2_IDENTITY_MAX)?;
-    if identity.is_empty() || at != bytes.len() {
-        return None;
-    }
-    Some(L2Record {
-        codec,
-        digest,
-        meta: ThumbnailMeta { uri, mtime, size, mime_type },
-        identity,
-        width,
-        height,
-    })
-}
-
-fn l2_name(uri: &str, codec: &str) -> Option<String> {
-    let extension = ThumbnailCache::l2_extension(codec)?;
-    Some(format!("{}.{extension}", hics_fm_core::md5_hex(uri.as_bytes())))
-}
-
-fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Option<()> {
-    out.extend(u32::try_from(data.len()).ok()?.to_be_bytes());
-    out.extend(kind);
-    out.extend(data);
-    let mut checked = Vec::with_capacity(data.len() + 4);
-    checked.extend(kind);
-    checked.extend(data);
-    out.extend(crc32(&checked).to_be_bytes());
-    Some(())
-}
-fn annotate(
-    png: &[u8],
-    meta: &ThumbnailMeta,
-    identity: &str,
-    width: u32,
-    height: u32,
-    failed: Option<i64>,
-) -> Option<Vec<u8>> {
-    png_fields(png)?;
-    // The decoder normalizes to 8-bit sRGB. Do not relabel unconverted inputs.
-    if png.get(24) != Some(&8) {
-        return None;
-    }
-    let w = u32::from_be_bytes(png.get(16..20)?.try_into().ok()?);
-    let h = u32::from_be_bytes(png.get(20..24)?.try_into().ok()?);
-    if w.max(h) > width.max(height) || w.min(h) > width.min(height) {
-        return None;
-    }
-    if meta.uri.len() > 16 * 1024
-        || meta.mime_type.len() > 1024
-        || identity.len() > 256
-        || identity.contains('\0')
-        || width == 0
-        || height == 0
-    {
-        return None;
-    }
-    let mut fields = vec![
-        ("Thumb::URI", meta.uri.clone()),
-        ("Thumb::MTime", meta.mtime.to_string()),
-        ("Thumb::Mimetype", meta.mime_type.clone()),
-        ("Software", SOFTWARE.to_owned()),
-        ("Hics::SourceIdentity", identity.to_owned()),
-        ("Hics::SourceWidth", width.to_string()),
-        ("Hics::SourceHeight", height.to_string()),
-    ];
-    if let Some(size) = meta.size {
-        fields.push(("Thumb::Size", size.to_string()));
-    }
-    if let Some(failed) = failed {
-        fields.push(("Thumb::Failed", failed.to_string()));
-    }
-    let mut out = png.get(..8)?.to_vec();
-    let mut offset = 8;
-    while offset < png.len() {
-        let length = u32::from_be_bytes(png.get(offset..offset + 4)?.try_into().ok()?) as usize;
-        let next = offset.checked_add(length)?.checked_add(12)?;
-        let kind = png.get(offset + 4..offset + 8)?;
-        // Keep only raster structure and transparency. Never forward opaque source
-        // chunks (eXIf, iCCP, XMP, comments, timestamps or private extensions).
-        if kind == b"IEND" {
-            for (key, value) in &fields {
-                if value.contains('\0') {
-                    return None;
-                }
-                chunk(&mut out, b"tEXt", &[key.as_bytes(), b"\0", value.as_bytes()].concat())?;
-            }
-        }
-        if matches!(kind, b"IHDR" | b"PLTE" | b"tRNS" | b"IDAT" | b"IEND") {
-            out.extend(png.get(offset..next)?);
-            if kind == b"IHDR" {
-                chunk(&mut out, b"sRGB", &[0])?;
-            }
-        }
-        offset = next;
-    }
-    (out.len() <= MAX_PNG_BYTES && parse_metadata(&out).is_some()).then_some(out)
-}
-
-/// Annotate already sandbox-decoded PNG bytes. This validates structure, not raster data.
-#[must_use]
-pub fn annotate_thumbnail(
-    png: &[u8],
-    meta: &ThumbnailMeta,
-    identity: &str,
-    width: u32,
-    height: u32,
-) -> Option<Vec<u8>> {
-    annotate(png, meta, identity, width, height, None)
-}
-/// Read the application's stronger source identity and actual source dimensions.
-#[must_use]
-pub fn runtime_metadata(png: &[u8]) -> Option<(String, u32, u32)> {
-    let fields = png_fields(png)?;
-    let field = |key| fields.iter().find_map(|(k, v)| (*k == key).then_some(*v));
-    let identity = field("Hics::SourceIdentity")?;
-    if identity.len() > 256 {
-        return None;
-    }
-    Some((
-        identity.to_owned(),
-        field("Hics::SourceWidth")?.parse().ok()?,
-        field("Hics::SourceHeight")?.parse().ok()?,
-    ))
 }
 
 /// Holds a nonblocking interprocess admission lock for one private, owner-0700 namespace.
@@ -758,6 +516,248 @@ impl PrivateThumbnailSession {
         self.retire(&self.fail, OsStr::new(&thumbnail_name(uri)))?;
         Ok(())
     }
+}
+
+fn l2_code_byte(codec: &str) -> Option<u8> {
+    match codec {
+        "webp" => Some(0),
+        "avif" => Some(1),
+        _ => None,
+    }
+}
+
+fn l2_code_name(byte: u8) -> Option<&'static str> {
+    match byte {
+        0 => Some("webp"),
+        1 => Some("avif"),
+        _ => None,
+    }
+}
+
+fn l2_record_bytes(
+    codec: &str,
+    digest: &[u8; 16],
+    meta: &ThumbnailMeta,
+    identity: &str,
+    width: u32,
+    height: u32,
+) -> Option<Vec<u8>> {
+    let code = l2_code_byte(codec)?;
+    if meta.uri.len() > L2_URI_MAX
+        || meta.mime_type.len() > L2_MIME_MAX
+        || identity.is_empty()
+        || identity.len() > L2_IDENTITY_MAX
+        || meta.uri.contains('\0')
+        || meta.mime_type.contains('\0')
+        || identity.contains('\0')
+        || width == 0
+        || height == 0
+        || width > L2_MAX_EDGE
+        || height > L2_MAX_EDGE
+    {
+        return None;
+    }
+    let mut out = Vec::new();
+    out.extend_from_slice(L2_RECORD_MAGIC);
+    out.extend_from_slice(digest);
+    out.push(code);
+    out.extend_from_slice(&width.to_le_bytes());
+    out.extend_from_slice(&height.to_le_bytes());
+    out.extend_from_slice(&meta.mtime.to_le_bytes());
+    match meta.size {
+        Some(size) => {
+            out.push(1);
+            out.extend_from_slice(&size.to_le_bytes());
+        },
+        None => out.push(0),
+    }
+    let uri = u32::try_from(meta.uri.len()).ok()?;
+    out.extend_from_slice(&uri.to_le_bytes());
+    out.extend_from_slice(meta.uri.as_bytes());
+    let mime = u32::try_from(meta.mime_type.len()).ok()?;
+    out.extend_from_slice(&mime.to_le_bytes());
+    out.extend_from_slice(meta.mime_type.as_bytes());
+    let id = u32::try_from(identity.len()).ok()?;
+    out.extend_from_slice(&id.to_le_bytes());
+    out.extend_from_slice(identity.as_bytes());
+    (out.len() <= MAX_L2_RECORD_BYTES).then_some(out)
+}
+
+fn l2_take<'a>(bytes: &'a [u8], at: &mut usize, count: usize) -> Option<&'a [u8]> {
+    let end = at.checked_add(count)?;
+    let slice = bytes.get(*at..end)?;
+    *at = end;
+    Some(slice)
+}
+
+fn l2_u32(bytes: &[u8], at: &mut usize) -> Option<u32> {
+    let raw: [u8; 4] = l2_take(bytes, at, 4)?.try_into().ok()?;
+    Some(u32::from_le_bytes(raw))
+}
+
+fn l2_text(bytes: &[u8], at: &mut usize, limit: usize) -> Option<String> {
+    let length = usize::try_from(l2_u32(bytes, at)?).ok()?;
+    if length > limit {
+        return None;
+    }
+    let text = std::str::from_utf8(l2_take(bytes, at, length)?).ok()?;
+    if text.contains('\0') {
+        return None;
+    }
+    Some(text.to_owned())
+}
+
+fn l2_record_parse(bytes: &[u8]) -> Option<L2Record> {
+    if bytes.len() > MAX_L2_RECORD_BYTES {
+        return None;
+    }
+    let mut at = 0usize;
+    if l2_take(bytes, &mut at, L2_RECORD_MAGIC.len())? != L2_RECORD_MAGIC {
+        return None;
+    }
+    let digest: [u8; 16] = l2_take(bytes, &mut at, 16)?.try_into().ok()?;
+    let code = *l2_take(bytes, &mut at, 1)?.first()?;
+    let codec = l2_code_name(code)?;
+    let width = l2_u32(bytes, &mut at)?;
+    let height = l2_u32(bytes, &mut at)?;
+    if width == 0 || height == 0 || width > L2_MAX_EDGE || height > L2_MAX_EDGE {
+        return None;
+    }
+    let mtime = i64::from_le_bytes(l2_take(bytes, &mut at, 8)?.try_into().ok()?);
+    let size_flag = *l2_take(bytes, &mut at, 1)?.first()?;
+    let size = match size_flag {
+        0 => None,
+        1 => {
+            let raw: [u8; 8] = l2_take(bytes, &mut at, 8)?.try_into().ok()?;
+            Some(u64::from_le_bytes(raw))
+        },
+        _ => return None,
+    };
+    let uri = l2_text(bytes, &mut at, L2_URI_MAX)?;
+    let mime_type = l2_text(bytes, &mut at, L2_MIME_MAX)?;
+    let identity = l2_text(bytes, &mut at, L2_IDENTITY_MAX)?;
+    if identity.is_empty() || at != bytes.len() {
+        return None;
+    }
+    Some(L2Record {
+        codec,
+        digest,
+        meta: ThumbnailMeta { uri, mtime, size, mime_type },
+        identity,
+        width,
+        height,
+    })
+}
+
+fn l2_name(uri: &str, codec: &str) -> Option<String> {
+    let extension = ThumbnailCache::l2_extension(codec)?;
+    Some(format!("{}.{extension}", hics_fm_core::md5_hex(uri.as_bytes())))
+}
+
+fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Option<()> {
+    out.extend(u32::try_from(data.len()).ok()?.to_be_bytes());
+    out.extend(kind);
+    out.extend(data);
+    let mut checked = Vec::with_capacity(data.len() + 4);
+    checked.extend(kind);
+    checked.extend(data);
+    out.extend(crc32(&checked).to_be_bytes());
+    Some(())
+}
+fn annotate(
+    png: &[u8],
+    meta: &ThumbnailMeta,
+    identity: &str,
+    width: u32,
+    height: u32,
+    failed: Option<i64>,
+) -> Option<Vec<u8>> {
+    png_fields(png)?;
+    // The decoder normalizes to 8-bit sRGB. Do not relabel unconverted inputs.
+    if png.get(24) != Some(&8) {
+        return None;
+    }
+    let w = u32::from_be_bytes(png.get(16..20)?.try_into().ok()?);
+    let h = u32::from_be_bytes(png.get(20..24)?.try_into().ok()?);
+    if w.max(h) > width.max(height) || w.min(h) > width.min(height) {
+        return None;
+    }
+    if meta.uri.len() > 16 * 1024
+        || meta.mime_type.len() > 1024
+        || identity.len() > 256
+        || identity.contains('\0')
+        || width == 0
+        || height == 0
+    {
+        return None;
+    }
+    let mut fields = vec![
+        ("Thumb::URI", meta.uri.clone()),
+        ("Thumb::MTime", meta.mtime.to_string()),
+        ("Thumb::Mimetype", meta.mime_type.clone()),
+        ("Software", SOFTWARE.to_owned()),
+        ("Hics::SourceIdentity", identity.to_owned()),
+        ("Hics::SourceWidth", width.to_string()),
+        ("Hics::SourceHeight", height.to_string()),
+    ];
+    if let Some(size) = meta.size {
+        fields.push(("Thumb::Size", size.to_string()));
+    }
+    if let Some(failed) = failed {
+        fields.push(("Thumb::Failed", failed.to_string()));
+    }
+    let mut out = png.get(..8)?.to_vec();
+    let mut offset = 8;
+    while offset < png.len() {
+        let length = u32::from_be_bytes(png.get(offset..offset + 4)?.try_into().ok()?) as usize;
+        let next = offset.checked_add(length)?.checked_add(12)?;
+        let kind = png.get(offset + 4..offset + 8)?;
+        // Keep only raster structure and transparency. Never forward opaque source
+        // chunks (eXIf, iCCP, XMP, comments, timestamps or private extensions).
+        if kind == b"IEND" {
+            for (key, value) in &fields {
+                if value.contains('\0') {
+                    return None;
+                }
+                chunk(&mut out, b"tEXt", &[key.as_bytes(), b"\0", value.as_bytes()].concat())?;
+            }
+        }
+        if matches!(kind, b"IHDR" | b"PLTE" | b"tRNS" | b"IDAT" | b"IEND") {
+            out.extend(png.get(offset..next)?);
+            if kind == b"IHDR" {
+                chunk(&mut out, b"sRGB", &[0])?;
+            }
+        }
+        offset = next;
+    }
+    (out.len() <= MAX_PNG_BYTES && parse_metadata(&out).is_some()).then_some(out)
+}
+
+/// Annotate already sandbox-decoded PNG bytes. This validates structure, not raster data.
+#[must_use]
+pub fn annotate_thumbnail(
+    png: &[u8],
+    meta: &ThumbnailMeta,
+    identity: &str,
+    width: u32,
+    height: u32,
+) -> Option<Vec<u8>> {
+    annotate(png, meta, identity, width, height, None)
+}
+/// Read the application's stronger source identity and actual source dimensions.
+#[must_use]
+pub fn runtime_metadata(png: &[u8]) -> Option<(String, u32, u32)> {
+    let fields = png_fields(png)?;
+    let field = |key| fields.iter().find_map(|(k, v)| (*k == key).then_some(*v));
+    let identity = field("Hics::SourceIdentity")?;
+    if identity.len() > 256 {
+        return None;
+    }
+    Some((
+        identity.to_owned(),
+        field("Hics::SourceWidth")?.parse().ok()?,
+        field("Hics::SourceHeight")?.parse().ok()?,
+    ))
 }
 
 #[cfg(test)]

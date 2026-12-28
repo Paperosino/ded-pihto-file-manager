@@ -81,6 +81,9 @@ mod qobject {
     impl cxx_qt::Threading for TrashModel {}
 }
 
+#[cfg(test)]
+pub(crate) static LATE_PROGRESS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 /// Rust state behind the QML object.
 #[derive(Default)]
 pub struct TrashModelRust {
@@ -102,13 +105,6 @@ pub struct TrashModelRust {
     total_size: QString,
 }
 
-impl Drop for TrashModelRust {
-    fn drop(&mut self) {
-        self.job_token.cancel();
-        self.lifetime.cancel();
-    }
-}
-
 // Keep the authoritative records with the displayed snapshot. A key from QML
 // can only select a row. It cannot supply a path or a new identity.
 type Displayed = std::sync::Arc<std::collections::HashMap<String, trash::TrashEntry>>;
@@ -117,6 +113,267 @@ struct Snapshot {
     entries: String,
     problems: String,
     displayed: Displayed,
+}
+
+enum Job {
+    Refresh,
+    Purge(i32, CancellationToken),
+    Restore(CancellationToken),
+}
+
+impl Drop for TrashModelRust {
+    fn drop(&mut self) {
+        self.job_token.cancel();
+        self.lifetime.cancel();
+    }
+}
+
+impl qobject::TrashModel {
+    /// Run one job on the blocking pool, then reload the snapshot.
+    fn run_job<F>(self: Pin<&mut Self>, job: F)
+    where
+        F: FnOnce() -> Result<(), String> + Send + 'static,
+    {
+        self.start_job(
+            async move {
+                tokio::time::timeout(
+                    std::time::Duration::from_secs(2),
+                    tokio::task::spawn_blocking(job),
+                )
+                .await
+                .map_err(|_| "blocking timeout".to_string())?
+                .map_err(|error| blocking_failure("trash.refresh", error))?
+                .map(|()| None)
+            },
+            Job::Refresh,
+        );
+    }
+
+    fn start_job<F>(mut self: Pin<&mut Self>, job: F, kind: Job)
+    where
+        F: std::future::Future<Output = Result<Option<String>, String>> + Send + 'static,
+    {
+        if *self.busy() {
+            return;
+        }
+        let Some(runtime) = crate::runtime_handle() else {
+            return;
+        };
+        self.as_mut().set_busy(true);
+        self.as_mut().set_error(QString::default());
+        self.as_mut().set_purge_cancelled(false);
+        self.as_mut().set_purge_done(0);
+        self.as_mut().set_restore_cancelled(false);
+        self.as_mut().set_restore_stopping(false);
+        self.as_mut().set_purge_total(0);
+        let restoring = matches!(kind, Job::Restore(_));
+        match kind {
+            Job::Refresh => {},
+            Job::Restore(token) => {
+                self.as_mut().rust_mut().job_token = token;
+                self.as_mut().set_restore_active(true);
+            },
+            Job::Purge(total, token) => {
+                self.as_mut().rust_mut().job_token = token;
+                self.as_mut().set_purge_total(total);
+                self.as_mut().set_purge_active(true);
+            },
+        }
+        let qt = self.qt_thread();
+        let fallback = self.qt_thread();
+        let lifetime = self.rust().lifetime.clone();
+        let work = async move {
+            let outcome = job.await;
+            if restoring {
+                let cancelled = matches!(outcome, Ok(None));
+                crate::delivery(qt.queue(move |mut model| {
+                    crate::require_gui_thread();
+                    model.as_mut().set_restore_cancelled(cancelled);
+                    model.as_mut().set_restore_active(false);
+                    model.as_mut().set_restore_stopping(false);
+                }));
+            }
+            let (snapshot, total) = read_panel(&lifetime).await;
+            crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
+                crate::require_gui_thread();
+                let restored = outcome.as_ref().ok().and_then(Option::as_ref).map(QString::from);
+                if let Err(message) = outcome.as_ref().and(snapshot.as_ref()) {
+                    model.as_mut().set_error(QString::from(message));
+                }
+                if let Ok(snapshot) = snapshot {
+                    let count = i32::try_from(snapshot.displayed.len()).unwrap_or(i32::MAX);
+                    model.as_mut().rust_mut().displayed = snapshot.displayed;
+                    model.as_mut().set_entries(QString::from(&snapshot.entries));
+                    model.as_mut().set_problems(QString::from(&snapshot.problems));
+                    model.as_mut().set_total_size(QString::from(&total));
+                    model.as_mut().set_count(count);
+                }
+                model.as_mut().set_busy(false);
+                if let Some(folder) = restored {
+                    model.as_mut().restored(&folder);
+                }
+            }));
+        };
+        runtime.spawn(async move {
+            // Cover the snapshot and progress bookkeeping outside the mutation guard.
+            if crate::worker::recover_worker("trash.job", work).await.is_err() {
+                crate::delivery(fallback.queue(move |mut model| {
+                    crate::require_gui_thread();
+                    model.as_mut().set_error(QString::from("trash_worker_failed"));
+                    model.as_mut().set_restore_cancelled(false);
+                    model.as_mut().set_restore_stopping(false);
+                    model.as_mut().set_restore_active(false);
+                    model.as_mut().set_purge_cancelled(false);
+                    model.as_mut().set_purge_active(false);
+                    model.as_mut().set_busy(false);
+                }));
+            }
+        });
+    }
+
+    /// Re-read the trash without changing it.
+    pub fn refresh(self: Pin<&mut Self>) {
+        self.run_job(|| Ok(()));
+    }
+
+    /// Restore one entry. An empty `alternative` means "use the recorded path".
+    pub fn restore(self: Pin<&mut Self>, name: &QString, alternative: &QString) {
+        let name = name.to_string();
+        let alternative = alternative.to_string();
+        self.start_restore(name, Some(alternative));
+    }
+
+    fn start_restore(self: Pin<&mut Self>, key: String, alternative: Option<String>) {
+        let token = CancellationToken::new();
+        #[cfg(test)]
+        if panic_probe_enabled() && key == "arc024-fault" {
+            let stop = token.clone();
+            return self.start_job(
+                async move {
+                    stop.cancelled().await;
+                    std::panic::resume_unwind(Box::new("private payload"))
+                },
+                Job::Restore(token),
+            );
+        }
+        let job = restore_confirmed(self.rust().displayed.clone(), key, alternative, token.clone());
+        self.start_job(guarded_job("trash.restore", job), Job::Restore(token));
+    }
+
+    /// Ask the worker to stop before the mutation crosses its commit boundary.
+    pub fn cancel_restore(mut self: Pin<&mut Self>) {
+        if *self.restore_active() && !*self.restore_stopping() {
+            self.rust().job_token.cancel();
+            self.as_mut().set_restore_stopping(true);
+        }
+    }
+
+    /// Request cancellation between entries. The progress count only includes
+    /// confirmed receipts, including any in flight when the user pressed Stop.
+    pub fn cancel_purge(mut self: Pin<&mut Self>) {
+        if *self.purge_active() && !*self.purge_cancelled() {
+            self.rust().job_token.cancel();
+            self.as_mut().set_purge_cancelled(true);
+        }
+    }
+
+    fn start_purge<F>(self: Pin<&mut Self>, total: i32, keys: F)
+    where
+        F: std::future::Future<Output = Result<Vec<String>, String>> + Send + 'static,
+    {
+        if total < 1 || *self.busy() {
+            return;
+        }
+        let token = CancellationToken::new();
+        let work = token.clone();
+        let displayed = self.rust().displayed.clone();
+        let qt = self.qt_thread();
+        let task = async move {
+            let mut done = 0;
+            let mut last = std::time::Instant::now();
+            // Keep the committed count outside the unwind boundary.
+            let result = guarded_job("trash.purge", async {
+                #[cfg(test)]
+                if panic_probe_enabled() {
+                    work.cancelled().await;
+                    std::panic::resume_unwind(Box::new("private payload"))
+                }
+                match keys.await {
+                    Ok(keys) if i32::try_from(keys.len()) == Ok(total) => {
+                        purge_confirmed(displayed, keys, &work, || {
+                            done += 1;
+                            if last.elapsed() >= std::time::Duration::from_millis(100) {
+                                last = std::time::Instant::now();
+                                let count = done;
+                                crate::delivery(qt.queue(move |mut model| {
+                                    crate::require_gui_thread();
+                                    model.as_mut().set_purge_done(count);
+                                }));
+                            }
+                        })
+                        .await
+                    },
+                    Ok(_) => Err("trash selection changed".to_owned()),
+                    Err(error) => Err(error),
+                }
+            })
+            .await;
+            let cancelled = result.is_ok() && done < total && work.is_cancelled();
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                model.as_mut().set_purge_done(done);
+                model.as_mut().set_purge_cancelled(cancelled);
+                model.as_mut().set_purge_active(false);
+            }));
+            result.map(|()| None)
+        };
+        self.start_job(task, Job::Purge(total, token));
+    }
+
+    /// Permanently delete one entry.
+    pub fn purge(self: Pin<&mut Self>, name: &QString) {
+        let key = name.to_string();
+        self.start_purge(1, async move { Ok(vec![key]) });
+    }
+
+    /// Only purge entries displayed at confirmation. Later arrivals are untouched.
+    pub fn empty_all(self: Pin<&mut Self>) {
+        let snapshot = self.entries().to_string();
+        let total = *self.count();
+        self.start_purge(total, async move {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(move || {
+                    let rows: Vec<serde_json::Value> =
+                        serde_json::from_str(&snapshot).map_err(|e| e.to_string())?;
+                    rows.into_iter()
+                        .map(|row| {
+                            row.get("key")
+                                .and_then(|v| v.as_str())
+                                .map(str::to_owned)
+                                .ok_or_else(|| "invalid trash key".to_owned())
+                        })
+                        .collect::<Result<Vec<_>, String>>()
+                }),
+            )
+            .await
+            .map_err(|_| "blocking timeout".to_string())?
+            .map_err(|e| blocking_failure("trash.selection", e))?
+        });
+    }
+
+    /// Absolute path of the home trash directory (for "open trash folder").
+    pub fn location(&self) -> QString {
+        trash::home_trash()
+            .map(|path| QString::from(&path.to_string_lossy().into_owned()))
+            .unwrap_or_default()
+    }
+
+    /// Restore one entry under a name that does not collide.
+    pub fn restore_with_alternative(self: Pin<&mut Self>, name: &QString) {
+        let name = name.to_string();
+        self.start_restore(name, None);
+    }
 }
 
 fn entry_key(entry: &trash::TrashEntry, payload: Option<(u64, u64, i64, i64)>) -> String {
@@ -419,263 +676,6 @@ async fn guarded_job<T>(
         .await
         .unwrap_or_else(|()| Err("trash_worker_failed".to_owned()))
 }
-
-enum Job {
-    Refresh,
-    Purge(i32, CancellationToken),
-    Restore(CancellationToken),
-}
-
-impl qobject::TrashModel {
-    /// Run one job on the blocking pool, then reload the snapshot.
-    fn run_job<F>(self: Pin<&mut Self>, job: F)
-    where
-        F: FnOnce() -> Result<(), String> + Send + 'static,
-    {
-        self.start_job(
-            async move {
-                tokio::time::timeout(
-                    std::time::Duration::from_secs(2),
-                    tokio::task::spawn_blocking(job),
-                )
-                .await
-                .map_err(|_| "blocking timeout".to_string())?
-                .map_err(|error| blocking_failure("trash.refresh", error))?
-                .map(|()| None)
-            },
-            Job::Refresh,
-        );
-    }
-
-    fn start_job<F>(mut self: Pin<&mut Self>, job: F, kind: Job)
-    where
-        F: std::future::Future<Output = Result<Option<String>, String>> + Send + 'static,
-    {
-        if *self.busy() {
-            return;
-        }
-        let Some(runtime) = crate::runtime_handle() else {
-            return;
-        };
-        self.as_mut().set_busy(true);
-        self.as_mut().set_error(QString::default());
-        self.as_mut().set_purge_cancelled(false);
-        self.as_mut().set_purge_done(0);
-        self.as_mut().set_restore_cancelled(false);
-        self.as_mut().set_restore_stopping(false);
-        self.as_mut().set_purge_total(0);
-        let restoring = matches!(kind, Job::Restore(_));
-        match kind {
-            Job::Refresh => {},
-            Job::Restore(token) => {
-                self.as_mut().rust_mut().job_token = token;
-                self.as_mut().set_restore_active(true);
-            },
-            Job::Purge(total, token) => {
-                self.as_mut().rust_mut().job_token = token;
-                self.as_mut().set_purge_total(total);
-                self.as_mut().set_purge_active(true);
-            },
-        }
-        let qt = self.qt_thread();
-        let fallback = self.qt_thread();
-        let lifetime = self.rust().lifetime.clone();
-        let work = async move {
-            let outcome = job.await;
-            if restoring {
-                let cancelled = matches!(outcome, Ok(None));
-                crate::delivery(qt.queue(move |mut model| {
-                    crate::require_gui_thread();
-                    model.as_mut().set_restore_cancelled(cancelled);
-                    model.as_mut().set_restore_active(false);
-                    model.as_mut().set_restore_stopping(false);
-                }));
-            }
-            let (snapshot, total) = read_panel(&lifetime).await;
-            crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
-                crate::require_gui_thread();
-                let restored = outcome.as_ref().ok().and_then(Option::as_ref).map(QString::from);
-                if let Err(message) = outcome.as_ref().and(snapshot.as_ref()) {
-                    model.as_mut().set_error(QString::from(message));
-                }
-                if let Ok(snapshot) = snapshot {
-                    let count = i32::try_from(snapshot.displayed.len()).unwrap_or(i32::MAX);
-                    model.as_mut().rust_mut().displayed = snapshot.displayed;
-                    model.as_mut().set_entries(QString::from(&snapshot.entries));
-                    model.as_mut().set_problems(QString::from(&snapshot.problems));
-                    model.as_mut().set_total_size(QString::from(&total));
-                    model.as_mut().set_count(count);
-                }
-                model.as_mut().set_busy(false);
-                if let Some(folder) = restored {
-                    model.as_mut().restored(&folder);
-                }
-            }));
-        };
-        runtime.spawn(async move {
-            // Cover the snapshot and progress bookkeeping outside the mutation guard.
-            if crate::worker::recover_worker("trash.job", work).await.is_err() {
-                crate::delivery(fallback.queue(move |mut model| {
-                    crate::require_gui_thread();
-                    model.as_mut().set_error(QString::from("trash_worker_failed"));
-                    model.as_mut().set_restore_cancelled(false);
-                    model.as_mut().set_restore_stopping(false);
-                    model.as_mut().set_restore_active(false);
-                    model.as_mut().set_purge_cancelled(false);
-                    model.as_mut().set_purge_active(false);
-                    model.as_mut().set_busy(false);
-                }));
-            }
-        });
-    }
-
-    /// Re-read the trash without changing it.
-    pub fn refresh(self: Pin<&mut Self>) {
-        self.run_job(|| Ok(()));
-    }
-
-    /// Restore one entry. An empty `alternative` means "use the recorded path".
-    pub fn restore(self: Pin<&mut Self>, name: &QString, alternative: &QString) {
-        let name = name.to_string();
-        let alternative = alternative.to_string();
-        self.start_restore(name, Some(alternative));
-    }
-
-    fn start_restore(self: Pin<&mut Self>, key: String, alternative: Option<String>) {
-        let token = CancellationToken::new();
-        #[cfg(test)]
-        if panic_probe_enabled() && key == "arc024-fault" {
-            let stop = token.clone();
-            return self.start_job(
-                async move {
-                    stop.cancelled().await;
-                    std::panic::resume_unwind(Box::new("private payload"))
-                },
-                Job::Restore(token),
-            );
-        }
-        let job = restore_confirmed(self.rust().displayed.clone(), key, alternative, token.clone());
-        self.start_job(guarded_job("trash.restore", job), Job::Restore(token));
-    }
-
-    /// Ask the worker to stop before the mutation crosses its commit boundary.
-    pub fn cancel_restore(mut self: Pin<&mut Self>) {
-        if *self.restore_active() && !*self.restore_stopping() {
-            self.rust().job_token.cancel();
-            self.as_mut().set_restore_stopping(true);
-        }
-    }
-
-    /// Request cancellation between entries. The progress count only includes
-    /// confirmed receipts, including any in flight when the user pressed Stop.
-    pub fn cancel_purge(mut self: Pin<&mut Self>) {
-        if *self.purge_active() && !*self.purge_cancelled() {
-            self.rust().job_token.cancel();
-            self.as_mut().set_purge_cancelled(true);
-        }
-    }
-
-    fn start_purge<F>(self: Pin<&mut Self>, total: i32, keys: F)
-    where
-        F: std::future::Future<Output = Result<Vec<String>, String>> + Send + 'static,
-    {
-        if total < 1 || *self.busy() {
-            return;
-        }
-        let token = CancellationToken::new();
-        let work = token.clone();
-        let displayed = self.rust().displayed.clone();
-        let qt = self.qt_thread();
-        let task = async move {
-            let mut done = 0;
-            let mut last = std::time::Instant::now();
-            // Keep the committed count outside the unwind boundary.
-            let result = guarded_job("trash.purge", async {
-                #[cfg(test)]
-                if panic_probe_enabled() {
-                    work.cancelled().await;
-                    std::panic::resume_unwind(Box::new("private payload"))
-                }
-                match keys.await {
-                    Ok(keys) if i32::try_from(keys.len()) == Ok(total) => {
-                        purge_confirmed(displayed, keys, &work, || {
-                            done += 1;
-                            if last.elapsed() >= std::time::Duration::from_millis(100) {
-                                last = std::time::Instant::now();
-                                let count = done;
-                                crate::delivery(qt.queue(move |mut model| {
-                                    crate::require_gui_thread();
-                                    model.as_mut().set_purge_done(count);
-                                }));
-                            }
-                        })
-                        .await
-                    },
-                    Ok(_) => Err("trash selection changed".to_owned()),
-                    Err(error) => Err(error),
-                }
-            })
-            .await;
-            let cancelled = result.is_ok() && done < total && work.is_cancelled();
-            crate::delivery(qt.queue(move |mut model| {
-                crate::require_gui_thread();
-                model.as_mut().set_purge_done(done);
-                model.as_mut().set_purge_cancelled(cancelled);
-                model.as_mut().set_purge_active(false);
-            }));
-            result.map(|()| None)
-        };
-        self.start_job(task, Job::Purge(total, token));
-    }
-
-    /// Permanently delete one entry.
-    pub fn purge(self: Pin<&mut Self>, name: &QString) {
-        let key = name.to_string();
-        self.start_purge(1, async move { Ok(vec![key]) });
-    }
-
-    /// Only purge entries displayed at confirmation. Later arrivals are untouched.
-    pub fn empty_all(self: Pin<&mut Self>) {
-        let snapshot = self.entries().to_string();
-        let total = *self.count();
-        self.start_purge(total, async move {
-            tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                tokio::task::spawn_blocking(move || {
-                    let rows: Vec<serde_json::Value> =
-                        serde_json::from_str(&snapshot).map_err(|e| e.to_string())?;
-                    rows.into_iter()
-                        .map(|row| {
-                            row.get("key")
-                                .and_then(|v| v.as_str())
-                                .map(str::to_owned)
-                                .ok_or_else(|| "invalid trash key".to_owned())
-                        })
-                        .collect::<Result<Vec<_>, String>>()
-                }),
-            )
-            .await
-            .map_err(|_| "blocking timeout".to_string())?
-            .map_err(|e| blocking_failure("trash.selection", e))?
-        });
-    }
-
-    /// Absolute path of the home trash directory (for "open trash folder").
-    pub fn location(&self) -> QString {
-        trash::home_trash()
-            .map(|path| QString::from(&path.to_string_lossy().into_owned()))
-            .unwrap_or_default()
-    }
-
-    /// Restore one entry under a name that does not collide.
-    pub fn restore_with_alternative(self: Pin<&mut Self>, name: &QString) {
-        let name = name.to_string();
-        self.start_restore(name, None);
-    }
-}
-
-#[cfg(test)]
-pub(crate) static LATE_PROGRESS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 #[cfg(test)]
 pub(crate) fn panic_probe_enabled() -> bool {

@@ -15,6 +15,21 @@ use std::{
 };
 const STREAM_READ: u32 = 1024 * 1024;
 
+impl StreamDestination for crate::LocalBackend {
+    fn copy_file_from_stream(
+        &self,
+        source: &Uri,
+        stream: StreamSource,
+        target: &Uri,
+        options: CopyFileOptions,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send + Sync>,
+    > {
+        copy_stream(source.clone(), stream, target.clone(), options, context)
+    }
+}
+
 fn copy_stream(
     from: Uri,
     stream: StreamSource,
@@ -257,21 +272,6 @@ fn copy_stream_inner(
     let mut receipt = CopyReceipt::new(logical_bytes, CopyMethod::ArchiveStream, false);
     receipt.published_identity = published_identity;
     Ok(receipt)
-}
-
-impl StreamDestination for crate::LocalBackend {
-    fn copy_file_from_stream(
-        &self,
-        source: &Uri,
-        stream: StreamSource,
-        target: &Uri,
-        options: CopyFileOptions,
-        context: OpContext,
-    ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send + Sync>,
-    > {
-        copy_stream(source.clone(), stream, target.clone(), options, context)
-    }
 }
 
 #[cfg(test)]

@@ -16,6 +16,7 @@ use std::{
 const BUDGET: usize = 20 * 1024 * 1024;
 const MAX_ITEMS: usize = 5000;
 const HEADER: &[u8] = b"HICS-LIST\x02";
+const BOOK: &str = "connections.toml";
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Book {
@@ -42,127 +43,9 @@ struct Snapshot {
     date: u64,
     items: Vec<Item>,
 }
-const BOOK: &str = "connections.toml";
 struct Store {
     dir: fs::File,
     cache: fs::File,
-}
-fn private(path: &Path) -> Result<fs::File> {
-    let dir = state_directory(path, true).map_err(|_| InvalidProfile)?;
-    let meta = dir.metadata().map_err(|_| InvalidProfile)?;
-    if meta.uid() != rustix::process::geteuid().as_raw() {
-        return Err(InvalidProfile);
-    }
-    if meta.mode() & 0o077 != 0 {
-        rustix::fs::fchmod(&dir, Mode::RWXU).map_err(|_| InvalidProfile)?;
-    }
-    Ok(dir)
-}
-fn leaf(dir: &fs::File, name: &str, flags: OFlags, mode: Mode) -> std::io::Result<fs::File> {
-    if matches!(name, "" | "." | "..") || name.contains('/') {
-        return Err(std::io::ErrorKind::InvalidInput.into());
-    }
-    let flags = if flags.contains(OFlags::PATH) {
-        flags
-    } else {
-        flags | OFlags::NONBLOCK | OFlags::NOCTTY
-    };
-    Ok(fs::File::from(retry(|| {
-        openat2(
-            dir,
-            name,
-            flags | OFlags::CLOEXEC | OFlags::NOFOLLOW,
-            mode,
-            ResolveFlags::BENEATH
-                | ResolveFlags::NO_MAGICLINKS
-                | ResolveFlags::NO_SYMLINKS
-                | ResolveFlags::NO_XDEV,
-        )
-    })?))
-}
-fn verify(dir: &fs::File, name: &str, file: &fs::File) -> Result<()> {
-    let m = file.metadata().map_err(|_| InvalidProfile)?;
-    let current = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).map_err(|_| InvalidProfile)?;
-    if (m.dev(), m.ino(), 1) != (current.st_dev, current.st_ino, current.st_nlink) {
-        return Err(crate::StorageError::Changed);
-    }
-    Ok(())
-}
-fn atomic(dir: &fs::File, name: &str, bytes: &[u8]) -> Result<()> {
-    if name.contains('/') || matches!(name, "" | "." | "..") {
-        return Err(InvalidProfile);
-    }
-    let stage = format!(".pending-{}", ulid::Ulid::new());
-    let mut tmp =
-        leaf(dir, &stage, OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL, Mode::RUSR | Mode::WUSR)
-            .map_err(|_| InvalidProfile)?;
-    let result = (|| -> Result<()> {
-        tmp.write_all(bytes).and_then(|()| tmp.sync_all()).map_err(|_| InvalidProfile)?;
-        verify(dir, &stage, &tmp)?;
-        renameat(dir, stage.as_str(), dir, name).map_err(|_| InvalidProfile)
-    })();
-    if result.is_err() && verify(dir, &stage, &tmp).is_ok() {
-        unlinkat(dir, stage.as_str(), AtFlags::empty()).map_err(|_| InvalidProfile)?;
-    }
-    result?;
-    dir.sync_all().map_err(|_| InvalidProfile)
-}
-fn existing(path: &Path) -> Result<Option<fs::File>> {
-    match state_directory(path, false) {
-        Ok(dir) => Ok(Some(dir)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(_) => Err(InvalidProfile),
-    }
-}
-/// # Errors: returns an error when the operation fails.
-pub(crate) fn bytes(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
-    let Some(dir) = existing(path.parent().ok_or(InvalidProfile)?)? else { return Ok(None) };
-    let name = path.file_name().and_then(|s| s.to_str()).ok_or(InvalidProfile)?;
-    bytes_at(&dir, name, max)
-}
-fn bytes_at(dir: &fs::File, name: &str, max: usize) -> Result<Option<Vec<u8>>> {
-    let file = match leaf(dir, name, OFlags::RDONLY, Mode::empty()) {
-        Ok(file) => file,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(InvalidProfile),
-    };
-    let meta = file.metadata().map_err(|_| InvalidProfile)?;
-    if !meta.is_file()
-        || meta.mode() & 0o077 != 0
-        || meta.uid() != rustix::process::geteuid().as_raw()
-        || meta.nlink() != 1
-    {
-        return Err(InvalidProfile);
-    }
-    if meta.len() > max as u64 {
-        return Err(crate::StorageError::Limit);
-    }
-    let mut data = Vec::new();
-    file.take(max as u64 + 1).read_to_end(&mut data).map_err(|_| InvalidProfile)?;
-    if data.len() > max {
-        return Err(crate::StorageError::Limit);
-    }
-    Ok(Some(data))
-}
-fn valid(profile: &Profile) -> bool {
-    profile.id.parse::<ulid::Ulid>().is_ok()
-        && profile.user.len() <= 512
-        && !profile.user.contains(':')
-        && !profile.user.chars().any(char::is_control)
-        && matches!(profile.auth.as_str(), "agent" | "password" | "anonymous")
-        && super::address(&profile.address).is_ok()
-}
-fn read_book(dir: &fs::File) -> Result<Book> {
-    let Some(data) = bytes_at(dir, BOOK, 1024 * 1024)? else {
-        return Ok(Book { version: 1, connection: vec![] });
-    };
-    let book: Book =
-        toml::from_str(std::str::from_utf8(&data).map_err(|_| crate::StorageError::Profile)?)
-            .map_err(|_| crate::StorageError::Profile)?;
-    if book.version != 1 || book.connection.len() > 128 || !book.connection.iter().all(valid) {
-        return Err(crate::StorageError::Profile);
-    }
-    Ok(book)
 }
 impl Store {
     fn new(dir: PathBuf, cache: PathBuf) -> Result<Self> {
@@ -363,6 +246,123 @@ impl Store {
         }
         Ok(json!({"places":book.connection}))
     }
+}
+fn private(path: &Path) -> Result<fs::File> {
+    let dir = state_directory(path, true).map_err(|_| InvalidProfile)?;
+    let meta = dir.metadata().map_err(|_| InvalidProfile)?;
+    if meta.uid() != rustix::process::geteuid().as_raw() {
+        return Err(InvalidProfile);
+    }
+    if meta.mode() & 0o077 != 0 {
+        rustix::fs::fchmod(&dir, Mode::RWXU).map_err(|_| InvalidProfile)?;
+    }
+    Ok(dir)
+}
+fn leaf(dir: &fs::File, name: &str, flags: OFlags, mode: Mode) -> std::io::Result<fs::File> {
+    if matches!(name, "" | "." | "..") || name.contains('/') {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    }
+    let flags = if flags.contains(OFlags::PATH) {
+        flags
+    } else {
+        flags | OFlags::NONBLOCK | OFlags::NOCTTY
+    };
+    Ok(fs::File::from(retry(|| {
+        openat2(
+            dir,
+            name,
+            flags | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+            mode,
+            ResolveFlags::BENEATH
+                | ResolveFlags::NO_MAGICLINKS
+                | ResolveFlags::NO_SYMLINKS
+                | ResolveFlags::NO_XDEV,
+        )
+    })?))
+}
+fn verify(dir: &fs::File, name: &str, file: &fs::File) -> Result<()> {
+    let m = file.metadata().map_err(|_| InvalidProfile)?;
+    let current = statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).map_err(|_| InvalidProfile)?;
+    if (m.dev(), m.ino(), 1) != (current.st_dev, current.st_ino, current.st_nlink) {
+        return Err(crate::StorageError::Changed);
+    }
+    Ok(())
+}
+fn atomic(dir: &fs::File, name: &str, bytes: &[u8]) -> Result<()> {
+    if name.contains('/') || matches!(name, "" | "." | "..") {
+        return Err(InvalidProfile);
+    }
+    let stage = format!(".pending-{}", ulid::Ulid::new());
+    let mut tmp =
+        leaf(dir, &stage, OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL, Mode::RUSR | Mode::WUSR)
+            .map_err(|_| InvalidProfile)?;
+    let result = (|| -> Result<()> {
+        tmp.write_all(bytes).and_then(|()| tmp.sync_all()).map_err(|_| InvalidProfile)?;
+        verify(dir, &stage, &tmp)?;
+        renameat(dir, stage.as_str(), dir, name).map_err(|_| InvalidProfile)
+    })();
+    if result.is_err() && verify(dir, &stage, &tmp).is_ok() {
+        unlinkat(dir, stage.as_str(), AtFlags::empty()).map_err(|_| InvalidProfile)?;
+    }
+    result?;
+    dir.sync_all().map_err(|_| InvalidProfile)
+}
+fn existing(path: &Path) -> Result<Option<fs::File>> {
+    match state_directory(path, false) {
+        Ok(dir) => Ok(Some(dir)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(InvalidProfile),
+    }
+}
+/// # Errors: returns an error when the operation fails.
+pub(crate) fn bytes(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
+    let Some(dir) = existing(path.parent().ok_or(InvalidProfile)?)? else { return Ok(None) };
+    let name = path.file_name().and_then(|s| s.to_str()).ok_or(InvalidProfile)?;
+    bytes_at(&dir, name, max)
+}
+fn bytes_at(dir: &fs::File, name: &str, max: usize) -> Result<Option<Vec<u8>>> {
+    let file = match leaf(dir, name, OFlags::RDONLY, Mode::empty()) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(InvalidProfile),
+    };
+    let meta = file.metadata().map_err(|_| InvalidProfile)?;
+    if !meta.is_file()
+        || meta.mode() & 0o077 != 0
+        || meta.uid() != rustix::process::geteuid().as_raw()
+        || meta.nlink() != 1
+    {
+        return Err(InvalidProfile);
+    }
+    if meta.len() > max as u64 {
+        return Err(crate::StorageError::Limit);
+    }
+    let mut data = Vec::new();
+    file.take(max as u64 + 1).read_to_end(&mut data).map_err(|_| InvalidProfile)?;
+    if data.len() > max {
+        return Err(crate::StorageError::Limit);
+    }
+    Ok(Some(data))
+}
+fn valid(profile: &Profile) -> bool {
+    profile.id.parse::<ulid::Ulid>().is_ok()
+        && profile.user.len() <= 512
+        && !profile.user.contains(':')
+        && !profile.user.chars().any(char::is_control)
+        && matches!(profile.auth.as_str(), "agent" | "password" | "anonymous")
+        && super::address(&profile.address).is_ok()
+}
+fn read_book(dir: &fs::File) -> Result<Book> {
+    let Some(data) = bytes_at(dir, BOOK, 1024 * 1024)? else {
+        return Ok(Book { version: 1, connection: vec![] });
+    };
+    let book: Book =
+        toml::from_str(std::str::from_utf8(&data).map_err(|_| crate::StorageError::Profile)?)
+            .map_err(|_| crate::StorageError::Profile)?;
+    if book.version != 1 || book.connection.len() > 128 || !book.connection.iter().all(valid) {
+        return Err(crate::StorageError::Profile);
+    }
+    Ok(book)
 }
 /// # Errors: returns an error when the operation fails.
 pub(super) fn action(action: &str, input: &str) -> Result<Value> {

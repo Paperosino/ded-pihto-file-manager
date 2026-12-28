@@ -2,16 +2,6 @@
 use crate::sys::access::{Acl, remove_attribute, set_attribute};
 use crate::sys::acl_wire::{DEFAULT_ACL, read_attribute};
 
-fn read_optional_acl(read: impl FnOnce() -> std::io::Result<Acl>) -> std::io::Result<Option<Acl>> {
-    match read() {
-        Ok(acl) => Ok(Some(acl)),
-        // ENODATA means the attribute is absent, not a failed read. Keep it distinct
-        // from EOPNOTSUPP/other I/O errors, which must still fail the copy.
-        Err(error) if error.raw_os_error() == Some(libc::ENODATA) => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
 use hics_fm_core::Uri;
 use hics_fm_vfs::{CopyFileOptions, CopyWarnings, OpContext, VfsError};
 use std::{ffi::CString, fs::File, io};
@@ -29,6 +19,14 @@ struct Attribute {
 enum DefaultAcl {
     Clear,
     Install(Vec<u8>),
+}
+
+pub(crate) struct Snapshot {
+    attributes: Vec<Attribute>,
+    acl: Option<Acl>,
+    default_acl: Option<DefaultAcl>,
+    allow_warnings: bool,
+    warnings: CopyWarnings,
 }
 
 impl DefaultAcl {
@@ -65,34 +63,6 @@ impl DefaultAcl {
                 result => result,
             },
         }
-    }
-}
-
-pub(crate) struct Snapshot {
-    attributes: Vec<Attribute>,
-    acl: Option<Acl>,
-    default_acl: Option<DefaultAcl>,
-    allow_warnings: bool,
-    warnings: CopyWarnings,
-}
-fn copy_raw_attribute(name: &[u8]) -> bool {
-    !matches!(name, b"security.selinux" | b"system.posix_acl_access" | b"system.posix_acl_default")
-}
-fn limit() -> VfsError {
-    VfsError::InvalidInput("copy extended metadata exceeds bounded snapshot limits".into())
-}
-fn metadata_error(error: io::Error, uri: &Uri) -> VfsError {
-    if matches!(error.raw_os_error(), Some(libc::EOPNOTSUPP | libc::ENOSYS)) {
-        VfsError::Unsupported { op: "copy extended metadata preservation", scheme: "file" }
-    } else {
-        VfsError::from_io(error, uri)
-    }
-}
-pub(crate) fn write_error(error: io::Error, uri: &Uri, is_nfs: impl FnOnce() -> bool) -> VfsError {
-    if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) && is_nfs() {
-        VfsError::NfsMetadataDenied { uri: uri.clone(), source: error }
-    } else {
-        metadata_error(error, uri)
     }
 }
 
@@ -304,6 +274,36 @@ impl Snapshot {
             self.apply_acls(target, uri, true)?;
         }
         Ok(warnings)
+    }
+}
+
+fn read_optional_acl(read: impl FnOnce() -> std::io::Result<Acl>) -> std::io::Result<Option<Acl>> {
+    match read() {
+        Ok(acl) => Ok(Some(acl)),
+        // ENODATA means the attribute is absent, not a failed read. Keep it distinct
+        // from EOPNOTSUPP/other I/O errors, which must still fail the copy.
+        Err(error) if error.raw_os_error() == Some(libc::ENODATA) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+fn copy_raw_attribute(name: &[u8]) -> bool {
+    !matches!(name, b"security.selinux" | b"system.posix_acl_access" | b"system.posix_acl_default")
+}
+fn limit() -> VfsError {
+    VfsError::InvalidInput("copy extended metadata exceeds bounded snapshot limits".into())
+}
+fn metadata_error(error: io::Error, uri: &Uri) -> VfsError {
+    if matches!(error.raw_os_error(), Some(libc::EOPNOTSUPP | libc::ENOSYS)) {
+        VfsError::Unsupported { op: "copy extended metadata preservation", scheme: "file" }
+    } else {
+        VfsError::from_io(error, uri)
+    }
+}
+pub(crate) fn write_error(error: io::Error, uri: &Uri, is_nfs: impl FnOnce() -> bool) -> VfsError {
+    if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) && is_nfs() {
+        VfsError::NfsMetadataDenied { uri: uri.clone(), source: error }
+    } else {
+        metadata_error(error, uri)
     }
 }
 

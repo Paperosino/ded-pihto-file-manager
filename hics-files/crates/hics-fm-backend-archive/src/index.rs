@@ -11,6 +11,32 @@ use std::io::{Read, Seek, SeekFrom};
 pub(super) trait Input: Read + Seek + Send + Sync {
     fn backing_file(&self) -> Option<&std::fs::File>;
 }
+
+struct Directory {
+    count: u64,
+    offset: u64,
+    size: u64,
+    end: u64,
+}
+
+#[derive(Clone)]
+pub(super) struct Record {
+    pub path: Vec<u8>,
+    pub raw: Vec<u8>,
+    pub unicode: Option<String>,
+    pub dir: bool,
+    pub method: u16,
+    pub flags: u16,
+    pub size: u64,
+    pub compressed: u64,
+    pub offset: u64,
+    /// TAR headers are checksummed, but TAR has no member CRC.
+    pub crc: Option<u32>,
+    pub special: bool,
+    pub opaque_metadata: bool,
+    pub modified: Option<i64>,
+    pub mode: Option<u32>,
+}
 impl Input for std::fs::File {
     fn backing_file(&self) -> Option<&std::fs::File> {
         Some(self)
@@ -41,13 +67,6 @@ fn dword(b: &[u8], i: usize) -> Result<u32> {
 }
 fn wide(b: &[u8], i: usize) -> Result<u64> {
     Ok(u64::from_le_bytes(number(b, i)?))
-}
-
-struct Directory {
-    count: u64,
-    offset: u64,
-    size: u64,
-    end: u64,
 }
 fn locate(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<Directory> {
     if let Some(ctx) = ctx {
@@ -136,25 +155,6 @@ fn locate(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<Directory> 
         return invalid("absent EOCD");
     }
     invalid(excessive.unwrap_or("missing, oversized or inconsistent ZIP directory"))
-}
-
-#[derive(Clone)]
-pub(super) struct Record {
-    pub path: Vec<u8>,
-    pub raw: Vec<u8>,
-    pub unicode: Option<String>,
-    pub dir: bool,
-    pub method: u16,
-    pub flags: u16,
-    pub size: u64,
-    pub compressed: u64,
-    pub offset: u64,
-    /// TAR headers are checksummed, but TAR has no member CRC.
-    pub crc: Option<u32>,
-    pub special: bool,
-    pub opaque_metadata: bool,
-    pub modified: Option<i64>,
-    pub mode: Option<u32>,
 }
 // ZIP DOS dates are local wall time. A DST fold or gap is not a unique instant.
 fn dos_time(date: u16, time: u16) -> Option<i64> {

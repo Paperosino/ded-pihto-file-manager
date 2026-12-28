@@ -1,8 +1,11 @@
 //! Shared transport policy. Only the FTPS caller can offer session-scoped trust.
+pub(super) use profile::webdav;
 use rustls::{
     ClientConfig, ConfigBuilder, RootCertStore, WantsVerifier, crypto::CryptoProvider, version,
 };
 use std::sync::Arc;
+
+const VERSIONS: &[&rustls::SupportedProtocolVersion] = &[&version::TLS13, &version::TLS12];
 
 /// # Errors: returns an error when the operation fails.
 pub(super) fn roots() -> super::Result<RootCertStore> {
@@ -32,16 +35,13 @@ pub(super) fn provider() -> Arc<CryptoProvider> {
     Arc::new(crypto)
 }
 
-const VERSIONS: &[&rustls::SupportedProtocolVersion] = &[&version::TLS13, &version::TLS12];
+mod profile;
 /// # Errors: returns an error when the operation fails.
 pub(super) fn builder(
     crypto: Arc<CryptoProvider>,
 ) -> Result<ConfigBuilder<ClientConfig, WantsVerifier>, rustls::Error> {
     ClientConfig::builder_with_provider(crypto).with_protocol_versions(VERSIONS)
 }
-
-mod profile;
-pub(super) use profile::webdav;
 
 #[cfg(test)]
 mod tests {

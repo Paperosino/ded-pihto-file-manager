@@ -20,6 +20,58 @@ const STEP: u8 = 1;
 const DIRECT: u8 = 2;
 const START: u8 = 3;
 const PUBLISH: u8 = 4;
+
+#[derive(Default)]
+struct State {
+    permission: Option<bool>,
+    total: Option<u64>,
+    covered: u64,
+    transferred: u64,
+}
+impl State {
+    fn observe(&mut self, mut packet: &[u8], to: &Uri, cx: &OpContext) -> io::Result<u8> {
+        let event = u8::get(&mut packet)?;
+        let total = Option::<u64>::get(&mut packet)?;
+        let covered = u64::get(&mut packet)?;
+        let data = Option::<u64>::get(&mut packet)?;
+        let [finalizing @ 0..=1] = packet else { return Err(invalid()) };
+        match event {
+            DIRECT
+                if cx.direct_copy_confirmed
+                    && self.total.is_none()
+                    && self.permission.is_none() => {},
+            START if self.total.is_none() && total.is_some() => self.total = total,
+            PUBLISH if self.total.is_some() && self.permission.is_none() && *finalizing == 1 => {},
+            STEP => {},
+            _ => return Err(invalid()),
+        }
+        let delta = covered.checked_sub(self.covered).ok_or_else(invalid)?;
+        let written =
+            data.unwrap_or(self.transferred).checked_sub(self.transferred).ok_or_else(invalid)?;
+        if total != self.total || covered > total.unwrap_or_default() || written > delta {
+            return Err(invalid());
+        }
+        self.covered = covered;
+        self.transferred += written;
+        if let (Some(p), Some(n)) = (&cx.copy_progress, total) {
+            if event == START {
+                p.begin(n);
+                if self.permission == Some(true) {
+                    p.direct_publication(to);
+                }
+            }
+            if data.is_some() {
+                p.advance_extent(covered, written);
+            } else {
+                p.advance_to(covered);
+            }
+            if *finalizing == 1 {
+                p.finalizing();
+            }
+        }
+        Ok(event)
+    }
+}
 fn invalid() -> io::Error {
     io::ErrorKind::InvalidData.into()
 }
@@ -83,58 +135,6 @@ pub(super) fn serve(input: &io::Stdin, out: &mut impl Write) -> io::Result<()> {
     }
     out.write_all(&packet)?;
     out.flush()
-}
-
-#[derive(Default)]
-struct State {
-    permission: Option<bool>,
-    total: Option<u64>,
-    covered: u64,
-    transferred: u64,
-}
-impl State {
-    fn observe(&mut self, mut packet: &[u8], to: &Uri, cx: &OpContext) -> io::Result<u8> {
-        let event = u8::get(&mut packet)?;
-        let total = Option::<u64>::get(&mut packet)?;
-        let covered = u64::get(&mut packet)?;
-        let data = Option::<u64>::get(&mut packet)?;
-        let [finalizing @ 0..=1] = packet else { return Err(invalid()) };
-        match event {
-            DIRECT
-                if cx.direct_copy_confirmed
-                    && self.total.is_none()
-                    && self.permission.is_none() => {},
-            START if self.total.is_none() && total.is_some() => self.total = total,
-            PUBLISH if self.total.is_some() && self.permission.is_none() && *finalizing == 1 => {},
-            STEP => {},
-            _ => return Err(invalid()),
-        }
-        let delta = covered.checked_sub(self.covered).ok_or_else(invalid)?;
-        let written =
-            data.unwrap_or(self.transferred).checked_sub(self.transferred).ok_or_else(invalid)?;
-        if total != self.total || covered > total.unwrap_or_default() || written > delta {
-            return Err(invalid());
-        }
-        self.covered = covered;
-        self.transferred += written;
-        if let (Some(p), Some(n)) = (&cx.copy_progress, total) {
-            if event == START {
-                p.begin(n);
-                if self.permission == Some(true) {
-                    p.direct_publication(to);
-                }
-            }
-            if data.is_some() {
-                p.advance_extent(covered, written);
-            } else {
-                p.advance_to(covered);
-            }
-            if *finalizing == 1 {
-                p.finalizing();
-            }
-        }
-        Ok(event)
-    }
 }
 
 pub(crate) async fn copy(

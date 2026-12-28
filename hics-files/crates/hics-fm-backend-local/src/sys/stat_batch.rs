@@ -16,8 +16,22 @@ const SLOTS: usize = RING_SIZE as usize;
 pub(crate) const WIDTH: usize = SLOTS - 1; // Reserve one cancellation SQE.
 const LIMIT: usize = 256;
 static IN_USE: AtomicUsize = AtomicUsize::new(0);
+static QUARANTINE: std::sync::Mutex<Vec<Retired>> = std::sync::Mutex::new(Vec::new());
 
 struct Lease(&'static AtomicUsize, usize);
+type Requests = name::Packed<UnsafeCell<MaybeUninit<libc::statx>>>;
+struct Driver {
+    ring: IoUring,
+    lease: Option<Lease>,
+    pending: Option<Requests>,
+}
+type Retired = (Requests, Option<Lease>);
+
+#[derive(Default)]
+pub(crate) struct Batch {
+    driver: Option<Driver>,
+    disabled: bool,
+}
 impl Lease {
     fn take(counter: &'static AtomicUsize) -> Option<Self> {
         Self::reserve(counter, SLOTS)
@@ -39,14 +53,6 @@ impl Drop for Lease {
         self.0.fetch_sub(self.1, Ordering::AcqRel);
     }
 }
-type Requests = name::Packed<UnsafeCell<MaybeUninit<libc::statx>>>;
-struct Driver {
-    ring: IoUring,
-    lease: Option<Lease>,
-    pending: Option<Requests>,
-}
-type Retired = (Requests, Option<Lease>);
-static QUARANTINE: std::sync::Mutex<Vec<Retired>> = std::sync::Mutex::new(Vec::new());
 
 impl Drop for Driver {
     fn drop(&mut self) {
@@ -60,12 +66,6 @@ impl Drop for Driver {
                 .push((pending, self.lease.take()));
         }
     }
-}
-
-#[derive(Default)]
-pub(crate) struct Batch {
-    driver: Option<Driver>,
-    disabled: bool,
 }
 impl Batch {
     /// None selects the ordinary statx path, including when all slots are leased.

@@ -8,10 +8,6 @@ use std::{
     ptr,
 };
 
-fn checked(rc: i32) -> io::Result<()> {
-    if rc == 0 { Ok(()) } else { Err(io::Error::from_raw_os_error(rc)) }
-}
-
 struct Actions(libc::posix_spawn_file_actions_t);
 impl Drop for Actions {
     fn drop(&mut self) {
@@ -20,6 +16,10 @@ impl Drop for Actions {
             libc::posix_spawn_file_actions_destroy(&mut self.0);
         }
     }
+}
+
+fn checked(rc: i32) -> io::Result<()> {
+    if rc == 0 { Ok(()) } else { Err(io::Error::from_raw_os_error(rc)) }
 }
 
 /// Spawn an absolute program, passing only the supplied environment. Caller reaps the PID.

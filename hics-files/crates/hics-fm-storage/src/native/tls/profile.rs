@@ -33,6 +33,49 @@ struct Profile {
     client_certificate: Option<PathBuf>,
     client_key: Option<PathBuf>,
 }
+#[derive(Debug)]
+struct Pinned {
+    standard: Arc<WebPkiServerVerifier>,
+    digest: String,
+}
+impl ServerCertVerifier for Pinned {
+    fn verify_server_cert(
+        &self,
+        leaf: &CertificateDer<'_>,
+        chain: &[CertificateDer<'_>],
+        name: &ServerName<'_>,
+        ocsp: &[u8],
+        now: UnixTime,
+    ) -> std::result::Result<ServerCertVerified, Error> {
+        let verified = self.standard.verify_server_cert(leaf, chain, name, ocsp, now)?;
+        let spki = ParsedCertificate::try_from(leaf)?.subject_public_key_info();
+        if format!("{:x}", Sha256::digest(spki.as_ref())) != self.digest {
+            return Err(Error::InvalidCertificate(
+                rustls::CertificateError::ApplicationVerificationFailure,
+            ));
+        }
+        Ok(verified)
+    }
+    fn verify_tls12_signature(
+        &self,
+        msg: &[u8],
+        cert: &CertificateDer<'_>,
+        sig: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, Error> {
+        self.standard.verify_tls12_signature(msg, cert, sig)
+    }
+    fn verify_tls13_signature(
+        &self,
+        msg: &[u8],
+        cert: &CertificateDer<'_>,
+        sig: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, Error> {
+        self.standard.verify_tls13_signature(msg, cert, sig)
+    }
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.standard.supported_verify_schemes()
+    }
+}
 
 fn private(path: &Path) -> Result<Zeroizing<Vec<u8>>> {
     use rustix::fs::{Mode, OFlags, open};
@@ -96,49 +139,6 @@ fn select(url: &super::super::Url) -> Result<Profile> {
         }
     }
     Ok(chosen.unwrap_or_default())
-}
-#[derive(Debug)]
-struct Pinned {
-    standard: Arc<WebPkiServerVerifier>,
-    digest: String,
-}
-impl ServerCertVerifier for Pinned {
-    fn verify_server_cert(
-        &self,
-        leaf: &CertificateDer<'_>,
-        chain: &[CertificateDer<'_>],
-        name: &ServerName<'_>,
-        ocsp: &[u8],
-        now: UnixTime,
-    ) -> std::result::Result<ServerCertVerified, Error> {
-        let verified = self.standard.verify_server_cert(leaf, chain, name, ocsp, now)?;
-        let spki = ParsedCertificate::try_from(leaf)?.subject_public_key_info();
-        if format!("{:x}", Sha256::digest(spki.as_ref())) != self.digest {
-            return Err(Error::InvalidCertificate(
-                rustls::CertificateError::ApplicationVerificationFailure,
-            ));
-        }
-        Ok(verified)
-    }
-    fn verify_tls12_signature(
-        &self,
-        msg: &[u8],
-        cert: &CertificateDer<'_>,
-        sig: &DigitallySignedStruct,
-    ) -> std::result::Result<HandshakeSignatureValid, Error> {
-        self.standard.verify_tls12_signature(msg, cert, sig)
-    }
-    fn verify_tls13_signature(
-        &self,
-        msg: &[u8],
-        cert: &CertificateDer<'_>,
-        sig: &DigitallySignedStruct,
-    ) -> std::result::Result<HandshakeSignatureValid, Error> {
-        self.standard.verify_tls13_signature(msg, cert, sig)
-    }
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.standard.supported_verify_schemes()
-    }
 }
 
 /// # Errors: returns an error when the operation fails.

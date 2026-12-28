@@ -49,6 +49,21 @@ pub struct ModeDecision {
     pub available_bytes: Option<u128>,
 }
 
+/// Whether the batch must stop before starting another element (REQ-OPS-952).
+///
+/// The initial forecast may already be stale. The caller supplies a fresh measurement
+/// before each element, including small files and positions between old checkpoints.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum BatchSpace {
+    /// There is room; carry on.
+    Room,
+    /// Stop before starting this element: it cannot fit.
+    Stop,
+    /// Space could not be measured; the caller decides, and must not claim safety.
+    Unknown,
+}
+
 impl ModeDecision {
     /// Whether the interface must warn before starting (REQ-OPS-948).
     #[must_use]
@@ -157,21 +172,6 @@ pub fn direct_mode_allows(mode: CopyMode, target_exists: bool) -> bool {
         CopyMode::Direct => !target_exists,
         CopyMode::Unavailable => false,
     }
-}
-
-/// Whether the batch must stop before starting another element (REQ-OPS-952).
-///
-/// The initial forecast may already be stale. The caller supplies a fresh measurement
-/// before each element, including small files and positions between old checkpoints.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum BatchSpace {
-    /// There is room; carry on.
-    Room,
-    /// Stop before starting this element: it cannot fit.
-    Stop,
-    /// Space could not be measured; the caller decides, and must not claim safety.
-    Unknown,
 }
 
 /// Decide whether one more element may start.

@@ -59,6 +59,65 @@ pub struct RecoveryEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub symlink: Option<crate::SymlinkCopyPolicy>,
 }
+
+/// Owned read-only report, without any missing file/parent creation or target-path I/O.
+#[derive(Clone, Debug, Serialize)]
+pub struct RecoveryReport {
+    /// Unresolved operations in original begin order.
+    pub pending: Vec<RecoveryEntry>,
+    /// Preserved unterminated tail, if present; review cannot repair this condition.
+    pub torn_tail_offset: Option<usize>,
+    /// Successful copies with explicit metadata losses, newest completion first.
+    pub warnings: Vec<CopyWarningEntry>,
+}
+
+/// Completed copy with nonfatal metadata losses. Not an unresolved operation.
+#[derive(Clone, Debug, Serialize)]
+pub struct CopyWarningEntry {
+    /// Operation kind; directory metadata warnings are not data-copy receipts.
+    pub kind: MutationKind,
+    /// Durable operation ID.
+    pub op: OpId,
+    /// Source URI from its intent.
+    pub source: Option<String>,
+    /// Destination URI.
+    pub target: String,
+    /// Terminal event timestamp.
+    pub completed: String,
+    /// Completed logical data size.
+    pub bytes: u64,
+    /// Deduplicated metadata losses; no attribute values.
+    pub warnings: crate::MetadataWarnings,
+}
+
+/// Validated summary of the current segment. Never includes names, URIs or payload bytes.
+#[derive(Debug, Serialize)]
+pub struct JournalHistory {
+    /// Operations in first appearance order.
+    pub operations: Vec<HistoryRow>,
+    /// An incomplete last line is excluded and never repaired by inspection.
+    pub torn_tail_offset: Option<usize>,
+}
+
+/// One operation, including batch headers and interrupted operations.
+#[derive(Debug, Serialize)]
+pub struct HistoryRow {
+    /// Stable identifier used in receipts.
+    pub op_id: OpId,
+    /// Machine-readable mutation class.
+    pub kind: &'static str,
+    /// Validated final state of the operation in this snapshot.
+    pub state: Option<State>,
+    /// Copy groups are correlation records, not independent mutations.
+    /// True only when the complete group has been recorded.
+    pub group_complete: Option<bool>,
+    /// Timestamp of the first retained record.
+    pub first: String,
+    /// Timestamp of the last retained record.
+    pub last: String,
+    /// Number of records, not a count of affected files.
+    pub events: usize,
+}
 /// Build a review list in original begin order. Reads only journal memory, never paths
 /// mentioned by its records. At most the segment's operation limit can be returned.
 pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
@@ -173,17 +232,6 @@ pub fn acknowledge_reviewed(journal: &mut Journal, op: OpId) -> Result<(), Journ
     }
     journal.append(Event::new(op, EventKind::Reviewed)?)
 }
-
-/// Owned read-only report, without any missing file/parent creation or target-path I/O.
-#[derive(Clone, Debug, Serialize)]
-pub struct RecoveryReport {
-    /// Unresolved operations in original begin order.
-    pub pending: Vec<RecoveryEntry>,
-    /// Preserved unterminated tail, if present; review cannot repair this condition.
-    pub torn_tail_offset: Option<usize>,
-    /// Successful copies with explicit metadata losses, newest completion first.
-    pub warnings: Vec<CopyWarningEntry>,
-}
 /// # Errors: returns an error when the operation fails.
 /// Inspect an existing private journal with O_RDONLY and a shared nonblocking lock.
 /// This blocking function belongs on a worker or diagnostic CLI thread, never the UI.
@@ -197,25 +245,6 @@ pub fn inspect_recovery_file(
         torn_tail_offset: journal.tail_offset(),
         warnings: warning_entries(&journal),
     })
-}
-
-/// Completed copy with nonfatal metadata losses. Not an unresolved operation.
-#[derive(Clone, Debug, Serialize)]
-pub struct CopyWarningEntry {
-    /// Operation kind; directory metadata warnings are not data-copy receipts.
-    pub kind: MutationKind,
-    /// Durable operation ID.
-    pub op: OpId,
-    /// Source URI from its intent.
-    pub source: Option<String>,
-    /// Destination URI.
-    pub target: String,
-    /// Terminal event timestamp.
-    pub completed: String,
-    /// Completed logical data size.
-    pub bytes: u64,
-    /// Deduplicated metadata losses; no attribute values.
-    pub warnings: crate::MetadataWarnings,
 }
 /// List durable committed warnings without touching paths mentioned in the journal.
 pub fn warning_entries(journal: &Journal) -> Vec<CopyWarningEntry> {
@@ -250,35 +279,6 @@ pub fn warning_entries(journal: &Journal) -> Vec<CopyWarningEntry> {
             })
         })
         .collect()
-}
-
-/// Validated summary of the current segment. Never includes names, URIs or payload bytes.
-#[derive(Debug, Serialize)]
-pub struct JournalHistory {
-    /// Operations in first appearance order.
-    pub operations: Vec<HistoryRow>,
-    /// An incomplete last line is excluded and never repaired by inspection.
-    pub torn_tail_offset: Option<usize>,
-}
-
-/// One operation, including batch headers and interrupted operations.
-#[derive(Debug, Serialize)]
-pub struct HistoryRow {
-    /// Stable identifier used in receipts.
-    pub op_id: OpId,
-    /// Machine-readable mutation class.
-    pub kind: &'static str,
-    /// Validated final state of the operation in this snapshot.
-    pub state: Option<State>,
-    /// Copy groups are correlation records, not independent mutations.
-    /// True only when the complete group has been recorded.
-    pub group_complete: Option<bool>,
-    /// Timestamp of the first retained record.
-    pub first: String,
-    /// Timestamp of the last retained record.
-    pub last: String,
-    /// Number of records, not a count of affected files.
-    pub events: usize,
 }
 
 /// # Errors: returns an error when the operation fails.

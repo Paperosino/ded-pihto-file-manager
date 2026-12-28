@@ -18,15 +18,6 @@ struct Candidate {
 #[derive(Default)]
 pub struct BackendRegistry(BTreeMap<String, BTreeMap<String, Candidate>>);
 
-fn canonical(s: &str) -> Result<String, VfsError> {
-    if !s.starts_with(|c: char| c.is_ascii_alphabetic())
-        || !s.bytes().all(|c| c.is_ascii_alphanumeric() || b"+-.".contains(&c))
-    {
-        return Err(VfsError::InvalidInput("invalid scheme".into()));
-    }
-    Ok(s.to_ascii_lowercase())
-}
-
 impl BackendRegistry {
     /// # Errors: returns an error when the operation fails.
     /// Add a named backend without silently replacing an existing binding.
@@ -86,6 +77,15 @@ impl BackendRegistry {
     ) -> Result<Arc<dyn VfsBackend>, VfsError> {
         self.resolve(uri.scheme().as_str(), preferred)
     }
+}
+
+fn canonical(s: &str) -> Result<String, VfsError> {
+    if !s.starts_with(|c: char| c.is_ascii_alphabetic())
+        || !s.bytes().all(|c| c.is_ascii_alphanumeric() || b"+-.".contains(&c))
+    {
+        return Err(VfsError::InvalidInput("invalid scheme".into()));
+    }
+    Ok(s.to_ascii_lowercase())
 }
 
 /// # Errors: returns an error when the operation fails.

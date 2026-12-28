@@ -4,26 +4,14 @@ use reqwest::{Method, Response};
 
 const PART: u64 = 8 * 1024 * 1024;
 
-fn upload_root(base: &Url, capabilities: &str) -> Option<Url> {
-    let (prefix, rest) = base.path().split_once("/remote.php/dav/files/")?;
-    let account = rest.split('/').next()?;
-    if !valid_name(&decode(account).ok()?)
-        || !capabilities
-            .split(',')
-            .any(|s| s.trim().eq_ignore_ascii_case("nextcloud-checksum-update"))
-    {
-        return None;
-    }
-    let mut root = base.clone();
-    root.set_path(&format!("{prefix}/remote.php/dav/uploads/{account}/"));
-    Some(root)
-}
-
 pub(in crate::native) struct Attempts<'a> {
     pub(in crate::native) link: link::Link,
     number: usize,
     report: &'a mut (dyn FnMut(usize) + Send),
 }
+
+// Arm only after the server acknowledged creation. No prefix-based sweeping.
+pub(super) struct Cleanup(Option<reqwest::RequestBuilder>);
 impl<'a> Attempts<'a> {
     pub(super) fn new(report: &'a mut (dyn FnMut(usize) + Send)) -> Self {
         Self { number: 0, report, link: link::Link::default() }
@@ -41,9 +29,6 @@ impl<'a> Attempts<'a> {
         Ok(())
     }
 }
-
-// Arm only after the server acknowledged creation. No prefix-based sweeping.
-pub(super) struct Cleanup(Option<reqwest::RequestBuilder>);
 impl Cleanup {
     pub(super) fn new(request: reqwest::RequestBuilder, user: &str, password: &str) -> Self {
         Self(Some(if user.is_empty() { request } else { request.basic_auth(user, Some(password)) }))
@@ -58,17 +43,6 @@ impl Cleanup {
         result
     }
 }
-async fn remove(req: reqwest::RequestBuilder) -> Result<()> {
-    let reply = req
-        .timeout(Duration::from_secs(8))
-        .send()
-        .await
-        .map_err(|_| crate::StorageError::Cleanup)?;
-    match reply.status().as_u16() {
-        200 | 204 | 404 => Ok(()),
-        _ => Err(crate::StorageError::Cleanup),
-    }
-}
 impl Drop for Cleanup {
     fn drop(&mut self) {
         if let (Some(req), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current()) {
@@ -78,6 +52,32 @@ impl Drop for Cleanup {
                 }
             });
         }
+    }
+}
+
+fn upload_root(base: &Url, capabilities: &str) -> Option<Url> {
+    let (prefix, rest) = base.path().split_once("/remote.php/dav/files/")?;
+    let account = rest.split('/').next()?;
+    if !valid_name(&decode(account).ok()?)
+        || !capabilities
+            .split(',')
+            .any(|s| s.trim().eq_ignore_ascii_case("nextcloud-checksum-update"))
+    {
+        return None;
+    }
+    let mut root = base.clone();
+    root.set_path(&format!("{prefix}/remote.php/dav/uploads/{account}/"));
+    Some(root)
+}
+async fn remove(req: reqwest::RequestBuilder) -> Result<()> {
+    let reply = req
+        .timeout(Duration::from_secs(8))
+        .send()
+        .await
+        .map_err(|_| crate::StorageError::Cleanup)?;
+    match reply.status().as_u16() {
+        200 | 204 | 404 => Ok(()),
+        _ => Err(crate::StorageError::Cleanup),
     }
 }
 fn transient(result: &Result<Response>) -> bool {

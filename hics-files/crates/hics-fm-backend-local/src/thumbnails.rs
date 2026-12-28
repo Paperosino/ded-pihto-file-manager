@@ -15,9 +15,18 @@
 //!   (REQ-THM-007/008) — otherwise another local user could redirect the write anywhere.
 use crate::thumbnail_io::{CacheDir, MAX_FAIL_BYTES, MAX_PNG_BYTES};
 use hics_fm_core::thumbnail_name;
+use png::crc32;
+use png::crc32_bytes;
+pub use png::is_stale;
+use png::png_fields;
+pub use png::{parse_metadata, valid_preview_png};
+pub use runtime::{PrivateThumbnailSession, annotate_thumbnail, runtime_metadata};
 use std::{ffi::OsStr, io, path::PathBuf};
 #[cfg(test)]
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
+
+/// The `Software` value this build writes (REQ-THM-003): `HICS Files <version>`.
+pub(crate) const SOFTWARE: &str = concat!("HICS Files ", env!("CARGO_PKG_VERSION"));
 
 /// The four thumbnail classes the specification defines, with their pixel sizes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -31,6 +40,93 @@ pub enum SizeClass {
     XLarge,
     /// 1024 px.
     XxLarge,
+}
+
+/// Metadata a thumbnail must carry (REQ-THM-003).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ThumbnailMeta {
+    /// The URI the picture was made from.
+    pub uri: String,
+    /// Modification time of the source, in seconds.
+    pub mtime: i64,
+    /// Size of the source in bytes, or `None` when a foreign TMS thumbnail
+    /// omitted the optional `Thumb::Size` field.
+    pub size: Option<u64>,
+    /// MIME type of the source.
+    pub mime_type: String,
+}
+
+/// A thumbnail cache rooted at one base directory.
+#[derive(Clone, Debug)]
+pub struct ThumbnailCache {
+    base: PathBuf,
+}
+
+/// Errors the cache reports instead of silently doing nothing.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum CacheError {
+    /// Legacy explicit symlink error. Descriptor operations may instead return
+    /// `Io` with ELOOP/ENOTDIR; callers should treat both as refused cache input.
+    #[error("cache.symlink path={path:?}")]
+    Symlink {
+        /// The path that was refused.
+        path: PathBuf,
+    },
+    /// The operating system refused an operation.
+    #[error(transparent)]
+    Io(io::Error),
+}
+
+/// Fail-file policy (REQ-THM-010/011/013).
+///
+/// A fail file records "generation was tried and failed at this mtime". Honouring other
+/// applications' fail files is what keeps a folder of broken images from being re-decoded
+/// every time it is opened: a PDF thumbnailer that gave up on a damaged file should not be
+/// asked again by a second program.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct FailPolicy {
+    /// Days a *our own* fail file lives before it is retried (REQ-THM-011).
+    pub ttl_days: u32,
+    /// Whether the `normal` class is written for sources that are already at least 256 px
+    /// on both sides (REQ-THM-012).
+    pub write_all_classes: bool,
+}
+
+/// Why generation should not start.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum Skip {
+    /// A fail file from any application matches this source's mtime (REQ-THM-010).
+    FailedElsewhere {
+        /// The application whose fail file applies.
+        app: String,
+    },
+    /// Our own fail file is still fresh (REQ-THM-011).
+    FailedRecently,
+}
+
+/// What happened when a thumbnail was requested (REQ-THM-014).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum WriteOutcome {
+    /// The thumbnail was stored.
+    Stored,
+    /// The disk was full; the caller shows the type icon and carries on.
+    NoSpace,
+    /// Another writer already owns the destination; it was not replaced.
+    AlreadyExists,
+}
+
+/// Counts incidents so a full disk is logged once per directory.
+///
+/// A cache that logs every failure turns one full-disk event into a thousand identical
+/// lines, which hides every other message. The counter is per class directory, which is
+/// what "once per directory" means in the specification.
+#[derive(Debug, Default)]
+pub struct IncidentLog {
+    reported: std::collections::BTreeSet<String>,
 }
 
 impl SizeClass {
@@ -60,22 +156,7 @@ impl SizeClass {
     }
 }
 
-/// The `Software` value this build writes (REQ-THM-003): `HICS Files <version>`.
-pub(crate) const SOFTWARE: &str = concat!("HICS Files ", env!("CARGO_PKG_VERSION"));
-
-/// Metadata a thumbnail must carry (REQ-THM-003).
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ThumbnailMeta {
-    /// The URI the picture was made from.
-    pub uri: String,
-    /// Modification time of the source, in seconds.
-    pub mtime: i64,
-    /// Size of the source in bytes, or `None` when a foreign TMS thumbnail
-    /// omitted the optional `Thumb::Size` field.
-    pub size: Option<u64>,
-    /// MIME type of the source.
-    pub mime_type: String,
-}
+mod png;
 
 impl ThumbnailMeta {
     /// Whether a thumbnail carrying `self` still describes `now`.
@@ -101,28 +182,6 @@ impl ThumbnailMeta {
     }
 }
 
-/// A thumbnail cache rooted at one base directory.
-#[derive(Clone, Debug)]
-pub struct ThumbnailCache {
-    base: PathBuf,
-}
-
-/// Errors the cache reports instead of silently doing nothing.
-#[derive(Debug, thiserror::Error)]
-#[non_exhaustive]
-pub enum CacheError {
-    /// Legacy explicit symlink error. Descriptor operations may instead return
-    /// `Io` with ELOOP/ENOTDIR; callers should treat both as refused cache input.
-    #[error("cache.symlink path={path:?}")]
-    Symlink {
-        /// The path that was refused.
-        path: PathBuf,
-    },
-    /// The operating system refused an operation.
-    #[error(transparent)]
-    Io(io::Error),
-}
-
 impl CacheError {
     /// Whether this is a full disk (REQ-THM-014).
     ///
@@ -132,12 +191,6 @@ impl CacheError {
     pub fn is_no_space(&self) -> bool {
         matches!(self, Self::Io(error) if error.raw_os_error() == Some(libc_enospc()))
     }
-}
-
-/// `ENOSPC`, without pulling a libc dependency into the core crate.
-const fn libc_enospc() -> i32 {
-    // Linux's value for `ENOSPC`; the workspace only targets Linux.
-    28
 }
 
 impl From<io::Error> for CacheError {
@@ -359,78 +412,6 @@ impl ThumbnailCache {
     }
 }
 
-fn hex_digit(byte: u8) -> Option<u8> {
-    match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
-        b'A'..=b'F' => Some(byte - b'A' + 10),
-        _ => None,
-    }
-}
-
-/// Decode one URI path component for the screenshot-name heuristic. Malformed
-/// escapes stay literal; canonical URIs never contain them.
-fn decode_percent_encoded(value: &str) -> String {
-    let bytes = value.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while let Some(&byte) = bytes.get(index) {
-        if byte == b'%' {
-            let high = bytes.get(index + 1).copied().and_then(hex_digit);
-            let low = bytes.get(index + 2).copied().and_then(hex_digit);
-            if let (Some(high), Some(low)) = (high, low) {
-                decoded.push((high << 4) | low);
-                index += 3;
-                continue;
-            }
-        }
-        decoded.push(byte);
-        index += 1;
-    }
-    String::from_utf8_lossy(&decoded).into_owned()
-}
-
-#[cfg(test)]
-fn create_private_directory(directory: &Path) -> Result<(), CacheError> {
-    CacheDir::open(directory, &[], true)?;
-    Ok(())
-}
-
-fn text_field(bytes: &[u8], key: &str) -> Option<i64> {
-    png_fields(bytes)?.into_iter().find(|(name, _)| *name == key)?.1.parse().ok()
-}
-
-fn fits_class(bytes: &[u8], class: SizeClass) -> bool {
-    let edge = |range: std::ops::Range<usize>| {
-        bytes.get(range).and_then(|value| value.try_into().ok()).map(u32::from_be_bytes)
-    };
-    edge(16..20).is_some_and(|value| value <= class.pixels())
-        && edge(20..24).is_some_and(|value| value <= class.pixels())
-}
-
-mod png;
-use png::crc32;
-use png::crc32_bytes;
-pub use png::is_stale;
-use png::png_fields;
-pub use png::{parse_metadata, valid_preview_png};
-
-/// Fail-file policy (REQ-THM-010/011/013).
-///
-/// A fail file records "generation was tried and failed at this mtime". Honouring other
-/// applications' fail files is what keeps a folder of broken images from being re-decoded
-/// every time it is opened: a PDF thumbnailer that gave up on a damaged file should not be
-/// asked again by a second program.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub struct FailPolicy {
-    /// Days a *our own* fail file lives before it is retried (REQ-THM-011).
-    pub ttl_days: u32,
-    /// Whether the `normal` class is written for sources that are already at least 256 px
-    /// on both sides (REQ-THM-012).
-    pub write_all_classes: bool,
-}
-
 impl Default for FailPolicy {
     fn default() -> Self {
         Self { ttl_days: 30, write_all_classes: false }
@@ -452,19 +433,6 @@ impl FailPolicy {
         // cannot block generation forever.
         now.saturating_sub(recorded) >= self.ttl_seconds() || now < recorded
     }
-}
-
-/// Why generation should not start.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum Skip {
-    /// A fail file from any application matches this source's mtime (REQ-THM-010).
-    FailedElsewhere {
-        /// The application whose fail file applies.
-        app: String,
-    },
-    /// Our own fail file is still fresh (REQ-THM-011).
-    FailedRecently,
 }
 
 impl ThumbnailCache {
@@ -608,58 +576,6 @@ impl ThumbnailCache {
     }
 }
 
-/// Build the 1×1 fail PNG the specification describes.
-///
-/// The image data is a single transparent pixel; the value is entirely in the `tEXt`
-/// chunks, which is what a reader inspects.
-fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
-    let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-    let chunk = |kind: &[u8; 4], body: &[u8], out: &mut Vec<u8>| {
-        let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
-        out.extend_from_slice(&length.to_be_bytes());
-        out.extend_from_slice(kind);
-        out.extend_from_slice(body);
-        let crc = crc32_bytes(kind.iter().chain(body));
-        out.extend_from_slice(&crc.to_be_bytes());
-    };
-    // IHDR: 1×1, 8-bit RGBA.
-    chunk(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0], &mut out);
-    chunk(b"tEXt", format!("Thumb::URI\0{}", meta.uri).as_bytes(), &mut out);
-    chunk(b"tEXt", format!("Thumb::MTime\0{}", meta.mtime).as_bytes(), &mut out);
-    if let Some(size) = meta.size {
-        chunk(b"tEXt", format!("Thumb::Size\0{size}").as_bytes(), &mut out);
-    }
-    chunk(b"tEXt", format!("Software\0{}", SOFTWARE).as_bytes(), &mut out);
-    chunk(b"tEXt", format!("Thumb::Failed\0{}", clock()).as_bytes(), &mut out);
-    chunk(b"tEXt", format!("Thumb::Mimetype\0{}", meta.mime_type).as_bytes(), &mut out);
-    // zlib stream: uncompressed scanline (filter 0 + one transparent RGBA pixel).
-    chunk(b"IDAT", &[120, 1, 1, 5, 0, 250, 255, 0, 0, 0, 0, 0, 0, 5, 0, 1], &mut out);
-    chunk(b"IEND", &[], &mut out);
-    out
-}
-
-/// What happened when a thumbnail was requested (REQ-THM-014).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum WriteOutcome {
-    /// The thumbnail was stored.
-    Stored,
-    /// The disk was full; the caller shows the type icon and carries on.
-    NoSpace,
-    /// Another writer already owns the destination; it was not replaced.
-    AlreadyExists,
-}
-
-/// Counts incidents so a full disk is logged once per directory.
-///
-/// A cache that logs every failure turns one full-disk event into a thousand identical
-/// lines, which hides every other message. The counter is per class directory, which is
-/// what "once per directory" means in the specification.
-#[derive(Debug, Default)]
-pub struct IncidentLog {
-    reported: std::collections::BTreeSet<String>,
-}
-
 impl IncidentLog {
     /// Record an incident for `directory`; true when it should be logged.
     pub fn should_log(&mut self, directory: &str) -> bool {
@@ -697,6 +613,94 @@ impl ThumbnailCache {
     }
 }
 
+/// `ENOSPC`, without pulling a libc dependency into the core crate.
+const fn libc_enospc() -> i32 {
+    // Linux's value for `ENOSPC`; the workspace only targets Linux.
+    28
+}
+
+fn hex_digit(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// Decode one URI path component for the screenshot-name heuristic. Malformed
+/// escapes stay literal; canonical URIs never contain them.
+fn decode_percent_encoded(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while let Some(&byte) = bytes.get(index) {
+        if byte == b'%' {
+            let high = bytes.get(index + 1).copied().and_then(hex_digit);
+            let low = bytes.get(index + 2).copied().and_then(hex_digit);
+            if let (Some(high), Some(low)) = (high, low) {
+                decoded.push((high << 4) | low);
+                index += 3;
+                continue;
+            }
+        }
+        decoded.push(byte);
+        index += 1;
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
+}
+
+#[cfg(test)]
+fn create_private_directory(directory: &Path) -> Result<(), CacheError> {
+    CacheDir::open(directory, &[], true)?;
+    Ok(())
+}
+
+fn text_field(bytes: &[u8], key: &str) -> Option<i64> {
+    png_fields(bytes)?.into_iter().find(|(name, _)| *name == key)?.1.parse().ok()
+}
+
+fn fits_class(bytes: &[u8], class: SizeClass) -> bool {
+    let edge = |range: std::ops::Range<usize>| {
+        bytes.get(range).and_then(|value| value.try_into().ok()).map(u32::from_be_bytes)
+    };
+    edge(16..20).is_some_and(|value| value <= class.pixels())
+        && edge(20..24).is_some_and(|value| value <= class.pixels())
+}
+
+/// Build the 1×1 fail PNG the specification describes.
+///
+/// The image data is a single transparent pixel; the value is entirely in the `tEXt`
+/// chunks, which is what a reader inspects.
+fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
+    let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    let chunk = |kind: &[u8; 4], body: &[u8], out: &mut Vec<u8>| {
+        let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
+        out.extend_from_slice(&length.to_be_bytes());
+        out.extend_from_slice(kind);
+        out.extend_from_slice(body);
+        let crc = crc32_bytes(kind.iter().chain(body));
+        out.extend_from_slice(&crc.to_be_bytes());
+    };
+    // IHDR: 1×1, 8-bit RGBA.
+    chunk(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0], &mut out);
+    chunk(b"tEXt", format!("Thumb::URI\0{}", meta.uri).as_bytes(), &mut out);
+    chunk(b"tEXt", format!("Thumb::MTime\0{}", meta.mtime).as_bytes(), &mut out);
+    if let Some(size) = meta.size {
+        chunk(b"tEXt", format!("Thumb::Size\0{size}").as_bytes(), &mut out);
+    }
+    chunk(b"tEXt", format!("Software\0{}", SOFTWARE).as_bytes(), &mut out);
+    chunk(b"tEXt", format!("Thumb::Failed\0{}", clock()).as_bytes(), &mut out);
+    chunk(b"tEXt", format!("Thumb::Mimetype\0{}", meta.mime_type).as_bytes(), &mut out);
+    // zlib stream: uncompressed scanline (filter 0 + one transparent RGBA pixel).
+    chunk(b"IDAT", &[120, 1, 1, 5, 0, 250, 255, 0, 0, 0, 0, 0, 0, 5, 0, 1], &mut out);
+    chunk(b"IEND", &[], &mut out);
+    out
+}
+
+#[path = "thumbnail_runtime.rs"]
+mod runtime;
+
 /// Whether a class should be written for a source of `source_edge` pixels
 /// (REQ-THM-005 and REQ-THM-012 together).
 #[must_use]
@@ -709,10 +713,6 @@ pub fn should_write(policy: FailPolicy, class: SizeClass, source_edge: u32) -> b
     }
     true
 }
-
-#[path = "thumbnail_runtime.rs"]
-mod runtime;
-pub use runtime::{PrivateThumbnailSession, annotate_thumbnail, runtime_metadata};
 
 #[cfg(test)]
 mod tests {

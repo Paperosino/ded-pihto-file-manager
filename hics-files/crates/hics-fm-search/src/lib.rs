@@ -55,10 +55,13 @@ use tantivy::{
 };
 mod error;
 pub use error::SearchError;
-type Result<T> = std::result::Result<T, SearchError>;
+use scope::Scope;
 const MAX_ROWS: usize = hics_fm_core::DEFAULT_LIMIT;
 const MAX_DOCS: usize = 2_000_000;
 const VERSION: u64 = 9; // Indexed device/inode identity for both catalogs.
+
+const MOUNT_MASK: u32 = hics_fm_backend_local::linux::UNIQUE_MOUNT_MASK;
+type Result<T> = std::result::Result<T, SearchError>;
 struct Snapshot {
     index: Index,
     scan: Scan,
@@ -69,9 +72,70 @@ struct Snapshot {
     _guard: durable::IndexLock,
 }
 type Stamp = (u64, u64, u64, i64, i64);
+#[derive(Default, Clone, Copy)]
+struct Scan {
+    entries: usize,
+    errors: usize,
+    skipped: usize,
+    denied: usize,
+    limited: bool,
+    excluded: bool,
+}
+
+// The ignore walker owns its filter. Transfer only marker names, never descendants,
+// to the checkpoint writer. Non-indexed queries need no marker history.
+struct WalkCache<'a> {
+    path: &'a Path,
+    // LOCK: Walk callbacks push paths while drain takes the entire pending batch atomically.
+    markers: std::sync::Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
+}
+// Presentation data only. Folder navigation validates the selected identity
+// against the live directory model before moving the cursor.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Listing {
+    device: u64,
+    inode: u64,
+    size: u64,
+    directory: bool,
+}
+
+enum SearchStrategy {
+    Indexed,
+    Walk,
+    SavedDirectory,
+}
+impl Scan {
+    fn skip(&mut self, error: Option<&std::io::Error>) {
+        self.errors += 1;
+        self.skipped += 1;
+        if error.is_some_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) {
+            self.denied += 1;
+        }
+    }
+
+    fn incomplete(self) -> bool {
+        self.limited || self.errors != 0 || self.excluded
+    }
+}
+impl<'a> WalkCache<'a> {
+    fn new(path: &'a Path) -> Self {
+        Self { path, markers: Default::default() }
+    }
+    fn drain(&self, into: &mut std::collections::BTreeSet<Vec<u8>>) -> Result<()> {
+        let mut batch = self.markers.lock().map_err(|_| "marker history unavailable")?;
+        into.extend(batch.drain(..));
+        Ok(())
+    }
+}
+impl From<&fs::Metadata> for Listing {
+    fn from(m: &fs::Metadata) -> Self {
+        Self { device: m.dev(), inode: m.ino(), size: m.len(), directory: m.is_dir() }
+    }
+}
 fn stamp(m: &fs::Metadata) -> Stamp {
     (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec())
 }
+mod scope;
 fn hex(bytes: &[u8]) -> String {
     fn digit(n: u8) -> char {
         char::from(if n < 10 { b'0' + n } else { b'a' + (n - 10) })
@@ -171,8 +235,6 @@ fn private_cache(paths: &SearchPaths) -> Result<PathBuf> {
     }
     Ok(path)
 }
-mod scope;
-use scope::Scope;
 
 fn local_filesystem(kind: libc::c_long) -> bool {
     matches!(
@@ -206,30 +268,6 @@ fn exclusions() -> Vec<PathBuf> {
     }
     paths
 }
-#[derive(Default, Clone, Copy)]
-struct Scan {
-    entries: usize,
-    errors: usize,
-    skipped: usize,
-    denied: usize,
-    limited: bool,
-    excluded: bool,
-}
-impl Scan {
-    fn skip(&mut self, error: Option<&std::io::Error>) {
-        self.errors += 1;
-        self.skipped += 1;
-        if error.is_some_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) {
-            self.denied += 1;
-        }
-    }
-
-    fn incomplete(self) -> bool {
-        self.limited || self.errors != 0 || self.excluded
-    }
-}
-
-const MOUNT_MASK: u32 = hics_fm_backend_local::linux::UNIQUE_MOUNT_MASK;
 #[cfg(test)]
 fn mount_id(path: &Path) -> Option<u64> {
     try_mount_id(path).ok().flatten()
@@ -281,24 +319,6 @@ fn indexing_allowed(root: &Path) -> std::io::Result<bool> {
         }
     }
     Ok(true)
-}
-
-// The ignore walker owns its filter. Transfer only marker names, never descendants,
-// to the checkpoint writer. Non-indexed queries need no marker history.
-struct WalkCache<'a> {
-    path: &'a Path,
-    // LOCK: Walk callbacks push paths while drain takes the entire pending batch atomically.
-    markers: std::sync::Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
-}
-impl<'a> WalkCache<'a> {
-    fn new(path: &'a Path) -> Self {
-        Self { path, markers: Default::default() }
-    }
-    fn drain(&self, into: &mut std::collections::BTreeSet<Vec<u8>>) -> Result<()> {
-        let mut batch = self.markers.lock().map_err(|_| "marker history unavailable")?;
-        into.extend(batch.drain(..));
-        Ok(())
-    }
 }
 
 fn walk(
@@ -480,20 +500,6 @@ fn walk(
     scan.errors += inaccessible;
     scan.skipped += inaccessible;
     Ok(scan)
-}
-// Presentation data only. Folder navigation validates the selected identity
-// against the live directory model before moving the cursor.
-#[derive(serde::Serialize, serde::Deserialize)]
-struct Listing {
-    device: u64,
-    inode: u64,
-    size: u64,
-    directory: bool,
-}
-impl From<&fs::Metadata> for Listing {
-    fn from(m: &fs::Metadata) -> Self {
-        Self { device: m.dev(), inode: m.ino(), size: m.len(), directory: m.is_dir() }
-    }
 }
 
 fn hit(path: &Path, m: &fs::Metadata) -> Result<Json> {
@@ -729,12 +735,6 @@ pub fn search(
 ) -> Result<String> {
     let strategy = if walk_only { SearchStrategy::Walk } else { SearchStrategy::Indexed };
     search_with_strategy(paths, uri, text, strategy, cancel)
-}
-
-enum SearchStrategy {
-    Indexed,
-    Walk,
-    SavedDirectory,
 }
 
 fn search_with_strategy(

@@ -10,11 +10,39 @@ use std::{
 };
 use tokio::sync::watch;
 use tokio::sync::{Semaphore, SemaphorePermit};
+static JOBS: LazyLock<Mutex<Flights>> = LazyLock::new(Mutex::default);
+
+// Admission precedes the decoder budget. Only visible list/grid delegates
+// participate; explicit previews and prefetch retain their original deadlines.
+const ROW_WAIT: Duration = Duration::from_secs(40);
+static ROW_QUEUE: Semaphore = Semaphore::const_new(256);
+static ROW_ACTIVE: Semaphore = Semaphore::const_new(8);
 
 type Reply = Result<PreparedReply, &'static str>;
 type Subscription = (watch::Receiver<Option<Reply>>, bool);
 type Flights = HashMap<String, watch::Sender<Option<Reply>>>;
-static JOBS: LazyLock<Mutex<Flights>> = LazyLock::new(Mutex::default);
+
+#[derive(Default)]
+struct Rate(HashMap<String, VecDeque<Instant>>);
+impl Rate {
+    fn allow(&mut self, parent: &str, now: Instant) -> bool {
+        self.0.retain(|_, times| {
+            while times.front().is_some_and(|t| now.duration_since(*t) >= Duration::from_secs(60)) {
+                times.pop_front();
+            }
+            !times.is_empty()
+        });
+        if self.0.len() >= 512 && !self.0.contains_key(parent) {
+            return false;
+        }
+        let times = self.0.entry(parent.to_owned()).or_default();
+        if times.len() >= 200 {
+            return false;
+        }
+        times.push_back(now);
+        true
+    }
+}
 
 pub(super) fn budget(uri: &Uri, mode: PreviewMode) -> Duration {
     if matches!(mode, PreviewMode::Prefetch | PreviewMode::Thumbnail) {
@@ -28,12 +56,6 @@ pub(super) fn budget(uri: &Uri, mode: PreviewMode) -> Duration {
         mode.budget()
     }
 }
-
-// Admission precedes the decoder budget. Only visible list/grid delegates
-// participate; explicit previews and prefetch retain their original deadlines.
-const ROW_WAIT: Duration = Duration::from_secs(40);
-static ROW_QUEUE: Semaphore = Semaphore::const_new(256);
-static ROW_ACTIVE: Semaphore = Semaphore::const_new(8);
 
 pub(super) async fn admit_row(
     cancel: &CancellationToken,
@@ -166,28 +188,6 @@ async fn run(
             ready.map_err(|_| "worker_failed")?;
             rx.borrow().clone().unwrap_or(Err("worker_failed"))
         }
-    }
-}
-
-#[derive(Default)]
-struct Rate(HashMap<String, VecDeque<Instant>>);
-impl Rate {
-    fn allow(&mut self, parent: &str, now: Instant) -> bool {
-        self.0.retain(|_, times| {
-            while times.front().is_some_and(|t| now.duration_since(*t) >= Duration::from_secs(60)) {
-                times.pop_front();
-            }
-            !times.is_empty()
-        });
-        if self.0.len() >= 512 && !self.0.contains_key(parent) {
-            return false;
-        }
-        let times = self.0.entry(parent.to_owned()).or_default();
-        if times.len() >= 200 {
-            return false;
-        }
-        times.push_back(now);
-        true
     }
 }
 pub(super) fn admit(uri: &str) -> Result<(), &'static str> {

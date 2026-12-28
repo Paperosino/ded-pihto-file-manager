@@ -1,6 +1,7 @@
 //! Desktop discovery and argument preparation. Run only on the blocking pool.
 use gio::{AppInfo, DesktopAppInfo, glib, prelude::*};
 use hics_fm_backend_local::PreparedFile;
+use launch_environment::environment;
 use std::{
     ffi::{OsStr, OsString},
     io,
@@ -20,45 +21,12 @@ struct Application {
     actions: Vec<(String, String)>,
 }
 
-fn invalid(reason: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, reason.to_owned())
-}
-
-fn executable(word: &OsStr) -> Option<PathBuf> {
-    let path = Path::new(word);
-    if word.is_empty() || (!path.is_absolute() && word.as_bytes().contains(&b'/')) {
-        return None;
-    }
-    glib::find_program_in_path(path).filter(|p| p.is_absolute() && p.is_file())
-}
-
-fn trusted(path: &Path) -> bool {
-    let Ok(meta) = path.symlink_metadata() else { return false };
-    let user_entry = path.starts_with(glib::user_data_dir()) || path.starts_with(glib::home_dir());
-    meta.is_file()
-        && meta.len() <= 1024 * 1024
-        && meta.mode() & 0o022 == 0
-        && (meta.uid() == rustix::process::geteuid().as_raw() || (!user_entry && meta.uid() == 0))
-}
-
-#[path = "launch_environment.rs"]
-mod launch_environment;
-use launch_environment::environment;
-
-async fn reap(pid: rustix::process::Pid) {
-    use rustix::process::{PidfdFlags, WaitOptions, pidfd_open, waitpid};
-    if let Ok(fd) = pidfd_open(pid, PidfdFlags::empty()) {
-        if let Ok(signal) = hics_fm_backend_local::ReactorFd::new(fd) {
-            let _ready = signal.readable().await;
-        }
-    }
-    loop {
-        match waitpid(Some(pid), WaitOptions::NOHANG) {
-            Ok(None) => tokio::time::sleep(std::time::Duration::from_secs(1)).await,
-            Err(rustix::io::Errno::INTR) => continue,
-            _ => return,
-        }
-    }
+pub(super) struct Choices {
+    path: PathBuf,
+    mime: String,
+    apps: Vec<Application>,
+    default: Option<String>,
+    explicit: Option<String>,
 }
 
 impl Application {
@@ -188,67 +156,8 @@ impl Application {
     }
 }
 
-/// Launch the pinned executable itself, never an application entry or shell.
-/// The path is re-checked against the prepared descriptor before spawn.
-pub(super) fn launch_executable(file: &PreparedFile, path: &Path) -> io::Result<()> {
-    let program = executable(path.as_os_str()).ok_or_else(|| invalid("Application unavailable"))?;
-    let original = file.file.metadata()?;
-    let now = std::fs::metadata(&program)?;
-    if (original.dev(), original.ino()) != (now.dev(), now.ino()) {
-        return Err(invalid("File changed"));
-    }
-    let mut args = vec![program.into_os_string()];
-    hics_fm_hics::wrap_launch(&mut args, executable);
-    let pid = hics_fm_backend_local::spawn_desktop(&args, &environment(), path.parent())?;
-    if let Some(id) = rustix::process::Pid::from_raw(pid) {
-        tokio::runtime::Handle::current().spawn(reap(id));
-    }
-    Ok(())
-}
-
-pub(super) struct Choices {
-    path: PathBuf,
-    mime: String,
-    apps: Vec<Application>,
-    default: Option<String>,
-    explicit: Option<String>,
-}
-
-// GIO computes associations (including inherited types and removals). Only
-// use the product's alphabetical fallback when no explicit handler applies.
-fn preferred(mime: &str, apps: &[Application]) -> Option<String> {
-    let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
-    let roots = std::iter::once(glib::user_config_dir()).chain(glib::system_config_dirs()).chain(
-        std::iter::once(glib::user_data_dir())
-            .chain(glib::system_data_dirs())
-            .map(|dir| dir.join("applications")),
-    );
-    for root in roots {
-        let names = desktops
-            .split(':')
-            .filter(|d| !d.is_empty() && !d.contains('/'))
-            .map(|d| format!("{}-mimeapps.list", d.to_ascii_lowercase()))
-            .chain(std::iter::once("mimeapps.list".into()));
-        for name in names {
-            let path = root.join(name);
-            if !path.metadata().is_ok_and(|m| m.is_file() && m.len() <= 4 * 1024 * 1024) {
-                continue;
-            }
-            let key = glib::KeyFile::new();
-            if key.load_from_file(path, glib::KeyFileFlags::NONE).is_err() {
-                continue;
-            }
-            if let Ok(ids) = key.string_list("Default Applications", mime) {
-                for id in ids.iter() {
-                    if let Some(app) = apps.iter().find(|app| app.id == id.as_str()) {
-                        return Some(app.id.clone());
-                    }
-                }
-            }
-        }
-    }
-    None
-}
+#[path = "launch_environment.rs"]
+mod launch_environment;
 
 impl Choices {
     pub(super) fn discover(path: PathBuf) -> Option<Self> {
@@ -321,6 +230,97 @@ impl Choices {
         }
         Ok(!remember || live.set_as_default_for_type(&self.mime).is_ok())
     }
+}
+
+fn invalid(reason: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, reason.to_owned())
+}
+
+fn executable(word: &OsStr) -> Option<PathBuf> {
+    let path = Path::new(word);
+    if word.is_empty() || (!path.is_absolute() && word.as_bytes().contains(&b'/')) {
+        return None;
+    }
+    glib::find_program_in_path(path).filter(|p| p.is_absolute() && p.is_file())
+}
+
+fn trusted(path: &Path) -> bool {
+    let Ok(meta) = path.symlink_metadata() else { return false };
+    let user_entry = path.starts_with(glib::user_data_dir()) || path.starts_with(glib::home_dir());
+    meta.is_file()
+        && meta.len() <= 1024 * 1024
+        && meta.mode() & 0o022 == 0
+        && (meta.uid() == rustix::process::geteuid().as_raw() || (!user_entry && meta.uid() == 0))
+}
+
+async fn reap(pid: rustix::process::Pid) {
+    use rustix::process::{PidfdFlags, WaitOptions, pidfd_open, waitpid};
+    if let Ok(fd) = pidfd_open(pid, PidfdFlags::empty()) {
+        if let Ok(signal) = hics_fm_backend_local::ReactorFd::new(fd) {
+            let _ready = signal.readable().await;
+        }
+    }
+    loop {
+        match waitpid(Some(pid), WaitOptions::NOHANG) {
+            Ok(None) => tokio::time::sleep(std::time::Duration::from_secs(1)).await,
+            Err(rustix::io::Errno::INTR) => continue,
+            _ => return,
+        }
+    }
+}
+
+/// Launch the pinned executable itself, never an application entry or shell.
+/// The path is re-checked against the prepared descriptor before spawn.
+pub(super) fn launch_executable(file: &PreparedFile, path: &Path) -> io::Result<()> {
+    let program = executable(path.as_os_str()).ok_or_else(|| invalid("Application unavailable"))?;
+    let original = file.file.metadata()?;
+    let now = std::fs::metadata(&program)?;
+    if (original.dev(), original.ino()) != (now.dev(), now.ino()) {
+        return Err(invalid("File changed"));
+    }
+    let mut args = vec![program.into_os_string()];
+    hics_fm_hics::wrap_launch(&mut args, executable);
+    let pid = hics_fm_backend_local::spawn_desktop(&args, &environment(), path.parent())?;
+    if let Some(id) = rustix::process::Pid::from_raw(pid) {
+        tokio::runtime::Handle::current().spawn(reap(id));
+    }
+    Ok(())
+}
+
+// GIO computes associations (including inherited types and removals). Only
+// use the product's alphabetical fallback when no explicit handler applies.
+fn preferred(mime: &str, apps: &[Application]) -> Option<String> {
+    let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let roots = std::iter::once(glib::user_config_dir()).chain(glib::system_config_dirs()).chain(
+        std::iter::once(glib::user_data_dir())
+            .chain(glib::system_data_dirs())
+            .map(|dir| dir.join("applications")),
+    );
+    for root in roots {
+        let names = desktops
+            .split(':')
+            .filter(|d| !d.is_empty() && !d.contains('/'))
+            .map(|d| format!("{}-mimeapps.list", d.to_ascii_lowercase()))
+            .chain(std::iter::once("mimeapps.list".into()));
+        for name in names {
+            let path = root.join(name);
+            if !path.metadata().is_ok_and(|m| m.is_file() && m.len() <= 4 * 1024 * 1024) {
+                continue;
+            }
+            let key = glib::KeyFile::new();
+            if key.load_from_file(path, glib::KeyFileFlags::NONE).is_err() {
+                continue;
+            }
+            if let Ok(ids) = key.string_list("Default Applications", mime) {
+                for id in ids.iter() {
+                    if let Some(app) = apps.iter().find(|app| app.id == id.as_str()) {
+                        return Some(app.id.clone());
+                    }
+                }
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]

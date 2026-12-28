@@ -65,6 +65,12 @@ pub use qt_profile::QtProfile;
 #[cfg(feature = "fuzz")]
 pub use view_store::{fuzz_session, fuzz_views};
 
+/// Install local mount discovery before any desktop worker starts.
+pub use hics_fm_backend_local::{install_mount_reader, install_native_report};
+
+/// Application-owned inotify guard; shutdown is awaited before the runtime is dropped.
+pub use view_store::ImportantPlacesWatch;
+
 /// Load persistent folder preferences on a blocking worker before creating QML.
 pub async fn initialize_view_state() -> std::io::Result<()> {
     if qt_profile::current().is_none() {
@@ -88,9 +94,6 @@ async fn finish_startup_reads(
     loaded
 }
 
-/// Install local mount discovery before any desktop worker starts.
-pub use hics_fm_backend_local::{install_mount_reader, install_native_report};
-
 /// Bounded startup-only diagnostic; never echoes values from the configuration.
 pub fn view_state_startup_diagnostic() -> &'static str {
     view_store::startup_error()
@@ -100,9 +103,6 @@ pub fn view_state_startup_diagnostic() -> &'static str {
 pub async fn flush_view_state(timeout: std::time::Duration) -> std::io::Result<()> {
     view_store::flush(timeout).await
 }
-
-/// Application-owned inotify guard; shutdown is awaited before the runtime is dropped.
-pub use view_store::ImportantPlacesWatch;
 
 /// Observe XDG user-directory changes without polling or work on the GUI thread.
 pub async fn start_important_places_watch() -> std::io::Result<ImportantPlacesWatch> {

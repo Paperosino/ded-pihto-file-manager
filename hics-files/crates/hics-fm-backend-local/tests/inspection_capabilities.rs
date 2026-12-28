@@ -13,6 +13,17 @@ use std::path::Path;
 use std::process::Command;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+enum CapabilityRead {
+    Missing,
+    Unsupported,
+    Present,
+}
+struct Getcap {
+    permitted: Vec<&'static str>,
+    inheritable: Vec<&'static str>,
+    effective: bool,
+}
+
 #[tokio::test]
 async fn real_file_capability_matches_getcap_and_the_pinned_inode() -> TestResult {
     let candidates = ["/usr/bin/newuidmap", "/usr/bin/newgidmap"];
@@ -82,12 +93,6 @@ async fn real_file_capability_matches_getcap_and_the_pinned_inode() -> TestResul
     assert_eq!(after, identity, "fixture identity changed during inspection of {path:?}");
     Ok(())
 }
-
-enum CapabilityRead {
-    Missing,
-    Unsupported,
-    Present,
-}
 fn read_capability(path: &Path) -> Result<CapabilityRead, Box<dyn std::error::Error>> {
     let file = File::open(path)?;
     let mut buffer = [0_u8; 256];
@@ -98,11 +103,6 @@ fn read_capability(path: &Path) -> Result<CapabilityRead, Box<dyn std::error::Er
         Err(rustix::io::Errno::NOTSUP) => Ok(CapabilityRead::Unsupported),
         Err(error) => Err(format!("cannot read capability xattr on {path:?}: {error}").into()),
     }
-}
-struct Getcap {
-    permitted: Vec<&'static str>,
-    inheritable: Vec<&'static str>,
-    effective: bool,
 }
 fn getcap_expected(path: &Path) -> Result<Getcap, Box<dyn std::error::Error>> {
     let output = Command::new("getcap").arg(path).output();
