@@ -49,6 +49,15 @@ class Oracles(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, op + " late"):
                 cli.audit_script("script:mounted-mkdir", "\n".join(cases))
             cases.append(f"PASS {op} late protected")
+        with self.assertRaisesRegex(ValueError, "million"):
+            cli.audit_script("script:mounted-mkdir", "\n".join(cases))
+        cases.append("PASS tree million last forbidden ancestor")
+        for op in ("tree", "sync"):
+            cases += [f"PASS directory {op} {case} worker and result"
+                      for case in ("ok", "cancel", "timeout")]
+            with self.assertRaisesRegex(ValueError, op + " swap"):
+                cli.audit_script("script:mounted-mkdir", "\n".join(cases))
+            cases.append(f"PASS directory {op} swap worker and result")
         cli.audit_script("script:mounted-mkdir", "\n".join(cases))
         incomplete = "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF"
         with self.assertRaisesRegex(ValueError, "mounted listing open"):

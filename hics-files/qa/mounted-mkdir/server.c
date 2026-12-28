@@ -12,6 +12,12 @@ static int root;
 static const char *component(const char *path) {
   if (!strcmp(path, "/"))
     return ".";
+  if (!strncmp(path, "/tree-", 6) || !strncmp(path, "/sync-", 6)) {
+    const char *suffix = path + 6;
+    if (!strcmp(suffix, "ok") || !strcmp(suffix, "swap") ||
+        !strcmp(suffix, "cancel") || !strcmp(suffix, "timeout"))
+      return path + 1;
+  }
   if (!strncmp(path, "/del-", 5) || !strncmp(path, "/dir-", 5)) {
     const char *suffix = path + 5;
     if (!strcmp(suffix, "success") || !strcmp(suffix, "cancel") ||
@@ -37,12 +43,18 @@ static const char *component(const char *path) {
     return path + 1;
   return NULL;
 }
+static int directory_probe(const char *name, const char *flag);
 static int attributes(const char *path, struct stat *st,
                       struct fuse_file_info *fi) {
   (void)fi;
   const char *name = component(path);
   if (!name)
     return -ENOENT;
+  if (!strncmp(name, "tree-", 5) && !faccessat(root, "armed", F_OK, 0)) {
+    int rc = directory_probe(name, "--hics-mounted-check-tree");
+    if (rc)
+      return rc;
+  }
   return fstatat(root, name, st, AT_SYMLINK_NOFOLLOW) ? -errno : 0;
 }
 static int worker(const char *flag) {
@@ -70,6 +82,18 @@ static int acknowledge(const char *name, const char *scenario) {
     }
   }
   return 0;
+}
+static int directory_probe(const char *name, const char *flag) {
+  int rc = worker(flag);
+  if (rc)
+    return rc;
+  char marker[64];
+  snprintf(marker, sizeof(marker), "entered-%s", name);
+  int fd = openat(root, marker, O_CREAT | O_WRONLY | O_NOFOLLOW, 0600);
+  if (fd < 0)
+    return -errno;
+  close(fd);
+  return acknowledge(name, !strcmp(name + 5, "ok") ? "ok" : "cancel");
 }
 static int remove_entry(const char *path, int directory) {
   const char *name = component(path);
@@ -122,6 +146,8 @@ static int create_folder(const char *path, mode_t mode) {
 static int sync_folder(const char *path, int datasync,
                        struct fuse_file_info *fi) {
   (void)datasync;
+  if (!strncmp(path, "/sync-", 6) && strcmp(path, "/sync-error") && component(path))
+    return directory_probe(path + 1, "--hics-mounted-sync-directory");
   (void)fi;
   // The final scenario fails only after file fsync and the subsequent
   // parent fsync have both reached the server, in that order.

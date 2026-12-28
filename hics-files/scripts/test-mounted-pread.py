@@ -49,6 +49,32 @@ def identity(path):
                        st.st_ino, 0, 0)
 
 
+def check_directory_checks(app, work):
+    raw = os.fsencode(work) + b"/checked-\xff"
+    os.mkdir(raw)
+    expected = identity(raw)
+    ancestor = identity(work)[1:17]
+    sync, tree = "sync-directory", "check-tree"
+    for operation, count, packet, reply in (
+            (sync, 0, None, bytes(5)), (sync, 1, None, None),
+            (tree, 0, None, None), (tree, 1_000_001, None, None),
+            (tree, 1, ancestor[:-1], None), (tree, 1, ancestor + b"!", None),
+            (tree, 1, ancestor, bytes(4) + bytes([3])),
+            (tree, 1, bytes(16), bytes(5))):
+        args = [app, "--hics-mounted-" + operation, str(os.getpid()), str(count), "64"]
+        sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child:
+            sender.send(raw)
+            sender.send(expected)
+            if packet is not None:
+                sender.send(packet)
+            result = subprocess.run(args, env={}, cwd="/", stdin=child, timeout=4,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if (result.returncode, result.stdout) != ((1, b"") if reply is None else (47, reply)):
+                raise SystemExit(f"{operation} {count} {result.returncode} {result.stdout!r}")
+    print("PASS mounted directory checks: raw path, ancestry, budgets and packet sizes")
+
+
 def check_removal(app, work):
     root = Path(work) / "removal"
     root.mkdir()
@@ -514,6 +540,7 @@ def main(app):
         check_creation(app, work, True)
         check_rename(app, work)
         check_removal(app, work)
+        check_directory_checks(app, work)
         check_stat(app, work)
         check_space_path(app, work)
         path = Path(work) / "original"

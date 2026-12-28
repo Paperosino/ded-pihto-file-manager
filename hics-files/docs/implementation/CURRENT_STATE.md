@@ -1,6 +1,6 @@
 # Передача разработки HICS Files
 
-28 декабря · VFS-105/107. Изолированы unlink_checked и rmdir_checked. FUSE с журналом и проверка канала приложения прошли. Оба partial. См. MOUNT_PROBE_WORKER.md.
+28 декабря · VFS-105/107. Изолированы sync_directory и check_tree_destination. Пройдены FUSE и проверка канала приложения. Оба partial. См. MOUNT_PROBE_WORKER.md.
 
 28 декабря · RISK-004. Глубокая настройка уровня Dolphin разрешена без численного потолка. Решение R-P01 в главе 26. 1842 met, 31 partial, 5 unassessed.
 

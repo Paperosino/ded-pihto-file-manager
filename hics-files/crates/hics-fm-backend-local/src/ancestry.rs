@@ -3,7 +3,7 @@ use hics_fm_core::Uri;
 use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsError};
 use std::{collections::HashSet, fs::File, os::fd::AsRawFd};
 
-fn key(id: LocalIdentity) -> (u32, u32, u64) {
+pub(crate) fn key(id: LocalIdentity) -> (u32, u32, u64) {
     (id.device_major, id.device_minor, id.inode)
 }
 fn identity(file: &File, uri: &Uri) -> Result<LocalIdentity, VfsError> {
@@ -22,26 +22,34 @@ pub(crate) fn check(
     sources: Vec<LocalIdentity>,
     context: OpContext,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>> {
-    let worker_context = context.clone();
-    crate::blocking::run(context, move || {
-        if sources.is_empty() || sources.len() > 1_000_000 {
-            return Err(VfsError::InvalidInput("invalid source ancestry budget".into()));
-        }
-        let forbidden: HashSet<_> = sources.into_iter().map(key).collect();
-        worker_context.blocking_copy_step()?;
-        let current = crate::namespace::open(directory.local_bytes(), &directory)?;
-        let initial = identity(&current, &directory)?;
-        if !expected.matches_observation(initial) {
-            return Err(VfsError::DestinationChanged { uri: directory });
-        }
-        walk(current, &directory, &forbidden, &worker_context)?;
-        // Revalidate the caller's path before returning an observation.
-        let reopened = crate::namespace::open(directory.local_bytes(), &directory)?;
-        if !expected.matches_observation(identity(&reopened, &directory)?) {
-            return Err(VfsError::DestinationChanged { uri: directory });
-        }
-        Ok(())
-    })
+    hics_fm_vfs::boxed_request(crate::mounted_read::directory::dispatch(
+        directory,
+        expected,
+        Some(sources),
+        context,
+    ))
+}
+
+pub(crate) fn verify(
+    current: &File,
+    directory: &Uri,
+    expected: LocalIdentity,
+) -> Result<(), VfsError> {
+    if !expected.matches_observation(identity(current, directory)?) {
+        return Err(VfsError::DestinationChanged { uri: directory.clone() });
+    }
+    Ok(())
+}
+
+pub(crate) fn check_pinned(
+    current: File,
+    directory: &Uri,
+    expected: LocalIdentity,
+    forbidden: HashSet<(u32, u32, u64)>,
+    context: &OpContext,
+) -> Result<(), VfsError> {
+    verify(&current, directory, expected)?;
+    walk(current, directory, &forbidden, context)
 }
 
 pub(crate) fn guard_move(

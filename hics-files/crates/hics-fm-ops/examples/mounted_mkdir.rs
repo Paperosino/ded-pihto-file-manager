@@ -26,7 +26,9 @@ async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     verify(true).await?;
     verify_rename().await?;
     verify_remove(false).await?;
-    verify_remove(true).await
+    verify_remove(true).await?;
+    directories(false).await?;
+    directories(true).await
 }
 
 async fn verify(file: bool) -> Result<(), Box<dyn std::error::Error>> {
@@ -456,6 +458,118 @@ async fn verify_remove(directory: bool) -> Result<(), Box<dyn std::error::Error>
         journal_check(&base, &leaf, name, context, mutation).await?;
         assert!(!backing.try_exists()?);
         println!("PASS {operation} {name} absent and reopened journal");
+    }
+    Ok(())
+}
+
+async fn directories(tree: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let base = std::path::PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
+    let backing = base.join("backing");
+    let mount = base.join("mount");
+    let parent = Uri::from_absolute_bytes(mount.as_os_str().as_bytes())?;
+    let cx = || OpContext::new(DirGeneration(1));
+    let root = LocalBackend
+        .stat(&parent, Follow::NoFollow, StatSync::Refresh, cx())
+        .await?
+        .local_identity
+        .ok_or("no mount identity")?;
+    let mut other = root;
+    other.inode = u64::MAX;
+    other.device_major = u32::MAX;
+    let op = if tree { "tree" } else { "sync" };
+    for name in ["ok", "swap", "cancel", "timeout"] {
+        let leaf = format!("{op}-{name}");
+        let path = backing.join(&leaf);
+        std::fs::create_dir(&path)?;
+        let uri = Uri::from_absolute_bytes(mount.join(&leaf).as_os_str().as_bytes())?;
+        let id = LocalBackend
+            .stat(&uri, Follow::NoFollow, StatSync::Refresh, cx())
+            .await?
+            .local_identity
+            .ok_or("no directory identity")?;
+        let armed = backing.join("armed");
+        if tree {
+            std::fs::write(&armed, b"armed")?;
+        }
+        let marker = backing.join(format!("entered-{leaf}"));
+        let mut context = cx();
+        if name == "timeout" {
+            context.deadline = Some(Instant::now() + Duration::from_secs(2));
+        }
+        let mut work = if tree {
+            LocalBackend.check_tree_destination(&uri, id, vec![other], context.child())
+        } else {
+            LocalBackend.sync_directory(&uri, id, context.child())
+        };
+        if name != "ok" {
+            timeout(Duration::from_secs(2), async {
+                while !marker.is_file() {
+                    tokio::select! {
+                        result=&mut work=>return Err(format!("early {leaf}: {result:?}")),
+                        ()=sleep(Duration::from_millis(10))=>{}
+                    }
+                }
+                Ok::<_, String>(())
+            })
+            .await??;
+            if name == "cancel" {
+                context.cancellation.cancel();
+            }
+            if name == "swap" {
+                std::fs::rename(&path, backing.join(format!("old-{leaf}")))?;
+                std::fs::create_dir(&path)?;
+                std::fs::write(backing.join(format!("release-{leaf}")), b"continue")?;
+            }
+        }
+        let result = timeout(Duration::from_secs(4), work).await?;
+        if matches!(name, "cancel" | "timeout") {
+            std::fs::write(backing.join(format!("release-{leaf}")), b"continue")?;
+        }
+        assert!(marker.is_file(), "wrong worker for {leaf}");
+        match name {
+            "ok" => result?,
+            "swap" => assert!(
+                matches!(result, Err(VfsError::DestinationChanged { .. })),
+                "{leaf} {result:?}"
+            ),
+            "cancel" => assert!(matches!(result, Err(VfsError::Cancelled)), "{leaf} {result:?}"),
+            _ => assert!(matches!(result, Err(VfsError::Timeout)), "{leaf} {result:?}"),
+        }
+        if name == "ok" {
+            let wrong = if tree {
+                LocalBackend.check_tree_destination(&uri, root, vec![other], cx()).await
+            } else {
+                LocalBackend.sync_directory(&uri, root, cx()).await
+            };
+            assert!(
+                matches!(wrong, Err(VfsError::DestinationChanged { .. })),
+                "wrong identity {wrong:?}"
+            );
+            if tree {
+                let mut sources = vec![other; 1_000_000];
+                for (id, inode) in sources.iter_mut().zip(1_u64..) {
+                    id.inode = inode;
+                }
+                *sources.last_mut().ok_or("empty sources")? = root;
+                let forbidden = LocalBackend.check_tree_destination(&uri, id, sources, cx()).await;
+                assert!(
+                    matches!(forbidden, Err(VfsError::DestinationInsideSource { .. })),
+                    "missed ancestor {forbidden:?}"
+                );
+                println!("PASS tree million last forbidden ancestor");
+            }
+        }
+        timeout(Duration::from_secs(2), async {
+            while children()? {
+                sleep(Duration::from_millis(10)).await;
+            }
+            Ok::<_, std::io::Error>(())
+        })
+        .await??;
+        if tree {
+            std::fs::remove_file(armed)?;
+        }
+        println!("PASS directory {op} {name} worker and result");
     }
     Ok(())
 }

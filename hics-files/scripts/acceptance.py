@@ -621,10 +621,14 @@ def audit_script(stage,text):
                                  for case in ("before", "swap", "late")],
                                *[f"PASS {op} {case} absent and reopened journal"
                                  for case in ("success", "cancel", "timeout")]])
+        exact_lines(text, ["PASS tree million last forbidden ancestor",
+                           *[f"PASS directory {op} {case} worker and result"
+                             for op in ("tree", "sync") for case in ("ok", "swap", "cancel", "timeout")]])
     elif stage=="script:mounted-read":
         exact_lines(text, [
             "PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches",
             "PASS mounted create-file: raw name, pinned parent and invalid authorisation",
+            "PASS mounted directory checks: raw path, ancestry, budgets and packet sizes",
             "PASS mounted removal: raw symlink, parent guard, mandatory identity, wrong tokens",
             "PASS mounted rename: raw link, pinned parents, both guards, wrong token, target race",
             "PASS mounted mkdir: raw name, pinned parent and invalid authorisation",
