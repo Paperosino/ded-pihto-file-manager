@@ -718,6 +718,19 @@ class Oracles(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 verify_undo(parts,root)
 
+    def test_ownership_guest_requires_matching_fresh_outputs(self):
+        for mode, suffix in (("policy",""), ("accounts","-accounts"), ("revoke","-revoke"),
+                             ("file","-gui"), ("partial","-gui-partial")):
+            stage = "script:ownership-kvm-" + mode
+            prefix = "a" * 64 + " guest" + suffix
+            lines = [prefix + ".log", "PASS live ownership KVM " + mode]
+            if mode in ("file", "partial"):
+                lines.append(prefix + ".png")
+            cli.audit_script(stage, "\n".join(lines))
+            for bad in (lines[1:], lines[:-1], lines + lines[:1], ["ARCHIVED transcript checks only"]):
+                with self.assertRaises(ValueError):
+                    cli.audit_script(stage, "\n".join(bad))
+
     def test_security_privilege_inventory_rejects_root_and_inconsistent_counts(self):
         probes=rules.security_inventory()
         counts={kind:sum(p.startswith(kind+":") for p in probes) for kind in ("script","rust","gui")}

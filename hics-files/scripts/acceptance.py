@@ -59,7 +59,16 @@ def audit_background_delivery(plans, text):
 
 
 def audit_script(stage,text):
-    if stage=="script:dependency-graph":
+    if stage.startswith("script:ownership-kvm-"):
+        from ownership_acceptance import MODES
+        mode=stage.removeprefix("script:ownership-kvm-")
+        require(mode in MODES, "unknown ownership guest mode")
+        stem="guest"+MODES[mode][1:]
+        for ext in (["log","png"] if mode in ("file","partial") else ["log"]):
+            require(len(re.findall(r"(?m)^[0-9a-f]{64} "+re.escape(stem+"."+ext)+r"$",text))==1,
+                    "missing or duplicate ownership guest output")
+        exact_lines(text,["PASS live ownership KVM "+mode])
+    elif stage=="script:dependency-graph":
         exact_lines(text,["PASS REQ-ARC-001 workspace and nine forbidden dependency mutations"])
     elif stage=="script:minimal-build":
         exact_lines(text,["PASS REQ-ENG-146 minimal workspace, preview only, no heavy ELF dependencies"])
@@ -1277,6 +1286,7 @@ def reviewed_frames(folder,cases):
 
 
 def commands(out,binary,cases,selected,base):
+    from ownership_acceptance import MODES as ownership_modes
     cargo=["--workspace","--locked","--offline"]
     visual=out/"visual"
     return {
@@ -1303,6 +1313,8 @@ def commands(out,binary,cases,selected,base):
         "script:metadata-window":["bash","qa/listing/window.sh",binary,out/"metadata-window"],
         "script:listing-delivery":["bash","qa/listing/run.sh",binary,out/"listing-delivery"],
         "script:model-contracts":PY+["scripts/model_contracts.py",binary,out/"model-contracts"],
+        **{"script:ownership-kvm-"+mode:PY+["scripts/ownership_acceptance.py",mode,binary,
+                                          out/("ownership-"+mode)] for mode in ownership_modes},
         "script:dependency-graph":PY+["scripts/test_dependency_graph.py"],
         "script:minimal-build":PY+["scripts/test-minimal-build.py"],
         "script:quality-routes":PY+["scripts/quality_routes.py"],
