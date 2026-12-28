@@ -29,12 +29,35 @@ pub fn remove_checked(
     remove_one(uri, expected, context, false, |_| {})
 }
 
-pub(crate) fn remove_empty(
-    uri: &Uri,
+pub(crate) async fn dispatch(
+    uri: Uri,
     expected: LocalIdentity,
-    context: &hics_fm_vfs::OpContext,
+    context: hics_fm_vfs::OpContext,
+    directory: bool,
 ) -> Result<(), VfsError> {
-    remove_one(uri, expected, context, true, |_| {})
+    let target = uri.clone();
+    let done = crate::blocking::run_mutation(context.child(), move |cx| {
+        let (path, _) = namespace::split_entry(&target)?;
+        if crate::mounted_read::isolate(std::slice::from_ref(&target)) {
+            return Ok(false);
+        }
+        let Some(dir) = namespace::local_entry(path, libc::O_PATH | libc::O_DIRECTORY)
+            .map_err(|e| VfsError::from_io(e, &target))?
+        else {
+            return Ok(false);
+        };
+        if crate::mounted_read::remote(&dir) {
+            return Ok(false);
+        }
+        perform(&target, expected, cx, directory, dir, |_| {}, || cx.blocking_copy_step())?;
+        Ok(true)
+    })
+    .await?;
+    if done {
+        Ok(())
+    } else {
+        crate::mounted_read::remove::request(uri, expected, context, directory).await
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -62,8 +85,22 @@ pub(crate) fn remove_one(
 ) -> Result<(), VfsError> {
     observe(Step::Admission);
     context.check()?;
-    let (parent, name) = namespace::split(uri)?;
+    let (parent, _) = namespace::split_entry(uri)?;
     let dir = namespace::open(parent, uri)?;
+    perform(uri, expected, context, directory, dir, observe, || Ok(()))
+}
+
+pub(crate) fn perform(
+    uri: &Uri,
+    expected: LocalIdentity,
+    context: &hics_fm_vfs::OpContext,
+    directory: bool,
+    dir: File,
+    mut observe: impl FnMut(Step),
+    mut authorize: impl FnMut() -> Result<(), VfsError>,
+) -> Result<(), VfsError> {
+    context.check()?;
+    let (_, name) = namespace::split(uri)?;
     if let Some(parent_id) = context.creation_parent {
         let current = super::stat_at(dir.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
             .map_err(|e| VfsError::from_io(e, uri))?;
@@ -81,6 +118,10 @@ pub(crate) fn remove_one(
     // returned by the descriptor observation on the final name lookup as well.
     let mut required = expected;
     for (file, component) in [(&pin, b"".as_slice()), (&dir, name.as_bytes())] {
+        // Re-read identity, flags, type and Undo emptiness after any pause.
+        if !component.is_empty() {
+            authorize()?;
+        }
         let current =
             super::stat_at(file.as_raw_fd(), component, Follow::NoFollow, StatSync::Refresh)
                 .map_err(|e| VfsError::from_io(e, uri))?;

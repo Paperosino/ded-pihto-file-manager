@@ -24,7 +24,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     verify(false).await?;
     verify(true).await?;
-    verify_rename().await
+    verify_rename().await?;
+    verify_remove(false).await?;
+    verify_remove(true).await
 }
 
 async fn verify(file: bool) -> Result<(), Box<dyn std::error::Error>> {
@@ -277,77 +279,183 @@ async fn verify_rename() -> Result<(), Box<dyn std::error::Error>> {
             println!("PASS rename {name} no publication");
             continue;
         }
-        let journal = base.join(&leaf).join("undo.jsonl");
-        let engine =
-            OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default())
-                .await?;
-        if name == "timeout" {
-            context.deadline = Some(Instant::now() + Duration::from_secs(2));
+        let mutation = Mutation::Rename { source: src, target: dst, expected_source: Some(id) };
+        journal_check(&base, &leaf, name, context, mutation).await?;
+        assert!(!original.try_exists()?);
+        assert_eq!(std::fs::read(&backing)?, b"original");
+        println!("PASS rename {name} backing bytes and reopened journal");
+    }
+    Ok(())
+}
+
+async fn journal_check(
+    base: &std::path::Path,
+    leaf: &str,
+    name: &str,
+    mut context: OpContext,
+    mutation: Mutation,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let removing = matches!(
+        &mutation,
+        Mutation::DeletePermanent { .. } | Mutation::RemoveEmptyDirectory { .. }
+    );
+    let backing = base.join("backing").join(leaf);
+    let journal = base.join(leaf).join("undo.jsonl");
+    let engine =
+        OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    if name == "timeout" {
+        context.deadline = Some(Instant::now() + Duration::from_secs(2));
+    }
+    let mut request = Box::pin(engine.execute(mutation, context.child()));
+    let delayed = matches!(name, "cancel" | "timeout");
+    if delayed {
+        timeout(Duration::from_secs(2), async {
+            while backing.try_exists().map_err(|e| e.to_string())? == removing {
+                tokio::select! {
+                    result=&mut request=>return Err(format!("early {name}: {result:?}")),
+                    ()=sleep(Duration::from_millis(10))=>{}
+                }
+            }
+            Ok::<_, String>(())
+        })
+        .await??;
+        if name == "cancel" {
+            context.cancellation.cancel();
         }
-        let mut request = Box::pin(engine.execute(
-            Mutation::Rename { source: src, target: dst, expected_source: Some(id) },
-            context.child(),
-        ));
-        let delayed = matches!(name, "cancel" | "timeout");
-        if delayed {
-            timeout(Duration::from_secs(2), async {
-                while !backing.try_exists().map_err(|e| e.to_string())? {
+    }
+    let result = timeout(Duration::from_secs(4), request).await?;
+    if delayed {
+        std::fs::write(base.join("backing").join(format!("release-{leaf}")), b"ok")?;
+    }
+    timeout(Duration::from_secs(2), async {
+        while children()? {
+            sleep(Duration::from_millis(10)).await;
+        }
+        Ok::<_, std::io::Error>(())
+    })
+    .await??;
+
+    if name == "success" {
+        result?;
+    } else {
+        assert!(
+            matches!(result, Err(OperationError::Uncertain { .. })),
+            "unexpected {name}: {result:?}"
+        );
+    }
+    drop(engine);
+    let history = Journal::open(&journal, Limits::default())?;
+    let rows = std::fs::read_to_string(&journal)?;
+    let first: hics_fm_ops::Event =
+        serde_json::from_str(rows.lines().next().ok_or("missing begin")?)?;
+    let expected_state =
+        if name == "success" { hics_fm_ops::State::Committed } else { hics_fm_ops::State::Pending };
+    assert_eq!(history.state(first.op), Some(expected_state), "wrong terminal state for {name}");
+    assert_eq!(
+        history.unresolved().count(),
+        usize::from(name != "success"),
+        "wrong journal outcome {name}"
+    );
+
+    Ok(())
+}
+
+async fn verify_remove(directory: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let base = std::path::PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
+    if !base.is_absolute() {
+        return Err("absolute fixture required".into());
+    }
+    let mount = base.join("mount");
+    let parent = Uri::from_absolute_bytes(mount.as_os_str().as_bytes())?;
+    if hics_fm_vfs::mounts::listing_kind(&parent).await
+        != Some(hics_fm_vfs::mounts::MountedKind::Fuse)
+    {
+        return Err("requires private FUSE fixture".into());
+    }
+    let cx = || OpContext::new(DirGeneration(1));
+    let expected = LocalBackend
+        .stat(&parent, Follow::NoFollow, StatSync::Refresh, cx())
+        .await?
+        .local_identity
+        .ok_or("no mount identity")?;
+    let target = |name: &str| Uri::from_absolute_bytes(mount.join(name).as_os_str().as_bytes());
+
+    let (prefix, operation) = if directory { ("dir", "rmdir") } else { ("del", "unlink") };
+    for name in ["before", "swap", "late", "success", "cancel", "timeout"] {
+        let leaf = format!("{prefix}-{name}");
+        let backing = base.join("backing").join(&leaf);
+        let create = || {
+            if directory { std::fs::create_dir(&backing) } else { std::fs::write(&backing, b"") }
+        };
+        create()?;
+        let src = target(&leaf)?;
+        let id = LocalBackend
+            .stat(&src, Follow::NoFollow, StatSync::Refresh, cx())
+            .await?
+            .local_identity
+            .ok_or("no victim identity")?;
+        let mut context = cx();
+        context.creation_parent = Some(expected);
+        if matches!(name, "before" | "swap" | "late") {
+            let pause = Arc::new(CopyPause::default());
+            pause.request(true);
+            context.copy_pause = Some(pause.clone());
+            let mut pending = if directory {
+                LocalBackend.rmdir_checked(&src, id, context.child())
+            } else {
+                LocalBackend.unlink_checked(&src, id, context.child())
+            };
+            timeout(Duration::from_secs(3), async {
+                while pause.status() != PauseStatus::Paused {
                     tokio::select! {
-                        result=&mut request=>return Err(format!("early {name}: {result:?}")),
+                        result=&mut pending=>return Err(format!("early {operation} {result:?}")),
                         ()=sleep(Duration::from_millis(10))=>{}
                     }
                 }
                 Ok::<_, String>(())
             })
             .await??;
-            if name == "cancel" {
+
+            use std::os::unix::fs::MetadataExt;
+            let old = backing.metadata()?.ino();
+            if name == "before" {
                 context.cancellation.cancel();
+                assert!(matches!(pending.await, Err(VfsError::Cancelled)));
+                assert_eq!(backing.metadata()?.ino(), old);
+            } else if name == "swap" {
+                let saved = base.join(format!("saved-{prefix}"));
+                std::fs::rename(&backing, &saved)?;
+                create()?;
+                let replacement = backing.metadata()?.ino();
+                pause.request(false);
+                assert!(matches!(pending.await, Err(VfsError::SourceChanged { .. })));
+                assert_eq!(saved.metadata()?.ino(), old);
+                assert_eq!(backing.metadata()?.ino(), replacement);
+            } else {
+                let path = if directory { backing.join("child") } else { backing.clone() };
+                std::fs::write(&path, b"late data")?;
+                pause.request(false);
+                let result = pending.await;
+                if directory {
+                    assert!(
+                        matches!(result,Err(VfsError::Io{source,..}) if source.kind()==std::io::ErrorKind::DirectoryNotEmpty)
+                    );
+                } else {
+                    assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+                }
+                assert_eq!(std::fs::read(path)?, b"late data");
             }
+            println!("PASS {operation} {name} protected");
+            continue;
         }
-        let result = timeout(Duration::from_secs(4), request).await?;
-        if delayed {
-            std::fs::write(base.join("backing").join(format!("release-{leaf}")), b"ok")?;
-        }
-        timeout(Duration::from_secs(2), async {
-            while children()? {
-                sleep(Duration::from_millis(10)).await;
-            }
-            Ok::<_, std::io::Error>(())
-        })
-        .await??;
-
-        assert!(!original.try_exists()?);
-        assert_eq!(std::fs::read(&backing)?, b"original");
-        if name == "success" {
-            result?;
+        let mutation = if directory {
+            Mutation::RemoveEmptyDirectory { source: src, expected: id }
         } else {
-            assert!(
-                matches!(result, Err(OperationError::Uncertain { .. })),
-                "unexpected {name}: {result:?}"
-            );
-        }
-        drop(engine);
-        let history = Journal::open(&journal, Limits::default())?;
-        let rows = std::fs::read_to_string(&journal)?;
-        let first: hics_fm_ops::Event =
-            serde_json::from_str(rows.lines().next().ok_or("missing begin")?)?;
-        let expected_state = if name == "success" {
-            hics_fm_ops::State::Committed
-        } else {
-            hics_fm_ops::State::Pending
+            Mutation::DeletePermanent { source: src, expected: id }
         };
-        assert_eq!(
-            history.state(first.op),
-            Some(expected_state),
-            "wrong terminal state for {name}"
-        );
-        assert_eq!(
-            history.unresolved().count(),
-            usize::from(name != "success"),
-            "wrong journal outcome {name}"
-        );
-
-        println!("PASS rename {name} backing bytes and reopened journal");
+        journal_check(&base, &leaf, name, context, mutation).await?;
+        assert!(!backing.try_exists()?);
+        println!("PASS {operation} {name} absent and reopened journal");
     }
     Ok(())
 }

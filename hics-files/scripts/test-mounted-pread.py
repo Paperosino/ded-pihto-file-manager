@@ -43,12 +43,58 @@ def check_pinned_stat(app, fd, original):
             raise SystemExit("directory stat followed a replacement")
 
 
-def check_rename(app, work):
-    def identity(path):
-        st = os.lstat(path)
-        return struct.pack("<BIIQBB", 1, os.major(st.st_dev), os.minor(st.st_dev),
-                           st.st_ino, 0, 0)
+def identity(path):
+    st = os.lstat(path)
+    return struct.pack("<BIIQBB", 1, os.major(st.st_dev), os.minor(st.st_dev),
+                       st.st_ino, 0, 0)
 
+
+def check_removal(app, work):
+    root = Path(work) / "removal"
+    root.mkdir()
+    referent = root / "keep"
+    referent.write_bytes(b"untouched")
+    for op, token, wrong in (("unlink", b"del", b"rmdir"), ("rmdir", b"rmdir", b"del")):
+        args = [app, "--hics-mounted-" + op, str(os.getpid()), "0", "64"]
+        name = os.fsencode(root) + b"/victim-\xff"
+        if op == "unlink":
+            os.symlink(b"keep", name)
+        else:
+            os.mkdir(name)
+        original = identity(name)
+        for case in ("missing", "parent", "wrong", "trailing", "commit"):
+            sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+            with sender, child:
+                sender.settimeout(4)
+                sender.send(name)
+                sender.send(bytes(1) if case == "missing" else original)
+                sender.send(identity(work) if case == "parent" else bytes(1))
+                with subprocess.Popen(args, env={}, cwd="/", stdin=child,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                    try:
+                        if case not in ("missing", "parent"):
+                            if sender.recv(32) != b"ready" or identity(name) != original:
+                                raise SystemExit(f"{op} premature mutation")
+                            sender.send({"wrong": wrong, "trailing": token + b"!"}.get(case, token))
+                        reply, _ = proc.communicate(timeout=4)
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+                    expected = {"parent": (47, bytes(4) + bytes([1])),
+                                "commit": (47, bytes(5))}.get(case, (1, b""))
+                    if (proc.returncode, reply) != expected:
+                        raise SystemExit(f"{op} {case} status={proc.returncode} receipt={reply!r}")
+            if case == "commit":
+                if os.path.lexists(name):
+                    raise SystemExit(f"{op} victim still present")
+            elif identity(name) != original:
+                raise SystemExit(f"{op} lost victim")
+            if referent.read_bytes() != b"untouched":
+                raise SystemExit(f"{op} followed link")
+    print("PASS mounted removal: raw symlink, parent guard, mandatory identity, wrong tokens")
+
+
+def check_rename(app, work):
     args = [app, "--hics-mounted-rename", str(os.getpid()), "0", "64"]
     for case in ("source", "target", "invalid", "race", "commit"):
         root = Path(work) / ("rename-" + case)
@@ -110,9 +156,7 @@ def check_creation(app, work, file):
     pinned = directory.with_name(operation + "-pinned")
     directory.mkdir()
     target = os.fsencode(directory) + b"/raw-\xff"
-    info = directory.stat()
-    identity = struct.pack("<BIIQBB", 1, os.major(info.st_dev), os.minor(info.st_dev),
-                           info.st_ino, 0, 0)
+    parent_id = identity(directory)
     args = [app, "--hics-mounted-" + operation, str(os.getpid()), "384" if file else "448", "64"]
     if file:
         sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -128,7 +172,7 @@ def check_creation(app, work, file):
         with sender, child:
             sender.settimeout(4)
             sender.send(target)
-            sender.send(identity if file else bytes(1))
+            sender.send(parent_id if file else bytes(1))
             with subprocess.Popen(args, env={}, cwd="/", stdin=child,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
                 try:
@@ -469,6 +513,7 @@ def main(app):
         check_creation(app, work, False)
         check_creation(app, work, True)
         check_rename(app, work)
+        check_removal(app, work)
         check_stat(app, work)
         check_space_path(app, work)
         path = Path(work) / "original"

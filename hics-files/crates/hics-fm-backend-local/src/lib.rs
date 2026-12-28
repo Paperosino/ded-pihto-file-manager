@@ -402,12 +402,12 @@ impl VfsBackend for LocalBackend {
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
         {
-            let future = {
-                let uri = uri.clone();
-                blocking::run_mutation(context, move |context| {
-                    sys::removal::remove_empty(&uri, expected, context)
-                })
-            };
+            let future = hics_fm_vfs::boxed_request(sys::removal::dispatch(
+                uri.clone(),
+                expected,
+                context,
+                true,
+            ));
             hics_fm_vfs::telemetry::ListingScheme::File
                 .measure_request(hics_fm_vfs::telemetry::RequestOperation::RmdirChecked, future)
         }
@@ -421,12 +421,12 @@ impl VfsBackend for LocalBackend {
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
         {
-            let future = {
-                let uri = uri.clone();
-                blocking::run_mutation(context, move |context| {
-                    remove_checked(&uri, expected, context)
-                })
-            };
+            let future = hics_fm_vfs::boxed_request(sys::removal::dispatch(
+                uri.clone(),
+                expected,
+                context,
+                false,
+            ));
             hics_fm_vfs::telemetry::ListingScheme::File
                 .measure_request(hics_fm_vfs::telemetry::RequestOperation::UnlinkChecked, future)
         }

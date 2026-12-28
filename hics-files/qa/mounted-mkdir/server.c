@@ -12,6 +12,13 @@ static int root;
 static const char *component(const char *path) {
   if (!strcmp(path, "/"))
     return ".";
+  if (!strncmp(path, "/del-", 5) || !strncmp(path, "/dir-", 5)) {
+    const char *suffix = path + 5;
+    if (!strcmp(suffix, "success") || !strcmp(suffix, "cancel") ||
+        !strcmp(suffix, "timeout") || !strcmp(suffix, "before") ||
+        !strcmp(suffix, "swap") || !strcmp(suffix, "late"))
+      return path + 1;
+  }
   if (!strncmp(path, "/src-", 5) || !strncmp(path, "/dst-", 5)) {
     const char *suffix = path + 5;
     if (!strcmp(suffix, "success") || !strcmp(suffix, "cancel") ||
@@ -64,6 +71,19 @@ static int acknowledge(const char *name, const char *scenario) {
   }
   return 0;
 }
+static int remove_entry(const char *path, int directory) {
+  const char *name = component(path);
+  if (!name || strncmp(name, directory ? "dir-" : "del-", 4))
+    return -EINVAL;
+  int rc = worker(directory ? "--hics-mounted-rmdir" : "--hics-mounted-unlink");
+  if (rc)
+    return rc;
+  if (unlinkat(root, name, directory ? AT_REMOVEDIR : 0))
+    return -errno;
+  return acknowledge(name, name + 4);
+}
+static int remove_folder(const char *path) { return remove_entry(path, 1); }
+static int remove_file(const char *path) { return remove_entry(path, 0); }
 static int move_entry(const char *from, const char *to, unsigned flags) {
   const char *src = component(from), *dst = component(to);
   if (!src || !dst || strncmp(src, "src-", 4) || strncmp(dst, "dst-", 4) ||
@@ -135,6 +155,8 @@ int main(int argc, char **argv) {
   const struct fuse_operations ops = {.init = configure,
                                       .getattr = attributes,
                                       .rename = move_entry,
+                                      .unlink = remove_file,
+                                      .rmdir = remove_folder,
                                       .mkdir = create_folder,
                                       .create = publish,
                                       .fsync = sync_folder,
