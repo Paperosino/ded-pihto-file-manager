@@ -43,6 +43,8 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
     };
     auto* panel = visible("listingProgress");
     auto* retry = visible("emptyStatePrimary");
+    const bool automatic = mode == 5;
+    const auto expectedFailure = automatic ? QStringLiteral("timeout") : QStringLiteral("cancelled");
     const bool manual = mode == 3 || mode == 4;
     const bool updating = model->property("manualRefreshActive").toBool();
     const bool refreshing = model->property("refreshing").toBool();
@@ -58,7 +60,7 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
     switch (m_listingStage) {
     case 0: {
         if (busy || model->property("sorting").toBool() || rows->rowCount() != 3) break;
-        if (panel || (mode != 1 && mode != 2 && !manual)) { fail("unexpected initial panel or mode"); return; }
+        if (panel || (mode != 1 && mode != 2 && !manual && !automatic)) { fail("unexpected initial panel or mode"); return; }
         if (manual && refreshing) break;
         int folder = 0;
         while (folder < rows->rowCount() && !uriAt(folder).endsWith("/folder")) ++folder;
@@ -113,17 +115,42 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             fail("progress contents"); return;
         }
         qInfo() << "listing progress ms" << m_listingClock.elapsed();
-        m_listingClock.restart();
         ++m_listingStage;
+        if (automatic) {
+            view->setProperty("_lastListingTick", m_listingClock.elapsed());
+            break;
+        }
+        m_listingClock.restart();
         if (mode == 1 || mode == 3) click(cancel);
         else key(Qt::Key_Escape);
         break;
     }
     case 2: {
-        if (m_listingClock.elapsed() > 1000) { fail("cancel did not release GUI"); return; }
+        if (automatic) {
+            const auto elapsed = m_listingClock.elapsed();
+            const auto gap = elapsed - view->property("_lastListingTick").toLongLong();
+            view->setProperty("_lastListingTick", elapsed);
+            if (gap > 1000 || elapsed > 6500) {
+                qWarning() << "deadline ms" << elapsed << "event gap" << gap << "panel" << panel
+                           << "reason" << visible("emptyStateReason") << "retry" << retry
+                           << "updating" << updating << "refreshing" << refreshing << model->property("error");
+                window->grabWindow().save(m_output + ".failure.png");
+                fail("timeout or GUI heartbeat overdue"); return;
+            }
+            if (active || busy || panel || updating || refreshing) break;
+            auto* reason = visible("emptyStateReason");
+            if (!reason || !retry || !retry->isEnabled()) break;
+            // FIRST_BATCH is five seconds. The worker's ten-second read limit is too late here.
+            if (elapsed < 4900 || reason->property("text").toString() != QCoreApplication::translate(
+                    "FolderPlaceholder", "The folder did not respond in time. Retry or go to the parent folder.")) {
+                qWarning() << "elapsed" << elapsed << reason->property("text");
+                fail("early timeout or missing explanation"); return;
+            }
+            qInfo() << "listing automatic timeout ms" << elapsed;
+        } else if (m_listingClock.elapsed() > 1000) { fail("cancel did not release GUI"); return; }
         if (active || busy || panel || updating || refreshing) break;
         if (!manual && (!retry || !retry->isEnabled())) break;
-        if ((!manual && (failure != "cancelled" || rows->rowCount() || !location.endsWith("/folder")))
+        if ((!manual && (failure != expectedFailure || rows->rowCount() || !location.endsWith("/folder")))
             || QFileInfo::exists("/work/released")
             || !window->grabWindow().save(m_output + ".cancelled.png")) {
             fail("missing cancelled state before release"); return;
@@ -149,7 +176,7 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             finishSmoke(0);
             return;
         }
-        if (busy || active || panel || rows->rowCount() || failure != "cancelled" || !retry
+        if (busy || active || panel || rows->rowCount() || failure != expectedFailure || !retry
             || !retry->isEnabled() || !location.endsWith("/folder")) {
             fail("stale worker replaced cancellation"); return;
         }
@@ -163,7 +190,7 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             || !uriAt(0).endsWith("/folder/child.txt") || !window->grabWindow().save(m_output)) {
             fail("retry did not publish the fixture"); return;
         }
-        std::fprintf(stderr, "PASS listing cancel and retry\n");
+        std::fprintf(stderr, "%s\n", automatic ? "PASS listing timeout and retry" : "PASS listing cancel and retry");
         finishSmoke(0);
         return;
     default:

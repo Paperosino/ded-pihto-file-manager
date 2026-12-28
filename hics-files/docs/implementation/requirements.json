@@ -33623,7 +33623,9 @@
         "crates/hics-fm-backend-local/src/mounted_read/open.rs",
         "crates/hics-fm-backend-local/src/mounted_read/stat.rs",
         "crates/hics-fm-backend-local/src/listing.rs",
-        "crates/hics-fm-backend-local/src/mounted_read/entries.rs"
+        "crates/hics-fm-backend-local/src/mounted_read/entries.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-105.json",
@@ -33636,9 +33638,10 @@
         "crates/hics-fm-backend-local/examples/nfs_copy.rs",
         "docs/implementation/MOUNT_PROBE_WORKER.md",
         "qa/listing-cancel/run.sh",
-        "qa/listing-cancel/stall.c"
+        "qa/listing-cancel/stall.c",
+        "crates/hics-fm-qt/cpp/smoke_listing_cancel.inc"
       ],
-      "remaining": "Проверить автоматический таймаут без участия пользователя в окне, дедлайны прочих сетевых операций и безопасное завершение мутаций."
+      "remaining": "Проверить дедлайны прочих сетевых операций и безопасное завершение мутаций, включая неопределённый результат после передачи запроса серверу."
     },
     {
       "id": "REQ-VFS-106",
@@ -33667,7 +33670,9 @@
         "crates/hics-fm-backend-local/src/mounted_read/open.rs",
         "crates/hics-fm-backend-local/src/mounted_read/stat.rs",
         "crates/hics-fm-backend-local/src/listing.rs",
-        "crates/hics-fm-backend-local/src/mounted_read/entries.rs"
+        "crates/hics-fm-backend-local/src/mounted_read/entries.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-107.json",
@@ -33678,9 +33683,10 @@
         "scripts/test-mounted-pread.py",
         "crates/hics-fm-backend-local/examples/nfs_copy.rs",
         "qa/listing-cancel/run.sh",
-        "qa/listing-cancel/stall.c"
+        "qa/listing-cancel/stall.c",
+        "crates/hics-fm-qt/cpp/smoke_listing_cancel.inc"
       ],
-      "remaining": "Проверить автоматический таймаут без участия пользователя в окне, дедлайны прочих сетевых операций и безопасное завершение мутаций."
+      "remaining": "Проверить дедлайны прочих сетевых операций и безопасное завершение мутаций, включая неопределённый результат после передачи запроса серверу."
     },
     {
       "id": "REQ-VFS-201",

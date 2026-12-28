@@ -22,6 +22,9 @@ class Oracles(unittest.TestCase):
             self.assertTrue({"script:mounted-read", "script:mounted-cancel", "script:nfs-squash"}.issubset(plan["stages"]))
         with self.assertRaisesRegex(ValueError, "mode 2"):
             cli.audit_script("script:mounted-cancel", "PASS mounted readdir cancel before release and retry mode 1")
+        clicks = "\n".join(f"PASS mounted readdir cancel before release and retry mode {i}" for i in [1,2])
+        with self.assertRaisesRegex(ValueError, "automatic timeout"):
+            cli.audit_script("script:mounted-cancel", clicks)
         incomplete = "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF"
         with self.assertRaisesRegex(ValueError, "mounted listing open"):
             cli.audit_script("script:mounted-read", incomplete)

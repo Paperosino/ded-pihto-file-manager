@@ -57,7 +57,7 @@ static int listing(const char *path, void *buf, fuse_fill_dir_t fill, off_t off,
     if (marker("blocked"))
       return -EIO;
     for (int i = 0; faccessat(work, "release", F_OK, 0); ++i) {
-      if (i >= 800)
+      if (i >= 1800)
         return -ETIMEDOUT;
       usleep(10000);
     }

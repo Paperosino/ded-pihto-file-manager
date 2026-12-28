@@ -121,12 +121,16 @@ fn directory_key(uri: &Uri) -> Result<&[u8], hics_fm_core::UriError> {
 }
 impl qobject::FolderModel {
     pub fn refresh(self: Pin<&mut Self>) {
+        if self.initial_timeout() {
+            self.retry_listing();
+            return;
+        }
         self.request_refresh(false);
     }
 
     /// An explicit retry after a cancelled initial listing must restore its watcher.
     pub fn request_manual_refresh(self: Pin<&mut Self>) {
-        if self.rust().listing_failure == QString::from("cancelled") {
+        if self.rust().listing_failure == QString::from("cancelled") || self.initial_timeout() {
             self.retry_listing();
             return;
         }

@@ -15,7 +15,7 @@ export TMPDIR="$base"
 if [[ ${3:-} == private-fuse ]]; then
     cc -std=gnu11 -Wall -Wextra -Werror qa/listing-cancel/stall.c -o "$base/stall" $(pkg-config --cflags --libs fuse3)
     launcher=(setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all)
-    modes=(1 2)
+    modes=(1 2 5)
     preload=()
     bind=()
     cleanup_mount() {
@@ -70,7 +70,9 @@ for mode in "${modes[@]}"; do
         trap - EXIT
     fi
     printf unchanged | cmp - "$fixture/home/folder/$sentinel"
-    if ((mode >= 3)); then
+    if ((mode == 5)); then
+        grep -Fxq 'PASS listing timeout and retry' "$fixture/probe.log"
+    elif ((mode >= 3)); then
         printf 'tenth file' | cmp - "$fixture/home/file10.txt"
         grep -Fxq 'PASS F5 cancel retained snapshot' "$fixture/probe.log"
     else
@@ -79,7 +81,11 @@ for mode in "${modes[@]}"; do
     if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$fixture/probe.log" >&2; then exit 1; fi
     if [[ ${3:-} == private-fuse ]]; then
         for frame in output.png{,.loading.png,.cancelled.png}; do test -s "$fixture/$frame"; done
-        echo "PASS mounted readdir cancel before release and retry mode $mode"
+        if ((mode == 5)); then
+            echo "PASS mounted readdir automatic timeout before release and retry"
+        else
+            echo "PASS mounted readdir cancel before release and retry mode $mode"
+        fi
     else
         echo "PASS listing cancellation mode $mode"
     fi

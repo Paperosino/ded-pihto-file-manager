@@ -73,9 +73,17 @@ impl qobject::FolderModel {
         }
     }
 
+    pub(crate) fn initial_timeout(&self) -> bool {
+        self.rust().listing_failure == QString::from("timeout")
+            && self.rust().entries.is_empty()
+            && self.rust().watch_cancellation.is_cancelled()
+    }
+
     /// Recreate the observation, watcher and token even when retrying the same URI.
     pub fn retry_listing(mut self: Pin<&mut Self>) {
-        if !self.rust().busy && self.rust().listing_failure == QString::from("cancelled") {
+        if !self.rust().busy
+            && (self.rust().listing_failure == QString::from("cancelled") || self.initial_timeout())
+        {
             if let Some(uri) = self.rust().uri.clone() {
                 self.as_mut().start_listing(uri);
             }
@@ -501,7 +509,19 @@ impl qobject::FolderModel {
                     crate::delivery(qt_thread.queue(move |mut model| {
                         crate::require_gui_thread();
                         if model.rust().generation == generation {
+                            // Polls queued while the first batch was stalled must not
+                            // immediately disable Retry with another background scan.
+                            if failure == "timeout" && model.rust().entries.is_empty() {
+                                model.as_mut().rust_mut().refresh_pending = false;
+                                model.as_mut().stop_watching();
+                                if model.rust().generation != generation {
+                                    return;
+                                }
+                            }
                             model.as_mut().set_listing_failure(QString::from(failure));
+                            if model.rust().generation != generation {
+                                return;
+                            }
                             model.as_mut().set_error(QString::from(&message));
                             model.as_mut().finish_listing(generation);
                         }

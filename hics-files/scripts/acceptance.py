@@ -594,6 +594,7 @@ def audit_script(stage,text):
         require(len(peaks)==1 and int(peaks[0])>0,"missing window measurement")
     elif stage=="script:mounted-cancel":
         exact_lines(text,[f"PASS mounted readdir cancel before release and retry mode {mode}" for mode in (1,2)])
+        exact_lines(text,["PASS mounted readdir automatic timeout before release and retry"])
     elif stage=="script:listing-cancel":
         exact_lines(text,[f"PASS listing cancellation mode {mode}" for mode in (1,2,3,4)])
     elif stage=="script:trash-cancel":
