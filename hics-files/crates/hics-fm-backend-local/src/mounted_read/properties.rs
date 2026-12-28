@@ -215,6 +215,18 @@ pub(super) fn serve_acl(input: &io::Stdin, out: &mut impl Write) -> io::Result<(
 
 pub(crate) async fn acl(uri: &Uri, cx: OpContext) -> Result<hics_fm_vfs::AclSnapshot, VfsError> {
     let cx = crate::handle::bounded(cx);
+    let target = uri.clone();
+    if let Some(value) = crate::blocking::run_read(cx.child(), move |context| {
+        if super::locality::entry(&target, None) {
+            crate::metadata::read_acl(&target, context).map(Some)
+        } else {
+            Ok(None)
+        }
+    })
+    .await?
+    {
+        return Ok(value);
+    }
     let bytes = super::stat::bounded_request(uri, &cx, ACL, 0, LIMIT).await?;
     match bytes.as_slice() {
         [0, entries @ ..] => access::decode(entries)
@@ -327,6 +339,25 @@ pub async fn inspect_fields(
     if !super::registered() {
         return Err(VfsError::Unsupported { op: "inspect_fields", scheme: "file" });
     }
+    let target = uri.clone();
+    let dirs = (cache.to_owned(), config.to_owned());
+    let cx = crate::handle::bounded(cx);
+    if let Some(value) = crate::blocking::run_read(cx.child(), move |context| {
+        if !super::locality::entry(&target, Some((&dirs.0, &dirs.1))) {
+            return Ok(None);
+        }
+        context.check()?;
+        super::FIELDS
+            .get()
+            .and_then(|reader| reader(&target, expected, &dirs.0, &dirs.1))
+            .filter(|bytes| bytes.len() <= LIMIT)
+            .map(Some)
+            .ok_or_else(|| VfsError::from_io(invalid(), &target))
+    })
+    .await?
+    {
+        return Ok(value);
+    }
     bounded(uri, expected, cx, Some((cache, config))).await
 }
 
@@ -335,6 +366,19 @@ pub(crate) async fn request(
     expected: LocalIdentity,
     cx: OpContext,
 ) -> Result<FileInspection, VfsError> {
+    let target = uri.clone();
+    let cx = crate::handle::bounded(cx);
+    if let Some(value) = crate::blocking::run_read(cx.child(), move |context| {
+        if super::locality::entry(&target, None) {
+            crate::inspection::inspect(&target, expected, context, |_| {}).map(Some)
+        } else {
+            Ok(None)
+        }
+    })
+    .await?
+    {
+        return Ok(value);
+    }
     let data = bounded(&uri, expected, cx.child(), None).await?;
     if data == [1] {
         return Err(VfsError::SourceChanged { uri });

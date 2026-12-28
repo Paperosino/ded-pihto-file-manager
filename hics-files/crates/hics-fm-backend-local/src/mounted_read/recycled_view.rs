@@ -43,7 +43,7 @@ fn locations(home_only: bool) -> Vec<trash::TrashLocation> {
     }
 }
 
-fn scan(home_only: bool) -> PanelEntries {
+fn scan(home_only: bool, local: bool) -> Option<PanelEntries> {
     let mut result = PanelEntries::default();
     for location in locations(home_only) {
         match trash::list(&location) {
@@ -55,6 +55,9 @@ fn scan(home_only: bool) -> PanelEntries {
                         .symlink_metadata()
                         .ok()
                         .map(|m| (m.dev(), m.ino(), m.ctime(), m.ctime_nsec()));
+                    if local && !super::locality::original(&entry.original) {
+                        return None;
+                    }
                     let conflict = entry.original.symlink_metadata().is_ok();
                     result.rows.push(PanelRow {
                         entry,
@@ -67,7 +70,7 @@ fn scan(home_only: bool) -> PanelEntries {
             Err(error) => result.problems.push(format!("{}: {error}", location.root.display())),
         }
     }
-    result
+    Some(result)
 }
 
 fn size(home_only: bool) -> Result<u64, VfsError> {
@@ -188,7 +191,7 @@ pub(super) fn serve(
         return out.write_all(&size(home_only).map_err(io::Error::other)?.to_le_bytes());
     }
     let mut buffer = io::BufWriter::new(out);
-    encode(scan(home_only), &mut buffer)?;
+    encode(scan(home_only, false).ok_or_else(invalid)?, &mut buffer)?;
     buffer.flush()
 }
 
@@ -221,16 +224,31 @@ async fn run<T: Send + 'static>(
 
 /// Enumerate visible trash roots, isolating all mount probes in registered hosts.
 pub async fn panel_entries(home_only: bool, cx: OpContext) -> Result<PanelEntries, VfsError> {
-    if !super::registered() {
-        return crate::blocking::run(cx, move || Ok(scan(home_only))).await;
+    if let Some(result) = crate::blocking::run_read(cx.child(), move |_| {
+        let registered = super::registered();
+        if registered && !super::locality::panel(home_only) {
+            return Ok(None);
+        }
+        Ok(scan(home_only, registered))
+    })
+    .await?
+    {
+        return Ok(result);
     }
     run(LIST, home_only, cx, |pipe| decode(io::BufReader::new(pipe))).await
 }
 
 /// Return only a complete total, never a partial sum after a failed cache read.
 pub async fn panel_size(home_only: bool, cx: OpContext) -> Result<u64, VfsError> {
-    if !super::registered() {
-        return crate::blocking::run(cx, move || size(home_only)).await;
+    if let Some(total) = crate::blocking::run_read(cx.child(), move |_| {
+        if super::registered() && !super::locality::panel(home_only) {
+            return Ok(None);
+        }
+        size(home_only).map(Some)
+    })
+    .await?
+    {
+        return Ok(total);
     }
     run(SIZE, home_only, cx, |mut pipe| {
         let n = u64::from_le_bytes(take(&mut pipe)?);

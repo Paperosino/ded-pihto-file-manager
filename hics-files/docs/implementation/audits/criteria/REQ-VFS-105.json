@@ -31,11 +31,11 @@
     },
     {
       "condition": "Покрытие остальных сетевых операций",
-      "route": "Все сетевые провайдеры",
+      "route": "VFS_ROUTE_MATRIX.md — ArchiveBackend, SearchBackend, GIO, GOA, MTP",
       "expected": "Таймаут и отмена на каждом маршруте",
-      "observed": "Текущая проверка ограничена GVfs",
+      "observed": "run248, 88 строк PASS, включая трассу local_routes. Сетевые границы перечислены в VFS_ROUTE_MATRIX.md.",
       "verdict": "NOT RUN",
-      "reason": "Сверить полный перечень операций по провайдерам, включая запись пользовательских полей и маршруты вне LocalBackend. Частные испытания не устанавливают полноту.",
+      "reason": "ArchiveBackend::list/stat/open_read/open_stream_source на сетевом контейнере и SearchBackend::list при открытии .hicsquery и Scope::select на зависшем томе требуют проверки срока и отмены до первого чтения. У GOA bus_get_sync нет подтверждённого срока.",
       "probes": [],
       "check": "Матрица сетевых операций"
     },

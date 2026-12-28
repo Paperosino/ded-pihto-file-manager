@@ -97,7 +97,11 @@ pub(crate) async fn request(
     cx: OpContext,
 ) -> Result<TrashReceipt, VfsError> {
     cx.check()?;
-    if !super::registered() {
+    let candidate = source.clone();
+    if !super::registered()
+        || crate::blocking::run_read(cx.child(), move |_| Ok(super::locality::deposit(&candidate)))
+            .await?
+    {
         return crate::blocking::run_mutation(cx, move |context| {
             local(&source, expected, context, || Ok(()))
         })

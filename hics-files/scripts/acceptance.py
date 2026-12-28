@@ -615,6 +615,7 @@ def audit_script(stage,text):
     elif stage=="script:address-web":
         exact_lines(text,["PASS address web escape","PASS address web space"])
     elif stage=="script:mounted-mkdir":
+        exact_lines(text, ["PASS local inspect ACL trash 100 and panel without worker exec"])
         exact_lines(text, ["PASS mkdir cancelled after parent check before authorisation",
                            *[f"PASS mkdir {case} backing directory and reopened journal"
                              for case in ("success", "sync-error", "cancel", "timeout")]])

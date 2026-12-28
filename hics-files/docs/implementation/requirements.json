@@ -33778,7 +33778,7 @@
         "crates/hics-fm-backend-local/tests/trash_no_clobber.rs",
         "crates/hics-fm-ops/examples/mounted_mkdir/direct.rs"
       ],
-      "remaining": "Сверить охват оставшихся маршрутов по провайдерам и операциям. Для NFS проверено локальное чтение при остановленном сервере, для directorysizes — восстановление по записи исполнителя после SIGKILL. При обрыве до регистрации или недоступном сервере возможны остатки."
+      "remaining": "ArchiveBackend::list/stat/open_read/open_stream_source на сетевом контейнере и SearchBackend::list при открытии .hicsquery и Scope::select на зависшем томе требуют проверки срока и отмены до первого чтения. У GOA bus_get_sync нет подтверждённого срока."
     },
     {
       "id": "REQ-VFS-106",
@@ -33864,7 +33864,7 @@
         "crates/hics-fm-backend-local/tests/trash_no_clobber.rs",
         "crates/hics-fm-ops/examples/mounted_mkdir/direct.rs"
       ],
-      "remaining": "Сверить охват оставшихся маршрутов по провайдерам и операциям. Для NFS проверено локальное чтение при остановленном сервере, для directorysizes — восстановление по записи исполнителя после SIGKILL. При обрыве до регистрации или недоступном сервере возможны остатки."
+      "remaining": "Нужна остановка зависших open внешнего контейнера ArchiveBackend, чтения saved.rs и открытия корня scope.rs, GIO loop_.run/query_info при игнорировании GCancellable и discovery camera.rs. Проверить возврат слотов GIO. Локальный trash_checked проверен на 100 объектах без дочерних exec."
     },
     {
       "id": "REQ-VFS-201",

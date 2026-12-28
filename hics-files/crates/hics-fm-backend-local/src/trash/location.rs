@@ -516,6 +516,11 @@ pub(super) fn choose_trash_root(original: &Path) -> Result<TrashLocation, VfsErr
         // Rename moves the directory entry, including when it is a link to another volume.
         .zip(original.parent().and_then(mount_facts))
         .is_some_and(|(home_facts, object_facts)| home_facts.same_filesystem(&object_facts));
+    if same_filesystem {
+        // The home trash is on the filesystem this object lives on: store it there.
+        create_home_trash(&home)?;
+        return Ok(TrashLocation { root: home, mount_scoped: false });
+    }
     let matching = mount_point_of(original).filter(|dir| topdir_accepts_trash(dir));
     let Some(topdir) = matching else {
         // No top directory is known for this path, so nothing can be mounted on another
@@ -524,11 +529,6 @@ pub(super) fn choose_trash_root(original: &Path) -> Result<TrashLocation, VfsErr
         create_home_trash(&home)?;
         return Ok(TrashLocation { root: home, mount_scoped: false });
     };
-    if same_filesystem {
-        // The home trash is on the filesystem this object lives on: store it there.
-        create_home_trash(&home)?;
-        return Ok(TrashLocation { root: home, mount_scoped: false });
-    }
     if let MountTrashOutcome::Ready(root) = mount_candidates(&topdir, uid) {
         return Ok(TrashLocation { root, mount_scoped: true });
     }

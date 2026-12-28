@@ -7,6 +7,12 @@ base=$(realpath -m "$1")
 case "$(findmnt -no FSTYPE -T "$(dirname "$base")")" in tmpfs|ramfs|"") exit 1 ;; esac
 mkdir "$base"
 export TMPDIR="$base"
+cargo build --offline --locked -p hics-fm-backend-local --example local_routes
+routes=$(realpath -e "${CARGO_TARGET_DIR:-target}/debug/examples/local_routes")
+timeout -k 3 30 strace -f -qq -e trace=execve,execveat -o "$base/local.exec" "$routes" 9>&-
+grep -Fq "execve(\"$routes\"" "$base/local.exec"
+test "$(grep -cE 'execve(at)?[(]' "$base/local.exec")" -eq 1
+echo 'PASS local inspect ACL trash 100 and panel without worker exec'
 cargo build --offline --locked -p hics-fm-ops --example mounted_mkdir
 app=$(realpath -e "${CARGO_TARGET_DIR:-target}/debug/examples/mounted_mkdir")
 export APP="$app"

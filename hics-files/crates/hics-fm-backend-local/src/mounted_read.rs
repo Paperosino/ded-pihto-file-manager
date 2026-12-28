@@ -12,6 +12,7 @@ pub(crate) mod remove;
 pub(crate) mod rename;
 pub(crate) mod transfer;
 pub(super) use entries::{observe, width};
+mod locality;
 mod mutation_wire;
 mod open;
 pub(crate) mod properties;
@@ -43,6 +44,7 @@ const DIRECTORY: &str = "--hics-mounted-getdents";
 const SPACE: &str = "--hics-mounted-space";
 const SUCCESS: u8 = 47;
 const MAX: usize = 1024 * 1024;
+static FIELDS: std::sync::OnceLock<properties::FieldReader> = std::sync::OnceLock::new();
 static REGISTERED: AtomicBool = AtomicBool::new(false);
 static CHILDREN: Semaphore = Semaphore::const_new(4);
 
@@ -347,6 +349,9 @@ pub fn mounted_read_with_fields(fields: Option<properties::FieldReader>) -> Opti
             | stat::SPACE_PATH),
         ) => op,
         _ => {
+            if let Some(reader) = fields {
+                FIELDS.get_or_init(|| reader);
+            }
             REGISTERED.store(allowed, Ordering::Release);
             return None;
         },

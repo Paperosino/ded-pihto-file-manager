@@ -132,6 +132,17 @@ impl Monitor {
 }
 
 impl MountPlan {
+    /// Check the entire mount chain, and optionally nested mounts, without
+    /// looking up the path. Stacked records cannot prove a local route.
+    #[must_use]
+    pub fn permits_path(&self, path: &Path, descendants: bool, allowed: fn(&[u8]) -> bool) -> bool {
+        let touches =
+            |point: &Path| path.starts_with(point) || (descendants && point.starts_with(path));
+        self.at(path).is_some()
+            && !self.2.iter().any(|point| touches(point))
+            && self.1.values().filter(|v| touches(&v.point)).all(|v| allowed(&v.key.filesystem))
+    }
+
     /// Resolve by kernel row ID, including pseudo mounts for direct paths.
     pub fn volume(&self, id: u64) -> Option<&Volume> {
         self.1.values().find(|row| row.key.mount == id)

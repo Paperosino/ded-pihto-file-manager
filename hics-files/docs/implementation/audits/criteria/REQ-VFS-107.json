@@ -18,11 +18,11 @@
     },
     {
       "condition": "Полное покрытие требования",
-      "route": "Все применимые маршруты",
+      "route": "VFS_ROUTE_MATRIX.md — ArchiveBackend, SearchBackend, GIO, GOA, MTP",
       "expected": "Сквозное подтверждение каждой операции",
-      "observed": "Проверены перечисленные выше сценарии",
+      "observed": "run248, 88 строк PASS, включая трассу local_routes. Сетевые границы перечислены в VFS_ROUTE_MATRIX.md.",
       "verdict": "NOT RUN",
-      "reason": "Сверить полный перечень операций по провайдерам, включая запись пользовательских полей и маршруты вне LocalBackend. Частные испытания не устанавливают полноту.",
+      "reason": "Нужна остановка зависших open внешнего контейнера ArchiveBackend, чтения saved.rs и открытия корня scope.rs, GIO loop_.run/query_info при игнорировании GCancellable и discovery camera.rs. Проверить возврат слотов GIO. Локальный trash_checked проверен на 100 объектах без дочерних exec.",
       "probes": [],
       "check": "Расширенная матрица"
     },
