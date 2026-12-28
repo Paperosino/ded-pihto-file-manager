@@ -783,23 +783,30 @@ def scroll_grid(desktop, env, keyboard, pointer, rtl, report):
     if hasattr(report, "begin"):
         report.begin()
     viewport = grid.get_extents(Atspi.CoordType.WINDOW)
+    x = viewport.x + viewport.width // 2
+    y = viewport.y + viewport.height // 2
+
+    def center_rank():
+        item = grid.get_accessible_at_point(x, y, Atspi.CoordType.WINDOW)
+        return item.get_index_in_parent() if item else -1
+
     def wheel(delta):
-        # A lingering pointer opens a tooltip over a neighbouring thumbnail.
-        # Leave the grid immediately after the wheel event so that the test
-        # only samples the cells it is claiming to measure.
-        x = viewport.x+viewport.width//2
-        pointer(f"move {x} {viewport.y+viewport.height//2}")
+        # Wait for the client to observe movement before leaving the surface.
+        # A roundtrip on the virtual input connection only acknowledges labwc.
+        before = center_rank()
+        pointer(f"move {x} {y}")
         pointer(f"wheel 0 {delta}")
-        pointer(f"move {x} {viewport.y//2}")
+        try:
+            until(lambda: center_rank() > before)
+        finally:
+            pointer(f"move {x} {viewport.y//2}")
+
+    from grid_pixels import thumbnail_ink
 
     def rendered(page):
         if page == "middle":
-            # Use an independently cached yellow page. A placeholder, a stale
-            # first/last page or a decode of the red original cannot pass.
-            cell = grid.get_accessible_at_point(viewport.x+viewport.width//2,
-                                                viewport.y+viewport.height//2,
-                                                Atspi.CoordType.WINDOW)
-            if not cell or not 4624 <= (rank := cell.get_index_in_parent()) < 5376:
+            rank = center_rank()
+            if not 4624 <= rank < 5376:
                 return False
             indices = range(rank-16, rank+17)
             color = (255, 255, 0)
@@ -826,9 +833,9 @@ def scroll_grid(desktop, env, keyboard, pointer, rtl, report):
             if c.height < height:
                 continue
             crop = frame.crop((c.x, c.y, c.x+c.width, c.y+c.height))
-            pixels = dict((c, n) for n, c in crop.getcolors(crop.width*crop.height))
-            if pixels.get(color, 0) < 256:
-                sample = (page, c.x, c.y, c.width, c.height, pixels.get(color, 0))
+            pixels = thumbnail_ink(crop, color)
+            if pixels < 256:
+                sample = (page, c.x, c.y, c.width, c.height, pixels)
                 if getattr(rendered, "last", None) != sample:
                     print("insufficient thumbnail pixels", sample, flush=True)
                     rendered.last = sample
@@ -842,8 +849,17 @@ def scroll_grid(desktop, env, keyboard, pointer, rtl, report):
     if not 0 < step < viewport.height:
         raise RuntimeError("no complete row before scrolling")
     bands = 0
-    for n in range(20):
-        wheel(800 if n == 0 else 1000)
+    # Bounded physical increments. Do not rely on one large axis event
+    # mapping to a particular row count across Qt and compositor versions.
+    middle = False
+    for _ in range(60):
+        rank = center_rank()
+        if not middle and rank >= 4624:
+            until(lambda: rendered("middle"))
+            middle = True
+        if middle and rank >= 9952:
+            break
+        wheel(80 if middle or rank < 4000 else 24)
         frame = capture(env)
         for y in range(viewport.y, viewport.y+viewport.height-step+1, step):
             band = frame.crop((viewport.x+viewport.width//4, y,
@@ -851,10 +867,8 @@ def scroll_grid(desktop, env, keyboard, pointer, rtl, report):
             bands += 1
             if max(hi-lo for lo,hi in band.getextrema()) < 24:
                 raise RuntimeError(("blank row band", y))
-        if n == 0:
-            until(lambda: rendered("middle"))
-        elif rendered("last"):
-            break
+    if not middle:
+        raise RuntimeError("grid did not render the cached middle page")
     until(lambda: rendered("last"))
     report("M-10", dict(rows=grid.get_child_count(), bands=bands, last=grid.get_child_at_index(9999).get_name(), rendered=rendered("last")))
     print("PASS AT-SPI wheel 10000 thumbnails", rtl, flush=True)
