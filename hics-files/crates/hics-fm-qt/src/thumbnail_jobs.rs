@@ -155,9 +155,16 @@ pub(super) fn admit(uri: &str) -> Result<(), &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Both paused runtimes compete for the same process-wide decoder queue.
+    // Wait before arming deadlines so one clock cannot jump to timeout while
+    // the other runtime is still running its real helper.
+    static LIVE_QUEUE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
     #[tokio::test(start_paused = true)]
     async fn last_subscriber_stops_process() -> Result<(), Box<dyn std::error::Error>> {
         use std::os::unix::fs::PermissionsExt;
+        let _queue = LIVE_QUEUE.lock().await;
         for lane in [Priority::Visible, Priority::Prefetch] {
             let tmp = tempfile::tempdir()?;
             let helper = tmp.path().join("wait");
@@ -206,6 +213,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn running_work_survives_cancellation_and_serves_late_subscribers()
     -> Result<(), Box<dyn std::error::Error>> {
+        let _queue = LIVE_QUEUE.lock().await;
         let uri = Uri::parse("file:///test-cancel.bmp")?;
         let deadline = Instant::now() + Duration::from_secs(3);
         let cancel = CancellationToken::new();
@@ -220,7 +228,7 @@ mod tests {
         });
         tokio::pin!(leader);
         tokio::select! {
-            _ = &mut leader => return Err("leader completed before registration".into()),
+            reply = &mut leader => return Err(format!("leader completed before registration: {:?}", reply.err()).into()),
             signal = ready => signal?,
         }
         let (follower, first) = subscribe(&mut *JOBS.lock().map_err(|_| "jobs")?, uri.as_str())?;
