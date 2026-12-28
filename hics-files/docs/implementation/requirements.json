@@ -33628,7 +33628,9 @@
         "crates/hics-fm-qt/src/refresh.rs",
         "crates/hics-fm-backend-local/src/mkdir.rs",
         "crates/hics-fm-backend-local/src/mounted_read/mkdir.rs",
-        "crates/hics-fm-backend-local/src/create_file.rs"
+        "crates/hics-fm-backend-local/src/create_file.rs",
+        "crates/hics-fm-backend-local/src/rename.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/rename.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-105.json",
@@ -33648,7 +33650,7 @@
         "crates/hics-fm-ops/examples/mounted_mkdir.rs",
         "crates/hics-fm-ops/tests/create_file.rs"
       ],
-      "remaining": "Проверить дедлайны и прерывание прочих операций, включая rename, удаление, корзину, копирование и запись метаданных. Учитывать неопределённый результат на сервере."
+      "remaining": "Проверить дедлайны и прерывание прочих операций, включая unlink и rmdir, корзину, копирование и запись метаданных. Учитывать неопределённый результат на сервере."
     },
     {
       "id": "REQ-VFS-106",
@@ -33682,7 +33684,9 @@
         "crates/hics-fm-qt/src/refresh.rs",
         "crates/hics-fm-backend-local/src/mkdir.rs",
         "crates/hics-fm-backend-local/src/mounted_read/mkdir.rs",
-        "crates/hics-fm-backend-local/src/create_file.rs"
+        "crates/hics-fm-backend-local/src/create_file.rs",
+        "crates/hics-fm-backend-local/src/rename.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/rename.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-107.json",
@@ -33700,7 +33704,7 @@
         "crates/hics-fm-ops/examples/mounted_mkdir.rs",
         "crates/hics-fm-ops/tests/create_file.rs"
       ],
-      "remaining": "Проверить дедлайны и прерывание прочих операций, включая rename, удаление, корзину, копирование и запись метаданных. Учитывать неопределённый результат на сервере."
+      "remaining": "Проверить дедлайны и прерывание прочих операций, включая unlink и rmdir, корзину, копирование и запись метаданных. Учитывать неопределённый результат на сервере."
     },
     {
       "id": "REQ-VFS-201",

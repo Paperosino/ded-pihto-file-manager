@@ -33,6 +33,14 @@ class Oracles(unittest.TestCase):
         cases.append("PASS mkdir timeout backing directory and reopened journal")
         with self.assertRaisesRegex(ValueError, "create-file"):
             cli.audit_script("script:mounted-mkdir", "\n".join(cases))
+        cases += ["PASS create-file cancelled after parent check before authorisation",
+                  *[f"PASS create-file {case} backing file and reopened journal"
+                    for case in ("success", "sync-error", "cancel", "timeout", "parent-sync")],
+                  "PASS rename before no publication", "PASS rename occupied preserved both files",
+                  *[f"PASS rename {case} backing bytes and reopened journal"
+                    for case in ("success", "cancel", "timeout")]]
+        with self.assertRaisesRegex(ValueError, "swap"):
+            cli.audit_script("script:mounted-mkdir", "\n".join(cases))
         incomplete = "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF"
         with self.assertRaisesRegex(ValueError, "mounted listing open"):
             cli.audit_script("script:mounted-read", incomplete)

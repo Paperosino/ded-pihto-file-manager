@@ -612,10 +612,15 @@ def audit_script(stage,text):
         exact_lines(text, ["PASS create-file cancelled after parent check before authorisation",
                            *[f"PASS create-file {case} backing file and reopened journal"
                              for case in ("success", "sync-error", "cancel", "timeout", "parent-sync")]])
+        exact_lines(text, ["PASS rename before no publication", "PASS rename swap no publication",
+                           "PASS rename occupied preserved both files",
+                           *[f"PASS rename {case} backing bytes and reopened journal"
+                             for case in ("success", "cancel", "timeout")]])
     elif stage=="script:mounted-read":
         exact_lines(text, [
             "PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches",
             "PASS mounted create-file: raw name, pinned parent and invalid authorisation",
+            "PASS mounted rename: raw link, pinned parents, both guards, wrong token, target race",
             "PASS mounted mkdir: raw name, pinned parent and invalid authorisation",
             "PASS mounted listing open: raw name, pinned cursor, symlink policy and packet refusal",
             "PASS mounted open: pinned raw name, descriptor, packet limits, errno, invalid requests",

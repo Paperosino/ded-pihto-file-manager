@@ -43,6 +43,65 @@ def check_pinned_stat(app, fd, original):
             raise SystemExit("directory stat followed a replacement")
 
 
+def check_rename(app, work):
+    def identity(path):
+        st = os.lstat(path)
+        return struct.pack("<BIIQBB", 1, os.major(st.st_dev), os.minor(st.st_dev),
+                           st.st_ino, 0, 0)
+
+    args = [app, "--hics-mounted-rename", str(os.getpid()), "0", "64"]
+    for case in ("source", "target", "invalid", "race", "commit"):
+        root = Path(work) / ("rename-" + case)
+        left, right = root / "left", root / "right"
+        left.mkdir(parents=True)
+        right.mkdir()
+        src, dst = os.fsencode(left) + b"/a-\xff", os.fsencode(right) + b"/b-\xfe"
+        os.symlink(b"absent", src)
+        sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child:
+            sender.settimeout(4)
+            for packet in (src, dst, identity(src),
+                           identity(root if case == "source" else left),
+                           identity(root if case == "target" else right)):
+                sender.send(packet)
+            with subprocess.Popen(args, env={}, cwd="/", stdin=child,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                try:
+                    if case not in ("source", "target"):
+                        if sender.recv(32) != b"ready" or os.path.lexists(dst):
+                            raise SystemExit("rename admission failed")
+                        if case == "commit":
+                            left.rename(root / "old-left")
+                            right.rename(root / "old-right")
+                            left.mkdir()
+                            right.mkdir()
+                            os.symlink(b"new", src)
+                        elif case == "race":
+                            os.symlink(b"competitor", dst)
+                        sender.send(b"move!" if case == "invalid" else b"move")
+                    reply, _ = proc.communicate(timeout=4)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                if case == "invalid":
+                    if proc.returncode != 1 or reply:
+                        raise SystemExit(f"invalid rename token status={proc.returncode} receipt={reply!r}")
+                else:
+                    expected = {"commit": bytes(1), "source": bytes([1]), "target": bytes([2]),
+                                "race": bytes([9, 1]) + struct.pack("<i", errno.EEXIST)}
+                    if proc.returncode != 47 or reply != bytes(4) + expected[case]:
+                        raise SystemExit(f"rename {case} receipt {reply!r}")
+            if case == "commit":
+                if (os.readlink(src) != b"new" or os.path.lexists(dst) or
+                        os.path.lexists(os.fsencode(root / "old-left") + b"/a-\xff") or
+                        os.readlink(os.fsencode(root / "old-right") + b"/b-\xfe") != b"absent"):
+                    raise SystemExit("rename lost pinned parent")
+            elif os.readlink(src) != b"absent" or (os.readlink(dst) != b"competitor"
+                    if case == "race" else os.path.lexists(dst)):
+                raise SystemExit("refused rename modified names")
+    print("PASS mounted rename: raw link, pinned parents, both guards, wrong token, target race")
+
+
 def check_creation(app, work, file):
     # Test the packaged dispatch independently of the Rust client.
     operation = "create-file" if file else "mkdir"
@@ -409,6 +468,7 @@ def main(app):
         check_entries(app, work)
         check_creation(app, work, False)
         check_creation(app, work, True)
+        check_rename(app, work)
         check_stat(app, work)
         check_space_path(app, work)
         path = Path(work) / "original"

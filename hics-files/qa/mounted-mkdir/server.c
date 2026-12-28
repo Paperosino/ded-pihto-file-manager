@@ -1,4 +1,5 @@
 // Test-only FUSE server. Backing storage is a new private fixture.
+#define _GNU_SOURCE
 #define FUSE_USE_VERSION 31
 #include <errno.h>
 #include <fcntl.h>
@@ -11,6 +12,13 @@ static int root;
 static const char *component(const char *path) {
   if (!strcmp(path, "/"))
     return ".";
+  if (!strncmp(path, "/src-", 5) || !strncmp(path, "/dst-", 5)) {
+    const char *suffix = path + 5;
+    if (!strcmp(suffix, "success") || !strcmp(suffix, "cancel") ||
+        !strcmp(suffix, "timeout") || !strcmp(suffix, "before") ||
+        !strcmp(suffix, "swap") || !strcmp(suffix, "occupied"))
+      return path + 1;
+  }
   if (!strncmp(path, "/file-", 6) &&
       (!strcmp(path + 6, "success") || !strcmp(path + 6, "cancel") ||
        !strcmp(path + 6, "timeout") || !strcmp(path + 6, "sync-error") ||
@@ -30,10 +38,7 @@ static int attributes(const char *path, struct stat *st,
     return -ENOENT;
   return fstatat(root, name, st, AT_SYMLINK_NOFOLLOW) ? -errno : 0;
 }
-static int publish(const char *path, mode_t mode, struct fuse_file_info *fi) {
-  const char *name = component(path);
-  if (!name || !strcmp(name, "."))
-    return -EINVAL;
+static int worker(const char *flag) {
   char proc[80], args[512] = {0};
   snprintf(proc, sizeof(proc), "/proc/%d/cmdline", fuse_get_context()->pid);
   int fd = open(proc, O_RDONLY);
@@ -43,9 +48,41 @@ static int publish(const char *path, mode_t mode, struct fuse_file_info *fi) {
   close(fd);
   size_t pos = strlen(args) + 1;
   if (n <= 0 || pos >= (size_t)n ||
-      strcmp(args + pos,
-             fi ? "--hics-mounted-create-file" : "--hics-mounted-mkdir"))
+      strcmp(args + pos, flag))
     return -EPERM;
+  return 0;
+}
+static int acknowledge(const char *name, const char *scenario) {
+  if (!strcmp(scenario, "cancel") || !strcmp(scenario, "timeout")) {
+    char release[64];
+    snprintf(release, sizeof(release), "release-%s", name);
+    for (int i = 0; faccessat(root, release, F_OK, 0); ++i) {
+      if (i >= 1000)
+        return -ETIMEDOUT;
+      usleep(10000);
+    }
+  }
+  return 0;
+}
+static int move_entry(const char *from, const char *to, unsigned flags) {
+  const char *src = component(from), *dst = component(to);
+  if (!src || !dst || strncmp(src, "src-", 4) || strncmp(dst, "dst-", 4) ||
+      strcmp(src + 4, dst + 4) || flags != RENAME_NOREPLACE)
+    return -EINVAL;
+  int rc = worker("--hics-mounted-rename");
+  if (rc)
+    return rc;
+  if (renameat2(root, src, root, dst, flags))
+    return -errno;
+  return acknowledge(dst, dst + 4);
+}
+static int publish(const char *path, mode_t mode, struct fuse_file_info *fi) {
+  const char *name = component(path);
+  if (!name || !strcmp(name, "."))
+    return -EINVAL;
+  int rc = worker(fi ? "--hics-mounted-create-file" : "--hics-mounted-mkdir");
+  if (rc)
+    return rc;
   if (fi) {
     if (strncmp(name, "file-", 5))
       return -EINVAL;
@@ -57,16 +94,7 @@ static int publish(const char *path, mode_t mode, struct fuse_file_info *fi) {
   } else if (mkdirat(root, name, mode))
     return -errno;
   const char *scenario = fi ? name + 5 : name;
-  if (!strcmp(scenario, "cancel") || !strcmp(scenario, "timeout")) {
-    char release[64];
-    snprintf(release, sizeof(release), "release-%s", name);
-    for (int i = 0; faccessat(root, release, F_OK, 0); ++i) {
-      if (i >= 1000)
-        return -ETIMEDOUT;
-      usleep(10000);
-    }
-  }
-  return 0;
+  return acknowledge(name, scenario);
 }
 static int create_folder(const char *path, mode_t mode) {
   return publish(path, mode, NULL);
@@ -95,11 +123,18 @@ static int sync_folder(const char *path, int datasync,
              ? -EIO
              : 0;
 }
+static void *configure(struct fuse_conn_info *connection, struct fuse_config *config) {
+  (void)connection;
+  config->use_ino = 1;
+  return NULL;
+}
 int main(int argc, char **argv) {
   root = open("backing", O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
   if (root < 0)
     return 1;
-  const struct fuse_operations ops = {.getattr = attributes,
+  const struct fuse_operations ops = {.init = configure,
+                                      .getattr = attributes,
+                                      .rename = move_entry,
                                       .mkdir = create_folder,
                                       .create = publish,
                                       .fsync = sync_folder,

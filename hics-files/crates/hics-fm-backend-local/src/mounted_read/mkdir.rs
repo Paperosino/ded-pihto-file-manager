@@ -24,7 +24,7 @@ fn invalid() -> io::Error {
     io::ErrorKind::InvalidData.into()
 }
 
-fn authorize(input: &io::Stdin, token: &[u8]) -> io::Result<()> {
+pub(super) fn authorize(input: &io::Stdin, token: &[u8]) -> io::Result<()> {
     let peer = UnixDatagram::from(rustix::io::dup(input)?);
     peer.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
     if peer.send(READY)? != READY.len() {
@@ -103,11 +103,11 @@ pub(super) fn serve(
     out.flush()
 }
 
-fn uncertain(uri: &Uri) -> VfsError {
+pub(super) fn uncertain(uri: &Uri) -> VfsError {
     // Engine::ambiguous_backend_error keeps this operation pending for recovery.
     VfsError::Io {
         uri: Some(uri.clone()),
-        source: io::Error::other("mounted creation outcome unknown"),
+        source: io::Error::other("mounted mutation outcome unknown"),
     }
 }
 
@@ -163,20 +163,35 @@ pub(crate) async fn request(
 ) -> Result<Option<LocalIdentity>, VfsError> {
     let (flag, token) = command(creation);
     let expected = creation.expected();
+    let packet = stat_wire::put_identity(expected).map_err(|e| VfsError::from_io(e, &uri))?;
+    let (data, sent) = exchange(&uri, mode, flag, token, &[packet], context).await?;
+    decode(&data, &uri, sent, expected.is_some())
+}
+
+/// Shared two-phase admission. After sending the token a lost reply is ambiguous.
+pub(super) async fn exchange(
+    uri: &Uri,
+    mode: u32,
+    flag: &'static str,
+    token: &[u8],
+    packets: &[Vec<u8>],
+    context: OpContext,
+) -> Result<(Vec<u8>, bool), VfsError> {
     let cx = crate::handle::bounded(context.child());
     let deadline =
-        cx.deadline.ok_or_else(|| VfsError::InvalidInput("missing creation deadline".into()))?;
+        cx.deadline.ok_or_else(|| VfsError::InvalidInput("missing mutation deadline".into()))?;
     let mut sent = false;
     let operation = async {
         let permit = CHILDREN
             .acquire()
             .await
-            .map_err(|e| VfsError::worker_failure("mounted.creation.admit", e))?;
-        let map = |e| VfsError::from_io(e, &uri);
+            .map_err(|e| VfsError::worker_failure("mounted.mutation.admit", e))?;
+        let map = |e| VfsError::from_io(e, uri);
         let (parent, child) = open::channel(uri.local_bytes()).map_err(map)?;
-        let packet = stat_wire::put_identity(expected).map_err(map)?;
-        if parent.send(&packet).map_err(map)? != packet.len() {
-            return Err(map(invalid()));
+        for packet in packets {
+            if parent.send(packet).map_err(map)? != packet.len() {
+                return Err(map(invalid()));
+            }
         }
         let peer = tokio::net::UnixDatagram::from_std(parent).map_err(map)?;
         let child = launch(permit, flag, u64::from(mode), MAX_REPLY, move || Ok(child));
@@ -198,14 +213,14 @@ pub(crate) async fn request(
                 child.await
             }
         };
-        let data = result.map_err(|_| uncertain(&uri))?;
-        decode(&data, &uri, sent, expected.is_some())
+        let data = result.map_err(|_| uncertain(uri))?;
+        Ok((data, sent))
     };
     tokio::select! {
         biased;
         result=operation => result,
-        ()=cx.cancellation.cancelled()=>Err(if sent {uncertain(&uri)}else{VfsError::Cancelled}),
-        ()=tokio::time::sleep_until(deadline.into())=>Err(if sent {uncertain(&uri)}else{VfsError::Timeout}),
+        ()=cx.cancellation.cancelled()=>Err(if sent {uncertain(uri)}else{VfsError::Cancelled}),
+        ()=tokio::time::sleep_until(deadline.into())=>Err(if sent {uncertain(uri)}else{VfsError::Timeout}),
     }
 }
 

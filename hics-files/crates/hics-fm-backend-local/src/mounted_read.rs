@@ -1,6 +1,7 @@
 //! Bounded remote file operations. Paths stay out of argv and the environment.
 mod entries;
 pub(crate) mod mkdir;
+pub(crate) mod rename;
 pub(super) use entries::{observe, width};
 mod open;
 mod stat;
@@ -92,6 +93,15 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if operation == rename::FLAG {
+        if kind != FileType::Socket || length != mkdir::MAX_REPLY || offset != 0 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let mut reply = Vec::with_capacity(length + 4);
+        rename::serve(&input, &mut reply)?;
+        output.write_all(&reply)?;
+        return output.flush();
+    }
     if matches!(operation, mkdir::FLAG | mkdir::FILE) {
         if kind != FileType::Socket || length != mkdir::MAX_REPLY {
             return Err(io::ErrorKind::InvalidInput.into());
@@ -190,6 +200,7 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | open::GUARDED
             | mkdir::FLAG
             | mkdir::FILE
+            | rename::FLAG
             | entries::FLAG
             | stat::PINNED
             | stat::FLAG

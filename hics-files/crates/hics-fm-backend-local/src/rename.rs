@@ -9,8 +9,21 @@ pub(crate) fn rename(
     flags: RenameFlags,
     context: OpContext,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>> {
-    crate::blocking::run_mutation(context, move |context| {
-        rename_inner(from, to, flags, context, |_| {})
+    hics_fm_vfs::boxed_request(async move {
+        let pair = [from.clone(), to.clone()];
+        let local = crate::blocking::run_mutation(context.child(), move |cx| {
+            if crate::mounted_read::isolate(&pair) {
+                return Ok(false);
+            }
+            let [a, b] = pair;
+            perform(a, b, flags, cx, |_| {}, true, || cx.blocking_copy_step())
+        })
+        .await?;
+        if local {
+            Ok(())
+        } else {
+            crate::mounted_read::rename::request(from, to, flags, context).await
+        }
     })
 }
 
@@ -30,13 +43,27 @@ pub(super) enum Step {
     Committed,
 }
 
+#[cfg(test)]
 pub(super) fn rename_inner(
     from: Uri,
     to: Uri,
     flags: RenameFlags,
     context: &OpContext,
-    mut observe: impl FnMut(Step),
+    observe: impl FnMut(Step),
 ) -> Result<(), VfsError> {
+    perform(from, to, flags, context, observe, false, || Ok(())).map(|_| ())
+}
+
+/// False requests isolated execution before either directory is mutated.
+pub(super) fn perform(
+    from: Uri,
+    to: Uri,
+    flags: RenameFlags,
+    context: &OpContext,
+    mut observe: impl FnMut(Step),
+    local_only: bool,
+    authorize: impl FnOnce() -> Result<(), VfsError>,
+) -> Result<bool, VfsError> {
     observe(Step::Admission);
     context.check()?;
     let native_flags = match flags {
@@ -45,14 +72,23 @@ pub(super) fn rename_inner(
     };
     let (source_parent, source_name) = crate::namespace::split(&from)?;
     let (target_parent, target_name) = crate::namespace::split(&to)?;
-    let source = crate::namespace::open(source_parent, &from)?;
+    let pin = |path: &[u8], uri: &Uri| {
+        if !local_only {
+            return crate::namespace::open(path, uri).map(Some);
+        }
+        let file = crate::namespace::local_entry(path, libc::O_PATH | libc::O_DIRECTORY)
+            .map_err(|e| VfsError::from_io(e, uri))?;
+        Ok(file.filter(|f| !crate::mounted_read::remote(f)))
+    };
+    let Some(source) = pin(source_parent, &from)? else { return Ok(false) };
     observe(Step::SourceParent);
     context.check()?;
     // A same-parent rename uses one pinned directory, even if its pathname is replaced.
     let target = if source_parent == target_parent {
         None
     } else {
-        Some(crate::namespace::open(target_parent, &to)?)
+        let Some(file) = pin(target_parent, &to)? else { return Ok(false) };
+        Some(file)
     };
     observe(Step::TargetParent);
     context.check()?;
@@ -87,7 +123,7 @@ pub(super) fn rename_inner(
             });
         }
     }
-    // Never follow a source link. A second check in renameat2 remains authoritative.
+    // Never follow a source link. Only the destination is checked atomically by renameat2.
     let source_stat = crate::sys::stat_at(
         source.as_raw_fd(),
         source_name.as_bytes(),
@@ -128,6 +164,8 @@ pub(super) fn rename_inner(
         if !observed.is_some_and(|actual| expected_source.matches_observation(actual)) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
+        // The name can change while waiting for permission. Recheck after the wait.
+        authorize()?;
         let current = crate::sys::stat_at(
             source.as_raw_fd(),
             source_name.as_bytes(),
@@ -141,6 +179,7 @@ pub(super) fn rename_inner(
         }
         Some(pinned)
     } else {
+        authorize()?;
         None
     };
     observe(Step::NameChecked);
@@ -156,7 +195,7 @@ pub(super) fn rename_inner(
     );
     if result == 0 {
         observe(Step::Committed);
-        return Ok(());
+        return Ok(true);
     }
     let error = std::io::Error::last_os_error();
     if matches!(error.raw_os_error(), Some(libc::ENOSYS) | Some(libc::EOPNOTSUPP)) {
