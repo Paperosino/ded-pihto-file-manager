@@ -43,6 +43,67 @@ def check_pinned_stat(app, fd, original):
             raise SystemExit("directory stat followed a replacement")
 
 
+def check_entries(app, work):
+    # Independent wire oracle. The directory is replaced before the worker starts.
+    original = Path(work) / "rows"
+    original.mkdir()
+    raw = os.fsencode(original) + b"/\xff"
+    with open(raw, "wb") as stream:
+        stream.write(b"content")
+    (original / "link").symlink_to("missing")
+    expected = os.lstat(raw)
+    fd = os.open(original, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        original.rename(original.with_name("relocated-rows"))
+        original.mkdir()
+        with open(raw, "wb") as stream:
+            stream.write(b"wrong")
+        packet = b"\x01\x01\0\xff\x01\x01\0x\x02\x04\0link"
+        limit = 65536 + 63 * (512 + 7)
+
+        def probe(payload, mode=3, handles=(fd,), length=limit, reject=False):
+            sender, receiver = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+            with sender, receiver:
+                sender.send(payload)
+                if handles:
+                    socket.send_fds(sender, [b"S"], handles)
+                result = subprocess.run(
+                    [app, "--hics-mounted-entries", str(os.getpid()), str(mode), str(length)],
+                    env={}, cwd="/", stdin=receiver, stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE, timeout=10, check=False)
+            if reject:
+                if result.returncode != 1 or result.stdout:
+                    raise SystemExit("invalid metadata batch accepted")
+                return
+            data = result.stdout
+            if result.returncode != 47 or data[:8] != bytes(4) + packet[:4]:
+                raise SystemExit(f"bad metadata batch header {result.returncode} {data[:16]!r}")
+            err, broken, size = struct.unpack_from("<iBH", data, 8)
+            meta = data[15:15+size]
+            if err or broken or not meta or meta[4] != 2:
+                raise SystemExit("wrong regular metadata flags")
+            fields = stat_fields(bytes(4) + meta)
+            if fields[4:] != [expected.st_ino, expected.st_size]:
+                raise SystemExit("metadata observed replacement")
+            tail = packet[4:8] + struct.pack("<iBH", errno.ENOENT, 0, 0)
+            tail += packet[8:] + struct.pack("<iBH", 0, 1, 0)
+            if data[15+size:] != tail:
+                raise SystemExit("missing file or dangling link displaced")
+        probe(packet)
+        probe(packet, mode=6)
+        probe(packet, handles=(), reject=True)
+        probe(packet, handles=(fd, fd), reject=True)
+        probe(packet, mode=8, reject=True)
+        probe(packet, length=limit-1, reject=True)
+        for bad in (packet[:-1], b"\x01\x02\0..", b"\x01\x03\0a/b", b"\x02\x01\0x"*64):
+            probe(bad, reject=True)
+        with open(raw, "rb") as regular:
+            probe(packet, handles=(regular.fileno(),), reject=True)
+    finally:
+        os.close(fd)
+    print("PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches")
+
+
 def check_open(app, work):
     path = Path(work) / os.fsdecode(b"open-\xff")
     raw = os.fsencode(path.absolute())
@@ -286,6 +347,7 @@ def check_space_path(app, work):
 def main(app):
     with tempfile.TemporaryDirectory() as work:
         check_open(app, work)
+        check_entries(app, work)
         check_stat(app, work)
         check_space_path(app, work)
         path = Path(work) / "original"

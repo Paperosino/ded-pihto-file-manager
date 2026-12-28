@@ -15,6 +15,15 @@ pub(super) const GUARDED: &str = "--hics-mounted-list-guarded";
 pub(super) const OPEN: &str = "--hics-mounted-open";
 
 pub(super) fn receive_name(input: &io::Stdin) -> io::Result<Vec<u8>> {
+    let mut bytes = vec![0; 4096];
+    receive_packet(input, &mut bytes)?;
+    if bytes.len() >= 4096 || !bytes.starts_with(b"/") || bytes.contains(&0) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(bytes)
+}
+
+pub(super) fn receive_packet(input: &io::Stdin, bytes: &mut Vec<u8>) -> io::Result<()> {
     use rustix::net::{RecvAncillaryBuffer, RecvFlags, ReturnFlags, SocketType, recvmsg, sockopt};
     let peer = sockopt::socket_peercred(input)?;
     if sockopt::socket_type(input)? != SocketType::DGRAM
@@ -23,23 +32,18 @@ pub(super) fn receive_name(input: &io::Stdin) -> io::Result<Vec<u8>> {
     {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let mut bytes = [0; 4096];
+
     let packet = recvmsg(
         input,
-        &mut [io::IoSliceMut::new(&mut bytes)],
+        &mut [io::IoSliceMut::new(bytes)],
         &mut RecvAncillaryBuffer::new(&mut []),
         RecvFlags::DONTWAIT,
     )?;
-    if packet.flags.intersects(ReturnFlags::CTRUNC | ReturnFlags::TRUNC)
-        || packet.bytes >= bytes.len()
-    {
+    if packet.flags.intersects(ReturnFlags::CTRUNC | ReturnFlags::TRUNC) || packet.bytes == 0 {
         return Err(io::ErrorKind::InvalidData.into());
     }
-    let name = &bytes[..packet.bytes];
-    if !name.starts_with(b"/") || name.contains(&0) {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    Ok(name.to_vec())
+    bytes.truncate(packet.bytes);
+    Ok(())
 }
 
 pub(super) fn serve_open(

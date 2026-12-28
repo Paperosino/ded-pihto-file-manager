@@ -130,33 +130,55 @@ pub(super) fn observe_entries(
             ),
             None => sys::stat_listing_at(fd, entry.name.as_bytes(), options.stat_sync),
         };
-        match reply {
-            Ok(meta) => {
-                entry.apply_observation(&meta);
-            },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                *visible = false;
-            },
-            // Keep the dirent, never invent a size or identity. Device and I/O
-            // errors still terminate the scan. Mutation plans stay strict.
-            Err(error)
-                if options.allow_missing_metadata
-                    && maintenance.is_none()
-                    && options.expected_directory.is_none()
-                    && matches!(
-                        error.raw_os_error(),
-                        Some(
-                            libc::EACCES
-                                | libc::EPERM
-                                | libc::EOVERFLOW
-                                | libc::ENODATA
-                                | libc::EOPNOTSUPP
-                        )
-                    ) => {},
-            Err(error) => return Err(VfsError::from_io(error, uri)),
-        }
+        *visible = apply(entry, reply, uri, options, maintenance.is_some())?;
     }
     Ok(keep)
+}
+
+pub(super) fn apply(
+    entry: &mut DirEntry,
+    reply: std::io::Result<hics_fm_vfs::StatxLike>,
+    uri: &Uri,
+    options: &ListOptions,
+    maintenance: bool,
+) -> Result<bool, VfsError> {
+    match reply {
+        Ok(meta) => {
+            entry.apply_observation(&meta);
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(false);
+        },
+        // Keep the dirent, never invent a size or identity. Device and I/O
+        // errors still terminate the scan. Mutation plans stay strict.
+        Err(error)
+            if options.allow_missing_metadata
+                && !maintenance
+                && options.expected_directory.is_none()
+                && matches!(
+                    error.raw_os_error(),
+                    Some(
+                        libc::EACCES
+                            | libc::EPERM
+                            | libc::EOVERFLOW
+                            | libc::ENODATA
+                            | libc::EOPNOTSUPP
+                    )
+                ) => {},
+        Err(error) => return Err(VfsError::from_io(error, uri)),
+    }
+    Ok(true)
+}
+
+pub(super) fn broken(directory: &std::fs::File, name: &[u8], anchored: bool) -> bool {
+    let policy = if anchored {
+        namespace::Observation::AnchoredListing
+    } else {
+        namespace::Observation::Listing
+    };
+    namespace::observe_target(directory, name, policy).is_err_and(|e| {
+        matches!(e, rustix::io::Errno::NOENT | rustix::io::Errno::NOTDIR | rustix::io::Errno::LOOP)
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -355,11 +377,36 @@ pub(super) fn list_directory(
         }
         let mut pending = pending.into_iter();
         while !pending.as_slice().is_empty() {
-            let width = if remote { 1 } else { pending.len().min(sys::stat_batch::WIDTH) };
+            let width = if isolated {
+                crate::mounted_read::width(pending.as_slice())
+            } else if remote {
+                1
+            } else {
+                pending.len().min(sys::stat_batch::WIDTH)
+            };
             // Observe the next bounded slice in place. Consume exactly these
             // rows only after releasing the remote metadata permit.
             let (chunk, _) = pending.as_mut_slice().split_at_mut(width);
-            let keep = {
+            let anchored =
+                anchor.is_some() || maintenance.is_some() || options.expected_directory.is_some();
+            let keep = if isolated {
+                if let Some(scan) = maintenance {
+                    scan.checkpoint(context)?;
+                }
+                context.blocking_copy_step()?;
+                let keep = crate::mounted_read::observe(
+                    &directory,
+                    chunk,
+                    uri,
+                    &policy,
+                    anchored,
+                    maintenance.is_some(),
+                    context,
+                )?;
+                observe(ListStep::Attributes);
+                context.check()?;
+                keep
+            } else {
                 let _slot = remote.then(|| listing_volume::Permit::acquire(context)).transpose()?;
                 let keep =
                     observe_entries(&mut batch, fd, chunk, uri, &policy, maintenance, context)?;
@@ -369,26 +416,7 @@ pub(super) fn list_directory(
                     if entry.kind == EntryKind::Symlink {
                         observe(ListStep::Link);
                         context.check()?;
-                        // A separate O_PATH probe never supplies row metadata. Do not follow
-                        // magic links or trigger mounts across a filesystem boundary.
-                        let policy = if anchor.is_some()
-                            || maintenance.is_some()
-                            || options.expected_directory.is_some()
-                        {
-                            namespace::Observation::AnchoredListing
-                        } else {
-                            namespace::Observation::Listing
-                        };
-                        entry.broken_link =
-                            namespace::observe_target(&directory, entry.name.as_bytes(), policy)
-                                .is_err_and(|e| {
-                                    matches!(
-                                        e,
-                                        rustix::io::Errno::NOENT
-                                            | rustix::io::Errno::NOTDIR
-                                            | rustix::io::Errno::LOOP
-                                    )
-                                });
+                        entry.broken_link = broken(&directory, entry.name.as_bytes(), anchored);
                     }
                 }
                 keep

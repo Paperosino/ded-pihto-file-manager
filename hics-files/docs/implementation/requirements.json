@@ -33622,7 +33622,8 @@
         "crates/hics-fm-backend-local/src/mounted_read.rs",
         "crates/hics-fm-backend-local/src/mounted_read/open.rs",
         "crates/hics-fm-backend-local/src/mounted_read/stat.rs",
-        "crates/hics-fm-backend-local/src/listing.rs"
+        "crates/hics-fm-backend-local/src/listing.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/entries.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-105.json",
@@ -33635,7 +33636,7 @@
         "crates/hics-fm-backend-local/examples/nfs_copy.rs",
         "docs/implementation/MOUNT_PROBE_WORKER.md"
       ],
-      "remaining": "Проверить отмену и таймауты прочих сетевых операций, включая наблюдения дочерних записей и изменения данных."
+      "remaining": "Проверить дедлайны и отмену остальных сетевых операций, безопасное завершение мутаций и фактический отклик Qt при зависании ФС."
     },
     {
       "id": "REQ-VFS-106",
@@ -33663,7 +33664,8 @@
         "crates/hics-fm-backend-local/src/mounted_read.rs",
         "crates/hics-fm-backend-local/src/mounted_read/open.rs",
         "crates/hics-fm-backend-local/src/mounted_read/stat.rs",
-        "crates/hics-fm-backend-local/src/listing.rs"
+        "crates/hics-fm-backend-local/src/listing.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/entries.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-107.json",
@@ -33674,7 +33676,7 @@
         "scripts/test-mounted-pread.py",
         "crates/hics-fm-backend-local/examples/nfs_copy.rs"
       ],
-      "remaining": "Изолировать потенциально блокирующие операции observe_entries и проверки целей ссылок, проверить безопасную отмену мутаций и фактический отклик Qt при зависшей ФС."
+      "remaining": "Проверить дедлайны и отмену остальных сетевых операций, безопасное завершение мутаций и фактический отклик Qt при зависании ФС."
     },
     {
       "id": "REQ-VFS-201",

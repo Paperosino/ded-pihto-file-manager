@@ -1,4 +1,6 @@
 //! Bounded remote file operations. Paths stay out of argv and the environment.
+mod entries;
+pub(super) use entries::{observe, width};
 mod open;
 mod stat;
 mod stat_wire;
@@ -89,6 +91,12 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if operation == entries::FLAG {
+        if kind != FileType::Socket || length != entries::MAX_REPLY {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return entries::serve(&input, &mut output, offset);
+    }
     if operation == stat::PINNED {
         if kind != FileType::Directory || length != stat_wire::MAX_BYTES {
             return Err(io::ErrorKind::InvalidInput.into());
@@ -173,6 +181,7 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | open::OPEN
             | open::LIST
             | open::GUARDED
+            | entries::FLAG
             | stat::PINNED
             | stat::FLAG
             | stat::SPACE_PATH),

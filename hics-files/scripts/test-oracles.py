@@ -81,6 +81,7 @@ class Oracles(unittest.TestCase):
             'PASS: NFS root_squash owner_denied nfs_server_denied uid/gid=65534 xattr=Err(Os { code: 13, kind: PermissionDenied, message: "Permission denied" })',
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            "PASS: NFS listing 130 sizes, 132 identities and both symlink states",
             "PASS: NFS listing open, local directory, cancellation, deadline and reap",
             *[f"PASS: NFS Qt {op} denied, server values preserved"
               for op in ("tag-add", "field-update", "rating", "comment")],

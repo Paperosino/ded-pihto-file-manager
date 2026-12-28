@@ -692,6 +692,8 @@ def plan(key, matrix, paths, strict=True):
     }.get(key,()))
     if key in {"REQ-VFS-105", "REQ-VFS-107"}:
         names.update(("script:mounted-read", "script:nfs-squash",
+                      "rust:hics-fm-backend-local:mounted_read::entries::tests::mixed_batch_keeps_raw_names_missing_slots_and_links",
+                      "rust:hics-fm-backend-local:mounted_read::entries::tests::rejects_truncated_reordered_or_trailing_rows",
                       "rust:hics-fm-backend-local:handle::tests::stalled_read_times_out_before_worker_returns",
                       "rust:hics-fm-backend-local:handle::tests::earlier_deadline_and_cancellation_survive_read_limit",
                       "rust:hics-fm-backend-local:mounted_read::tests::cancellation_reaps_stalled_reader_before_reuse"))

@@ -240,6 +240,7 @@ def audit_script(stage,text):
             "PASS: NFS unprivileged copy owner denial",
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            "PASS: NFS listing 130 sizes, 132 identities and both symlink states",
             "PASS: NFS listing open, local directory, cancellation, deadline and reap",
             *[f"PASS: NFS Qt {op} denied, server values preserved"
               for op in ("tag-add", "field-update", "rating", "comment")],
@@ -601,6 +602,7 @@ def audit_script(stage,text):
         exact_lines(text,["PASS address web escape","PASS address web space"])
     elif stage=="script:mounted-read":
         exact_lines(text, [
+            "PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches",
             "PASS mounted listing open: raw name, pinned cursor, symlink policy and packet refusal",
             "PASS mounted open: pinned raw name, descriptor, packet limits, errno, invalid requests",
             "PASS mounted stat: raw names, symlink modes, metadata mask, errno, invalid requests",

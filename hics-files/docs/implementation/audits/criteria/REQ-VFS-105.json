@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-VFS-105",
   "spec": "| REQ-VFS-105 | У каждой сетевой операции есть таймаут и отмена; бесконечного ожидания нет | MUST | §3.2, G-09 | подменить бэкенд на «спящий», проверить таймаут |",
-  "build": "7427631a + изоляция открытия и stat каталога, run75. Предыдущие наблюдения сохранены с исходными ревизиями.",
+  "build": "29266b8d + пакетное наблюдение строк, run80. Открытие каталога проверено в run75 на базе 7427631a.",
   "review": "Проверен маршрут GVfs в StorageModel на изолированной шине. Контрольная старая сборка потратила 36,09 с. Остальные протоколы требуют самостоятельных испытаний.",
   "criteria": [
     {
@@ -71,7 +71,31 @@
       "probes": [
         "script:nfs-squash"
       ]
+    },
+    {
+      "condition": "Изолированное наблюдение относительно открытого каталога",
+      "route": "--hics-mounted-entries через UnixDatagram и SCM_RIGHTS",
+      "expected": "Сохранить имя и позицию даже при исчезновении соседа, отвергнуть повреждение ответа.",
+      "observed": "Проверены байты FF, ENOENT, оба режима синхронизации, перестановка, обрыв и лишний хвост.",
+      "check": "scripts/test-mounted-pread.py и Rust mounted_read::entries::tests",
+      "verdict": "PASS",
+      "probes": [
+        "script:mounted-read",
+        "rust:hics-fm-backend-local:mounted_read::entries::tests::mixed_batch_keeps_raw_names_missing_slots_and_links",
+        "rust:hics-fm-backend-local:mounted_read::entries::tests::rejects_truncated_reordered_or_trailing_rows"
+      ]
+    },
+    {
+      "condition": "Соответствие метаданных строкам через границы пакетов",
+      "route": "LocalBackend в KVM на NFS",
+      "expected": "132 уникальные записи, правильные размеры и состояния ссылок.",
+      "observed": "Получены 130 размеров по именам, 132 идентичности, две разные ссылки и один EOF.",
+      "check": "HICS_NFS_SQUASH=1 bash scripts/test-mounted-network.sh",
+      "verdict": "PASS",
+      "probes": [
+        "script:nfs-squash"
+      ]
     }
   ],
-  "criteria_change": "Дополнено проверками изолированного открытия, метаданных по дескриптору и реальной остановки NFS. Полное покрытие остаётся открытым."
+  "criteria_change": "Добавлены отдельные проверки канала строк и NFS. Остальные операции остаются открытыми."
 }

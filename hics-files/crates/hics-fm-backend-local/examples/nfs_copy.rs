@@ -137,6 +137,13 @@ async fn root_squash() -> Result<(), Box<dyn std::error::Error>> {
     let size = fgetxattr(&server, key, buffer.as_mut_slice())?;
     assert_eq!(&buffer[..size], b"before");
 
+    let directory = std::path::Path::new("/export/rows");
+    fs::create_dir(directory)?;
+    for index in 1..=130 {
+        fs::write(directory.join(index.to_string()), vec![b'x'; index])?;
+    }
+    std::os::unix::fs::symlink("1", directory.join("valid"))?;
+    std::os::unix::fs::symlink("missing", directory.join("broken"))?;
     // Root proves the server-side refusal above. The real copy helper
     // refuses uid 0, so exercise its normal desktop path in a fresh process.
     let status = std::process::Command::new("/usr/bin/nfs-copy")
@@ -159,7 +166,42 @@ async fn root_squash() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+async fn mounted_entries() -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{EntryKind, ListOptions};
+    let dir = Uri::parse("file:///mnt/rows")?;
+    let mut options = ListOptions::default();
+    options.stat_all = true;
+    options.persistent_identity = true;
+    let mut stream = LocalBackend.list(&dir, options, OpContext::new(DirGeneration(24)))?;
+    let mut names = std::collections::BTreeSet::new();
+    let mut complete = false;
+    while let Some(batch) = stream.next().await {
+        let batch = batch?;
+        assert!(!complete, "data after EOF");
+        complete = batch.complete;
+        for row in batch.entries {
+            let name = std::str::from_utf8(row.name.as_bytes())?;
+            assert!(names.insert(name.to_owned()), "duplicate name {name}");
+            assert!(row.local_identity.is_some(), "missing identity for {name}");
+            if matches!(name, "valid" | "broken") {
+                assert_eq!(row.kind, EntryKind::Symlink, "unexpected type for {name}");
+                assert_eq!(row.broken_link, name == "broken", "wrong target status for {name}");
+            } else {
+                let expected = name.parse::<u64>()?;
+                assert!((1..=130).contains(&expected), "unexpected file {name}");
+                assert_eq!(row.kind, EntryKind::File);
+                assert_eq!(row.size, Some(expected), "wrong size for {name}");
+            }
+        }
+    }
+    assert!(complete, "missing EOF");
+    assert_eq!(names.len(), 132, "NFS batch lost entries");
+    println!("PASS: NFS listing 130 sizes, 132 identities and both symlink states");
+    Ok(())
+}
+
 async fn ordinary_copy() -> Result<(), Box<dyn std::error::Error>> {
+    mounted_entries().await?;
     let mounts = MountPlan::load().await;
     let input = Uri::parse("file:///export/root-probe")?;
     let target = Uri::parse("file:///mnt/squash/copied")?;
