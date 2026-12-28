@@ -1,8 +1,9 @@
-// REQ-A11Y-042 §5.3 steps 5–11, including an explicit Escape to dismiss the
-// copy report. Observe Qt events before AT-SPI and Orca.
+// REQ-A11Y-042 §5.3 steps 5–12 without an extra Escape.
+// Observe Qt events before AT-SPI and Orca.
 #include <QAbstractItemModel>
 #include <QAccessible>
 #include <QClipboard>
+#include <QDir>
 #include <QFile>
 #include <QGuiApplication>
 #include <QMimeData>
@@ -35,7 +36,9 @@ enum Stage {
   Trashing,
   Trashed,
   Restoring,
-  Restored
+  Restored,
+  OpeningTrash,
+  ListedTrash
 };
 static Stage stage = BeforeCopy;
 static int spokenCount = -1;
@@ -71,6 +74,10 @@ static void observe(QAccessibleEvent *event) {
     if (stage != Restoring || !contents("/work/dest"))
       fail("Unexpected or premature restore completion");
     stage = Restored;
+  } else if (text == "Trash. 2 entries") {
+    if (stage != OpeningTrash)
+      fail("Unexpected or duplicate Trash count");
+    stage = ListedTrash;
   }
 }
 
@@ -125,16 +132,38 @@ static void probe() {
     ctrl(Qt::Key_V);
     EXPECT(stage == Done && w->property("transferJobsIdle").toBool())
     auto *dialog = w->findChild<QObject *>("copyDialog");
-    EXPECT(dialog && dialog->property("opened").toBool())
-    QTest::keyClick(w, Qt::Key_Escape);
-    EXPECT(ready(2) && view->property("selectionCount").toInt() == 2)
+    EXPECT(dialog && !dialog->property("visible").toBool() && ready(2) &&
+           view->property("selectionCount").toInt() == 2 &&
+           model->property("location").toString().endsWith("/work/dest"))
+    EXPECT(contents("/work/home") && contents("/work/dest"))
     stage = Trashing;
     QTest::keyClick(w, Qt::Key_Delete);
-    EXPECT(stage == Trashed && ready(0))
+    auto trashCount = [](const QString &subdir) {
+      return QDir("/work/data/Trash/" + subdir).entryList(QDir::Files).size();
+    };
+    EXPECT(stage == Trashed && ready(0) && trashCount("files") == 4 &&
+           trashCount("info") == 4)
     stage = Restoring;
     ctrl(Qt::Key_Z);
     EXPECT(stage == Restored && ready(2))
     EXPECT(contents("/work/home") && contents("/work/dest"))
+    EXPECT(trashCount("files") == 2 && trashCount("info") == 2)
+    stage = OpeningTrash;
+    auto *sidebar = w->findChild<QQuickItem *>("widePlacesSidebar");
+    EXPECT(sidebar && sidebar->isVisible())
+    auto *places = sidebar->findChild<QQuickItem *>("placesList");
+    QTest::keyClick(w, Qt::Key_F6);
+    EXPECT(places && places->hasActiveFocus())
+    auto currentPlace = [&] {
+      auto *row = places->property("currentItem").value<QQuickItem *>();
+      return row && row->findChild<QQuickItem *>("place-trash/action");
+    };
+    for (int i = 0; i < places->property("count").toInt() && !currentPlace(); ++i)
+      QTest::keyClick(w, Qt::Key_Down);
+    EXPECT(currentPlace())
+    QTest::keyClick(w, Qt::Key_Return);
+    auto *trash = w->findChild<QObject *>("trashPanel");
+    EXPECT(trash && trash->property("opened").toBool() && stage == ListedTrash)
     QAccessible::installUpdateHandler(previous);
     fprintf(stderr, "PASS keyboard speech\n");
     qApp->quit();

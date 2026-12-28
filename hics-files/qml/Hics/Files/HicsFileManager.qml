@@ -139,6 +139,7 @@ ApplicationWindow {
     property var lastDropGate: ({})
     property string pasteCutReceipt: ""
     property var pasteView: null
+    property var clipboardDestination: null
     property string pasteLocation: ""
     readonly property bool transferJobsIdle: !pasteJob.busy && !copyDialog.reportJob.busy
     readonly property bool pasteJobsIdle: transferJobsIdle && !fileClipboardReader.busy
@@ -806,6 +807,7 @@ ApplicationWindow {
         pasteCutReceipt = "";
         pasteMode = head.mode;
         copyDialog.returnFocusItem = activeFileView;
+        clipboardDestination = null;
         pasteJob.beginDrop(head.uri, head.capture, head.frozen, head.mode === "move");
     }
     function beginTransfer(owner, sources, destination, row, identity) {
@@ -845,6 +847,7 @@ ApplicationWindow {
             identity,
             model: owner.activeDirectoryModel
         };
+        clipboardDestination = null;
         pasteJob.begin(destination);
     }
     function cancelPasteRead() {
@@ -870,6 +873,7 @@ ApplicationWindow {
         copyDialog.returnFocusItem = sourceView;
         pasteLocation = sourceView.activeLocation;
         trashErrorBanner.visible = false;
+        clipboardDestination = { view: sourceView, model };
         pasteJob.begin(model.canonicalLocation(pasteLocation));
     }
     function touchDirectoryWatchers() {
@@ -1439,6 +1443,12 @@ ApplicationWindow {
                                            "i").test(uri)) {
                                 window.cancelAddressEdit();
                                 window.ensureStorageDialog().showAddress(activeFileView, uri);
+                            } else if (text === "~" || text.startsWith("~/")) {
+                                const target = folder.homeChild(text);
+                                if (!target.length)
+                                    trashErrorBanner.show(qsTr("Enter a folder inside Home"));
+                                else if (activeFileView.navigateTo(target))
+                                    window.cancelAddressEdit();
                             } else if (activeFileView.navigateTo(text)) {
                                 window.cancelAddressEdit();
                             }
@@ -2765,6 +2775,10 @@ ApplicationWindow {
                 placesDrawer.close();
                 window.ensureStorageDialog().showFor(window.activeFileView);
             }
+            onTrashRequested: {
+                placesDrawer.close();
+                trashPanel.open();
+            }
             onRecentRequested: {
                 placesDrawer.close();
                 searchDialog.showRecent(window.activeFileView);
@@ -2981,12 +2995,6 @@ ApplicationWindow {
             window.announceOpened(moveDialog.accessibleName, false);
         }
         target: moveDialog
-    }
-    Connections {
-        function onOpened() {
-            window.announceOpened(trashPanel.accessibleName, false);
-        }
-        target: trashPanel
     }
     Connections {
         function onOpened() {
@@ -3265,6 +3273,11 @@ ApplicationWindow {
     }
     TrashPanel {
         id: trashPanel
+        onListingReady: (count, error) => {
+            const summary = error || qsTranslate("FileView", "%n entries", "", count);
+            window.announceOpened(Format.pair(qsTr("%2. %1"), summary, accessibleName),
+                                  !!error);
+        }
         onAboutToShow: returnFocusItem = window.activeFileView
         onOpenOriginal: original => {
             if (returnFocusItem)
@@ -3442,7 +3455,11 @@ ApplicationWindow {
         id: copyDialog
         onMoveDecision: proceed => pasteJob.resolveMove(proceed)
         onEntriesPublished: (directory, sources) => {
-            window.activeFileView.stagePublished(directory, sources);
+            const ticket = copyDialog.automaticPaste;
+            window.activeFileView.stagePublished(directory, sources, () => {
+                if (ticket && ticket.view === window.activeFileView)
+                    copyDialog.finishPaste(ticket);
+            });
             if (report.phase === 3 && !report.failed) {
                 window.pendingMoveNotice = null;
                 window.completionTarget = {
@@ -3526,7 +3543,7 @@ ApplicationWindow {
         }
         onCopyReady: (sources, target, targetSnapshot, count) => {
             if (!copyDialog.startPaste(sources, target, targetSnapshot, window.pasteMode
-                                       === "link", count))
+                                       === "link", count, window.clipboardDestination))
                 trashErrorBanner.show(qsTr("Another copy operation is already running."));
         }
         onEntriesPublished: (directory, sources) => window.activeFileView.stagePublished(directory,
@@ -4253,6 +4270,7 @@ ApplicationWindow {
                     searchDialog.reveal(window.activeFileView, hit);
                 }
                 onStorageRequested: window.ensureStorageDialog().showFor(window.activeFileView)
+                onTrashRequested: trashPanel.open()
                 onRecentRequested: searchDialog.showRecent(window.activeFileView)
                 onNavigateRequested: uri => window.navigatePlace(uri)
                 onNewTabRequested: uri => window.openPlaceInNewTab(uri)
@@ -5254,6 +5272,7 @@ ApplicationWindow {
     }
     SearchDialog {
         id: searchDialog
+        onPlacesChanged: placesModel.refresh()
         onReveal: (view, hit) => {
             if (!view || view !== window.activeFileView)
                 return;

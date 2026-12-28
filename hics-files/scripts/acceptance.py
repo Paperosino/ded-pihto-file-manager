@@ -469,6 +469,14 @@ def audit_script(stage,text):
         exact_lines(text,["PASS GUI startup moved only expired journal-owned stage to trash"])
     elif stage=="script:keyboard-extended":
         exact_lines(text,["PASS grouping ten criteria and independent size order",
+                          "PASS keyboard 21", "PASS keyboard 22",
+                          "PASS keyboard 23", "PASS keyboard 24",
+                          "PASS saved search Ctrl+S, Places and real target URI",
+                          "PASS regex alp -> alp[ retained alpha,alpine -> alph matched alpha -> Escape restored all rows and focus",
+                          "PASS keyboard SelectFolder archive and nested directory",
+                          "PASS split Ctrl+Alt+E, Shift+F6/F6, independent back and forward, retained active pane after reopening",
+                          "PASS preview Space shows sample.txt content, second Space restores folder focus",
+                          "PASS keyboard template suggestion, bytes and separate inode",
                           "PASS 3 columns keyboard traversal and return",
                           "PASS 4 tree keyboard traversal and return",
                           "PASS 5 gallery keyboard traversal and return",

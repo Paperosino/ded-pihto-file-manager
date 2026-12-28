@@ -5890,6 +5890,26 @@ Details: %2</source>
             <extracomment>%1 is the name match, %2 the content score, %3 the recency boost and %4 the total score.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ńámé %1 · Ţéẋţ %2 · Ŕéĉéńĉý %3 · Ţóţáĺ %4··············</translation>
         </message>
+        <message>
+            <source>Save search to Places</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé šéáŕĉĥ ţó Ṕĺáĉéš·······</translation>
+        </message>
+        <message>
+            <source>Saved search name</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽéđ šéáŕĉĥ ńámé·····</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
+        </message>
+        <message>
+            <source>Search saved to Places.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ šáṽéđ ţó Ṕĺáĉéš.········</translation>
+        </message>
+        <message>
+            <source>Could not save this search. Check the name and folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé ţĥíš šéáŕĉĥ. Ĉĥéĉķ ţĥé ńámé áńđ ƒóĺđéŕ.··················</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

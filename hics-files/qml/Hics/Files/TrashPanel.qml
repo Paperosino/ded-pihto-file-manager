@@ -102,7 +102,20 @@ Dialog {
             focusNeighbourAfterRemoval(index);
         }
     }
+    signal listingReady(int count, string error)
+    property bool awaitingListing: false
+    Connections {
+        target: trashModel
+        function onBusyChanged() {
+            if (!panel.awaitingListing || trashModel.busy || !panel.opened)
+                return;
+            panel.awaitingListing = false;
+            panel.listingReady(trashModel.count, trashModel.error);
+        }
+    }
+    onAboutToHide: awaitingListing = false
     onOpened: {
+        awaitingListing = true;
         trashModel.refresh();
         closeButton.forceActiveFocus();
     }

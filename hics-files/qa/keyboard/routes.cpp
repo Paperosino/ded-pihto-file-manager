@@ -4,6 +4,8 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QJSValue>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMimeData>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -52,11 +54,114 @@ static void probe() {
             cursor(), qPrintable(model->property("location").toString()));     \
     exit(1);                                                                   \
   }
-    EXPECT(ready() && model->rowCount() == ((id >= 17 && id <= 19) ? 3 : 1) &&
-           view->hasActiveFocus())
+    const int rows = id == 23                 ? 512
+                     : id == 24               ? 100
+                     : (id >= 17 && id <= 19) ? 3
+                                              : 1;
+    EXPECT(ready() && model->rowCount() == rows && view->hasActiveFocus())
     key(Qt::Key_Home);
     EXPECT(cursor() == 0)
-    if (id == 17) {
+    if (id == 23 || id == 24) {
+      auto *job = w->findChild<QObject *>("copyJob");
+      EXPECT(job)
+      auto report = [&] {
+        return QJsonDocument::fromJson(job->property("snapshot").toByteArray())
+            .object();
+      };
+      auto processed = [&] { return report()["processed"].toInt(); };
+      auto tabTo = [&](QString name) {
+        for (int i = 0; i < 24 && focus() != name; ++i)
+          key(Qt::Key_Tab);
+        EXPECT(focus() == name)
+      };
+      ctrl(Qt::Key_A);
+      EXPECT(count() == rows)
+      ctrl(Qt::Key_C);
+      EXPECT(QGuiApplication::clipboard()->mimeData() &&
+             QGuiApplication::clipboard()->mimeData()->urls().size() == rows)
+      ctrl(Qt::Key_L);
+      type("/work/dest");
+      key(Qt::Key_Return);
+      EXPECT(ready() &&
+             model->property("location").toString() == "/work/dest" &&
+             view->hasActiveFocus() && view->property("pasteEnabled").toBool())
+      ctrl(Qt::Key_V);
+      if (id == 24) {
+        auto *dialog = w->findChild<QObject *>("copyDialog");
+        EXPECT(dialog && dialog->property("defaultSkip").toBool() &&
+               dialog->property("conflictsLeft").toInt() == rows)
+        tabTo("copyKeepBoth");
+        key(Qt::Key_Space);
+        EXPECT(w->activeFocusItem()->property("checked").toBool() &&
+               !dialog->property("defaultSkip").toBool())
+        tabTo("copyStart");
+        key(Qt::Key_Space);
+        EXPECT(report()["copied"].toInt() == rows &&
+               !job->property("busy").toBool())
+      } else {
+        EXPECT(report()["phase"].toInt() == 2 &&
+               report()["total"].toInt() == rows && processed() >= rows / 2)
+        tabTo("copyPause");
+        key(Qt::Key_Space);
+        EXPECT(report()["pauseStatus"].toString() == "paused")
+        const int paused = processed();
+        QTest::qWait(500);
+        EXPECT(processed() == paused && focus() == "copyPause" &&
+               w->activeFocusItem()->property("text").toString() == "Resume")
+        key(Qt::Key_Space);
+        EXPECT(processed() > paused && job->property("busy").toBool())
+        tabTo("copyCancel");
+        key(Qt::Key_Space);
+        EXPECT(!job->property("busy").toBool() &&
+               report()["phase"].toInt() == 4)
+        const int copied = report()["copied"].toInt();
+        fprintf(stderr, "paused=%d copied=%d processed=%d\n", paused, copied,
+                processed());
+        EXPECT(copied > paused && processed() < rows && processed() >= copied &&
+               processed() <= copied + 1 && report()["failed"].toInt() == 0)
+        EXPECT(
+            QDir("/work/dest").entryList(QDir::Files | QDir::Hidden).size() ==
+            copied)
+        tabTo("copyCompletedReport");
+        key(Qt::Key_Space);
+        auto *summary = w->findChild<QQuickItem *>("copyReportSummary");
+        EXPECT(summary && summary->isVisible() &&
+               summary->property("text").toString().startsWith(
+                   QString("Copied: %1 ·").arg(copied)) &&
+               summary->property("text").toString().endsWith(
+                   QString("Not processed: %1").arg(rows - processed())))
+      }
+    } else if (id == 21 || id == 22) {
+      const bool move = id == 22;
+      const QString home = "/work/home", parent = home + "/p";
+      const QString child = parent + "/q", source = child + "/a";
+      auto at = [&](const QString &path) {
+        return ready() && view->hasActiveFocus() &&
+               model->property("location").toString() == path;
+      };
+      for (const auto &path : {parent, child}) {
+        key(Qt::Key_Return);
+        EXPECT(at(path) && model->rowCount() == 1 && cursor() == 0)
+      }
+      ctrl(Qt::Key_A);
+      EXPECT(count() == 1)
+      ctrl(move ? Qt::Key_X : Qt::Key_C);
+      auto copied = [&] {
+        auto *data = QGuiApplication::clipboard()->mimeData();
+        return data && data->urls() == QList<QUrl>{QUrl::fromLocalFile(source)};
+      };
+      EXPECT(copied())
+      for (const auto &path : {parent, home}) {
+        key(Qt::Key_Up, Qt::AltModifier);
+        EXPECT(at(path) && model->rowCount() == 1)
+      }
+      EXPECT(copied() && view->property("pasteEnabled").toBool())
+      ctrl(Qt::Key_V);
+      EXPECT(w->property("transferJobsIdle").toBool() && at(home) &&
+             model->rowCount() == 2 && readFile(home + "/a") == "source")
+      EXPECT(QDir(child).exists() && !QFile::exists(parent + "/a") &&
+             (move ? !QFile::exists(source) : readFile(source) == "source"))
+    } else if (id == 17) {
       ctrl(Qt::Key_F);
       EXPECT(focus() == "filterNeedle")
       QInputMethodEvent ime;
@@ -131,6 +236,7 @@ static void probe() {
                        .property("copied")
                        .toInt() == 0 &&
                w->property("transferJobsIdle").toBool())
+        EXPECT(dialog->property("visible").toBool())
         EXPECT(readFile(target + "/a") == "old" &&
                readFile("/work/home/a") == "source")
       } else {

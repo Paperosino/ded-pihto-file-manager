@@ -100,6 +100,36 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
   tabs({d, c, d}, 0);
   action(2);
   tabs({d}, 0);
+
+  // The fixture starts with Recent, then Locations and Home.
+  key(Qt::Key_F6);
+  auto *sidebar = w->findChild<QQuickItem *>("widePlacesSidebar");
+  if (!sidebar)
+    qFatal("Missing wide sidebar");
+  auto *places = sidebar->findChild<QQuickItem *>("placesList");
+  expect([&] { return places && places->hasActiveFocus(); }, "places focus");
+  auto *placeMenu = sidebar->findChild<QObject *>("placeMenu");
+  key(Qt::Key_Home);
+  for (int n = 0; n < 3; ++n)
+    key(Qt::Key_Down);
+  key(Qt::Key_F10, Qt::ShiftModifier);
+  expect([&] { return placeMenu && placeMenu->property("opened").toBool(); },
+         "places context menu");
+  key(Qt::Key_Escape);
+  expect([&] { return !placeMenu->property("visible").toBool() &&
+                      places->hasActiveFocus(); },
+         "places focus restored");
+  key(Qt::Key_Return, Qt::ControlModifier);
+  expect(
+      [&] {
+        const auto opened = w->property("tabLocations")
+                                .value<QJSValue>().toVariant().toStringList();
+        return opened.size() == 2 && opened.first() == QUrl::fromLocalFile(d).toString() &&
+               w->property("activeTab").toInt() == 1 &&
+               !model->property("busy").toBool() &&
+               model->property("location").toString() == a;
+      },
+      "Home in new tab with original tab preserved");
   fprintf(stderr, "PASS tabs Ctrl+Enter, duplicate, move left twice, close "
                   "left of third of five, close right\n");
   qApp->quit();

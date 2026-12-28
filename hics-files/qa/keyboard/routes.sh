@@ -8,12 +8,40 @@ mkdir "$base"
 export TMPDIR="$base"
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/routes.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 failed=0
-for mode in 7 20 17 18 19 8; do
+cases=(7 20 17 18 19 8)
+if [[ ${3:-} == ancestors ]]; then
+    cases=(21 22)
+elif [[ ${3:-} == transfers ]]; then
+    cases=(23 24)
+elif [[ ${3:-} == pause ]]; then
+    cases=(23)
+elif [[ ${3:-} == keep ]]; then
+    cases=(24)
+elif [[ ${3:-} == conflict ]]; then
+    cases=(20)
+fi
+for mode in "${cases[@]}"; do
     fixture="$base/$mode"
     mkdir -p "$fixture"/{home,run,cache,config,data,state,storage,dest,move,occupied}
     chmod 1777 "$fixture/storage"
     python3 -B scripts/view_profile.py "$fixture/config"
-    printf 'source' >"$fixture/home/a"
+    if (( mode == 23 )); then
+        python3 -B - "$fixture/home" <<'PYTHON'
+import pathlib, sys
+for index in range(512):
+    (pathlib.Path(sys.argv[1]) / f"payload-{index:04}.bin").write_bytes(index.to_bytes(2, "big") * 8192)
+PYTHON
+    elif (( mode == 24 )); then
+        for n in {00..99}; do
+            printf 'new%s' "$n" >"$fixture/home/$n.txt"
+            printf 'old%s' "$n" >"$fixture/dest/$n.txt"
+        done
+    elif (( mode == 21 || mode == 22 )); then
+        mkdir -p "$fixture/home/p/q"
+        printf 'source' >"$fixture/home/p/q/a"
+    else
+        printf 'source' >"$fixture/home/a"
+    fi
     if (( mode >= 17 && mode <= 19 )); then
         printf 'second' >"$fixture/home/b"
         printf 'third' >"$fixture/home/отчёт"
@@ -27,6 +55,31 @@ for mode in 7 20 17 18 19 8; do
         XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
         PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app \
         >"$base/$mode.log" 2>&1 || { tail -5 "$base/$mode.log" >&2; failed=1; continue; }
+    if (( mode == 23 )); then
+        python3 -B - "$fixture" <<'PYTHON'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+expected = {f"payload-{i:04}.bin": i.to_bytes(2, "big") * 8192 for i in range(512)}
+for folder in ("home", "dest"):
+    files = {path.name: path.read_bytes() for path in (root / folder).iterdir()}
+    if folder == "home" and files != expected:
+        sys.exit("source changed")
+    if folder == "dest" and not (0 < len(files) < len(expected) and files.items() <= expected.items()):
+        sys.exit("unexpected partial copy")
+PYTHON
+    fi
+    if (( mode == 24 )); then
+        python3 -B - "$fixture" <<'PYTHON'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+source = {f"{i:02}.txt": f"new{i:02}".encode() for i in range(100)}
+target = {f"{i:02}.txt": f"old{i:02}".encode() for i in range(100)}
+target.update({f"{i:02} (2).txt": f"new{i:02}".encode() for i in range(100)})
+for folder, expected in (("home", source), ("dest", target)):
+    if {p.name: p.read_bytes() for p in (root / folder).iterdir()} != expected:
+        sys.exit(f"unexpected files in {folder}")
+PYTHON
+    fi
     grep -x "PASS keyboard $mode" "$base/$mode.log"
     if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$mode.log" >&2; then failed=1; fi
 done

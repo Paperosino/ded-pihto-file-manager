@@ -1,12 +1,81 @@
 // REQ-KBD-131, §8.2.5. Only key events change the application state.
 #include <QAbstractItemModel>
 #include <QGuiApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
 #include <QTimer>
+
+static void saveAndOpen(QQuickWindow *w, QAbstractItemModel *model) {
+  auto *places = w->findChild<QObject *>("placesModel");
+  auto *sidebar = w->findChild<QQuickItem *>("widePlacesSidebar");
+  auto *list =
+      sidebar ? sidebar->findChild<QQuickItem *>("placesList") : nullptr;
+  auto *name = w->findChild<QQuickItem *>("savedSearchName");
+  auto *view = w->findChild<QQuickItem *>("folderView");
+  auto check = [&](auto condition, const char *label) {
+    if (!QTest::qWaitFor(condition, 6000)) {
+      fprintf(
+          stderr, "FAIL saved %s location=%s rows=%d focus=%s\n", label,
+          qPrintable(model->property("location").toString()), model->rowCount(),
+          w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName())
+                               : "");
+      std::exit(1);
+    }
+  };
+  QTest::keyClick(w, Qt::Key_S, Qt::ControlModifier);
+  check([&] { return name && name->hasActiveFocus(); }, "name field");
+  for (char c : QByteArray("my collection"))
+    QTest::keyClick(w, c);
+  QTest::keyClick(w, Qt::Key_Return);
+  QString id, uri;
+  check(
+      [&] {
+        if (!places || places->property("busy").toBool())
+          return false;
+        const auto entries =
+            QJsonDocument::fromJson(places->property("entries").toByteArray())
+                .array();
+        for (const auto &entry : entries) {
+          auto row = entry.toObject();
+          if (row["kind"] == "saved" && row["label"] == "my collection") {
+            id = row["id"].toString();
+            uri = row["uri"].toString();
+            return uri.startsWith("search:///.hics-saved/");
+          }
+        }
+        return false;
+      },
+      "published definition");
+  QTest::keyClick(w, Qt::Key_Escape);
+  check([&] { return view && view->hasActiveFocus(); }, "return from search");
+  QTest::keyClick(w, Qt::Key_F6);
+  check([&] { return list && list->hasActiveFocus(); }, "places");
+  QTest::keyClick(w, Qt::Key_Home);
+  auto current = [&] {
+    auto *row = list->property("currentItem").value<QQuickItem *>();
+    return row && row->findChild<QQuickItem *>("place-" + id);
+  };
+  for (int n = 0; n < list->property("count").toInt() && !current(); ++n)
+    QTest::keyClick(w, Qt::Key_Down);
+  check(current, "saved row");
+  QTest::keyClick(w, Qt::Key_Return);
+  const int role = model->roleNames().key("entryUri", -1);
+  check(
+      [&] {
+        return model->property("location").toString() == uri &&
+               !model->property("busy").toBool() && model->rowCount() == 1 &&
+               role >= 0 &&
+               model->index(0, 0).data(role).toString() ==
+                   "file:///work/home/child/needle";
+      },
+      "virtual folder and physical target");
+  fprintf(stderr, "PASS saved search Ctrl+S, Places and real target URI\n");
+  qApp->quit();
+}
 
 static void probe() {
   auto *timer = new QTimer(qApp);
@@ -44,6 +113,11 @@ static void probe() {
         if (search->property("busy").toBool() ||
             results->property("count").toInt() != 1)
           return;
+        if (mode == "saved") {
+          timer->stop();
+          saveAndOpen(w, model);
+          return;
+        }
         auto report =
             QJsonDocument::fromJson(search->property("snapshot").toByteArray())
                 .object();
@@ -56,6 +130,16 @@ static void probe() {
           QTest::keyClick(w, Qt::Key_Tab);
           return;
         }
+        QTest::keyClick(w, Qt::Key_Up);
+        if (!query->hasActiveFocus())
+          qFatal("Up did not return to query");
+        QTest::keyClick(w, Qt::Key_Down, Qt::ShiftModifier);
+        if (!query->hasActiveFocus())
+          qFatal("Shift+Down left query");
+        QTest::keyClick(w, Qt::Key_Down);
+        if (!results->hasActiveFocus() ||
+            results->property("currentIndex").toInt() != 0)
+          qFatal("Down did not focus first result");
         QTest::keyClick(w, Qt::Key_Return);
       } else if (stage == 3) {
         if (path != "/work/home/child" || !view->hasActiveFocus() ||

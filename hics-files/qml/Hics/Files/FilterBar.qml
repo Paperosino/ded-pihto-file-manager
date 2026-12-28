@@ -202,6 +202,7 @@ Item {
                 }
                 Keys.onEscapePressed: if (!inputMethodComposing) bar.close()
                 objectName: "filterNeedle"
+                activeFocusOnTab: true
                 KeyNavigation.tab: caseButton
                 Accessible.name: filterPlaceholder.text
                 ContextMenu.menu: TextPasteMenu {
@@ -254,6 +255,7 @@ Item {
         ToolbarButton {
             id: caseButton
             KeyNavigation.tab: modeBox
+            KeyNavigation.backtab: needle
             onClicked: {
                 bar.caseSensitive = checked;
                 bar.applyNow();
@@ -267,6 +269,7 @@ Item {
         Basic.ComboBox {
             id: modeBox
             KeyNavigation.tab: bar.errorHasRange ? errorAction : null
+            KeyNavigation.backtab: caseButton
             onActivated: bar.applyNow()
             objectName: "filterMode"
             font.family: Theme.fontFamily

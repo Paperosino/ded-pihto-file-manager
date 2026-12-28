@@ -730,12 +730,13 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-A11Y-042.json",
+        "docs/implementation/audits/keyboard-693cd117.md",
         "docs/qa/ORCA.md",
         "docs/implementation/FILE_ACTIONS.md",
         "qa/keyboard/speech.sh",
         "scripts/test-accessible-rows.sh"
       ],
-      "remaining": "Согласовать закрытие отчёта перед Delete без дополнительного Escape и пройти 12 шагов §5.3 с Orca без визуального контроля, приложить протокол к пункту 22."
+      "remaining": "Согласовать шаги 3–6 §5.3 с §3.3 главы 14 и §3.6 главы 13. Пройти 12 шагов с Orca без визуального контроля, приложить протокол к пункту 22."
     },
     {
       "id": "REQ-A11Y-141",
@@ -9893,6 +9894,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-KBD-001.json",
+        "docs/implementation/audits/keyboard-693cd117.md",
         "docs/implementation/KEYBOARD_ERROR_AND_WEB.md",
         "qa/address-web/run.sh",
         "qa/address-web/probe.cpp",
@@ -11589,6 +11591,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-KBD-131.json",
+        "docs/implementation/audits/keyboard-693cd117.md",
         "docs/implementation/FILE_ACTIONS.md",
         "qa/keyboard/extended.sh",
         "qa/keyboard/all.sh"

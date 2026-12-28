@@ -18,6 +18,12 @@ chmod 1777 "$fixture/storage"
 python3 -B scripts/view_profile.py "$fixture/config"
 printf first >"$fixture/home/a"
 printf second >"$fixture/home/b"
+trash="$fixture/data/Trash"
+mkdir -p "$trash"/{files,info}
+for name in control-a.txt control-b.txt; do
+    printf '%s' "$name" >"$trash/files/$name"
+    printf '[Trash Info]\nPath=/work/home/%s\nDeletionDate=2026-01-01T10:00:00\n' "$name" >"$trash/info/$name.trashinfo"
+done
 timeout 60 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$base/probe.so" /probe.so --bind "$fixture" /work \
@@ -28,3 +34,7 @@ timeout 60 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
     >"$base/probe.log" 2>&1 || { tail -30 "$base/probe.log" >&2; exit 1; }
 grep -x 'PASS keyboard speech' "$base/probe.log"
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/probe.log" >&2; then exit 1; fi
+for name in control-a.txt control-b.txt; do
+    printf '%s' "$name" | cmp - "$trash/files/$name"
+    grep -Fxq "Path=/work/home/$name" "$trash/info/$name.trashinfo"
+done

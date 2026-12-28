@@ -84,6 +84,20 @@ Dialog {
     property bool linkMode: false
     readonly property bool creatingLinks: linkMode || !!report.hardlinks || !!report.symbolicLinks
     property int pasteSourceCount: 0
+    property var automaticPaste: null
+
+    // A report may outlive its selection refresh. Never dismiss a later job.
+    function finishPaste(ticket) {
+        if (!ticket || ticket !== automaticPaste || !visible || job.busy ||
+                !ticket.view || ticket.view !== returnFocusItem ||
+                ticket.view.activeDirectoryModel !== ticket.model ||
+                ticket.view.selectionCount !== pasteSourceCount || !pasteSourceCount)
+            return;
+        if (report.phase === 3 && report.processed === report.total &&
+                report.copied === pasteSourceCount && !report.failed && !report.skipped &&
+                !report.warnings && !report.error)
+            close();
+    }
     property bool waitingForScan: false
     property var exceptions: []
     readonly property int currentSource: comparing && conflicts && pairIndex < conflicts.length
@@ -143,7 +157,9 @@ Dialog {
         exceptions = exceptions.includes(index) ? exceptions.filter(i => i !== index) : exceptions.concat(
                                                       [index]);
     }
-    function submit() {
+    function submit(automatic) {
+        if (!automatic)
+            automaticPaste = null;
         waitingForScan = false;
         cancelling = false;
         if (movePending) {
@@ -160,6 +176,7 @@ Dialog {
     }
     function showFor(sources, initialTarget, locked) {
         if (!job.busy && !destination.creatingDirectory) {
+            automaticPaste = null;
             pasteSourceCount = 0;
             resumeSourceIndex = -1;
             showComparison(-1);
@@ -191,13 +208,14 @@ Dialog {
         job.startFrozen(key, target, snapshot, "portal", false, true);
         return true;
     }
-    function startPaste(sources, target, targetSnapshot, links, count) {
+    function startPaste(sources, target, targetSnapshot, links, count, ticket) {
         if (job.busy || destination.creatingDirectory)
             return false;
         showFor(sources, target, true);
         frozenTarget = targetSnapshot;
         linkMode = !!links;
         pasteSourceCount = links ? 0 : count;
+        automaticPaste = links ? null : ticket;
         waitingForScan = true;
         refreshConflicts();
         return true;
@@ -213,7 +231,7 @@ Dialog {
     // Recheck the live scan after the binding has settled and after cancellation.
     function submitScannedDrop() {
         if (visible && waitingForScan && !job.busy && conflicts !== null && !conflicts.length)
-            submit();
+            submit(true);
     }
     function showComparison(index) {
         pairIndex = index;
@@ -236,6 +254,7 @@ Dialog {
                 Qt.callLater(submitScannedDrop);
                 return;
             }
+            automaticPaste = null;
             waitingForScan = false;
             startButton.forceActiveFocus();
         }
@@ -251,6 +270,7 @@ Dialog {
         Qt.callLater(refreshConflicts);
     }
     onAboutToHide: {
+        automaticPaste = null;
         if (movePending) {
             movePending = false;
             moveDecision(false);

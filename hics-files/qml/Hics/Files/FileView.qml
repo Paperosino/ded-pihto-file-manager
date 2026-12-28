@@ -818,13 +818,14 @@ FocusScope {
             }
     }
     property var pendingPublication: null
-    function stagePublished(directory, sources) {
+    function stagePublished(directory, sources, onSelected) {
         const owner = activeDirectoryModel;
         if (!owner || !visible || owner.canonicalLocation(directory) !== owner.canonicalLocation(
                     activeLocation))
             return;
         pendingPublication = {
             owner,
+            onSelected,
             sources
         };
         Qt.callLater(applyPublication);
@@ -870,6 +871,8 @@ FocusScope {
                 });
             }
         }
+        if (batch.onSelected)
+            batch.onSelected();
     }
     Connections {
         function onRefreshingChanged() {

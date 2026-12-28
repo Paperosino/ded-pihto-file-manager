@@ -32,6 +32,25 @@ Dialog {
     property bool loadingDefinition: false
     property bool systemSleeping: false
     signal reveal(var item, var hit)
+    signal placesChanged()
+    property bool savingHere: false
+    property string saveNotice: ""
+    readonly property string queryRoot: everywhere && owner ? owner.directoryModel.homeLocation() : folderUri
+    readonly property string queryText: byContent && !input.text.trim().startsWith("content:")
+                                        ? "content:" + input.text : input.text
+    function beginSave() {
+        saveNotice = "";
+        saveName.shown = true;
+        saveName.forceActiveFocus(Qt.ShortcutFocusReason);
+        saveName.selectAll();
+    }
+    function commitSave() {
+        if (!saveAction.enabled || !saveName.text.trim() || saveName.inputMethodComposing ||
+                namePaste.confirmationBlocked)
+            return;
+        savingHere = true;
+        search.saveToPlaces(queryRoot, queryText, saveName.text.trim());
+    }
     function openBranch() {
         debounce.stop();
         usageVisible = false;
@@ -101,14 +120,14 @@ Dialog {
         if (branchMode || loadingDefinition || recentMode || !visible || !owner || !input.text.trim(
                     ).length || input.inputMethodComposing)
             return;
-        const text = byContent && !input.text.trim().startsWith("content:") ? "content:" + input.text :
-                                                                              input.text;
-        if (text.trim() === "content:")
-            return;
-        search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, text, walk &&
-                   !fullText);
+        if (queryText.trim() !== "content:")
+            search.run(queryRoot, queryText, walk && !fullText);
     }
     function restart() {
+        saveNotice = "";
+        saveName.shown = false;
+        saveName.clear();
+        namePaste.invalidateScope();
         unavailable = false;
         if (branchMode || recentMode || loadingDefinition)
             return;
@@ -151,6 +170,11 @@ Dialog {
             restart();
     }
     onAboutToHide: {
+        savingHere = false;
+        saveName.shown = false;
+        saveName.clear();
+        namePaste.invalidateScope();
+        saveNotice = "";
         usageVisible = false;
         debounce.stop();
         search.cancel();
@@ -283,6 +307,24 @@ Dialog {
         }
         TextField {
             id: input
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_S && event.modifiers === Qt.ControlModifier &&
+                        saveAction.visible && saveAction.enabled) {
+                    event.accepted = true;
+                    if (!event.isAutoRepeat)
+                        dialog.beginSave();
+                }
+            }
+            Keys.onDownPressed: event => {
+                event.accepted = !event.modifiers && !input.inputMethodComposing &&
+                        !searchPaste.confirmationBlocked && !dialog.loadingDefinition &&
+                        !debounce.running && !search.busy && results.count > 0;
+                if (event.accepted) {
+                    results.currentIndex = 0;
+                    results.positionViewAtBeginning();
+                    results.forceActiveFocus(Qt.ShortcutFocusReason);
+                }
+            }
             onTextChanged: dialog.restart()
             onInputMethodComposingChanged: dialog.restart()
             onAccepted: dialog.recentMode ? dialog.pick(results.model[0]) : dialog.submit()
@@ -370,6 +412,60 @@ Dialog {
                 enabled: !dialog.fullText
                 checked: dialog.walk && !dialog.fullText
             }
+            ToolbarButton {
+                id: saveAction
+                objectName: "saveSearchAction"
+                text: qsTr("Save search to Places")
+                symbol: "bookmark_add"
+                visible: dialog.queryRoot.startsWith("file:") && !dialog.loadingDefinition
+                enabled: !search.saving && !search.busy && !debounce.running &&
+                         !input.inputMethodComposing && !searchPaste.confirmationBlocked &&
+                         !!input.text.trim() && dialog.queryText.trim() !== "content:" &&
+                         !dialog.report.invalidQuery && !dialog.report.failed
+                onClicked: dialog.beginSave()
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: saveName.shown
+            TextField {
+                id: saveName
+                property bool shown: false
+                objectName: "savedSearchName"
+                Layout.fillWidth: true
+                maximumLength: 256
+                readOnly: search.saving
+                placeholderText: qsTr("Saved search name")
+                Accessible.name: placeholderText
+                onAccepted: dialog.commitSave()
+                Keys.onEscapePressed: {
+                    shown = false;
+                    namePaste.invalidateScope();
+                    input.forceActiveFocus();
+                }
+                ContextMenu.menu: TextPasteMenu {
+                    editor: saveName
+                    policy: namePaste
+                }
+            }
+            ToolbarButton {
+                text: qsTr("Save")
+                enabled: saveAction.enabled && !!saveName.text.trim() &&
+                         !saveName.inputMethodComposing && !namePaste.confirmationBlocked
+                onClicked: dialog.commitSave()
+            }
+        }
+        TextPasteStatus {
+            policy: namePaste
+        }
+        Label {
+            objectName: "saveSearchNotice"
+            Layout.fillWidth: true
+            visible: !!text
+            text: dialog.saveNotice
+            wrapMode: Text.Wrap
+            color: Theme.onSurface
+            Accessible.role: Accessible.AlertMessage
         }
         Label {
             Layout.fillWidth: true
@@ -512,7 +608,7 @@ Dialog {
                 Keys.onReturnPressed: dialog.pick(model[currentIndex])
                 Keys.onEnterPressed: dialog.pick(model[currentIndex])
                 Keys.onUpPressed: event => {
-                    if (currentIndex === 0 && !dialog.branchMode)
+                    if (!event.modifiers && currentIndex === 0 && !dialog.branchMode)
                         input.forceActiveFocus();
                     else
                         event.accepted = false;
@@ -812,6 +908,11 @@ Dialog {
         }
     }
     FilenamePastePolicy {
+        id: namePaste
+        target: saveName
+        plainText: true
+    }
+    FilenamePastePolicy {
         id: searchPaste
         target: input
         plainText: true
@@ -821,6 +922,20 @@ Dialog {
         objectName: "indexedSearch"
     }
     Connections {
+        function onSaveFinished(success) {
+            if (success)
+                dialog.placesChanged();
+            if (!dialog.savingHere)
+                return;
+            dialog.savingHere = false;
+            dialog.saveNotice = success ? qsTr("Search saved to Places.") :
+                                          qsTr("Could not save this search. Check the name and folder.");
+            if (success) {
+                saveName.shown = false;
+                saveName.clear();
+                input.forceActiveFocus();
+            }
+        }
         function onPortableReady(title, root, query) {
             if (!dialog.visible || !dialog.loadingDefinition)
                 return;

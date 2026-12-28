@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-A11Y-042",
   "spec": "| REQ-A11Y-042 | Сценарий §5.3 MUST проходиться без визуального контроля и MUST быть частью релизного чек-листа. | MUST |",
-  "build": "3dcead57, Linux x86_64, Qt offscreen software, bwrap",
+  "build": "b30f91ea для шагов 2–6 на 42 файлах, f5647679 для шагов 5–12 на двух файлах, 163737a3 для шагов 5–11, 3dcead57 для исторической проверки доступных строк. Linux x86_64, Qt offscreen software, bwrap",
   "review": "Диагностика Qt. Нет ручного протокола Orca.",
   "criteria": [
     {
@@ -31,7 +31,7 @@
     },
     {
       "condition": "§5.3 перенос и отмена после закрытия отчёта",
-      "route": "Escape, Delete, Ctrl+Z",
+      "route": "Delete, Ctrl+Z",
       "expected": "Подсказка отмены и число восстановленных",
       "observed": "Получены Ctrl+Z и восстановление двух файлов. Проверены отсутствие и возврат данных.",
       "probes": [
@@ -45,19 +45,31 @@
       "condition": "§5.3 переход 9 → 10",
       "route": "После завершения сразу Delete",
       "expected": "Без вспомогательных действий",
-      "observed": "Отчёт остаётся модальным",
+      "observed": "163737a3, вставка двух файлов. Отчёт скрыт, фокус в целевой папке, обе копии выделены. Delete без Escape переместил пару в корзину.",
       "probes": [
         "script:keyboard-speech"
       ],
       "check": "script:keyboard-speech",
-      "verdict": "FAIL",
-      "reason": "Требуется Escape"
+      "verdict": "PASS",
+      "reason": ""
+    },
+    {
+      "condition": "§5.3 шаг 12 в отдельном профиле Qt",
+      "route": "F6, стрелки, Enter после Delete и Ctrl+Z",
+      "expected": "Объявление количества оставшихся записей корзины",
+      "observed": "f5647679, Trash. 2 entries после возврата пары файлов. Сверены два контрольных файла и пути в .trashinfo.",
+      "probes": [
+        "script:keyboard-speech"
+      ],
+      "check": "script:keyboard-speech",
+      "verdict": "PASS",
+      "reason": ""
     },
     {
       "condition": "Полный §5.3 и протокол пункта 22",
       "route": "docs/qa/ORCA.md",
       "expected": "12 шагов без зрительного контроля",
-      "observed": "Нет протокола на этой сборке",
+      "observed": "b30f91ea, qa/keyboard/arrival.sh. Qt объявил 42 записи в ~/Documents. Шаги 3–6 расходятся с §5.3, после Ctrl+Space выбрано 0. Протокола Orca нет.",
       "probes": [
         "script:accessible-rows"
       ],

@@ -10,10 +10,22 @@ mod qobject {
         #[qobject]
         #[qml_element]
         #[qproperty(bool, busy)]
+        #[qproperty(bool, saving)]
         #[qproperty(u32, revision)]
         #[qproperty(QString, usage)]
         #[qproperty(QString, snapshot)]
         type SearchModel = super::SearchModelRust;
+        #[qinvokable]
+        #[cxx_name = "saveToPlaces"]
+        fn save_to_places(
+            self: Pin<&mut SearchModel>,
+            root: QString,
+            query: QString,
+            name: QString,
+        );
+        #[qsignal]
+        #[cxx_name = "saveFinished"]
+        fn save_finished(self: Pin<&mut SearchModel>, success: bool);
         #[qinvokable]
         #[cxx_name = "loadPortable"]
         fn load_portable(self: Pin<&mut SearchModel>, uri: QString);
@@ -63,6 +75,7 @@ static WORK: std::sync::LazyLock<tokio::sync::Semaphore> =
 #[derive(Default)]
 pub struct SearchModelRust {
     busy: bool,
+    saving: bool,
     revision: u32,
     suspended: bool,
     sleeping: bool,
@@ -78,7 +91,56 @@ impl Drop for SearchModelRust {
         self.usage_token.cancel();
     }
 }
+// A saved scope is a local UTF-8 path in searches.toml. Never convert a
+// provider URI or a non-UTF-8 path into a different search via lossy decoding.
+fn save_definition(
+    paths: &hics_fm_search::SearchPaths,
+    root: &str,
+    query: String,
+    name: String,
+) -> Option<()> {
+    use hics_fm_search::saved::{SavedSearch, update};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    let uri = hics_fm_core::Uri::parse(root).ok()?;
+    let path = std::str::from_utf8(crate::model::local_uri_bytes(&uri).ok()?).ok()?;
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_nanos();
+    let row = SavedSearch {
+        id: format!("query_{}_{stamp}", std::process::id()),
+        name,
+        query,
+        scope: format!("subtree:{path}"),
+        icon: "search".into(),
+        show_in_places: true,
+    };
+    // update validates the complete record and rejects an existing identifier.
+    update(paths, &row.id, Some(&row)).ok()
+}
+
 impl qobject::SearchModel {
+    fn save_to_places(mut self: Pin<&mut Self>, root: QString, query: QString, name: QString) {
+        if *self.saving() {
+            return;
+        }
+        let (Some(paths), Some(runtime)) =
+            (crate::host_runtime::search_paths(), crate::runtime_handle())
+        else {
+            self.save_finished(false);
+            return;
+        };
+        let qt = self.qt_thread();
+        let (root, query, name) = (root.to_string(), query.to_string(), name.to_string());
+        self.set_saving(true);
+        runtime.spawn_blocking(move || {
+            let success = save_definition(&paths, &root, query, name).is_some();
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                model.as_mut().set_saving(false);
+                model.save_finished(success);
+            }));
+        });
+    }
+
     fn load_portable(mut self: Pin<&mut Self>, uri: QString) {
         self.as_mut().cancel();
         let Some(runtime) = crate::runtime_handle() else { return };

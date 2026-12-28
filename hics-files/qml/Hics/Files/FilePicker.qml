@@ -322,9 +322,13 @@ Dialog {
                     if (event.accepted)
                         currentItem.enterArchive();
                 }
-                Keys.onReturnPressed: dialog.activate(currentIndex, false)
-                Keys.onEnterPressed: dialog.activate(currentIndex, false)
-                Keys.onSpacePressed: dialog.activate(currentIndex, true)
+                function activateCurrent(event, toggle) {
+                    if (!event.isAutoRepeat && currentItem)
+                        currentItem.activateRow(toggle);
+                }
+                Keys.onReturnPressed: event => activateCurrent(event, false)
+                Keys.onEnterPressed: event => activateCurrent(event, false)
+                Keys.onSpacePressed: event => activateCurrent(event, true)
                 Keys.onEscapePressed: event => {
                     event.accepted = true;
                     dialog.reject();
@@ -366,7 +370,15 @@ Dialog {
                         moveFolderList.forceActiveFocus();
                         dialog.navigate(model.entryUri, true);
                     }
-                    Accessible.onPressAction: dialog.activate(index, true)
+                    function activateRow(toggle) {
+                        if (!visible || !enabled)
+                            return;
+                        if (dialog.foldersOnly && canEnter)
+                            enterArchive();
+                        else
+                            dialog.activate(index, toggle);
+                    }
+                    Accessible.onPressAction: folderRow.activateRow(true)
                     objectName: dialog.controlPrefix + "Row" + index
                     visible: folderRow.isDirectory || !dialog.foldersOnly || canEnter
                     enabled: !!dialog && dialog.settled && (dialog.network ? !!dialog.currentUri : (
@@ -425,10 +437,7 @@ Dialog {
                             onTapped: {
                                 moveFolderList.currentIndex = folderRow.index;
                                 moveFolderList.forceActiveFocus();
-                                if (dialog.foldersOnly && folderRow.canEnter)
-                                    folderRow.enterArchive();
-                                else
-                                    dialog.activate(folderRow.index, true);
+                                folderRow.activateRow(true);
                             }
                         }
                     }

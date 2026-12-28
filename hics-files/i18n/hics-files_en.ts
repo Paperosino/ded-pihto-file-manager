@@ -5851,6 +5851,26 @@ Details: %2</translation>
             <extracomment>%1 is the name match, %2 the content score, %3 the recency boost and %4 the total score.</extracomment>
             <translation>Name %1 · Text %2 · Recency %3 · Total %4</translation>
         </message>
+        <message>
+            <source>Save search to Places</source>
+            <translation>Save search to Places</translation>
+        </message>
+        <message>
+            <source>Saved search name</source>
+            <translation>Saved search name</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>Search saved to Places.</source>
+            <translation>Search saved to Places.</translation>
+        </message>
+        <message>
+            <source>Could not save this search. Check the name and folder.</source>
+            <translation>Could not save this search. Check the name and folder.</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

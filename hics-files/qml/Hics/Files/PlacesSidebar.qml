@@ -37,6 +37,7 @@ Rectangle {
     readonly property bool searchComposing: search.inputMethodComposing
     signal storageRequested
     signal recentRequested
+    signal trashRequested
     signal tagHit(var hit)
     signal navigateRequested(string uri)
     signal newTabRequested(string uri)
@@ -192,7 +193,20 @@ Rectangle {
                             bookmarkIndex: -1
                         }
                     ]);
-        appendGroup("places", qsTr("Locations"), sourceRows.filter(row => !row.bookmarkId.length));
+        const locations = sourceRows.filter(row => !row.bookmarkId.length);
+        locations.push({
+                           id: "trash/action",
+                           group: "places",
+                           kind: "trash",
+                           label: qsTranslate("TrashPanel", "Trash"),
+                           icon: "delete",
+                           uri: "",
+                           available: true,
+                           badge: "",
+                           bookmarkId: "",
+                           bookmarkIndex: -1
+                       });
+        appendGroup("places", qsTr("Locations"), locations);
         appendGroup("bookmarks", qsTr("Bookmarks"), sourceRows.filter(row
                                                                       => row.bookmarkId.length).sort(
                         (a, b) => a.bookmarkIndex - b.bookmarkIndex));
@@ -265,6 +279,10 @@ Rectangle {
             editor.showFor(row.uri, row.label, row.bookmarkId);
         }
     }
+    function canOpenInNewTab(row) {
+        return !!row && row.uri.length > 0 && row.available && !sidebar.places.busy &&
+                !sidebar.reorderActive;
+    }
     function choose(row) {
         if (!row)
             return;
@@ -289,6 +307,10 @@ Rectangle {
         }
         if (row.kind === "section") {
             toggle(row.group);
+            return;
+        }
+        if (row.kind === "trash") {
+            trashRequested();
             return;
         }
         if (row.kind === "recent") {
@@ -602,14 +624,19 @@ Rectangle {
             }
             onHeightChanged: if (visible && currentIndex >= 0)
                                  Qt.callLater(keepHitVisible)
-            Keys.onReturnPressed: event => {
-                if (!event.isAutoRepeat)
-                    sidebar.choose(sidebar.currentRow());
+            function activateCurrent(event) {
+                if (event.isAutoRepeat)
+                    return;
+                const row = sidebar.currentRow();
+                if ((event.modifiers & ~Qt.KeypadModifier) === Qt.ControlModifier) {
+                    if (sidebar.canOpenInNewTab(row))
+                        sidebar.newTabRequested(row.uri);
+                    return;
+                }
+                sidebar.choose(row);
             }
-            Keys.onEnterPressed: event => {
-                if (!event.isAutoRepeat)
-                    sidebar.choose(sidebar.currentRow());
-            }
+            Keys.onReturnPressed: event => destinations.activateCurrent(event)
+            Keys.onEnterPressed: event => destinations.activateCurrent(event)
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape && sidebar.draggedId.length) {
                     sidebar.cancelReorder();
@@ -658,7 +685,8 @@ Rectangle {
                            !sidebar.places.busy) {
                     sidebar.places.moveBookmark(row.bookmarkId, event.key === Qt.Key_Up ? -1 : 1);
                     event.accepted = true;
-                } else if (event.key === Qt.Key_Menu && row && row.uri.length) {
+                } else if (row && row.uri.length && (event.key === Qt.Key_Menu ||
+                           (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier))) {
                     sidebar.contextRow = row;
                     placeMenu.popup();
                     event.accepted = true;
@@ -973,8 +1001,7 @@ Rectangle {
                     TapHandler {
                         onTapped: sidebar.newTabRequested(destination.model.uri)
                         acceptedButtons: Qt.MiddleButton
-                        enabled: destination.model.uri.length > 0 && destination.model.available &&
-                                 !sidebar.places.busy && !sidebar.reorderActive
+                        enabled: sidebar.canOpenInNewTab(destination.model)
                     }
                     TapHandler {
                         onTapped: {

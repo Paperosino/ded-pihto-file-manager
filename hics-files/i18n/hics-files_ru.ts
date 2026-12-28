@@ -5890,6 +5890,26 @@ Details: %2</source>
             <extracomment>%1 is the name match, %2 the content score, %3 the recency boost and %4 the total score.</extracomment>
             <translation>Имя %1 · Текст %2 · Свежесть %3 · Итог %4</translation>
         </message>
+        <message>
+            <source>Save search to Places</source>
+            <translation>Сохранить поиск в «Места»</translation>
+        </message>
+        <message>
+            <source>Saved search name</source>
+            <translation>Название сохранённого поиска</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
+        </message>
+        <message>
+            <source>Search saved to Places.</source>
+            <translation>Поиск сохранён в разделе «Места».</translation>
+        </message>
+        <message>
+            <source>Could not save this search. Check the name and folder.</source>
+            <translation>Не удалось сохранить поиск. Проверьте название и папку.</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

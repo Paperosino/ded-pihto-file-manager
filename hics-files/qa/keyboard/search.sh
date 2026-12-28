@@ -11,7 +11,7 @@ export TMPDIR="$base/run"
 mkdir -p "$base/home/child/"{aaa,needle}
 printf "nested\n" >"$base/home/child/needle/nested.txt"
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/search.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for mode in indexed fallback; do
+for mode in indexed fallback saved; do
     mkdir "$base/$mode" "$base/$mode"/{config,state,data,cache}
     python3 -B scripts/view_profile.py "$base/$mode/config"
     if [[ $mode == fallback ]]; then
@@ -30,3 +30,11 @@ for mode in indexed fallback; do
     fi
     grep -E "^PASS $mode " "$base/$mode.log"
 done
+python3 -B - "$base/saved/config/hics-fm/searches.toml" <<'PY'
+import sys
+import tomllib
+from pathlib import Path
+row, = tomllib.loads(Path(sys.argv[1]).read_text())["search"]
+assert row["name"] == "my collection" and row["query"] == "needle"
+assert row["show_in_places"] is True and row["scope"] == "subtree:/work/home"
+PY
