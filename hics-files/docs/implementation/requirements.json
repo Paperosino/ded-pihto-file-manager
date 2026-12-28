@@ -12769,7 +12769,7 @@
       "source": "docs/spec/08-metadata.md",
       "line": 384,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/sys/reactor.rs",
         "crates/hics-fm-vfs/src/mounts.rs",
@@ -12782,8 +12782,7 @@
         "scripts/test-volume-access.sh",
         "crates/hics-fm-backend-local/examples/volume_access.rs",
         "docs/implementation/VOLUME_DISCOVERY.md"
-      ],
-      "remaining": "Завершить единую приёмку после исправления профилей drag-views и drop-routing, включая workspace ≤60 с и просмотр итоговых кадров."
+      ]
     },
     {
       "id": "REQ-META-042",
