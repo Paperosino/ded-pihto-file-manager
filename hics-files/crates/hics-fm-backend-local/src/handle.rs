@@ -74,7 +74,10 @@ mod tests {
             () = std::future::ready(()) => return Err("missing timeout".into()),
         };
         release.send(())?;
-        assert!(matches!(result, Err(VfsError::Timeout)));
+        assert!(
+            matches!(result, Err(VfsError::Timeout)),
+            "a stalled read must time out before the worker returns"
+        );
         parent.check()?;
         Ok(())
     }
@@ -85,11 +88,14 @@ mod tests {
         parent.deadline = Some(Instant::now());
         let child = bounded(parent.child());
         assert_eq!(child.deadline, parent.deadline);
-        assert!(matches!(blocking::run(child, || Ok(())).await, Err(VfsError::Timeout)));
+        assert!(
+            matches!(blocking::run(child, || Ok(())).await, Err(VfsError::Timeout)),
+            "the read limit must preserve the earlier parent deadline"
+        );
         parent.cancellation.cancel();
-        assert!(matches!(
-            blocking::run(bounded(parent), || Ok(())).await,
-            Err(VfsError::Cancelled)
-        ));
+        assert!(
+            matches!(blocking::run(bounded(parent), || Ok(())).await, Err(VfsError::Cancelled)),
+            "the bounded read must inherit parent cancellation"
+        );
     }
 }

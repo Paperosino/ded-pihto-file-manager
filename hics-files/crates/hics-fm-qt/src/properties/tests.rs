@@ -11,8 +11,14 @@ async fn save_panic_after_stop_is_delivered_as_worker_failure() {
             std::panic::resume_unwind(Box::new("private payload"))
         })
         .await;
-        assert!(matches!(result, Err(hics_fm_ops::OperationError::Worker(id)) if id == op));
-        assert!(!dialog.is_cancelled());
+        assert!(
+            matches!(result, Err(hics_fm_ops::OperationError::Worker(id)) if id == op),
+            "A worker panic must return a worker error with the original operation ID"
+        );
+        assert!(
+            !dialog.is_cancelled(),
+            "A worker panic must leave the dialog cancellation token unchanged"
+        );
     }
 }
 

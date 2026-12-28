@@ -110,9 +110,15 @@ mod tests {
         symlink(&root, &alias)?;
         let path = root.join("original");
         let original = File::create(&path)?;
-        assert!(pin(&alias.join("original")).is_err());
-        assert!(pin(&alias).is_err());
-        assert!(pin(&root.join("../root/original")).is_err());
+        assert!(
+            pin(&alias.join("original")).is_err(),
+            "Pinning must reject a symlink in a parent component"
+        );
+        assert!(pin(&alias).is_err(), "Pinning must reject a final symlink");
+        assert!(
+            pin(&root.join("../root/original")).is_err(),
+            "Pinning must reject parent directory traversal"
+        );
         let held = resolution::endpoint(&path, OFlags::PATH)?;
         disk::rename(&path, root.join("saved"))?;
         disk::write(&path, b"replacement")?;

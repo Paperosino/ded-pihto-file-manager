@@ -664,7 +664,10 @@ mod tests {
             cache.extend(later);
             for leaf in ["one", "three", "five"] {
                 let row = cache.get(&format!("file:///sample/{leaf}")).ok_or("lost row")?;
-                assert!(Arc::ptr_eq(row, &updated));
+                assert!(
+                    Arc::ptr_eq(row, &updated),
+                    "The cache must retain the updated row instance for {leaf}"
+                );
             }
             assert_eq!(cache.values().count(), 11);
             for path in paths {

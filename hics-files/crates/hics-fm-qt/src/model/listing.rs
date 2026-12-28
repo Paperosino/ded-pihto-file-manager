@@ -640,11 +640,14 @@ mod tests {
             let backing = rows.as_ptr();
             let mut published = Vec::new();
             for batch in listing_batches(rows) {
-                assert!(!batch.is_empty());
+                assert!(!batch.is_empty(), "Listing batches must contain at least one row");
                 assert_eq!(batch.len(), (total - published.len()).min(1024));
                 append_batch(&mut published, batch, total);
             }
-            assert!(published.iter().copied().eq(0..total));
+            assert!(
+                published.iter().copied().eq(0..total),
+                "Publishing batches must preserve every listing row in order"
+            );
             if (1..=1024).contains(&total) {
                 assert_eq!(published.as_ptr(), backing);
             }

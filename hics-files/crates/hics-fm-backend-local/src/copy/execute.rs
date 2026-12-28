@@ -833,15 +833,24 @@ mod tests {
                 }
             })?;
             change?;
-            assert!(triggered);
+            assert!(triggered, "the copy must reach the open hook");
             if cancel {
-                assert!(matches!(results.as_slice(), [Err(VfsError::Cancelled)]));
+                assert!(
+                    matches!(results.as_slice(), [Err(VfsError::Cancelled)]),
+                    "cancellation at open must yield one cancelled result"
+                );
                 assert_eq!(fs::read(&src)?, b"before");
             } else {
-                assert!(matches!(results.as_slice(), [Err(VfsError::SourceChanged { .. })]));
+                assert!(
+                    matches!(results.as_slice(), [Err(VfsError::SourceChanged { .. })]),
+                    "a source change at open must yield one source change error"
+                );
                 assert_eq!(fs::read(&src)?, b"longer replacement");
             }
-            assert!(fs::read_dir(dst)?.next().is_none());
+            assert!(
+                fs::read_dir(dst)?.next().is_none(),
+                "aborting at open must leave the destination empty"
+            );
         }
         Ok(())
     }

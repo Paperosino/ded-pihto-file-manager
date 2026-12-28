@@ -110,7 +110,8 @@ class AuditTests(unittest.TestCase):
         listing = (q.QT / "src/model/listing.rs").read_text()
         self.assertFalse(q.publication_problems(shim, listing))
         for token in ("result = received", "result.is_err()", "cancellation.cancelled()",
-                      "from_millis(16)", "ack.send", ".queue(", "take(1024)"):
+                      "from_millis(16)", "ack.send", ".queue(", "take(LIMIT)", "LIMIT: usize = 1024", "entries.len() <= LIMIT",
+                      "listing_batches(entries)", "batches.next()", "append_batch(entries, batch, total)"):
             self.assertTrue(q.publication_problems(shim, listing.replace(token, "")),token)
         self.assertTrue(q.publication_problems(shim.replace("requireGuiThread(this);",""),listing))
 
@@ -177,6 +178,12 @@ class AuditTests(unittest.TestCase):
     def test_release_contract_rejects_git_and_unlocked_cmake(self):
         lock = '[[package]]\nname = "fixture"\n'
         command = 'COMMAND "${CARGO_EXECUTABLE}" build --workspace --locked)'
+        wrapped = command.replace("COMMAND", 'COMMAND "${CMAKE_COMMAND}" -E env "HELPER=/path"')
+        self.assertEqual(audit.release_problems(lock, wrapped), [])
+        unlocked = wrapped.replace("--locked", "")
+        self.assertTrue(audit.release_problems(lock, unlocked))
+        self.assertTrue(audit.release_problems(lock, unlocked[:-1] + " COMMAND echo --locked)"))
+        self.assertTrue(audit.release_problems(lock, command + "\n" + unlocked))
         self.assertEqual(audit.release_problems(lock, command), [])
         self.assertTrue(audit.release_problems(lock, command.replace("--locked", "") + " # --locked"))
         self.assertTrue(audit.release_problems(lock, command + "\n" + command.replace("--locked", "--release")))

@@ -480,7 +480,10 @@ mod tests {
             super::finish_startup_reads(providers, views),
         )
         .await;
-        assert!(matches!(result, Ok(Err(e)) if e.kind() == std::io::ErrorKind::InvalidData));
+        assert!(
+            matches!(result, Ok(Err(e)) if e.kind() == std::io::ErrorKind::InvalidData),
+            "Startup must report invalid data before the timeout"
+        );
         assert_eq!(completed.try_recv(), Ok(()));
     }
 

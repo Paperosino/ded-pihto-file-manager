@@ -308,7 +308,10 @@ mod tests {
             || file.set_permissions(std::fs::Permissions::from_mode(0o750)),
             &OpContext::new(hics_fm_core::DirGeneration(1)),
         );
-        assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+        assert!(
+            matches!(result, Err(VfsError::SourceChanged { .. })),
+            "revoking setgid on the same inode must count as a source change"
+        );
         assert_eq!(file.metadata()?.mode() & 0o7777, 0o750);
         Ok(())
     }

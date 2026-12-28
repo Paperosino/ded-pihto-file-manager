@@ -1170,7 +1170,10 @@ mod tests {
             },
         );
         changed.ok_or("mode checkpoint missing")??;
-        assert!(matches!(result, Err(VfsError::Published { .. })));
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "a group change after publication must report the published destination"
+        );
         assert_eq!(std::fs::metadata(&target)?.mode() & 0o6000, 0);
         assert_eq!(std::fs::read(&target)?, b"original");
         Ok(())

@@ -340,8 +340,14 @@ mod tests {
 
     #[test]
     fn response_rejects_truncation_overrun_and_preserves_errno() -> io::Result<()> {
-        assert!(receive(&[0_u8; 3][..], 1).is_err());
-        assert!(receive(&[0_u8; 6][..], 1).is_err());
+        assert!(
+            receive(&[0_u8; 3][..], 1).is_err(),
+            "the reader must reject a truncated response header"
+        );
+        assert!(
+            receive(&[0_u8; 6][..], 1).is_err(),
+            "the reader must reject payloads exceeding the requested length"
+        );
         assert_eq!(receive(&[0_u8; 4][..], 1)?, Vec::<u8>::new());
         assert_eq!(receive(&[0, 0, 0, 0, 255][..], 1)?, [255]);
         let result = receive(&libc::ESTALE.to_le_bytes()[..], 1);
@@ -366,7 +372,10 @@ mod tests {
         let _free = tokio::time::timeout(limit, SLOT.acquire()).await??;
         peer.set_read_timeout(Some(limit))?;
         assert_eq!(peer.read(&mut [0u8; 1])?, 0);
-        assert!(reaper.join().map_err(|_| "reaper panicked")?.is_err());
+        assert!(
+            reaper.join().map_err(|_| "reaper panicked")?.is_err(),
+            "reaping a cancelled reader must report a failed read"
+        );
         Ok(())
     }
 }

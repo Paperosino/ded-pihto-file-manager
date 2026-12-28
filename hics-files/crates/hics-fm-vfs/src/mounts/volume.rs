@@ -168,8 +168,14 @@ mod tests {
     #[test]
     fn device_alias_uses_path_handle() -> std::io::Result<()> {
         let dev = resolution::endpoint(Path::new("/dev"), OFlags::PATH | OFlags::DIRECTORY)?;
-        assert!(device_path(&dev, Path::new("../dev/null")).is_err());
-        assert!(device_path(&dev, Path::new("/dev/null")).is_err());
+        assert!(
+            device_path(&dev, Path::new("../dev/null")).is_err(),
+            "device lookup must reject parent directory traversal"
+        );
+        assert!(
+            device_path(&dev, Path::new("/dev/null")).is_err(),
+            "device lookup must reject absolute paths even under /dev"
+        );
         assert_eq!(device_path(&dev, Path::new("null"))?, Path::new("/dev/null"));
         assert_eq!(
             device_path(&dev, Path::new("null/missing")).err().and_then(|e| e.raw_os_error()),

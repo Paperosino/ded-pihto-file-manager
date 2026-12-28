@@ -580,7 +580,10 @@ def release_problems(lock: str, build: str) -> list[str]:
     for package in packages:
         if package.get("source", "").startswith("git+"):
             problems.append(f"REQ-SEC-123/ENG-145: Git source needs explicit review: {package['name']}")
-    commands = re.findall(r'COMMAND\s+"\$\{CARGO_EXECUTABLE\}"\s+build\b(.*?)(?:WORKING_DIRECTORY|\))',
+    # Match the actual Cargo invocation even inside cmake -E env.
+    # Do not let a later COMMAND lend its --locked to an earlier build.
+    commands = re.findall(r'(?:"\$\{CARGO_EXECUTABLE\}"|\bcargo)\s+build\b'
+                          r'(.*?)(?=WORKING_DIRECTORY|\bCOMMAND\b|\)|\Z)',
                           re.sub(r"(?m)#.*$", "", build), flags=re.DOTALL)
     if not commands or any("--locked" not in command.split() for command in commands):
         problems.append("REQ-SEC-122: unlocked release build")

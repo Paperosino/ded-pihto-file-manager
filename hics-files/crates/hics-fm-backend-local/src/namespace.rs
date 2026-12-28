@@ -487,11 +487,17 @@ mod tests {
         let root = tempfile::tempdir()?;
         let dir = File::open(root.path())?;
         let mut table = ProcDirectory::open()?;
-        assert!(table.watch_path(&tempfile::tempfile()?).is_err());
+        assert!(
+            table.watch_path(&tempfile::tempfile()?).is_err(),
+            "a regular file must be rejected as a directory watch target"
+        );
         table.watch_path(&dir)?;
         fs::write(root.path().join(ProcDirectory::component(&dir)), b"foreign")?;
         table.fd = dir.try_clone()?.into();
-        assert!(table.watch_path(&dir).is_err());
+        assert!(
+            table.watch_path(&dir).is_err(),
+            "a substituted entry must invalidate the watch path"
+        );
         Ok(())
     }
 
@@ -540,7 +546,7 @@ mod tests {
         let mut partial = CopyObservation::read(&file, StatSync::Refresh)?;
         partial.identity = None;
         let (fallback, snapshot) = partial.reopen(&directory, true)?;
-        assert!(snapshot.is_none());
+        assert!(snapshot.is_none(), "reopening without file identity must omit the snapshot");
         assert_eq!(fallback.metadata()?.ino(), file.metadata()?.ino());
         let root = File::open("/")?;
         let dir = CopyObservation::read(&root, StatSync::Cached)?;
@@ -557,7 +563,10 @@ mod tests {
         let file = tempfile::tempfile()?;
         let directory = ProcDirectory::open()?;
         let remote = CopyObservation::read(&file, StatSync::Cached)?;
-        assert!(remote.reopen(&directory, false)?.1.is_none());
+        assert!(
+            remote.reopen(&directory, false)?.1.is_none(),
+            "remote copies must omit the reopened snapshot"
+        );
         let local = CopyObservation::read(&file, StatSync::Cached)?;
         let identity = local.identity();
         file.set_len(4096)?;
@@ -568,7 +577,7 @@ mod tests {
             assert_eq!(fresh.local_identity, identity);
             assert_eq!(fresh.size, Some(4096));
         } else {
-            assert!(snapshot.is_none());
+            assert!(snapshot.is_none(), "a local snapshot requires a verified mount ID");
         }
         Ok(())
     }

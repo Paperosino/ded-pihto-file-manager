@@ -146,7 +146,10 @@ mod tests {
         }
         drop(job);
         release.send(())?;
-        assert!(matches!(outcome.await?, Err(VfsError::Cancelled)));
+        assert!(
+            matches!(outcome.await?, Err(VfsError::Cancelled)),
+            "dropping the read must cancel the worker once the stalled call returns"
+        );
         parent.check()?;
         Ok(())
     }

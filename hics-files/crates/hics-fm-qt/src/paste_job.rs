@@ -686,17 +686,17 @@ mod tests {
         let mut job = PasteJobRust::default();
         let worker = job.cancellation.clone();
         let deliver = |state: &PasteJobRust| state.accepts_lookup(0);
-        assert!(!worker.is_cancelled());
-        assert!(deliver(&job));
+        assert!(!worker.is_cancelled(), "A new paste job must start with an uncancelled worker");
+        assert!(deliver(&job), "A new paste job must accept its initial lookup");
         job.cancellation.cancel();
         job.busy = false;
-        assert!(!deliver(&job));
+        assert!(!deliver(&job), "A cancelled paste job must discard lookup results");
         job.serial = 2;
         job.cancellation = CancellationToken::new();
-        assert!(!deliver(&job));
-        assert!(job.accepts_lookup(2));
+        assert!(!deliver(&job), "A replacement paste job must discard the previous lookup");
+        assert!(job.accepts_lookup(2), "The replacement paste job must accept its own lookup");
         job.busy = true;
-        assert!(!job.accepts_lookup(2));
+        assert!(!job.accepts_lookup(2), "A busy paste job must reject duplicate lookup results");
     }
 
     #[test]

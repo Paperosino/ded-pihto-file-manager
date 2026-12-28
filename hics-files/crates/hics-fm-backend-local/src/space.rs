@@ -113,12 +113,21 @@ mod tests {
             [4096_u64, 5, 7, libc::ST_RDONLY, 255].into_iter().flat_map(u64::to_le_bytes).collect();
         let reply = super::from_wire(&wire)?;
         assert_eq!(reply.available_bytes, 20_480);
-        assert!(reply.read_only);
+        assert!(reply.read_only, "the decoded space response must preserve ST_RDONLY");
         assert_eq!(reply.max_name_bytes, Some(255));
-        assert!(super::from_wire(&[0; 39]).is_err());
-        assert!(super::from_wire(&[0; 41]).is_err());
-        assert!(super::decode([0, 5, 7, 0, 255]).is_err());
-        assert!(super::decode([4096, 8, 7, 0, 255]).is_err());
+        assert!(super::from_wire(&[0; 39]).is_err(), "a truncated space response must be rejected");
+        assert!(
+            super::from_wire(&[0; 41]).is_err(),
+            "a space response with trailing bytes must be rejected"
+        );
+        assert!(
+            super::decode([0, 5, 7, 0, 255]).is_err(),
+            "the filesystem fragment size must be nonzero"
+        );
+        assert!(
+            super::decode([4096, 8, 7, 0, 255]).is_err(),
+            "available blocks must not exceed total blocks"
+        );
         Ok(())
     }
 

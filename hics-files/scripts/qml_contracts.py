@@ -78,7 +78,13 @@ def publication_problems(shim, listing):
     for name in ("update_selection", "reorder_rows", "update_rows", "patch_rows", "clear_rows", "append_rows"):
         if not re.search(r"FolderModelShim::"+name+r"\([^{}]*\)\s*\{\s*requireGuiThread\(this\);", shim):
             errors.append(f"UI-040 unguarded model mutation {name}")
-    if not re.search(r"take\(1024\).*?oneshot::channel\(\).*?\.queue\(.*?require_gui_thread\(\).*?"
+    helper = listing.partition("fn listing_batches<T>")[2].split("\n}", 1)[0]
+    if not re.search(r"const LIMIT: usize = 1024;.*?entries\.len\(\) <= LIMIT.*?"
+                     r"rest\.by_ref\(\)\.take\(LIMIT\)\.collect\(\)", helper, re.S):
+        errors.append("UI-010 listing batch cap or split missing")
+    if not re.search(r"let mut batches = listing_batches\(entries\);.*?batches\.next\(\).*?"
+                     r"oneshot::channel\(\).*?\.queue\(.*?require_gui_thread\(\).*?"
+                     r"append_batch\(entries, batch, total\);.*?"
                      r"append_rows\(.*?ack\.send\(\(\)\).*?tokio::select!\s*\{[^{}]*"
                      r"cancellation\.cancelled\(\)\s*=>\s*return,[^{}]*"
                      r"result\s*=\s*received\s*=>\s*if\s+result\.is_err\(\)\s*\{\s*return;"

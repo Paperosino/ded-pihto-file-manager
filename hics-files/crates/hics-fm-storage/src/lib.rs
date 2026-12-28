@@ -760,8 +760,11 @@ mod tests {
         let token = Cancellable::new();
         let result =
             bounded_request(&token, Duration::ZERO, StorageError::Timeout, pending()).await;
-        assert!(matches!(result, Err(StorageError::Timeout)));
-        assert!(token.is_cancelled());
+        assert!(
+            matches!(result, Err(StorageError::Timeout)),
+            "a stalled storage request must report a timeout"
+        );
+        assert!(token.is_cancelled(), "a storage timeout must cancel the GIO operation");
 
         let token = Cancellable::new();
         {
@@ -771,10 +774,16 @@ mod tests {
                 StorageError::Timeout,
                 pending(),
             ));
-            assert!(futures::poll!(&mut request).is_pending());
-            assert!(!token.is_cancelled());
+            assert!(
+                futures::poll!(&mut request).is_pending(),
+                "the stalled request must remain pending before its deadline"
+            );
+            assert!(
+                !token.is_cancelled(),
+                "polling a pending request must leave its GIO token active"
+            );
         }
-        assert!(token.is_cancelled());
+        assert!(token.is_cancelled(), "dropping a pending request must cancel its GIO operation");
     }
 
     #[tokio::test]
@@ -801,7 +810,7 @@ mod tests {
             Ok(Value::Null)
         })
         .await?;
-        assert!(!token.is_cancelled());
+        assert!(!token.is_cancelled(), "successful completion must leave the GIO token active");
         Ok(())
     }
 

@@ -212,10 +212,16 @@ mod tests {
         std::os::unix::fs::symlink(&root, &alias)?;
         let file = std::fs::File::open(&root)?;
         let id = statx(&file, "", AtFlags::EMPTY_PATH, StatxFlags::MNT_ID)?.stx_mnt_id;
-        assert!(probe(&root, id)?);
-        assert!(!probe(&root, id ^ 1)?);
-        assert!(probe(&alias.join("child"), id).is_err());
-        assert!(probe(&root.join("../mounted"), id).is_err());
+        assert!(probe(&root, id)?, "the probe must recognize the expected mount ID");
+        assert!(!probe(&root, id ^ 1)?, "the probe must reject a different mount ID");
+        assert!(
+            probe(&alias.join("child"), id).is_err(),
+            "the probe must reject a symlink in an ancestor directory"
+        );
+        assert!(
+            probe(&root.join("../mounted"), id).is_err(),
+            "the probe must reject parent directory traversal"
+        );
         Ok(())
     }
 

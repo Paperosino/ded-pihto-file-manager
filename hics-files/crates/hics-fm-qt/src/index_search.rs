@@ -529,7 +529,10 @@ mod tests {
             checks += 1;
             checks == 3 // Before the second page.
         });
-        assert!(pages.is_none());
+        assert!(
+            pages.is_none(),
+            "Cancellation before the second page must discard partial search results"
+        );
         assert_eq!(checks, 3);
     }
 

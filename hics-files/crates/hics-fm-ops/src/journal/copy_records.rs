@@ -71,11 +71,17 @@ mod tests {
         let entries = (0..10_001)
             .map(|n| CopyBatchEntry { target: format!("file:///unique/{n}"), ..template.clone() })
             .collect();
-        assert!(matches!(
-            journal.append_copy(OpId::new()?, entries),
-            Err(JournalError::Invalid("copy batch requires 1..10000 entries"))
-        ));
-        assert!(journal.events().is_empty());
+        assert!(
+            matches!(
+                journal.append_copy(OpId::new()?, entries),
+                Err(JournalError::Invalid("copy batch requires 1..10000 entries"))
+            ),
+            "The journal must reject copy batches larger than 10000 entries with a size error"
+        );
+        assert!(
+            journal.events().is_empty(),
+            "An oversized copy batch must leave the journal empty"
+        );
         assert_eq!(std::fs::metadata(path)?.len(), 0);
         Ok(())
     }
