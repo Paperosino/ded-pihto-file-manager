@@ -830,6 +830,30 @@ mod tests {
     use super::*;
     use std::os::unix::{ffi::OsStringExt, fs::symlink};
     #[test]
+    fn poisoned_marker_history_rejects_only_its_own_checkpoint() -> Result<()> {
+        let path = Path::new("index");
+        let interrupted = WalkCache::new(path);
+        let sibling = WalkCache::new(path);
+        let outcome = std::panic::catch_unwind(|| {
+            let mut pending =
+                interrupted.markers.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            pending.push(b"incomplete".to_vec());
+            std::panic::resume_unwind(Box::new("walker callback fault"));
+        });
+        assert!(outcome.is_err(), "marker fault must unwind while holding the guard");
+        let mut checkpoint = std::collections::BTreeSet::from([b"known".to_vec()]);
+        assert!(interrupted.drain(&mut checkpoint).is_err(), "incomplete history was accepted");
+        assert_eq!(checkpoint, std::collections::BTreeSet::from([b"known".to_vec()]));
+        sibling.markers.lock().map_err(|_| "sibling poisoned")?.push(b"new".to_vec());
+        sibling.drain(&mut checkpoint)?;
+        assert_eq!(
+            checkpoint,
+            std::collections::BTreeSet::from([b"known".to_vec(), b"new".to_vec()])
+        );
+        Ok(())
+    }
+
+    #[test]
     fn unreadable_subtree_preserves_other_hits() -> Result<()> {
         let root = tempfile::tempdir()?;
         let cache = tempfile::tempdir()?;
