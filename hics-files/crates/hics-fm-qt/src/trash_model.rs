@@ -1,12 +1,12 @@
 //! Trash panel controller: lists the freedesktop trash, restores and empties it.
 //!
-//! All filesystem work happens on the Rust runtime's blocking pool; the Qt thread only
+//! Filesystem work runs outside the GUI via VFS and snapshot workers. The Qt thread only
 //! receives finished JSON snapshots. Restoring never silently renames: when the recorded
 //! original path is occupied the entry is reported with `conflict` set and the user has
 //! to pick an alternative name (REQ-OPS-065).
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hics_fm_backend_local::{trash, trash_sizes};
+use hics_fm_backend_local::trash;
 use std::pin::Pin;
 use std::{
     os::unix::ffi::OsStrExt,
@@ -84,6 +84,8 @@ mod qobject {
 /// Rust state behind the QML object.
 #[derive(Default)]
 pub struct TrashModelRust {
+    displayed: Displayed,
+    lifetime: CancellationToken,
     entries: QString,
     problems: QString,
     error: QString,
@@ -103,151 +105,116 @@ pub struct TrashModelRust {
 impl Drop for TrashModelRust {
     fn drop(&mut self) {
         self.job_token.cancel();
+        self.lifetime.cancel();
     }
 }
 
-// The UI carries an opaque string, never a lossy filename or a JS number.
-// Include the trash root and the observed record identity across confirmation.
-fn entry_key(entry: &trash::TrashEntry) -> String {
+// Keep the authoritative records with the displayed snapshot. A key from QML
+// can only select a row. It cannot supply a path or a new identity.
+type Displayed = std::sync::Arc<std::collections::HashMap<String, trash::TrashEntry>>;
+
+struct Snapshot {
+    entries: String,
+    problems: String,
+    displayed: Displayed,
+}
+
+fn entry_key(entry: &trash::TrashEntry, payload: Option<(u64, u64, i64, i64)>) -> String {
+    serde_json::json!([
+        entry.info_path.as_os_str().as_bytes(),
+        entry.info_identity,
+        payload,
+        entry.original.as_os_str().as_bytes(),
+        entry.deletion_date
+    ])
+    .to_string()
+}
+
+#[cfg(test)]
+fn display_key(entry: &trash::TrashEntry) -> String {
     use std::os::unix::fs::MetadataExt;
     let payload = entry
         .object_path
         .symlink_metadata()
         .ok()
         .map(|m| (m.dev(), m.ino(), m.ctime(), m.ctime_nsec()));
-    serde_json::json!([entry.info_path.as_os_str().as_bytes(), entry.info_identity, payload])
-        .to_string()
+    entry_key(entry, payload)
 }
 
-/// One trash entry serialised for QML.
-fn entry_json(entry: &trash::TrashEntry) -> serde_json::Value {
-    let display = entry.original.to_string_lossy().into_owned();
-    serde_json::json!({
-        "name": entry.name.to_string_lossy(),
-        "key": entry_key(entry),
-        "original": display,
-        // `conflict` tells the UI the recorded path is taken, so restore must ask.
-        "conflict": entry.original.symlink_metadata().is_ok(),
-        "date": entry.deletion_date,
+fn snapshot(view: trash::PanelEntries) -> Result<Snapshot, String> {
+    if view.rows.is_empty() && view.problems.is_empty() && trash::home_trash().is_none() {
+        return Err(crate::model::message("trash_home_missing", &[]).to_string());
+    }
+    let mut rows = Vec::with_capacity(view.rows.len());
+    let mut displayed = std::collections::HashMap::with_capacity(view.rows.len());
+    for row in view.rows {
+        let entry = row.entry;
+        let key = entry_key(&entry, row.payload);
+        if displayed.contains_key(&key) {
+            continue;
+        }
+        let scope = entry
+            .object_path
+            .parent()
+            .and_then(Path::parent)
+            .filter(|_| row.mounted)
+            .map(|p| p.to_string_lossy())
+            .unwrap_or_default();
+        rows.push(serde_json::json!({
+            "name":entry.name.to_string_lossy(),
+            "key":key,
+            "original":entry.original.to_string_lossy(),
+            "conflict":row.conflict,
+            "date":entry.deletion_date,
+            "scope":scope,
+        }));
+        displayed.insert(key, entry);
+    }
+    Ok(Snapshot {
+        entries: serde_json::Value::Array(rows).to_string(),
+        problems: serde_json::json!(view.problems).to_string(),
+        displayed: std::sync::Arc::new(displayed),
     })
 }
 
-/// Keep the private GUI fixture from enumerating, sizing, restoring or
-/// clearing entries from real mounted volumes. Use the same ownership
-/// validation as ordinary discovery, even when the home trash is synthetic.
-fn visible_trashes() -> Vec<trash::TrashLocation> {
+async fn read_panel(stop: &CancellationToken) -> (Result<Snapshot, String>, String) {
     #[cfg(test)]
     if panic_probe_enabled() {
-        return Vec::new();
+        return (snapshot(trash::PanelEntries::default()), String::new());
     }
-    if std::env::args_os().any(|arg| arg == "--smoke-test") {
-        return trash::home_trash()
-            .filter(|root| trash::usable_existing_trash(root, trash::current_uid()))
-            .map(|root| trash::TrashLocation { root, mount_scoped: false })
-            .into_iter()
-            .collect();
-    }
-    trash::discover_all()
-}
-
-/// Total disk space used by every visible trash, from the size cache.
-fn trash_total_size() -> String {
-    size_for(visible_trashes())
-}
-
-fn size_for(locations: Vec<trash::TrashLocation>) -> String {
-    let mut total = 0_u64;
-    for location in locations {
-        match trash_sizes::refresh(&location) {
-            Ok(bytes) => total = total.saturating_add(bytes),
-            Err(error) => {
-                tracing::warn!(code = error.code(), "trash size unavailable");
-                return String::new();
-            },
-        }
-    }
-    total.to_string()
-}
-
-/// Read every trash the user can see: the home trash and the per-mount ones.
-///
-/// Spec §5: “For showing trashed files, implementations SHOULD support (1) and (2) at the
-/// same time.” A trash that cannot be read is reported as a problem, never silently
-/// dropped, and an empty result is only an error when *no* trash could be found at all.
-fn read_trash() -> Result<(serde_json::Value, serde_json::Value), String> {
-    let locations = visible_trashes();
-    if locations.is_empty() && trash::home_trash().is_none() {
-        return Err(crate::model::message("trash_home_missing", &[]).to_string());
-    }
-    let mut rows = Vec::new();
-    let mut problems = Vec::new();
-    for location in &locations {
-        match trash::list(location) {
-            Ok((entries, location_problems)) => {
-                // The panel can only restore by name inside the home trash, so an entry
-                // from another mount says where it lives; the UI shows it.
-                let scope = if location.mount_scoped {
-                    location.root.to_string_lossy().into_owned()
-                } else {
-                    String::new()
-                };
-                rows.extend(entries.iter().map(|entry| {
-                    let mut row = entry_json(entry);
-                    if let Some(map) = row.as_object_mut() {
-                        map.insert("scope".into(), serde_json::Value::String(scope.clone()));
-                    }
-                    row
-                }));
-                problems.extend(location_problems);
-            },
-            Err(error) => problems.push(format!("{}: {error}", location.root.display())),
-        }
-    }
-    Ok((serde_json::Value::Array(rows), serde_json::json!(problems)))
-}
-
-fn job_trashes(
-    cx: &hics_fm_vfs::OpContext,
-) -> Result<Vec<trash::TrashLocation>, hics_fm_vfs::VfsError> {
-    cx.check()?;
-    if std::env::args_os().any(|arg| arg == "--smoke-test") {
-        return Ok(visible_trashes());
-    }
-    trash::discover_all_with_context(cx)
-}
-
-/// Re-read all visible locations and require the record selected in the panel.
-fn find_entry(key: &str, stop: &CancellationToken) -> Result<Option<trash::TrashEntry>, String> {
-    let cx = job_context(stop);
-    let locations = match job_trashes(&cx) {
-        Ok(locations) => locations,
-        Err(hics_fm_vfs::VfsError::Cancelled) if stop.is_cancelled() => return Ok(None),
-        Err(error) => return Err(error.to_string()),
+    let home_only = std::env::args_os().any(|arg| arg == "--smoke-test");
+    let context = || {
+        let mut cx = job_context(stop);
+        cx.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(2));
+        cx
     };
-    for location in locations {
-        if stop.is_cancelled() {
-            return Ok(None);
-        }
-        let (entries, _) = match trash::list_with_context(&location, &cx) {
-            Ok(list) => list,
-            Err(hics_fm_vfs::VfsError::Cancelled) if stop.is_cancelled() => return Ok(None),
-            Err(_) => continue,
-        };
-        for entry in entries {
-            if stop.is_cancelled() {
-                return Ok(None);
-            }
-            if entry_key(&entry) == key {
-                return Ok(Some(entry));
-            }
-        }
-    }
-    Err(std::io::Error::from(std::io::ErrorKind::NotFound).to_string())
+    let view = match trash::panel_entries(home_only, context()).await {
+        Ok(view) => view,
+        Err(e) => return (Err(e.to_string()), String::new()),
+    };
+    // Only CPU work is left here. No mount probes on Tokio's blocking pool.
+    let rows = tokio::task::spawn_blocking(move || snapshot(view))
+        .await
+        .map_err(|error| blocking_failure("trash.snapshot", error))
+        .and_then(|v| v);
+    (rows, total_text(trash::panel_size(home_only, context()).await))
 }
 
-/// Alternative path next to the original: `name (restored).ext`, then numbered.
-fn alternative_path(original: &Path, stop: &CancellationToken) -> std::io::Result<PathBuf> {
+fn total_text(result: Result<u64, hics_fm_vfs::VfsError>) -> String {
+    match result {
+        Ok(n) => n.to_string(),
+        Err(e) => {
+            tracing::warn!(code = e.code(), "trash size unavailable");
+            String::new()
+        },
+    }
+}
+
+async fn alternative_path(original: &Path, stop: &CancellationToken) -> std::io::Result<PathBuf> {
     let parent = original.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+    use hics_fm_vfs::{Follow, StatSync, VfsBackend, VfsError};
+    let mut cx = job_context(stop);
+    cx.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(10));
     let stem = original.file_stem().ok_or(std::io::ErrorKind::InvalidInput)?;
     for counter in 1..=100 {
         if stop.is_cancelled() {
@@ -264,14 +231,19 @@ fn alternative_path(original: &Path, stop: &CancellationToken) -> std::io::Resul
             leaf.push(extension);
         }
         let candidate = parent.join(leaf);
-        let result = candidate.symlink_metadata();
+        let uri = hics_fm_core::Uri::from_absolute_bytes(candidate.as_os_str().as_bytes())
+            .map_err(|_| std::io::ErrorKind::InvalidInput)?;
+        let result = hics_fm_backend_local::LocalBackend
+            .stat(&uri, Follow::NoFollow, StatSync::Refresh, cx.child())
+            .await;
         if stop.is_cancelled() {
             return Err(std::io::ErrorKind::Interrupted.into());
         }
         match result {
             Ok(_) => {},
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(candidate),
-            Err(e) => return Err(e),
+            Err(VfsError::NotFound { .. }) => return Ok(candidate),
+            Err(VfsError::Timeout) => return Err(std::io::ErrorKind::TimedOut.into()),
+            Err(e) => return Err(std::io::Error::other(e)),
         }
     }
     Err(std::io::ErrorKind::AlreadyExists.into())
@@ -285,20 +257,36 @@ async fn verified_pair(
     use hics_fm_vfs::{Follow, StatSync, VfsBackend, VfsError};
     let uri = hics_fm_core::Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
         .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-    let expected = hics_fm_backend_local::LocalBackend
-        .stat(&uri, Follow::NoFollow, StatSync::Refresh, cx.child())
+    let changed = || VfsError::SourceChanged { uri: uri.clone() };
+    let backend = hics_fm_backend_local::LocalBackend;
+    let metadata = backend.stat(&uri, Follow::NoFollow, StatSync::Refresh, cx.child()).await?;
+    let expected = metadata.local_identity.ok_or_else(changed)?;
+    let timestamp = metadata.ctime.ok_or_else(changed)?;
+    let dev = libc::makedev(expected.device_major, expected.device_minor);
+    if entry_key(&entry, Some((dev, expected.inode, timestamp.sec, i64::from(timestamp.nsec))))
+        != key
+    {
+        return Err(changed());
+    }
+    let as_uri = |p: &Path| {
+        hics_fm_core::Uri::from_absolute_bytes(p.as_os_str().as_bytes()).map_err(|_| changed())
+    };
+    let info = backend
+        .stat(&as_uri(&entry.info_path)?, Follow::NoFollow, StatSync::Refresh, cx.child())
         .await?
         .local_identity
-        .ok_or_else(|| VfsError::InvalidInput("missing trash identity".to_owned()))?;
+        .ok_or_else(changed)?;
+    let current =
+        backend.resolve_trashed(&uri, &as_uri(&entry.original)?, info, cx.child()).await?;
+    if current != entry {
+        return Err(changed());
+    }
     cx.check()?;
-    let entry = tokio::task::spawn_blocking(move || (entry_key(&entry) == key).then_some(entry))
-        .await
-        .map_err(|e| VfsError::worker_failure("trash.verify_pair", e))?
-        .ok_or(VfsError::SourceChanged { uri })?;
     Ok((entry, expected))
 }
 
 async fn restore_confirmed(
+    displayed: Displayed,
     key: String,
     alternative: Option<String>,
     token: CancellationToken,
@@ -306,33 +294,21 @@ async fn restore_confirmed(
     if token.is_cancelled() {
         return Ok(None);
     }
-    let lookup = key.clone();
-    let stop = token.clone();
-    let prepared = tokio::task::spawn_blocking(move || {
-        let Some(entry) = find_entry(&lookup, &stop)? else { return Ok(None) };
-        let destination = match alternative {
-            None => match alternative_path(&entry.original, &stop) {
-                Ok(path) => path,
-                Err(error)
-                    if error.kind() == std::io::ErrorKind::Interrupted && stop.is_cancelled() =>
-                {
-                    return Ok(None);
-                },
-                Err(error) => return Err(error.to_string()),
-            },
-            Some(name) if name.is_empty() => entry.original.clone(),
-            Some(name) => PathBuf::from(name),
-        };
-        let target = hics_fm_core::Uri::from_absolute_bytes(destination.as_os_str().as_bytes())
-            .map_err(|e| e.to_string())?;
-        let parent = destination.parent().ok_or("missing restore parent")?;
-        let folder = hics_fm_core::Uri::from_absolute_bytes(parent.as_os_str().as_bytes())
-            .map_err(|e| e.to_string())?;
-        Ok::<_, String>(Some((entry, target, folder)))
-    })
-    .await
-    .map_err(|e| blocking_failure("trash.restore.prepare", e))??;
-    let Some((entry, target, folder)) = prepared else { return Ok(None) };
+    let entry = displayed.get(&key).cloned().ok_or("trash selection changed")?;
+    let destination = match alternative {
+        None => match alternative_path(&entry.original, &token).await {
+            Ok(path) => path,
+            Err(_) if token.is_cancelled() => return Ok(None),
+            Err(error) => return Err(error.to_string()),
+        },
+        Some(name) if name.is_empty() => entry.original.clone(),
+        Some(name) => PathBuf::from(name),
+    };
+    let target = hics_fm_core::Uri::from_absolute_bytes(destination.as_os_str().as_bytes())
+        .map_err(|e| e.to_string())?;
+    let parent = destination.parent().ok_or("missing restore parent")?;
+    let folder = hics_fm_core::Uri::from_absolute_bytes(parent.as_os_str().as_bytes())
+        .map_err(|e| e.to_string())?;
     let cx = job_context(&token);
     let (entry, expected) = match verified_pair(entry, key, &cx).await {
         Ok(pair) => pair,
@@ -368,52 +344,29 @@ fn job_context(token: &CancellationToken) -> hics_fm_vfs::OpContext {
 }
 
 async fn purge_confirmed(
+    displayed: Displayed,
     keys: Vec<String>,
     token: &CancellationToken,
     mut committed: impl FnMut(),
 ) -> Result<(), String> {
-    let stop = token.clone();
-    let entries = tokio::task::spawn_blocking(move || {
-        let count = keys.len();
-        let mut pending: std::collections::HashSet<_> = keys.into_iter().collect();
-        if pending.len() != count {
-            return Err("duplicate trash key".to_owned());
+    // Validate the entire selection before deleting the first item. The
+    // per-entry check below still catches changes while processing a batch.
+    let mut unique = std::collections::HashSet::new();
+    let mut entries = Vec::with_capacity(keys.len());
+    for key in keys {
+        if token.is_cancelled() {
+            return Ok(());
         }
-        let mut matched = Vec::new();
-        let cx = job_context(&stop);
-        let locations = match job_trashes(&cx) {
-            Ok(locations) => locations,
-            Err(hics_fm_vfs::VfsError::Cancelled) if stop.is_cancelled() => return Ok(Vec::new()),
-            Err(error) => return Err(error.to_string()),
-        };
-        for location in locations {
-            if stop.is_cancelled() {
-                return Ok(Vec::new());
-            }
-            let (items, _) = match trash::list_with_context(&location, &cx) {
-                Ok(list) => list,
-                Err(hics_fm_vfs::VfsError::Cancelled) if stop.is_cancelled() => {
-                    return Ok(Vec::new());
-                },
-                Err(error) => return Err(error.to_string()),
-            };
-            for entry in items {
-                if stop.is_cancelled() {
-                    return Ok(Vec::new());
-                }
-                let key = entry_key(&entry);
-                if pending.remove(&key) {
-                    matched.push((key, entry));
-                }
-            }
+        if !unique.insert(key.clone()) {
+            return Err("duplicate trash key".into());
         }
-        if !pending.is_empty() {
-            return Err(std::io::Error::from(std::io::ErrorKind::NotFound).to_string());
+        let entry = displayed.get(&key).cloned().ok_or("trash selection changed")?;
+        match verified_pair(entry, key.clone(), &job_context(token)).await {
+            Ok((checked, _)) => entries.push((key, checked)),
+            Err(hics_fm_vfs::VfsError::Cancelled) if token.is_cancelled() => return Ok(()),
+            Err(e) => return Err(e.to_string()),
         }
-        Ok(matched)
-    })
-    .await
-    .map_err(|e| blocking_failure("trash.purge.prepare", e))??;
+    }
     if token.is_cancelled() {
         return Ok(());
     }
@@ -526,6 +479,7 @@ impl qobject::TrashModel {
         }
         let qt = self.qt_thread();
         let fallback = self.qt_thread();
+        let lifetime = self.rust().lifetime.clone();
         let work = async move {
             let outcome = job.await;
             if restoring {
@@ -537,52 +491,20 @@ impl qobject::TrashModel {
                     model.as_mut().set_restore_stopping(false);
                 }));
             }
-            let snapshot = tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                tokio::task::spawn_blocking(read_trash),
-            )
-            .await
-            .map_err(|_| "blocking timeout".to_string())
-            .and_then(|outer| outer.map_err(|error| blocking_failure("trash.snapshot", error)))
-            .and_then(|inner| inner);
-            // Uses the `directorysizes` cache, so this does not walk every tree on each
-            // refresh (Trash Specification §7).
-            let total = tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                tokio::task::spawn_blocking(trash_total_size),
-            )
-            .await
-            .ok()
-            .and_then(|result| result.map_err(|error| blocking_failure("trash.size", error)).ok())
-            .unwrap_or_default();
+            let (snapshot, total) = read_panel(&lifetime).await;
             crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
                 crate::require_gui_thread();
                 let restored = outcome.as_ref().ok().and_then(Option::as_ref).map(QString::from);
-                match (outcome, snapshot) {
-                    (Ok(_), Ok((entries, problems))) => {
-                        model.as_mut().set_entries(QString::from(&entries.to_string()));
-                        model.as_mut().set_problems(QString::from(&problems.to_string()));
-                        model.as_mut().set_total_size(QString::from(&total));
-                        model.as_mut().set_count(
-                            entries
-                                .as_array()
-                                .map_or(0, |rows| i32::try_from(rows.len()).unwrap_or(i32::MAX)),
-                        );
-                    },
-                    (Err(message), snapshot) => {
-                        model.as_mut().set_error(QString::from(&message));
-                        if let Ok((entries, problems)) = snapshot {
-                            model.as_mut().set_total_size(QString::from(&total));
-                            model.as_mut().set_entries(QString::from(&entries.to_string()));
-                            model.as_mut().set_problems(QString::from(&problems.to_string()));
-                            model.as_mut().set_count(
-                                entries.as_array().map_or(0, |rows| {
-                                    i32::try_from(rows.len()).unwrap_or(i32::MAX)
-                                }),
-                            );
-                        }
-                    },
-                    (Ok(_), Err(message)) => model.as_mut().set_error(QString::from(&message)),
+                if let Err(message) = outcome.as_ref().and(snapshot.as_ref()) {
+                    model.as_mut().set_error(QString::from(message));
+                }
+                if let Ok(snapshot) = snapshot {
+                    let count = i32::try_from(snapshot.displayed.len()).unwrap_or(i32::MAX);
+                    model.as_mut().rust_mut().displayed = snapshot.displayed;
+                    model.as_mut().set_entries(QString::from(&snapshot.entries));
+                    model.as_mut().set_problems(QString::from(&snapshot.problems));
+                    model.as_mut().set_total_size(QString::from(&total));
+                    model.as_mut().set_count(count);
                 }
                 model.as_mut().set_busy(false);
                 if let Some(folder) = restored {
@@ -632,7 +554,7 @@ impl qobject::TrashModel {
                 Job::Restore(token),
             );
         }
-        let job = restore_confirmed(key, alternative, token.clone());
+        let job = restore_confirmed(self.rust().displayed.clone(), key, alternative, token.clone());
         self.start_job(guarded_job("trash.restore", job), Job::Restore(token));
     }
 
@@ -662,6 +584,7 @@ impl qobject::TrashModel {
         }
         let token = CancellationToken::new();
         let work = token.clone();
+        let displayed = self.rust().displayed.clone();
         let qt = self.qt_thread();
         let task = async move {
             let mut done = 0;
@@ -675,7 +598,7 @@ impl qobject::TrashModel {
                 }
                 match keys.await {
                     Ok(keys) if i32::try_from(keys.len()) == Ok(total) => {
-                        purge_confirmed(keys, &work, || {
+                        purge_confirmed(displayed, keys, &work, || {
                             done += 1;
                             if last.elapsed() >= std::time::Duration::from_millis(100) {
                                 last = std::time::Instant::now();
@@ -762,6 +685,80 @@ pub(crate) fn panic_probe_enabled() -> bool {
 #[cfg(test)]
 mod tests {
     use super::alternative_path;
+
+    #[tokio::test]
+    async fn confirmed_snapshot_rejects_replaced_pairs() -> Result<(), Box<dyn std::error::Error>> {
+        use super::{CancellationToken, display_key, job_context, trash, verified_pair};
+        use std::{fs, os::unix::fs::PermissionsExt};
+        // The data home is write-once. Never bind the parent test process to a fixture.
+        if std::env::var_os("HICS_FM_TRASH_ROW_CHILD").is_none() {
+            let out = std::process::Command::new(std::env::current_exe()?)
+                .args([
+                    "--exact",
+                    "trash_model::tests::confirmed_snapshot_rejects_replaced_pairs",
+                    "--nocapture",
+                ])
+                .env("HICS_FM_TRASH_ROW_CHILD", "1")
+                .output()?;
+            assert!(
+                out.status.success()
+                    && String::from_utf8_lossy(&out.stdout)
+                        .contains("checked selection replacements"),
+                "child did not exercise selection: {out:?}"
+            );
+            return Ok(());
+        }
+        let base = tempfile::tempdir()?;
+        trash::install_data_home(base.path())?;
+        let root = base.path().join("Trash");
+        for dir in [&root, &root.join("files"), &root.join("info")] {
+            fs::create_dir(dir)?;
+            fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+        }
+        for name in ["first", "second"] {
+            fs::write(root.join("files").join(name), b"original")?;
+            fs::write(
+                root.join("info").join(format!("{name}.trashinfo")),
+                format!("[Trash Info]\nPath=/{name}%FF\nDeletionDate=2026-03-01T04:05:06\n"),
+            )?;
+        }
+        let location = trash::TrashLocation { root, mount_scoped: false };
+        let (mut entries, issues) = trash::list(&location)?;
+        assert_eq!(entries.len(), 2, "unexpected fixture problems {issues:?}");
+        let a = entries.pop().ok_or("missing first")?;
+        let b = entries.pop().ok_or("missing second")?;
+        let token = CancellationToken::new();
+        let cx = job_context(&token);
+        let first = display_key(&a);
+        let second = display_key(&b);
+        let snapshot = std::sync::Arc::new(std::collections::HashMap::from([
+            (first.clone(), a.clone()),
+            (second.clone(), b.clone()),
+        ]));
+        verified_pair(a.clone(), first.clone(), &cx).await?;
+        verified_pair(b.clone(), second.clone(), &cx).await?;
+        fs::rename(&b.object_path, base.path().join("held"))?;
+        fs::write(&b.object_path, b"replacement")?;
+        let mut done = 0;
+        let result =
+            super::purge_confirmed(snapshot.clone(), vec![first.clone(), second], &token, || {
+                done += 1
+            })
+            .await;
+        assert!(result.is_err(), "accepted a replaced second payload");
+        assert_eq!(done, 0);
+        assert_eq!(fs::read(&a.object_path)?, b"original");
+        assert_eq!(fs::read(&b.object_path)?, b"replacement");
+        let body = fs::read(&a.info_path)?;
+        fs::rename(&a.info_path, base.path().join("held-info"))?;
+        fs::write(&a.info_path, body)?;
+        assert!(verified_pair(a, first, &cx).await.is_err(), "accepted a replaced description");
+        let unknown =
+            super::restore_confirmed(snapshot, "unknown".into(), Some(String::new()), token).await;
+        assert_eq!(unknown, Err("trash selection changed".into()));
+        println!("checked selection replacements");
+        Ok(())
+    }
 
     #[test]
     fn panic_progress_qt() -> Result<(), Box<dyn std::error::Error>> {
@@ -867,7 +864,13 @@ mod tests {
         for alternative in [None, Some(String::new())] {
             let token = super::CancellationToken::new();
             token.cancel();
-            let result = super::restore_confirmed(String::new(), alternative, token).await;
+            let result = super::restore_confirmed(
+                super::Displayed::default(),
+                String::new(),
+                alternative,
+                token,
+            )
+            .await;
             assert_eq!(result, Ok(None));
         }
     }
@@ -886,9 +889,13 @@ mod tests {
         );
     }
 
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
     #[test]
     fn unavailable_volume_suppresses_partial_trash_total() -> std::io::Result<()> {
         use super::trash::TrashLocation;
+        use hics_fm_backend_local::trash_sizes::refresh_all;
         let temp = tempfile::tempdir()?;
         let location =
             |name: &str| TrashLocation { root: temp.path().join(name), mount_scoped: false };
@@ -897,50 +904,44 @@ mod tests {
         std::fs::create_dir(temp.path().join("two"))?;
         std::fs::write(temp.path().join("two/files"), b"invalid")?;
         assert!(
-            super::size_for(vec![location("one")]).parse::<u64>().is_ok_and(|n| n > 0),
+            super::total_text(refresh_all(&[location("one")])).parse::<u64>().is_ok_and(|n| n > 0),
             "missing valid size"
         );
         assert!(
-            super::size_for(vec![location("one"), location("two")]).is_empty(),
+            super::total_text(refresh_all(&[location("one"), location("two")])).is_empty(),
             "partial sum exposed"
         );
         Ok(())
     }
-    use std::ffi::OsStr;
-    use std::os::unix::ffi::OsStrExt;
 
-    #[test]
-    fn cancelled_alternative_never_returns_a_free_name() -> std::io::Result<()> {
+    #[tokio::test]
+    async fn cancelled_alternative_never_returns_a_free_name() -> std::io::Result<()> {
         let dir = tempfile::tempdir()?;
         let stop = super::CancellationToken::new();
         stop.cancel();
-        let result = alternative_path(&dir.path().join("free.txt"), &stop);
+        let result = alternative_path(&dir.path().join("free.txt"), &stop).await;
         assert!(
             matches!(result, Err(error) if error.kind() == std::io::ErrorKind::Interrupted),
             "cancelled name selection should report Interrupted even when the path is free"
         );
-        assert!(
-            matches!(super::find_entry("missing", &stop), Ok(None)),
-            "a cancelled trash lookup should return Ok(None)"
-        );
         Ok(())
     }
 
-    #[test]
-    fn alternative_keeps_extension_and_avoids_taken_names() -> std::io::Result<()> {
+    #[tokio::test]
+    async fn alternative_keeps_extension_and_avoids_taken_names() -> std::io::Result<()> {
         let dir = tempfile::tempdir()?;
         let original = dir.path().join("report.txt");
-        let first = alternative_path(&original, &super::CancellationToken::new())?;
+        let first = alternative_path(&original, &super::CancellationToken::new()).await?;
         assert_eq!(first, dir.path().join("report (restored).txt"));
         std::os::unix::fs::symlink("missing", &first)?;
         assert_eq!(
-            alternative_path(&original, &super::CancellationToken::new())?,
+            alternative_path(&original, &super::CancellationToken::new()).await?,
             dir.path().join("report (restored 2).txt")
         );
         for n in 2..=100 {
             std::fs::write(dir.path().join(format!("report (restored {n}).txt")), b"x")?;
         }
-        let outcome = alternative_path(&original, &super::CancellationToken::new());
+        let outcome = alternative_path(&original, &super::CancellationToken::new()).await;
         assert!(
             matches!(outcome, Err(ref e) if e.kind()==std::io::ErrorKind::AlreadyExists),
             "exhausted alternatives for {original:?} should report AlreadyExists, got {outcome:?}"
@@ -948,8 +949,8 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn alternative_for_name_without_extension() -> std::io::Result<()> {
+    #[tokio::test]
+    async fn alternative_for_name_without_extension() -> std::io::Result<()> {
         let dir = tempfile::tempdir()?;
         for (name, expected) in [
             (b"README".as_slice(), b"README (restored)".as_slice()),
@@ -959,7 +960,8 @@ mod tests {
                 alternative_path(
                     &dir.path().join(OsStr::from_bytes(name)),
                     &super::CancellationToken::new()
-                )?,
+                )
+                .await?,
                 dir.path().join(OsStr::from_bytes(expected))
             );
         }

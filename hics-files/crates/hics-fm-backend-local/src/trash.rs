@@ -42,6 +42,7 @@ const GROUP_HEADER: &str = "[Trash Info]";
 /// Longest `.trashinfo` body accepted from another application.
 const MAX_INFO_BYTES: u64 = 64 * 1024;
 
+pub use crate::mounted_read::recycled_view::{PanelEntries, PanelRow, panel_entries, panel_size};
 pub use crate::trash_common::TrashLocation;
 use crate::trash_common::children;
 pub(crate) use crate::trash_common::{invalid, io_error, percent_decode, percent_encode};

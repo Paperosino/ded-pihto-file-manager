@@ -78,7 +78,8 @@ class Oracles(unittest.TestCase):
                        "receipt-timeout while local folder ready",
                        "receipt exact bytes, stale identity and wrong original",
                        "restore cancellation, no-clobber and completion",
-                       "purge stale rejection, lost reply and completion"):
+                       "purge stale rejection, lost reply and completion",
+                       "panel list cancellation, size timeout, local navigation and retry"):
             with self.assertRaisesRegex(ValueError, "mounted " + result):
                 cli.audit_script("script:mounted-mkdir", "\n".join(cases))
             cases.append("PASS mounted " + result)

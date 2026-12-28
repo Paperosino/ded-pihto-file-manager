@@ -33748,7 +33748,10 @@
         "crates/hics-fm-backend-local/src/mounted_read/receipt.rs",
         "crates/hics-fm-backend-local/src/trash.rs",
         "crates/hics-fm-backend-local/src/mounted_read/recycle.rs",
-        "crates/hics-fm-backend-local/src/trash/manage.rs"
+        "crates/hics-fm-backend-local/src/trash/manage.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/recycled_view.rs",
+        "crates/hics-fm-backend-local/src/trash_sizes.rs",
+        "crates/hics-fm-qt/src/trash_model.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-105.json",
@@ -33770,7 +33773,7 @@
         "crates/hics-fm-backend-local/tests/ancestry.rs",
         "crates/hics-fm-backend-local/src/trash/tests.rs"
       ],
-      "remaining": "Проверить помещение в корзину, перечисление, оценку размера и подготовку Qt, в том числе find_entry и purge_confirmed, именованную стадию NFS при принудительном завершении, прямую запись при нехватке места на подключённом томе и остальные потенциально блокирующие маршруты."
+      "remaining": "Проверить помещение в корзину, сохранность временного кэша directorysizes при принудительном завершении, именованную стадию NFS при принудительном завершении, прямую запись при нехватке места на подключённом томе и остальные потенциально блокирующие маршруты."
     },
     {
       "id": "REQ-VFS-106",
@@ -33829,7 +33832,10 @@
         "crates/hics-fm-backend-local/src/mounted_read/receipt.rs",
         "crates/hics-fm-backend-local/src/trash.rs",
         "crates/hics-fm-backend-local/src/mounted_read/recycle.rs",
-        "crates/hics-fm-backend-local/src/trash/manage.rs"
+        "crates/hics-fm-backend-local/src/trash/manage.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/recycled_view.rs",
+        "crates/hics-fm-backend-local/src/trash_sizes.rs",
+        "crates/hics-fm-qt/src/trash_model.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-107.json",
@@ -33849,7 +33855,7 @@
         "crates/hics-fm-backend-local/tests/ancestry.rs",
         "crates/hics-fm-backend-local/src/trash/tests.rs"
       ],
-      "remaining": "Проверить помещение в корзину, перечисление, оценку размера и подготовку Qt, в том числе find_entry и purge_confirmed, именованную стадию NFS при принудительном завершении, прямую запись при нехватке места на подключённом томе и остальные потенциально блокирующие маршруты."
+      "remaining": "Проверить помещение в корзину, сохранность временного кэша directorysizes при принудительном завершении, именованную стадию NFS при принудительном завершении, прямую запись при нехватке места на подключённом томе и остальные потенциально блокирующие маршруты."
     },
     {
       "id": "REQ-VFS-201",

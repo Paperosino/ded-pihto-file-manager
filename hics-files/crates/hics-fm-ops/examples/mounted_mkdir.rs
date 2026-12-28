@@ -1199,6 +1199,7 @@ async fn receipt() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(fs::read(&file)?, b"retained");
     assert_eq!(fs::read(&sidecar)?, body);
     println!("PASS mounted receipt exact bytes, stale identity and wrong original");
+    panel(&base, &entry).await?;
     recycle(&base, entry, body).await
 }
 
@@ -1321,5 +1322,72 @@ async fn recycle(
         }
         fs::write(&file, b"retained")?;
     }
+    Ok(())
+}
+
+async fn panel(
+    base: &std::path::Path,
+    entry: &hics_fm_vfs::TrashEntry,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_backend_local::trash::{panel_entries, panel_size};
+    use std::{fs, os::unix::fs::MetadataExt};
+    let backing = base.join("backing");
+    let cx = || OpContext::new(DirGeneration(1));
+    for case in ["panel-list", "panel-size"] {
+        let size = case == "panel-size";
+        let marker = backing.join(format!("entered-{case}"));
+        let arm = backing.join(format!("arm-{case}"));
+        fs::write(&arm, b"")?;
+        let mut context = cx();
+        context.deadline = Some(Instant::now() + Duration::from_secs(if size { 2 } else { 6 }));
+        let child = context.child();
+        let mut op = std::pin::pin!(async move {
+            if size {
+                panel_size(true, child).await.map(|_| ())
+            } else {
+                panel_entries(true, child).await.map(|_| ())
+            }
+        });
+        timeout(Duration::from_secs(3), async {
+            while !marker.try_exists()? {
+                tokio::select! {
+                    result = &mut op => return Err(format!("early {case} {result:?}").into()),
+                    () = sleep(Duration::from_millis(10)) => {}
+                }
+            }
+            Ok::<_, Box<dyn std::error::Error>>(())
+        })
+        .await??;
+        let local = Uri::from_absolute_bytes(base.as_os_str().as_bytes())?;
+        let ready =
+            timeout(Duration::from_secs(1), LocalBackend.prepare_open(&local, cx())).await??;
+        assert!(
+            matches!(ready, hics_fm_backend_local::PreparedOpen::Directory(_)),
+            "local folder unavailable"
+        );
+        if !size {
+            context.cancellation.cancel();
+        }
+        let result = timeout(Duration::from_secs(if size { 3 } else { 1 }), op).await;
+        fs::remove_file(arm)?;
+        fs::write(backing.join(format!("release-{case}")), b"")?;
+        let result = result?;
+        assert!(
+            matches!(
+                (size, &result),
+                (true, Err(VfsError::Timeout)) | (false, Err(VfsError::Cancelled))
+            ),
+            "{case} {result:?}"
+        );
+    }
+    let view = panel_entries(true, cx()).await?;
+    assert_eq!(view.problems, Vec::<String>::new());
+    let [row] = view.rows.as_slice() else { return Err("missing panel row".into()) };
+    assert_eq!(&row.entry, entry);
+    let meta = fs::metadata(backing.join("Trash/files/receipt"))?;
+    let device = fs::metadata(base.join("mount"))?.dev();
+    assert_eq!(row.payload, Some((device, meta.ino(), meta.ctime(), meta.ctime_nsec())));
+    assert_eq!(panel_size(true, cx()).await?, meta.blocks() * 512);
+    println!("PASS mounted panel list cancellation, size timeout, local navigation and retry");
     Ok(())
 }

@@ -181,6 +181,27 @@ static int directory_probe(const char *name, const char *flag) {
   close(fd);
   return acknowledge(name, !strcmp(name + 5, "ok") ? "ok" : "cancel");
 }
+static int panel_read(const char *path, void *buf, fuse_fill_dir_t fill,
+                      off_t offset, struct fuse_file_info *fi,
+                      enum fuse_readdir_flags flags) {
+  (void)fi;
+  (void)flags;
+  int info = !strcmp(path, "/Trash/info");
+  if (!info && strcmp(path, "/Trash/files")) return -ENOENT;
+  if (offset) return 0;
+  if (info && !faccessat(root,"arm-panel-list",F_OK,0)) {
+    int rc = directory_probe("panel-list","--hics-mounted-trash-list");
+    if (rc) return rc;
+  }
+  if (!info && !faccessat(root,"arm-panel-size",F_OK,0)) {
+    int rc = directory_probe("panel-size","--hics-mounted-trash-size");
+    if (rc) return rc;
+  }
+  const char *entry = info ? "receipt.trashinfo" : "receipt";
+  if (!faccessat(root,info ? "Trash/info/receipt.trashinfo" : "Trash/files/receipt",F_OK,0))
+    fill(buf,entry,NULL,0,0);
+  return 0;
+}
 static int read_source(const char *path, char *data, size_t count,
                        off_t offset, struct fuse_file_info *fi) {
   (void)fi;
@@ -188,7 +209,7 @@ static int read_source(const char *path, char *data, size_t count,
   if (!name) return -EIO;
   if (!strcmp(name, "Trash/info/receipt.trashinfo")) {
     if (worker("--hics-mounted-trash-receipt") && worker("--hics-mounted-restore") &&
-        worker("--hics-mounted-purge")) return -EPERM;
+        worker("--hics-mounted-purge") && worker("--hics-mounted-trash-list")) return -EPERM;
     if (!offset && !faccessat(root,"arm-restore-cancel",F_OK,0)) {
       int rc = directory_probe("restore-cancel","--hics-mounted-restore");
       if (rc) return rc;
@@ -348,6 +369,7 @@ int main(int argc, char **argv) {
   const struct fuse_operations ops = {.init = configure,
                                       .getattr = attributes,
                                       .read = read_source,
+                                      .readdir = panel_read,
                                       .chmod = change_mode,
                                       .getxattr = read_acl,
                                       .setxattr = write_acl,

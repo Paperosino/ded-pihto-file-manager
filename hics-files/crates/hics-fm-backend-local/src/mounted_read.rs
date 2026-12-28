@@ -13,6 +13,7 @@ pub(crate) mod transfer;
 pub(super) use entries::{observe, width};
 mod mutation_wire;
 mod open;
+pub(crate) mod recycled_view;
 mod stat;
 mod stat_wire;
 use hics_fm_core::Uri;
@@ -102,6 +103,12 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if matches!(operation, recycled_view::LIST | recycled_view::SIZE) {
+        if kind != FileType::Socket || offset > 1 || length != 0 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return recycled_view::serve(operation, offset == 1, &input, &mut output);
+    }
     if matches!(operation, recycle::RESTORE | recycle::PURGE) {
         if kind != FileType::Socket || offset != 0 || length != recycle::LIMIT {
             return Err(io::ErrorKind::InvalidInput.into());
@@ -276,6 +283,8 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | receipt::FLAG
             | recycle::RESTORE
             | recycle::PURGE
+            | recycled_view::LIST
+            | recycled_view::SIZE
             | remove::FILE
             | remove::DIR
             | entries::FLAG
@@ -339,12 +348,12 @@ fn receive(mut pipe: impl Read, length: usize) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn reap(
+fn reap<T>(
     _permit: SemaphorePermit<'static>,
     prepare: impl FnOnce() -> io::Result<Command>,
-    length: usize,
+    decode: impl FnOnce(std::process::ChildStdout) -> io::Result<T>,
     started: oneshot::Sender<Kill>,
-) -> io::Result<Vec<u8>> {
+) -> io::Result<T> {
     if started.is_closed() {
         return Err(io::ErrorKind::Interrupted.into());
     }
@@ -372,7 +381,7 @@ fn reap(
         .stdout
         .take()
         .ok_or_else(|| io::Error::from(io::ErrorKind::BrokenPipe))
-        .and_then(|pipe| receive(pipe, length));
+        .and_then(decode);
     let status = child.wait()?;
     if status.code() != Some(i32::from(SUCCESS)) {
         return Err(io::ErrorKind::BrokenPipe.into());
@@ -405,6 +414,17 @@ async fn launch(
     length: usize,
     input: impl FnOnce() -> io::Result<Stdio> + Send + 'static,
 ) -> io::Result<Vec<u8>> {
+    launch_with(permit, flag, offset, length, input, move |pipe| receive(pipe, length)).await
+}
+
+async fn launch_with<T: Send + 'static>(
+    permit: SemaphorePermit<'static>,
+    flag: &'static str,
+    offset: u64,
+    length: usize,
+    input: impl FnOnce() -> io::Result<Stdio> + Send + 'static,
+    decode: impl FnOnce(std::process::ChildStdout) -> io::Result<T> + Send + 'static,
+) -> io::Result<T> {
     let prepare = move || {
         let mut cmd = Command::new("/proc/self/exe");
         cmd.arg(flag)
@@ -421,7 +441,7 @@ async fn launch(
     let (started, ready) = oneshot::channel();
     let (done, result) = oneshot::channel();
     std::thread::Builder::new().name("mounted-pread".into()).spawn(move || {
-        let _delivered = done.send(reap(permit, prepare, length, started));
+        let _delivered = done.send(reap(permit, prepare, decode, started));
     })?;
     let _guard = ready.await.ok();
     result.await.map_err(|_| io::ErrorKind::BrokenPipe)?
@@ -565,7 +585,8 @@ mod tests {
         let mut cmd = Command::new("/usr/bin/cat");
         cmd.env_clear().stdin(Stdio::from(OwnedFd::from(input))).stdout(Stdio::piped());
         let (tx, rx) = oneshot::channel();
-        let reaper = std::thread::Builder::new().spawn(move || reap(permit, || Ok(cmd), 1, tx))?;
+        let reaper = std::thread::Builder::new()
+            .spawn(move || reap(permit, || Ok(cmd), |pipe| receive(pipe, 1), tx))?;
         let limit = Duration::from_secs(3);
         let guard = tokio::time::timeout(limit, rx).await??;
         assert_eq!(SLOT.available_permits(), 0);

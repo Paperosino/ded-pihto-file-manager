@@ -194,6 +194,11 @@ pub fn disk_usage(path: &Path) -> Result<u64, VfsError> {
     crate::trash_common::usage(&pin, path, 128)
 }
 
+/// Sum all selected roots or propagate the first failure without exposing a partial size.
+pub fn refresh_all(roots: &[TrashLocation]) -> Result<u64, VfsError> {
+    roots.iter().try_fold(0_u64, |sum, loc| refresh(loc).map(|n| sum.saturating_add(n)))
+}
+
 /// Recompute the cache for every trashed directory and return the total trash size.
 ///
 /// This follows the spec's §8 algorithm: list `files/`, keep cached sizes whose
