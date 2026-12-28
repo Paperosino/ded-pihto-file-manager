@@ -235,12 +235,15 @@ fn failed_cache_publication_cleans_only_its_own_temporary() -> TestResult {
     let temporary = dir.path().join(format!(".directorysizes.{}.tmp", std::process::id()));
     let target = dir.path().join("directorysizes");
     fs::create_dir(&target)?;
-    let sentinel = target.join("sentinel");
+    let sentinel = dir.path().join("sentinel");
     fs::write(&sentinel, b"keep")?;
     assert!(trash_sizes::write(&location, &BTreeMap::new()).is_err(), "cache replaced a directory");
-    hics_fm_test_fs::assert_absent!(temporary);
+    assert_eq!(fs::read_dir(dir.path())?.count(), 2, "leaked cache stage");
     std::os::unix::fs::symlink(&sentinel, &temporary)?;
-    assert!(trash_sizes::write(&location, &BTreeMap::new()).is_err(), "cache accepted a symlink");
+    fs::remove_dir(&target)?;
+    fs::write(&target, b"old")?;
+    trash_sizes::write(&location, &BTreeMap::new())?;
+    assert_eq!(fs::read(&target)?, b"");
     assert!(temporary.is_symlink(), "cache removed foreign link");
     assert_eq!(fs::read(sentinel)?, b"keep");
     Ok(())

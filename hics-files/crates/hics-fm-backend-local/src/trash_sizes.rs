@@ -125,7 +125,7 @@ fn read_at(dir: &fs::File) -> std::io::Result<BTreeMap<OsString, CacheEntry>> {
 /// Write the cache atomically: temporary file, `fsync`, then `rename`.
 ///
 /// Spec §7: “implementations MUST use a temporary file followed by an atomic rename()
-/// operation”. The temporary name includes the pid so two writers do not collide.
+/// operation”. Each publication gets its own random name, including within a single process.
 pub fn write(
     location: &TrashLocation,
     entries: &BTreeMap<OsString, CacheEntry>,
@@ -144,16 +144,28 @@ fn write_at(
     }
     let target = location.root.join(FILE_NAME);
     use rustix::fs::{AtFlags, Mode, OFlags};
-    let temporary = format!(".directorysizes.{}.tmp", std::process::id());
+    let nonce = crate::namespace::nonce().map_err(|error| io_error(error, &target))?;
+    let temporary = format!(".directorysizes.{:032x}.tmp", u128::from_le_bytes(nonce));
     let body = encode(entries);
-    let mut file = crate::namespace::beneath(
-        dir,
-        temporary.as_str(),
-        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW,
-        Mode::RUSR | Mode::WUSR,
-    )
-    .map(fs::File::from)
-    .map_err(|error| io_error(error.into(), &target))?;
+    let mode = Mode::RUSR | Mode::WUSR;
+    // Keep a slow write or fsync invisible even if the worker is killed without Drop.
+    let (mut file, anonymous) =
+        match crate::namespace::beneath(dir, ".", OFlags::WRONLY | OFlags::TMPFILE, mode) {
+            Ok(fd) => (fs::File::from(fd), true),
+            Err(
+                rustix::io::Errno::OPNOTSUPP | rustix::io::Errno::INVAL | rustix::io::Errno::ISDIR,
+            ) => {
+                let fd = crate::namespace::beneath(
+                    dir,
+                    temporary.as_str(),
+                    OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW,
+                    mode,
+                )
+                .map_err(|error| io_error(error.into(), &target))?;
+                (fs::File::from(fd), false)
+            },
+            Err(error) => return Err(io_error(error.into(), &target)),
+        };
     let verify = |file: &fs::File| -> std::io::Result<()> {
         let held = file.metadata()?;
         let named = rustix::fs::statat(dir, temporary.as_str(), AtFlags::SYMLINK_NOFOLLOW)?;
@@ -162,14 +174,22 @@ fn write_at(
         }
         Ok(())
     };
+    let mut named = !anonymous;
     let mut publish = || -> std::io::Result<()> {
         file.write_all(body.as_bytes())?;
         file.sync_all()?;
+        if anonymous {
+            rustix::fs::linkat(&file, "", dir, temporary.as_str(), AtFlags::EMPTY_PATH)?;
+            named = true;
+        }
         verify(&file)?;
         rustix::fs::renameat(dir, temporary.as_str(), dir, FILE_NAME)?;
         Ok(())
     };
     if let Err(error) = publish() {
+        if !named {
+            return Err(io_error(error, &target));
+        }
         // Do not unlink a replacement. Preserve the primary publication error.
         if let Err(cleanup) = verify(&file).and_then(|()| {
             rustix::fs::unlinkat(dir, temporary.as_str(), AtFlags::empty()).map_err(Into::into)
