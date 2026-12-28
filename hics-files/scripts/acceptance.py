@@ -592,6 +592,8 @@ def audit_script(stage,text):
         exact_lines(text,[f"ATLAS_APP stage={i} images=2 samples=18" for i in range(3)])
         peaks=re.findall(r"^ATLAS_WINDOW peak=(\d+)$",text,re.M)
         require(len(peaks)==1 and int(peaks[0])>0,"missing window measurement")
+    elif stage=="script:mounted-cancel":
+        exact_lines(text,[f"PASS mounted readdir cancel before release and retry mode {mode}" for mode in (1,2)])
     elif stage=="script:listing-cancel":
         exact_lines(text,[f"PASS listing cancellation mode {mode}" for mode in (1,2,3,4)])
     elif stage=="script:trash-cancel":
@@ -1495,6 +1497,7 @@ def commands(out,binary,cases,selected,base):
         "script:atlas-scene":["bash","qa/atlas/scene.sh",str(out/"atlas-scene")],
         "script:atlas-grid":PY+["scripts/test-grid-draws.py",str(binary),str(out/"atlas-grid")],
         "script:atlas-window":["bash","qa/atlas/application.sh",str(binary),str(out/"atlas-window")],
+        "script:mounted-cancel":["bash","qa/listing-cancel/run.sh",str(binary),str(out/"mounted-cancel"),"fuse"],
         "script:listing-cancel":["bash","qa/listing-cancel/run.sh",str(binary),str(out/"listing-cancel")],
         "script:trash-cancel":["bash","qa/trash-cancel/run.sh",str(binary),str(out/"trash-cancel")],
         "script:address-reject":["bash","qa/address-web/reject.sh",str(binary),str(out/"address-reject")],

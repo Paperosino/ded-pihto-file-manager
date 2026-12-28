@@ -19,7 +19,9 @@ class Oracles(unittest.TestCase):
     def test_isolated_directory_requires_protocol_and_stopped_server(self):
         for key in ("REQ-VFS-105", "REQ-VFS-107"):
             plan = rules.plan(key, {"criteria": []}, [])
-            self.assertTrue({"script:mounted-read", "script:nfs-squash"}.issubset(plan["stages"]))
+            self.assertTrue({"script:mounted-read", "script:mounted-cancel", "script:nfs-squash"}.issubset(plan["stages"]))
+        with self.assertRaisesRegex(ValueError, "mode 2"):
+            cli.audit_script("script:mounted-cancel", "PASS mounted readdir cancel before release and retry mode 1")
         incomplete = "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF"
         with self.assertRaisesRegex(ValueError, "mounted listing open"):
             cli.audit_script("script:mounted-read", incomplete)

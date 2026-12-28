@@ -691,7 +691,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-UX-023": ("script:wayland",),
     }.get(key,()))
     if key in {"REQ-VFS-105", "REQ-VFS-107"}:
-        names.update(("script:mounted-read", "script:nfs-squash",
+        names.update(("script:mounted-read", "script:mounted-cancel", "script:nfs-squash",
                       "rust:hics-fm-backend-local:mounted_read::entries::tests::mixed_batch_keeps_raw_names_missing_slots_and_links",
                       "rust:hics-fm-backend-local:mounted_read::entries::tests::rejects_truncated_reordered_or_trailing_rows",
                       "rust:hics-fm-backend-local:handle::tests::stalled_read_times_out_before_worker_returns",

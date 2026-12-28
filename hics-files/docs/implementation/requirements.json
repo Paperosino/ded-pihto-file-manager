@@ -33634,9 +33634,11 @@
         "scripts/test-mounted-pread.py",
         "scripts/test-mounted-network.sh",
         "crates/hics-fm-backend-local/examples/nfs_copy.rs",
-        "docs/implementation/MOUNT_PROBE_WORKER.md"
+        "docs/implementation/MOUNT_PROBE_WORKER.md",
+        "qa/listing-cancel/run.sh",
+        "qa/listing-cancel/stall.c"
       ],
-      "remaining": "Проверить дедлайны и отмену остальных сетевых операций, безопасное завершение мутаций и фактический отклик Qt при зависании ФС."
+      "remaining": "Проверить автоматический таймаут без участия пользователя в окне, дедлайны прочих сетевых операций и безопасное завершение мутаций."
     },
     {
       "id": "REQ-VFS-106",
@@ -33674,9 +33676,11 @@
         "scripts/test-mount-probe-app.sh",
         "crates/hics-fm-storage/examples/mount_acceptance.rs",
         "scripts/test-mounted-pread.py",
-        "crates/hics-fm-backend-local/examples/nfs_copy.rs"
+        "crates/hics-fm-backend-local/examples/nfs_copy.rs",
+        "qa/listing-cancel/run.sh",
+        "qa/listing-cancel/stall.c"
       ],
-      "remaining": "Проверить дедлайны и отмену остальных сетевых операций, безопасное завершение мутаций и фактический отклик Qt при зависании ФС."
+      "remaining": "Проверить автоматический таймаут без участия пользователя в окне, дедлайны прочих сетевых операций и безопасное завершение мутаций."
     },
     {
       "id": "REQ-VFS-201",
