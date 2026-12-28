@@ -152,9 +152,13 @@ static void probe() {
         if (!query->hasActiveFocus())
           qFatal("Shift+Down left query");
         QTest::keyClick(w, Qt::Key_Down);
+        if (!query->hasActiveFocus())
+          qFatal("Down left the query editor");
+        for (int step = 0; step < 20 && !results->hasActiveFocus(); ++step)
+          QTest::keyClick(w, Qt::Key_Tab);
         if (!results->hasActiveFocus() ||
             results->property("currentIndex").toInt() != 0)
-          qFatal("Down did not focus first result");
+          qFatal("Tab did not return to first result");
         QTest::keyClick(w, Qt::Key_Return);
       } else if (stage == 3) {
         if (path != "/work/home/child" || !view->hasActiveFocus() ||

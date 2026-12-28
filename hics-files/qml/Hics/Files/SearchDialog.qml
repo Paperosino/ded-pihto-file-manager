@@ -315,16 +315,6 @@ Dialog {
                         dialog.beginSave();
                 }
             }
-            Keys.onDownPressed: event => {
-                event.accepted = !event.modifiers && !input.inputMethodComposing &&
-                        !searchPaste.confirmationBlocked && !dialog.loadingDefinition &&
-                        !debounce.running && !search.busy && results.count > 0;
-                if (event.accepted) {
-                    results.currentIndex = 0;
-                    results.positionViewAtBeginning();
-                    results.forceActiveFocus(Qt.ShortcutFocusReason);
-                }
-            }
             onTextChanged: dialog.restart()
             onInputMethodComposingChanged: dialog.restart()
             onAccepted: dialog.recentMode ? dialog.pick(results.model[0]) : dialog.submit()

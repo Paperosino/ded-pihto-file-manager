@@ -129,12 +129,10 @@ Dialog {
     height: Math.min(560, parent ? parent.height - 32 : 560)
     padding: 0
     modal: true
-    closePolicy: trashModel.purgeActive ? Popup.NoAutoClose : Popup.CloseOnEscape
-    Shortcut {
-        sequence: "Escape"
-        enabled: panel.visible && !panel.confirming && trashModel.purgeActive
-        onActivated: if (!trashModel.purgeCancelled)
-                         trashModel.cancelPurge()
+    closePolicy: Popup.CloseOnEscape
+    onRejected: {
+        if (trashModel.purgeActive && !trashModel.purgeCancelled)
+            trashModel.cancelPurge();
     }
     font.family: Theme.fontFamily
     background: Rectangle {
@@ -406,6 +404,7 @@ Dialog {
             ToolbarButton {
                 // Emptying the trash is destructive and needs the confirmation dialog;
                 // toggling a label alone left the action with no effect at all.
+                id: emptyButton
                 onClicked: confirmEmpty.open()
                 objectName: "trashEmptyButton"
                 text: qsTr("Empty the trash…")
@@ -451,8 +450,14 @@ Dialog {
     Dialog {
         id: confirmEmpty
         onOpened: emptyCancel.forceActiveFocus()
-        onClosed: if (panel.opened)
-                      Qt.callLater(panel.focusPurgeAction)
+        onClosed: Qt.callLater(() => {
+            if (!panel.opened || panel.confirming)
+                return;
+            if (emptyButton.enabled && !trashModel.purgeActive)
+                emptyButton.forceActiveFocus();
+            else
+                panel.focusPurgeAction();
+        })
         closePolicy: Popup.CloseOnEscape
         objectName: "trashEmptyConfirm"
         parent: Overlay.overlay
@@ -489,7 +494,7 @@ Dialog {
                         trashModel.emptyAll();
                         Qt.callLater(() => {
                             if (panel.opened)
-                                Qt.callLater(panel.focusPurgeAction);
+                                panel.focusNeighbourAfterRemoval(0);
                         });
                     }
                     objectName: "trashEmptyConfirmButton"
@@ -526,8 +531,14 @@ Dialog {
     Dialog {
         id: purgeDialog
         onOpened: purgeCancel.forceActiveFocus()
-        onClosed: if (panel.opened)
-                      Qt.callLater(panel.focusPurgeAction)
+        onClosed: Qt.callLater(() => {
+            if (!panel.opened || panel.confirming)
+                return;
+            if (!trashModel.purgeActive && !panel.entries.length)
+                closeButton.forceActiveFocus();
+            else
+                panel.focusNeighbourAfterRemoval(panel.removedIndex);
+        })
         closePolicy: Popup.CloseOnEscape
         objectName: "trashPurgeConfirm"
         parent: Overlay.overlay
