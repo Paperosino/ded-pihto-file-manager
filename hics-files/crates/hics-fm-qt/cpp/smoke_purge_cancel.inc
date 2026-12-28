@@ -69,7 +69,22 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_PURGE_CANCEL"))
             }
         }
         break;
-    case 4: {
+    case 4:
+        // Stop keeps the panel open. Escape rejects it and requests the same
+        // cancellation. Reopen through the toolbar before releasing unlinkat.
+        if (mode == 2) {
+            if (panel->property("visible").toBool()) break;
+            if (!active || !cancelled || QFileInfo::exists("/work/released")) {
+                fail("Escape closed without cancelling"); return;
+            }
+            if (!click("trashButton")) break;
+            ++m_purgeStage;
+            break;
+        }
+        ++m_purgeStage;
+        break;
+    case 5: {
+        if (mode == 2 && !panel->property("opened").toBool()) break;
         if (!active || !cancelled || !panel->property("opened").toBool()
             || QFileInfo::exists("/work/released")) { fail("cancellation"); return; }
         QFile release("/work/release");
@@ -77,7 +92,7 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_PURGE_CANCEL"))
         ++m_purgeStage;
         break;
     }
-    case 5:
+    case 6:
         if (busy || active) break;
         if (count != 2 || !cancelled || done != 1 || !progressMatches()
             || !trash->property("error").toString().isEmpty() || !panel->property("opened").toBool()
