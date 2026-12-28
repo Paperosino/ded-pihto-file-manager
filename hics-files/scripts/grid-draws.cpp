@@ -1,7 +1,10 @@
 // Test-only preload for test-grid-draws.py, paired with qa/atlas/count.cpp.
 #include <QGuiApplication>
+#include <algorithm>
 #include <QKeyEvent>
 #include <QMap>
+#include <QPointer>
+#include <rhi/qrhi.h>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSet>
@@ -92,7 +95,9 @@ bool settled(QQuickItem *grid, const QRectF &area, Scene &scene, const QImage *s
         && fallback.size() == 128 && !ready.intersects(fallback);
 }
 
-int verify(QQuickItem *grid, const QImage &shot) {
+using Rows = QList<QPair<QPointer<QQuickItem>, QString>>;
+
+int verify(QQuickItem *grid, const QImage &shot, Rows *visible = nullptr) {
     QList<QQuickItem *> images;
     collect(grid, "gridCachedThumbnail", images);
     QSet<QString> names;
@@ -124,22 +129,78 @@ int verify(QQuickItem *grid, const QImage &shot) {
         if (color.alpha() != 255 || qAbs(color.red() - (n % 8) * 32) > 1
             || qAbs(color.green() - ((n / 8) % 8) * 32) > 1
             || qAbs(color.blue() - (n / 64) * 64 - 32) > 1) continue;
+        if (visible) visible->append({row, name});
         names.insert(name);
         centers.insert(p);
     }
     return names.size();
 }
 
+// Require an actual live delegate to change URI, not a recycled address.
+// Only rows with both a matching caption and a sampled fixture pixel count.
+struct ScrollProbe {
+    int step = 0;
+    int reused = 0;
+    int polls = 0;
+    Rows history;
+    void sample(QQuickWindow *window, QQuickItem *grid, const QImage &shot) {
+        Rows rows;
+        const int checked = verify(grid, shot, &rows);
+        const bool bottom = step % 2;
+        auto *view = window->findChild<QQuickItem *>("folderView");
+        if (++polls % 20 == 0) {
+            qInfo() << "waiting scroll" << step << "checked" << checked
+                    << "index" << grid->property("currentIndex")
+                    << "offset" << grid->property("contentY") << grid->property("contentHeight")
+                    << "focus" << window->activeFocusItem()
+                    << "first/last" << rows.value(0).second << rows.value(checked-1).second;
+            shot.save(qEnvironmentVariable("TMPDIR") + "/waiting.png");
+        }
+        auto *model = window->findChild<QObject *>("folderModel");
+        if (!view || !view->hasActiveFocus() || view->property("switching").toBool() ||
+            !model || model->property("busy").toBool() || model->property("refreshing").toBool() ||
+            model->property("sorting").toBool() || grid->property("moving").toBool() ||
+            view->property("currentIndex").toInt() != (bottom ? 255 : 0)) return;
+        const QString edge = bottom ? "255.png" : "000.png";
+        if (checked < 4 || !std::any_of(rows.begin(), rows.end(), [&](const auto &row) {
+                return row.second == edge;
+            })) return;
+        for (const auto &current : rows) {
+            for (const auto &old : history) {
+                if (old.first && old.first == current.first && old.second != current.second) {
+                    ++reused;
+                    break;
+                }
+            }
+        }
+        // The reused row can finish decoding after the edge row.
+        if (step == 4 && !reused) return;
+        history.append(rows);
+        qInfo("SCROLL step=%d edge=%s verified=%d reused=%d",
+              step, qPrintable(edge), checked, reused);
+        if (++step == 5) {
+            QCoreApplication::exit(0);
+            return;
+        }
+        for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+            QKeyEvent key(type, bottom ? Qt::Key_Home : Qt::Key_End, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &key);
+        }
+    }
+};
+
 void start() {
     if (qgetenv("HICS_GRID_DRAWS") != "1") return;
     qunsetenv("LD_PRELOAD");
     qunsetenv("HICS_GRID_DRAWS");
+    const bool scroll = qEnvironmentVariableIsSet("HICS_GRID_SCROLL");
+    qunsetenv("HICS_GRID_SCROLL");
     auto *timer = new QTimer(QCoreApplication::instance());
-    QObject::connect(timer, &QTimer::timeout, timer, [timer, sent = false]() mutable {
+    QObject::connect(timer, &QTimer::timeout, timer, [timer, scroll, probe = ScrollProbe{}, sent = false, reported = false]() mutable {
         for (auto *top : QGuiApplication::topLevelWindows()) {
             auto *window = qobject_cast<QQuickWindow *>(top);
             if (!window || !window->isVisible()) continue;
-            window->resize(3840, 2160);
+            window->resize(scroll ? QSize(900, 600) : QSize(3840, 2160));
             auto *dialog = window->findChild<QObject *>("telemetryDialog");
             const bool modal = dialog && dialog->property("visible").toBool();
             if (modal || !sent) {
@@ -160,6 +221,15 @@ void start() {
             const auto area = grid->mapRectToScene(grid->boundingRect());
             if (!root->boundingRect().contains(area)) continue;
             const auto full = window->grabWindow();
+            if (!reported && window->rhi()) {
+                const auto info = window->rhi()->driverInfo();
+                qInfo("DEVICE type=%d renderer=%s", int(info.deviceType), info.deviceName.constData());
+                reported = true;
+            }
+            if (scroll) {
+                probe.sample(window, grid, full);
+                return;
+            }
             const int count = verify(grid, full);
             Scene reference;
             if (count != 128 || !settled(grid, area, reference, &full)) continue;

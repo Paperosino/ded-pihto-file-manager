@@ -3,12 +3,25 @@ import re
 
 
 def validate(log):
+    steps = reused = 0
     full = 0
     counts = []
     totals = []
     peak = None
     for line in log.splitlines():
-        if line.startswith("FULL verified="):
+        if line.startswith("SCROLL "):
+            match = re.fullmatch(r"SCROLL step=(\d+) edge=(000|255)\.png verified=(\d+) reused=(\d+)", line)
+            if not match or full:
+                raise ValueError("unexpected scroll record")
+            index, edge, count, changed = map(int, match.groups())
+            if (index != steps or edge != 255 * (steps % 2) or not 4 <= count <= 128
+                    or not reused <= changed <= reused + count or (not steps and changed)):
+                raise ValueError("invalid scroll observation")
+            steps += 1
+            reused = changed
+        elif line.startswith("FULL verified="):
+            if steps != 5 or not reused:
+                raise ValueError("missing scroll or delegate reuse")
             if counts or full:
                 raise ValueError("unexpected full-window sample")
             full = 128 if line == "FULL verified=128 fallback=128" else 0

@@ -1,5 +1,6 @@
 """Independent transcripts for the thumbnail layer and full-window probes."""
 from pathlib import Path
+import re
 import subprocess
 import unittest
 
@@ -29,11 +30,17 @@ class AtlasContract(unittest.TestCase):
 
     def test_real_grid_requires_complete_samples_and_individual_budget(self):
         frames = [f"ATLAS frame={i} draw=1 indexed=3 total=4" for i in range(1, 11)]
-        lines = ["FULL verified=128 fallback=128", "GRID verified=128 fallback=128",
+        scroll = [f"SCROLL step={i} edge={255*(i%2):03}.png verified=8 reused={i}" for i in range(5)]
+        lines = [*scroll, "FULL verified=128 fallback=128", "GRID verified=128 fallback=128",
                  *frames, "GRID verified=128 fallback=128", "GRID peak=4"]
         text = "\n".join(lines)
         audit_script("script:atlas-grid", text)
         for bad in [*["\n".join(lines[:i] + lines[i+1:]) for i in range(len(lines))],
+                    text.replace("edge=255.png", "edge=000.png", 1),
+                    text.replace("verified=8", "verified=0", 1),
+                    text.replace("reused=0", "reused=1", 1),
+                    text.replace("reused=4", "reused=45"),
+                    re.sub("reused=[0-9]+", "reused=0", text),
                     text.replace("verified=128 fallback=128", "verified=127", 1),
                     text.replace("GRID verified=128 fallback=128", "GRID verified=127", 1),
                     text.replace("GRID verified=128 fallback=128", "GRID verified=129"),
@@ -49,10 +56,11 @@ class AtlasContract(unittest.TestCase):
         lines = ["PASS atlas draw meter controls (1, 4, 5, software refused, null refused)"]
         for scale in ("1", "1.5", "2"):
             lines += ["100 thumbnail nodes: two pixel checks, peak 2",
+                      "64 cells released and rebound while second page stayed intact",
                       "PASS atlas slots and pixels scale=" + scale]
         text = "\n".join(lines)
         audit_script("script:atlas-scene", text)
-        for invalid in [text.replace("peak 2", "peak 5", 1), text.replace("peak 2", "peak 0", 1),
+        for invalid in [text.replace("64 cells", "63 cells", 1), text.replace("peak 2", "peak 5", 1), text.replace("peak 2", "peak 0", 1),
                         text.replace("scale=1.5", "scale=1"), "\n".join(lines[1:])]:
             with self.assertRaises(ValueError):
                 audit_script("script:atlas-scene", invalid)

@@ -54,6 +54,17 @@ def main():
                     "-ldl", "-o", probe, *shlex.split(pkg("--cflags", "--libs", "Qt6Quick"))],
                    check=True, env=env)
     env.update(LD_PRELOAD=str(probe), HICS_GRID_DRAWS="1")
+    # Exercise reuse in a separate process, preserving a clean profile for
+    # the full-size measurement and never inheriting a saved scroll position.
+    scroll = out / "scroll.log"
+    scroll_env = dict(env, HICS_GRID_SCROLL="1")
+    for key in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+        folder = out / ("scroll-" + key)
+        folder.mkdir(mode=0o700)
+        scroll_env[key] = str(folder)
+    with scroll.open("wb") as stream:
+        subprocess.run([app], cwd=out, env=scroll_env, stdout=stream, stderr=subprocess.STDOUT,
+                       check=True, timeout=55)
     log = out / "app.log"
     with log.open("wb") as stream:
         subprocess.run([app], cwd=out, env=env, stdout=stream, stderr=subprocess.STDOUT,
@@ -61,9 +72,9 @@ def main():
     for name in ("full.png", "before.png", "after.png"):
         with Image.open(out / name) as shot:
             shot.verify()
-    raw = log.read_text(errors="replace")
+    raw = scroll.read_text(errors="replace") + "\n" + log.read_text(errors="replace")
     for line in raw.splitlines():
-        if line.startswith(("FULL verified=", "GRID verified=", "ATLAS frame=", "GRID peak=")):
+        if line.startswith(("SCROLL step=", "DEVICE type=", "FULL verified=", "GRID verified=", "ATLAS frame=", "GRID peak=")):
             print(line)
     counts, frames, peak = validate(raw)
     print(f"stationary isolated grid, verified={counts}, frames={frames}, peak={peak}")

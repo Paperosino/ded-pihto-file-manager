@@ -49,6 +49,7 @@ int main(int argc, char **argv) {
     std::array<Cell, capacity + 1> assigned{};
     int waiting = -1, released = -1;
     QSharedPointer<QQuickItemGrabResult> pending;
+    std::set<int> retired;
     int peak = -1;
     int stage = 0;
     QObject::connect(&window, &QQuickWindow::frameSwapped, &app, [&] {
@@ -56,7 +57,7 @@ int main(int argc, char **argv) {
         std::set<Cell> cells;
         for (int i = 0; i < count; ++i) {
             auto *item = items[i];
-            if (i == released || i == waiting) {
+            if (i == released || i == waiting || (stage == 21 && retired.count(i))) {
                 if (item->ready() || item->atlasPage() != -1 || item->atlasSlot() != -1)
                     qFatal("unexpected allocation for item %d at stage %d", i, stage);
                 continue;
@@ -66,7 +67,9 @@ int main(int argc, char **argv) {
             if (page < 0 || page > 1 || slot < 0 || slot >= 64 ||
                 !cells.emplace(page, slot).second) qFatal("invalid or duplicate slot");
             if (stage == 10) assigned[i] = {page, slot};
-            if (stage > 10 && assigned[i] != Cell{page, slot})
+            if (stage == 22 && retired.count(i)) {
+                if (page != 0) qFatal("rebound cell escaped the freed page");
+            } else if (stage > 10 && assigned[i] != Cell{page, slot})
                 qFatal("unexpected slot change for item %d at stage %d", i, stage);
         }
         if (stage == 0) start(&window);
@@ -76,7 +79,7 @@ int main(int argc, char **argv) {
             if (peak <= 0 || peak > 4) { stage = -1; app.exit(3); return; }
         }
         if (stage == 4 || stage == 9 || stage == 10 || stage == 14 ||
-            stage == 15 || stage == 19 || stage == 20) {
+            stage == 15 || stage == 19 || stage >= 20) {
             // The offscreen GLX window surface can be clipped to the logical
             // size at fractional DPR. Read the full scene into its own target.
             if (!pending) {
@@ -96,7 +99,8 @@ int main(int argc, char **argv) {
             for (int i = 0; i < count; ++i) {
                 const auto got = shot.pixelColor((items[i]->position() + QPointF(16,16)).toPoint()
                                                  * shot.devicePixelRatio());
-                const auto expected = i == released || i == waiting ? QColor(Qt::black) : colors[i];
+                const auto expected = i == released || i == waiting || (stage == 21 && retired.count(i))
+                    ? QColor(Qt::black) : colors[i];
                 if (got.rgb() != expected.rgb()) shot.save(qEnvironmentVariable("TMPDIR") + "/failure.png");
                 if (got.rgb() != expected.rgb())
                     qFatal("frame %d item %d expected %x got %x", stage, i, expected.rgb(), got.rgb());
@@ -129,8 +133,20 @@ int main(int argc, char **argv) {
                 waiting = released;
                 released = -1;
                 bind(waiting, 2);
+            } else if (stage == 20) {
+                for (int i = 0; i < count; ++i) {
+                    if (i == released || assigned[i].first != 0) continue;
+                    retired.insert(i);
+                    items[i]->setTextureKey(QUrl());
+                    hics::release_preview(tickets[i]);
+                    tickets[i] = 0;
+                }
+                if (retired.size() != 64) qFatal("expected one complete page");
+            } else if (stage == 21) {
+                for (int i : retired) bind(i, 2);
             } else {
                 stage = -1;
+                qInfo("64 cells released and rebound while second page stayed intact");
                 qInfo("128 slots: overflow waited and reused a released slot on each page");
                 app.exit(0);
                 return;

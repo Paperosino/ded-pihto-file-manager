@@ -22,21 +22,25 @@ QPoint origin(int slot) { return {slot % columns * cell, slot / columns * cell};
 
 // Render-thread only. The texture's identity stays fixed while new tickets
 // arrive. Upload just the changed rectangles before the next sampled draw.
-class Page final : public QSGTexture {
+class AtlasTexture final : public QSGTexture {
 public:
-    explicit Page(QRhi *rhi) : gpu(rhi->newTexture(QRhiTexture::RGBA8, extent)) {
+    // Two logical 2048-square pages can share one binding. No frame-sized
+    // compositing pass: each dirty cell is still uploaded exactly once.
+    AtlasTexture(QRhi *rhi, int pages)
+        : dimensions(extent.width(), extent.height() * pages),
+          gpu(rhi->newTexture(QRhiTexture::RGBA8, dimensions)) {
         if (gpu && !gpu->create())
             gpu.reset();
     }
     qint64 comparisonKey() const override { return reinterpret_cast<qintptr>(gpu.get()); }
     QRhiTexture *rhiTexture() const override { return gpu.get(); }
-    QSize textureSize() const override { return extent; }
+    QSize textureSize() const override { return dimensions; }
     bool hasAlphaChannel() const override { return true; }
     bool hasMipmaps() const override { return false; }
     void commitTextureOperations(QRhi *, QRhiResourceUpdateBatch *batch) override {
         if (!dirty) return;
         QList<QRhiTextureUploadEntry> uploads;
-        for (int i = 0; i < capacity; ++i) {
+        for (int i = 0; i < 2 * capacity; ++i) {
             if (pending[i].isNull()) continue;
             QRhiTextureSubresourceUploadDescription part(pending[i]);
             part.setDestinationTopLeft(origin(i));
@@ -49,15 +53,39 @@ public:
         description.setEntries(uploads.begin(), uploads.end());
         batch->uploadTexture(gpu.get(), description);
     }
-    std::array<QImage, capacity> pending;
-    std::array<bool, capacity> used{};
+    std::array<QImage, 2 * capacity> pending;
     bool dirty = false;
 private:
+    const QSize dimensions;
     std::unique_ptr<QRhiTexture> gpu;
+};
+
+struct Page {
+    std::shared_ptr<AtlasTexture> texture;
+    int base = 0;
+    std::array<bool, capacity> used{};
 };
 
 struct Atlas {
     std::array<std::unique_ptr<Page>, 2> pages;
+    std::unique_ptr<Page> allocate(QRhi *rhi, int index) const {
+        auto result = std::make_unique<Page>();
+        const auto &other = pages[1 - index];
+        if (other && other->texture->textureSize().height() == 2 * extent.height()) {
+            result->texture = other->texture;
+        } else if (!other && rhi->resourceLimit(QRhi::TextureSizeMax) >= 2 * extent.height()) {
+            result->texture = std::make_shared<AtlasTexture>(rhi, 2);
+            if (!result->texture->rhiTexture()) result->texture.reset();
+        }
+        if (result->texture) {
+            result->base = index * capacity;
+        } else {
+            result->texture = std::make_shared<AtlasTexture>(rhi, 1);
+            if (!result->texture->rhiTexture()) return {};
+        }
+        return result;
+    }
+
     // Waiters subscribe only when full. Destroying the pulse on release
     // wakes them through queued GUI connections, without a polling timer.
     std::unique_ptr<QObject> pulse;
@@ -88,9 +116,9 @@ struct Picture final : QSGNode {
         }
         if (page >= 0) {
             auto &storage = atlas->pages[page];
-            storage->pending[slot] = {};
+            storage->texture->pending[storage->base + slot] = {};
             storage->used[slot] = false;
-            // A live node on another page must not pin this GPU allocation.
+            // Drop the logical page. Shared storage lives until its last page goes away.
             if (std::find(storage->used.begin(), storage->used.end(), true) == storage->used.end())
                 storage.reset();
             atlas->pulse.reset();
@@ -117,11 +145,8 @@ struct Picture final : QSGNode {
         atlas = pagesFor(window);
         for (int p = 0; p < int(atlas->pages.size()); ++p) {
             auto &storage = atlas->pages[p];
-            if (!storage) storage = std::make_unique<Page>(rhi);
-            if (!storage->rhiTexture()) {
-                storage.reset();
-                return false;
-            }
+            if (!storage) storage = atlas->allocate(rhi, p);
+            if (!storage) return false;
             for (int i = 0; i < capacity; ++i) {
                 if (storage->used[i]) continue;
                 // Full cells have no room for a guard texel. Keep native resolution
@@ -141,16 +166,17 @@ struct Picture final : QSGNode {
                 // Atlas coordinates are physical texels, even for @2x sources.
                 painter.drawImage(QRect(offset, tile.size()), tile, tile.rect());
                 painter.end();
-                storage->pending[i] = std::move(padded);
-                storage->dirty = true;
+                const int physical = storage->base + i;
+                storage->texture->pending[physical] = std::move(padded);
+                storage->texture->dirty = true;
                 storage->used[i] = true;
                 page = p;
                 slot = i;
                 auto *image = new QSGSimpleTextureNode();
                 image->setOwnsTexture(false);
-                image->setTexture(storage.get());
+                image->setTexture(storage->texture.get());
                 image->setFiltering(guard ? QSGTexture::Linear : QSGTexture::Nearest);
-                image->setSourceRect(QRectF(origin(i) + offset, tile.size()));
+                image->setSourceRect(QRectF(origin(physical) + offset, tile.size()));
                 appendChildNode(image);
                 return true;
             }

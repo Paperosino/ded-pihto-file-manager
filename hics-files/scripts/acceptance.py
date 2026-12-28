@@ -591,6 +591,8 @@ def audit_script(stage,text):
                            *[f"PASS atlas slots and pixels scale={scale}" for scale in ("1","1.5","2")]])
         peaks=re.findall(r"^100 thumbnail nodes: two pixel checks, peak (\d+)$",text,re.M)
         require(len(peaks)==3 and all(0<int(p)<=4 for p in peaks),"invalid thumbnail layer draw count")
+        require(text.splitlines().count("64 cells released and rebound while second page stayed intact")==3,
+                "missing page release or surviving texture checks")
     elif stage=="script:atlas-grid":
         grid_draw_oracle.validate(text)
     elif stage=="script:atlas-window":

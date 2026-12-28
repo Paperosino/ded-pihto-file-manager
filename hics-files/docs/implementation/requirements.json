@@ -29917,7 +29917,7 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1312,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/thumbnail_item.cpp",
         "crates/hics-fm-qt/src/thumbnail_jobs.rs",
@@ -29927,9 +29927,13 @@
         "docs/implementation/audits/criteria/REQ-THM-066.json",
         "qa/atlas/README.md",
         "qa/atlas/items.cpp",
-        "qa/atlas/application.cpp"
-      ],
-      "remaining": "Отдельно измерить сетку приложения с делегатами и подтвердить не более четырёх команд на кадр. Прокрутка и повторное использование строк на реальном GPU остаются открытыми."
+        "qa/atlas/application.cpp",
+        "scripts/test-grid-draws.py",
+        "scripts/grid-draws.cpp",
+        "scripts/grid_draw_oracle.py",
+        "scripts/test-atlas-contract.py",
+        "docs/implementation/GRID_THUMBNAILS.md"
+      ]
     },
     {
       "id": "REQ-THM-067",

@@ -1,0 +1,72 @@
+{
+  "id": "REQ-THM-066",
+  "schema": 2,
+  "sources": "e89fc3f4fb828082b41c00d87ebe88ac0477504a94ed4100867a9f2c5096cbbf",
+  "requirement": "b8b95a6209ebae2c3bb025fb6e302f2fb8474bd273052567a318a9f03b20d6d1",
+  "matrix": "54dd54f71ada9e6703bc0332cd4feca73b18b38a34b06b916391d73d12285c65",
+  "spec": "1719c225a12d0ed87f17a339ce194322f71d29dd68102384f9e971855712e54f",
+  "status": "PASS",
+  "mode": "development",
+  "base": "cd8a887dd75b0a64c1fc50f484d0a1d0709963ef",
+  "binary": "5640b8e31311ae00adbcbfcca514ba8b07705e2ca1036703a41ccb2e6a7800a5",
+  "cli": "f4258b8a1c92af12e5378c83e69345b00e82fc68b248bec48ecd8b5ef105308b",
+  "environment": "34654c237e83da367db272956d48f273fbf80489d11ad85ed1739e51594b99a3",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1bbe1cbe2dd3616de369451ab8acdbd9ca69df101a4ce9b593a79549fedef3a6"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "9f49eac319a556a26a2fb887730d643d3676af2e0114000c3c5e4b9228f61b8d",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "708e358229727f6690719f68d98ab2b48e748b91a69ed873897e9bb1979baa33",
+      "cacheKey": "ca7fb2cf369d3afe36908b3cb84c7b567c55dda0826e92b6b5b547dc61aa0a76",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "266cbe17c5de1ce802318450c0f928b6caf43790faff73b006c8e59ee36aadfe",
+      "cacheKey": "a02cfdacec89caa07a85a4facb76e6421e099a296e170f6a8b937497c8475ff0",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "137c606a0aac108383e512b872e0047c41e10059e39842a4d24733ba6f8a17ce",
+      "cacheKey": "1fa23e100f58f9a8fd98f4fb488f283a6327ce20a27fb0449c715e52f6581b69",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::thumbnail_jobs::tests::row_revision_separates_inflight_decodes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "82e3d18bdc2b08f9c57e1ae8ba99b4d6a0087e63b14f25e185a3e0ff7309e032",
+      "cacheKey": "f9c30e14ec9e4b5ea5db9eacca1e00ee1efe08e2da359491d218fb11c0c13b3f",
+      "reused": false
+    },
+    "script:atlas-grid": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d78bc3679351c3a7f69a0aaffd78610571951e023edb604e9289aef7a3fb32c0"
+    },
+    "script:atlas-scene": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4f505786ca5a0ebb39510019eaa9c8c60012da50dcc7c5903ae8a7a168c0f18a"
+    },
+    "script:atlas-window": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1b95cfd1151dee657be60f6bb67c14c9ba605eaf45f02508bfd6f1e479b22fcb"
+    }
+  },
+  "frames": {}
+}
