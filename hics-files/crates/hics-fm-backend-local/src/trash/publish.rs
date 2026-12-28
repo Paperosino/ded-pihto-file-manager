@@ -1,9 +1,10 @@
 use super::*;
 
-pub(super) fn trash_impl(
+pub(crate) fn trash_impl(
     original: &Path,
     expected: Option<LocalIdentity>,
     context: Option<&hics_fm_vfs::OpContext>,
+    authorize: impl FnOnce() -> Result<(), VfsError>,
 ) -> Result<TrashedObject, VfsError> {
     if let Some(cx) = context {
         cx.check()?;
@@ -63,6 +64,12 @@ pub(super) fn trash_impl(
     let claim_dir = child_directory(&root, c"info", &info_dir)?;
     let target_dir = child_directory(&root, c"files", &files_dir)?;
     let name_raw = name;
+    // A worker waiting here has not created a description or moved the source.
+    // Revalidate after the parent has granted the mutation, before reserving a name.
+    authorize()?;
+    if expected.is_some() && observe_source(&parent, name_raw.as_bytes(), &uri)? != identity {
+        return Err(VfsError::SourceChanged { uri });
+    }
     let claim = claim_name(
         &files_dir,
         &info_dir,

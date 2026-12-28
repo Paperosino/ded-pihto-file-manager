@@ -457,19 +457,29 @@ fn the_move_into_files_uses_rename_noreplace() -> TestResult {
     // All three public entry points share the actual mutation body. Keep checking that
     // body after the checked API split, rather than only the delegating wrapper.
     assert!(
-        source.contains("trash_impl(original, None, None)"),
+        source.contains("trash_impl(original, None, None, || Ok(()))"),
         "ordinary trash bypassed the shared checked implementation"
     );
     assert!(
-        source.contains("trash_impl(original, Some(expected), None)"),
+        source.contains("trash_impl(original, Some(expected), None, || Ok(()))"),
         "checked trash bypassed expected identity"
     );
     assert!(
-        source.contains("trash_impl(original, Some(expected), Some(context))"),
+        source.contains("trash_impl(original, Some(expected), Some(context), || Ok(()))"),
         "cancellable trash bypassed identity or context"
+    );
+    let worker = include_str!("../src/mounted_read/deposit.rs");
+    assert!(
+        source.contains("use publish::trash_impl as trash_authorized;")
+            && worker
+                .contains("trash::trash_authorized(path, Some(expected), Some(cx), authorize)"),
+        "mounted trash bypassed identity, context or permission"
     );
     let publication = include_str!("../src/trash/publish.rs");
     let trash_fn = trash_function_source(publication).ok_or("complete trash_impl() must exist")?;
+    let permission = trash_fn.find("authorize()?").ok_or("missing authorization")?;
+    let reservation = trash_fn.find("claim_name(").ok_or("missing name reservation")?;
+    assert!(permission < reservation, "description created before permission");
     assert!(
         trash_fn.contains("rename_noreplace("),
         "trashing must move the object with renameat2(RENAME_NOREPLACE)"

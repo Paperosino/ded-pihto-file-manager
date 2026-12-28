@@ -19,10 +19,48 @@ static const struct { const char *path, *flag; } stalled[] = {
     {"/grant-cancel", "--hics-mounted-grant-size"},
     {NULL, NULL}
 };
+static int deposit(const char *path) {
+  return !strcmp(path, "put-before") || !strcmp(path, "put-success") ||
+         !strcmp(path, "put-cancel") || !strcmp(path, "put-timeout");
+}
+static int description(const char *name) {
+  return !strcmp(name, "Trash/info/put-success.trashinfo") ||
+         !strcmp(name, "Trash/info/put-cancel.trashinfo") ||
+         !strcmp(name, "Trash/info/put-timeout.trashinfo");
+}
+static int worker(const char *flag);
+static int direct_name(const char *name) {
+  return !strcmp(name,"direct-ok") || !strcmp(name,"direct-deny") ||
+         !strcmp(name,"direct-full") || !strcmp(name,"direct-late") ||
+         !strcmp(name,"direct-occupied");
+}
+static int capacity(const char *path,struct statvfs *st) {
+  (void)path;
+  if (fstatvfs(root,st)) return -errno;
+  if (!faccessat(root,"capacity-limited",F_OK,0)) {
+    st->f_blocks=65536;
+    st->f_frsize=st->f_bsize=4096;
+    st->f_bavail=st->f_bfree=2;
+  }
+  return 0;
+}
+static int length_change(const char *path,off_t size,struct fuse_file_info *fi) {
+  (void)fi;
+  if (!direct_name(path+1) || worker("--hics-mounted-copy")) return -EPERM;
+  int fd=openat(root,path+1,O_WRONLY|O_NOFOLLOW);
+  if(fd<0) return -errno;
+  int result=ftruncate(fd,size)?-errno:0;
+  close(fd);
+  return result;
+}
 static const char *component(const char *path) {
   for (int i = 0; stalled[i].path; ++i)
     if (!strcmp(path, stalled[i].path))
       return path + 1;
+  if (direct_name(path+1)) return path+1;
+  if (deposit(path+1) || description(path+1) ||
+      (!strncmp(path, "/Trash/files/", 13) && deposit(path+13)))
+    return path+1;
   if (!strcmp(path,"/restored") || !strcmp(path, "/Trash") || !strcmp(path, "/Trash/files") ||
       !strcmp(path, "/Trash/info") || !strcmp(path, "/Trash/files/receipt") ||
       !strcmp(path, "/Trash/info/receipt.trashinfo")) return path + 1;
@@ -99,6 +137,10 @@ static int attributes(const char *path, struct stat *st,
     int rc = directory_probe(name, stalled[i].flag);
     if (rc) return rc;
   }
+  if (!strcmp(name, "put-before") && !faccessat(root,"arm-put-before",F_OK,0)) {
+    int rc = directory_probe(name, "--hics-mounted-trash-put");
+    if (rc) return rc;
+  }
   if (!strncmp(name, "tree-", 5) && !faccessat(root, "armed", F_OK, 0)) {
     int rc = directory_probe(name, "--hics-mounted-check-tree");
     if (rc)
@@ -135,6 +177,8 @@ static int acknowledge(const char *name, const char *scenario) {
 static int change_mode(const char *path, mode_t mode, struct fuse_file_info *fi) {
   (void)fi;
   const char *name = component(path);
+  if (name && direct_name(name) && !worker("--hics-mounted-copy"))
+    return fchmodat(root,name,mode,0) ? -errno : 0;
   if (!name || (!strncmp(name, "meta-", 5)
                     ? worker("--hics-mounted-directory-metadata")
                     : (strncmp(name, "mode-", 5) || worker("--hics-mounted-chmod"))))
@@ -292,6 +336,11 @@ static int symlink_file(const char *value, const char *path) {
 }
 static int move_entry(const char *from, const char *to, unsigned flags) {
   const char *src = component(from), *dst = component(to);
+  if (src && dst && deposit(src) && !strncmp(dst,"Trash/files/",12) &&
+      !strcmp(src,dst+12) && flags == RENAME_NOREPLACE && !worker("--hics-mounted-trash-put")) {
+    if (renameat2(root, src, root, dst, flags)) return -errno;
+    return acknowledge(src,src+4);
+  }
   if (!strcmp(from, "/Trash/files/receipt") && !strcmp(to, "/restored") &&
       flags == RENAME_NOREPLACE && !worker("--hics-mounted-restore"))
     return renameat2(root, src, root, dst, flags) ? -errno : 0;
@@ -309,6 +358,13 @@ static int publish(const char *path, mode_t mode, struct fuse_file_info *fi) {
   const char *name = component(path);
   if (!name || !strcmp(name, "."))
     return -EINVAL;
+  if (fi && ((description(name) && !worker("--hics-mounted-trash-put")) ||
+             (direct_name(name) && !worker("--hics-mounted-copy")))) {
+    int fd = openat(root,name,O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW,mode);
+    if (fd < 0) return -errno;
+    close(fd);
+    return 0;
+  }
   int rc = worker(fi ? "--hics-mounted-create-file" : "--hics-mounted-mkdir");
   if (rc)
     return rc;
@@ -324,6 +380,24 @@ static int publish(const char *path, mode_t mode, struct fuse_file_info *fi) {
     return -errno;
   const char *scenario = fi ? name + 5 : name;
   return acknowledge(name, scenario);
+}
+static int write_info(const char *path, const char *data, size_t count,
+                      off_t offset, struct fuse_file_info *fi) {
+  (void)fi;
+  if (direct_name(path+1)) {
+    if (worker("--hics-mounted-copy")) return -EPERM;
+    if (!strcmp(path,"/direct-full")) return -ENOSPC;
+    if (!strcmp(path,"/direct-late")) {
+      int rc=directory_probe(path+1,"--hics-mounted-copy");
+      if (rc) return rc;
+    }
+  } else if (!description(path+1) || worker("--hics-mounted-trash-put")) return -EPERM;
+  int fd=openat(root,path+1,O_WRONLY|O_NOFOLLOW);
+  if (fd<0) return -errno;
+  int n=(int)pwrite(fd,data,count,offset);
+  int result=n<0?-errno:n;
+  close(fd);
+  return result;
 }
 static int create_folder(const char *path, mode_t mode) {
   return publish(path, mode, NULL);
@@ -369,6 +443,9 @@ int main(int argc, char **argv) {
   const struct fuse_operations ops = {.init = configure,
                                       .getattr = attributes,
                                       .read = read_source,
+                                      .write = write_info,
+                                      .statfs = capacity,
+                                      .truncate = length_change,
                                       .readdir = panel_read,
                                       .chmod = change_mode,
                                       .getxattr = read_acl,

@@ -695,6 +695,7 @@ def plan(key, matrix, paths, strict=True):
         names.update(("script:mounted-read", "script:mounted-mkdir", "script:mounted-cancel", "script:nfs-squash",
                       "script:trash-cancel", "gui:TRASH",
                       "rust:hics-fm-qt:trash_model::tests::confirmed_snapshot_rejects_replaced_pairs",
+                      "rust:hics-fm-backend-local:mounted_read::deposit::tests::deposit_requires_permission_and_complete_anchors",
                       "rust:hics-fm-backend-local:mounted_read::recycled_view::tests::rejects_incomplete_and_trailing_panel_records",
                       "rust:hics-fm-backend-local:mounted_read::mkdir::tests::rejects_inconsistent_and_truncated_commit_receipts",
                       "rust:hics-fm-backend-local:mounted_read::entries::tests::mixed_batch_keeps_raw_names_missing_slots_and_links",

@@ -278,24 +278,11 @@ impl VfsBackend for LocalBackend {
         >,
     > {
         {
-            let future = {
-                let source = source.clone();
-                blocking::run_mutation(context, move |cx| {
-                    use std::os::unix::ffi::OsStrExt;
-                    let path =
-                        std::path::Path::new(std::ffi::OsStr::from_bytes(source.local_bytes()));
-                    let outcome = trash::trash_with_context(path, expected, cx)?;
-                    Uri::from_absolute_bytes(outcome.trashed.as_os_str().as_bytes())
-                        .map(|payload| hics_fm_vfs::TrashReceipt {
-                            payload,
-                            anchors: outcome.anchors,
-                        })
-                        .map_err(|error| VfsError::Published {
-                            uri: source,
-                            source: std::io::Error::other(error),
-                        })
-                })
-            };
+            let future = hics_fm_vfs::boxed_request(mounted_read::deposit::request(
+                source.clone(),
+                expected,
+                context,
+            ));
             hics_fm_vfs::telemetry::ListingScheme::File
                 .measure_request(hics_fm_vfs::telemetry::RequestOperation::TrashChecked, future)
         }

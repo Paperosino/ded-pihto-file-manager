@@ -1,6 +1,7 @@
 //! Bounded remote file operations. Paths stay out of argv and the environment.
 pub(crate) mod access;
 pub(crate) mod activation;
+pub(crate) mod deposit;
 pub(crate) mod directory;
 mod entries;
 pub(crate) mod links;
@@ -114,6 +115,12 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         return recycle::serve(operation, &input, &mut output);
+    }
+    if operation == deposit::FLAG {
+        if kind != FileType::Socket || offset != 0 || length != recycle::LIMIT {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return deposit::serve(&input, &mut output);
     }
     if operation == receipt::FLAG {
         if kind != FileType::Socket || offset != 0 || length != receipt::LIMIT {
@@ -281,6 +288,7 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | access::ACL
             | directory::TREE
             | receipt::FLAG
+            | deposit::FLAG
             | recycle::RESTORE
             | recycle::PURGE
             | recycled_view::LIST

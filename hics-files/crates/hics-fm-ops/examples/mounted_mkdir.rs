@@ -21,11 +21,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(exercise())
 }
 
+#[path = "mounted_mkdir/direct.rs"]
+mod direct;
+
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     links(true).await?;
     activation().await?;
     receipt().await?;
     transfer().await?;
+    direct::exercise().await?;
     for op in ["mode", "acls", "meta"] {
         access(op).await?;
     }
@@ -307,7 +311,9 @@ async fn journal_check(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let removing = matches!(
         &mutation,
-        Mutation::DeletePermanent { .. } | Mutation::RemoveEmptyDirectory { .. }
+        Mutation::Trash { .. }
+            | Mutation::DeletePermanent { .. }
+            | Mutation::RemoveEmptyDirectory { .. }
     );
     let backing = base.join("backing").join(leaf);
     let journal = base.join(leaf).join("undo.jsonl");
@@ -1200,7 +1206,8 @@ async fn receipt() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(fs::read(&sidecar)?, body);
     println!("PASS mounted receipt exact bytes, stale identity and wrong original");
     panel(&base, &entry).await?;
-    recycle(&base, entry, body).await
+    recycle(&base, entry, body).await?;
+    deposit(&base).await
 }
 
 async fn recycle(
@@ -1389,5 +1396,66 @@ async fn panel(
     assert_eq!(row.payload, Some((device, meta.ino(), meta.ctime(), meta.ctime_nsec())));
     assert_eq!(panel_size(true, cx()).await?, meta.blocks() * 512);
     println!("PASS mounted panel list cancellation, size timeout, local navigation and retry");
+    Ok(())
+}
+
+async fn deposit(base: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+    use std::fs;
+    let backing = base.join("backing");
+    let mount = base.join("mount");
+    let cx = || OpContext::new(DirGeneration(1));
+    for case in ["before", "success", "cancel", "timeout"] {
+        let leaf = format!("put-{case}");
+        let src = backing.join(&leaf);
+        let payload = backing.join("Trash/files").join(&leaf);
+        let info = backing.join("Trash/info").join(format!("{leaf}.trashinfo"));
+        fs::write(&src, b"trash bytes")?;
+        let source = Uri::from_absolute_bytes(mount.join(&leaf).as_os_str().as_bytes())?;
+        let expected = LocalBackend
+            .stat(&source, Follow::NoFollow, StatSync::Refresh, cx())
+            .await?
+            .local_identity
+            .ok_or("no source id")?;
+        if case == "before" {
+            let mut stale = expected;
+            stale.inode ^= 1;
+            let result = LocalBackend.trash_checked(&source, stale, cx()).await;
+            assert!(matches!(result, Err(VfsError::SourceChanged { .. })), "stale {result:?}");
+            let arm = backing.join("arm-put-before");
+            fs::write(&arm, b"")?;
+            let context = cx();
+            let mut op = LocalBackend.trash_checked(&source, expected, context.child());
+            timeout(Duration::from_secs(3), async {
+                while !backing.join("entered-put-before").try_exists()? {
+                    tokio::select! {
+                        result = &mut op => return Err(format!("early {case} {result:?}").into()),
+                        () = sleep(Duration::from_millis(10)) => {}
+                    }
+                }
+                Ok::<_, Box<dyn std::error::Error>>(())
+            })
+            .await??;
+            context.cancellation.cancel();
+            let result = timeout(Duration::from_secs(1), op).await;
+            fs::remove_file(arm)?;
+            fs::write(backing.join("release-put-before"), b"")?;
+            assert!(matches!(result?, Err(VfsError::Cancelled)), "unexpected pre-approval result");
+            assert_eq!(fs::read(&src)?, b"trash bytes");
+            assert!(
+                !payload.try_exists()? && !info.try_exists()?,
+                "cancelled deposit left artifacts"
+            );
+        } else {
+            journal_check(base, &leaf, case, cx(), Mutation::Trash { source, expected }).await?;
+            assert!(!src.try_exists()?, "published source remains");
+            assert_eq!(fs::read(&payload)?, b"trash bytes");
+            let description = fs::read_to_string(info)?;
+            assert!(
+                description.contains(&format!("Path={}\n", mount.join(&leaf).display())),
+                "wrong sidecar {description}"
+            );
+        }
+        println!("PASS mounted deposit {case} verified");
+    }
     Ok(())
 }

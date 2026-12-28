@@ -644,7 +644,16 @@ def audit_script(stage,text):
                            "PASS mounted receipt exact bytes, stale identity and wrong original",
                            "PASS mounted restore cancellation, no-clobber and completion",
                            "PASS mounted purge stale rejection, lost reply and completion",
-                           "PASS mounted panel list cancellation, size timeout, local navigation and retry"])
+                           "PASS mounted panel list cancellation, size timeout, local navigation and retry",
+                           "PASS mounted deposit before verified",
+                           "PASS mounted deposit success verified",
+                           "PASS mounted deposit cancel verified",
+                           "PASS mounted deposit timeout verified",
+                           "PASS mounted direct deny verified",
+                           "PASS mounted direct occupied verified",
+                           "PASS mounted direct ok verified",
+                           "PASS mounted direct full verified",
+                           "PASS mounted direct late verified"])
         exact_lines(text, [f"PASS mounted transfer {case} worker, progress and publication"
                            for case in ("ok", "grant", "pause", "cancel", "timeout", "conflict", "batch", "swap")])
     elif stage=="script:mounted-read":

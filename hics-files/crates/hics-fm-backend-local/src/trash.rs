@@ -471,7 +471,7 @@ fn inside_a_trash(path: &Path) -> Result<bool, VfsError> {
 /// leave an info file without an object but never an orphaned object; such an entry is
 /// reported by [`list`] instead of being guessed at.
 pub fn trash(original: &Path) -> Result<TrashedObject, VfsError> {
-    trash_impl(original, None, None)
+    trash_impl(original, None, None, || Ok(()))
 }
 
 /// Trash only a freshly observed match of the caller's captured no-follow identity.
@@ -480,7 +480,7 @@ pub fn trash(original: &Path) -> Result<TrashedObject, VfsError> {
 /// replacement in that syscall gap can still move another object. Identity is not a
 /// content snapshot. Cross-filesystem pathname copying is refused in this mode.
 pub fn trash_checked(original: &Path, expected: LocalIdentity) -> Result<TrashedObject, VfsError> {
-    trash_impl(original, Some(expected), None)
+    trash_impl(original, Some(expected), None, || Ok(()))
 }
 
 /// The operation remains cancellable up to the final rename. After publication
@@ -490,7 +490,7 @@ pub fn trash_with_context(
     expected: LocalIdentity,
     context: &hics_fm_vfs::OpContext,
 ) -> Result<TrashedObject, VfsError> {
-    trash_impl(original, Some(expected), Some(context))
+    trash_impl(original, Some(expected), Some(context), || Ok(()))
 }
 
 fn checked_source_error(error: VfsError, uri: &Uri) -> VfsError {
@@ -511,6 +511,7 @@ fn observe_source(dir: &File, name: &[u8], uri: &Uri) -> Result<LocalIdentity, V
 }
 
 mod publish;
+pub(crate) use publish::trash_impl as trash_authorized;
 use publish::trash_impl;
 
 /// A failed fallback and a failed rename have exactly one rollback owner.
