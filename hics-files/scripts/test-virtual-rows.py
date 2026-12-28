@@ -826,7 +826,12 @@ def scroll_grid(desktop, env, keyboard, pointer, rtl, report):
             if c.height < height:
                 continue
             crop = frame.crop((c.x, c.y, c.x+c.width, c.y+c.height))
-            if dict((c, n) for n, c in crop.getcolors(crop.width*crop.height)).get(color, 0) < 256:
+            pixels = dict((c, n) for n, c in crop.getcolors(crop.width*crop.height))
+            if pixels.get(color, 0) < 256:
+                sample = (page, c.x, c.y, c.width, c.height, pixels.get(color, 0))
+                if getattr(rendered, "last", None) != sample:
+                    print("insufficient thumbnail pixels", sample, flush=True)
+                    rendered.last = sample
                 return False
         return True
 
@@ -907,7 +912,14 @@ def run(root, rtl, check_activation=False, scroll=False, keys_only=False, record
         output = stack.enter_context(trace.open('wb'))
         if check_activation:
             env["WAYLAND_DEBUG"] = "client"
-        app = subprocess.Popen([sys.argv[1]], stderr=output, env=dict(env, QT_ACCESSIBILITY='1', QT_LINUX_ACCESSIBILITY_ALWAYS_ON='1',
+        app_env = env.copy()
+        if recorder and "HICS_AT_QT_RUNTIME" in os.environ:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tooling/qt-wayland-runtime"))
+            from runtime_validation import validate_runtime
+            runtime = validate_runtime(Path(os.environ["HICS_AT_QT_RUNTIME"]))
+            app_env["LD_LIBRARY_PATH"] = runtime.library_path
+            app_env["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(runtime.qpa_platform_plugin_path)
+        app = subprocess.Popen([sys.argv[1]], stderr=output, env=dict(app_env, QT_ACCESSIBILITY='1', QT_LINUX_ACCESSIBILITY_ALWAYS_ON='1',
             WAYLAND_DISPLAY='wayland-0', QT_QPA_PLATFORM='wayland', QT_QUICK_BACKEND='software',
             HICS_FM_FORCE_RTL=str(rtl), HICS_FM_UI_LANGUAGE='en'))
         stack.callback(stop,app)

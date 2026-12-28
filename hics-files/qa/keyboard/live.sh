@@ -2,6 +2,7 @@
 # REQ-TEST-082. Caller holds qa.lock. One private seat per suite, no host input.
 set -euo pipefail
 umask 077
+runtime=${HICS_AT_QT_RUNTIME:-/var/tmp/dpfm/hics-qt-wayland-v2-6.12.1/runtime}
 app=$(realpath -e "$1")
 run=$(realpath -m "$2")
 mkdir -m 700 "$run/km"
@@ -11,7 +12,7 @@ failed=0
 for suite in controls grid keys; do
     mkdir "$work/$suite" "$run/failures-$suite"
     timeout -k 5 150 env -i HOME="$work/$suite" TMPDIR="$work/$suite" PATH="$PATH" \
-        XDG_RUNTIME_DIR="$work/$suite" HICS_AT_FAILURES="$run/failures-$suite" GIO_USE_VFS=local LANG=C.UTF-8 \
+        HICS_AT_QT_RUNTIME="$runtime" XDG_RUNTIME_DIR="$work/$suite" HICS_AT_FAILURES="$run/failures-$suite" GIO_USE_VFS=local LANG=C.UTF-8 \
         dbus-run-session -- bash -eu -c '
             /usr/lib/at-spi2-registryd &
             registry=$!

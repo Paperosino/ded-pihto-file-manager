@@ -73,6 +73,10 @@ static void probe(QQuickWindow *original, QQmlEngine *engine) {
                 reason ? qPrintable(reason->property("text").toString())
                        : "<missing label>");
       }
+      for (auto *item = w->activeFocusItem(); item; item = item->parentItem())
+        fprintf(stderr, "focus ancestor %s %s active=%d visible=%d\n",
+                item->metaObject()->className(), qPrintable(item->objectName()),
+                item->hasActiveFocus(), item->isVisible());
       std::exit(1);
     }
   };
@@ -242,8 +246,12 @@ static void probe(QQuickWindow *original, QQmlEngine *engine) {
   wait([&] { return w->property("splitOpen").toBool() && secondaryFocused(); },
        "open split");
   auto placesFocused = [&] {
-    return w->activeFocusItem() &&
-           w->activeFocusItem()->objectName() == "placesList";
+    // ListView is a focus scope. The keyboard receiver can be its delegate.
+    for (auto *item = w->activeFocusItem(); item; item = item->parentItem()) {
+      if (item->objectName() == "placesList")
+        return item->isVisible() && item->isEnabled() && item->hasActiveFocus();
+    }
+    return false;
   };
   auto fromHeader = [&] {
     QTest::keyClick(w, Qt::Key_L, Qt::ControlModifier);
