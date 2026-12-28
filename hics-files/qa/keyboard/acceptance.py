@@ -98,7 +98,7 @@ def implementation_texts(root: Path):
 # QML block helpers (strings and comments are skipped so braces stay balanced)
 # ---------------------------------------------------------------------------
 
-def find_matching_brace(text: str, open_index: int) -> int:
+def find_matching_brace(text: str, open_index: int, pair: str = "{}") -> int:
     depth = 0
     i = open_index
     n = len(text)
@@ -137,9 +137,9 @@ def find_matching_brace(text: str, open_index: int) -> int:
             state = c
             i += 1
             continue
-        if c == "{":
+        if c == pair[0]:
             depth += 1
-        elif c == "}":
+        elif c == pair[1]:
             depth -= 1
             if depth == 0:
                 return i
@@ -632,6 +632,27 @@ REQUIRED_FKEYS = [f"F{i}" for i in range(1, 12)] + ["Shift+F10"]
 
 def parse_string_list(expression: str) -> list[str]:
     return re.findall(r'"([^"]+)"', expression)
+
+
+def expand_indexed_bindings(text: str) -> str:
+    """Materialize literal index+1 key templates before extracting quoted chords."""
+    spans = []
+    patterns = [
+        (r'Array\.from\(\{length:\s*(\d+)\},\s*\(_, index\)\s*=>\s*(action\()', "()"),
+        (r'Instantiator\s*\{\s*model:\s*(\d+)\s*delegate:\s*(Shortcut\s*\{)', "{}"),
+    ]
+    for pattern, pair in patterns:
+        for match in re.finditer(pattern, text):
+            start = match.start(2)
+            end = find_matching_brace(text, match.end() - 1, pair) + 1
+            template = text[start:end]
+            if 0 < int(match[1]) <= 99 and '" + (index + 1)' in template:
+                spans.append((start, end, "\n".join(
+                    template.replace('" + (index + 1)', f'{number}"')
+                    for number in range(1, int(match[1]) + 1))))
+    for start, end, replacement in sorted(spans, reverse=True):
+        text = text[:start] + replacement + text[end:]
+    return text
 
 
 def parse_registry(text: str):
@@ -1720,7 +1741,8 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     )
 
     # --- Registry / shortcuts -------------------------------------------------
-    actions, window_vars, registry_info = parse_registry(core)
+    bindings = expand_indexed_bindings(core)
+    actions, window_vars, registry_info = parse_registry(bindings)
     if actions is None:
         report.fail("REQ-KBD-040", "action-registry", "ActionRegistry component not found in HicsFileManager.qml")
         report.fail("REQ-KBD-046", "unique-bindings", "ActionRegistry component not found")
@@ -1729,7 +1751,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         shortcuts = []
         entries, action_chords, action_codes = [], {}, []
     else:
-        shortcuts = parse_shortcuts(core, window_vars)
+        shortcuts = parse_shortcuts(bindings, window_vars)
         entries, action_chords, action_codes = resolve_action_entries(actions, shortcuts)
         # FileView's direct key handlers are part of the product keymap too.
         if re.search(r"Qt\.Key_Menu", fileview) and re.search(r"Qt\.Key_F10", fileview):
