@@ -118,7 +118,7 @@ fn save_definition(
 }
 
 impl qobject::SearchModel {
-    fn save_to_places(mut self: Pin<&mut Self>, root: QString, query: QString, name: QString) {
+    fn save_to_places(self: Pin<&mut Self>, root: QString, query: QString, name: QString) {
         if *self.saving() {
             return;
         }
@@ -131,8 +131,17 @@ impl qobject::SearchModel {
         let qt = self.qt_thread();
         let (root, query, name) = (root.to_string(), query.to_string(), name.to_string());
         self.set_saving(true);
-        runtime.spawn_blocking(move || {
-            let success = save_definition(&paths, &root, query, name).is_some();
+        runtime.spawn(async move {
+            // Keep terminal delivery alive even if the blocking writer unwinds.
+            let success = match tokio::task::spawn_blocking(move || {
+                save_definition(&paths, &root, query, name)
+            }).await {
+                Ok(result) => result.is_some(),
+                Err(_) => {
+                    tracing::error!(target: "hics_files", op_id = "save_search", "saved search worker failed");
+                    false
+                },
+            };
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().set_saving(false);
