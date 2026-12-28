@@ -9665,9 +9665,16 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 200,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-core",
+        "scripts/check-hics-isolation.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-162.json",
+        "docs/implementation/OVERNIGHT_20261228.md"
+      ],
+      "remaining": "Перенести чтение палитры и запуск через hics-launch за трейты hics-fm-hics. Изменения runtime и Qt исключены из среза."
     },
     {
       "id": "REQ-INT-163",

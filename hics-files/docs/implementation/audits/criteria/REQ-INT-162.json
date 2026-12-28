@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-INT-162",
+  "spec": "| REQ-INT-162 | HICS-специфичный код MUST быть изолирован в `hics-fm-hics`; ядро MUST NOT знать о HICS. | MUST |",
+  "build": "4116fc86d06c5a3e770c776bb202d07506e77205",
+  "review": "На объединённом кандидате проверены границы core и прямые обращения к оболочке.",
+  "criteria": [
+    {
+      "condition": "Ядро не зависит от оболочки HICS",
+      "route": "Манифест и исходники core",
+      "check": "python3 -B scripts/check-hics-isolation.py --core-only",
+      "expected": "Нет прямых маркеров интеграции с оболочкой",
+      "observed": "Проверка маркеров прошла, зависимость core → hics-fm-hics отклонена проверкой графа.",
+      "probes": [],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Специфика оболочки изолирована в hics-fm-hics",
+      "verdict": "FAIL",
+      "reason": "Перенести чтение палитры и запуск через hics-launch за трейты hics-fm-hics. Изменения runtime и Qt исключены из среза.",
+      "check": "python3 -B scripts/check-hics-isolation.py",
+      "observed": "Код 1. Нет адаптера, прямые вызовы в palette.cpp:59 и desktop.rs:186,203."
+    }
+  ]
+}
