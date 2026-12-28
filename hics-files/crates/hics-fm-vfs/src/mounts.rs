@@ -331,6 +331,12 @@ pub fn unescape(mut bytes: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Both nodev and block-backed FUSE mounts depend on a userspace daemon.
+#[must_use]
+pub fn is_fuse(fs: &[u8]) -> bool {
+    matches!(fs, b"fuse" | b"fuseblk") || fs.starts_with(b"fuse.") || fs.starts_with(b"fuseblk.")
+}
+
 fn mount_record(line: &[u8]) -> Option<(std::path::PathBuf, Option<MountedKind>)> {
     let mut fields = line.split(|b| *b == b' ');
     let mount = unescape(fields.nth(4)?)?;
@@ -338,7 +344,7 @@ fn mount_record(line: &[u8]) -> Option<(std::path::PathBuf, Option<MountedKind>)
     let kind = match fields.next()? {
         b"cifs" | b"smb3" => Some(MountedKind::Smb),
         b"nfs" | b"nfs4" => Some(MountedKind::Nfs),
-        fs if fs.starts_with(b"fuse.") => Some(MountedKind::Fuse),
+        fs if is_fuse(fs) => Some(MountedKind::Fuse),
         _ => None,
     };
     Some((Path::new(OsStr::from_bytes(&mount)).to_owned(), kind))
@@ -555,7 +561,9 @@ mod tests {
             !MountPlan::default().allows_automatic_thumbnail(&remote),
             "missing mount map admitted a thumbnail"
         );
-        for kind in ["fuse.sshfs", "nfs4", "cifs", "fuse.gvfsd-fuse"] {
+        for kind in
+            ["fuse", "fuseblk", "fuseblk.ntfs", "fuse.sshfs", "nfs4", "cifs", "fuse.gvfsd-fuse"]
+        {
             let mount = format!(
                 "12 0 0:1 / /share rw - {kind} server rw\n13 0 0:2 / /share/cache rw - ext4 disk rw\n"
             );

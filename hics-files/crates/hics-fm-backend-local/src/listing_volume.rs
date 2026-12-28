@@ -78,14 +78,13 @@ pub(super) fn network(name: &[u8]) -> bool {
             | b"9p"
             | b"davfs"
             | b"davfs2"
-            | b"fuse"
             | b"ceph"
             | b"afs"
             | b"coda"
             | b"autofs"
             | b"virtiofs"
             | b"glusterfs"
-    ) || name.starts_with(b"fuse.")
+    ) || hics_fm_vfs::mounts::is_fuse(name)
 }
 pub(super) fn remote(file: &File) -> bool {
     filesystem(file).map_or(true, |name| network(&name))
@@ -108,8 +107,13 @@ mod tests {
         ] {
             assert_eq!(known(magic), Some(name.as_bytes()));
         }
-        for kind in ["cifs", "smb3", "nfs", "nfs4", "9p", "fuse.sshfs"] {
+        for kind in
+            ["cifs", "smb3", "nfs", "nfs4", "9p", "fuse", "fuseblk", "fuseblk.ntfs", "fuse.sshfs"]
+        {
             assert!(network(kind.as_bytes()), "unbounded filesystem {kind}");
+        }
+        for kind in ["fusectl", "fuseblk2", "ext4"] {
+            assert!(!network(kind.as_bytes()), "{kind}");
         }
         assert_eq!(known(0x65735546), None);
         let file = File::open("/proc/self")?;
