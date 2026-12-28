@@ -1,6 +1,7 @@
-//! Two-phase mounted mkdir. The worker cannot enter mkdirat until the caller
+//! Two-phase creation. The worker cannot create a file or directory until the caller
 //! accepts its pinned parent. Once authorised, loss of a reply is ambiguous.
 use super::{CHILDREN, launch, open, stat_wire};
+use crate::mkdir::Creation;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{LocalIdentity, OpContext, VfsError};
 use std::{
@@ -9,15 +10,21 @@ use std::{
 };
 
 pub(super) const FLAG: &str = "--hics-mounted-mkdir";
+pub(super) const FILE: &str = "--hics-mounted-create-file";
 pub(super) const MAX_REPLY: usize = 64;
 const READY: &[u8] = b"ready";
-const CREATE: &[u8] = b"mkdir";
+fn command(creation: Creation) -> (&'static str, &'static [u8]) {
+    match creation {
+        Creation::Directory(_) => (FLAG, b"mkdir"),
+        Creation::File(_) => (FILE, b"file"),
+    }
+}
 
 fn invalid() -> io::Error {
     io::ErrorKind::InvalidData.into()
 }
 
-fn authorize(input: &io::Stdin) -> io::Result<()> {
+fn authorize(input: &io::Stdin, token: &[u8]) -> io::Result<()> {
     let peer = UnixDatagram::from(rustix::io::dup(input)?);
     peer.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
     if peer.send(READY)? != READY.len() {
@@ -25,13 +32,18 @@ fn authorize(input: &io::Stdin) -> io::Result<()> {
     }
     let mut reply = [0; 6];
     let len = peer.recv(&mut reply)?;
-    if reply.get(..len) != Some(CREATE) {
+    if reply.get(..len) != Some(token) {
         return Err(invalid());
     }
     Ok(())
 }
 
-pub(super) fn serve(input: &io::Stdin, out: &mut impl Write, mode: u64) -> io::Result<()> {
+pub(super) fn serve(
+    operation: &str,
+    input: &io::Stdin,
+    out: &mut impl Write,
+    mode: u64,
+) -> io::Result<()> {
     let mode = u32::try_from(mode).map_err(|_| invalid())?;
     if mode & !0o777 != 0 {
         return Err(invalid());
@@ -41,11 +53,17 @@ pub(super) fn serve(input: &io::Stdin, out: &mut impl Write, mode: u64) -> io::R
     let mut packet = vec![0; MAX_REPLY];
     open::receive_packet(input, &mut packet)?;
     let expected = stat_wire::get_identity(&packet)?;
+    let creation = match operation {
+        FLAG => Creation::Directory(expected),
+        FILE => Creation::File(expected.ok_or_else(invalid)?),
+        _ => return Err(invalid()),
+    };
     let result = (|| {
         let (path, _) = crate::namespace::split_entry(&uri)?;
         let parent = crate::namespace::open(path, &uri)?;
-        crate::mkdir::perform(uri, parent, mode, expected, || {
-            authorize(input).map_err(|source| VfsError::Io { source, uri: None })
+        crate::mkdir::perform(uri, parent, mode, creation, || {
+            authorize(input, command(creation).1)
+                .map_err(|source| VfsError::Io { source, uri: None })
         })
     })();
     out.write_all(&0_i32.to_le_bytes())?;
@@ -89,7 +107,7 @@ fn uncertain(uri: &Uri) -> VfsError {
     // Engine::ambiguous_backend_error keeps this operation pending for recovery.
     VfsError::Io {
         uri: Some(uri.clone()),
-        source: io::Error::other("mounted mkdir outcome unknown"),
+        source: io::Error::other("mounted creation outcome unknown"),
     }
 }
 
@@ -140,18 +158,20 @@ fn decode(
 pub(crate) async fn request(
     uri: Uri,
     mode: u32,
-    expected: Option<LocalIdentity>,
+    creation: Creation,
     context: OpContext,
 ) -> Result<Option<LocalIdentity>, VfsError> {
+    let (flag, token) = command(creation);
+    let expected = creation.expected();
     let cx = crate::handle::bounded(context.child());
     let deadline =
-        cx.deadline.ok_or_else(|| VfsError::InvalidInput("missing mkdir deadline".into()))?;
+        cx.deadline.ok_or_else(|| VfsError::InvalidInput("missing creation deadline".into()))?;
     let mut sent = false;
     let operation = async {
         let permit = CHILDREN
             .acquire()
             .await
-            .map_err(|e| VfsError::worker_failure("mounted.mkdir.admit", e))?;
+            .map_err(|e| VfsError::worker_failure("mounted.creation.admit", e))?;
         let map = |e| VfsError::from_io(e, &uri);
         let (parent, child) = open::channel(uri.local_bytes()).map_err(map)?;
         let packet = stat_wire::put_identity(expected).map_err(map)?;
@@ -159,7 +179,7 @@ pub(crate) async fn request(
             return Err(map(invalid()));
         }
         let peer = tokio::net::UnixDatagram::from_std(parent).map_err(map)?;
-        let child = launch(permit, FLAG, u64::from(mode), MAX_REPLY, move || Ok(child));
+        let child = launch(permit, flag, u64::from(mode), MAX_REPLY, move || Ok(child));
         tokio::pin!(child);
         let mut buf = [0; 6];
         let result = tokio::select! {
@@ -171,7 +191,7 @@ pub(crate) async fn request(
                 cx.copy_step().await?;
                 peer.writable().await.map_err(map)?;
                 cx.check()?;
-                if peer.try_send(CREATE).map_err(map)? != CREATE.len() {
+                if peer.try_send(token).map_err(map)? != token.len() {
                     return Err(map(invalid()));
                 }
                 sent = true;

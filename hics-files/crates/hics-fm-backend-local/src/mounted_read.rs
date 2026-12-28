@@ -92,11 +92,11 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
-    if operation == mkdir::FLAG {
+    if matches!(operation, mkdir::FLAG | mkdir::FILE) {
         if kind != FileType::Socket || length != mkdir::MAX_REPLY {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        return mkdir::serve(&input, &mut output, offset);
+        return mkdir::serve(operation, &input, &mut output, offset);
     }
     if operation == entries::FLAG {
         if kind != FileType::Socket || length != entries::MAX_REPLY {
@@ -189,6 +189,7 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | open::LIST
             | open::GUARDED
             | mkdir::FLAG
+            | mkdir::FILE
             | entries::FLAG
             | stat::PINNED
             | stat::FLAG

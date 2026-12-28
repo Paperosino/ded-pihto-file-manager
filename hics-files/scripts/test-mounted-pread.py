@@ -43,25 +43,40 @@ def check_pinned_stat(app, fd, original):
             raise SystemExit("directory stat followed a replacement")
 
 
-def check_mkdir(app, work):
+def check_creation(app, work, file):
     # Test the packaged dispatch independently of the Rust client.
-    directory = Path(work) / "mkdir"
+    operation = "create-file" if file else "mkdir"
+    token, wrong = (b"file", b"mkdir") if file else (b"mkdir", b"file")
+    directory = Path(work) / operation
+    pinned = directory.with_name(operation + "-pinned")
     directory.mkdir()
     target = os.fsencode(directory) + b"/raw-\xff"
-    for permit in (b"no", b"mkdir!", b"mkdir"):
+    info = directory.stat()
+    identity = struct.pack("<BIIQBB", 1, os.major(info.st_dev), os.minor(info.st_dev),
+                           info.st_ino, 0, 0)
+    args = [app, "--hics-mounted-" + operation, str(os.getpid()), "384" if file else "448", "64"]
+    if file:
+        sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child:
+            sender.send(target)
+            sender.send(bytes(1))
+            refusal = subprocess.run(args, env={}, cwd="/", stdin=child, timeout=4,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if refusal.returncode != 1 or refusal.stdout or os.path.lexists(target):
+                raise SystemExit("create-file accepted missing parent identity")
+    for permit in (wrong, token + b"!", token):
         sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         with sender, child:
             sender.settimeout(4)
             sender.send(target)
-            sender.send(b"\x00")  # no expected parent
-            args = [app, "--hics-mounted-mkdir", str(os.getpid()), "448", "64"]
+            sender.send(identity if file else bytes(1))
             with subprocess.Popen(args, env={}, cwd="/", stdin=child,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
                 try:
                     if sender.recv(32) != b"ready" or os.path.lexists(target):
-                        raise SystemExit("mkdir published before authorisation")
-                    if permit == b"mkdir":
-                        directory.rename(directory.with_name("pinned"))
+                        raise SystemExit(f"{operation} published before authorisation")
+                    if permit == token:
+                        directory.rename(pinned)
                         directory.mkdir()
                     sender.send(permit)
                     data, _ = proc.communicate(timeout=5)
@@ -70,14 +85,21 @@ def check_mkdir(app, work):
                         proc.kill()
                         proc.wait()
                 if os.path.lexists(target) or proc.returncode != 47:
-                    raise SystemExit("mkdir escaped its original parent or worker failed")
-                if permit == b"mkdir":
-                    original = os.fsencode(Path(work) / "pinned") + b"/raw-\xff"
-                    if data != bytes(6) or not os.path.isdir(original):
+                    raise SystemExit(f"{operation} escaped its original parent or worker failed")
+                if permit == token:
+                    original = os.fsencode(pinned) + b"/raw-\xff"
+                    if file:
+                        actual = os.lstat(original)
+                        expected = struct.pack("<BIIQ", 1, os.major(actual.st_dev),
+                                               os.minor(actual.st_dev), actual.st_ino)
+                        if (not stat.S_ISREG(actual.st_mode) or actual.st_size or
+                                not data.startswith(bytes(5) + expected)):
+                            raise SystemExit("file type, size or worker identity mismatch")
+                    elif data != bytes(6) or not os.path.isdir(original):
                         raise SystemExit("mkdir lost pinned directory or raw name")
                 elif len(data) != 9 or data[:5] != bytes(4) + b"\x06":
                     raise SystemExit("invalid authorisation accepted")
-    print("PASS mounted mkdir: raw name, pinned parent and invalid authorisation")
+    print(f"PASS mounted {operation}: raw name, pinned parent and invalid authorisation")
 
 
 def check_entries(app, work):
@@ -385,7 +407,8 @@ def main(app):
     with tempfile.TemporaryDirectory() as work:
         check_open(app, work)
         check_entries(app, work)
-        check_mkdir(app, work)
+        check_creation(app, work, False)
+        check_creation(app, work, True)
         check_stat(app, work)
         check_space_path(app, work)
         path = Path(work) / "original"

@@ -11,6 +11,11 @@ static int root;
 static const char *component(const char *path) {
   if (!strcmp(path, "/"))
     return ".";
+  if (!strncmp(path, "/file-", 6) &&
+      (!strcmp(path + 6, "success") || !strcmp(path + 6, "cancel") ||
+       !strcmp(path + 6, "timeout") || !strcmp(path + 6, "sync-error") ||
+       !strcmp(path + 6, "parent-sync") || !strcmp(path + 6, "before")))
+    return path + 1;
   if (!strcmp(path, "/cancel") || !strcmp(path, "/timeout") ||
       !strcmp(path, "/before") || !strcmp(path, "/success") ||
       !strcmp(path, "/sync-error"))
@@ -25,7 +30,7 @@ static int attributes(const char *path, struct stat *st,
     return -ENOENT;
   return fstatat(root, name, st, AT_SYMLINK_NOFOLLOW) ? -errno : 0;
 }
-static int create_folder(const char *path, mode_t mode) {
+static int publish(const char *path, mode_t mode, struct fuse_file_info *fi) {
   const char *name = component(path);
   if (!name || !strcmp(name, "."))
     return -EINVAL;
@@ -37,11 +42,22 @@ static int create_folder(const char *path, mode_t mode) {
   ssize_t n = read(fd, args, sizeof(args) - 1);
   close(fd);
   size_t pos = strlen(args) + 1;
-  if (n <= 0 || pos >= (size_t)n || strcmp(args + pos, "--hics-mounted-mkdir"))
+  if (n <= 0 || pos >= (size_t)n ||
+      strcmp(args + pos,
+             fi ? "--hics-mounted-create-file" : "--hics-mounted-mkdir"))
     return -EPERM;
-  if (mkdirat(root, name, mode))
+  if (fi) {
+    if (strncmp(name, "file-", 5))
+      return -EINVAL;
+    int file =
+        openat(root, name, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, mode);
+    if (file < 0)
+      return -errno;
+    close(file);
+  } else if (mkdirat(root, name, mode))
     return -errno;
-  if (!strcmp(name, "cancel") || !strcmp(name, "timeout")) {
+  const char *scenario = fi ? name + 5 : name;
+  if (!strcmp(scenario, "cancel") || !strcmp(scenario, "timeout")) {
     char release[64];
     snprintf(release, sizeof(release), "release-%s", name);
     for (int i = 0; faccessat(root, release, F_OK, 0); ++i) {
@@ -52,17 +68,41 @@ static int create_folder(const char *path, mode_t mode) {
   }
   return 0;
 }
+static int create_folder(const char *path, mode_t mode) {
+  return publish(path, mode, NULL);
+}
 static int sync_folder(const char *path, int datasync,
                        struct fuse_file_info *fi) {
   (void)datasync;
   (void)fi;
-  return !strcmp(path, "/sync-error") ? -EIO : 0;
+  // The final scenario fails only after file fsync and the subsequent
+  // parent fsync have both reached the server, in that order.
+  if (!strcmp(path, "/file-parent-sync")) {
+    int fd = openat(root, "file-synced", O_CREAT | O_EXCL | O_WRONLY, 0600);
+    if (fd < 0)
+      return -errno;
+    close(fd);
+  }
+  if (!strcmp(path, "/") && !faccessat(root, "file-synced", F_OK, 0)) {
+    int fd =
+        openat(root, "parent-sync-refused", O_CREAT | O_EXCL | O_WRONLY, 0600);
+    if (fd < 0)
+      return -errno;
+    close(fd);
+    return -EIO;
+  }
+  return (!strcmp(path, "/sync-error") || !strcmp(path, "/file-sync-error"))
+             ? -EIO
+             : 0;
 }
 int main(int argc, char **argv) {
   root = open("backing", O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
   if (root < 0)
     return 1;
-  const struct fuse_operations ops = {
-      .getattr = attributes, .mkdir = create_folder, .fsyncdir = sync_folder};
+  const struct fuse_operations ops = {.getattr = attributes,
+                                      .mkdir = create_folder,
+                                      .create = publish,
+                                      .fsync = sync_folder,
+                                      .fsyncdir = sync_folder};
   return fuse_main(argc, argv, &ops, NULL);
 }

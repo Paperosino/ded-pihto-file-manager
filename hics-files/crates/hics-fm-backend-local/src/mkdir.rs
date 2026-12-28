@@ -1,4 +1,4 @@
-//! Descriptor-relative single-directory creation; no recursive parents or overwrite.
+//! Descriptor-relative creation shared by mkdir and exclusive empty files.
 use hics_fm_core::Uri;
 use hics_fm_vfs::{OpContext, VfsError};
 use std::os::fd::AsRawFd;
@@ -8,7 +8,9 @@ pub(crate) fn create(
     mode: u32,
     context: OpContext,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>> {
-    hics_fm_vfs::boxed_request(async move { dispatch(uri, mode, None, context).await.map(|_| ()) })
+    hics_fm_vfs::boxed_request(async move {
+        dispatch(uri, mode, Creation::Directory(None), context).await.map(|_| ())
+    })
 }
 
 /// Parent precondition and strict durability for recursive-copy directory creation.
@@ -25,24 +27,46 @@ pub(crate) fn create_checked(
     >,
 > {
     hics_fm_vfs::boxed_request(async move {
-        dispatch(uri.clone(), mode, Some(expected_parent), context).await?.ok_or_else(|| {
-            VfsError::Published { uri, source: std::io::Error::other("missing mkdir identity") }
-        })
+        dispatch(uri.clone(), mode, Creation::Directory(Some(expected_parent)), context)
+            .await?
+            .ok_or_else(|| VfsError::Published {
+                uri,
+                source: std::io::Error::other("missing mkdir identity"),
+            })
     })
 }
 
 type Identity = hics_fm_vfs::LocalIdentity;
 
-async fn dispatch(
+#[derive(Clone, Copy)]
+pub(crate) enum Creation {
+    Directory(Option<Identity>),
+    File(Identity),
+}
+
+impl Creation {
+    pub(crate) fn expected(self) -> Option<Identity> {
+        match self {
+            Self::Directory(id) => id,
+            Self::File(id) => Some(id),
+        }
+    }
+}
+
+pub(crate) async fn dispatch(
     uri: Uri,
     mode: u32,
-    expected: Option<Identity>,
+    creation: Creation,
     context: OpContext,
 ) -> Result<Option<Identity>, VfsError> {
     context.check()?;
     if mode & !0o777 != 0 {
         return Err(VfsError::InvalidInput(
-            "mkdir mode must contain only rwx permission bits".into(),
+            match creation {
+                Creation::Directory(_) => "mkdir mode must contain only rwx permission bits",
+                Creation::File(_) => "file mode must contain only rwx permission bits",
+            }
+            .into(),
         ));
     }
     let target = uri.clone();
@@ -59,12 +83,12 @@ async fn dispatch(
         if crate::mounted_read::remote(&parent) {
             return Ok(None);
         }
-        perform(target, parent, mode, expected, || cx.blocking_copy_step()).map(Some)
+        perform(target, parent, mode, creation, || cx.blocking_copy_step()).map(Some)
     })
     .await?;
     match local {
         Some(result) => Ok(result),
-        None => crate::mounted_read::mkdir::request(uri, mode, expected, context).await,
+        None => crate::mounted_read::mkdir::request(uri, mode, creation, context).await,
     }
 }
 
@@ -73,12 +97,12 @@ pub(crate) fn perform(
     uri: Uri,
     parent: std::fs::File,
     mode: u32,
-    expected: Option<Identity>,
+    creation: Creation,
     authorize: impl FnOnce() -> Result<(), VfsError>,
 ) -> Result<Option<Identity>, VfsError> {
     let (_, name) = crate::namespace::split(&uri)?;
     crate::name_policy::check(&parent, name.as_bytes(), &uri)?;
-    let sync_parent = if let Some(expected_parent) = expected {
+    let sync_parent = if let Some(expected_parent) = creation.expected() {
         let actual = crate::sys::stat_at(
             parent.as_raw_fd(),
             b"",
@@ -99,6 +123,10 @@ pub(crate) fn perform(
         None
     };
     authorize()?;
+    if let Creation::File(_) = creation {
+        let sync = sync_parent.ok_or_else(|| VfsError::DestinationChanged { uri: uri.clone() })?;
+        return crate::create_file::publish(uri, &parent, &name, mode, &sync).map(Some);
+    }
     // SAFETY: held directory fd and validated single-component C name; no replacement.
     crate::sys::mkdir_at(parent.as_raw_fd(), &name, mode)
         .map_err(|error| crate::name_policy::leaf_error(error, &parent, name.as_bytes(), &uri))?;

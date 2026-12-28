@@ -144,6 +144,10 @@ async fn root_squash() -> Result<(), Box<dyn std::error::Error>> {
     }
     std::os::unix::fs::symlink("1", directory.join("valid"))?;
     std::os::unix::fs::symlink("missing", directory.join("broken"))?;
+    let output = std::path::Path::new("/export/mkdir-probe");
+    fs::write(output.join("occupied"), b"keep")?;
+    std::os::unix::fs::symlink("missing-file", output.join("dangling"))?;
+    let original_inode = fs::metadata(output.join("occupied"))?.ino();
     // Root proves the server-side refusal above. The real copy helper
     // refuses uid 0, so exercise its normal desktop path in a fresh process.
     let status = std::process::Command::new("/usr/bin/nfs-copy")
@@ -154,6 +158,13 @@ async fn root_squash() -> Result<(), Box<dyn std::error::Error>> {
     if !status.success() {
         return Err(format!("unprivileged NFS client failed: {status}").into());
     }
+    let file = fs::symlink_metadata(output.join("empty"))?;
+    assert!(file.is_file() && file.len() == 0 && file.uid() == 65534, "unexpected server file");
+    assert_eq!(fs::read(output.join("occupied"))?, b"keep");
+    assert_eq!(fs::metadata(output.join("occupied"))?.ino(), original_inode);
+    assert_eq!(fs::read_link(output.join("dangling"))?, std::path::Path::new("missing-file"));
+    assert!(!output.join("missing-file").try_exists()?, "dangling link followed");
+    println!("PASS: NFS empty file identity, exclusive create and symlink preserved");
     for leaf in ["created", "plain"] {
         let created = fs::metadata(std::path::Path::new("/export/mkdir-probe").join(leaf))?;
         assert!(created.is_dir() && created.uid() == 65534, "missing server mkdir {leaf}");
@@ -556,6 +567,26 @@ async fn mounted_mkdir() -> Result<(), Box<dyn std::error::Error>> {
         "existing folder replaced"
     );
     LocalBackend.mkdir(&Uri::parse("file:///mnt/mkdir-probe/plain")?, 0o700, cx()).await?;
+    let file = Uri::parse("file:///mnt/mkdir-probe/empty")?;
+    assert!(
+        matches!(
+            LocalBackend.create_file_checked(&file, 0o600, wrong, cx()).await,
+            Err(VfsError::DestinationChanged { .. })
+        ),
+        "wrong parent accepted for empty file"
+    );
+    let id = LocalBackend.create_file_checked(&file, 0o600, expected, cx()).await?;
+    let observed = LocalBackend.stat(&file, Follow::NoFollow, StatSync::Refresh, cx()).await?;
+    assert_eq!(observed.local_identity, Some(id));
+    assert_eq!(observed.size, Some(0));
+    for name in ["empty", "occupied", "dangling"] {
+        let path = Uri::parse(&format!("file:///mnt/mkdir-probe/{name}"))?;
+        assert!(
+            matches!(LocalBackend.create_file_checked(&path,0o600,expected,cx()).await,
+            Err(VfsError::Io{source,..}) if source.kind()==std::io::ErrorKind::AlreadyExists),
+            "no-clobber failed for {name}"
+        );
+    }
     println!("PASS: NFS mkdir checked parent, durable identity, collision and plain create");
     Ok(())
 }

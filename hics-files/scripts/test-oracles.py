@@ -30,6 +30,9 @@ class Oracles(unittest.TestCase):
                    for case in ("success", "sync-error", "cancel")]]
         with self.assertRaisesRegex(ValueError, "timeout"):
             cli.audit_script("script:mounted-mkdir", "\n".join(cases))
+        cases.append("PASS mkdir timeout backing directory and reopened journal")
+        with self.assertRaisesRegex(ValueError, "create-file"):
+            cli.audit_script("script:mounted-mkdir", "\n".join(cases))
         incomplete = "PASS mounted directory: shared cursor, exact raw names, multiple buffers, EOF"
         with self.assertRaisesRegex(ValueError, "mounted listing open"):
             cli.audit_script("script:mounted-read", incomplete)
@@ -91,6 +94,7 @@ class Oracles(unittest.TestCase):
             'PASS: NFS root_squash owner_denied nfs_server_denied uid/gid=65534 xattr=Err(Os { code: 13, kind: PermissionDenied, message: "Permission denied" })',
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            "PASS: NFS empty file identity, exclusive create and symlink preserved",
             "PASS: NFS mkdir checked parent, durable identity, collision and plain create",
             "PASS: NFS listing 130 sizes, 132 identities and both symlink states",
             "PASS: NFS listing open, local directory, cancellation, deadline and reap",

@@ -22,6 +22,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
+    verify(false).await?;
+    verify(true).await
+}
+
+async fn verify(file: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let (prefix, operation, kind) =
+        if file { ("file-", "create-file", "file") } else { ("", "mkdir", "directory") };
     let base = std::path::PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
     if !base.is_absolute() {
         return Err("absolute fixture required".into());
@@ -44,12 +51,17 @@ async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     pause.request(true);
     let mut before = cx();
     before.copy_pause = Some(pause.clone());
-    let path = target("before")?;
-    let mut pending = LocalBackend.mkdir_checked(&path, 0o700, expected, before.child());
+    let before_name = format!("{prefix}before");
+    let path = target(&before_name)?;
+    let mut pending = if file {
+        LocalBackend.create_file_checked(&path, 0o600, expected, before.child())
+    } else {
+        LocalBackend.mkdir_checked(&path, 0o700, expected, before.child())
+    };
     timeout(Duration::from_secs(3), async {
         while pause.status() != PauseStatus::Paused {
             tokio::select! {
-                result=&mut pending=>return Err(format!("early mkdir {result:?}")),
+                result=&mut pending=>return Err(format!("early {operation} {result:?}")),
                 ()=sleep(Duration::from_millis(10))=>{}
             }
         }
@@ -58,10 +70,17 @@ async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     .await??;
     before.cancellation.cancel();
     assert!(matches!(pending.await, Err(VfsError::Cancelled)), "pause cancellation not honoured");
-    assert!(!base.join("backing/before").try_exists()?, "cancelled mkdir published");
-    println!("PASS mkdir cancelled after parent check before authorisation");
-    for name in ["success", "sync-error", "cancel", "timeout"] {
-        let journal = base.join(name).join("undo.jsonl");
+    assert!(
+        !base.join("backing").join(before_name).try_exists()?,
+        "cancelled {operation} published"
+    );
+    println!("PASS {operation} cancelled after parent check before authorisation");
+    for name in ["success", "sync-error", "cancel", "timeout"]
+        .into_iter()
+        .chain(file.then_some("parent-sync"))
+    {
+        let leaf = format!("{prefix}{name}");
+        let journal = base.join(&leaf).join("undo.jsonl");
         let engine =
             OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default())
                 .await?;
@@ -70,14 +89,22 @@ async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
             context.deadline = Some(Instant::now() + Duration::from_secs(2));
         }
         let mut request = Box::pin(engine.execute(
-            Mutation::MkdirChecked {
-                target: target(name)?,
-                mode: 0o700,
-                expected_parent: expected,
+            if file {
+                Mutation::CreateFileChecked {
+                    target: target(&leaf)?,
+                    mode: 0o600,
+                    expected_parent: expected,
+                }
+            } else {
+                Mutation::MkdirChecked {
+                    target: target(&leaf)?,
+                    mode: 0o700,
+                    expected_parent: expected,
+                }
             },
             context.child(),
         ));
-        let backing = base.join("backing").join(name);
+        let backing = base.join("backing").join(&leaf);
         let delayed = matches!(name, "cancel" | "timeout");
         if delayed {
             timeout(Duration::from_secs(2), async {
@@ -96,7 +123,7 @@ async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
         }
         let result = timeout(Duration::from_secs(4), request).await?;
         if delayed {
-            std::fs::write(base.join("backing").join(format!("release-{name}")), b"ok")?;
+            std::fs::write(base.join("backing").join(format!("release-{leaf}")), b"ok")?;
         }
         timeout(Duration::from_secs(2), async {
             while children()? {
@@ -105,7 +132,19 @@ async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
             Ok::<_, std::io::Error>(())
         })
         .await??;
-        assert!(backing.is_dir(), "missing backing directory {name}");
+        if name == "parent-sync" {
+            assert!(
+                base.join("backing/parent-sync-refused").is_file(),
+                "missing ordered sync calls"
+            );
+        }
+        let metadata = backing.symlink_metadata()?;
+        if file {
+            assert!(metadata.is_file(), "wrong backing type for {leaf}");
+            assert_eq!(metadata.len(), 0, "unexpected bytes for {leaf}");
+        } else {
+            assert!(metadata.is_dir(), "missing backing directory {leaf}");
+        }
         if name == "success" {
             result?;
         } else {
@@ -134,7 +173,7 @@ async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
             usize::from(name != "success"),
             "wrong journal outcome {name}"
         );
-        println!("PASS mkdir {name} backing directory and reopened journal");
+        println!("PASS {operation} {name} backing {kind} and reopened journal");
     }
     Ok(())
 }

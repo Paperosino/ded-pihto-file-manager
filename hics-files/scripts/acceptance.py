@@ -240,6 +240,7 @@ def audit_script(stage,text):
             "PASS: NFS unprivileged copy owner denial",
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
+            "PASS: NFS empty file identity, exclusive create and symlink preserved",
             "PASS: NFS mkdir checked parent, durable identity, collision and plain create",
             "PASS: NFS listing 130 sizes, 132 identities and both symlink states",
             "PASS: NFS listing open, local directory, cancellation, deadline and reap",
@@ -608,9 +609,13 @@ def audit_script(stage,text):
         exact_lines(text, ["PASS mkdir cancelled after parent check before authorisation",
                            *[f"PASS mkdir {case} backing directory and reopened journal"
                              for case in ("success", "sync-error", "cancel", "timeout")]])
+        exact_lines(text, ["PASS create-file cancelled after parent check before authorisation",
+                           *[f"PASS create-file {case} backing file and reopened journal"
+                             for case in ("success", "sync-error", "cancel", "timeout", "parent-sync")]])
     elif stage=="script:mounted-read":
         exact_lines(text, [
             "PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches",
+            "PASS mounted create-file: raw name, pinned parent and invalid authorisation",
             "PASS mounted mkdir: raw name, pinned parent and invalid authorisation",
             "PASS mounted listing open: raw name, pinned cursor, symlink policy and packet refusal",
             "PASS mounted open: pinned raw name, descriptor, packet limits, errno, invalid requests",
