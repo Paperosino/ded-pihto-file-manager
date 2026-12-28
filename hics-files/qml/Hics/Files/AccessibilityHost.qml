@@ -85,8 +85,10 @@ Item {
     }
     onRowModelChanged: if (rowModel)
                            rowModel.bindAccessibleView(host)
-    onFocusedRowChanged: if (rowModel && focusedRow >= 0)
-                             rowModel.announceAccessibleFocus(host, focusedRow)
+    // Cursor movement is spoken once through the debounced window announcement
+    // (cursorSpeech, 120 ms). Emitting a separate row Focus event for every
+    // intermediate key press made Orca read each passed row as well. The
+    // focused state stays queryable through the virtual row interface.
     onContentYChanged: if (viewport && viewport.contentY !== contentY)
                            viewport.contentY = contentY
     onCurrentIndexChanged: if (viewport && viewport.currentIndex !== currentIndex)

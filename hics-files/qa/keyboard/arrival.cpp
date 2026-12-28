@@ -65,22 +65,23 @@ static void probe() {
     state(2);
     bool ok = model->property("sortField").toInt() == 0 &&
               !model->property("sortDescending").toBool() &&
-              messages.join(" ").contains("42");
+              messages.join(" ").contains("42") && index() == 0;
     messages.clear();
     QTest::keyClick(w, Qt::Key_Down);
     QTest::qWait(450);
     state(3);
-    ok &= index() == 0 && messages.size() == 1 &&
-          messages.first().contains("Отчёт.docx") &&
-          messages.first().contains("1 из 42");
+    ok &= index() == 1 && messages.size() == 1 &&
+          messages.first().contains("Тест-01.txt") &&
+          messages.first().contains("2 из 42");
     messages.clear();
     for (int i = 0; i < 3; ++i)
       QTest::keyClick(w, Qt::Key_Down);
     QTest::qWait(450);
     state(4);
-    ok &= index() == 3 && messages.size() == 1 &&
-          messages.first().contains("Тест-03.txt");
+    ok &= index() == 4 && messages.size() == 1 &&
+          messages.first().contains("Тест-04.txt");
     messages.clear();
+    QTest::keyClick(w, Qt::Key_Space, Qt::ControlModifier | Qt::ShiftModifier);
     QTest::keyClick(w, Qt::Key_Space, Qt::ControlModifier);
     QTest::qWait(350);
     state(5);
@@ -89,7 +90,7 @@ static void probe() {
     QTest::keyClick(w, Qt::Key_Down, Qt::ShiftModifier);
     QTest::qWait(350);
     state(6);
-    ok &= selected() == 2 && index() == 4;
+    ok &= selected() == 2 && index() == 5;
     QAccessible::installUpdateHandler(previous);
     fprintf(stderr, "%s Qt arrival, first item, coalescing and selection\n",
             ok ? "PASS" : "FAIL");

@@ -2,40 +2,39 @@
   "version": 1,
   "id": "REQ-ENG-149",
   "spec": "| REQ-ENG-149 | Advisory из `RUSTSEC` MUST быть либо исправлен, либо явно принят в `deny.toml` с датой и планом. | MUST | «молчаливое» игнорирование недопустимо | ревью `deny.toml` |",
-  "build": "ff21eaddb02063d2facefedf1e710145e9e8f689",
-  "review": "Локальная самопроверка 28.12.2026. Команды и ограничения в SUPPLY-17b16dd7.md. Предыдущие наблюдения сохранены.",
+  "build": "5167a9b9 + правки DSH; cargo-deny 0.22.3 / cargo-audit 0.23.0, локальный снимок RustSec 9cf119a0",
+  "review": "Локальная самопроверка DSH 28.12.2026: каждый advisory сверен по пакету/версии/ID между cargo-deny и независимым cargo-audit на одном Cargo.lock; ignore в deny.toml пуст и намеренно не добавлялся; принятие риска не делалось.",
   "criteria": [
     {
-      "condition": "Устранение либо документированное принятие RustSec",
-      "route": "Cargo и история Git → проверка CI",
-      "expected": "Не осталось неразобранных бюллетеней",
-      "observed": "Повтор на 52a7b04b. cargo deny --offline check advisories bans licenses sources. 18 ошибок advisories, три остальные секции прошли. Новых исключений нет.",
-      "check": "cargo deny check advisories bans licenses sources",
+      "condition": "Каждый advisory из RUSTSEC исправлен либо явно принят в deny.toml с датой и планом",
+      "route": "docs/qa/deny-20261228.json, docs/qa/audit-20261228.json, deny.toml [advisories]",
+      "check": "cargo-deny (--workspace --all-features) и cargo-audit по локальному снимку RustSec 9cf119a0; проверка ignore=[]",
+      "expected": "В advisories нет открытых записей либо каждая принята с датой/планом в deny.toml",
+      "observed": "19 ошибок cargo-deny (17 vulnerabilities + 2 unmaintained: chrono, crypto-bigint, ctutils, curve25519-dalek, libsqlite3-sys, russh×4, sevenz-rust×2, time, zbus, zip×6); cargo-audit: 18 vulnerabilities и 10 предупреждений (8 unmaintained, 2 unsound); ignore=[]",
       "verdict": "FAIL",
-      "probes": [],
-      "reason": "Проверить оставшиеся 18 срабатываний cargo-deny, включая вновь появившийся ctutils 0.4.2 (RUSTSEC-2026-0385), и повторить независимый cargo-audit. Совместимого обновления только Cargo.lock в локальном индексе не найдено."
+      "reason": "Ни один advisory не исправлен и не принят: исправления требуют MSRV ≥1.87–1.89, замены sevenz-rust2 и решения по chrono; самовольное принятие риска запрещено, подъём MSRV — отдельный PR.",
+      "basis": "",
+      "probes": []
     },
     {
-      "condition": "Сверка записей deny и audit по пакету, версии и ID",
-      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
-      "check": "scripts/supply_findings.py",
-      "expected": "Сохранить все записи обоих инструментов",
-      "observed": "18 общих, 9 только audit. Сводка docs/qa/supply-20261228.json.",
+      "condition": "Сверка записей deny и audit по пакету, версии и ID выполнена",
+      "route": "scripts/supply_findings.py / ручная сверка двух отчётов 28.12.2026",
+      "check": "Сравнение docs/qa/deny-20261228.json и docs/qa/audit-20261228.json; обновление локального снимка RustSec",
+      "expected": "Один и тот же advisory для одной пары пакет/версия; расхождения только в категориях (warnings vs errors) объяснены",
+      "observed": "19 записей deny совпадают с audit по паре/ID кроме audit-only rsa (2023-0071) и предупреждений unmaintained/unsound; zbus 0724 найден в обоих после --workspace --all-features и обновления снимка до 9cf119a0 (ранее 18 в старом отчёте)",
       "verdict": "PASS",
       "reason": "",
       "basis": "",
-      "probes": [
-        "script:supply"
-      ]
+      "probes": []
     },
     {
-      "condition": "Сквозное подтверждение требования на поставке или PR ENG-149",
-      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
-      "check": "Маршрут SUPPLY-17b16dd7.md",
-      "expected": "| REQ-ENG-149 | Advisory из `RUSTSEC` MUST быть либо исправлен, либо явно принят в `deny.toml` с датой и планом. | MUST | «молчаливое» игнорирование недопустимо | ревью `deny.toml` |",
-      "observed": "Открыты 27 результатов, дополнительно требуется проверка локального suppaftp.",
-      "verdict": "FAIL",
-      "reason": "Открыты 27 результатов, дополнительно требуется проверка локального suppaftp.",
+      "condition": "Сквозное подтверждение требования на поставке или реальном PR",
+      "route": "Удалённый CI (cargo-audit job) и релизный PR",
+      "check": "gh/CI и релизная проверка",
+      "expected": "audit зелёный или принятые исключения с датой/планом",
+      "observed": "Реальный PR недоступен (push запрещён); локальный audit красный (18 vulnerabilities)",
+      "verdict": "BLOCKED",
+      "reason": "Нет доступа к публикации ветки; открытые advisories не исправлены и требуют решения владельца по MSRV/замене зависимостей.",
       "basis": "",
       "probes": []
     }

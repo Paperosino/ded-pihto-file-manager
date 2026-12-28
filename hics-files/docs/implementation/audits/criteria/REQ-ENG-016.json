@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-016",
+  "spec": "| REQ-ENG-016 | Порядок элементов в файле SHOULD быть: `//!` модуля, `use`, `const`/`static`, типы, `impl`, свободные функции, `#[cfg(test)] mod tests`. | SHOULD | предсказуемая навигация | ревью |",
+  "build": "5167a9b9 + локальные правки DSH, Linux x86_64, Rust 1.85.0",
+  "review": "Локальная самопроверка DSH 28.12.2026: syn-парсер проверен положительным и отрицательным фикстурами и строгим/отчётным режимами; массовая перестановка файлов не выполнялась по границам задания.",
+  "criteria": [
+    {
+      "condition": "Синтаксическая проверка порядка элементов отличает допустимый порядок от нарушений, включая вложенные элементы, макросы, внешние модули и тестовый модуль",
+      "route": "qa/eng-016/acceptance.py → cargo run --manifest-path qa/rust-contracts/Cargo.toml --bin rust-order",
+      "check": "python3 -B qa/eng-016/acceptance.py (парсерные self-tests, strict/report на фикстурах, инвентарь workspace)",
+      "expected": "Парсер не раскрывает макросы и не обходит вложенные элементы; упорядоченный fixture даёт inversions=0 и strict exit 0, нарушающий fixture — inversions=2 и strict exit 1; report детерминирован",
+      "observed": "PASS parser self-tests; good fixture files=1 classified=7 inversions=0 exit 0; bad fixture inversions=2 exit 1; workspace inventory files=558 classified=6678 skipped=475 affected=227 inversions=514",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "script:eng-016"
+      ]
+    },
+    {
+      "condition": "Все Rust-файлы workspace расположены в рекомендуемом порядке: //! модуля, use, const/static, типы, impl, свободные функции, #[cfg(test)] mod tests",
+      "route": "scripts/check-rust-order.py → отчёт rust-order по 558 файлам workspace",
+      "check": "python3 -B scripts/check-rust-order.py; python3 -B qa/eng-016/acceptance.py (MEASURE eng-016)",
+      "expected": "0 обратных переходов или явно обоснованные отступления при ревью",
+      "observed": "514 обратных переходов в 227 из 558 файлов: Type 277, Value 91, Impl 74, Use 72; полный перечень остатка по файлам — в docs/implementation/audits/eng016-0901.md (раздел 28.12.2026)",
+      "verdict": "FAIL",
+      "reason": "Прямое ограничение задания запрещает массовую механическую перестановку всего репозитория и файлов ведущего агента; перечень остатка подготовлен для интегратора, требование остаётся partial",
+      "basis": "",
+      "probes": []
+    }
+  ]
+}

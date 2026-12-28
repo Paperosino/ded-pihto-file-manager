@@ -901,7 +901,7 @@ def run(root, rtl, check_activation=False, scroll=False, keys_only=False, record
         if keys_only:
             for i in range(6):
                 (home / 'folder' / f'dir{i}').mkdir()
-            (home / 'folder/dir5/proof.txt').write_bytes(b'proof')
+            (home / 'folder/dir4/proof.txt').write_bytes(b'proof')
         names = ['folder'] + [f'file{i:03}.txt' for i in range(120)]
         for name in names[1:]:
             (home/name).touch()

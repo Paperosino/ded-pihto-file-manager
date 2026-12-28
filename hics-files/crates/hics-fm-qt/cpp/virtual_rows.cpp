@@ -217,17 +217,6 @@ void FolderModelShim::bindAccessibleView(QObject *view) {
     }
     QAccessible::registerAccessibleInterface(new Host(item, this));
 }
-void FolderModelShim::announceAccessibleFocus(QObject *view, int row) {
-    if (!QAccessible::isActive() || !view || row < 0 || row >= rowCount())
-        return;
-    auto *host = dynamic_cast<Host *>(QAccessible::queryAccessibleInterface(view));
-    if (!host || !host->belongsTo(this))
-        return;
-    if (auto *child = host->child(row)) {
-        QAccessibleEvent event(child, QAccessible::Focus);
-        QAccessible::updateAccessibility(&event);
-    }
-}
 void installVirtualRows() {
     static const bool installed = [] {
         QAccessible::installFactory(factory);

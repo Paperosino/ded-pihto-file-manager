@@ -1,0 +1,72 @@
+{
+  "binary": {
+    "path": "/var/tmp/dpfm/dsh-eng/target/debug/hics-fm-app",
+    "sha256": "ddff4d6e3f5c6e74c5872c76abd163313b0778e2cd721b1a59d5a737c3bf0926"
+  },
+  "compositors": {
+    "fallback": "stock labwc 0.20.3/wlroots 0.20.2 from /var/tmp/dpfm/primary-compositor-deps",
+    "native": "private copy of labwc 0.20.3 with minimal xdg_toplevel_drag_manager_v1 global (qa/tab-transfer/labwc-xdg-toplevel-drag.patch)"
+  },
+  "runs": {
+    "fallback": {
+      "mode": "fallback",
+      "source_sha256": "1bd474dc582cb64c741cd4ddd4ee927a0f6c9e24eab54e86d504ad84c37f8ed1",
+      "target_sha256": "57823dd195a501917bc1900d26779e82722165bf5ba2ce5bd4000fa8874d163c",
+      "source_events": {
+        "get_xdg_toplevel_drag": 0,
+        "attach": 0,
+        "start_drag": 1,
+        "dnd_drop_performed": 1,
+        "dnd_finished": 1,
+        "source_destroy": 1,
+        "drag_destroy": 0,
+        "cancelled": 0,
+        "private_tab_offer": 1,
+        "window_metadata_exposed": 0
+      },
+      "target_events": {
+        "private_tab_offer": 1,
+        "accept": 3,
+        "drop": 1,
+        "finish": 1
+      },
+      "artifacts": {
+        "origin_png": 46216,
+        "transfer_png": 45858,
+        "marker_content": "source",
+        "target_marker_absent": true
+      },
+      "result": "PASS"
+    },
+    "native": {
+      "mode": "native",
+      "source_sha256": "c0f23a8b61a3ac2d22c57fc86fa95e91a77aea22590482707b19e28af0978db8",
+      "target_sha256": "6215955975ae0d322236549c5953d7017b50cb85253104726b667de202d4453b",
+      "source_events": {
+        "get_xdg_toplevel_drag": 1,
+        "attach": 1,
+        "start_drag": 1,
+        "dnd_drop_performed": 1,
+        "dnd_finished": 1,
+        "source_destroy": 1,
+        "drag_destroy": 1,
+        "cancelled": 0,
+        "private_tab_offer": 2,
+        "window_metadata_exposed": 0
+      },
+      "target_events": {
+        "private_tab_offer": 1,
+        "accept": 3,
+        "drop": 1,
+        "finish": 1
+      },
+      "artifacts": {
+        "origin_png": 46241,
+        "transfer_png": 45883,
+        "marker_content": "source",
+        "target_marker_absent": true
+      },
+      "result": "PASS"
+    }
+  }
+}

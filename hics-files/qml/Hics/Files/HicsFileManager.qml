@@ -121,6 +121,8 @@ ApplicationWindow {
     /// intermediate percentages stay silent for someone who does not want them.
     property bool verboseProgress: false
     property string lastProgressAnnouncement: ""
+    /// Copy progress speech for the current job: "", "start", "25"…"75", "done".
+    property string copySpeechSpoken: ""
     property bool pendingCopyReport: false
     property string pendingReportDirectory: ""
     property var pendingReportView: null
@@ -2886,38 +2888,64 @@ ApplicationWindow {
         }
         interval: 120
     }
+    Timer {
+        id: copyFinishedSpeech
+        // Orca discards a second Announcement from one application within 100 ms.
+        // A two-file copy can finish in about 70 ms, so keep the polite completion
+        // after the start announcement instead of losing it at the screen reader.
+        interval: 200
+        onTriggered: {
+            const report = copyDialog.report;
+            if (copyDialog.reportJob.busy || !window.copySpeechSpoken.length
+                    || window.copySpeechSpoken === "done" || ![3, 4, 5].includes(report.phase))
+                return;
+            window.copySpeechSpoken = "done";
+            const completed = report.phase === 3;
+            const message = completed ? window.progressMessage("done", report.processed,
+                                                               report.total, report.failed,
+                                                               report.error) :
+                                        copyDialog.phaseText;
+            window.announce(message, report.phase === 5 || report.failed > 0);
+        }
+    }
     Connections {
-        property string spoken: ""
+        // Busy can fall before the final snapshot arrives; announce completion
+        // once the terminal phase is actually visible, not at the busy edge only.
+        function maybeCopyFinished() {
+            if (copyDialog.reportJob.busy || !window.copySpeechSpoken.length
+                    || window.copySpeechSpoken === "done"
+                    || ![3, 4, 5].includes(copyDialog.report.phase))
+                return;
+            if (!copyFinishedSpeech.running)
+                copyFinishedSpeech.restart();
+        }
         function onBusyChanged() {
             Qt.callLater(window.publishDesktopProgress);
             const report = copyDialog.report;
             if (copyDialog.reportJob.busy) {
+                copyFinishedSpeech.stop();
                 desktopProgress.invalidateCompletion();
                 window.pendingMoveNotice = null;
                 window.completionTarget = null;
                 window.confirmNotificationUndo = false;
-                spoken = "start";
+                window.copySpeechSpoken = "start";
                 const count = report.total || (report.phase === 1 ? copyDialog.pasteSourceCount : 0);
                 window.announce(window.progressMessage("start", 0, count, 0, ""), false);
-            } else if (spoken.length) {
+            } else {
                 window.sleepPausedCopy = false;
-                spoken = "";
-                const completed = report.phase === 3;
-                const message = completed ? window.progressMessage("done", report.processed,
-                                                                   report.total, report.failed,
-                                                                   report.error) :
-                                            copyDialog.phaseText;
-                window.announce(message, report.phase === 5 || report.failed > 0);
+                maybeCopyFinished();
             }
         }
         function onSnapshotChanged() {
             Qt.callLater(window.publishDesktopProgress);
-            if (!window.verboseProgress || !spoken.length || !copyDialog.reportJob.busy)
+            Qt.callLater(maybeCopyFinished);
+            if (!window.verboseProgress || !window.copySpeechSpoken.length
+                    || window.copySpeechSpoken === "done" || !copyDialog.reportJob.busy)
                 return;
             const report = copyDialog.report;
             const stage = window.progressMilestone(report.processed, report.total);
-            if (report.phase === 2 && stage.length && stage !== spoken) {
-                spoken = stage;
+            if (report.phase === 2 && stage.length && stage !== window.copySpeechSpoken) {
+                window.copySpeechSpoken = stage;
                 window.announce(window.progressMessage(stage, report.processed, report.total, 0, ""),
                                 false);
             }

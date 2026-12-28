@@ -1,0 +1,65 @@
+{
+  "id": "REQ-TEST-082",
+  "schema": 2,
+  "sources": "0a41481618fdd9046d5d1f2ca17207e6b999955edac1612a6760c3fbf6dbf7e2",
+  "requirement": "2b01297fdce0c2dc3d43136b7b6b64e4e5d9d641113dfc9024e1832453f8dd48",
+  "matrix": "bc0d08cf604d208895b72a0b15003c6ae865005d5ce663022e214b4c4f8c98f9",
+  "spec": "84389bbfcfacd7d07969b4f84f21d1406d5b367c8f5bfca021b4a98f617a1822",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d1d17575d5fc32dde6a4be7367eb904e4db61553",
+  "binary": "b31a7f41b34d0575290d5c642f83e327a9280a1978e84b53e23155604a10565d",
+  "cli": "ee5180e0b923f6c35686063c196f6c8d5cf64553136702c62669924dc65aa2db",
+  "environment": "34654c237e83da367db272956d48f273fbf80489d11ad85ed1739e51594b99a3",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cff8db653ff678fc0cfab73857de608d32d8e1af5fc5197f405268872e405df6"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "65d91ec152a30bd1a3ca8a543a636945219a288d364fec6891910c00443d1d62",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d0845f9076a799d052e7bd4f5d3a6b11d59f871f190868d3b69d5b99f749d91c",
+      "cacheKey": "03d670149bfc90a1b08b5dd1ffa3f23f79879d3f85405f1ab9822c7e839947b9",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7b863eb8fb57f1629c1d45cf7670a8abaf04cc1a7864db22c06523c01a6d3760",
+      "cacheKey": "da863f427ddf0c44daf7ecf98395b5ae2d8de9eb0d3dfecd50d369c391ff77e3",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b79f72cd1c2c3ffc8f52ced18358bd7272c3a457f68f4e72c97f87bc1d39c674",
+      "cacheKey": "12a8101fcb60b649e2adb2cbf8cfdb16f5445a7bb07f808f9bf679bb7aba7273",
+      "reused": false
+    },
+    "script:keyboard-extended": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "05ae0912b34f0f8b9bf69c7401a230ed6396e265de742d6920263d024f05441c"
+    },
+    "script:keyboard-live": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8db362e0c503a26ba3727d9a8c9433924bfcc2a50de32c447cea37ea318f323e"
+    },
+    "script:keyboard-routes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "616cf54df1cce40ddc9a4ae96a0e693b724c8e117c4fe36828bfc1d54aaae69a"
+    }
+  },
+  "frames": {}
+}

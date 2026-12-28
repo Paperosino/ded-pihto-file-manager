@@ -14,8 +14,8 @@ PARTS = {f"part{i}": f"payload {i}".encode().hex() for i in range(3)}
 TRASH = {**PARTS, "part3": b"payload 3".hex()}
 EXPECTED = {
     "K-02": dict(ordinal=5, chosen="dir4", breadcrumb="dir4",
-                 opened="Contents of folder dir4", children=[]),
-    "K-03": dict(parent="Contents of folder folder", current="dir5", focused=True),
+                 opened="Contents of folder dir4", children=["proof.txt"]),
+    "K-03": dict(parent="Contents of folder folder", current="dir4", focused=True),
     "K-04": dict(entered=True, destination="Contents of folder folder", rows=FOLDER),
     "K-05": dict(old_exists=False, current="renamed", focused=True,
                  contents={"proof.txt": b"proof".hex()}),

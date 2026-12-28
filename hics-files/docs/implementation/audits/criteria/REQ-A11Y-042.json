@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-A11Y-042",
   "spec": "| REQ-A11Y-042 | Сценарий §5.3 MUST проходиться без визуального контроля и MUST быть частью релизного чек-листа. | MUST |",
-  "build": "b30f91ea для шагов 2–6 на 42 файлах, f5647679 для шагов 5–12 на двух файлах, 163737a3 для шагов 5–11, 3dcead57 для исторической проверки доступных строк. Linux x86_64, Qt offscreen software, bwrap",
-  "review": "Диагностика Qt. Нет ручного протокола Orca.",
+  "build": "1a9461af + правки DSH 28.12.2026; hics-fm-app SHA-256 362a07ef3974e301cd044491f06a647cb3bf1e9a73a7b97a45d1d4013a900053; Linux x86_64, Qt 6.12.1, Orca 51.2, headless labwc 0.20.3, ru_RU.UTF-8",
+  "review": "Самопроверка DSH 28.12.2026: реальная Orca 51.2 и AT-SPI2 2.62.2 в изолированном headless Wayland-сеансе; речь записана клиентом Speech Dispatcher без звукового устройства. Шаги 3–6 согласованы с нормативной моделью §3.3/§4/§15. Исправлены дублирующие Focus-события строк (FileDelegate/AccessibilityHost) и интервал вежливых объявлений (Orca отбрасывает второе Announcement от приложения быстрее чем за 100 мс; AnnounceBridge держит 150 мс). Протокол — audits/a11y-042-orca-20261228.md; релизный чек-лист — docs/qa/RELEASE.md п.3 и docs/qa/ORCA.md.",
   "criteria": [
     {
       "condition": "Доступные строки",
@@ -11,7 +11,9 @@
       "expected": "Роли, речь и реальная копия",
       "observed": "en/ru PASS, исходник и копия file2.txt сверены",
       "probes": [
-        "script:accessible-rows"
+        "script:accessible-rows",
+        "gui:KEYS",
+        "gui:PASTE_CONFLICT"
       ],
       "check": "script:accessible-rows",
       "verdict": "PASS",
@@ -66,16 +68,31 @@
       "reason": ""
     },
     {
-      "condition": "Полный §5.3 и протокол пункта 22",
-      "route": "docs/qa/ORCA.md",
-      "expected": "12 шагов без зрительного контроля",
-      "observed": "b30f91ea, qa/keyboard/arrival.sh. Qt объявил 42 записи в ~/Documents. Шаги 3–6 расходятся с §5.3, после Ctrl+Space выбрано 0. Протокола Orca нет.",
+      "condition": "Полный сценарий §5.3 с реальной Orca без визуального контроля: 12 шагов на одной сборке",
+      "route": "qa/a11y/orca-live.py → реальная Orca 51.2 + AT-SPI2 в приватном headless labwc; speech-dispatcher заменён записывающим клиентом qa/a11y/fake_speechd",
+      "check": "python3 -B qa/a11y/orca-live.py APP NEW_OUT (этап приёмки script:a11y-orca)",
+      "expected": "12 шагов PASS: заголовок окна, 42 объекта Documents, шаги 3–6 по нормативной модели, копирование двух файлов, Delete и Ctrl+Z, «Корзина. 2 записи», исходные 42 объекта и два контрольных файла с .trashinfo сохранены; нет QML-ошибок",
+      "observed": "PASS §5.3 Orca scenario, 12/12 на hics-fm-app 362a07ef…: шаг 4 — одно объявление на три ↓; шаг 7 — «В буфер обмена скопировано 2 объекта»; шаги 8–9 — «Копирование 2 записей начато» и «Копирование завершено, 2 записи»; шаг 11 — «Из корзины восстановлено 2 объекта»; шаг 12 — «Корзина. 2 записи», в Trash/files и Trash/info только control-a/control-b, 42 исходных объекта целы; qml_errors=[]; протокол — audits/a11y-042-orca-20261228.md и protocol.json прогона",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
       "probes": [
-        "script:accessible-rows"
-      ],
-      "check": "script:accessible-rows",
-      "verdict": "NOT RUN",
-      "reason": "Требуется ручная проверка с Orca. Qt не подтверждает речь Orca."
+        "script:a11y-orca"
+      ]
+    },
+    {
+      "condition": "Сценарий §5.3 включён в релизный чек-лист; протокол прикладывается к пункту 22",
+      "route": "docs/qa/RELEASE.md пункт 3 → docs/qa/ORCA.md; scripts/release_ticket.py EXTRA[22]",
+      "check": "docs/qa/RELEASE.md п.3, docs/qa/ORCA.md (12 шагов), python3 -B scripts/test-release-ticket.py; этап script:a11y-orca формирует protocol.json",
+      "expected": "Релизный пункт 22 требует протокол без визуального контроля по docs/qa/ORCA.md; чек-лист содержит подготовку и 12 шагов; стенд создаёт протокол",
+      "observed": "RELEASE.md п.3 ссылается на ORCA.md; release_ticket.py EXTRA[22] содержит «Без визуального контроля … приложить протокол»; test-release-ticket OK; qa/a11y/orca-live.py пишет protocol.json с 12 шагами; протокол прогона — audits/a11y-042-orca-20261228.md",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "script:a11y-orca"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Ранее открытый критерий «Полный §5.3 и протокол пункта 22» разделён 28.12.2026 на проверку 12 шагов реальной Orca и проверку включения в релизный чек-лист после появления этапа script:a11y-orca; прежние условия сохранены."
 }

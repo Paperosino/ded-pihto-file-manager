@@ -917,14 +917,16 @@ def analyze_dialogs(sources: dict[str, str]) -> list[dict]:
             policy = property_expression(block, "closePolicy")
             if policy is not None:
                 # REQ-KBD-068: "except when closing requires confirmation".
-                # A busy/applying/undoing phase is not a confirmation and
-                # must not remove the Escape path entirely.
-                if "NoAutoClose" in policy:
+                # A busy/applying/undoing phase is not a confirmation and must
+                # not remove Escape entirely. As in analyze_overlays, a
+                # conditional policy with CloseOnEscape is valid even though its
+                # busy branch names NoAutoClose; an explicit Escape handler in
+                # that branch is equally an Escape path.
+                has_escape = bool(re.search(
+                    r"Key_Escape|onEscapePressed|sequence\s*:\s*[\"']Escape[\"']", block))
+                if not has_escape and ("CloseOnEscape" not in policy or "NoAutoClose" in policy):
                     problems.append("escape-no-path")
-            elif not re.search(r"Key_Escape|onEscapePressed", block):
-                # Qt Quick Dialog defaults to CloseOnEscape; record that the
-                # dialog relies on the default rather than an explicit policy.
-                pass
+            # No closePolicy: Qt Quick Dialog defaults to CloseOnEscape.
             opened = re.search(r"\bonOpened\s*:", block)
             if not opened:
                 problems.append("opened-missing")
@@ -3103,15 +3105,34 @@ def self_tests(report: Report) -> None:
     )
     bad_findings = analyze_dialogs({"Bad.qml": bad_dialog})
     good_findings = analyze_dialogs({"Good.qml": good_dialog})
+    good_conditional = (
+        "Dialog { id: goodConditional\n"
+        "  modal: true\n"
+        "  closePolicy: busy ? Popup.NoAutoClose : Popup.CloseOnEscape\n"
+        "  onOpened: field.forceActiveFocus()\n"
+        "  onClosed: returnFocusItem.forceActiveFocus()\n"
+        "  TextField { id: field }\n"
+        "  Shortcut { sequence: \"Escape\"; onActivated: close() }\n"
+        "}\n"
+    )
+    without_handler = good_conditional.replace('sequence: "Escape"', 'sequence: "F2"')
+    missing_escape = analyze_dialogs({"MissingEscape.qml": without_handler})
+    report.check("SELF-TEST", "conditional-escape-path",
+                 bool(missing_escape and "escape-no-path" in missing_escape[0]["problems"]),
+                 "Missing Escape handler detected", "NoAutoClose branch accepted without Escape")
+    good_conditional_findings = analyze_dialogs({"GoodConditional.qml": good_conditional})
     bad_problems = bad_findings[0]["problems"] if bad_findings else []
     good_problems = good_findings[0]["problems"] if good_findings else ["no dialog parsed"]
+    good_conditional_problems = (good_conditional_findings[0]["problems"]
+                                 if good_conditional_findings else ["no dialog parsed"])
     report.check(
         "SELF-TEST", "dialog-guard-oracle",
         any(p.startswith("opened") for p in bad_problems)
         and any(p.startswith("closed") for p in bad_problems)
         and "escape-no-path" in bad_problems
         and any(p.startswith("field-") for p in bad_problems)
-        and not good_problems,
+        and not good_problems
+        and not good_conditional_problems,
         "missing onOpened/onClosed/Escape/field-guard dialog is rejected; guarded dialog passes",
         f"bad={bad_problems} good={good_problems}",
     )

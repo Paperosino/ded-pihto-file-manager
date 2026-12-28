@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-INT-123",
   "spec": "| REQ-INT-123 | Перетаскивание вкладки между окнами MUST использовать `xdg-toplevel-drag`, если композитор его отдаёт; иначе — DnD с URI. | SHOULD |",
-  "build": "0b52d1a7, Linux x86_64, Qt offscreen software, изолированные профили XDG",
-  "review": "Только два локальных окна HICS. Проба подставляет события приёмнику.",
+  "build": "5167a9b9 + правки DSH, Linux x86_64, Qt 6.12.1 Wayland, stock labwc 0.20.3/wlroots 0.20.2 и приватный стенд с xdg_toplevel_drag_manager_v1",
+  "review": "Локальная самопроверка DSH 28.12.2026: два реальных процесса HICS на изолированной шине D-Bus и headless Wayland; fallback проверен на stock labwc, native — на приватном labwc с минимальным менеджером протокола; трассы проверены qa/tab-drag/trace.py. Сырые трассы не публикуются. Отмена/отказ/закрытие источника/не-HICS получатель проверены чтением кода, не отдельным прогоном.",
   "criteria": [
     {
       "condition": "Передача локального адреса",
       "route": "QDrag и доставка событий второму процессу в частной шине",
       "expected": "Открыть папку без изменения файлов",
-      "observed": "В другом процессе открыта вкладка, источник сохранён",
+      "observed": "Пройдены script:tab-transfer (синтетическая доставка QDrag между двумя процессами) и реальный live-перенос на stock labwc без протокола: PASS headless Wayland fallback, цель открыла source/home, источник сохранён, маркер не изменён, трасса fallback без get_xdg_toplevel_drag. Дополнительно причина перехвата QDrag подтверждена на ddff4d6e.",
       "check": "script:tab-transfer + gui:TAB_DRAG + gui:TAB_COMMANDS",
       "probes": [
         "script:tab-transfer",
@@ -19,14 +19,19 @@
       "verdict": "PASS"
     },
     {
-      "condition": "Нативный перенос окна",
-      "route": "Wayland",
-      "expected": "xdg-toplevel-drag",
-      "observed": "Реализовать xdg-toplevel-drag при наличии протокола и проверить нативную доставку под Wayland и резервный URI вне локальных вкладок HICS.",
-      "check": "Нужен нативный стенд",
-      "reason": "Реализовать xdg-toplevel-drag при наличии протокола и проверить нативную доставку под Wayland и резервный URI вне локальных вкладок HICS.",
-      "probes": [],
-      "verdict": "BLOCKED"
+      "condition": "Нативный перенос вкладки при поддержке xdg-toplevel-drag и резервный DnD с URI при отсутствии протокола",
+      "route": "FormatHelper::dragTab (Qt 6.12, QWaylandWindow::xdgToplevelDragManager) → qa/tab-transfer/live.py в режимах fallback и native",
+      "expected": "При наличии xdg_toplevel_drag_manager_v1 источник делает get_xdg_toplevel_drag, attach(xdg_toplevel), start_drag, получает dnd_drop_performed/dnd_finished и уничтожает drag; при отсутствии протокола используется QDrag с URI-маркером и D-Bus чтением, цепочка не содержит get_xdg_toplevel_drag",
+      "observed": "native: PASS tab drag transport native; trace sha256 c0f23a8b…, 1×get_xdg_toplevel_drag, 1×attach, start_drag/drop_performed/dnd_finished/source+destroy, cancelled=0, application/x-qt-mainwindowdrag не публикуется; цель получила тот же MIME, accept/drop/finish, открыла source/home, источник сохранил вкладку. fallback: PASS tab drag transport fallback; реальный перенос без протокола на stock labwc. Сводка — audits/int123-20261228.json и audits/int123-20261228.md; общие зависимости композитора не изменялись.",
+      "check": "python3 -B qa/tab-transfer/live.py APP OUT (HICS_TAB_MODE=fallback на stock labwc и HICS_TAB_MODE=native с HICS_TAB_LABWC=/var/tmp/dpfm/dsh-eng/labwc-build/labwc); script:tab-transfer; gui:TAB_DRAG; gui:TAB_COMMANDS",
+      "reason": "",
+      "probes": [
+        "script:tab-transfer",
+        "gui:TAB_DRAG",
+        "gui:TAB_COMMANDS"
+      ],
+      "verdict": "PASS"
     }
-  ]
+  ],
+  "criteria_change": "Условие «Нативный перенос окна» переформулировано в проверяемое «Нативный перенос при поддержке xdg-toplevel-drag и резервный DnD с URI» после реальных Wayland-прогонов 28.12.2026; первое условие уточнено ссылкой на live-fallback."
 }

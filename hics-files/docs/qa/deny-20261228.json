@@ -1,0 +1,141 @@
+{
+  "tool": "cargo-deny 0.22.3 on Rust 1.99.0",
+  "command": "cargo +1.99.0 deny --locked --offline --workspace --all-features --format json check advisories bans licenses sources",
+  "lock_sha256": "1336fc326b3c2a822d991cdad1c0aba19719f4d5934d78939fb564eb9381c7a3",
+  "advisory_database": "9cf119a0fb78a6366f6b65fe71e6a8bdee3d52e8",
+  "summary": {
+    "advisories": {
+      "errors": 19,
+      "warnings": 0
+    },
+    "bans": {
+      "errors": 0,
+      "warnings": 2
+    },
+    "licenses": {
+      "errors": 0,
+      "warnings": 0
+    },
+    "sources": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "findings": [
+    [
+      "chrono",
+      "0.4.46",
+      "RUSTSEC-2026-0543",
+      "unmaintained"
+    ],
+    [
+      "crypto-bigint",
+      "0.7.0-rc.28",
+      "RUSTSEC-2026-0387",
+      "vulnerability"
+    ],
+    [
+      "ctutils",
+      "0.4.2",
+      "RUSTSEC-2026-0385",
+      "vulnerability"
+    ],
+    [
+      "curve25519-dalek",
+      "5.0.0-pre.6",
+      "RUSTSEC-2026-0620",
+      "vulnerability"
+    ],
+    [
+      "libsqlite3-sys",
+      "0.30.1",
+      "RUSTSEC-2026-0459",
+      "vulnerability"
+    ],
+    [
+      "russh",
+      "0.60.3",
+      "RUSTSEC-2026-0492",
+      "vulnerability"
+    ],
+    [
+      "russh",
+      "0.60.3",
+      "RUSTSEC-2026-0493",
+      "vulnerability"
+    ],
+    [
+      "russh",
+      "0.60.3",
+      "RUSTSEC-2026-0494",
+      "vulnerability"
+    ],
+    [
+      "russh",
+      "0.60.3",
+      "RUSTSEC-2026-0495",
+      "vulnerability"
+    ],
+    [
+      "sevenz-rust",
+      "0.6.1",
+      "RUSTSEC-2026-0245",
+      "vulnerability"
+    ],
+    [
+      "sevenz-rust",
+      "0.6.1",
+      "RUSTSEC-2026-0246",
+      "unmaintained"
+    ],
+    [
+      "time",
+      "0.3.44",
+      "RUSTSEC-2026-0009",
+      "vulnerability"
+    ],
+    [
+      "zbus",
+      "5.5.0",
+      "RUSTSEC-2026-0724",
+      "vulnerability"
+    ],
+    [
+      "zip",
+      "2.4.2",
+      "RUSTSEC-2026-0367",
+      "vulnerability"
+    ],
+    [
+      "zip",
+      "2.4.2",
+      "RUSTSEC-2026-0368",
+      "vulnerability"
+    ],
+    [
+      "zip",
+      "2.4.2",
+      "RUSTSEC-2026-0369",
+      "vulnerability"
+    ],
+    [
+      "zip",
+      "2.4.2",
+      "RUSTSEC-2026-0429",
+      "vulnerability"
+    ],
+    [
+      "zip",
+      "2.4.2",
+      "RUSTSEC-2026-0545",
+      "vulnerability"
+    ],
+    [
+      "zip",
+      "2.4.2",
+      "RUSTSEC-2026-0548",
+      "vulnerability"
+    ]
+  ],
+  "note": "CI-equivalent workspace/all-features run; all four sections executed; advisory database reads local clone (no remote refresh)."
+}

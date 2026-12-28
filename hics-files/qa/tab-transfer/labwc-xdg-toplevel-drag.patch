@@ -1,0 +1,20 @@
+# Reference description of the private test compositor stand for INT-123.
+# Not applied to the product or to the shared compositor dependencies.
+# Build from the labwc 0.20.3 source tree used by the test stand:
+#   wayland-scanner server-header staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml \
+#       src/xdg-toplevel-drag-v1-protocol.h
+#   wayland-scanner private-code staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml \
+#       src/xdg-toplevel-drag-v1-protocol.c
+# Add src/xdg-toplevel-drag.c implementing xdg_toplevel_drag_manager_v1:
+#   - bind() creates a manager v1 resource;
+#   - get_xdg_toplevel_drag(id, wl_data_source) creates xdg_toplevel_drag_v1;
+#   - attach(xdg_toplevel, x, y) remembers the toplevel (rejects a second
+#     attach with TOPLEVEL_ATTACHED) and does not move it (visual motion is
+#     compositor work, not part of the client-side requirement);
+#   - destroy() destroys the drag resource; wl_data_source lifecycle stays
+#     with wlroots.
+# The compositor advertises it in server.c after wlr_data_device_manager_create:
+#   xdg_toplevel_drag_manager_init(server.wl_display);
+# A local const struct wl_interface xdg_toplevel_interface {"xdg_toplevel", 6}
+# is required because wlroots keeps that symbol private. Everything else is
+# unchanged labwc 0.20.3/wlroots 0.20.2.

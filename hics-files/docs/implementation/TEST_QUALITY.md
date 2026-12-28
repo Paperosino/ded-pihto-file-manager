@@ -166,3 +166,18 @@ bash qa/keyboard/live.sh "$APP" "$RUN"
 ровно один вариант сообщения, empty или cached. Отсутствие результата,
 неизвестный вариант и дублирование отклоняются. Четыре теста
 tab_restore_test.py прошли после изменения. Подтверждение окна ожидается.
+
+## 28.12.2026. Обязательный live-gate K/M в единой приёмке
+
+`qa/keyboard/live-gate.sh` запускает `qa/keyboard/live.sh` (три приватные
+шины AT-SPI и виртуальные устройства ввода labwc: controls, grid, keys) и
+затем `qa/keyboard/km.py` над полученными 30 файлами наблюдений. В
+`scripts/acceptance.py` добавлен этап `script:keyboard-live`, который
+принимает только строку `PASS REQ-TEST-082 K=15/15 M=15/15 result validation`
+и отклоняет любой `FAIL`/`Traceback`. Этап входит в план требований, где
+матрица ссылается на `script:keyboard-live`; без него K-01…K-15 и M-01…M-15
+не считаются обязательными в приёмке. Прогон выполняется под qa.lock, на
+дисковом TMPDIR, с готовым `hics-fm-app`; стенд использует
+`/var/tmp/dpfm/primary-compositor-deps` и отдельный Qt Wayland runtime.
+Исправление критерия K-02 и шагов §5.3 — errata по решению владельца
+28.12.2026, описанное в [KEYBOARD_VIEW_ACCEPTANCE.md](KEYBOARD_VIEW_ACCEPTANCE.md).

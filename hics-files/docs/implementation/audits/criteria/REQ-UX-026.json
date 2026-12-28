@@ -4,11 +4,25 @@
   "spec": "| REQ-UX-026 | Лицензия продукта — **GPL-3.0-or-later**; все зависимости MUST быть GPL-совместимыми. | MUST |",
   "criteria": [
     {
-      "condition": "Декларация GPL продукта и инвентаризация Cargo",
-      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
-      "check": "scripts/supply_licenses.py и cargo deny check licenses",
-      "expected": "GPL-3.0-or-later для всех членов workspace и отсутствие ошибок licenses",
-      "observed": "16 членов, 587 деклараций, одна запись только в lock, licenses без ошибок.",
+      "condition": "Продукт распространяется под GPL-3.0-or-later; LICENSE и уведомления входят в установку",
+      "route": "LICENSE, Cargo.toml, PKGBUILD, CMakeLists.txt (компонент Licenses) → cmake --install",
+      "check": "python3 -B scripts/check-licenses.py; этап script:license-install (scripts/test-license-install-cmake.py OUT → cmake --install --component Licenses → test-license-install.py)",
+      "expected": "SPDX продукта и всех участников GPL-3.0-or-later; пакет устанавливает LICENSE, тексты шрифтов/вендоров и THIRD_PARTY_NOTICES.md с побитовым совпадением",
+      "observed": "LICENSE sha256 3972dc97…; script:license-install на свежем CMake-дереве установил 10 файлов в share/licenses/hics-files, побайтово сверил LICENSE, тексты шрифтов и suppaftp; test-license-install PASS; check-licenses PASS product license",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "script:license-install",
+        "script:supply"
+      ]
+    },
+    {
+      "condition": "Все зависимости Cargo имеют GPL-совместимые SPDX-альтернативы",
+      "route": "scripts/check-licenses.py (разбор OR/AND/WITH и устаревшего /) + scripts/supply_licenses.py",
+      "check": "python3 -B scripts/check-licenses.py; python3 -B scripts/supply_licenses.py < cargo metadata",
+      "expected": "Для каждого из 588 locked-пакетов есть совместимая альтернатива; исключение CDLA только webpki-root-certs 1.0.12 (wasm32)",
+      "observed": "588 locked packages declare GPL-compatible alternatives; deny licenses 0 errors; CDLA restricted to wasm32-зависимость rustls-platform-verifier, текст в vendor/webpki-root-certs/LICENSE",
       "verdict": "PASS",
       "reason": "",
       "basis": "",
@@ -17,18 +31,33 @@
       ]
     },
     {
-      "condition": "Сквозное подтверждение требования на поставке или PR UX-026",
-      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
-      "check": "Маршрут SUPPLY-17b16dd7.md",
-      "expected": "| REQ-UX-026 | Лицензия продукта — **GPL-3.0-or-later**; все зависимости MUST быть GPL-совместимыми. | MUST |",
-      "observed": "Требуется компонентная сверка поставки и вариантов лицензирования системных библиотек.",
-      "verdict": "BLOCKED",
-      "reason": "Требуется компонентная сверка поставки и вариантов лицензирования системных библиотек.",
+      "condition": "Вендорные патчи, шрифты и системные зависимости проверены по первичным текстам и метаданным пакетов",
+      "route": "vendor/*/LICENSE + data/fonts/*-LICENSE + ldd 7 бинарников → pacman -Qoq → pacman -Qi Licenses",
+      "check": "python3 -B scripts/check-licenses.py; ldd/пакетная сверка (см. LICENSE_INVENTORY.md); ls vendor/suppaftp",
+      "expected": "У каждого вендорного патча есть текст заявленной лицензии (suppaftp: MIT и Apache-2.0), шрифты OFL-1.1/Apache-2.0, все 16 depends PKGBUILD документированы, лицензии 134 связанных пакетов перечислены",
+      "observed": "добавлен vendor/suppaftp/LICENSE-APACHE из upstream-коммита 96cb4641; 134 пакета ldd→pacman с лицензиями, все свободные/совместимые альтернативы; в PKGBUILD добавлены ffmpeg, poppler, libraw (прямые NEEDED hics-fm-media), удалена неиспользуемая libarchive; границы: OFL 1.1 — отдельное произведение шрифта, транзитивные кодеки ffmpeg и OpenCL-провайдер отмечены в документе",
+      "verdict": "PASS",
+      "reason": "",
       "basis": "",
-      "probes": []
+      "probes": [
+        "script:supply"
+      ]
+    },
+    {
+      "condition": "Пакет уведомлений воспроизводимо покрывает пакеты и встроенные ресурсы",
+      "route": "scripts/collect-notices.py → THIRD_PARTY_NOTICES.md; scripts/test-license-inventory.py",
+      "check": "python3 -B scripts/collect-notices.py --output FILE; python3 -B scripts/test-license-inventory.py",
+      "expected": "Детерминированный список всех пакетов видимого метаданных, тексты лицензий без дублей по SHA-256, явный раздел пакетов без файла лицензии; негативные контроли",
+      "observed": "notices bundle: 522 уникальных имени (588 записей) и 9 bundled assets; 54 внешних пакета без файла лицензии перечислены явно; test-license-inventory: 3 теста OK (запрещённая лицензия, удалённый текст, удалённое правило CMake, недокументированный depends); test-license-install PASS",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "script:supply"
+      ]
     }
   ],
-  "build": "ff21eaddb02063d2facefedf1e710145e9e8f689",
-  "review": "Локальная самопроверка 28.12.2026. Команды и ограничения в SUPPLY-17b16dd7.md. Предыдущие наблюдения сохранены.",
-  "criteria_change": " Добавлены проверка локальных данных ff21eadd и граница внешней приёмки."
+  "build": "5167a9b9 + правки DSH; Cargo.lock 588 пакетов, Linux x86_64, Qt 6.12.1, ldd по 7 бинарникам, cmake --install --component Licenses",
+  "review": "Локальная самопроверка DSH 28.12.2026: разобраны SPDX-выражения всех locked-пакетов, проверены первичные тексты шрифтов и вендорных патчей, сгенерирован THIRD_PARTY_NOTICES.md, проверена реальная установка компонента Licenses; системные зависимости сверены ldd→pacman→Licenses. Остаются документированные границы (OFL для шрифтов, CDLA только wasm32, транзитивные кодеки ffmpeg и выбор OpenCL-провайдера на стенде); это не юридическое заключение.",
+  "criteria_change": "Уточнены условия и привязки к проверкам поставки 28.12.2026; прошлые PASS/ BLOCKED заменены проверенным составом."
 }

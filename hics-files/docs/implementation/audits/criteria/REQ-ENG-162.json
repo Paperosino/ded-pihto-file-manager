@@ -2,24 +2,33 @@
   "version": 1,
   "id": "REQ-ENG-162",
   "spec": "| REQ-ENG-162 | Новая версия MUST читать конфиг предыдущей MAJOR-версии (минимум одну) через миграцию; миграция MUST быть покрыта тестом на реальном файле. | MUST | потеря настроек — дефект уровня «потеря данных» | тест `migrate_from_previous_major` |",
-  "build": "59841fd919c0bbb77f2f882ff05a740e4a2599a3",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в TAB_SESSION.md.",
+  "build": "5167a9b9 + правки DSH, Linux x86_64, Rust 1.85.0, Qt 6.12.1",
+  "review": "Локальная самопроверка DSH 28.12.2026: проверены исходники и тесты миграций, добавлен воспроизводимый snapshot/verify будущего перехода; реальный предыдущий MAJOR отсутствует.",
   "criteria": [
     {
       "condition": "Прежняя схема версии 1 читается без tab_views.",
       "expected": "Прежняя схема версии 1 читается без tab_views.",
-      "observed": "Файловый round-trip сохранил дубликаты и отверг девять повреждённых расширений без потери адресов.",
+      "observed": "view_store читает реальный исторический views-unversioned.json (SHA-256 5027aedc…) и профиль версии 1 без tab_views; preferences/bookmarks сохраняют неизвестные поля, отвергают неверные версии без замены файла; тесты migrate_unversioned_view_profile, legacy_tab_profile_round_trip_preserves_duplicate_slots, malformed_known_values_and_versions_never_replace_source, unknown_keys_survive_roundtrip, invalid_config_repair_preserves_unknown_keys, invalid_version_and_bad_labels_never_destroy_document",
       "route": "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots",
       "check": "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots",
       "probes": [
-        "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots"
+        "rust:hics-fm-qt:view_store::tests::migrate_unversioned_view_profile",
+        "rust:hics-fm-qt:view_store::tests::migrate_legacy_alias_preserves_opaque_fields",
+        "rust:hics-fm-qt:view_store::tests::malformed_known_values_and_versions_never_replace_source",
+        "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots",
+        "rust:hics-fm-qt:preferences::tests::unknown_keys_survive_roundtrip",
+        "rust:hics-fm-qt:preferences::tests::invalid_config_repair_preserves_unknown_keys",
+        "rust:hics-fm-qt:bookmarks::tests::invalid_version_and_bad_labels_never_destroy_document"
       ],
-      "verdict": "PASS"
+      "verdict": "PASS",
+      "reason": ""
     },
     {
       "condition": "Новая версия MUST читать конфиг предыдущей MAJOR-версии (минимум одну) через миграцию; миграция MUST быть покрыта тестом на реальном файле.",
-      "verdict": "NOT RUN",
-      "reason": "В локальных refs найдена версия приложения 0.1.0, тегов нет. Нужен реальный профиль предыдущего MAJOR. Версия схемы 1 не доказывает миграцию между выпусками (§10.4)."
+      "verdict": "BLOCKED",
+      "reason": "Предыдущего MAJOR-выпуска не существует, реальный файл предыдущего MAJOR получить негде. Нужен профиль реального релиза после первого MAJOR; подмена фикстурой схемы 1 запрещена.",
+      "observed": "git tag пуст, CHANGELOG содержит только Unreleased, версия приложения всегда 0.1.0. Подготовлен scripts/config-migration.py (snapshot/verify с провенансом и изоляцией) и scripts/test-config-migration.py; на текущем 0.1.0 verify честно отказывает.",
+      "probes": []
     }
   ],
   "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."

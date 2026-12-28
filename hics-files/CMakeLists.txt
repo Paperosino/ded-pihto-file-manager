@@ -81,6 +81,47 @@ endif()
 install(FILES data/org.hics.Files.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES data/dbus/org.freedesktop.FileManager1.xml DESTINATION "${CMAKE_INSTALL_DATADIR}/hics-files/dbus")
 
+# Product license, bundled font texts, vendored notices and generated
+# third-party notices accompany every installation (REQ-UX-026).
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(HICS_NOTICE_FILE "${CMAKE_BINARY_DIR}/THIRD_PARTY_NOTICES.md")
+set(HICS_LICENSE_INPUTS
+    LICENSE
+    data/fonts/GoogleSansFlex-LICENSE data/fonts/MaterialSymbols-LICENSE
+    vendor/lopdf/LICENSE
+    vendor/qt-build-utils/LICENSE-Apache-2.0 vendor/qt-build-utils/LICENSE-MIT
+    vendor/suppaftp/LICENSE-APACHE vendor/suppaftp/LICENSE-MIT
+    vendor/webpki-root-certs/LICENSE)
+add_custom_command(
+    OUTPUT "${HICS_NOTICE_FILE}"
+    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/scripts/collect-notices.py"
+        --root "${CMAKE_SOURCE_DIR}" --output "${HICS_NOTICE_FILE}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/scripts/collect-notices.py"
+        "${CMAKE_SOURCE_DIR}/Cargo.toml" "${CMAKE_SOURCE_DIR}/Cargo.lock"
+        ${HICS_LICENSE_INPUTS}
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    COMMENT "Collect third-party license notices"
+    VERBATIM)
+add_custom_target(hics-fm-notices ALL DEPENDS "${HICS_NOTICE_FILE}")
+add_dependencies(hics-fm-notices hics-fm)
+set(HICS_INSTALL_LICENSEDIR "${CMAKE_INSTALL_DATADIR}/licenses/hics-files")
+install(FILES LICENSE DESTINATION "${HICS_INSTALL_LICENSEDIR}" COMPONENT Licenses)
+install(FILES data/fonts/GoogleSansFlex-LICENSE data/fonts/MaterialSymbols-LICENSE
+    DESTINATION "${HICS_INSTALL_LICENSEDIR}/fonts" COMPONENT Licenses)
+install(FILES vendor/lopdf/LICENSE
+    DESTINATION "${HICS_INSTALL_LICENSEDIR}/vendor/lopdf" COMPONENT Licenses)
+install(FILES vendor/qt-build-utils/LICENSE-Apache-2.0 vendor/qt-build-utils/LICENSE-MIT
+    DESTINATION "${HICS_INSTALL_LICENSEDIR}/vendor/qt-build-utils" COMPONENT Licenses)
+install(FILES vendor/suppaftp/LICENSE-APACHE vendor/suppaftp/LICENSE-MIT
+    DESTINATION "${HICS_INSTALL_LICENSEDIR}/vendor/suppaftp" COMPONENT Licenses)
+install(FILES vendor/webpki-root-certs/LICENSE
+    DESTINATION "${HICS_INSTALL_LICENSEDIR}/vendor/webpki-root-certs" COMPONENT Licenses)
+install(FILES "${HICS_NOTICE_FILE}" DESTINATION "${HICS_INSTALL_LICENSEDIR}" COMPONENT Licenses)
+add_test(NAME license-install
+    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/scripts/test-license-install.py"
+        "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}"
+        "${CMAKE_INSTALL_DATADIR}")
+
 # Never replace the shell's hics.portal (Inhibit) or edit portals.conf.
 option(HICS_INSTALL_FILECHOOSER "Install HICS Files portal activation metadata" OFF)
 if(HICS_INSTALL_FILECHOOSER)

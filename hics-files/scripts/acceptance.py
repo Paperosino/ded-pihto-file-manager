@@ -940,6 +940,20 @@ def audit_script(stage,text):
                                           "AT-SPI filter case sensitivity","AT-SPI clear filter preserves selection"))])
     elif stage=="script:keyboard-speech":
         exact_lines(text,["PASS keyboard speech"])
+    elif stage=="script:keyboard-live":
+        exact_lines(text,["PASS REQ-TEST-082 K=15/15 M=15/15 result validation"])
+        require(not re.search(r"^(?:FAIL|Traceback)\b",text,re.M),
+                "keyboard K/M live suite reported failures")
+    elif stage=="script:license-install":
+        exact_lines(text,["PASS license component installation"])
+        require("Traceback" not in text and "FAILED" not in text,"license installation failed")
+    elif stage=="script:a11y-orca":
+        exact_lines(text,["PASS §5.3 Orca scenario"])
+        steps=re.findall(r"^PASS step (\d+) \[",text,re.M)
+        require(steps==[str(number) for number in range(1,13)],
+                "Orca scenario must report all 12 passing steps once in order")
+        require(not re.search(r"^(?:FAIL|Traceback)\b",text,re.M),
+                "Orca accessibility scenario reported failures")
     elif stage=="script:accessible-rows":
         exact_lines(text,["PASS en accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
                           "PASS ru accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
@@ -1520,6 +1534,9 @@ def commands(out,binary,cases,selected,base):
         "script:startup-orphans":["bash","qa/archive-undo/startup.sh",binary,binary.with_name("hics-fm-cli"),out/"startup-orphans"],
         "script:keyboard-extended":["bash","qa/keyboard/extended.sh",binary,out/"keyboard-extended"],
         "script:keyboard-routes":["bash","qa/keyboard/all.sh",binary,out/"keyboard-routes"],
+        "script:keyboard-live":["bash","qa/keyboard/live-gate.sh",binary,out/"keyboard-live"],
+        "script:a11y-orca":PY+["qa/a11y/orca-live.py",binary,out/"a11y-orca"],
+        "script:license-install":PY+["scripts/test-license-install-cmake.py",out/"license-install"],
         "script:shortcut-remap":["bash","qa/shortcut-remap/run.sh",binary,out/"shortcut-remap"],
         "script:shortcut-matrix":["bash","qa/shortcut-remap/matrix.sh",binary,out/"shortcut-matrix"],
         "script:table-view":["bash","qa/table-view/run.sh",binary,out/"table-view"],

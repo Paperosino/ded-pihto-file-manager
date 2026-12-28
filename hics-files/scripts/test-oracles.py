@@ -406,7 +406,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["socket"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","thumbnail-media","thumbnail-notifications","thumbnail-render-space","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","contrast","test-sleep","plural-other","comment-code","sec-009","sec-008","sec-005","sec-003","sec-004","sec-006","sec-002","sec-007","sec-026","sec-100","sec-141","sec-080","sec-081","sec-143","sec-144","sec-142","undo-confirm","sec-140","api-010","api-060","arc-001","api-015","api-013","api-032","test-names","deprecation","sec-082","sec-084","vfs-004","test-083","eng-043","eng-016","api-014","sec-023","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","a11y-orca","license-install","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","thumbnail-media","thumbnail-notifications","thumbnail-render-space","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","contrast","test-sleep","plural-other","comment-code","sec-009","sec-008","sec-005","sec-003","sec-004","sec-006","sec-002","sec-007","sec-026","sec-100","sec-141","sec-080","sec-081","sec-143","sec-144","sec-142","undo-confirm","sec-140","api-010","api-060","arc-001","api-015","api-013","api-032","test-names","deprecation","sec-082","sec-084","vfs-004","test-083","eng-043","eng-016","api-014","sec-023","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -433,6 +433,22 @@ class Oracles(unittest.TestCase):
         for line in accessible:
             with self.assertRaises(ValueError):
                 cli.audit_script("script:accessible-rows","\n".join(x for x in accessible if x!=line))
+        cli.audit_script("script:license-install","PASS license component installation")
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:license-install","PASS license component")
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:license-install",
+                             "PASS license component installation\nTraceback (most recent call last):")
+        orca=[f"PASS step {number} [1.0s]: [speech]" for number in range(1,13)]+[
+                  "PASS §5.3 Orca scenario"]
+        cli.audit_script("script:a11y-orca","\n".join(orca))
+        for line in orca:
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:a11y-orca","\n".join(x for x in orca if x!=line))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:a11y-orca","\n".join(orca[:-2]+orca[-1:]))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:a11y-orca","\n".join(orca+["FAIL step 12"]))
         palette=["PASS command palette"]*3+["PASS command palette zoom via keyboard and reset via pointer"]*2+[
             "PASS command palette routes"]*2+["PASS F11 and command palette fullscreen"]*2
         cli.audit_script("script:command-palette","\n".join(palette))

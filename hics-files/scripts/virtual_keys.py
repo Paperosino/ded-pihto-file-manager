@@ -170,7 +170,7 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find, record=None
     until(lambda: table.get_child_count() == 7 and focused(row(0)))
     key(102)
     until(lambda: row(0).get_state_set().contains(Atspi.StateType.SELECTED))
-    for i in range(1, 6):
+    for i in range(1, 5):
         key(108)
         until(lambda: focused(row(i)))
     current = next(i for i in range(table.get_child_count()) if focused(row(i)))

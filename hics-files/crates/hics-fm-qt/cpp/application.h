@@ -1,6 +1,8 @@
 #pragma once
 #include <QObject>
 #include <QElapsedTimer>
+#include <QQueue>
+#include <QTimer>
 #include <QPointer>
 #include <QPersistentModelIndex>
 #include <QQmlApplicationEngine>
@@ -19,7 +21,7 @@ class AnnounceBridge : public QObject {
     Q_PROPERTY(QStringList spokenTexts READ spokenTexts NOTIFY spokenChanged)
     Q_PROPERTY(QList<bool> spokenAssertive READ spokenAssertive NOTIFY spokenChanged)
 public:
-    explicit AnnounceBridge(QObject* parent = nullptr) : QObject(parent) {}
+    explicit AnnounceBridge(QObject* parent = nullptr);
     /// Remember one published message for a probe reading it later.
     void record(const QString& text, bool assertive) {
         m_texts.append(text);
@@ -38,9 +40,14 @@ public slots:
     Q_INVOKABLE void extendQmlObject(QObject* object, const QString& extensionName);
     /// Speak one message: publish it to AT and remember it for a probe.
     Q_INVOKABLE void announce(const QString& text, bool assertive);
+private slots:
+    void deliverNextAnnouncement();
 private:
     QStringList m_texts;
     QList<bool> m_assertive;
+    QQueue<QString> m_pendingPolite;
+    QTimer m_deliveryTimer;
+    QElapsedTimer m_lastDelivery;
 };
 
 /// Shell integration for explicit, user-requested terminal/window routes.

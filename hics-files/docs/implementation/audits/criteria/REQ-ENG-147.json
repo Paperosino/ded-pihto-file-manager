@@ -2,25 +2,15 @@
   "version": 1,
   "id": "REQ-ENG-147",
   "spec": "| REQ-ENG-147 | `cargo deny check` MUST проходить на каждый PR и MUST проверять все четыре секции. | MUST | [20](20-security.md) REQ-SEC-120 | job `deny` |",
-  "build": "ff21eaddb02063d2facefedf1e710145e9e8f689",
-  "review": "Локальная самопроверка 28.12.2026. Команды и ограничения в SUPPLY-17b16dd7.md. Предыдущие наблюдения сохранены.",
+  "build": "5167a9b9 + правки DSH; cargo-deny 0.22.3 на Rust 1.99.0, локальный снимок RustSec 9cf119a0",
+  "review": "Локальная самопроверка DSH 28.12.2026: workflow files-supply.yml проверяет pull_request и запускает все четыре секции; повторён CI-эквивалентный cargo-deny (--workspace --all-features) и независимый cargo-audit. Реальный PR/push недоступен по ограничению ветки.",
   "criteria": [
     {
-      "condition": "Все четыре секции должны пройти",
-      "route": "Cargo и история Git → проверка CI",
-      "expected": "Положительный код допуска для каждого PR",
-      "observed": "На 9dc32f28 после подключения zeroize повторены четыре секции. advisories FAILED (18 ошибок), bans ok, licenses ok, sources ok.",
-      "check": "cargo deny check advisories bans licenses sources",
-      "verdict": "FAIL",
-      "probes": [],
-      "reason": "В cargo-deny остаются 18 срабатываний RustSec. Требуется устранить их и повторить все четыре секции, включая CI на PR. Совместимого обновления только Cargo.lock в локальном индексе не найдено."
-    },
-    {
-      "condition": "Полнота JSON всех четырёх секций и отказ при ошибках",
-      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
-      "check": "scripts/test-supply-scan.py и supply_scan.py deny",
-      "expected": "Отказ при неполном отчёте или ненулевых ошибках",
-      "observed": "7 тестов прошли. Реальный deny отклонён с 18 ошибками advisories.",
+      "condition": "CI запускает cargo-deny на каждый PR и проверяет все четыре секции (advisories, bans, licenses, sources)",
+      "route": "../.github/workflows/files-supply.yml → cargo-deny check advisories bans licenses sources; scripts/test-supply.py",
+      "check": "python3 -B scripts/test-supply.py (test_ci проверяет pull_request, cron и полную команду deny); чтение workflow",
+      "expected": "Триггер pull_request присутствует; команда содержит все четыре секции; ошибка одной секции не скрывается",
+      "observed": "files-supply.yml: on pull_request (opened/synchronize/reopened/ready_for_review/edited) + schedule; matrix scan [audit, deny]; deny запускает check advisories bans licenses sources; test-supply.py PASS; реальный PR не создавался (push запрещён)",
       "verdict": "PASS",
       "reason": "",
       "basis": "",
@@ -29,13 +19,24 @@
       ]
     },
     {
-      "condition": "Сквозное подтверждение требования на поставке или PR ENG-147",
-      "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
-      "check": "Маршрут SUPPLY-17b16dd7.md",
-      "expected": "| REQ-ENG-147 | `cargo deny check` MUST проходить на каждый PR и MUST проверять все четыре секции. | MUST | [20](20-security.md) REQ-SEC-120 | job `deny` |",
-      "observed": "Четыре секции совместно не проходят, требуется успешный PR.",
+      "condition": "Все четыре секции cargo-deny проходят на зафиксированном графе",
+      "route": "cargo +1.99.0 deny --locked --offline --workspace --all-features --format json check advisories bans licenses sources",
+      "check": "Запуск на Cargo.lock 1336fc32… (docs/qa/deny-20261228.json)",
+      "expected": "errors=0 во всех четырёх секциях",
+      "observed": "advisories errors=19 (18 прежних + RUSTSEC-2026-0724 zbus 5.5.0 на обновлённом снимке RustSec); bans=0 (2 unmatched-skip warnings), licenses=0, sources=0. Полный список в docs/qa/deny-20261228.json",
       "verdict": "FAIL",
-      "reason": "Четыре секции совместно не проходят, требуется успешный PR.",
+      "reason": "Исправленные версии требуют Rust 1.87–1.89 (ctutils/crypto-bigint/zbus/time/zip/libsqlite3-sys/rusqlite/russh 0495), замены sevenz-rust и решения по chrono; Cargo.lock-обновления на Rust 1.85 недоступны. Подъём MSRV — отдельный PR владельца (REQ-ENG-152).",
+      "basis": "",
+      "probes": []
+    },
+    {
+      "condition": "Сквозное подтверждение требования на поставке или реальном PR",
+      "route": "Удалённый CI на PR",
+      "check": "gh/CI после публикации ветки",
+      "expected": "Зелёный job scan/deny на PR",
+      "observed": "Ветка локальная, push запрещён; удалённый статус недоступен",
+      "verdict": "BLOCKED",
+      "reason": "Нет доступа к реальному PR/push по условиям задания; вдобавок локальный CI-эквивалент красный по advisories (19 ошибок).",
       "basis": "",
       "probes": []
     }

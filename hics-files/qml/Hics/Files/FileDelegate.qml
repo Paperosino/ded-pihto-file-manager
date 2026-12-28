@@ -38,6 +38,10 @@ Rectangle {
     required property int modifiedNsec
     required property var modified
     readonly property alias renameAnchorUri: row.entryUri
+    /// Visual keyboard cursor on this row. The debounced cursor announcement and the
+    /// virtual row's `focused` state own AT; an `Accessible.focused` binding here made
+    /// Qt emit a Focus event for every row passed by a held arrow key.
+    readonly property bool focusedRow: controller.cursorRow === index && controller.activeFocus
     readonly property Item renameNameSlot: controller.icons ? captionLabel : nameColumn
     readonly property bool cutPending: {
         const revision = cutLifecycle.revision;
@@ -130,18 +134,16 @@ Rectangle {
     Accessible.name: name
     Accessible.description: accessibilityItemDescription
     Accessible.selected: isSelected
-    // The view owns the keyboard focus; this flag tells AT which row the cursor is on.
-    Accessible.focused: controller.cursorRow === index && controller.activeFocus
     // Idle rows need no highlight geometry, palette dependencies or border.
     Loader {
         asynchronous: true
         anchors.fill: parent
-        active: row.isSelected || pointer.hovered || row.Accessible.focused
+        active: row.isSelected || pointer.hovered || row.focusedRow
         sourceComponent: Rectangle {
             radius: Theme.radiusSmall
             color: row.isSelected ? Theme.primaryContainer : pointer.hovered
                                     ? Theme.surfaceContainer : "transparent"
-            border.width: row.Accessible.focused ? Theme.focusStrokeWidth : 0
+            border.width: row.focusedRow ? Theme.focusStrokeWidth : 0
             border.color: Theme.focusRingColor
         }
     }

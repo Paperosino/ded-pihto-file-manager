@@ -38,7 +38,7 @@ def inputs(events):
 # The traces between consecutive checkpoints include setup and focus recovery.
 # Match whole gestures only, requiring the actual modifier state of each click.
 GESTURES = {
-    "K-01": "", "K-02": "108 108 108 108 108 28", "K-03": "56+103",
+    "K-01": "", "K-02": "108 108 108 108 28", "K-03": "56+103",
     "K-04": "29+38 28", "K-05": "60 28", "K-06": "29+30 111 1 111 15 28", "K-07": "29+44",
     "K-08": "42+108 42+108 42+108 29+46 29+38 28 29+47",
     "K-09": "29+33 1", "K-10": "29+15 29+15 29+17", "K-11": "67 15 1",

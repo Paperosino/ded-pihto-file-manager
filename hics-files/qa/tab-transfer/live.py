@@ -15,6 +15,10 @@ from view_profile import prepare_config
 FIX = Path("/var/tmp/dpfm")
 LAB = FIX / "primary-compositor-deps"
 QT = FIX / "hics-qt-wayland-v2-6.12.1/runtime"
+LABWC = Path(os.environ.get("HICS_TAB_LABWC", str(LAB / "labwc-build/labwc")))
+MODE = os.environ.get("HICS_TAB_MODE", "fallback")
+if MODE not in ("native", "fallback"):
+    raise SystemExit("HICS_TAB_MODE must be native or fallback")
 
 
 def stop(proc):
@@ -79,7 +83,7 @@ def main(binary, output):
             <action name="MoveTo" x="430" y="0"/>
           </windowRule>
         </windowRules></labwc_config>""")
-        launch("server", [LAB / "labwc-build/labwc", "-C", run, "-c", rc],
+        launch("server", [LABWC, "-C", run, "-c", rc],
                LD_LIBRARY_PATH=str(LAB / "root/usr/lib"), WLR_BACKENDS="headless",
                WLR_HEADLESS_OUTPUTS="1", WLR_RENDERER="pixman")
         wait_for(run / "wayland-0")
@@ -125,9 +129,9 @@ def main(binary, output):
                 (output / "target/home/marker #1").exists()):
             raise RuntimeError("marker changed")
         with (output / "source.log").open("rb") as trace:
-            sp.run([sys.executable, "-B", ROOT / "qa/tab-drag/trace.py", "fallback", output / "target.log"],
+            sp.run([sys.executable, "-B", ROOT / "qa/tab-drag/trace.py", MODE, output / "target.log"],
                    stdin=trace, check=True, env=env)
-        print("PASS headless Wayland fallback, actual drop, target opened and source retained")
+        print(f"PASS headless Wayland {MODE}, actual drop, target opened and source retained")
 
 
 if __name__ == "__main__":

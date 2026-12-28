@@ -719,24 +719,36 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 784,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/HicsFileManager.qml",
         "qml/Hics/Files/BatchUndoBar.qml",
         "qml/Hics/Files/CopyDialog.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "crates/hics-fm-qt/cpp/application.h",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "crates/hics-fm-qt/src/paste_job.rs",
-        "crates/hics-fm-qt/src/batch_rename.rs"
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qa/a11y/orca-live.py",
+        "qa/a11y/fake_speechd/speechd/__init__.py",
+        "scripts/acceptance.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-A11Y-042.json",
-        "docs/implementation/audits/keyboard-693cd117.md",
+        "docs/implementation/audits/a11y-042-orca-20261228.md",
         "docs/qa/ORCA.md",
-        "docs/implementation/FILE_ACTIONS.md",
+        "docs/qa/RELEASE.md",
+        "docs/implementation/audits/keyboard-693cd117.md",
         "qa/keyboard/speech.sh",
-        "scripts/test-accessible-rows.sh"
-      ],
-      "remaining": "Согласовать шаги 3–6 §5.3 с §3.3 главы 14 и §3.6 главы 13. Пройти 12 шагов с Orca без визуального контроля, приложить протокол к пункту 22."
+        "scripts/test-accessible-rows.sh",
+        "script:a11y-orca",
+        "script:keyboard-speech",
+        "script:accessible-rows",
+        "script:keyboard"
+      ]
     },
     {
       "id": "REQ-A11Y-141",
@@ -4205,9 +4217,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 353,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/check-rust-order.py",
+        "qa/rust-contracts/src/bin/rust-order.rs",
+        "qa/eng-016/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-016.json",
+        "docs/implementation/audits/eng016-0901.md"
+      ],
+      "remaining": "Синтаксическая проверка и положительные/отрицательные фикстуры готовы; в workspace остаются 514 обратных переходов порядка в 227 из 558 файлов. Массовая механическая перестановка не выполнялась по прямому ограничению задания; полный перечень остатка для интегратора — в docs/implementation/audits/eng016-0901.md."
     },
     {
       "id": "REQ-ENG-017",
@@ -6591,9 +6611,11 @@
         "docs/qa/dependencies-20261223.json",
         "docs/implementation/audits/criteria/REQ-ENG-147.json",
         "docs/qa/deny-20261226.json",
-        "docs/qa/deny-network-20261226.json"
+        "docs/qa/deny-network-20261226.json",
+        "docs/qa/deny-20261228.json",
+        "docs/qa/audit-20261228.json"
       ],
-      "remaining": "В cargo-deny остаются 18 срабатываний RustSec. Требуется устранить их и повторить все четыре секции, включая CI на PR. Совместимого обновления только Cargo.lock в локальном индексе не найдено."
+      "remaining": "Повторная CI-эквивалентная проверка cargo-deny (--workspace --all-features) на 5167a9b9 даёт 19 RustSec-ошибок в advisories (bans/licenses/sources проходят), включая новую RUSTSEC-2026-0724 zbus. Исправления требуют Rust 1.87–1.89, замены sevenz-rust и решения по chrono/MRV; подъём MSRV — отдельный PR владельца (см. SUPPLY_CHAIN.md 28.12, deny-20261228.json)."
     },
     {
       "id": "REQ-ENG-148",
@@ -6632,9 +6654,11 @@
         "docs/qa/dependencies-20261223.json",
         "docs/implementation/audits/criteria/REQ-ENG-149.json",
         "docs/qa/deny-20261226.json",
-        "docs/qa/deny-network-20261226.json"
+        "docs/qa/deny-network-20261226.json",
+        "docs/qa/deny-20261228.json",
+        "docs/qa/audit-20261228.json"
       ],
-      "remaining": "Проверить оставшиеся 18 срабатываний cargo-deny, включая вновь появившийся ctutils 0.4.2 (RUSTSEC-2026-0385), и повторить независимый cargo-audit. Совместимого обновления только Cargo.lock в локальном индексе не найдено."
+      "remaining": "19 активных RustSec в deny (18 vulnerabilities/unmaintained без zbus при неполном графе; 18 vulnerabilities + 10 warnings в cargo-audit на обновлённом локальном снимке 9cf119a0). Ни один advisory не исправлен и не принят в deny.toml (ignore пуст). Безопасное исправление требует MSRV ≥1.87–1.89, замены sevenz-rust/chrono или продуктового решения; план и ограничения — SUPPLY_CHAIN.md и audit-20261228.json."
     },
     {
       "id": "REQ-ENG-150",
@@ -6856,14 +6880,17 @@
         "qml/Hics/Files/HicsFileManager.qml",
         "qa/folder-state/tabs.cpp",
         "qa/folder-state/checkpoint.py",
-        "docs/implementation/TAB_SESSION.md"
+        "docs/implementation/TAB_SESSION.md",
+        "scripts/config-migration.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-162.json",
         "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots",
-        "docs/implementation/audits/eng162-integration.md"
+        "docs/implementation/audits/eng162-integration.md",
+        "scripts/test-config-migration.py",
+        "docs/implementation/audits/criteria/REQ-ENG-162.json"
       ],
-      "remaining": "В локальных refs найдена версия приложения 0.1.0, тегов нет. Нужен реальный профиль предыдущего MAJOR. Версия схемы 1 не доказывает миграцию между выпусками (§10.4)."
+      "remaining": "Предыдущий MAJOR-выпуск отсутствует: версия 0.1.0, тегов нет, CHANGELOG только Unreleased. Инфраструктура миграции и неизвестных полей проверена; подготовлены scripts/config-migration.py и scripts/test-config-migration.py для будущего перехода. Требуется реальный профиль предыдущего MAJOR."
     },
     {
       "id": "REQ-ENG-163",
@@ -9346,19 +9373,22 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 148,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/format.cpp",
-        "qml/Hics/Files/HicsFileManager.qml"
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/tab-transfer/live.py",
+        "qa/tab-transfer/labwc-xdg-toplevel-drag.patch"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-123.json",
+        "docs/implementation/audits/int123-20261228.md",
+        "docs/implementation/audits/int123-20261228.json",
         "docs/implementation/FILE_ACTIONS.md",
-        "gui:TAB_COMMANDS",
         "gui:TAB_DRAG",
+        "gui:TAB_COMMANDS",
         "script:tab-transfer"
-      ],
-      "remaining": "Реализовать xdg-toplevel-drag при наличии протокола и проверить нативную доставку под Wayland и резервный URI вне локальных вкладок HICS."
+      ]
     },
     {
       "id": "REQ-INT-124",
@@ -9923,9 +9953,10 @@
         "qa/address-web/probe.cpp",
         "qa/address-web/reject.sh",
         "qa/address-web/rejected.cpp",
-        "crates/hics-fm-qt/cpp/application.cpp"
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md"
       ],
-      "remaining": "Проверить эквиваленты всех действий мыши во всех представлениях, контекстных меню и диалогах."
+      "remaining": "Свежие all.sh/extended.sh/keymap и K/M прошли; полная матрица эквивалентов всех действий мыши по 67 QML-файлам, диалогам, контекстным меню и 33 исключениям §13 не составлена и не подтверждена."
     },
     {
       "id": "REQ-KBD-002",
@@ -11619,7 +11650,7 @@
         "qa/keyboard/extended.sh",
         "qa/keyboard/all.sh"
       ],
-      "remaining": "Завершить сопоставление §8.2 с клавиатурными маршрутами. Проверить параметры вида, закладки, эквиваленты DnD, паузу, шаблоны и отказы, сеть и архивы, сохранённый поиск, теги, свойства, расширения и порталы."
+      "remaining": "Подтверждены §8.2.1–8.2.2, часть §8.2.5 и 20 маршрутов §15 на ddff4d6e. Открыты: VIEW-102/108 параметры/восстановление, SRC-102 недоступное избранное, OPS-135/142 замена/слияние/повтор отчёта, NET-163 и ARCV-171/172 сеть/архивы, META-141/142 теги/атрибуты, KBD-133 конфликт переназначения, API-123 внешнее действие, INT-191/192 портал и замеры §8.2.7."
     },
     {
       "id": "REQ-KBD-132",
@@ -27415,9 +27446,22 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1001,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/test-virtual-rows.py",
+        "scripts/virtual_keys.py",
+        "qa/keyboard/live-gate.sh",
+        "scripts/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-082.json",
+        "docs/implementation/audits/keyboard-693cd117.md",
+        "docs/implementation/TEST_QUALITY.md",
+        "docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md",
+        "script:keyboard-live",
+        "script:keyboard-routes",
+        "script:keyboard-extended"
+      ]
     },
     {
       "id": "REQ-TEST-083",
@@ -31684,9 +31728,24 @@
       "source": "docs/spec/00-vision.md",
       "line": 204,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "LICENSE",
+        "CMakeLists.txt",
+        "scripts/collect-notices.py",
+        "scripts/check-licenses.py",
+        "vendor/suppaftp/LICENSE-APACHE",
+        "packaging/arch/PKGBUILD"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-026.json",
+        "docs/implementation/LICENSE_INVENTORY.md",
+        "scripts/test-license-inventory.py",
+        "scripts/test-license-install.py",
+        "scripts/test-license-install-cmake.py",
+        "script:license-install",
+        "script:supply"
+      ]
     },
     {
       "id": "REQ-UX-027",

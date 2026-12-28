@@ -2,17 +2,37 @@
   "version": 1,
   "id": "REQ-TEST-082",
   "spec": "| REQ-TEST-082 | Наборы K-01…K-15 и M-01…M-15 MUST быть обязательными; сокращение — только через §20. | MUST |",
-  "build": "Локальная диагностика run1, SHA-256 1b73e8af2c9105710f3c3c19c96d528fce68ea6b8fe3b42b255b8dd76d62aea8. Готовое приложение до изменений K-06 и K-12.",
-  "review": "Записаны 30 собственных наблюдений в трёх приватных сеансах Wayland. Сверены идентификаторы приложений и окон. Полный протокол отклонён.",
+  "build": "5167a9b9 + правки DSH; hics-fm-app ddff4d6e…, Linux x86_64, Qt 6.12.1 Wayland private runtime, headless labwc, три приватные шины AT-SPI2",
+  "review": "Локальная самопроверка DSH 28.12.2026: полный набор K/M прогнан на одной сборке через qa/keyboard/live-gate.sh; независимый контракт km.py проверяет 30 наблюдений, идентичность приложения/окна, события ввода и конечное состояние. K-02 и шаги 3–6 §5.3 приведены к нормативной семантике §3.3/§4/§15 и §3.3/§3.6 по решению владельца 28.12.2026. Этап script:keyboard-live встроен в scripts/acceptance.py как обязательный.",
   "criteria": [
     {
-      "condition": "Обязательность K-01…K-15 и M-01…M-15",
-      "route": "bash qa/keyboard/live.sh APP RUN",
-      "expected": "30 протоколов AT-SPI2 одной сборки с ожидаемыми событиями и наблюдениями",
-      "observed": "K 12/15, M 15/15. Пять Down открыли dir5 на позиции 6. Удаление всех прошло без подтверждения. Превью папки не показало inside.txt.",
-      "check": "qa/keyboard/km.py RUN/km --run-id ID --app APP",
-      "verdict": "FAIL",
-      "reason": "K-02, K-06, K-12. Повторить все группы на интегрированной сборке. Подключить обязательную сводную проверку к приёмке."
+      "condition": "Наборы K-01…K-15 и M-01…M-15 обязательны и выполняются полностью на одной сборке",
+      "route": "qa/keyboard/live-gate.sh → qa/keyboard/live.sh (controls, grid, keys) → qa/keyboard/km.py",
+      "check": "bash qa/keyboard/live-gate.sh APP NEW_DIR под qa.lock; три приватные шины AT-SPI2 и labwc, реальные события виртуальных устройств",
+      "expected": "30 независимых наблюдений AT-SPI2 (15 K + 15 M), проверка событий, фокуса и конечного состояния; km.py подтверждает K=15/15 M=15/15",
+      "observed": "PASS REQ-TEST-082 K=15/15 M=15/15 result validation; run /var/tmp/dpfm/dsh-eng/qa3/live (controls/grid/keys rc=0), binary ddff4d6e…; K-02 открыл dir4 на позиции 5 (Down×4), K-06 подтверждает целостность до/после Escape и перед Enter, K-12 показывает inside.txt в Quick view и возвращает фокус, K-08 публикация до перехода, M-10 120 полос и последняя миниатюра 09999.png",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "script:keyboard-live"
+      ]
+    },
+    {
+      "condition": "Сокращение набора допускается только через §20: полный состав 30 сценариев и строгие критерии обязательны",
+      "route": "qa/keyboard/km.py + контракт GESTURES + tests/keyboard/km_test.py + qa/keyboard/required.py",
+      "check": "python3 -B qa/keyboard/km.py RUN/km --run-id ID --app APP; python3 -B tests/keyboard/km_test.py; python3 -B qa/keyboard/required.py",
+      "expected": "GESTURES содержит ровно 30 ID K-01..K-15 и M-01..M-15; отсутствующий, лишний или подменённый сценарий, неверный порядок событий/исполнителя/наблюдений отклоняются; сводная проверка входит в приёмку",
+      "observed": "km.py отклонил неполный набор (missing 7 при обрыве qa2); tests/ui/hicsatspi/contract.py GESTURES.keys()==IDS (30); km_test 12 OK (негативы K-06/K-12); keymap_test 9 OK; tab_restore_test 4 OK; script:keyboard-live добавлен в scripts/acceptance.py и принимает только PASS-строку; исключения §13 не распространяются на K/M",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "script:keyboard-live",
+        "script:keyboard-routes",
+        "script:keyboard-extended"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Критерий заменён на два атомарных условия 28.12.2026: полный набор 30 сценариев на одной сборке и запрет сокращения/подмены; K-02 и §5.3 приведены к errata по решению владельца."
 }

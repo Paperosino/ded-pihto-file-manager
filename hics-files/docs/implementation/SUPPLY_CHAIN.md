@@ -220,3 +220,58 @@ USER/PASS или RNFR/RNTO первая уже могла уйти на серв
 контракт подключения implicit TLS с существующим сокетом, см. vendor/suppaftp/HICS.md.
 
 Проверки экспорта QML, установки и примеров описаны в [протоколе интеграции 28 декабря](audits/integration-1124.md).
+
+## 28 декабря · DSH: повторная диагностика ENG-147 и ENG-149
+
+На базе `5167a9b9` (Cargo.lock SHA-256
+`1336fc326b3c2a822d991cdad1c0aba19719f4d5934d78939fb564eb9381c7a3`)
+выполнена команда, совпадающая с заданием CI:
+
+```sh
+cargo +1.99.0 deny --locked --offline --workspace --all-features --format json \
+  check advisories bans licenses sources
+```
+
+Результат: bans, licenses и sources без ошибок (2 предупреждения
+unmatched-skip для полного lock), advisories — **19 ошибок**. Это не
+прежние 18: локальный снимок RustSec обновлён (revision
+`9cf119a0fb78a6366f6b65fe71e6a8bdee3d52e8`) и содержит RUSTSEC-2026-0724
+для `zbus 5.5.0`; без `--workspace --all-features` `zbus` не попадает в
+проверяемый граф. Полный перечень — [deny-20261228.json](../qa/deny-20261228.json):
+
+| Пакет | Версия | Advisory | Вид | Исправлено в |
+|---|---|---|---|---|
+| chrono | 0.4.46 | RUSTSEC-2026-0543 | unmaintained | нет |
+| crypto-bigint | 0.7.0-rc.28 | RUSTSEC-2026-0387 | vulnerability | ≥0.7.6 (Rust 1.87) |
+| ctutils | 0.4.2 | RUSTSEC-2026-0385 | vulnerability | ≥0.4.4 (Rust 1.87) |
+| curve25519-dalek | 5.0.0-pre.6 | RUSTSEC-2026-0620 | vulnerability | ≥5.1.0 (закреплён `=5.0.0-pre.6` в russh 0.60.3) |
+| libsqlite3-sys | 0.30.1 | RUSTSEC-2026-0459 | vulnerability | ≥0.39.0 (Rust 1.88) |
+| russh | 0.60.3 | RUSTSEC-2026-0492/0493/0494/0495 | vulnerability | 0.63.1/0.61.1/0.61.0; 0495 — ≥0.65.0 (Rust 1.89) |
+| sevenz-rust | 0.6.1 | RUSTSEC-2026-0245/0246 | vulnerability/unmaintained | нет (заброшен; нужен sevenz-rust2) |
+| time | 0.3.44 | RUSTSEC-2026-0009 | vulnerability | ≥0.3.47 (Rust 1.88) |
+| zbus | 5.5.0 | RUSTSEC-2026-0724 | vulnerability | ^5.19.1 (Rust 1.87) или ≥6.9.0 (Rust 1.89) |
+| zip | 2.4.2 | RUSTSEC-2026-0367/0368/0369/0429/0545/0548 | vulnerability | ≥9.0.0/9.0.5 (Rust 1.88/1.89) |
+
+Независимый `cargo-audit 0.23.0` по тому же локальному снимку
+(1695 advisories) даёт 18 vulnerabilities и 10 предупреждений (8
+unmaintained, 2 unsound), включая `rsa 0.10.0-rc.16` RUSTSEC-2023-0071 и
+новые для этого снимка `zbus`, `lru`, `instant`, `humantime`, `ttf-parser`,
+`zbus_names`, `zvariant`; см. [audit-20261228.json](../qa/audit-20261228.json).
+`ignore` в `deny.toml` остаётся пустым; ни один advisory не принят.
+
+Блокирующее условие: на закреплённом Rust 1.85.0 исправленные версии
+недоступны. Локальный offline-индекс не разрешает часть кандидатов
+(russh 0.63.1, curve25519-dalek 5.1.0, zip 9.0.5, zbus 5.19.1,
+libsqlite3-sys 0.39.0, crypto-bigint 0.7.9, rusqlite 0.41.0), а
+доступные разрешению кандидаты требуют Rust 1.87+ (`ctutils 0.4.4`) или
+1.88+ (`time 0.3.47`). `russh 0.63.1` по crates.io заявляет Rust 1.85 и
+закрывает 0492–0494, но требует загрузки индекса/крейтов и не закрывает
+0495 (≥0.65.0); `sevenz-rust` не имеет исправленной версии и требует
+замены на `sevenz-rust2`, а `chrono` — замены или документированного
+принятия. Подъём MSRV (до ≥1.89), замена `sevenz-rust2` и решение по
+`chrono` — отдельное продуктовое изменение по §9.3 (REQ-ENG-152), которое
+ведущий/владелец должен подтвердить отдельным PR. На этой ветке ENG-147 и
+ENG-149 остаются partial с точным перечнем, без ослабления deny.toml и
+без ignore. Проверка CI на реальном PR не выполнялась (ветка локальная,
+push запрещён); workflow `files-supply.yml` запускает все четыре секции и
+cargo-audit на pull_request и по расписанию.

@@ -67,3 +67,33 @@ SHA-256 приложения `275dc76b3e20faa38f8693f392c08b439f57425ca9cc94988e
 - FAIL `bash qa/keyboard/arrival.sh APP OUT`. Шаг 2 исправлен. Ctrl+L и ~/Documents дали 42 записи по имени. На шагах 3–6 значения индекса с нуля составили 1, 4, 4, 5, размеры выделения 1, 1, 0, 2. Qt передал по одному объявлению на шаг, включая серию из трёх стрелок. Расхождение с §5.3 сохранилось. Проверка завершилась до удаления.
 - PASS `bash qa/keyboard/routes.sh APP OUT pause` (23). На 256 из 512 файлов клавиша Space остановила передачу. Через 500 мс счётчик остался на 256, кнопка показывала Resume. После возобновления и отмены через Tab и Space фаза 4, обработано 322, скопировано 321, осталось необработанными 190. Отчёт открыт с клавиатуры, в нём сверены 321 и 190. В каталоге назначения ровно 321 файл, проверены байты всех копий и исходников. Первая версия теста ошибочно требовала равенства обработанных и скопированных (353 и 352). При отмене допускается один прерванный элемент.
 - PASS `bash qa/keyboard/routes.sh APP OUT keep` (24). Все 100 конфликтов решены одним выбором Keep both for all conflicts. В исходной папке 100 неизменных файлов, в целевой 100 оригиналов и 100 копий с суффиксом (2) перед расширением. Сверены имена и байты. В keyboard-extended оба случая запускаются вместе через transfers.
+
+## 28.12.2026 · DSH, база 5167a9b9, сборка ddff4d6e
+
+Повторный прогон на интегрированной сборке (SHA-256 hics-fm-app
+`ddff4d6e3f5c6e74c5872c76abd163313b0778e2cd721b1a59d5a737c3bf0926`)
+под qa.lock, в каталогах `/var/tmp/dpfm/dsh-eng/qa5`:
+
+- `bash qa/keyboard/all.sh APP qa5/keyboard-routes` — rc=0; `PASS §13
+  application routes 105 106`, `PASS keyboard 8/17/18/19/20`,
+  `PASS keyboard 21/22/23/24` в extended.
+- `bash qa/keyboard/extended.sh APP qa5/keyboard-extended` — rc=0; все
+  десять наборов (grouping, projections, tabs, search, picker, split,
+  preview, template, regex, routes ancestors/transfers) и
+  `PASS §13 isolated Qt rows=87, keys=95, separate application rows=6,
+  exceptions=33`; `PASS §13 application routes 28 29 104 112`.
+- `python3 -B tests/keyboard/{keymap,km,tab_restore}_test.py` — 9/12/4
+  тестов OK.
+- Полный K/M live-набор: `qa/keyboard/live-gate.sh` → `live.sh` +
+  `km.py` — `PASS REQ-TEST-082 K=15/15 M=15/15 result validation`
+  (каталог qa5/keyboard-live в общем прогоне qa3; см.
+  `docs/implementation/audits/criteria/REQ-TEST-082.json`).
+
+Исправленные expectations K-02 (`Down` ×4, dir4), K-03 (current dir4),
+K-05 (row 5 после переименования) и §5.3 шагов 3–6 прошли; фикстура
+`folder/dir4/proof.txt` проверяет содержимое открытой папки. Это
+покрывает статическую и живую часть §8.2.1–8.2.2 и §8.2.5, но
+перечисленные выше непроверенные ветки §8.2 (замена/слияние каталогов,
+повторный отчёт частичного отказа, сетевой обрыв с повтором, запись в
+архив, теги/атрибуты, порталы, внешние действия и замеры §8.2.7)
+остаются открытыми для REQ-KBD-131.

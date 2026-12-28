@@ -1,0 +1,126 @@
+{
+  "id": "REQ-INT-123",
+  "schema": 2,
+  "sources": "0a41481618fdd9046d5d1f2ca17207e6b999955edac1612a6760c3fbf6dbf7e2",
+  "requirement": "3560851b5c2c39d59a63d2b0c7a92d78c4503234b4ef94275d668892040d9b13",
+  "matrix": "fc2180e82b9d6169abb1cc06a918f59778c3c9d22672ac44b8cc64fdb037fcd4",
+  "spec": "b77451ae585a9fbee1c9129c2200c10274e784fd369851acb1698aaf3696cf6e",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d1d17575d5fc32dde6a4be7367eb904e4db61553",
+  "binary": "b31a7f41b34d0575290d5c642f83e327a9280a1978e84b53e23155604a10565d",
+  "cli": "ee5180e0b923f6c35686063c196f6c8d5cf64553136702c62669924dc65aa2db",
+  "environment": "34654c237e83da367db272956d48f273fbf80489d11ad85ed1739e51594b99a3",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cff8db653ff678fc0cfab73857de608d32d8e1af5fc5197f405268872e405df6"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "65d91ec152a30bd1a3ca8a543a636945219a288d364fec6891910c00443d1d62",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d0845f9076a799d052e7bd4f5d3a6b11d59f871f190868d3b69d5b99f749d91c",
+      "cacheKey": "03d670149bfc90a1b08b5dd1ffa3f23f79879d3f85405f1ab9822c7e839947b9",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7b863eb8fb57f1629c1d45cf7670a8abaf04cc1a7864db22c06523c01a6d3760",
+      "cacheKey": "da863f427ddf0c44daf7ecf98395b5ae2d8de9eb0d3dfecd50d369c391ff77e3",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b79f72cd1c2c3ffc8f52ced18358bd7272c3a457f68f4e72c97f87bc1d39c674",
+      "cacheKey": "12a8101fcb60b649e2adb2cbf8cfdb16f5445a7bb07f808f9bf679bb7aba7273",
+      "reused": false
+    },
+    "script:tab-transfer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf4f241a9fe30c98587179b49fedfd282037e721303aefca43caf16a79d1ae2f"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "969899bf76052afb92a0316e7e1059415adf85b270230224b1c683d25b31f05b",
+      "cacheKey": "e07b6769b2da039a12d24aff1436402e44093f2e381386336f0e2aaf04ef245f",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "1bcca94beee7a2ed895ffe1a1312cf557e81e7cd310eb63176b1020104e506be",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "692efcc66c9f5fea087a8c89fa766a17f131fd7333f60781dc2481d21a586e45",
+      "cacheKey": "d8a0842a03c195c5da57caf23962be849a5f21fda9d8e165d1266c8117be37b8",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "39573f8b0ea88254f0d75aa056323c3b04271a5f8cb71c3c81a6ac02c86fc34a",
+      "cacheKey": "dcfa93e8a2825d169220485ff8ca249be1c2d44534febb4c8680a147c5367de2",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4160b91795226ae622e6b15323a9db4b7837c4b66a2db8e7f21d5e734ee7d8e5",
+      "cacheKey": "a3b905467c7a556a3cdc2f9369a9c697c666380b3b17193ae9b5a019a983ceb8",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7afd7aabd8c3d9091c35b2e24cb570d2ccbd7cd12408db8285b03235520581b8"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "77eaea895d2bf74f2f5a400050ab4036567717dce8b99fb5c9b7dc1370f7268a"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "833916cbf6baf52ba7a5e6f1993ce587fbd68bf0d5a1ac92ded53ab0604d88f6"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6118aae5ebc3674670ddd6830b7423ac28934f55ed8c80021244f4386fb8668d"
+    }
+  },
+  "frames": {
+    "TAB_COMMANDS": {
+      "path": "TAB_COMMANDS/frames/4061686-10.png",
+      "png": "21a92015adb5e0f51c7159200bcc8a1188cf0145c813f49d6275d911e8b4469a",
+      "observation": "Меню под активной вкладкой home вмещает команды дублирования, закрытия и перемещения."
+    },
+    "TAB_DRAG": {
+      "path": "TAB_DRAG/frames/4061720-5.png",
+      "png": "7914346db25e2bba1c7008321b28f6a3ec258d04e46f74fdf6e01fa82424c447",
+      "observation": "Полоса подсказки переноса расположена над двумя вкладками home, не перекрывает их подписи."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/4061793-5.png",
+      "png": "bf79f806d0c6a030694e722df6d3be01c8fafb82a5ade77b3beecd010752765b",
+      "observation": "В сетке папка и два документа. Подсказка размера 32 px справа внизу выше строки состояния."
+    }
+  }
+}

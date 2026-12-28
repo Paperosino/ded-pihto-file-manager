@@ -347,6 +347,12 @@ void announceToAccessibility(const QString& text, bool assertive) {
 // (The recorder lives outside this anonymous namespace, below.)
 } // namespace
 
+AnnounceBridge::AnnounceBridge(QObject* parent) : QObject(parent) {
+    m_deliveryTimer.setSingleShot(true);
+    m_deliveryTimer.setInterval(150);
+    connect(&m_deliveryTimer, &QTimer::timeout, this, &AnnounceBridge::deliverNextAnnouncement);
+}
+
 bool AnnounceBridge::navigationSpeechEnabled() const {
     return QAccessible::isActive() || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPEECH") == 1;
 }
@@ -354,7 +360,15 @@ bool AnnounceBridge::navigationSpeechEnabled() const {
 void AnnounceBridge::nativeAnnounce(const QString& text, bool assertive) {
     // The one place the window's text reaches AT, and what the probe reads back.
     if (text.trimmed().isEmpty()) return;
-    announceToAccessibility(text, assertive);
+    // Orca discards a second Announcement from one application within 100 ms.
+    // Keep polite messages 150 ms apart; an Assertive error still interrupts now.
+    if (assertive) {
+        announceToAccessibility(text, true);
+        m_lastDelivery.restart();
+    } else {
+        m_pendingPolite.enqueue(text);
+        deliverNextAnnouncement();
+    }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1) {
         if (text == QCoreApplication::translate("HicsFileManager","Copying started"))
             std::fprintf(stderr,"PASS copy announcement start\n");
@@ -363,6 +377,21 @@ void AnnounceBridge::nativeAnnounce(const QString& text, bool assertive) {
     }
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y") || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPEECH"))
         record(text, assertive);
+}
+
+void AnnounceBridge::deliverNextAnnouncement() {
+    if (m_pendingPolite.isEmpty()) return;
+    if (m_lastDelivery.isValid()) {
+        const qint64 wait = 150 - m_lastDelivery.elapsed();
+        if (wait > 0) {
+            m_deliveryTimer.start(static_cast<int>(wait));
+            return;
+        }
+    }
+    const QString text = m_pendingPolite.dequeue();
+    announceToAccessibility(text, false);
+    m_lastDelivery.restart();
+    if (!m_pendingPolite.isEmpty()) m_deliveryTimer.start(150);
 }
 
 void AnnounceBridge::extendQmlObject(QObject* object, const QString& extensionName) {
