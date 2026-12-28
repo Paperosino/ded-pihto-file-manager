@@ -1647,6 +1647,10 @@
             <translation>Ĥíĉš Fíĺéš: Óṕéń íń ńéŵ ţáƀ·····</translation>
         </message>
         <message>
+            <source>Reopen closed tab</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéóṕéń ĉĺóšéđ ţáƀ·····</translation>
+        </message>
+        <message>
             <source>Show in terminal</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ íń ţéŕmíńáĺ·····</translation>
         </message>
@@ -3837,6 +3841,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     </context>
     <context>
         <name>TrashPanel</name>
+        <message>
+            <source>Trash operation failed. Refresh to check the result.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕášĥ óṕéŕáţíóń ƒáíĺéđ. Ŕéƒŕéšĥ ţó ĉĥéĉķ ţĥé ŕéšúĺţ.··················</translation>
+        </message>
         <message>
             <source>Cancellation stops before the next item. The current item may still be deleted.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺĺáţíóń šţóṕš ƀéƒóŕé ţĥé ńéẋţ íţém. Ţĥé ĉúŕŕéńţ íţém máý šţíĺĺ ƀé đéĺéţéđ.···························</translation>

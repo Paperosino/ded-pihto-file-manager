@@ -4,17 +4,28 @@ use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::{CopyFileOptions, OpContext, VfsBackend, VfsError, mounts::MountPlan};
 use std::time::{Duration, Instant};
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> std::process::ExitCode {
+    if let Some(status) = hics_fm_backend_local::mounted_read_process() {
+        return status;
+    }
+    std::process::Termination::report(run())
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
     if !std::fs::read_to_string("/proc/cmdline")?.split_whitespace().any(|s| s == "init=/init") {
         return Err("requires isolated mount guest".into());
     }
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-    if std::env::args().nth(1).as_deref() == Some("--ordinary-copy") {
+    let op = std::env::args().nth(1);
+    if matches!(op.as_deref(), Some("--ordinary-copy" | "--frozen-stat")) {
         if !std::path::Path::new("/nfs-squash").is_file()
             || rustix::process::getuid().as_raw() != 65534
             || rustix::process::getgid().as_raw() != 65534
         {
             return Err("unprivileged squash guest required".into());
+        }
+        if op.as_deref() == Some("--frozen-stat") {
+            return runtime.block_on(frozen_stat());
         }
         return runtime.block_on(ordinary_copy());
     }
@@ -169,9 +180,11 @@ async fn strict_directory_copy(mounts: &MountPlan) -> Result<(), Box<dyn std::er
             .await
             .err()
             .ok_or("squashed write accepted")?;
-        let VfsError::Published { source: cause, .. } = &failure else {
+        let VfsError::Published { uri, source: cause } = &failure else {
             return Err(failure.into());
         };
+        assert_eq!(uri, &to);
+        assert!(failure.to_string().contains("vfs.nfs_metadata_denied "), "{failure}");
         assert!(
             matches!(cause.get_ref().and_then(|e| e.downcast_ref::<VfsError>()),
             Some(VfsError::NfsMetadataDenied {uri,source}) if uri==&to && matches!(source.raw_os_error(),Some(libc::EPERM | libc::EACCES))),
@@ -266,5 +279,119 @@ async fn benchmark() -> Result<(), Box<dyn std::error::Error>> {
             "NFS §10.1 target missed"
         );
     }
+    Ok(())
+}
+
+// Test the real routing and reaper, including workers spawned off the main task.
+fn stat_children(verify_command: bool) -> std::io::Result<usize> {
+    let mut count = 0;
+    for task in std::fs::read_dir("/proc/self/task")? {
+        let path = task?.path().join("children");
+        let pids = match std::fs::read_to_string(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            result => result?,
+        };
+        for pid in pids.split_whitespace() {
+            if !verify_command
+                || std::fs::read(format!("/proc/{pid}/cmdline"))?.split(|c| *c == 0).nth(1)
+                    == Some(b"--hics-mounted-stat".as_slice())
+            {
+                count += 1;
+            }
+        }
+    }
+    Ok(count)
+}
+
+async fn frozen_stat() -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{Follow, StatSync, stat_batch};
+    use std::{num::NonZeroUsize, sync::Arc};
+    use tokio::time::{sleep, timeout};
+    let alias = "/var/tmp/dpfm/nfs/scratch/remote-link";
+    std::os::unix::fs::symlink("/mnt", alias)?;
+    let link = Uri::parse(&format!("file://{alias}"))?;
+    let snapshot = LocalBackend
+        .stat(&link, Follow::NoFollow, StatSync::Refresh, OpContext::new(DirGeneration(10)))
+        .await?;
+    assert_eq!(snapshot.kind, hics_fm_vfs::EntryKind::Symlink);
+    let links = (0..8)
+        .map(|i| {
+            let path = format!("{alias}-{i}");
+            std::os::unix::fs::symlink(format!("/mnt/unseen-{i}"), &path)?;
+            Ok::<_, Box<dyn std::error::Error>>(Uri::parse(&format!("file://{path}"))?)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    for (targets, follow) in [
+        (links, Follow::Follow),
+        (
+            (0..8)
+                .map(|i| Uri::from_absolute_bytes(format!("/etc/../mnt/unseen-{i}").as_bytes()))
+                .collect::<Result<Vec<_>, _>>()?,
+            Follow::NoFollow,
+        ),
+        (
+            (0..8)
+                .map(|i| Uri::parse(&format!("file://{alias}/unseen-{i}")))
+                .collect::<Result<Vec<_>, _>>()?,
+            Follow::NoFollow,
+        ),
+        (
+            (0..8)
+                .map(|i| Uri::parse(&format!("file:///mnt/unseen-{i}")))
+                .collect::<Result<Vec<_>, _>>()?,
+            Follow::NoFollow,
+        ),
+    ] {
+        let cx = OpContext::new(DirGeneration(11));
+        let batch = stat_batch(
+            Arc::new(LocalBackend),
+            targets,
+            follow,
+            StatSync::Refresh,
+            cx.clone(),
+            NonZeroUsize::new(8).ok_or("invalid batch width")?,
+        );
+        tokio::pin!(batch);
+        let admitted = async {
+            loop {
+                let count = stat_children(true)?;
+                if count > 4 {
+                    return Err(std::io::Error::other("exceeded mounted worker cap"));
+                }
+                if count == 4 {
+                    return Ok::<_, std::io::Error>(());
+                }
+                sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::select! {
+            result = &mut batch => return Err(format!("batch completed before saturation: {result:?}").into()),
+            result = timeout(Duration::from_secs(2), admitted) => result??,
+        }
+        let local = Uri::parse("file:///etc/exports")?;
+        let snapshot = timeout(
+            Duration::from_secs(1),
+            LocalBackend.stat(
+                &local,
+                Follow::NoFollow,
+                StatSync::Refresh,
+                OpContext::new(DirGeneration(12)),
+            ),
+        )
+        .await??;
+        assert_eq!(snapshot.size, Some(std::fs::metadata("/etc/exports")?.len()));
+        assert_eq!(stat_children(true)?, 4, "local stat ran after remote workers exited");
+        cx.cancellation.cancel();
+        let result = timeout(Duration::from_secs(1), &mut batch).await?;
+        assert!(matches!(result, Err(VfsError::Cancelled)), "wrong batch outcome: {result:?}");
+        timeout(Duration::from_secs(3), async {
+            while stat_children(false)? != 0 {
+                sleep(Duration::from_millis(10)).await;
+            }
+            Ok::<_, std::io::Error>(())
+        })
+        .await??;
+    }
+    println!("PASS: NFS stat saturation, independent local metadata, cancellation and reap");
     Ok(())
 }

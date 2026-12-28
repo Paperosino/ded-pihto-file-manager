@@ -1,10 +1,10 @@
 //! Bounded descriptor-relative metadata batches. Never submit data writes here.
+mod name;
 use super::native;
 use hics_fm_vfs::{OpContext, StatSync, StatxLike};
 use io_uring::{IoUring, opcode, types};
 use std::{
     cell::UnsafeCell,
-    ffi::CString,
     io,
     mem::MaybeUninit,
     os::fd::RawFd,
@@ -39,16 +39,13 @@ impl Drop for Lease {
         self.0.fetch_sub(self.1, Ordering::AcqRel);
     }
 }
-struct Request {
-    name: CString,
-    output: UnsafeCell<MaybeUninit<libc::statx>>,
-}
+type Requests = name::Packed<UnsafeCell<MaybeUninit<libc::statx>>>;
 struct Driver {
     ring: IoUring,
     lease: Option<Lease>,
-    pending: Option<Box<[Request]>>,
+    pending: Option<Requests>,
 }
-type Retired = (Box<[Request]>, Option<Lease>);
+type Retired = (Requests, Option<Lease>);
 static QUARANTINE: std::sync::Mutex<Vec<Retired>> = std::sync::Mutex::new(Vec::new());
 
 impl Drop for Driver {
@@ -125,23 +122,15 @@ impl Driver {
                 StatSync::Refresh => libc::AT_STATX_FORCE_SYNC,
                 _ => libc::AT_STATX_SYNC_AS_STAT,
             };
-        let slots = names
-            .iter()
-            .map(|name| {
-                Ok(Request {
-                    name: CString::new(*name)?,
-                    output: UnsafeCell::new(MaybeUninit::zeroed()),
-                })
-            })
-            .collect::<io::Result<Box<[_]>>>()?;
+        let slots = Requests::new(names, || UnsafeCell::new(MaybeUninit::zeroed()))?;
         let mut results = [None; CAP];
-        let mut left = slots.len();
+        let mut left = names.len();
         let mut cancelling = false;
         {
             let mut queue = self.ring.submission();
-            for (i, slot) in slots.iter().enumerate() {
+            for (i, (name, output)) in slots.requests().enumerate() {
                 let entry =
-                    opcode::Statx::new(types::Fd(fd), slot.name.as_ptr(), slot.output.get().cast())
+                    opcode::Statx::new(types::Fd(fd), name.as_ptr().cast(), output.get().cast())
                         .mask(mask)
                         .flags(flags)
                         .build()
@@ -190,12 +179,12 @@ impl Driver {
             return Err(io::ErrorKind::Interrupted.into());
         }
         let mut rows = Vec::with_capacity(names.len());
-        for (slot, status) in slots.iter().zip(results) {
+        for (output, status) in slots.outputs().zip(results) {
             let rc = status.ok_or_else(|| io::Error::other("missing stat completion"))?;
             if rc == 0 {
                 // SAFETY: a successful STATX CQE initializes this zeroed statx,
                 // all SQEs have completed and the kernel no longer owns it.
-                let value = unsafe { (*slot.output.get()).assume_init_ref() };
+                let value = unsafe { (*output.get()).assume_init_ref() };
                 rows.push(Ok(native::decode_metadata(value)));
             } else if matches!(-rc, libc::EPERM | libc::ENOSYS | libc::EOPNOTSUPP | libc::EINVAL) {
                 return Err(io::Error::from_raw_os_error(-rc));

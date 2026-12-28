@@ -182,6 +182,34 @@ class Admission(unittest.TestCase):
                 self.assertTrue((root/f"result{i}-archive.json").stat().st_size)
                 self.assertNotEqual(subprocess.run(command, env=env, cwd=root, timeout=10).returncode, 0)
 
+    def test_fuzz_source_coverage(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work) / "fuzz_targets"
+            folder.mkdir()
+            manifest = folder.parent / "Cargo.toml"
+            def check(right):
+                manifest.write_text(f'[[bin]]\nname="a"\npath="fuzz_targets/a.rs"\n'
+                                    f'[[bin]]\nname="b"\npath="fuzz_targets/{right}.rs"\n')
+                return qa.fuzz_targets(manifest, {"a", "b"})
+            (folder / "a.rs").touch()
+            (folder / "b.rs").touch()
+            self.assertEqual(check("b"), ["a", "b"])
+            with self.assertRaises(ValueError):
+                check("a")
+            (folder / "b.rs").unlink()
+            (folder / "b.rs").hardlink_to(folder / "a.rs")
+            with self.assertRaises(ValueError):
+                check("b")
+            (folder / "b.rs").unlink()
+            (folder / "b.rs").symlink_to("a.rs")
+            with self.assertRaises(ValueError):
+                check("b")
+            (folder / "b.rs").unlink()
+            (folder / "b.rs").touch()
+            (folder / "extra.rs").touch()
+            with self.assertRaises(ValueError):
+                check("b")
+
     def test_qa_commands(self):
         base = "d" * 40
         with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, HICS_PR_BASE=base,

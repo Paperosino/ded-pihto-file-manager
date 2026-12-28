@@ -1634,6 +1634,10 @@
             <translation>Open in new tab</translation>
         </message>
         <message>
+            <source>Reopen closed tab</source>
+            <translation>Reopen closed tab</translation>
+        </message>
+        <message>
             <source>Show in terminal</source>
             <translation>Show in terminal</translation>
         </message>
@@ -3807,6 +3811,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     </context>
     <context>
         <name>TrashPanel</name>
+        <message>
+            <source>Trash operation failed. Refresh to check the result.</source>
+            <translation>Trash operation failed. Refresh to check the result.</translation>
+        </message>
         <message>
             <source>Cancellation stops before the next item. The current item may still be deleted.</source>
             <translation>Cancellation stops before the next item. The current item may still be deleted.</translation>

@@ -32,7 +32,7 @@ def manifest():
             if filename == "EXCEPTIONS.md":
                 if kind != "gap" or len(expected) < 40:
                     raise ValueError(line)
-            elif kind not in {"window", "view", "vim", "field", "route"}:
+            elif kind not in {"window", "region", "view", "vim", "field", "route"}:
                 raise ValueError(line)
             cases[i] = (tuple(spec), kind, expected)
     spec = rows()
@@ -47,7 +47,7 @@ def manifest():
 def view_source():
     template = (TESTS / "view.qml.in").read_text()
     handlers = []
-    for prefix in ("function vimKey(event)", "Keys.onPressed: event =>", "Keys.onReturnPressed: event =>", "Keys.onEnterPressed: event =>"):
+    for prefix in ("function selectAllVisible()", "function vimKey(event)", "Keys.onPressed: event =>", "Keys.onReturnPressed: event =>", "Keys.onEnterPressed: event =>"):
         block, = re.findall(r"^    " + re.escape(prefix) + r" \{.*?^    }", VIEW, re.M | re.S)
         handlers.append(block)
     for name in ("contextMenuKey", "contextMenuKeyAlt", "typeAheadPreviousKey", "typeAheadNextKey"):
@@ -63,16 +63,28 @@ Item {
     id: window
     focus: true
     property string observed: ""
+    property bool navigationKeysEnabled: true
+    property bool inView: true
+    property bool canReceiveTab: true
+    property var tabLocations: Array(9)
     property var registry: ({dispatch: name => observed=name})
     property var activeFileView: ({
+        activeFocus: window.inView,
         navigateUp: () => observed="up", navigateForward: () => observed="forward",
         navigateBack: () => observed="back"
     })
+    function focusPrimary() { observed="focusPrimary" }
+    function focusSecondary() { observed="focusSecondary" }
+    function focusPlaces() { observed="focusPlaces" }
     function showProperties() { observed="properties" }
     function keysFor(action, defaults) { return defaults }
 """
     source += "\n".join(re.findall(r"^    readonly property var \w+Keys: \[.*?\]$", MANAGER, re.M))
     for action in actions:
+        if action == "numberedTab":
+            block, = re.findall(r"^    Instantiator \{\n        model: 9\n.*?^    }", MANAGER, re.M | re.S)
+            source += "\n" + block + "\n"
+            continue
         pair, = re.findall(
             r'^        onActivated: [^\n]+\n        sequences: window.keysFor\("'
             + re.escape(action) + r'", [^\n]+\)$', MANAGER, re.M)
@@ -85,6 +97,17 @@ def chord(row):
     for mark, name in zip("↑↓←→", ("Up", "Down", "Left", "Right")):
         key = key.replace(mark, name)
     return key.replace("PageDown", "PgDown").replace("PageUp", "PgUp")
+
+
+def gestures(cases):
+    for i, (row, kind, expected) in sorted(cases.items()):
+        if i == 51:
+            if row[1] != "`Alt+1`…`Alt+9`" or expected != "numberedTab":
+                raise ValueError("unexpected numbered tab range")
+            for n in range(1, 10):
+                yield i, f"Alt+{n}", kind, f"{expected}{n}"
+        else:
+            yield i, chord(row), kind, expected
 
 
 def run(cases):
@@ -127,10 +150,13 @@ def run(cases):
         if not QTest.qWaitForWindowActive(win):
             raise RuntimeError("Qt focus unavailable")
         win.setProperty("vimMode", False)
-        for i, (row, kind, expected) in sorted(cases.items()):
-            if kind != group and not (group == "view" and kind == "vim"):
+        for i, key, kind, expected in gestures(cases):
+            if group == "window":
+                if kind not in ("window", "region"):
+                    continue
+                item.setProperty("inView", kind == "window")
+            elif kind != group and not (group == "view" and kind == "vim"):
                 continue
-            key = chord(row)
             if group == "field":
                 item.setProperty("text", "start")
                 item.selectAll()
@@ -215,7 +241,8 @@ def main():
 def qt_marker(cases):
     count = sum(kind not in ("gap", "route") for _, kind, _ in cases.values())
     gaps = sum(kind == "gap" for _, kind, _ in cases.values())
-    return f"PASS §13 isolated Qt keys={count}, separate application rows={len(ROUTES)}, exceptions={gaps}"
+    keys = sum(kind not in ("gap", "route") for _, _, kind, _ in gestures(cases))
+    return f"PASS §13 isolated Qt rows={count}, keys={keys}, separate application rows={len(ROUTES)}, exceptions={gaps}"
 
 
 if __name__ == "__main__":

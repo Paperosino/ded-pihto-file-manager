@@ -231,19 +231,36 @@ fn set_checked(
     .map_err(io::Error::other)
     .map_err(|e| acl_error(e, uri))?;
     let remove_default = kind == AclKind::Default && entries.is_empty();
-    if remove_default {
-        crate::sys::access::remove_attribute(&file, &name).map_err(|e| acl_error(e, uri))?;
+    let encoded = if remove_default {
+        None
     } else {
-        let encoded = PosixAcl::new(entries)
-            .encode()
-            .map_err(|e| VfsError::InvalidInput(format!("invalid POSIX ACL: {e}")))?;
-        context.check()?;
-        crate::sys::access::set_attribute(&file, &name, &encoded).map_err(|e| acl_error(e, uri))?;
-    }
+        Some(
+            PosixAcl::new(entries)
+                .encode()
+                .map_err(|e| VfsError::InvalidInput(format!("invalid POSIX ACL: {e}")))?,
+        )
+    };
+    commit_acl(&file, uri, kind, context, || match encoded {
+        Some(bytes) => crate::sys::access::set_attribute(&file, &name, &bytes),
+        None => crate::sys::access::remove_attribute(&file, &name),
+    })
+}
+
+fn commit_acl(
+    file: &File,
+    uri: &hics_fm_core::Uri,
+    kind: AclKind,
+    context: &OpContext,
+    write: impl FnOnce() -> io::Result<()>,
+) -> Result<AclSnapshot, VfsError> {
     context.check()?;
+    write().map_err(|e| acl_error(e, uri))?;
+    // The syscall committed. A late stop must not suppress the observed ACL
+    // or prevent the engine from recording the mutation in its journal.
+    let observation = OpContext::new(context.generation);
     let result = match kind {
-        AclKind::Access => access_entries(&file, uri, context)?,
-        AclKind::Default => default_entries(&file, uri, context)?,
+        AclKind::Access => access_entries(file, uri, &observation)?,
+        AclKind::Default => default_entries(file, uri, &observation)?,
         _ => return Err(VfsError::Unsupported { op: "acl", scheme: "file" }),
     }
     .ok_or(VfsError::Unsupported { op: "acl", scheme: "file" })?;
@@ -267,6 +284,30 @@ pub(crate) fn set_acl_checked(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancellation_respects_acl_commit_boundary() -> Result<(), Box<dyn std::error::Error>> {
+        use hics_fm_core::{DirGeneration, Uri};
+        use std::os::unix::fs::PermissionsExt;
+
+        let file = tempfile::tempfile()?;
+        let uri = Uri::from_absolute_bytes(b"/acl-boundary")?;
+        let context = OpContext::new(DirGeneration(1));
+        let result = commit_acl(&file, &uri, AclKind::Access, &context, || {
+            file.set_permissions(std::fs::Permissions::from_mode(0o700))?;
+            context.cancellation.cancel();
+            Ok(())
+        })?;
+        assert_eq!(result.entries.as_ref(), base_entries(0o700), "read back committed mode");
+        for kind in [AclKind::Access, AclKind::Default] {
+            let outcome = commit_acl(&file, &uri, kind, &context, || {
+                file.set_permissions(std::fs::Permissions::from_mode(0o600))
+            });
+            assert!(matches!(outcome, Err(VfsError::Cancelled)), "early stop: {outcome:?}");
+            assert_eq!(file.metadata()?.mode() & 0o777, 0o700, "cancelled write ran");
+        }
+        Ok(())
+    }
 
     #[test]
     fn protected_acl() -> crate::tests::protected::Test {

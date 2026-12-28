@@ -749,6 +749,169 @@ fn lookup_name(cache: Option<&MimeCache>, name: &str) -> Option<String> {
     Some(answer.to_owned())
 }
 
+/// What the interface can tell about an object before any content is read.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ObjectKind {
+    /// A directory.
+    Directory,
+    /// A symbolic link that is not followed.
+    Symlink,
+    /// A pipe, socket or device.
+    Special,
+    /// A regular file.
+    File,
+}
+
+/// Resolve a MIME type in the order §12.2 prescribes.
+///
+/// Each step exists for a reason, and the order is not interchangeable:
+///
+/// 0–1. a directory and an unfollowed symlink have fixed types and never look at content;
+/// 2.   the name gives a candidate without reading anything, which is why it comes first;
+/// 3.   the first eight kilobytes decide what the file really is;
+/// 4.   when both have an opinion, the narrower one wins — a Word document named `x.doc` is
+///      an OLE container by content, and the name's more specific type is right;
+/// 5–7. otherwise fall back through the name, a text heuristic, and finally the type that
+///      says only "bytes".
+///
+/// `content` is `None` when nothing was read, which is the normal case for a listing.
+#[must_use]
+pub fn resolve(
+    cache: Option<&MimeCache>,
+    kind: ObjectKind,
+    name: &str,
+    content: Option<&[u8]>,
+) -> String {
+    if cache.is_some() && matches!(kind, ObjectKind::File) {
+        if let Some(bytes) = content {
+            let (gio, _) = gio::content_type_guess(Some(name), bytes);
+            let gio = gio.to_string();
+            if gio == "application/x-pkcs12" {
+                return "application/pkcs12".into();
+            }
+            if gio == "application/pkix-cert" {
+                let custom = resolve_custom(cache, kind, name, content);
+                if custom != "application/pkix-cert" {
+                    return custom;
+                }
+            }
+            return gio;
+        }
+    }
+    resolve_custom(cache, kind, name, content)
+}
+
+fn resolve_custom(
+    cache: Option<&MimeCache>,
+    kind: ObjectKind,
+    name: &str,
+    content: Option<&[u8]>,
+) -> String {
+    match kind {
+        ObjectKind::Directory => return "inode/directory".to_owned(),
+        ObjectKind::Symlink => return "inode/symlink".to_owned(),
+        ObjectKind::Special => return "inode/special".to_owned(),
+        ObjectKind::File => {},
+    }
+    if content == Some(&[]) {
+        return "application/x-zerosize".into();
+    }
+    if let Some(elf) = content.and_then(elf::classify) {
+        return elf.into();
+    }
+    let candidate = match cache {
+        Some(db) => db.name_match(name),
+        None => lookup_name(None, name).map(|mime| (mime, false)),
+    };
+    let by_content = content.and_then(|bytes| cache.and_then(|db| db.by_magic(bytes)));
+    if let (Some((_, true)), Some(magic), Some(db)) = (&candidate, &by_content, cache) {
+        if db
+            .suffix_choice(name, &name.to_lowercase(), Some(magic))
+            .is_some_and(|(mime, _)| mime == magic)
+        {
+            return magic.clone();
+        }
+    }
+    let by_name = candidate.map(|(mime, _)| mime);
+    let standard = match (by_name, by_content) {
+        (Some(name_type), Some(content_type)) => {
+            let narrower_content =
+                cache.is_some_and(|cache| cache.is_subclass(&content_type, &name_type));
+            let narrower_name =
+                cache.is_some_and(|cache| cache.is_subclass(&name_type, &content_type));
+            if narrower_content && !narrower_name {
+                content_type
+            } else if narrower_name && !narrower_content {
+                name_type
+            } else {
+                // Neither is clearly narrower: the name was the cheaper answer and the user
+                // can act on it, so it wins.
+                name_type
+            }
+        },
+        (Some(name_type), None) => name_type,
+        (None, Some(content_type)) => content_type,
+        (None, None) => text_or_binary(content).to_owned(),
+    };
+    if standard == "text/plain" {
+        if let Some(script) = content.and_then(shebang_env) {
+            return script.into();
+        }
+    }
+    standard
+}
+
+mod elf;
+
+// HICS extension. Refine only plain text. Never evaluate shell syntax or
+// run an interpreter supplied in the file.
+fn shebang_env(content: &[u8]) -> Option<&'static str> {
+    let first = content.strip_prefix(b"#!")?.split(|b| *b == b'\n').next()?;
+    let mut words = std::str::from_utf8(first).ok()?.split_ascii_whitespace();
+    let mut interpreter = words.next()?.rsplit('/').next()?;
+    if interpreter == "env" {
+        interpreter = words.next()?;
+        if interpreter == "-S" {
+            interpreter = words.next()?;
+        }
+    }
+    match interpreter {
+        "sh" | "bash" | "dash" | "zsh" => Some("text/x-shellscript"),
+        "python" | "python3" => Some("text/x-python"),
+        "perl" => Some("application/x-perl"),
+        "ruby" => Some("application/x-ruby"),
+        _ => None,
+    }
+}
+
+/// The text heuristic of step 6: printable UTF-8 without a NUL byte.
+///
+/// The freedesktop specification suggests checking for control characters rather than for
+/// high-bit bytes, because UTF-8 text legitimately contains the latter. The rule is applied
+/// to the same eight-kilobyte window the magic rules see, so a file that only turns binary
+/// later is still called text — which is what every other implementation does.
+#[must_use]
+pub fn text_or_binary(content: Option<&[u8]>) -> &'static str {
+    let Some(bytes) = content else { return "application/octet-stream" };
+    if bytes.is_empty() {
+        return "application/x-zerosize";
+    }
+    if std::str::from_utf8(bytes).is_err() {
+        return "application/octet-stream";
+    }
+    let control = bytes
+        .iter()
+        .any(|byte| *byte == 0 || (*byte < 0x20 && !matches!(*byte, b'\t' | b'\n' | b'\r' | 0x0c)));
+    if control {
+        return "application/octet-stream";
+    }
+    "text/plain"
+}
+
+/// How many bytes the magic rules may see (REQ-META-026).
+pub const SNIFF_LIMIT: usize = 8192;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1154,166 +1317,3 @@ mod tests {
         }
     }
 }
-
-/// What the interface can tell about an object before any content is read.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum ObjectKind {
-    /// A directory.
-    Directory,
-    /// A symbolic link that is not followed.
-    Symlink,
-    /// A pipe, socket or device.
-    Special,
-    /// A regular file.
-    File,
-}
-
-/// Resolve a MIME type in the order §12.2 prescribes.
-///
-/// Each step exists for a reason, and the order is not interchangeable:
-///
-/// 0–1. a directory and an unfollowed symlink have fixed types and never look at content;
-/// 2.   the name gives a candidate without reading anything, which is why it comes first;
-/// 3.   the first eight kilobytes decide what the file really is;
-/// 4.   when both have an opinion, the narrower one wins — a Word document named `x.doc` is
-///      an OLE container by content, and the name's more specific type is right;
-/// 5–7. otherwise fall back through the name, a text heuristic, and finally the type that
-///      says only "bytes".
-///
-/// `content` is `None` when nothing was read, which is the normal case for a listing.
-#[must_use]
-pub fn resolve(
-    cache: Option<&MimeCache>,
-    kind: ObjectKind,
-    name: &str,
-    content: Option<&[u8]>,
-) -> String {
-    if cache.is_some() && matches!(kind, ObjectKind::File) {
-        if let Some(bytes) = content {
-            let (gio, _) = gio::content_type_guess(Some(name), bytes);
-            let gio = gio.to_string();
-            if gio == "application/x-pkcs12" {
-                return "application/pkcs12".into();
-            }
-            if gio == "application/pkix-cert" {
-                let custom = resolve_custom(cache, kind, name, content);
-                if custom != "application/pkix-cert" {
-                    return custom;
-                }
-            }
-            return gio;
-        }
-    }
-    resolve_custom(cache, kind, name, content)
-}
-
-fn resolve_custom(
-    cache: Option<&MimeCache>,
-    kind: ObjectKind,
-    name: &str,
-    content: Option<&[u8]>,
-) -> String {
-    match kind {
-        ObjectKind::Directory => return "inode/directory".to_owned(),
-        ObjectKind::Symlink => return "inode/symlink".to_owned(),
-        ObjectKind::Special => return "inode/special".to_owned(),
-        ObjectKind::File => {},
-    }
-    if content == Some(&[]) {
-        return "application/x-zerosize".into();
-    }
-    if let Some(elf) = content.and_then(elf::classify) {
-        return elf.into();
-    }
-    let candidate = match cache {
-        Some(db) => db.name_match(name),
-        None => lookup_name(None, name).map(|mime| (mime, false)),
-    };
-    let by_content = content.and_then(|bytes| cache.and_then(|db| db.by_magic(bytes)));
-    if let (Some((_, true)), Some(magic), Some(db)) = (&candidate, &by_content, cache) {
-        if db
-            .suffix_choice(name, &name.to_lowercase(), Some(magic))
-            .is_some_and(|(mime, _)| mime == magic)
-        {
-            return magic.clone();
-        }
-    }
-    let by_name = candidate.map(|(mime, _)| mime);
-    let standard = match (by_name, by_content) {
-        (Some(name_type), Some(content_type)) => {
-            let narrower_content =
-                cache.is_some_and(|cache| cache.is_subclass(&content_type, &name_type));
-            let narrower_name =
-                cache.is_some_and(|cache| cache.is_subclass(&name_type, &content_type));
-            if narrower_content && !narrower_name {
-                content_type
-            } else if narrower_name && !narrower_content {
-                name_type
-            } else {
-                // Neither is clearly narrower: the name was the cheaper answer and the user
-                // can act on it, so it wins.
-                name_type
-            }
-        },
-        (Some(name_type), None) => name_type,
-        (None, Some(content_type)) => content_type,
-        (None, None) => text_or_binary(content).to_owned(),
-    };
-    if standard == "text/plain" {
-        if let Some(script) = content.and_then(shebang_env) {
-            return script.into();
-        }
-    }
-    standard
-}
-
-mod elf;
-
-// HICS extension. Refine only plain text. Never evaluate shell syntax or
-// run an interpreter supplied in the file.
-fn shebang_env(content: &[u8]) -> Option<&'static str> {
-    let first = content.strip_prefix(b"#!")?.split(|b| *b == b'\n').next()?;
-    let mut words = std::str::from_utf8(first).ok()?.split_ascii_whitespace();
-    let mut interpreter = words.next()?.rsplit('/').next()?;
-    if interpreter == "env" {
-        interpreter = words.next()?;
-        if interpreter == "-S" {
-            interpreter = words.next()?;
-        }
-    }
-    match interpreter {
-        "sh" | "bash" | "dash" | "zsh" => Some("text/x-shellscript"),
-        "python" | "python3" => Some("text/x-python"),
-        "perl" => Some("application/x-perl"),
-        "ruby" => Some("application/x-ruby"),
-        _ => None,
-    }
-}
-
-/// The text heuristic of step 6: printable UTF-8 without a NUL byte.
-///
-/// The freedesktop specification suggests checking for control characters rather than for
-/// high-bit bytes, because UTF-8 text legitimately contains the latter. The rule is applied
-/// to the same eight-kilobyte window the magic rules see, so a file that only turns binary
-/// later is still called text — which is what every other implementation does.
-#[must_use]
-pub fn text_or_binary(content: Option<&[u8]>) -> &'static str {
-    let Some(bytes) = content else { return "application/octet-stream" };
-    if bytes.is_empty() {
-        return "application/x-zerosize";
-    }
-    if std::str::from_utf8(bytes).is_err() {
-        return "application/octet-stream";
-    }
-    let control = bytes
-        .iter()
-        .any(|byte| *byte == 0 || (*byte < 0x20 && !matches!(*byte, b'\t' | b'\n' | b'\r' | 0x0c)));
-    if control {
-        return "application/octet-stream";
-    }
-    "text/plain"
-}
-
-/// How many bytes the magic rules may see (REQ-META-026).
-pub const SNIFF_LIMIT: usize = 8192;

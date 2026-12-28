@@ -1,4 +1,5 @@
 //! One raster pass supplies both gallery sizes. Only queued work belongs to subscribers.
+use super::PreviewMode;
 use super::schedule::Priority;
 use super::{
     CancellationToken, Duration, Instant, LazyLock, PreparedReply, Uri, prepare, schedule,
@@ -8,11 +9,60 @@ use std::{
     sync::Mutex,
 };
 use tokio::sync::watch;
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 type Reply = Result<PreparedReply, &'static str>;
 type Subscription = (watch::Receiver<Option<Reply>>, bool);
 type Flights = HashMap<String, watch::Sender<Option<Reply>>>;
 static JOBS: LazyLock<Mutex<Flights>> = LazyLock::new(Mutex::default);
+
+pub(super) fn budget(uri: &Uri, mode: PreviewMode) -> Duration {
+    if matches!(mode, PreviewMode::Prefetch | PreviewMode::Thumbnail) {
+        match uri.as_str().rsplit('.').next().unwrap_or_default().to_ascii_lowercase().as_str() {
+            "nef" | "dng" | "cr2" | "arw" => Duration::from_secs(8),
+            "mp4" | "mov" | "mkv" | "avi" | "webm" => Duration::from_secs(6),
+            "mp3" | "ogg" | "flac" | "wav" => Duration::from_secs(4),
+            _ => mode.budget(),
+        }
+    } else {
+        mode.budget()
+    }
+}
+
+// Admission precedes the decoder budget. Only visible list/grid delegates
+// participate; explicit previews and prefetch retain their original deadlines.
+const ROW_WAIT: Duration = Duration::from_secs(40);
+static ROW_QUEUE: Semaphore = Semaphore::const_new(256);
+static ROW_ACTIVE: Semaphore = Semaphore::const_new(8);
+
+pub(super) async fn admit_row(
+    cancel: &CancellationToken,
+    queued: Duration,
+) -> Result<SemaphorePermit<'static>, &'static str> {
+    wait_row(&ROW_QUEUE, &ROW_ACTIVE, cancel, queued).await
+}
+
+async fn wait_row<'a>(
+    queue: &Semaphore,
+    active: &'a Semaphore,
+    cancel: &CancellationToken,
+    queued: Duration,
+) -> Result<SemaphorePermit<'a>, &'static str> {
+    let _ticket = queue.try_acquire().map_err(|_| "busy")?;
+    let elapsed = schedule::boot().saturating_sub(queued);
+    let remaining = ROW_WAIT.checked_sub(elapsed).ok_or("timeout")?;
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => Err("cancelled"),
+        () = tokio::time::sleep(remaining) => Err("timeout"),
+        permit = active.acquire() => {
+            if schedule::boot().saturating_sub(queued) >= ROW_WAIT {
+                return Err("timeout");
+            }
+            permit.map_err(|_| "busy")
+        }
+    }
+}
 
 fn subscribe(jobs: &mut Flights, key: &str) -> Result<Subscription, &'static str> {
     if let Some(tx) = jobs.get(key) {
@@ -149,6 +199,44 @@ pub(super) fn admit(uri: &str) -> Result<(), &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn row_admission_is_bounded_and_releases_waiters()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let queue = Semaphore::new(1);
+        let active = Semaphore::new(1);
+        let cancel = CancellationToken::new();
+        let held = active.acquire().await?;
+        let queued = schedule::boot();
+        let first = wait_row(&queue, &active, &cancel, queued);
+        tokio::pin!(first);
+        tokio::select! {
+            biased;
+            _ = &mut first => return Err("admitted without capacity".into()),
+            () = tokio::task::yield_now() => {}
+        }
+        assert!(
+            matches!(wait_row(&queue, &active, &cancel, queued).await, Err("busy")),
+            "a full thumbnail queue should reject the second waiter as busy"
+        );
+        cancel.cancel();
+        assert!(
+            matches!(first.await, Err("cancelled")),
+            "the first thumbnail waiter should report cancellation"
+        );
+        let next = CancellationToken::new();
+        assert!(
+            matches!(wait_row(&queue, &active, &next, queued).await, Err("timeout")),
+            "the next thumbnail waiter should time out while the active permit is held"
+        );
+        assert_eq!(queue.available_permits(), 1);
+        drop(held);
+        let permit = wait_row(&queue, &active, &next, schedule::boot()).await?;
+        assert_eq!(active.available_permits(), 0);
+        drop(permit);
+        assert_eq!(active.available_permits(), 1);
+        Ok(())
+    }
 
     // Both paused runtimes compete for the same process-wide decoder queue.
     // Wait before arming deadlines so one clock cannot jump to timeout while

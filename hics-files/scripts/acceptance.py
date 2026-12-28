@@ -2,6 +2,7 @@
 """One acceptance entry point. Plans are data. Only reviewed commands run."""
 import argparse
 import acceptance_cache as cachelib
+import grid_draw_oracle
 import json
 import view_perf_oracle
 import os
@@ -546,6 +547,8 @@ def audit_script(stage,text):
                            *[f"PASS atlas slots and pixels scale={scale}" for scale in ("1","1.5","2")]])
         peaks=re.findall(r"^100 thumbnail nodes: two pixel checks, peak (\d+)$",text,re.M)
         require(len(peaks)==3 and all(0<int(p)<=4 for p in peaks),"invalid thumbnail layer draw count")
+    elif stage=="script:atlas-grid":
+        grid_draw_oracle.validate(text)
     elif stage=="script:atlas-window":
         exact_lines(text,[f"ATLAS_APP stage={i} images=2 samples=18" for i in range(3)])
         peaks=re.findall(r"^ATLAS_WINDOW peak=(\d+)$",text,re.M)
@@ -1438,6 +1441,7 @@ def commands(out,binary,cases,selected,base):
         "script:gvfs-deadline":["bash","scripts/test-gvfs-deadline.sh",str(binary),str(out/"gvfs-deadline")],
         "script:mount-probe-app":["bash","scripts/test-mount-probe-app.sh",str(binary)],
         "script:atlas-scene":["bash","qa/atlas/scene.sh",str(out/"atlas-scene")],
+        "script:atlas-grid":PY+["scripts/test-grid-draws.py",str(binary),str(out/"atlas-grid")],
         "script:atlas-window":["bash","qa/atlas/application.sh",str(binary),str(out/"atlas-window")],
         "script:listing-cancel":["bash","qa/listing-cancel/run.sh",str(binary),str(out/"listing-cancel")],
         "script:trash-cancel":["bash","qa/trash-cancel/run.sh",str(binary),str(out/"trash-cancel")],

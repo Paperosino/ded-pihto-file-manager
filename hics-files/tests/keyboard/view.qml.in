@@ -38,6 +38,8 @@ Item {
     function clearTypeAhead() {}
     function clearVisibleSelection() { observed="clear" }
     function activate(index) { observed="open:"+index }
+    property var explicitAll: null
+    property bool treeActive: false
     function requestTrash() { observed="trash" }
     function permanentDeleteRequested() { observed="delete" }
     function quickViewRequested(i) { observed="preview:"+i }

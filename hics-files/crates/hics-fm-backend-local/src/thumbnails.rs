@@ -415,6 +415,305 @@ pub use png::is_stale;
 use png::png_fields;
 pub use png::{parse_metadata, valid_preview_png};
 
+/// Fail-file policy (REQ-THM-010/011/013).
+///
+/// A fail file records "generation was tried and failed at this mtime". Honouring other
+/// applications' fail files is what keeps a folder of broken images from being re-decoded
+/// every time it is opened: a PDF thumbnailer that gave up on a damaged file should not be
+/// asked again by a second program.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct FailPolicy {
+    /// Days a *our own* fail file lives before it is retried (REQ-THM-011).
+    pub ttl_days: u32,
+    /// Whether the `normal` class is written for sources that are already at least 256 px
+    /// on both sides (REQ-THM-012).
+    pub write_all_classes: bool,
+}
+
+impl Default for FailPolicy {
+    fn default() -> Self {
+        Self { ttl_days: 30, write_all_classes: false }
+    }
+}
+
+impl FailPolicy {
+    /// The TTL in seconds.
+    #[must_use]
+    pub fn ttl_seconds(self) -> i64 {
+        i64::from(self.ttl_days) * 86_400
+    }
+
+    /// Whether our own fail file recorded at `recorded` has expired at `now`.
+    #[must_use]
+    pub fn expired(self, recorded: i64, now: i64) -> bool {
+        // The file was written in the past, so `now - recorded` is the age; a clock that
+        // moved backwards makes the age negative, which counts as expired so a stale entry
+        // cannot block generation forever.
+        now.saturating_sub(recorded) >= self.ttl_seconds() || now < recorded
+    }
+}
+
+/// Why generation should not start.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum Skip {
+    /// A fail file from any application matches this source's mtime (REQ-THM-010).
+    FailedElsewhere {
+        /// The application whose fail file applies.
+        app: String,
+    },
+    /// Our own fail file is still fresh (REQ-THM-011).
+    FailedRecently,
+}
+
+impl ThumbnailCache {
+    /// Root of the fail directories.
+    #[must_use]
+    pub fn fail_root(&self) -> PathBuf {
+        self.base.join("fail")
+    }
+
+    /// This application's fail directory name.
+    pub const FAIL_APP: &'static str = "hics-fm";
+
+    /// Whether any application recorded a failure for this source (REQ-THM-010).
+    ///
+    /// Every directory under `fail/` is consulted, not only our own: the specification
+    /// treats another program's failure as evidence that the file cannot be previewed.
+    /// Entries whose `Thumb::MTime` differs are ignored — the file changed, so the earlier
+    /// failure says nothing about it.
+    pub fn failed_before(
+        &self,
+        uri: &str,
+        mtime: i64,
+        policy: FailPolicy,
+        now: i64,
+    ) -> Result<Option<Skip>, CacheError> {
+        let root = match CacheDir::open(&self.base, &[OsStr::new("fail")], false) {
+            Ok(Some(root)) => root,
+            Ok(None) => return Ok(None),
+            // An inaccessible/malformed cache root contains no usable records; the
+            // caller may still generate a direct memory thumbnail.
+            Err(_) => return Ok(None),
+        };
+        let name = thumbnail_name(uri);
+        let mut total = 0usize;
+        let apps = root.names()?;
+        for app in apps {
+            let directory = match root.child(&app) {
+                // One malformed/unreadable namespace must not hide a later valid record.
+                Ok(directory) => directory,
+                Err(_) => continue,
+            };
+            if total >= MAX_PNG_BYTES {
+                return Err(io::Error::other("cache.fail_scan_limit").into());
+            }
+            let bytes = match directory
+                .read(OsStr::new(&name), MAX_FAIL_BYTES.min(MAX_PNG_BYTES - total))
+            {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => continue,
+                // An unrelated unreadable entry must not hide a later valid record.
+                Err(_) => continue,
+            };
+            total = total
+                .checked_add(bytes.len())
+                .ok_or_else(|| io::Error::other("cache.fail_scan_limit"))?;
+            if total > MAX_PNG_BYTES {
+                return Err(io::Error::other("cache.fail_scan_limit").into());
+            }
+            // Other thumbnailers may omit Size and Mimetype in a failure PNG.
+            // Only a positive cache hit requires the complete size contract.
+            let Some(fields) = png_fields(&bytes) else { continue };
+            if !fields.contains(&("Thumb::URI", uri))
+                || text_field(&bytes, "Thumb::MTime") != Some(mtime)
+            {
+                continue;
+            }
+            let app_name = app.to_string_lossy().into_owned();
+            if app_name == Self::FAIL_APP {
+                // The TTL ages from when the failure was recorded, not from the source's
+                // mtime: the source may not have changed at all since.
+                let failed_at = text_field(&bytes, "Thumb::Failed").unwrap_or(mtime);
+                if policy.expired(failed_at, now) {
+                    // Only our namespace is eligible for TTL cleanup. unlinkat never
+                    // follows a substituted leaf; same-UID replacement is not atomic.
+                    directory.remove(OsStr::new(&name))?;
+                    continue;
+                }
+                return Ok(Some(Skip::FailedRecently));
+            }
+            return Ok(Some(Skip::FailedElsewhere { app: app_name }));
+        }
+        Ok(None)
+    }
+
+    /// The path of our own fail file for `uri`.
+    #[must_use]
+    pub fn own_fail_path(&self, uri: &str) -> PathBuf {
+        self.fail_root().join(Self::FAIL_APP).join(thumbnail_name(uri))
+    }
+
+    /// Record that generation failed (REQ-THM-011).
+    ///
+    /// The file is a 1×1 PNG carrying the source's metadata, so a second reader can tell
+    /// which file failed and at which mtime.
+    pub fn record_failure(
+        &self,
+        uri: &str,
+        meta: &ThumbnailMeta,
+        clock: &dyn Fn() -> i64,
+    ) -> Result<PathBuf, CacheError> {
+        if uri != meta.uri {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "cache.fail_uri").into());
+        }
+        let directory =
+            CacheDir::open(&self.base, &[OsStr::new("fail"), OsStr::new(Self::FAIL_APP)], true)?
+                .ok_or_else(|| io::Error::other("cache.missing"))?;
+        let path = self.own_fail_path(uri);
+        let png = encode_fail_png(meta, clock);
+        if png.len() > MAX_FAIL_BYTES || parse_metadata(&png).is_none() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "cache.fail_metadata").into());
+        }
+        // A newer failure replaces our own stale fail record; the write below still
+        // publishes atomically with RENAME_NOREPLACE.
+        let own_name = thumbnail_name(uri);
+        directory.remove(OsStr::new(&own_name))?;
+        directory.write(OsStr::new(&own_name), &png)?;
+        // Keep our fail namespace bounded: drop the oldest records above 1000.
+        let mut records = directory.entries()?;
+        if records.len() > 1000 {
+            records.sort_by_key(|(_, _, seconds, nanos)| (*seconds, *nanos));
+            for (name, _, _, _) in records.drain(..records.len() - 1000) {
+                if name != OsStr::new(&own_name) {
+                    directory.remove(&name)?;
+                }
+            }
+        }
+        Ok(path)
+    }
+
+    /// Remove the entry in our own fail namespace after success (REQ-THM-011).
+    /// This never follows a symlink or removes a foreign application's entry. Another
+    /// process with the same UID can replace our entry before unlink; no conditional
+    /// inode-unlink guarantee is made.
+    pub fn clear_failure(&self, uri: &str) -> Result<(), CacheError> {
+        if let Some(directory) =
+            CacheDir::open(&self.base, &[OsStr::new("fail"), OsStr::new(Self::FAIL_APP)], false)?
+        {
+            directory.remove(OsStr::new(&thumbnail_name(uri)))?;
+        }
+        Ok(())
+    }
+}
+
+/// Build the 1×1 fail PNG the specification describes.
+///
+/// The image data is a single transparent pixel; the value is entirely in the `tEXt`
+/// chunks, which is what a reader inspects.
+fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
+    let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    let chunk = |kind: &[u8; 4], body: &[u8], out: &mut Vec<u8>| {
+        let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
+        out.extend_from_slice(&length.to_be_bytes());
+        out.extend_from_slice(kind);
+        out.extend_from_slice(body);
+        let crc = crc32_bytes(kind.iter().chain(body));
+        out.extend_from_slice(&crc.to_be_bytes());
+    };
+    // IHDR: 1×1, 8-bit RGBA.
+    chunk(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0], &mut out);
+    chunk(b"tEXt", format!("Thumb::URI\0{}", meta.uri).as_bytes(), &mut out);
+    chunk(b"tEXt", format!("Thumb::MTime\0{}", meta.mtime).as_bytes(), &mut out);
+    if let Some(size) = meta.size {
+        chunk(b"tEXt", format!("Thumb::Size\0{size}").as_bytes(), &mut out);
+    }
+    chunk(b"tEXt", format!("Software\0{}", SOFTWARE).as_bytes(), &mut out);
+    chunk(b"tEXt", format!("Thumb::Failed\0{}", clock()).as_bytes(), &mut out);
+    chunk(b"tEXt", format!("Thumb::Mimetype\0{}", meta.mime_type).as_bytes(), &mut out);
+    // zlib stream: uncompressed scanline (filter 0 + one transparent RGBA pixel).
+    chunk(b"IDAT", &[120, 1, 1, 5, 0, 250, 255, 0, 0, 0, 0, 0, 0, 5, 0, 1], &mut out);
+    chunk(b"IEND", &[], &mut out);
+    out
+}
+
+/// What happened when a thumbnail was requested (REQ-THM-014).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum WriteOutcome {
+    /// The thumbnail was stored.
+    Stored,
+    /// The disk was full; the caller shows the type icon and carries on.
+    NoSpace,
+    /// Another writer already owns the destination; it was not replaced.
+    AlreadyExists,
+}
+
+/// Counts incidents so a full disk is logged once per directory.
+///
+/// A cache that logs every failure turns one full-disk event into a thousand identical
+/// lines, which hides every other message. The counter is per class directory, which is
+/// what "once per directory" means in the specification.
+#[derive(Debug, Default)]
+pub struct IncidentLog {
+    reported: std::collections::BTreeSet<String>,
+}
+
+impl IncidentLog {
+    /// Record an incident for `directory`; true when it should be logged.
+    pub fn should_log(&mut self, directory: &str) -> bool {
+        self.reported.insert(directory.to_owned())
+    }
+
+    /// How many directories have reported an incident.
+    #[must_use]
+    pub fn reported(&self) -> usize {
+        self.reported.len()
+    }
+}
+
+impl ThumbnailCache {
+    /// Store a thumbnail, reporting a full disk as [`WriteOutcome::NoSpace`].
+    ///
+    /// REQ-THM-014: a full disk must not become a UI error. Any other failure is still
+    /// returned, because a symlink planted in the cache is a security problem rather than a
+    /// storage one.
+    pub fn store(
+        &self,
+        class: SizeClass,
+        uri: &str,
+        png: &[u8],
+        meta: &ThumbnailMeta,
+    ) -> Result<WriteOutcome, CacheError> {
+        match self.write(class, uri, png, meta) {
+            Ok(_) => Ok(WriteOutcome::Stored),
+            Err(CacheError::Io(error)) if error.kind() == io::ErrorKind::AlreadyExists => {
+                Ok(WriteOutcome::AlreadyExists)
+            },
+            Err(error) if error.is_no_space() => Ok(WriteOutcome::NoSpace),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+/// Whether a class should be written for a source of `source_edge` pixels
+/// (REQ-THM-005 and REQ-THM-012 together).
+#[must_use]
+pub fn should_write(policy: FailPolicy, class: SizeClass, source_edge: u32) -> bool {
+    if !ThumbnailCache::may_write(class, source_edge) {
+        return false;
+    }
+    if class == SizeClass::Normal && !policy.write_all_classes && source_edge >= 256 {
+        return false;
+    }
+    true
+}
+
+#[path = "thumbnail_runtime.rs"]
+mod runtime;
+pub use runtime::{PrivateThumbnailSession, annotate_thumbnail, runtime_metadata};
+
 #[cfg(test)]
 mod tests {
     //! tests module for thumbnails.
@@ -1185,302 +1484,3 @@ mod tests {
         }
     }
 }
-
-/// Fail-file policy (REQ-THM-010/011/013).
-///
-/// A fail file records "generation was tried and failed at this mtime". Honouring other
-/// applications' fail files is what keeps a folder of broken images from being re-decoded
-/// every time it is opened: a PDF thumbnailer that gave up on a damaged file should not be
-/// asked again by a second program.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub struct FailPolicy {
-    /// Days a *our own* fail file lives before it is retried (REQ-THM-011).
-    pub ttl_days: u32,
-    /// Whether the `normal` class is written for sources that are already at least 256 px
-    /// on both sides (REQ-THM-012).
-    pub write_all_classes: bool,
-}
-
-impl Default for FailPolicy {
-    fn default() -> Self {
-        Self { ttl_days: 30, write_all_classes: false }
-    }
-}
-
-impl FailPolicy {
-    /// The TTL in seconds.
-    #[must_use]
-    pub fn ttl_seconds(self) -> i64 {
-        i64::from(self.ttl_days) * 86_400
-    }
-
-    /// Whether our own fail file recorded at `recorded` has expired at `now`.
-    #[must_use]
-    pub fn expired(self, recorded: i64, now: i64) -> bool {
-        // The file was written in the past, so `now - recorded` is the age; a clock that
-        // moved backwards makes the age negative, which counts as expired so a stale entry
-        // cannot block generation forever.
-        now.saturating_sub(recorded) >= self.ttl_seconds() || now < recorded
-    }
-}
-
-/// Why generation should not start.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum Skip {
-    /// A fail file from any application matches this source's mtime (REQ-THM-010).
-    FailedElsewhere {
-        /// The application whose fail file applies.
-        app: String,
-    },
-    /// Our own fail file is still fresh (REQ-THM-011).
-    FailedRecently,
-}
-
-impl ThumbnailCache {
-    /// Root of the fail directories.
-    #[must_use]
-    pub fn fail_root(&self) -> PathBuf {
-        self.base.join("fail")
-    }
-
-    /// This application's fail directory name.
-    pub const FAIL_APP: &'static str = "hics-fm";
-
-    /// Whether any application recorded a failure for this source (REQ-THM-010).
-    ///
-    /// Every directory under `fail/` is consulted, not only our own: the specification
-    /// treats another program's failure as evidence that the file cannot be previewed.
-    /// Entries whose `Thumb::MTime` differs are ignored — the file changed, so the earlier
-    /// failure says nothing about it.
-    pub fn failed_before(
-        &self,
-        uri: &str,
-        mtime: i64,
-        policy: FailPolicy,
-        now: i64,
-    ) -> Result<Option<Skip>, CacheError> {
-        let root = match CacheDir::open(&self.base, &[OsStr::new("fail")], false) {
-            Ok(Some(root)) => root,
-            Ok(None) => return Ok(None),
-            // An inaccessible/malformed cache root contains no usable records; the
-            // caller may still generate a direct memory thumbnail.
-            Err(_) => return Ok(None),
-        };
-        let name = thumbnail_name(uri);
-        let mut total = 0usize;
-        let apps = root.names()?;
-        for app in apps {
-            let directory = match root.child(&app) {
-                // One malformed/unreadable namespace must not hide a later valid record.
-                Ok(directory) => directory,
-                Err(_) => continue,
-            };
-            if total >= MAX_PNG_BYTES {
-                return Err(io::Error::other("cache.fail_scan_limit").into());
-            }
-            let bytes = match directory
-                .read(OsStr::new(&name), MAX_FAIL_BYTES.min(MAX_PNG_BYTES - total))
-            {
-                Ok(Some(bytes)) => bytes,
-                Ok(None) => continue,
-                // An unrelated unreadable entry must not hide a later valid record.
-                Err(_) => continue,
-            };
-            total = total
-                .checked_add(bytes.len())
-                .ok_or_else(|| io::Error::other("cache.fail_scan_limit"))?;
-            if total > MAX_PNG_BYTES {
-                return Err(io::Error::other("cache.fail_scan_limit").into());
-            }
-            // Other thumbnailers may omit Size and Mimetype in a failure PNG.
-            // Only a positive cache hit requires the complete size contract.
-            let Some(fields) = png_fields(&bytes) else { continue };
-            if !fields.contains(&("Thumb::URI", uri))
-                || text_field(&bytes, "Thumb::MTime") != Some(mtime)
-            {
-                continue;
-            }
-            let app_name = app.to_string_lossy().into_owned();
-            if app_name == Self::FAIL_APP {
-                // The TTL ages from when the failure was recorded, not from the source's
-                // mtime: the source may not have changed at all since.
-                let failed_at = text_field(&bytes, "Thumb::Failed").unwrap_or(mtime);
-                if policy.expired(failed_at, now) {
-                    // Only our namespace is eligible for TTL cleanup. unlinkat never
-                    // follows a substituted leaf; same-UID replacement is not atomic.
-                    directory.remove(OsStr::new(&name))?;
-                    continue;
-                }
-                return Ok(Some(Skip::FailedRecently));
-            }
-            return Ok(Some(Skip::FailedElsewhere { app: app_name }));
-        }
-        Ok(None)
-    }
-
-    /// The path of our own fail file for `uri`.
-    #[must_use]
-    pub fn own_fail_path(&self, uri: &str) -> PathBuf {
-        self.fail_root().join(Self::FAIL_APP).join(thumbnail_name(uri))
-    }
-
-    /// Record that generation failed (REQ-THM-011).
-    ///
-    /// The file is a 1×1 PNG carrying the source's metadata, so a second reader can tell
-    /// which file failed and at which mtime.
-    pub fn record_failure(
-        &self,
-        uri: &str,
-        meta: &ThumbnailMeta,
-        clock: &dyn Fn() -> i64,
-    ) -> Result<PathBuf, CacheError> {
-        if uri != meta.uri {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "cache.fail_uri").into());
-        }
-        let directory =
-            CacheDir::open(&self.base, &[OsStr::new("fail"), OsStr::new(Self::FAIL_APP)], true)?
-                .ok_or_else(|| io::Error::other("cache.missing"))?;
-        let path = self.own_fail_path(uri);
-        let png = encode_fail_png(meta, clock);
-        if png.len() > MAX_FAIL_BYTES || parse_metadata(&png).is_none() {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "cache.fail_metadata").into());
-        }
-        // A newer failure replaces our own stale fail record; the write below still
-        // publishes atomically with RENAME_NOREPLACE.
-        let own_name = thumbnail_name(uri);
-        directory.remove(OsStr::new(&own_name))?;
-        directory.write(OsStr::new(&own_name), &png)?;
-        // Keep our fail namespace bounded: drop the oldest records above 1000.
-        let mut records = directory.entries()?;
-        if records.len() > 1000 {
-            records.sort_by_key(|(_, _, seconds, nanos)| (*seconds, *nanos));
-            for (name, _, _, _) in records.drain(..records.len() - 1000) {
-                if name != OsStr::new(&own_name) {
-                    directory.remove(&name)?;
-                }
-            }
-        }
-        Ok(path)
-    }
-
-    /// Remove the entry in our own fail namespace after success (REQ-THM-011).
-    /// This never follows a symlink or removes a foreign application's entry. Another
-    /// process with the same UID can replace our entry before unlink; no conditional
-    /// inode-unlink guarantee is made.
-    pub fn clear_failure(&self, uri: &str) -> Result<(), CacheError> {
-        if let Some(directory) =
-            CacheDir::open(&self.base, &[OsStr::new("fail"), OsStr::new(Self::FAIL_APP)], false)?
-        {
-            directory.remove(OsStr::new(&thumbnail_name(uri)))?;
-        }
-        Ok(())
-    }
-}
-
-/// Build the 1×1 fail PNG the specification describes.
-///
-/// The image data is a single transparent pixel; the value is entirely in the `tEXt`
-/// chunks, which is what a reader inspects.
-fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
-    let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-    let chunk = |kind: &[u8; 4], body: &[u8], out: &mut Vec<u8>| {
-        let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
-        out.extend_from_slice(&length.to_be_bytes());
-        out.extend_from_slice(kind);
-        out.extend_from_slice(body);
-        let crc = crc32_bytes(kind.iter().chain(body));
-        out.extend_from_slice(&crc.to_be_bytes());
-    };
-    // IHDR: 1×1, 8-bit RGBA.
-    chunk(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0], &mut out);
-    chunk(b"tEXt", format!("Thumb::URI\0{}", meta.uri).as_bytes(), &mut out);
-    chunk(b"tEXt", format!("Thumb::MTime\0{}", meta.mtime).as_bytes(), &mut out);
-    if let Some(size) = meta.size {
-        chunk(b"tEXt", format!("Thumb::Size\0{size}").as_bytes(), &mut out);
-    }
-    chunk(b"tEXt", format!("Software\0{}", SOFTWARE).as_bytes(), &mut out);
-    chunk(b"tEXt", format!("Thumb::Failed\0{}", clock()).as_bytes(), &mut out);
-    chunk(b"tEXt", format!("Thumb::Mimetype\0{}", meta.mime_type).as_bytes(), &mut out);
-    // zlib stream: uncompressed scanline (filter 0 + one transparent RGBA pixel).
-    chunk(b"IDAT", &[120, 1, 1, 5, 0, 250, 255, 0, 0, 0, 0, 0, 0, 5, 0, 1], &mut out);
-    chunk(b"IEND", &[], &mut out);
-    out
-}
-
-/// What happened when a thumbnail was requested (REQ-THM-014).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum WriteOutcome {
-    /// The thumbnail was stored.
-    Stored,
-    /// The disk was full; the caller shows the type icon and carries on.
-    NoSpace,
-    /// Another writer already owns the destination; it was not replaced.
-    AlreadyExists,
-}
-
-/// Counts incidents so a full disk is logged once per directory.
-///
-/// A cache that logs every failure turns one full-disk event into a thousand identical
-/// lines, which hides every other message. The counter is per class directory, which is
-/// what "once per directory" means in the specification.
-#[derive(Debug, Default)]
-pub struct IncidentLog {
-    reported: std::collections::BTreeSet<String>,
-}
-
-impl IncidentLog {
-    /// Record an incident for `directory`; true when it should be logged.
-    pub fn should_log(&mut self, directory: &str) -> bool {
-        self.reported.insert(directory.to_owned())
-    }
-
-    /// How many directories have reported an incident.
-    #[must_use]
-    pub fn reported(&self) -> usize {
-        self.reported.len()
-    }
-}
-
-impl ThumbnailCache {
-    /// Store a thumbnail, reporting a full disk as [`WriteOutcome::NoSpace`].
-    ///
-    /// REQ-THM-014: a full disk must not become a UI error. Any other failure is still
-    /// returned, because a symlink planted in the cache is a security problem rather than a
-    /// storage one.
-    pub fn store(
-        &self,
-        class: SizeClass,
-        uri: &str,
-        png: &[u8],
-        meta: &ThumbnailMeta,
-    ) -> Result<WriteOutcome, CacheError> {
-        match self.write(class, uri, png, meta) {
-            Ok(_) => Ok(WriteOutcome::Stored),
-            Err(CacheError::Io(error)) if error.kind() == io::ErrorKind::AlreadyExists => {
-                Ok(WriteOutcome::AlreadyExists)
-            },
-            Err(error) if error.is_no_space() => Ok(WriteOutcome::NoSpace),
-            Err(error) => Err(error),
-        }
-    }
-}
-
-/// Whether a class should be written for a source of `source_edge` pixels
-/// (REQ-THM-005 and REQ-THM-012 together).
-#[must_use]
-pub fn should_write(policy: FailPolicy, class: SizeClass, source_edge: u32) -> bool {
-    if !ThumbnailCache::may_write(class, source_edge) {
-        return false;
-    }
-    if class == SizeClass::Normal && !policy.write_all_classes && source_edge >= 256 {
-        return false;
-    }
-    true
-}
-
-#[path = "thumbnail_runtime.rs"]
-mod runtime;
-pub use runtime::{PrivateThumbnailSession, annotate_thumbnail, runtime_metadata};

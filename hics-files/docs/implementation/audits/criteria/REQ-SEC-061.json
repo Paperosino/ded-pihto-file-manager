@@ -58,11 +58,11 @@
       "route": "docs/implementation/audits/OWNER-FD-6b064049.md",
       "check": "test-copy-owner-fd.py и ownership-kvm-policy/file",
       "expected": "Копирование без повышения прав, интерактивная смена через polkit",
-      "observed": "d7a5c2d7 / f6d451fc. Непривилегированная сборка прошла проверку fd и EPERM.",
+      "observed": "d7a5c2d7 / f6d451fc. Непривилегированная сборка прошла проверку fd и EPERM. Нативный код bf6ed6b9 прошёл 6 CTest и KVM policy, GUI с готовым бинарником прошёл file. См. docs/implementation/OWNERSHIP.md.",
       "verdict": "NOT RUN",
       "probes": [],
       "basis": "",
-      "reason": "Для сквозной приёмки текущей ревизии остаются проверки Rust, CLI и KVM по маршруту отчёта."
+      "reason": "Остаётся сквозная проверка единой ревизии Rust, CLI и GUI. SHA исходников готового приложения не подтверждён."
     }
   ],
   "criteria_change": "Уточнена граница проверки fd на d7a5c2d7 и f6d451fc."

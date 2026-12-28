@@ -8,6 +8,7 @@
   и реальным onActivated. Проверяется получатель команды. При несовпадении
   кода и получателя оба указаны через косую черту. Проверка не моделирует
   все условия enabled и выполнение файловой операции.
+- region повторяет те же сочетания вне вида и проверяет выбор области.
 - view и vim запускают обработчики FileView в Qt Quick на модели с 90
   элементами и текущим индексом 12. Проверяются переданные модели действия,
   аргументы, битовые маски Qt для Shift и Ctrl и состояние визуального режима.
@@ -59,17 +60,25 @@ Qt offscreen software выполняется автоматически из qa/
 | 36 | К родителю | `Alt+↑` | `Backspace`, `-` | вид | 2 | window | up |
 | 37 | Назад | `Alt+←` | кнопка мыши | окно | 1 | window | back |
 | 38 | Вперёд | `Alt+→` | кнопка мыши | окно | 1 | window | forward |
+| 40 | Домашний каталог | `Ctrl+Alt+H` | `~`, `gh` | окно | 1 | window | home |
 | 41 | Адресная строка | `Ctrl+L` | `/` | окно | 1 | window | address |
 | 42 | Фильтр | `Ctrl+F` | `/` (vim) | окно | 1 | window | filter |
 | 43 | Глобальный поиск | `Ctrl+Shift+F` | — | окно | 1 | window | search |
 | 44 | Обновить | `F5` | `Ctrl+R` | окно | 1 | window | refresh |
 | 46 | Новая вкладка | `Ctrl+T` | — | окно | 1 | window | newTab |
 | 47 | Закрыть вкладку | `Ctrl+W` | `q` | окно | 1 | window | closeTab |
+| 48 | Восстановить вкладку | `Ctrl+Shift+T` | — | окно | 1 | window | restoreTab |
 | 49 | Следующая вкладка | `Ctrl+Tab` | `Ctrl+PageDown`, `Ctrl+6` | окно | 1 | window | nextTab |
 | 50 | Предыдущая вкладка | `Ctrl+Shift+Tab` | `Ctrl+PageUp` | окно | 1 | window | previousTab |
+| 51 | Вкладка N | `Alt+1`…`Alt+9` | — | окно | 1 | window | numberedTab |
+| 52 | Дублировать вкладку | `Ctrl+Shift+D` | — | окно | 1 | window | duplicateTab |
 | 53 | Разделить панель | `Ctrl+Alt+E` | — | окно | 1 | window | split |
+| 54 | Закрыть панель | `Ctrl+Shift+W` | — | окно, split | 1 | window | closeSplit |
 | 55 | Следующая область | `F6` | `Tab` | окно | 1 | window | focusNext |
 | 56 | Предыдущая область | `Shift+F6` | `Shift+Tab` | окно | 1 | window | focusPrevious |
+| 57 | Фокус в панель 1 | `Ctrl+1` | — | окно, вне вида | 3 | region | icons/focusPrimary |
+| 58 | Фокус в панель 2 | `Ctrl+2` | — | окно, split | 3 | region | list/focusSecondary |
+| 59 | Фокус в места | `Ctrl+3` | — | окно | 3 | region | columns/focusPlaces |
 | 61 | Вид: Icons | `Ctrl+1` | — | вид | 2 | window | icons |
 | 62 | Вид: Details | `Ctrl+2` | — | вид | 2 | window | list |
 | 63 | Вид: Columns | `Ctrl+3` | — | вид | 2 | window | columns |
@@ -108,3 +117,5 @@ Qt offscreen software выполняется автоматически из qa/
 | 110 | Поле: отменить ввод | `Ctrl+Z` | — | поле | 4 | field | start |
 | 111 | Поле: выделить всё | `Ctrl+A` | — | поле | 4 | field | start |
 | 112 | Поле: выход | `Escape` | — | поле | 4 | route | regex/1 |
+| 115 | Открыть родителя в новой вкладке | `Ctrl+Alt+↑` | — | вид | 2 | window | parentTab |
+| 119 | Перейти в корзину | `Ctrl+Alt+Delete` | — | окно | 1 | window | openTrash |

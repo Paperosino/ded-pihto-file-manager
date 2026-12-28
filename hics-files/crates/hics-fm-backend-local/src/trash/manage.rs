@@ -61,6 +61,8 @@ pub(crate) fn restore_observed(
     destination: &Path,
     check: Option<(LocalIdentity, &hics_fm_vfs::OpContext)>,
 ) -> Result<(), VfsError> {
+    let context = check.map(|(_, cx)| cx);
+    checkpoint(context)?;
     if !destination.is_absolute() {
         return Err(invalid("restore destination must be absolute"));
     }
@@ -95,18 +97,17 @@ pub(crate) fn restore_observed(
         .object_path
         .parent()
         .ok_or_else(|| invalid("a trashed object must live inside a files/ directory"))?;
-    if check.is_some() {
-        if let Some((_, cx)) = check {
-            if let Some((uri, expected)) = &cx.destination_guard {
-                let actual = observe_source(&destination_dir, b"", uri)?;
-                if !expected.matches_observation(actual) {
-                    return Err(VfsError::DestinationChanged { uri: uri.clone() });
-                }
-            }
+    checkpoint(context)?;
+    if let Some((uri, expected)) = context.and_then(|cx| cx.destination_guard.as_ref()) {
+        let actual = observe_source(&destination_dir, b"", uri)?;
+        if !expected.matches_observation(actual) {
+            return Err(VfsError::DestinationChanged { uri: uri.clone() });
         }
     }
-    verify_pair(entry, files_dir, check.is_some())?;
+    verify_pair(entry, files_dir, check.is_some(), context)?;
+    checkpoint(context)?;
     let files_dir = trash_directory(files_dir)?;
+    checkpoint(context)?;
     let actual = crate::sys::stat_at(
         files_dir.as_raw_fd(),
         entry_name.as_bytes(),
@@ -126,6 +127,7 @@ pub(crate) fn restore_observed(
         cx.check()?;
     }
     crate::sys::removal::preflight(actual.attributes, actual.attributes_mask, &object_uri)?;
+    checkpoint(context)?;
     // The occupied case is the kernel's decision, not a pre-check: a newcomer that appears
     // between a check and the move must never be replaced (REQ-OPS-065).
     match rename_noreplace(&files_dir, entry_name, &destination_dir, destination_name) {
@@ -155,7 +157,13 @@ pub(crate) fn restore_observed(
     })
 }
 
-fn verify_pair(entry: &TrashEntry, files_dir: &Path, require_owned: bool) -> Result<(), VfsError> {
+fn verify_pair(
+    entry: &TrashEntry,
+    files_dir: &Path,
+    require_owned: bool,
+    context: Option<&hics_fm_vfs::OpContext>,
+) -> Result<(), VfsError> {
+    checkpoint(context)?;
     let root = files_dir.parent().ok_or_else(|| invalid("missing trash root"))?;
     if require_owned && !usable_existing_trash(root, current_uid()) {
         return Err(invalid("invalid trash root"));
@@ -168,7 +176,10 @@ fn verify_pair(entry: &TrashEntry, files_dir: &Path, require_owned: bool) -> Res
     {
         return Err(invalid("inconsistent trash pair"));
     }
-    original_path_of(entry)?;
+    checkpoint(context)?;
+    let original = original_path_of(entry);
+    checkpoint(context)?;
+    original?;
     removable_info(entry)?;
     Ok(())
 }
@@ -178,7 +189,7 @@ fn verify_pair(entry: &TrashEntry, files_dir: &Path, require_owned: bool) -> Res
 /// This is the explicit "empty trash" path (REQ-OPS-064): callers must confirm it and
 /// must never bind it to the plain Delete key.
 pub fn purge(entry: &TrashEntry) -> Result<(), VfsError> {
-    purge_checked(entry, None)
+    purge_checked(entry, None, None)
 }
 
 /// Confirm both names before touching the payload. A stale record must not
@@ -186,6 +197,7 @@ pub fn purge(entry: &TrashEntry) -> Result<(), VfsError> {
 pub(crate) fn purge_checked(
     entry: &TrashEntry,
     expected: Option<LocalIdentity>,
+    context: Option<&hics_fm_vfs::OpContext>,
 ) -> Result<(), VfsError> {
     // The object is addressed by the opened `files/` directory plus the entry's own name,
     // never by `entry.object_path` alone: a constructed or stale entry whose name is `..`
@@ -196,7 +208,8 @@ pub(crate) fn purge_checked(
         .object_path
         .parent()
         .ok_or_else(|| invalid("a trashed object must live inside a files/ directory"))?;
-    verify_pair(entry, files_dir, expected.is_some())?;
+    verify_pair(entry, files_dir, expected.is_some(), context)?;
+    checkpoint(context)?;
     // Hold `files/` open for the whole operation: classification and removal then use the
     // same directory, so re-pointing a parent path cannot redirect either step.
     let files_dir = trash_directory(files_dir)?;
@@ -213,12 +226,16 @@ pub(crate) fn purge_checked(
         return Err(VfsError::SourceChanged { uri });
     }
     crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, &uri)?;
+    // A recursive purge can already have removed children once it starts.
+    // Finish this entry and its info file as a unit after this checkpoint.
+    checkpoint(context)?;
     if observed.kind == EntryKind::Directory {
         crate::sys::removal::purge_directory(&files_dir, &name, &selected)
             .map_err(|source| VfsError::Published { uri: uri.clone(), source })?;
     } else {
         crate::sys::removal::verify_purge_target(&files_dir, &name, &selected)
             .map_err(|error| io_error(error, &entry.object_path))?;
+        checkpoint(context)?;
         unlink_at(&files_dir, &name, &entry.object_path)?;
     }
     remove_info(entry).map_err(|error| VfsError::Published { uri, source: io::Error::other(error) })

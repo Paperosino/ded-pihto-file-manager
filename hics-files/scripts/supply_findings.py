@@ -15,7 +15,8 @@ def reconcile(raw_deny, raw_audit, lock):
     audit_settings(report, len(lock))
     packages = {(p["name"], p["version"]) for p in lock}
     vulnerabilities = report["vulnerabilities"]
-    require(vulnerabilities["count"] == len(vulnerabilities["list"])
+    require(type(vulnerabilities["count"]) is int and isinstance(vulnerabilities["list"], list)
+            and vulnerabilities["count"] == len(vulnerabilities["list"])
             and vulnerabilities["found"] is bool(vulnerabilities["list"]), "audit counts")
     records = {}
 
@@ -30,6 +31,10 @@ def reconcile(raw_deny, raw_audit, lock):
 
     def audited(kind, item):
         package = item["package"]
+        require(item["advisory"]["package"] == package["name"], "audit package mismatch")
+        require(any(row["name"] == package["name"] and row["version"] == package["version"]
+                    and row.get("source") == package.get("source") for row in lock),
+                "unknown finding source")
         add((package["name"], package["version"], item["advisory"]["id"], kind),
             "audit", (item.get("versions") or {}).get("patched", []))
 
@@ -37,6 +42,7 @@ def reconcile(raw_deny, raw_audit, lock):
         audited("vulnerability", item)
     other_warnings = 0
     for kind, entries in report["warnings"].items():
+        require(isinstance(entries, list), "invalid audit warnings")
         for item in entries:
             if item["advisory"] is not None:
                 audited(kind, item)

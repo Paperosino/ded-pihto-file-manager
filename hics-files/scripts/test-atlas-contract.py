@@ -27,6 +27,24 @@ class AtlasContract(unittest.TestCase):
         self.assertTrue(passes(lines, 0))
         self.assertFalse(passes(lines))
 
+    def test_real_grid_requires_complete_samples_and_individual_budget(self):
+        frames = [f"ATLAS frame={i} draw=1 indexed=3 total=4" for i in range(1, 11)]
+        lines = ["FULL verified=128 fallback=128", "GRID verified=128 fallback=128",
+                 *frames, "GRID verified=128 fallback=128", "GRID peak=4"]
+        text = "\n".join(lines)
+        audit_script("script:atlas-grid", text)
+        for bad in [*["\n".join(lines[:i] + lines[i+1:]) for i in range(len(lines))],
+                    text.replace("verified=128 fallback=128", "verified=127", 1),
+                    text.replace("GRID verified=128 fallback=128", "GRID verified=127", 1),
+                    text.replace("GRID verified=128 fallback=128", "GRID verified=129"),
+                    text.replace("indexed=3 total=4", "indexed=4 total=5", 1).replace("peak=4", "peak=5"),
+                    text.replace("draw=1", "draw=2", 1), text + "\nFULL verified=120",
+                    text + "=5", text.replace(" fallback=128", "", 1),
+                    text.replace("GRID verified=128 fallback=128", "GRID verified=128 fallback=127"),
+                    text + "\nGRID peak=4", text.replace("GRID peak", "ATLAS_WINDOW peak")]:
+            with self.assertRaises(ValueError):
+                audit_script("script:atlas-grid", bad)
+
     def test_scales_and_budget(self):
         lines = ["PASS atlas draw meter controls (1, 4, 5, software refused, null refused)"]
         for scale in ("1", "1.5", "2"):

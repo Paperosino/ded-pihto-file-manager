@@ -9,6 +9,24 @@ use super::*;
 /// name to text. The result order is stable (newest first, then by raw name), so a caller
 /// that re-lists gets the same positions for the same entries.
 pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), VfsError> {
+    list_checked(location, None)
+}
+
+/// Stop between directory entries and discard partial results on cancellation.
+pub fn list_with_context(
+    location: &TrashLocation,
+    cx: &hics_fm_vfs::OpContext,
+) -> Result<(Vec<TrashEntry>, Vec<String>), VfsError> {
+    cx.check()?;
+    let result = list_checked(location, Some(cx));
+    cx.check()?;
+    result
+}
+
+fn list_checked(
+    location: &TrashLocation,
+    context: Option<&hics_fm_vfs::OpContext>,
+) -> Result<(Vec<TrashEntry>, Vec<String>), VfsError> {
     let base = relative_base(&location.root);
     let info_dir = location.root.join("info");
     let files_dir = location.root.join("files");
@@ -24,13 +42,17 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
         Err(VfsError::NotFound { .. }) => Ok(None),
         Err(error) => Err(error),
     };
+    checkpoint(context)?;
     let files = optional(c"files", &files_dir)?;
+    checkpoint(context)?;
     let info = optional(c"info", &info_dir)?;
     if let Some(dir) = files.as_ref() {
-        report_orphaned_objects(dir, &files_dir, info.as_ref(), &mut problems)?;
+        report_orphaned_objects(dir, &files_dir, info.as_ref(), &mut problems, context)?;
     }
+    checkpoint(context)?;
     let Some(parent) = info else { return Ok((entries, problems)) };
     for item in children(&parent, &info_dir)? {
+        checkpoint(context)?;
         let item = item.map_err(|error| io_error(error.into(), &info_dir))?;
         let info_name = OsStr::from_bytes(item.file_name().to_bytes());
         let info_path = info_dir.join(info_name);
@@ -58,6 +80,7 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
                     continue;
                 },
             };
+        checkpoint(context)?;
         let name = OsString::from_vec(object_name.to_vec());
         let object_path = files_dir.join(&name);
 
@@ -91,6 +114,7 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
         });
     }
 
+    checkpoint(context)?;
     entries.sort_by(|a, b| {
         b.deletion_date.cmp(&a.deletion_date).then_with(|| a.name.as_bytes().cmp(b.name.as_bytes()))
     });
@@ -108,8 +132,11 @@ fn report_orphaned_objects(
     files_dir: &Path,
     info: Option<&File>,
     problems: &mut Vec<String>,
+    context: Option<&hics_fm_vfs::OpContext>,
 ) -> Result<(), VfsError> {
+    checkpoint(context)?;
     for item in children(dir, files_dir)? {
+        checkpoint(context)?;
         let item = item.map_err(|error| io_error(error.into(), files_dir))?;
         let object_name = OsStr::from_bytes(item.file_name().to_bytes());
         if matches!(object_name.as_bytes(), b"." | b"..") {

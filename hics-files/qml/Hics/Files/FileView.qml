@@ -684,12 +684,21 @@ FocusScope {
         endBand(false);
         bandCancelled = true;
     }
+    // Only an explicit Select All arms the bulk confirmation. A paste may also
+    // select the whole destination, but must retain the ordinary Undo flow.
+    property var explicitAll: null
+    readonly property bool confirmingTrash: trashAll.visible
     function selectAllVisible() {
+        explicitAll = null;
         if (treeActive) {
             if (readyTreeItem)
                 readyTreeItem.selectAll();
-        } else
-            activeDirectoryModel.selectAll();
+        } else {
+            const owner = activeDirectoryModel;
+            owner.selectAll();
+            if (owner.selectedCount > 1 && owner.selectedCount === owner.count)
+                explicitAll = { owner: owner, revision: owner.selectionRevision, location: owner.location };
+        }
     }
     function invertVisibleSelection() {
         if (treeActive) {
@@ -889,6 +898,91 @@ FocusScope {
     function selectionSourcesJson() {
         return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson();
     }
+    Dialog {
+        id: trashAll
+        objectName: "trashAllConfirmation"
+        property var owner: null
+        property string snapshot: ""
+        property string directory: ""
+        property string revision: ""
+        property int total: 0
+        readonly property string prompt: qsTranslate("HicsFileManager", "Selected: %1 of %Ln", "",
+                                                     total).arg(Format.number(total))
+        function ask(model) {
+            const sources = model.selectedSourcesJson();
+            if (!sources.length || sources === "[]")
+                return;
+            owner = model;
+            directory = model.location;
+            revision = model.selectionRevision;
+            total = model.selectedCount;
+            snapshot = sources;
+            open();
+        }
+        function current() {
+            return !!owner && owner === root.activeDirectoryModel && !root.treeActive
+                    && root.writableLocation && !owner.busy && !owner.refreshing && !owner.trashing
+                    && !owner.creatingDirectory && owner.location === directory
+                    && owner.selectionRevision === revision && owner.count === total
+                    && owner.selectedCount === total;
+        }
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(480, parent ? parent.width - 32 : 480)
+        padding: Theme.space2XL
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape
+        title: qsTr("Move to trash")
+        onOpened: {
+            cancelTrash.forceActiveFocus();
+            root.Window.window.announceOpened(title + ". " + prompt, true);
+        }
+        onClosed: {
+            owner = null;
+            snapshot = "";
+            root.forceActiveFocus();
+        }
+        contentItem: Column {
+            spacing: Theme.spaceM
+            Label {
+                width: parent.width
+                text: trashAll.prompt
+                color: Theme.mOnSurface
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+            Row {
+                spacing: Theme.spaceS
+                ToolbarButton {
+                    id: cancelTrash
+                    objectName: "cancelTrashAll"
+                    text: qsTr("Cancel")
+                    onClicked: trashAll.close()
+                    Keys.onReturnPressed: click()
+                    Keys.onEnterPressed: click()
+                }
+                ToolbarButton {
+                    objectName: "confirmTrashAll"
+                    text: qsTr("Move to trash")
+                    enabled: trashAll.current()
+                    onClicked: {
+                        if (trashAll.current() && trashAll.owner.selectedSourcesJson() === trashAll.snapshot)
+                            trashAll.owner.trashSelection();
+                        trashAll.close();
+                    }
+                    Keys.onReturnPressed: click()
+                    Keys.onEnterPressed: click()
+                }
+            }
+        }
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.blobLargeRadius
+            border.width: 1
+            border.color: Theme.outline
+        }
+    }
     function requestTrash() {
         if (!writableLocation)
             return;
@@ -902,6 +996,10 @@ FocusScope {
         closeContextMenus();
         if (tree)
             owner.trashTreeSources(sources);
+        else if (explicitAll && explicitAll.owner === owner && explicitAll.location === owner.location
+                 && explicitAll.revision === owner.selectionRevision && selectionCount > 1
+                 && owner.selectedCount === owner.count)
+            trashAll.ask(owner);
         else
             owner.trashSelection();
     }
@@ -1532,7 +1630,7 @@ FocusScope {
             actionId: "selection"
             title: qsTr("Selection")
             HicsMenuItem {
-                onTriggered: root.activeDirectoryModel.selectAll()
+                onTriggered: root.selectAllVisible()
                 actionId: "all"
                 commands: root.contextCommands
                 symbol: "select_all"
@@ -3325,7 +3423,7 @@ FocusScope {
             if (event.modifiers & Qt.ShiftModifier)
                 activeDirectoryModel.invertSelection();
             else
-                activeDirectoryModel.selectAll();
+                root.selectAllVisible();
             break;
         case Qt.Key_H:
             // K-14: both chords use the same persistent folder setting.

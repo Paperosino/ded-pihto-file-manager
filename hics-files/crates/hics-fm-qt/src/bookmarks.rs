@@ -303,6 +303,27 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
     Ok(notice)
 }
 
+#[test]
+fn edit_keeps_directory_and_refuses_a_replaced_lock() -> io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let live = tmp.path().join("live");
+    let moved = tmp.path().join("old");
+    let path = live.join("bookmarks.toml");
+    let edit = Edit::begin(&path, 128)?;
+    fs::rename(&live, &moved)?;
+    fs::create_dir(&live)?;
+    fs::write(&path, b"foreign")?;
+    edit.publish(b"version=1")?;
+    assert_eq!(fs::read(moved.join("bookmarks.toml"))?, b"version=1");
+    assert_eq!(fs::read(&path)?, b"foreign");
+    let edit = Edit::begin(&path, 128)?;
+    fs::rename(live.join("bookmarks.lock"), live.join("old.lock"))?;
+    fs::write(live.join("bookmarks.lock"), b"")?;
+    assert!(edit.publish(b"bad").is_err(), "replaced lock accepted");
+    assert_eq!(fs::read(&path)?, b"foreign");
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -438,25 +459,4 @@ mod tests {
         assert_eq!(canonical_uri("file:///a%20b/")?, "file:///a%20b");
         Ok(())
     }
-}
-
-#[test]
-fn edit_keeps_directory_and_refuses_a_replaced_lock() -> io::Result<()> {
-    let tmp = tempfile::tempdir()?;
-    let live = tmp.path().join("live");
-    let moved = tmp.path().join("old");
-    let path = live.join("bookmarks.toml");
-    let edit = Edit::begin(&path, 128)?;
-    fs::rename(&live, &moved)?;
-    fs::create_dir(&live)?;
-    fs::write(&path, b"foreign")?;
-    edit.publish(b"version=1")?;
-    assert_eq!(fs::read(moved.join("bookmarks.toml"))?, b"version=1");
-    assert_eq!(fs::read(&path)?, b"foreign");
-    let edit = Edit::begin(&path, 128)?;
-    fs::rename(live.join("bookmarks.lock"), live.join("old.lock"))?;
-    fs::write(live.join("bookmarks.lock"), b"")?;
-    assert!(edit.publish(b"bad").is_err(), "replaced lock accepted");
-    assert_eq!(fs::read(&path)?, b"foreign");
-    Ok(())
 }

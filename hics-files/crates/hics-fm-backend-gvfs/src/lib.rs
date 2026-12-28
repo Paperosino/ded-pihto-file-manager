@@ -55,20 +55,29 @@ fn call_error(error: zbus::Error) -> VfsError {
     }
 }
 
+fn request_deadline(cx: &OpContext) -> std::time::Instant {
+    let limit = std::time::Instant::now() + Duration::from_secs(30);
+    cx.deadline.map_or(limit, |at| at.min(limit))
+}
+
 async fn bounded<T>(
     cx: &OpContext,
     op: impl Future<Output = Result<T, VfsError>>,
 ) -> Result<T, VfsError> {
     cx.check()?;
-    let max = Duration::from_secs(30);
-    let timeout = cx
-        .deadline
-        .map_or(max, |d| d.saturating_duration_since(std::time::Instant::now()).min(max));
-    tokio::select! {
+    let deadline = request_deadline(cx);
+    let result = tokio::select! {
         biased;
-        _=cx.cancellation.cancelled()=>Err(VfsError::Cancelled),
-        result=tokio::time::timeout(timeout,op)=>result.map_err(|_|VfsError::Timeout)?,
+        _ = cx.cancellation.cancelled() => return Err(VfsError::Cancelled),
+        _ = tokio::time::sleep_until(deadline.into()) => return Err(VfsError::Timeout),
+        result = op => result,
+    };
+    // Synchronous decoding or a callback can finish in the same poll as cancellation.
+    cx.check()?;
+    if std::time::Instant::now() >= deadline {
+        return Err(VfsError::Timeout);
     }
+    result
 }
 
 /// Selected metadata policy for a read-only enumeration.
@@ -283,6 +292,10 @@ impl Client {
         cx: &OpContext,
         mut deliver: impl FnMut(Vec<Info>) -> Result<(), VfsError>,
     ) -> Result<(), VfsError> {
+        // A stream of immediately ready messages may never yield to the timer.
+        let mut request_cx = cx.clone();
+        request_cx.deadline = Some(request_deadline(cx));
+        let cx = &request_cx;
         bounded(cx, async {
             let path = wire(path)?;
             let attrs = match policy {
@@ -356,13 +369,15 @@ impl Client {
             }
             batch.push(info);
             if batch.len() == 200 {
+                cx.check()?;
                 deliver(std::mem::take(&mut batch))?;
             }
         }
         if !batch.is_empty() {
+            cx.check()?;
             deliver(batch)?;
         }
-        Ok(())
+        cx.check()
     }
 }
 
@@ -444,6 +459,59 @@ mod tests {
         assert_eq!(sizes, [200]);
         Ok(())
     }
+    #[test]
+    fn cancellation_in_last_delivery_stops_reply() -> Result<(), Box<dyn std::error::Error>> {
+        for count in [1, 200] {
+            let mut entries = rows()?;
+            entries.truncate(count);
+            let cx = OpContext::new(DirGeneration(1));
+            let result = Client::default().deliver_rows(entries, &cx, &mut |_| {
+                cx.cancellation.cancel();
+                Ok(())
+            });
+            assert!(
+                matches!(result, Err(VfsError::Cancelled)),
+                "expected Cancelled after final delivery of {count} rows, got {result:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn request_budget_caps_long_deadlines_and_preserves_short_ones() {
+        let mut cx = OpContext::new(DirGeneration(1));
+        let now = std::time::Instant::now();
+        let short = now + Duration::from_secs(2);
+        cx.deadline = Some(short);
+        assert_eq!(request_deadline(&cx), short);
+        for deadline in [None, Some(now + Duration::from_secs(60))] {
+            cx.deadline = deadline;
+            let limit = request_deadline(&cx);
+            assert!(
+                limit >= now + Duration::from_secs(30),
+                "request budget shorter than 30s for {deadline:?}, start {now:?}, limit {limit:?}"
+            );
+            assert!(
+                limit <= std::time::Instant::now() + Duration::from_secs(30),
+                "request budget exceeds 30s for {deadline:?}, start {now:?}, limit {limit:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn cancellation_during_ready_poll_discards_result() {
+        let cx = OpContext::new(DirGeneration(1));
+        let result = bounded(&cx, async {
+            cx.cancellation.cancel();
+            Ok(())
+        })
+        .await;
+        assert!(
+            matches!(result, Err(VfsError::Cancelled)),
+            "expected cancellation during the ready poll to discard the result, got {result:?}"
+        );
+    }
+
     #[test]
     fn path_is_a_terminated_byte_string() -> Result<(), VfsError> {
         assert_eq!(wire(b"/raw-\xff")?, b"/raw-\xff\0");

@@ -29,11 +29,21 @@ class MapTests(unittest.TestCase):
                               if kind == "window"])
         keymap.view_source()
 
+    def test_tab_range_and_contexts(self):
+        cases = keymap.manifest()
+        tabs = [(key, code) for i, key, _, code in keymap.gestures(cases) if i == 51]
+        self.assertEqual(tabs, [(f"Alt+{i}", f"numberedTab{i}") for i in range(1, 10)])
+        for region, view in [(57, 61), (58, 62), (59, 63)]:
+            row, kind, expected = cases[region]
+            self.assertEqual(kind, "region")
+            self.assertEqual(row[1], cases[view][0][1])
+            self.assertEqual(expected.split("/")[0], cases[view][2])
+
     def test_portable_key_names(self):
         from PySide6.QtGui import QKeySequence
-        for i, (row, kind, _) in keymap.manifest().items():
+        for i, key, kind, _ in keymap.gestures(keymap.manifest()):
             if kind not in {"gap", "route"}:
-                self.assertTrue(QKeySequence(keymap.chord(row)).toString(), i)
+                self.assertTrue(QKeySequence(key).toString(), i)
 
     def test_deletion(self):
         for name in ("CASES.md", "EXCEPTIONS.md"):

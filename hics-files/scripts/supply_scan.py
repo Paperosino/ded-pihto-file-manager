@@ -59,8 +59,10 @@ def licenses(root=FILES):
             "Arch SPDX mismatch")
     members = workspace["members"]
     require(members and "crates/hics-fm-app" in members, "missing application")
+    names = set()
     for member in members:
         manifest = read_toml(root / member / "Cargo.toml")
+        names.add(manifest["package"]["name"])
         require(manifest["package"]["license"] == {"workspace": True},
                 "member must inherit workspace license")
     packages = read_toml(root / "Cargo.lock")["package"]
@@ -70,7 +72,8 @@ def licenses(root=FILES):
             and hashlib.sha256((root / "vendor/webpki-root-certs/LICENSE").read_bytes()).hexdigest()
             == "e271993808fec50ab29350b39539cdec611a9103f827e0aa26d61da70e2d33f8",
             "review changed CDLA exception")
-    return len(members)
+    require(len(names) == len(members), "duplicate workspace member")
+    return names
 
 
 def deny(text):
@@ -83,14 +86,19 @@ def deny(text):
                 and all(type(n) is int and n >= 0 for n in values.values()), "invalid counters")
     require(summary["licenses"]["helps"] > 0, "empty license scan")
     findings = []
-    errors = 0
+    errors = warnings = 0
     for row in records[:-1]:
         fields = row["fields"]
         if row["type"] == "log":
             require(fields["level"].lower() != "error", "cargo-deny log error")
             continue
         require(row["type"] == "diagnostic", "unexpected cargo-deny record")
-        errors += fields["severity"] == "error"
+        severity = fields["severity"]
+        require(severity in {"error", "warning", "note", "help"}, "invalid diagnostic severity")
+        errors += severity == "error"
+        warnings += severity == "warning"
+        if fields.get("code") in {"vulnerability", "unmaintained", "unsound", "notice"}:
+            require("advisory" in fields, "missing advisory identity")
         if "advisory" in fields:
             item = fields["advisory"]
             crate = fields["graphs"][0]["Krate"]
@@ -100,16 +108,20 @@ def deny(text):
                     and re.fullmatch(r"[a-z-]+", fields["code"]), "invalid advisory identity")
             findings.append([crate["name"], crate["version"], item["id"], fields["code"]])
     require(errors == sum(s["errors"] for s in summary.values()), "inconsistent error count")
+    require(warnings == sum(s["warnings"] for s in summary.values()), "inconsistent warning count")
     return summary, sorted(findings)
 
 
 def audit_settings(data, size):
-    require(data["database"]["advisory-count"] > 0 and data["lockfile"]["dependency-count"] == size,
+    advisory_count = data["database"]["advisory-count"]
+    package_count = data["lockfile"]["dependency-count"]
+    require(type(advisory_count) is int and advisory_count > 0
+            and type(package_count) is int and package_count == size and size > 0,
             "empty database or incomplete lock")
     settings = data["settings"]
     require(settings["ignore"] == [] and settings["severity"] is None
             and settings["target_arch"] == settings["target_os"] == [], "filtered audit")
-    require(set(settings["informational_warnings"]) >= {"unmaintained", "unsound", "notice"},
+    require(isinstance(settings["informational_warnings"], list) and set(settings["informational_warnings"]) >= {"unmaintained", "unsound", "notice"},
             "disabled advisory warnings")
 
 

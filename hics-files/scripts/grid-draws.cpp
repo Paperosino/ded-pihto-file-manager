@@ -1,6 +1,7 @@
 // Test-only preload for test-grid-draws.py, paired with qa/atlas/count.cpp.
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QMap>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSet>
@@ -15,6 +16,80 @@ void collect(QQuickItem *item, const QString &name, QList<QQuickItem *> &out) {
     if (!item->isVisible() || item->opacity() != 1) return;
     if (item->objectName() == name) out.append(item);
     for (auto *child : item->childItems()) collect(child, name, out);
+}
+
+// Count partially visible cells as well. A fading image is deliberately
+// excluded by collect(), so compare against the expected cell identities.
+using Scene = QMap<QString, QPair<int, QRectF>>;
+
+bool painted(QQuickItem *glyph, const QRectF &bounds, const QImage &shot) {
+    const auto ink = glyph->property("color").value<QColor>();
+    if (!ink.isValid() || ink.alpha() != 255) return false;
+    const auto scale = shot.devicePixelRatio();
+    const auto pixels = QRectF(bounds.topLeft() * scale, bounds.size() * scale).toAlignedRect();
+    if (!shot.rect().contains(pixels)) return false;
+    int foreground = 0, background = 0;
+    for (int y = pixels.top(); y <= pixels.bottom(); ++y)
+        for (int x = pixels.left(); x <= pixels.right(); ++x) {
+            const auto c = shot.pixelColor(x, y);
+            const int error = qMax(qAbs(c.red() - ink.red()),
+                                   qMax(qAbs(c.green() - ink.green()), qAbs(c.blue() - ink.blue())));
+            if (c.alpha() == 255 && error <= 8) ++foreground;
+            if (error > 32) ++background;
+        }
+    return foreground >= 4 && background >= 4;
+}
+
+bool settled(QQuickItem *grid, const QRectF &area, Scene &scene, const QImage *shot) {
+    QList<QQuickItem *> labels;
+    collect(grid, "cutVisualName", labels);
+    QSet<QString> expected, ready, fallback;
+    QSet<int> slotsInUse;
+    int clips = 0;
+    for (auto *label : labels) {
+        auto *row = label;
+        while (row && row != grid && !row->property("entryUri").isValid())
+            row = row->parentItem();
+        if (!row || row == grid || !area.intersects(row->mapRectToScene(row->boundingRect())))
+            continue;
+        if (label->clip() && ++clips == 1)
+            qInfo("caption %.1fx%.1f content %.1fx%.1f", label->width(), label->height(),
+                  label->property("contentWidth").toDouble(), label->property("contentHeight").toDouble());
+        const auto uri = row->property("entryUri").toUrl().fileName();
+        expected.insert(uri);
+        QList<QQuickItem *> images;
+        collect(row, "gridCachedThumbnail", images);
+        for (auto *image : images) {
+            if (!image->property("ready").toBool() || !image->property("atlasSupported").toBool()
+                || image->property("entryId").toUrl().fileName() != uri) continue;
+            const int page = image->property("atlasPage").toInt();
+            const int slot = image->property("atlasSlot").toInt();
+            if (page < 0 || page >= 2 || slot < 0 || slot >= 64
+                || slotsInUse.contains(page * 64 + slot)) qFatal("invalid or duplicate atlas slot");
+            slotsInUse.insert(page * 64 + slot);
+            const auto rect = image->mapRectToScene(image->boundingRect());
+            if (!area.contains(rect)) return false;
+            scene.insert(uri, {page * 64 + slot, rect});
+            ready.insert(uri);
+        }
+        QList<QQuickItem *> glyphs;
+        collect(row, "thumbnailFallbackGlyph", glyphs);
+        if (glyphs.size() == 1 && !glyphs.first()->boundingRect().isEmpty()
+            && !glyphs.first()->property("text").toString().isEmpty()) {
+            auto *glyph = glyphs.first();
+            const auto bounds = glyph->mapRectToScene(glyph->boundingRect());
+            if (!area.contains(bounds) || (shot && !painted(glyph, bounds, *shot))) return false;
+            scene.insert(uri, {-1, bounds});
+            fallback.insert(uri);
+        }
+    }
+    qInfo("VISIBLE cells=%lld ready=%lld fallback=%lld clips=%d", (long long)expected.size(),
+          (long long)ready.size(), (long long)fallback.size(), clips);
+    // The fixture fits 256 delegates, but §9.3 mandates just 2 x 64 slots.
+    // Keep every overflow icon in the measured scene. Never accept a missing
+    // image while a slot is available or count a fading texture as settled.
+    return expected.size() == 256 && ready.size() == 128 && slotsInUse.size() == 128
+        && fallback.size() == 128 && !ready.intersects(fallback);
 }
 
 int verify(QQuickItem *grid, const QImage &shot) {
@@ -86,8 +161,9 @@ void start() {
             if (!root->boundingRect().contains(area)) continue;
             const auto full = window->grabWindow();
             const int count = verify(grid, full);
-            qInfo("FULL verified=%d", count);
-            if (count < 100) continue;
+            Scene reference;
+            if (count != 128 || !settled(grid, area, reference, &full)) continue;
+            qInfo("FULL verified=%d fallback=128", count);
             const auto directory = qEnvironmentVariable("TMPDIR") + "/";
             if (!full.save(directory + "full.png")) qFatal("full capture failed");
             timer->stop();
@@ -103,17 +179,22 @@ void start() {
                     if (child != host && child->isVisible() && child->opacity() > 0)
                         qFatal("other content visible");
                 const int verified = verify(grid, shot);
-                if (verified < 100 || grid->parentItem() != host
+                Scene current;
+                if (verified != 128 || !settled(grid, area, current, &shot) || current != reference
+                    || grid->parentItem() != host
                     || grid->mapRectToScene(grid->boundingRect()) != area || !shot.save(directory + file))
                     qFatal("grid verification failed: %d", verified);
-                qInfo("GRID verified=%d", verified);
+                qInfo("GRID verified=%d fallback=128", verified);
             };
             QTimer::singleShot(0, grid, [=] {
                 check("before.png");
                 atlasStart(window);
                 QObject::connect(window, &QQuickWindow::frameSwapped, grid,
-                    [window, check, remaining = 10]() mutable {
+                    [window, check, grid, area, reference, remaining = 10]() mutable {
                         if (remaining <= 0) return;
+                        Scene frame;
+                        if (!settled(grid, area, frame, nullptr) || frame != reference)
+                            qFatal("grid changed during draw measurement");
                         if (--remaining) { window->update(); return; }
                         const int peak = atlasFinish();
                         check("after.png");

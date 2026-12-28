@@ -543,7 +543,15 @@ fn local_payload(reader: &mut dyn Input, r: &Record, boundary: u64) -> Result<u6
     let start = if r.crc.is_none() {
         r.offset
     } else {
-        let header = read_at(reader, r.offset, 30)?;
+        // The central name is bounded by the index parser. Fetch it with
+        // the fixed header, then verify both local length and exact bytes.
+        let length = 30 + r.raw.len();
+        let Some(after_name) =
+            r.offset.checked_add(u64::try_from(length)?).filter(|end| *end <= boundary)
+        else {
+            return invalid("archive data outside payload");
+        };
+        let header = read_at(reader, r.offset, length)?;
         if !header.starts_with(b"PK\x03\x04")
             || word(&header, 8)? != r.method
             || word(&header, 6)? != r.flags
@@ -551,10 +559,12 @@ fn local_payload(reader: &mut dyn Input, r: &Record, boundary: u64) -> Result<u6
             return invalid("local header mismatch");
         }
         let len = usize::from(word(&header, 26)?);
-        if len != r.raw.len() || read_at(reader, r.offset + 30, len)? != r.raw {
+        if len != r.raw.len() || header.get(30..) != Some(r.raw.as_slice()) {
             return invalid("local name mismatch");
         }
-        r.offset + 30 + u64::try_from(len)? + u64::from(word(&header, 28)?)
+        after_name
+            .checked_add(u64::from(word(&header, 28)?))
+            .ok_or(Error::Invalid("archive data outside payload"))?
     };
     if start.checked_add(r.compressed).is_none_or(|end| end > boundary) {
         return invalid("archive data outside payload");
@@ -600,6 +610,69 @@ mod tests {
     mod stream {
         use super::super::*;
         use std::io::Write;
+
+        #[test]
+        fn local_header_and_name_share_one_read() -> Result<()> {
+            struct Probe(Cursor<Vec<u8>>, usize);
+            impl io::Read for Probe {
+                fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                    self.1 += 1;
+                    io::Read::read(&mut self.0, buf)
+                }
+            }
+            impl io::Seek for Probe {
+                fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+                    io::Seek::seek(&mut self.0, pos)
+                }
+            }
+            impl Input for Probe {
+                fn backing_file(&self) -> Option<&File> {
+                    None
+                }
+            }
+
+            let mut central = vec![0; 46];
+            central[..4].copy_from_slice(b"PK\x01\x02");
+            central[28] = 3;
+            central.extend_from_slice(b"abc");
+            let (record, _) = index::parse(&central)?;
+            let mut local = vec![0; 30];
+            local[..4].copy_from_slice(b"PK\x03\x04");
+            local[26] = 3;
+            local[28] = 2;
+            local.extend_from_slice(b"abcXY");
+            let mut probe = Probe(Cursor::new(local), 0);
+            assert!(
+                local_payload(&mut probe, &record, 32).is_err(),
+                "ZIP local name extends past the 32-byte limit"
+            );
+            assert_eq!(probe.1, 0);
+            assert_eq!(local_payload(&mut probe, &record, 35)?, 35);
+            assert_eq!(probe.1, 1);
+            assert_eq!(probe.0.position(), 33);
+            assert!(
+                local_payload(&mut probe, &record, 34).is_err(),
+                "ZIP extra field extends past the 34-byte limit"
+            );
+            for (at, byte) in [(26, 2), (26, 4), (32, b'd')] {
+                let original = probe.0.get_ref()[at];
+                probe.0.get_mut()[at] = byte;
+                assert!(
+                    matches!(
+                        local_payload(&mut probe, &record, 35),
+                        Err(Error::Invalid("local name mismatch"))
+                    ),
+                    "expected a local name mismatch after setting byte {at} to {byte}"
+                );
+                probe.0.get_mut()[at] = original;
+            }
+            probe.0.get_mut().truncate(32);
+            assert!(
+                local_payload(&mut probe, &record, 35).is_err(),
+                "ZIP reader accepted a truncated local name"
+            );
+            Ok(())
+        }
 
         #[test]
         fn deflate_batches_bound_output_and_reject_a_valid_prefix() -> Result<()> {

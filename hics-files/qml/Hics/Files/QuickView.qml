@@ -43,7 +43,25 @@ Dialog {
                                          && mediaPlayer.mediaStatus !== MediaPlayer.BufferedMedia
                                          && mediaPlayer.mediaStatus !== MediaPlayer.StalledMedia
                                          && mediaPlayer.mediaStatus !== MediaPlayer.EndOfMedia
-    readonly property string bodyText: directory ? qsTr("A folder. Open it to see what is inside.") :
+    // A folder preview owns its selection and never joins either pane's context.
+    property FolderModel folderPreview: null
+    function releaseFolder() {
+        if (folderPreview) {
+            folderPreview.stopWatching();
+            folderPreview.destroy();
+            folderPreview = null;
+        }
+    }
+    function folderMessage() {
+        if (!folderPreview)
+            return qsTr("A folder. Open it to see what is inside.");
+        if (folderPreview.error.length)
+            return folderPreview.error;
+        if (folderPreview.busy)
+            return qsTr("Preparing preview…");
+        return folderPreview.count ? "" : qsTranslate("FolderPlaceholder", "Empty folder");
+    }
+    readonly property string bodyText: directory ? folderMessage() :
                                                    (preview.busy || (preview.kind === "image"
                                                                      && image.status
                                                                      === Image.Loading)
@@ -163,10 +181,20 @@ Dialog {
         preview.cancel();
         cachedPreview.cancel();
         imageFailed = false;
+        releaseFolder();
         entryName = name;
         entryUri = uri;
         directory = isDirectory;
-        if (!directory) {
+        if (directory) {
+            folderPreview = folderFactory.createObject(quickView);
+            if (folderPreview) {
+                const local = folderPreview.localDestination(uri);
+                if (local.startsWith(folderPreview.rootLocation()))
+                    folderPreview.loadProjection(local);
+                else
+                    releaseFolder();
+            }
+        } else {
             if (isMediaUri(uri)) {
                 // Audio/video must reach QtMultimedia immediately; there is no
                 // thumbnail-first path for the MediaPlayer route (THM-073).
@@ -198,12 +226,25 @@ Dialog {
         stopMedia();
     }
     onClosed: {
+        releaseFolder();
         fullPreviewDelay.stop();
         stopMedia();
         preview.cancel();
         cachedPreview.cancel();
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
+    }
+    Component {
+        id: folderFactory
+        FolderModel {
+            id: listing
+            function selectContents() {
+                if (quickView.folderPreview === listing && !busy && !error.length && count)
+                    selectAll();
+            }
+            onBusyChanged: if (!busy)
+                               Qt.callLater(selectContents)
+        }
     }
     objectName: "quickView"
     parent: Overlay.overlay
@@ -340,10 +381,44 @@ Dialog {
                     textFormat: Text.PlainText
                 }
             }
+            ListView {
+                id: contents
+                objectName: "quickViewContents"
+                anchors.fill: parent
+                clip: true
+                model: quickView.folderPreview
+                visible: quickView.directory && !quickView.bodyText.length
+                Accessible.role: Accessible.List
+                Accessible.name: quickView.accessibleName
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Rectangle {
+                    id: child
+                    required property string name
+                    required property bool isSelected
+                    width: contents.width
+                    height: Math.max(Theme.scaled(40), childName.implicitHeight + 2 * Theme.spaceS)
+                    color: isSelected ? Theme.primaryContainer : Theme.surfaceContainerHigh
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: name
+                    Accessible.selectable: true
+                    Accessible.selected: isSelected
+                    Label {
+                        id: childName
+                        anchors.fill: parent
+                        anchors.margins: Theme.spaceS
+                        text: child.name
+                        textFormat: Text.PlainText
+                        elide: Text.ElideMiddle
+                        color: child.isSelected ? Theme.mOnPrimaryContainer : Theme.mOnSurface
+                        verticalAlignment: Text.AlignVCenter
+                        Accessible.ignored: true
+                    }
+                }
+            }
             Label {
                 objectName: "quickViewBody"
                 anchors.fill: parent
-                visible: quickView.directory || preview.busy || image.status === Image.Loading
+                visible: quickView.directory ? !contents.visible : preview.busy || image.status === Image.Loading
                          || quickView.imageFailed || quickView.mediaLoading || (preview.kind
                                                                                 !== "image"
                                                                                 && preview.kind
@@ -504,6 +579,17 @@ Dialog {
         interval: 4000
         repeat: true
         running: quickView.opened && quickView.playing
+    }
+    Shortcut {
+        sequence: "PgDown"
+        enabled: quickView.opened && contents.visible
+        onActivated: contents.contentY = Math.min(Math.max(0, contents.contentHeight - contents.height),
+                                                  contents.contentY + contents.height)
+    }
+    Shortcut {
+        sequence: "PgUp"
+        enabled: quickView.opened && contents.visible
+        onActivated: contents.contentY = Math.max(0, contents.contentY - contents.height)
     }
     Shortcut {
         onActivated: quickView.close()

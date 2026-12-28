@@ -61,6 +61,20 @@ pub fn home_trash() -> Option<PathBuf> {
 /// home filesystem contributes one entry, not two.
 #[must_use]
 pub fn discover_all() -> Vec<TrashLocation> {
+    discover_until(|| false)
+}
+
+/// Discard partial discovery when the caller cancels during mount inspection.
+pub fn discover_all_with_context(
+    cx: &hics_fm_vfs::OpContext,
+) -> Result<Vec<TrashLocation>, VfsError> {
+    cx.check()?;
+    let locations = discover_until(|| cx.check().is_err());
+    cx.check()?;
+    Ok(locations)
+}
+
+fn discover_until(stop: impl Fn() -> bool) -> Vec<TrashLocation> {
     let uid = current_uid();
     let mut found: Vec<TrashLocation> = Vec::new();
     let mut seen: Vec<(u64, u64)> = Vec::new();
@@ -75,13 +89,19 @@ pub fn discover_all() -> Vec<TrashLocation> {
     if let Some(home) = home_trash() {
         consider(home, false);
     }
-    for topdir in mount_points() {
+    for topdir in mount_points(&stop) {
+        if stop() {
+            break;
+        }
         // Method (1): the administrator's shared `.Trash`, then this user's subdirectory.
         let shared = topdir.join(".Trash");
         if topdir_trash_passes(&shared, uid) {
             consider(shared.join(uid.to_string()), true);
         }
         // Method (2): the per-user directory on that mount.
+        if stop() {
+            break;
+        }
         consider(private_trash_root(&topdir, uid), true);
     }
     found
@@ -113,10 +133,16 @@ fn existing_files(root: &Path, uid: u32) -> Result<fs::Metadata, VfsError> {
 /// This is the *path* list only; identity decisions stay with [`MountFacts`]. Order is the
 /// kernel's, and duplicates (one filesystem mounted twice) are kept because each mount can
 /// carry its own `.Trash-$uid`.
-fn mount_points() -> Vec<PathBuf> {
+fn mount_points(stop: &impl Fn() -> bool) -> Vec<PathBuf> {
+    if stop() {
+        return Vec::new();
+    }
     let Ok(mounts) = fs::read("/proc/mounts") else { return Vec::new() };
     let mut points = Vec::new();
     for line in mounts.split(|byte| *byte == b'\n') {
+        if stop() {
+            break;
+        }
         let mut fields = line.split(|byte| *byte == b' ');
         if fields.next().is_none() {
             continue;

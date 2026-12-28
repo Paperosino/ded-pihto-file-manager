@@ -17,7 +17,8 @@ pub(super) fn stream_sparse_tail(
     let checked = |n: i64| u64::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()));
     let mut at = checked(position)?;
     let end = checked(size)?;
-    let mut buf = vec![0; BUFFER];
+    let capacity = usize::try_from(end.saturating_sub(at)).unwrap_or(BUFFER).min(BUFFER);
+    let mut buf = vec![0; capacity];
     while at < end {
         context.blocking_copy_step()?;
         let limit = usize::try_from((end - at).min(BUFFER as u64))

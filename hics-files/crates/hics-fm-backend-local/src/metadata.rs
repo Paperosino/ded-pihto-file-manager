@@ -29,7 +29,13 @@ pub(crate) fn siblings(
     let uris = uris.to_vec();
     let bound = std::time::Instant::now() + hics_fm_vfs::mounts::STAT_LIMIT;
     context.deadline = Some(context.deadline.map_or(bound, |d| d.min(bound)));
-    Some(crate::blocking::run(context.child(), move || {
+    Some(crate::blocking::run_read(context, move |context| {
+        context.blocking_copy_step()?;
+        // Decline the entire fast path before opening the shared parent.
+        // VFS retries through bounded, ordered per-entry stat requests.
+        if crate::mounted_read::isolate(&uris) {
+            return Err(VfsError::Unsupported { op: "stat_siblings", scheme: "file" });
+        }
         context.blocking_copy_step()?;
         let first =
             uris.first().ok_or_else(|| VfsError::InvalidInput("empty sibling batch".into()))?;
@@ -40,7 +46,9 @@ pub(crate) fn siblings(
         // Drop the separator unless this is the filesystem root. No temporary
         // CString for a leaf that the batch will never open individually.
         let parent = prefix.strip_suffix(b"/").filter(|p| !p.is_empty()).unwrap_or(prefix);
-        let directory = crate::namespace::open(parent, first)?;
+        let directory = crate::namespace::local_entry(parent, libc::O_PATH | libc::O_DIRECTORY)
+            .map_err(|error| VfsError::from_io(error, first))?
+            .ok_or(VfsError::Unsupported { op: "stat_siblings", scheme: "file" })?;
         let fd = directory.as_raw_fd();
         let mut batch = crate::sys::stat_batch::Batch::default();
         let mut out = Vec::with_capacity(uris.len());
@@ -52,7 +60,7 @@ pub(crate) fn siblings(
                 .collect::<Option<Vec<_>>>()
                 .ok_or_else(|| VfsError::InvalidInput("missing sibling name".into()))?;
             let _timer = hics_fm_vfs::telemetry::StatBatchTimer::start(names.len());
-            if let Some(rows) = batch.observe(fd, &names, sync, crate::sys::LAZY_MASK, &context) {
+            if let Some(rows) = batch.observe(fd, &names, sync, crate::sys::LAZY_MASK, context) {
                 for (u, row) in group.iter().zip(rows) {
                     out.push(row.map_err(|e| VfsError::from_io(e, u)));
                 }
@@ -82,11 +90,38 @@ pub(crate) fn stat(
         let mut context = context;
         let limit = std::time::Instant::now() + hics_fm_vfs::mounts::STAT_LIMIT;
         context.deadline = Some(context.deadline.map_or(limit, |d| d.min(limit)));
-        let work = || {
+        let work = || async {
             let target = uri.clone();
-            crate::blocking::run(context.child(), move || {
-                observe(&target, follow, sync).map_err(|error| VfsError::from_io(error, &target))
+            let local = crate::blocking::run_read(context.child(), move |worker| {
+                if crate::mounted_read::isolate(std::slice::from_ref(&target)) {
+                    return Ok(None);
+                }
+                worker.check()?;
+                if crate::mounted_read::registered() {
+                    let flags = match follow {
+                        Follow::NoFollow => libc::O_PATH | libc::O_NOFOLLOW,
+                        Follow::Follow => libc::O_PATH,
+                        _ => return Err(VfsError::Unsupported { op: "stat", scheme: "file" }),
+                    };
+                    let Some(pin) = crate::namespace::local_entry(target.local_bytes(), flags)
+                        .map_err(|error| VfsError::from_io(error, &target))?
+                    else {
+                        return Ok(None);
+                    };
+                    worker.check()?;
+                    return crate::sys::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, sync)
+                        .map(Some)
+                        .map_err(|error| VfsError::from_io(error, &target));
+                }
+                observe(&target, follow, sync)
+                    .map(Some)
+                    .map_err(|error| VfsError::from_io(error, &target))
             })
+            .await?;
+            match local {
+                Some(snapshot) => Ok(snapshot),
+                None => crate::mounted_read::remote_stat(&uri, follow, sync, &context).await,
+            }
         };
         if sync == StatSync::Cached {
             flight::lookup(&uri, follow, &context, work).await

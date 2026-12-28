@@ -125,7 +125,7 @@ def main(binary, output):
                 (output / "target/home/marker #1").exists()):
             raise RuntimeError("marker changed")
         with (output / "source.log").open("rb") as trace:
-            sp.run([sys.executable, "-B", ROOT / "qa/tab-drag/trace.py", "fallback"],
+            sp.run([sys.executable, "-B", ROOT / "qa/tab-drag/trace.py", "fallback", output / "target.log"],
                    stdin=trace, check=True, env=env)
         print("PASS headless Wayland fallback, actual drop, target opened and source retained")
 

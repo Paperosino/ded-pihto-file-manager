@@ -41,6 +41,9 @@ ApplicationWindow {
     readonly property int typeAheadNextKey: Qt.Key_F3
     // Per-tab cursor trails are parallel to locations. Identical paths are distinct tabs.
     property var jumpLists: []
+    // Keep only the most recently closed tab in this window. Its native
+    // history and selection stay parked until restored or superseded.
+    property var lastClosedTab: null
     property int nextTabKey: 0
     property bool changingLocationTabs: false
     readonly property bool closingWindow: tabLocations.length === 1 && !splitOpen
@@ -77,6 +80,7 @@ ApplicationWindow {
                                               || appChooser.visible || riskDialog.visible
                                               || recoveryDialog.visible || searchDialog.visible
                                               || !!storageDialogRef?.visible || permanentDelete.visible
+                                              || view.confirmingTrash || !!secondaryLoader.item?.fileView.confirmingTrash
                                               || moveDialog.visible || quickView.visible
                                               || widePlaces.editorOpen
                                               || narrowPlacesSidebar.editorOpen
@@ -321,7 +325,7 @@ ApplicationWindow {
             widePlaces.addCurrent();
         }
     }
-    function activateLocation(locations, logs, index, duplicate) {
+    function activateLocation(locations, logs, index, duplicate, retained = lastClosedTab) {
         const previous = trail(activeTab);
         const next = logs[index];
         if (previous !== next && view.newFolderEditing)
@@ -345,13 +349,17 @@ ApplicationWindow {
         const reuse = !layout && !duplicate && index === tabLocations.length
                       && !secondaryActive && view.mode === "list" && !view.renamingEntry
                       && !view.pendingSearchHit && !view.pendingPublication;
+        const live = logs.map(entry => entry.key);
+        if (retained)
+            live.push(retained.log.key);
         changingLocationTabs = true;
         const accepted = primaryFolder.activateLocationTab(locations[index], JSON.stringify(
                                                                [previous.key, next.key, duplicate,
-                                                                logs.map(entry => entry.key), reuse]));
+                                                                live, reuse]));
         changingLocationTabs = false;
         if (!accepted)
             return;
+        lastClosedTab = retained;
         jumpLists = logs;
         activeTab = index;
         tabLocations = locations;
@@ -437,12 +445,14 @@ ApplicationWindow {
             current: i === activeTab
         }));
         const previous = entries[activeTab];
+        let retained = lastClosedTab;
         if (operation === "close") {
             if (entries.length === 1) {
                 if (splitOpen)
                     toggleSplit();
                 return;
             }
+            retained = {index, uri: entries[index].uri, log: entries[index].log};
             entries.splice(index, 1);
         } else if (operation === "left")
             entries.splice(0, index);
@@ -469,7 +479,19 @@ ApplicationWindow {
                                                                                   entries.length
                                                                                   - 1);
         activateLocation(entries.map(entry => entry.uri), entries.map(entry => entry.log), next,
-                         operation === "duplicate" ? entries[index].log.key : 0);
+                         operation === "duplicate" ? entries[index].log.key : 0, retained);
+    }
+    function restoreTab() {
+        const closed = lastClosedTab;
+        if (!closed || !canReceiveTab)
+            return;
+        trail(tabLocations.length - 1);
+        const index = Math.min(closed.index, tabLocations.length);
+        const locations = tabLocations.slice();
+        const logs = jumpLists.slice();
+        locations.splice(index, 0, closed.uri);
+        logs.splice(index, 0, closed.log);
+        activateLocation(locations, logs, index, 0, null);
     }
     function closeTab() {
         arrangeTabs("close", activeTab);
@@ -5181,16 +5203,14 @@ ApplicationWindow {
                  !window.anyModalOpen && !folder.busy && !folder.sorting && !folder.refreshing
     }
     Shortcut {
-        onActivated: registry.dispatch("icons")
+        onActivated: activeFileView.activeFocus ? registry.dispatch("icons") : window.focusPrimary()
         sequences: window.keysFor("icons", ["Ctrl+1"])
-        enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus &&
-                 !window.anyModalOpen
+        enabled: window.viewModeKeysEnabled || window.regionKeysEnabled
     }
     Shortcut {
-        onActivated: registry.dispatch("columns")
+        onActivated: activeFileView.activeFocus ? registry.dispatch("columns") : window.focusPlaces()
         sequences: window.keysFor("columns", ["Ctrl+3"])
-        enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus &&
-                 !window.anyModalOpen
+        enabled: window.viewModeKeysEnabled || window.regionKeysEnabled
     }
     Shortcut {
         onActivated: registry.dispatch("gallery")
@@ -5205,10 +5225,9 @@ ApplicationWindow {
                  !window.anyModalOpen
     }
     Shortcut {
-        onActivated: registry.dispatch("list")
+        onActivated: activeFileView.activeFocus ? registry.dispatch("list") : window.focusSecondary()
         sequences: window.keysFor("list", ["Ctrl+2"])
-        enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus &&
-                 !window.anyModalOpen
+        enabled: window.viewModeKeysEnabled || (window.regionKeysEnabled && window.splitOpen)
     }
     Shortcut {
         onActivated: window.showProperties()
@@ -5225,6 +5244,76 @@ ApplicationWindow {
         onActivated: activeFileView.navigateForward()
         sequences: window.keysFor("forward", ["Alt+Right"])
         enabled: !activeFileView.newFolderEditing && !window.anyModalOpen
+    }
+    readonly property bool navigationKeysEnabled: window.focusNavigationAllowed
+                                                   && !activeFileView.renamingEntry
+                                                   && !widePlaces.menuOpen && !widePlaces.reorderActive
+                                                   && (activeFileView.activeFocus || (window.activeFocusItem
+                                                       && typeof window.activeFocusItem.inputMethodComposing === "undefined"))
+    readonly property bool viewModeKeysEnabled: activeFileView.activeFocus && !activeFileView.newFolderEditing
+                                                && !window.anyModalOpen
+    readonly property bool regionKeysEnabled: navigationKeysEnabled && !activeFileView.activeFocus
+    function focusPrimary() {
+        const first = splitOpen ? view : activeFileView;
+        first.forceActiveFocus(Qt.ShortcutFocusReason);
+    }
+    function focusSecondary() {
+        if (splitOpen && secondaryLoader.item)
+            secondaryLoader.item.fileView.forceActiveFocus(Qt.ShortcutFocusReason);
+    }
+    function focusPlaces() {
+        if (narrowPlaces)
+            placesDrawer.open();
+        else {
+            placesVisible = true;
+            widePlaces.focusSidebar();
+        }
+    }
+    Shortcut {
+        onActivated: registry.dispatch("home")
+        sequences: window.keysFor("home", ["Ctrl+Alt+H"])
+        autoRepeat: false
+        enabled: window.navigationKeysEnabled
+    }
+    Shortcut {
+        onActivated: registry.dispatch("restoreTab")
+        sequences: window.keysFor("restoreTab", ["Ctrl+Shift+T"])
+        autoRepeat: false
+        enabled: window.navigationKeysEnabled && window.canReceiveTab && !!window.lastClosedTab
+    }
+    Shortcut {
+        onActivated: registry.dispatch("duplicateTab")
+        sequences: window.keysFor("duplicateTab", ["Ctrl+Shift+D"])
+        autoRepeat: false
+        enabled: window.navigationKeysEnabled && window.canReceiveTab
+    }
+    Shortcut {
+        onActivated: registry.dispatch("closeSplit")
+        sequences: window.keysFor("closeSplit", ["Ctrl+Shift+W"])
+        autoRepeat: false
+        enabled: window.navigationKeysEnabled && window.splitOpen
+    }
+    Shortcut {
+        onActivated: registry.dispatch("parentTab")
+        sequences: window.keysFor("parentTab", ["Ctrl+Alt+Up"])
+        autoRepeat: false
+        enabled: window.navigationKeysEnabled && window.fileShortcutScope
+    }
+    Shortcut {
+        onActivated: registry.dispatch("openTrash")
+        sequences: window.keysFor("openTrash", ["Ctrl+Alt+Delete"])
+        autoRepeat: false
+        enabled: window.navigationKeysEnabled
+    }
+    Instantiator {
+        model: 9
+        delegate: Shortcut {
+            required property int index
+            sequences: window.keysFor("numberedTab" + (index + 1), ["Alt+" + (index + 1)])
+            autoRepeat: false
+            enabled: window.navigationKeysEnabled && window.canReceiveTab && (index === 8 || index < window.tabLocations.length)
+            onActivated: registry.dispatch("numberedTab" + (index + 1))
+        }
     }
     Shortcut {
         onActivated: activeFileView.navigateUp()
@@ -5725,6 +5814,17 @@ ApplicationWindow {
                        activeFileView.focusContent();
                        folder.groupBy(criterion);
                    }))
+        readonly property var numberedTabs: Array.from({length: 9}, (_, index) =>
+            action("numberedTab" + (index + 1), Format.pair(qsTr("%1: %2"), qsTr("Tab actions"),
+                   Format.number(index + 1)), "folder", ["Alt+" + (index + 1)],
+                   index === 8 || index < window.tabLocations.length ? busy : unavailable, () => {
+                       // Chapter 14 reserves Alt+9 for the final tab.
+                       const target = index === 8 ? window.tabLocations.length - 1 : index;
+                       if (target === window.activeTab)
+                           activeFileView.focusContent();
+                       else
+                           window.switchTab(target);
+                   }))
         readonly property int actionCount: actions.length
         readonly property string unavailable: qsTr("Wait for the folder to finish loading")
         readonly property string selection: qsTr("Select a file or folder first")
@@ -5963,6 +6063,28 @@ ApplicationWindow {
                                                                                           busy, ()
                                                                                           => window.openNewTab(
                                                                                                  activeFileView.activeLocation)),
+            action("home", qsTr("Home"), "home", ["Ctrl+Alt+H"], busy, () => {
+                activeFileView.focusContent();
+                activeFileView.navigateHome();
+            }),
+            action("restoreTab", qsTr("Reopen closed tab"), "history", ["Ctrl+Shift+T"],
+                   window.lastClosedTab && window.canReceiveTab ? "" : unavailable, () => window.restoreTab()),
+            action("duplicateTab", qsTr("Duplicate tab"), "add", ["Ctrl+Shift+D"], busy,
+                   () => window.arrangeTabs("duplicate", window.activeTab)),
+            action("closeSplit", qsTr("Keep current panel: %1").arg(Format.displayPath(
+                       activeFileView.activeLocation)), "view_column", ["Ctrl+Shift+W"],
+                   window.splitOpen ? "" : unavailable, () => {
+                       if (window.splitOpen)
+                           window.toggleSplit();
+                   }),
+            action("parentTab", Format.pair(qsTr("%1: %2"), qsTr("Up"), qsTr("Open in new tab")),
+                   "arrow_upward", ["Ctrl+Alt+Up"], busy, () => {
+                       const parent = primaryFolder.parentLocation(activeFileView.activeLocation);
+                       if (parent.length)
+                           window.openNewTab(parent);
+                   }),
+            action("openTrash", qsTr("Trash"), "delete", ["Ctrl+Alt+Delete"], "",
+                   () => trashPanel.open()),
             action("tabMenu", qsTr("Tab actions"), "more_horiz", [], busy, () => {
                 tabMenu.row = window.activeTab;
                 tabMenu.popup();
@@ -6170,7 +6292,7 @@ ApplicationWindow {
                                                                                            true)), action(
                 "rememberView", qsTr("Remember view for this folder"), "folder", [], "", ()
                 => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode,
-                                                                    false))].concat(groupingActions, providerActions)
+                                                                    false))].concat(groupingActions, providerActions, numberedTabs)
         function action(code, title, symbol, keys, reason, run) {
             if (folder.volumeReadOnly && ["createTar", "createAesZip", "extractHere", "newFolder", "newFile", "createTemplate", "groupSelection",
                                           "rename", "batchRename", "cut", "paste", "pasteInto",

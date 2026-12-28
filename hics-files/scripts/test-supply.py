@@ -147,5 +147,6 @@ class Supply(unittest.TestCase):
 
 
 if __name__=="__main__":
-    subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("test-supply-scan.py"))], check=True)
+    for suite in ("test-supply-scan.py", "test-supply-duration.py"):
+        subprocess.run([sys.executable, "-B", str(Path(__file__).with_name(suite))], check=True)
     unittest.main(verbosity=0)

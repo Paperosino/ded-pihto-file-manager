@@ -9,6 +9,7 @@ pub(super) const WIRE_BYTES: usize = 5 * size_of::<u64>();
 
 enum Measurement {
     Ready(FilesystemSpace),
+    Named(Uri),
     Mounted(std::sync::Arc<std::fs::File>, Uri),
 }
 
@@ -20,20 +21,20 @@ pub(crate) fn query(
         context.batch_directory.as_ref().filter(|(dir, _)| dir == &uri).map(|(_, fd)| fd.clone());
     let context = crate::handle::bounded(context);
     let lookup = crate::blocking::run_read(context.child(), move |worker| {
-        // Remove trailing separators so O_NOFOLLOW also protects "link/".
-        let path = uri.local_bytes();
-        let end = path.iter().rposition(|byte| *byte != b'/').map_or(1, |index| index + 1);
         let directory = if let Some(fd) = shared {
             fd
         } else {
-            std::sync::Arc::new(
-                crate::namespace::entry(
-                    path.get(..end)
-                        .ok_or_else(|| VfsError::InvalidInput("invalid directory path".into()))?,
-                    libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
-                )
-                .map_err(|error| VfsError::from_io(error, &uri))?,
-            )
+            if crate::mounted_read::isolate(std::slice::from_ref(&uri)) {
+                return Ok(Measurement::Named(uri));
+            }
+            worker.check()?;
+            let Some(file) = directory_path(uri.local_bytes())
+                .and_then(|path| crate::namespace::local_entry(path, DIRECTORY_FLAGS))
+                .map_err(|error| VfsError::from_io(error, &uri))?
+            else {
+                return Ok(Measurement::Named(uri));
+            };
+            std::sync::Arc::new(file)
         };
         worker.check()?;
         if crate::mounted_read::remote(&directory) {
@@ -47,12 +48,28 @@ pub(crate) fn query(
     hics_fm_vfs::boxed_request(async move {
         match lookup.await? {
             Measurement::Ready(value) => Ok(value),
+            Measurement::Named(uri) => {
+                let bytes = crate::mounted_read::space_path(&uri, &context).await?;
+                from_wire(&bytes)
+            },
             Measurement::Mounted(directory, uri) => {
                 let bytes = crate::mounted_read::space(directory, uri, context).await?;
                 from_wire(&bytes)
             },
         }
     })
+}
+
+const DIRECTORY_FLAGS: i32 = libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW;
+
+fn directory_path(path: &[u8]) -> std::io::Result<&[u8]> {
+    // Remove trailing separators so O_NOFOLLOW also protects "link/".
+    let end = path.iter().rposition(|byte| *byte != b'/').map_or(1, |index| index + 1);
+    path.get(..end).ok_or_else(|| std::io::ErrorKind::InvalidInput.into())
+}
+
+pub(super) fn open_directory(path: &[u8]) -> std::io::Result<std::fs::File> {
+    crate::namespace::entry(directory_path(path)?, DIRECTORY_FLAGS)
 }
 
 fn from_wire(bytes: &[u8]) -> Result<FilesystemSpace, VfsError> {

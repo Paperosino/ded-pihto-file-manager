@@ -62,6 +62,7 @@ async fn session(
     *retries = 0;
     deliver(Ok(rows));
     loop {
+        cx.check()?;
         tokio::select! {
             biased;
             next=owners.next()=>{

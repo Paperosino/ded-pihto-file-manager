@@ -578,6 +578,8 @@ Rectangle {
                 symbol: row.iconSymbol
                 color: Theme.primary
                 font.pixelSize: row.controller.iconSize
+                objectName: "thumbnailFallbackGlyph"
+                batchGlyphs: true
                 visible: !thumbnail.item?.ready
             }
         }
@@ -595,7 +597,10 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            clip: true
+            // A clip node per caption splits otherwise compatible atlas and
+            // glyph batches. Keep clipping for marked text and tight bounds.
+            clip: highlighted.length > 0 || contentWidth + font.pixelSize > width
+                  || contentHeight > height
         }
         Label {
             objectName: "cutVisualBadge"

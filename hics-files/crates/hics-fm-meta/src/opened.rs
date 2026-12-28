@@ -54,53 +54,27 @@ fn read_portable_at(file: &File) -> Result<Option<u128>> {
     }
 }
 
-fn write_portable_at(file: &File, now: u128) -> Result<()> {
-    let value = now.to_string();
-    for _ in 0..2 {
-        let old = match crate::file::read(file, XATTR_OPENED_AT) {
-            Ok(value) => value,
-            Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => {
-                return Ok(());
-            },
-            Err(error) => return Err(error),
-        };
-        if old.as_deref() == Some(value.as_str()) {
-            return Ok(());
-        }
-        match crate::file::write(file, XATTR_OPENED_AT, old.as_deref(), &value) {
-            Ok(()) => {
-                crate::file::verify(file, XATTR_OPENED_AT, &value)?;
-                return Ok(());
-            },
-            Err(Error::Conflict) => continue,
-            Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => {
-                return Ok(());
-            },
-            Err(error) => return Err(error),
-        }
-    }
-    Err(Error::Conflict)
-}
+type WriteAttribute = fn(&File, &str, Option<&str>, &str) -> Result<()>;
 
-fn write_portable(file: &File, count: u64) -> Result<()> {
-    let value = count.to_string();
+fn write_portable(file: &File, key: &str, value: &str, write: WriteAttribute) -> Result<()> {
     for _ in 0..2 {
-        let old = match crate::file::read(file, XATTR_OPENED) {
+        let old = match crate::file::read(file, key) {
             Ok(value) => value,
             Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => {
                 return Ok(());
             },
             Err(error) => return Err(error),
         };
-        if old.as_deref() == Some(value.as_str()) {
+        if old.as_deref() == Some(value) {
             return Ok(());
         }
-        match crate::file::write(file, XATTR_OPENED, old.as_deref(), &value) {
+        match write(file, key, old.as_deref(), value) {
             Ok(()) => {
-                crate::file::verify(file, XATTR_OPENED, &value)?;
+                crate::file::verify(file, key, value)?;
                 return Ok(());
             },
             Err(Error::Conflict) => continue,
+            Err(Error::NfsMetadataDenied) => return Ok(()),
             Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => {
                 return Ok(());
             },
@@ -121,6 +95,15 @@ pub fn record(dir: &Path, file: &File) -> Result<bool> {
     })
 }
 fn record_at(dir: &Path, file: &File, now: impl FnOnce() -> Result<u128>) -> Result<bool> {
+    record_with_writer(dir, file, now, crate::file::write)
+}
+
+fn record_with_writer(
+    dir: &Path,
+    file: &File,
+    now: impl FnOnce() -> Result<u128>,
+    write: WriteAttribute,
+) -> Result<bool> {
     let mut db = cache::open(dir)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let meta = file.metadata()?;
@@ -136,7 +119,9 @@ fn record_at(dir: &Path, file: &File, now: impl FnOnce() -> Result<u128>) -> Res
     // The portable xattr is authoritative when it has a higher count (for
     // example after copying a file with its xattrs or deleting the cache).
     let portable = read_portable(file)?;
-    let base = portable.unwrap_or(previous);
+    // A denied replacement can leave a readable, older portable value.
+    // Never roll back accepted local increments during the debounce window.
+    let base = portable.unwrap_or_default().max(previous);
     let cached_last = cache::get(&tx, &meta, LAST)?
         .map(|(raw, _)| raw.parse::<u128>().map_err(|_| Error::Invalid("invalid last opening")))
         .transpose()?;
@@ -154,8 +139,8 @@ fn record_at(dir: &Path, file: &File, now: impl FnOnce() -> Result<u128>) -> Res
     // Writing the xattr changes ctime on filesystems without birth time; the
     // SQLite identity row must use the post-write metadata or the 60 s window
     // would be lost on the next open.
-    write_portable(file, count)?;
-    write_portable_at(file, now)?;
+    write_portable(file, XATTR_OPENED, &count.to_string(), write)?;
+    write_portable(file, XATTR_OPENED_AT, &now.to_string(), write)?;
     let after = file.metadata()?;
     cache::put(&tx, &after, COUNT, &count.to_string(), false)?;
     cache::put(&tx, &after, LAST, &now.to_string(), false)?;
@@ -174,6 +159,63 @@ pub(crate) fn read(db: &rusqlite::Connection, meta: &std::fs::Metadata) -> Resul
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn denied_nfs_replacement_still_commits_local_statistics()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        fn deny<const COUNT_DENIED: bool>(
+            file: &File,
+            key: &str,
+            old: Option<&str>,
+            new: &str,
+        ) -> Result<()> {
+            if (key == XATTR_OPENED) == COUNT_DENIED {
+                assert_eq!(old, Some("1"), "denial must occur on replacement");
+                return Err(Error::NfsMetadataDenied);
+            }
+            crate::file::write(file, key, old, new)
+        }
+
+        let cases: [(WriteAttribute, &str, &str); 2] =
+            [(deny::<true>, "1", "60000000001"), (deny::<false>, "2", "1")];
+        for (write, count, timestamp) in cases {
+            let root = tempfile::tempdir()?;
+            let file = File::create(root.path().join("document"))?;
+            let dir = root.path().join("cache");
+            assert!(record_at(&dir, &file, || Ok(1))?, "seed both attributes");
+            assert!(
+                record_with_writer(&dir, &file, || Ok(60_000_000_001), write)?,
+                "denied portable write must allow local recording"
+            );
+            let db = cache::open(&dir)?;
+            let meta = file.metadata()?;
+            assert_eq!(read(&db, &meta)?.as_deref(), Some("2"), "local count");
+            assert_eq!(
+                cache::get(&db, &meta, LAST)?.map(|(raw, _)| raw).as_deref(),
+                Some("60000000001"),
+                "local timestamp"
+            );
+            assert_eq!(crate::file::read(&file, XATTR_OPENED)?.as_deref(), Some(count));
+            assert_eq!(crate::file::read(&file, XATTR_OPENED_AT)?.as_deref(), Some(timestamp));
+            assert!(
+                !record_with_writer(&dir, &file, || Ok(60_000_000_002), write)?,
+                "a repeated opening inside the window must not count twice"
+            );
+            assert_eq!(read(&db, &meta)?.as_deref(), Some("2"), "retain the local increment");
+            assert!(
+                record_with_writer(&dir, &file, || Ok(120_000_000_001), write)?,
+                "the next window counts even if the server still refuses replacement"
+            );
+            assert_eq!(read(&db, &file.metadata()?)?.as_deref(), Some("3"), "second increment");
+            assert!(
+                record_at(&dir, &file, || Ok(180_000_000_001))?,
+                "after recovery persist all accepted openings"
+            );
+            assert_eq!(read_portable(&file)?, Some(4), "portable count after recovery");
+        }
+        Ok(())
+    }
+
     #[test]
     fn ten_opens_and_aliases_count_once_until_sixty_seconds()
     -> std::result::Result<(), Box<dyn std::error::Error>> {

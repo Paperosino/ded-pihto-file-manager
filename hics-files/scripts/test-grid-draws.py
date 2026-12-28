@@ -2,42 +2,13 @@
 import argparse
 import os
 from pathlib import Path
-import re
 import shlex
 import subprocess
 
 from PIL import Image
 
 
-def validate(log):
-    totals = []
-    counts = []
-    peak = None
-    full = 0
-    for line in log.splitlines():
-        if line.startswith("FULL verified="):
-            full = int(line.split("=")[1])
-        elif line.startswith("GRID verified="):
-            if len(counts) != int(bool(totals)) or peak is not None:
-                raise ValueError("unexpected capture order")
-            counts.append(int(line.split("=")[1]))
-        elif line.startswith("ATLAS frame="):
-            match = re.fullmatch(r"ATLAS frame=(\d+) draw=(\d+) indexed=(\d+) total=(\d+)", line)
-            if not match or len(counts) != 1:
-                raise ValueError(line)
-            index, draw, indexed, total = map(int, match.groups())
-            if index != len(totals)+1 or total != draw+indexed or not total:
-                raise ValueError(line)
-            totals.append(total)
-        elif line.startswith("GRID peak="):
-            if peak is not None or len(counts) != 2:
-                raise ValueError(line)
-            peak = int(line.split("=")[1])
-    if len(totals) < 10 or peak != max(totals) or min(full, *counts) < 100:
-        raise ValueError("incomplete grid measurement")
-    print(f"stationary isolated grid, verified={counts}, frames={len(totals)}, peak={peak}")
-    if peak > 4:
-        raise SystemExit("grid exceeds four QRhi draws per frame")
+from grid_draw_oracle import validate
 
 
 def main():
@@ -90,7 +61,12 @@ def main():
     for name in ("full.png", "before.png", "after.png"):
         with Image.open(out / name) as shot:
             shot.verify()
-    validate(log.read_text(errors="replace"))
+    raw = log.read_text(errors="replace")
+    for line in raw.splitlines():
+        if line.startswith(("FULL verified=", "GRID verified=", "ATLAS frame=", "GRID peak=")):
+            print(line)
+    counts, frames, peak = validate(raw)
+    print(f"stationary isolated grid, verified={counts}, frames={frames}, peak={peak}")
 
 
 if __name__ == "__main__":

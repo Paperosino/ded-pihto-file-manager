@@ -29,6 +29,7 @@ fi
 cargo build --offline --locked -p hics-fm-storage --example mount_acceptance --example phone_acceptance
 guest_copy=()
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
+    cargo build --offline --locked -p hics-fm-cli -p hics-fm-app
     guest_copy=(HICS_COPY_INSTALL=/usr/bin/hics-fm-helper)
 fi
 env "${guest_copy[@]}" cargo build --offline --locked -p hics-fm-backend-local --example nfs_copy
@@ -58,6 +59,9 @@ cp "$CARGO_TARGET_DIR/debug/examples/mount_acceptance" root/usr/bin/check
 cp "$CARGO_TARGET_DIR/debug/examples/nfs_copy" root/usr/bin/nfs-copy
 strip root/usr/bin/check root/usr/bin/nfs-copy
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
+    cp "$CARGO_TARGET_DIR/debug/hics-fm-cli" root/usr/bin/
+    strip root/usr/bin/hics-fm-cli
+    cp -L /usr/bin/{getfattr,setfattr} root/usr/bin/
     "${CXX:-c++}" -std=c++20 -DHICS_COPY_ONLY "$OLDPWD"/native/ownership/{helper,copy_owner}.cpp \
         -o root/usr/bin/hics-fm-helper
 fi
@@ -105,7 +109,7 @@ if [[ -n $mtp_package ]]; then
     ln -s ../../bin/udevadm root/usr/lib/systemd/systemd-udevd
     extra=(root/usr/lib/{gvfs*,gio/modules/*.so,udev/mtp-probe})
 fi
-if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]];then
+if [[ ${HICS_NATIVE_ONLY:-0} == 6 || ${HICS_NFS_SQUASH:-0} == 1 ]];then
     cp "$CARGO_TARGET_DIR/debug/hics-fm-app" root/usr/bin/
     strip root/usr/bin/hics-fm-app
     cp -L /usr/bin/{setpriv,chmod,chown} root/usr/bin/
@@ -115,7 +119,7 @@ if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]];then
     echo '<fontconfig><dir>/usr/share/fonts</dir><cachedir prefix="xdg">fontconfig</cachedir></fontconfig>' >root/etc/fonts/fonts.conf
     mapfile -t qtplugins < <(find root/usr/lib/qt6 -name '*.so')
     extra+=("${qtplugins[@]}")
-    touch root/native-only root/picker-guest
+    if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]]; then touch root/native-only root/picker-guest; fi
 fi
 for i in root/usr/bin/* "${extra[@]}";do [[ $i == root/usr/bin/loopback ]] || ldd "$i";done|awk '/=> \//{print $3} /^\s*\//{print $1}'|grep -v ld-linux|sort -u|xargs -r cp -L -t root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
@@ -129,6 +133,7 @@ echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check)' >root/etc/exports
 touch root/etc/fstab root/export/probe
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check,root_squash,anonuid=65534,anongid=65534)' >root/etc/exports
+    cp "$OLDPWD/qa/nfs/editor.sh" root/nfs-editor
     touch root/nfs-squash
     mkdir -m 777 root/export/squash
     # The copy client drops to uid 65534. Permit traversal in this private
@@ -176,6 +181,13 @@ if [[ -f /nfs-budget || -f /nfs-squash ]];then
     # Separate the server's state recovery period from the first read of the measured file.
     timeout 25 cat /mnt/probe >/dev/null
     timeout 40 nfs-copy
+    if [[ -f /nfs-squash ]]; then
+        bash /nfs-editor
+        # The guest uses a hard NFS mount. Leave the host network untouched.
+        rpc.nfsd 0
+        timeout -k 2 24 setpriv --reuid=65534 --regid=65534 --clear-groups nfs-copy --frozen-stat
+        rpc.nfsd -N 3 4
+    fi
     echo MOUNTS-PASS > /completed
     sync
     exit 0
@@ -317,7 +329,7 @@ if [[ ${HICS_NATIVE_ONLY:-0} == 2 ]]; then touch root/native-only root/disconnec
 if [[ ${HICS_NFS_BENCH:-0} == 1 ]];then
     mkfs.ext4 -q -F -d root disk 1024M
 else
-    if [[ -f root/picker-guest ]];then
+    if [[ -f root/picker-guest || -f root/nfs-squash ]];then
         chmod a+rx root
         chmod -R a+rX root/usr root/etc
         mkfs.ext4 -q -F -d root disk 1024M
@@ -333,8 +345,32 @@ timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/mo
 
 grep '^PASS:' boot.log
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
+    grep -q '^PASS: NFS stat saturation, independent local metadata, cancellation and reap' boot.log
     grep -q '^PASS: NFS unprivileged copy owner denial' boot.log
     grep -q '^PASS: NFS root_squash ' boot.log
+    grep -q '^PASS: NFS metadata CLI and Qt refused, original values preserved' boot.log
+    debugfs -R 'dump /var/tmp/dpfm/nfs/editor.png.result.png editor.png' disk
+    test -s editor.png
+    python3 - "$PWD/boot.log" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+from PIL import Image
+with Image.open("editor.png") as image:
+    image.verify()
+rows = [json.loads(line.removeprefix("NFS_CLI ")) for line in
+        Path(sys.argv[1]).read_text(errors="replace").splitlines() if line.startswith("NFS_CLI ")]
+if (len(rows) != 2 or any(row.get("event") != "failed" or
+        row.get("reason") != "The NFS server restricts changes to file metadata." or
+        not row.get("op_id") for row in rows) or rows[0]["op_id"] == rows[1]["op_id"]):
+    raise SystemExit("missing distinct NFS metadata refusal receipts")
+PYTHON
+    for key in user.hics-test user.xdg.tags user.hics.comment; do
+        grep -Fq "PASS: strict NFS directory copy $key vfs.published " boot.log || {
+            echo "Missing strict NFS directory denial for $key" >&2
+            exit 1
+        }
+    done
 elif [[ ${HICS_NATIVE_ONLY:-0} == 0 && ${HICS_NFS_BENCH:-0} == 0 ]]; then
     probe_modes=(cancel timeout)
     if [[ -n $sshfs_package ]]; then probe_modes+=(frozen); fi

@@ -422,15 +422,24 @@ QLocale install_translations() {
         qWarning() << "pseudolocale catalog could not be loaded:" << probeCatalog;
     }
     // LANGUAGE selects messages only. Keep numeric, date and collation categories intact.
-    auto preferences = qEnvironmentVariable("LANGUAGE").split(':', Qt::SkipEmptyParts);
-    preferences.append(QLocale::system().uiLanguages());
-    for (const auto& preference : preferences) {
-        const auto language = preference.trimmed().section(QRegularExpression(QStringLiteral("[-_.@]")), 0, 0).toLower();
-        if (language != QStringLiteral("ru") && language != QStringLiteral("en"))
-            continue;
-        const auto resource = QStringLiteral(":/hics/files/i18n/hics-files_%1.qm").arg(language);
-        if (!translator.load(resource))
-            continue;
+    const auto loadPreferred = [](const QStringList& preferences) -> QString {
+        for (const auto& preference : preferences) {
+            const auto tag = QStringView(preference).trimmed();
+            // Both bundled catalogs have two-letter language codes.
+            if (tag.size() < 2 || (tag.size() > 2 && !QStringLiteral("-_.@").contains(tag.at(2))))
+                continue;
+            const auto language = tag.left(2).toString().toLower();
+            if (language != QStringLiteral("ru") && language != QStringLiteral("en"))
+                continue;
+            if (translator.load(QStringLiteral(":/hics/files/i18n/hics-files_%1.qm").arg(language)))
+                return language;
+        }
+        return {};
+    };
+    auto language = loadPreferred(qEnvironmentVariable("LANGUAGE").split(':', Qt::SkipEmptyParts));
+    if (language.isEmpty())
+        language = loadPreferred(QLocale::system().uiLanguages());
+    if (!language.isEmpty()) {
         QCoreApplication::installTranslator(&translator);
         return QLocale(language);
     }
@@ -8487,18 +8496,6 @@ void SmokeProbe::check() {
                 QCoreApplication::sendEvent(window, &press);
                 QCoreApplication::sendEvent(window, &release);
                 return true;
-            };
-            auto scrollToAclButton = [&] {
-                auto* scroll = findVisual(window->contentItem(), QStringLiteral("propertiesScroll"));
-                if (!scroll) return false;
-                auto* content = scroll->property("contentItem").value<QQuickItem*>();
-                if (!content) return false;
-                const auto y = editButton->mapToItem(content, QPointF(0, 0)).y();
-                if (y > content->property("contentY").toDouble() + scroll->height() - 40
-                    || y < content->property("contentY").toDouble())
-                    content->setProperty("contentY", qMax(0.0, y - 20));
-                return editButton->mapRectToScene(editButton->boundingRect())
-                    .intersects(QRectF(0, 0, window->width(), window->height()));
             };
             auto toggle = [&](const char* name) {
                 auto* bit = findVisual(window->contentItem(), QString::fromLatin1(name));

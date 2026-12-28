@@ -62,10 +62,13 @@ impl TransferPaths {
                 method = CopyMethod::Sendfile;
                 n
             } else {
-                if self.buffer.is_empty() {
-                    self.buffer.resize(BUFFER, 0);
+                // Grow only for a larger extent, retaining the per-file ceiling.
+                let count = count.min(BUFFER);
+                if self.buffer.len() < count {
+                    let capacity = count.next_power_of_two();
+                    self.buffer.reserve_exact(capacity - self.buffer.len());
+                    self.buffer.resize(count, 0);
                 }
-                let count = count.min(self.buffer.len());
                 let offset =
                     u64::try_from(position).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
                 let n = match source
@@ -96,5 +99,38 @@ impl TransferPaths {
             }
         }
         Ok(method)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn buffered_extents_grow_only_when_needed() -> Result<(), Box<dyn std::error::Error>> {
+        let mut paths = TransferPaths { cfr: false, sendfile: false, buffer: Vec::new() };
+        let input = tempfile::tempfile()?;
+        let output = tempfile::tempfile()?;
+        let data = vec![37; BUFFER + 4097];
+        input.write_all_at(&data, 0)?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let mut chunks = 0;
+        for (start, end, size) in [(0, 4096, 4096), (4096, data.len(), BUFFER)] {
+            let method = paths.transfer(
+                &input,
+                &output,
+                start,
+                i64::try_from(end)?,
+                &context,
+                &mut |_| chunks += 1,
+            )?;
+            assert_eq!(method, CopyMethod::Buffered);
+            assert_eq!(paths.buffer.len(), size);
+        }
+        assert_eq!(chunks, 3);
+        let mut actual = vec![0; data.len()];
+        output.read_exact_at(&mut actual, 0)?;
+        assert_eq!(actual, data);
+        Ok(())
     }
 }

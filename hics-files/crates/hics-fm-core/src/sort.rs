@@ -38,6 +38,165 @@ pub fn natural_compare(mut left: &[u8], mut right: &[u8]) -> Ordering {
     left.len().cmp(&right.len())
 }
 
+/// Natural name ordering policy, independent of filesystem access and view rows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct NameSort {
+    /// Reverse name ordering, leaving directory grouping independent.
+    pub descending: bool,
+    /// Keep directories before other entries in either direction.
+    pub directories_first: bool,
+}
+impl Default for NameSort {
+    fn default() -> Self {
+        Self { descending: false, directories_first: true }
+    }
+}
+impl NameSort {
+    /// Compare raw names. Equal names remain equal; callers use EntryId as a final tie-break.
+    #[must_use]
+    pub fn compare(
+        self,
+        left: &[u8],
+        left_directory: bool,
+        right: &[u8],
+        right_directory: bool,
+    ) -> Ordering {
+        let group = if self.directories_first {
+            right_directory.cmp(&left_directory)
+        } else {
+            Ordering::Equal
+        };
+        group.then_with(|| {
+            let names = natural_compare(left, right);
+            if self.descending { names.reverse() } else { names }
+        })
+    }
+}
+
+/// A primary field for directory ordering. Unknown metadata is always last.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum SortField {
+    /// Natural byte-name order.
+    #[default]
+    Name,
+    /// Logical size, not allocated blocks.
+    Size,
+    /// Unix modification time with nanosecond precision.
+    Modified,
+    /// Actual filesystem allocation, independent of logical length.
+    Allocated,
+}
+
+/// Borrowed sort key; does not perform metadata I/O.
+#[derive(Clone, Copy, Debug)]
+pub struct SortEntry<'a> {
+    /// Raw name bytes.
+    pub name: &'a [u8],
+    /// Directory grouping flag.
+    pub directory: bool,
+    /// Logical size if available.
+    pub size: Option<u64>,
+    /// Allocated bytes if reported by the filesystem.
+    pub allocated: Option<u64>,
+    /// Modification time (seconds, nanoseconds) if available.
+    pub modified: Option<(i64, u32)>,
+    /// Stable final tie-break, never reversed.
+    pub id: crate::EntryId,
+}
+
+/// Ordering independent from Qt and filesystem access.
+///
+/// Use natural names to resolve a size tie.
+///
+/// ```
+/// use hics_fm_core::{EntryId, EntrySort, NameSort, SortEntry, SortField, natural_compare};
+/// use std::cmp::Ordering::Less;
+/// let a = SortEntry { name: b"img2", directory: false, size: Some(12), allocated: Some(512),
+///     modified: None, id: EntryId(1) };
+/// let b = SortEntry { name: b"img10", id: EntryId(2), ..a };
+/// let mut names = NameSort::default();
+/// names.descending = false;
+/// names.directories_first = true;
+/// assert_eq!(names.compare(a.name, a.directory, b.name, b.directory), Less);
+/// let mut sort = EntrySort::default();
+/// sort.field = SortField::Size;
+/// sort.secondary = Some((SortField::Name, false));
+/// sort.directories_first = true;
+/// sort.descending = false;
+/// assert_eq!(sort.compare(a, b), Less);
+/// assert_eq!(sort.compare_with(a, b, natural_compare), Less);
+/// ```
+#[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
+pub struct EntrySort {
+    /// Optional secondary key and its independent direction.
+    pub secondary: Option<(SortField, bool)>,
+    /// Primary field.
+    pub field: SortField,
+    /// Reverse known values only.
+    pub descending: bool,
+    /// Group directories before files independently from primary-field direction.
+    pub directories_first: bool,
+}
+impl Default for EntrySort {
+    fn default() -> Self {
+        Self { secondary: None, field: SortField::Name, descending: false, directories_first: true }
+    }
+}
+impl EntrySort {
+    /// Keep directories first and equal field values ordered by EntryId.
+    #[must_use]
+    pub fn compare(self, left: SortEntry<'_>, right: SortEntry<'_>) -> Ordering {
+        self.compare_with(left, right, natural_compare)
+    }
+
+    /// Apply a platform collation policy to both primary and secondary name keys.
+    #[must_use]
+    pub fn compare_with(
+        self,
+        left: SortEntry<'_>,
+        right: SortEntry<'_>,
+        names: impl Fn(&[u8], &[u8]) -> Ordering,
+    ) -> Ordering {
+        let by = |field, descending: bool| match field {
+            SortField::Name => {
+                if descending {
+                    names(right.name, left.name)
+                } else {
+                    names(left.name, right.name)
+                }
+            },
+            SortField::Allocated => compare_optional(left.allocated, right.allocated, descending),
+            SortField::Size => compare_optional(left.size, right.size, descending),
+            SortField::Modified => compare_optional(left.modified, right.modified, descending),
+        };
+        (if self.directories_first {
+            right.directory.cmp(&left.directory)
+        } else {
+            Ordering::Equal
+        })
+        .then_with(|| by(self.field, self.descending))
+        .then_with(|| self.secondary.map_or(Ordering::Equal, |(field, desc)| by(field, desc)))
+        .then_with(|| left.id.cmp(&right.id))
+    }
+}
+fn compare_optional<T: Ord>(left: Option<T>, right: Option<T>, descending: bool) -> Ordering {
+    match (left, right) {
+        (Some(left), Some(right)) => {
+            if descending {
+                right.cmp(&left)
+            } else {
+                left.cmp(&right)
+            }
+        },
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,164 +398,5 @@ mod tests {
             EntrySort::default().directories_first,
             "default order lost directories-first policy"
         );
-    }
-}
-
-/// Natural name ordering policy, independent of filesystem access and view rows.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub struct NameSort {
-    /// Reverse name ordering, leaving directory grouping independent.
-    pub descending: bool,
-    /// Keep directories before other entries in either direction.
-    pub directories_first: bool,
-}
-impl Default for NameSort {
-    fn default() -> Self {
-        Self { descending: false, directories_first: true }
-    }
-}
-impl NameSort {
-    /// Compare raw names. Equal names remain equal; callers use EntryId as a final tie-break.
-    #[must_use]
-    pub fn compare(
-        self,
-        left: &[u8],
-        left_directory: bool,
-        right: &[u8],
-        right_directory: bool,
-    ) -> Ordering {
-        let group = if self.directories_first {
-            right_directory.cmp(&left_directory)
-        } else {
-            Ordering::Equal
-        };
-        group.then_with(|| {
-            let names = natural_compare(left, right);
-            if self.descending { names.reverse() } else { names }
-        })
-    }
-}
-
-/// A primary field for directory ordering. Unknown metadata is always last.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum SortField {
-    /// Natural byte-name order.
-    #[default]
-    Name,
-    /// Logical size, not allocated blocks.
-    Size,
-    /// Unix modification time with nanosecond precision.
-    Modified,
-    /// Actual filesystem allocation, independent of logical length.
-    Allocated,
-}
-
-/// Borrowed sort key; does not perform metadata I/O.
-#[derive(Clone, Copy, Debug)]
-pub struct SortEntry<'a> {
-    /// Raw name bytes.
-    pub name: &'a [u8],
-    /// Directory grouping flag.
-    pub directory: bool,
-    /// Logical size if available.
-    pub size: Option<u64>,
-    /// Allocated bytes if reported by the filesystem.
-    pub allocated: Option<u64>,
-    /// Modification time (seconds, nanoseconds) if available.
-    pub modified: Option<(i64, u32)>,
-    /// Stable final tie-break, never reversed.
-    pub id: crate::EntryId,
-}
-
-/// Ordering independent from Qt and filesystem access.
-///
-/// Use natural names to resolve a size tie.
-///
-/// ```
-/// use hics_fm_core::{EntryId, EntrySort, NameSort, SortEntry, SortField, natural_compare};
-/// use std::cmp::Ordering::Less;
-/// let a = SortEntry { name: b"img2", directory: false, size: Some(12), allocated: Some(512),
-///     modified: None, id: EntryId(1) };
-/// let b = SortEntry { name: b"img10", id: EntryId(2), ..a };
-/// let mut names = NameSort::default();
-/// names.descending = false;
-/// names.directories_first = true;
-/// assert_eq!(names.compare(a.name, a.directory, b.name, b.directory), Less);
-/// let mut sort = EntrySort::default();
-/// sort.field = SortField::Size;
-/// sort.secondary = Some((SortField::Name, false));
-/// sort.directories_first = true;
-/// sort.descending = false;
-/// assert_eq!(sort.compare(a, b), Less);
-/// assert_eq!(sort.compare_with(a, b, natural_compare), Less);
-/// ```
-#[derive(Clone, Copy, Debug)]
-#[non_exhaustive]
-pub struct EntrySort {
-    /// Optional secondary key and its independent direction.
-    pub secondary: Option<(SortField, bool)>,
-    /// Primary field.
-    pub field: SortField,
-    /// Reverse known values only.
-    pub descending: bool,
-    /// Group directories before files independently from primary-field direction.
-    pub directories_first: bool,
-}
-impl Default for EntrySort {
-    fn default() -> Self {
-        Self { secondary: None, field: SortField::Name, descending: false, directories_first: true }
-    }
-}
-impl EntrySort {
-    /// Keep directories first and equal field values ordered by EntryId.
-    #[must_use]
-    pub fn compare(self, left: SortEntry<'_>, right: SortEntry<'_>) -> Ordering {
-        self.compare_with(left, right, natural_compare)
-    }
-
-    /// Apply a platform collation policy to both primary and secondary name keys.
-    #[must_use]
-    pub fn compare_with(
-        self,
-        left: SortEntry<'_>,
-        right: SortEntry<'_>,
-        names: impl Fn(&[u8], &[u8]) -> Ordering,
-    ) -> Ordering {
-        let by = |field, descending: bool| match field {
-            SortField::Name => {
-                if descending {
-                    names(right.name, left.name)
-                } else {
-                    names(left.name, right.name)
-                }
-            },
-            SortField::Allocated => compare_optional(left.allocated, right.allocated, descending),
-            SortField::Size => compare_optional(left.size, right.size, descending),
-            SortField::Modified => compare_optional(left.modified, right.modified, descending),
-        };
-        (if self.directories_first {
-            right.directory.cmp(&left.directory)
-        } else {
-            Ordering::Equal
-        })
-        .then_with(|| by(self.field, self.descending))
-        .then_with(|| self.secondary.map_or(Ordering::Equal, |(field, desc)| by(field, desc)))
-        .then_with(|| left.id.cmp(&right.id))
-    }
-}
-fn compare_optional<T: Ord>(left: Option<T>, right: Option<T>, descending: bool) -> Ordering {
-    match (left, right) {
-        (Some(left), Some(right)) => {
-            if descending {
-                right.cmp(&left)
-            } else {
-                left.cmp(&right)
-            }
-        },
-        (Some(_), None) => Ordering::Less,
-        (None, Some(_)) => Ordering::Greater,
-        (None, None) => Ordering::Equal,
     }
 }

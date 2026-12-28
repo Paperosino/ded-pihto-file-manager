@@ -47,6 +47,28 @@ pub(crate) fn entry(path: &[u8], flags: i32) -> io::Result<File> {
 }
 
 pub(crate) fn absolute(path: &[u8], flags: i32, mode: u32) -> io::Result<std::os::fd::OwnedFd> {
+    resolve_absolute(path, flags, mode, false)
+}
+
+/// Retain the descriptor from the no-links lookup. Never reopen the spelling
+/// after checking it: an ancestor could turn into a network link in between.
+pub(crate) fn local_entry(path: &[u8], flags: i32) -> io::Result<Option<File>> {
+    if !crate::mounted_read::registered() {
+        return entry(path, flags).map(Some);
+    }
+    match resolve_absolute(path, flags, 0, true) {
+        Ok(fd) => Ok(Some(File::from(fd))),
+        Err(e) if matches!(e.raw_os_error(), Some(libc::ELOOP | libc::EXDEV)) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+fn resolve_absolute(
+    path: &[u8],
+    flags: i32,
+    mode: u32,
+    no_links: bool,
+) -> io::Result<std::os::fd::OwnedFd> {
     use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
     if !path.starts_with(b"/") {
         return Err(io::ErrorKind::InvalidInput.into());
@@ -72,9 +94,14 @@ pub(crate) fn absolute(path: &[u8], flags: i32, mode: u32) -> io::Result<std::os
     })?);
     let flags = OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC;
     let mode = Mode::from_raw_mode(mode);
-    let mask = ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS;
+    let mut mask = ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS;
+    if no_links {
+        mask |= ResolveFlags::NO_SYMLINKS;
+    }
     retry_resolution(|| match openat2(&root, path, flags, mode, mask) {
-        Err(rustix::io::Errno::XDEV) => observation::enter(&root, path, flags, mode, mask),
+        Err(rustix::io::Errno::XDEV) if !no_links => {
+            observation::enter(&root, path, flags, mode, mask)
+        },
         result => result,
     })
     .map_err(io::Error::from)
@@ -319,9 +346,8 @@ impl ProcDirectory {
         Ok(&self.fd)
     }
 
-    fn component(file: &File) -> String {
-        use std::os::fd::AsRawFd;
-        file.as_raw_fd().to_string()
+    fn component(file: &File) -> rustix::path::DecInt {
+        rustix::path::DecInt::from_fd(file)
     }
 
     // inotify accepts only a pathname. Check the kernel-generated link
@@ -339,7 +365,7 @@ impl ProcDirectory {
         if !File::from(link).metadata()?.is_symlink() || !dir.metadata()?.is_dir() {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        CString::new(format!("/proc/thread-self/fd/{name}")).map_err(io::Error::other)
+        CString::new(format!("/proc/thread-self/fd/{}", name.as_str())).map_err(io::Error::other)
     }
 
     pub(crate) fn publish(&self, file: &File, parent: &File, name: &CStr) -> io::Result<()> {
@@ -376,7 +402,7 @@ impl ProcDirectory {
         let file = File::from(retry_resolution(|| {
             openat2(
                 descriptors,
-                name.as_str(),
+                name.as_c_str(),
                 access | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY,
                 Mode::empty(),
                 ResolveFlags::empty(),
@@ -605,7 +631,7 @@ mod tests {
         fs::remove_file(&path)?;
         let component = ProcDirectory::component(&pin);
         assert!(
-            component.bytes().all(|byte| byte.is_ascii_digit()),
+            component.as_bytes().iter().all(u8::is_ascii_digit),
             "procfs component must be a decimal fd"
         );
         let descriptors = descriptor.directory.descriptors()?;

@@ -105,8 +105,17 @@ fn stat_with_mask(
     // AT_EMPTY_PATH observations dominate descriptor validation during
     // copy. Reuse a static terminator instead of allocating per observation.
     let owned;
+    let mut local;
     let name = if bytes.is_empty() {
         c""
+    } else if bytes.len() < 256 {
+        // Synchronous statx consumes the path before returning. Do not use
+        // this scratch space for requests queued to io_uring.
+        local = [0_u8; 256];
+        let (prefix, _) = local.split_at_mut(bytes.len());
+        prefix.copy_from_slice(bytes);
+        let (terminated, _) = local.split_at(bytes.len() + 1);
+        std::ffi::CStr::from_bytes_with_nul(terminated).map_err(io::Error::other)?
     } else {
         owned = CString::new(bytes).map_err(io::Error::other)?;
         owned.as_c_str()
@@ -296,6 +305,25 @@ mod tests {
         assert_eq!(complete.size, Some(123));
         assert_eq!(complete.local_identity.and_then(|id| id.birth), Some((42, 700)));
         assert_eq!(complete.local_identity.and_then(|id| id.mount_id), Some(55));
+    }
+
+    #[test]
+    fn stat_paths_preserve_bytes_across_stack_cutoff() -> io::Result<()> {
+        use std::os::{fd::AsRawFd, unix::ffi::OsStrExt};
+        let root = tempfile::tempdir()?;
+        let dir = std::fs::File::open(root.path())?;
+        let probe = |path: &[u8]| stat_listing_at(dir.as_raw_fd(), path, StatSync::Cached);
+        assert_eq!(probe(b"")?.kind, EntryKind::Directory);
+        std::fs::create_dir(root.path().join("d"))?;
+        for length in [254, 255, 256, 257] {
+            let mut path = vec![0xff; length];
+            path[..2].copy_from_slice(b"d/");
+            std::fs::write(root.path().join(std::ffi::OsStr::from_bytes(&path)), b"x")?;
+            assert_eq!(probe(&path)?.size, Some(1));
+            path[1] = 0;
+            assert_eq!(probe(&path).err().map(|error| error.kind()), Some(io::ErrorKind::Other));
+        }
+        Ok(())
     }
 
     #[test]

@@ -966,6 +966,8 @@ pub struct FolderModelRust {
     filter_candidate_count: i32,
     /// Derived local EntryId projection only; all commands mutate selection_context.
     selection: Selection,
+    /// Sticky across tab switches because the same Qt rows can be reused.
+    selection_roles_written: bool,
     selection_context: TreeSelectionOwner,
     selection_revision: QString,
     pattern_cancel: CancellationToken,

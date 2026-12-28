@@ -59,7 +59,7 @@ class ScanTests(unittest.TestCase):
                 scan.deny(text)
         warned = summary()
         warned["fields"]["advisories"]["warnings"] = 1
-        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "deny findings"):
+        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "inconsistent warning count"):
             scan.gate("deny", 0, json.dumps(warned))
         for section in scan.SECTIONS:
             obj = summary()
@@ -72,8 +72,18 @@ class ScanTests(unittest.TestCase):
             "advisory": {"id": "RUSTSEC-2000-0001", "package": "fixture"},
             "graphs": [{"Krate": {"name": "fixture", "version": "0.1.0"}}],
             "severity": "warning", "code": "unmaintained"}}
+        end = summary()
+        end["fields"]["advisories"]["warnings"] = 1
         with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "deny findings"):
-            scan.gate("deny", 0, json.dumps(warning) + "\n" + json.dumps(summary()))
+            scan.gate("deny", 0, json.dumps(warning) + "\n" + json.dumps(end))
+        with self.assertRaisesRegex(ValueError, "warning count"):
+            scan.deny(json.dumps(warning) + "\n" + json.dumps(summary()))
+        del warning["fields"]["advisory"]
+        with self.assertRaisesRegex(ValueError, "missing advisory"):
+            scan.deny(json.dumps(warning) + "\n" + json.dumps(end))
+        warning["fields"]["severity"] = "dropped"
+        with self.assertRaisesRegex(ValueError, "severity"):
+            scan.deny(json.dumps(warning) + "\n" + json.dumps(end))
 
     def test_audit(self):
         clean = {"database": {"advisory-count": 1}, "lockfile": {"dependency-count": 3},
@@ -86,6 +96,7 @@ class ScanTests(unittest.TestCase):
                                   ("settings", "target_os", ["linux"]), ("settings", "severity", "high"),
                                   ("vulnerabilities", "list", [{}]), ("vulnerabilities", "found", True),
                                   ("lockfile", "dependency-count", 2), ("database", "advisory-count", 0),
+                                  ("database", "advisory-count", True), ("lockfile", "dependency-count", 3.0),
                                   ("warnings", "yanked", [{"advisory": None}]),
                                   ("warnings", "unmaintained", [{"advisory": {"package": "fixture"}}])):
             altered = copy.deepcopy(clean)
@@ -108,6 +119,15 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["patched"], [">=1.0.0"])
         with self.assertRaisesRegex(ValueError, "unknown finding"):
             reconcile(clean, json.dumps(audit), [dict(lock[0], version="0.2.0")])
+        for key, value in (("advisory", {"package": "another"}), ("package", {"source": "other"})):
+            altered = copy.deepcopy(audit)
+            altered["vulnerabilities"]["list"][0][key].update(value)
+            with self.assertRaises(ValueError):
+                reconcile(clean, json.dumps(altered), lock)
+        for key, value in (("warnings", {"unsound": {}}),
+                           ("vulnerabilities", dict(audit["vulnerabilities"], count=True))):
+            with self.assertRaises(ValueError):
+                reconcile(clean, json.dumps(audit | {key: value}), lock)
         audit["vulnerabilities"]["count"] = 0
         with self.assertRaisesRegex(ValueError, "audit counts"):
             reconcile(clean, json.dumps(audit), lock)
@@ -120,23 +140,46 @@ class ScanTests(unittest.TestCase):
                  license="CDLA-Permissive-2.0",
                  manifest_path=str(scan.FILES / "vendor/webpki-root-certs/Cargo.toml")),
         ]
-        nodes = [dict(id=p["id"], deps=[]) for p in packages]
+        nodes = [dict(id=p["id"], deps=[], dependencies=[]) for p in packages]
+        nodes[0]["dependencies"].append("parent")
+        nodes[0]["deps"].append(dict(pkg="parent"))
+        nodes[1]["dependencies"].append("cert")
         nodes[1]["deps"].append(dict(pkg="cert", dep_kinds=[dict(kind=None, target='cfg(target_arch = "wasm32")')]))
         data = dict(workspace_members=["app"], packages=packages, resolve=dict(nodes=nodes))
-        self.assertEqual(inventory(data, packages, 1), (3, 0))
+        self.assertEqual(inventory(data, packages, {"app"}), (3, 0))
+        with self.assertRaisesRegex(ValueError, "workspace member mismatch"):
+            inventory(data, packages, {"other"})
+        detached = copy.deepcopy(data)
+        detached["resolve"]["nodes"][0].update(deps=[], dependencies=[])
+        with self.assertRaisesRegex(ValueError, "unreachable"):
+            inventory(detached, packages, {"app"})
         for field, value in (("license", "MIT"), ("license", ""), ("version", "1.0.13")):
             altered = copy.deepcopy(data)
             altered["packages"][2][field] = value
             with self.assertRaises(ValueError):
-                inventory(altered, packages, 1)
+                inventory(altered, packages, {"app"})
         with self.assertRaises(ValueError):
-            inventory(data, [*packages, dict(name="extra", version="1")], 1)
+            inventory(data, [*packages, dict(name="extra", version="1")], {"app"})
+        for index, field, value in ((0, "license", "MIT OR CDLA-Permissive-2.0"),
+                                    (2, "license", "CDLA-Permissive-2.0 AND MIT")):
+            altered = copy.deepcopy(data)
+            altered["packages"][index][field] = value
+            with self.assertRaises(ValueError):
+                inventory(altered, packages, {"app"})
+        with self.assertRaises(ValueError):
+            inventory(data, [*packages, packages[0]], {"app"})
+        with self.assertRaises(ValueError):
+            inventory(data | {"workspace_members": ["app", "app"]}, packages, {"app"})
+        hidden = copy.deepcopy(data)
+        hidden["resolve"]["nodes"][0]["dependencies"].append("cert")
+        with self.assertRaisesRegex(ValueError, "dependency edges"):
+            inventory(hidden, packages, {"app"})
         nodes[1]["deps"][0]["dep_kinds"][0]["target"] = None
         with self.assertRaisesRegex(ValueError, "outside reviewed target"):
-            inventory(data, packages, 1)
+            inventory(data, packages, {"app"})
 
     def test_policy(self):
-        self.assertGreater(scan.licenses(), 0)
+        self.assertIn("hics-fm-app", scan.licenses())
         policy = scan.read_toml(scan.FILES / "deny.toml")
         for key, field, value in (("licenses", "allow", [*scan.ALLOWED, "GPL-2.0-only"]),
                                   ("licenses", "exceptions", [{**scan.CERTS, "version": "*"}]),
@@ -161,17 +204,24 @@ class ScanTests(unittest.TestCase):
             root = Path(tmp)
             (root / "scripts").mkdir()
             (root / "scripts/supply_scan.py").write_text(
-                "import sys\nfrom pathlib import Path\n"
-                "assert sys.argv[1:3] == [sys.argv[1], '0'] and Path(sys.argv[3]).read_text() == 'report\\n'\n"
-                "Path('verified').write_text(sys.argv[1])\n")
+                "import os,sys\nfrom pathlib import Path\n"
+                "assert sys.argv[2] == os.environ['SCAN_RC'] and Path(sys.argv[3]).read_text() == 'report\\n'\n"
+                "Path('verified').write_text(sys.argv[1])\n"
+                "sys.exit(int(os.environ['GATE_RC']))\n")
             (root / "scripts/supply_licenses.py").write_text(
-                "import sys\nif sys.stdin.read() != 'metadata\\n': sys.exit(34)\n")
+                "import os,sys\nfrom pathlib import Path\nif sys.stdin.read() != 'metadata\\n': sys.exit(34)\n"
+                "Path('licensed').touch()\nsys.exit(int(os.environ['LICENSE_RC']))\n")
             (root / "audit.json").write_text("stale checkout data")
             for tool in ("deny", "audit"):
                 script = body.replace("${{ matrix.tool }}", tool)
                 expected = ("+1.99.0 deny --locked --workspace --all-features --format json "
                             "check advisories bans licenses sources" if tool == "deny" else "+1.99.0 audit --json")
-                for status in (0, 7):
+                cases = [(0, 0, 0, 0), (7, 0, 0, 0), (0, 8, 0, 0)]
+                if tool == "deny":
+                    cases.extend([(0, 0, 9, 0), (0, 0, 0, 10)])
+                for status, gate, metadata, license_rc in cases:
+                    licensed = root / "licensed"
+                    licensed.unlink(missing_ok=True)
                     verified = root / "verified"
                     verified.unlink(missing_ok=True)
                     prefix = f"""
@@ -180,7 +230,7 @@ cargo() {{
     if [[ "$2" == install ]]; then return 0; fi
     if [[ "$*" == "+1.99.0 metadata --locked --all-features --format-version 1" ]]; then
         echo metadata
-        return 0
+        return {metadata}
     fi
     [[ "$*" == "{expected}" ]] || return 23
     echo report
@@ -189,10 +239,13 @@ cargo() {{
 """
                     result = subprocess.run(["bash", "-c", prefix + script], cwd=root,
                                             env={"PATH": "/usr/bin:/bin", "RUNNER_TEMP": tmp,
+                                                 "SCAN_RC": str(status), "GATE_RC": str(gate),
+                                                 "LICENSE_RC": str(license_rc),
                                                  "GITHUB_OUTPUT": str(root / "output")},
                                             capture_output=True, timeout=10)
-                    self.assertEqual(result.returncode == 0, status == 0, result.stderr)
-                    if status == 0:
+                    self.assertEqual(result.returncode, status or gate or metadata or license_rc, result.stderr)
+                    self.assertEqual(licensed.exists(), tool == "deny")
+                    if not (metadata or license_rc):
                         self.assertEqual(verified.read_text(), tool)
                     self.assertFalse(list(root.glob("deny-*")))
                     self.assertEqual((root / "audit.json").read_text(), "stale checkout data")

@@ -590,20 +590,23 @@ impl qobject::FolderModel {
         self.sync_selection_rows(None);
     }
 
+    fn publish_selection_roles(mut self: Pin<&mut Self>) {
+        let state = self.rust();
+        let changes =
+            selection_changes(&state.selection, &state.row_by_id, state.selection_roles_written);
+        if !changes.is_empty() {
+            // dataChanged can synchronously re-enter and clear this selection.
+            self.as_mut().rust_mut().selection_roles_written = true;
+            self.update_selection(&changes);
+        }
+    }
+
     fn sync_selection_rows(
         mut self: Pin<&mut Self>,
         mut observed: Option<&[(String, hics_fm_vfs::LocalIdentity)]>,
     ) {
         if self.rust().uri.as_ref().is_some_and(Uri::is_virtual) {
             let state = self.rust();
-            let changes: Vec<_> = state
-                .row_by_id
-                .iter()
-                .map(|(id, row)| qobject::SelectionChange {
-                    row: *row,
-                    selected: state.selection.contains(*id),
-                })
-                .collect();
             let lead = state
                 .selection
                 .lead()
@@ -611,7 +614,7 @@ impl qobject::FolderModel {
                 .map(|&row| self.row_uri(row))
                 .unwrap_or_default();
             let count = i32::try_from(state.selection.len()).unwrap_or(i32::MAX);
-            self.as_mut().update_selection(&changes);
+            self.as_mut().publish_selection_roles();
             self.as_mut().publish_selected_count();
             self.as_mut().rust_mut().retained_selection_count = count;
             self.as_mut().rust_mut().selection_lead_uri = lead;
@@ -655,16 +658,7 @@ impl qobject::FolderModel {
             // projection may reuse the complete observation in its original order.
             observed = None;
             self.as_mut().rust_mut().selection.select_all(&ids);
-            let changes: Vec<_> = self
-                .rust()
-                .row_by_id
-                .iter()
-                .map(|(id, row)| qobject::SelectionChange {
-                    row: *row,
-                    selected: self.rust().selection.contains(*id),
-                })
-                .collect();
-            self.as_mut().update_selection(&changes);
+            self.as_mut().publish_selection_roles();
             self.as_mut().publish_selected_count();
             let tree_size = self.compute_tree_selected_size_bytes();
             let tree_size = QString::from(&tree_size.to_string());
@@ -780,6 +774,23 @@ impl qobject::FolderModel {
     }
 }
 
+// PERF: scripts/view-perf.py, startup and Ctrl+T. BatchText::project initializes
+// every Qt row unselected. Until the first role write, an empty projection
+// needs no row scan. After that, even a cleared Rust selection can correspond
+// to selected Qt rows, e.g. during tab reuse. Always reconcile in that case.
+fn selection_changes(
+    selection: &Selection,
+    rows: &BTreeMap<EntryId, i32>,
+    roles_written: bool,
+) -> Vec<qobject::SelectionChange> {
+    if !roles_written && selection.is_empty() {
+        return Vec::new();
+    }
+    rows.iter()
+        .map(|(id, row)| qobject::SelectionChange { row: *row, selected: selection.contains(*id) })
+        .collect()
+}
+
 /// Intersect retained identities with the published projection. Display consumers and
 /// operation snapshots deliberately keep their existing visible-only contract.
 fn visible_selection_ids(selection: &Selection, rows: &BTreeMap<EntryId, i32>) -> Vec<EntryId> {
@@ -789,6 +800,28 @@ fn visible_selection_ids(selection: &Selection, rows: &BTreeMap<EntryId, i32>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pristine_selection_skips_rows_but_reused_rows_are_cleared() {
+        let rows: BTreeMap<_, _> =
+            (0..10_000_u16).map(|row| (EntryId(u64::from(row)), i32::from(row))).collect();
+        let mut selection = Selection::default();
+        assert!(
+            selection_changes(&selection, &rows, false).is_empty(),
+            "pristine model should need no role changes"
+        );
+        selection.select_all(&[EntryId(9999)]);
+        let first = selection_changes(&selection, &rows, false);
+        assert_eq!(first.iter().filter(|change| change.selected).count(), 1);
+        assert!(
+            first.iter().any(|change| change.row == 9999 && change.selected),
+            "selected last row missing from role updates"
+        );
+        selection.clear();
+        let clear = selection_changes(&selection, &rows, true);
+        assert_eq!(clear.len(), rows.len());
+        assert!(clear.iter().all(|change| !change.selected), "stale selection survived tab reuse");
+    }
 
     #[test]
     fn filtering_retains_identity_but_limits_count_and_command_targets() {

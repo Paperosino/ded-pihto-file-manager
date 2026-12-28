@@ -111,7 +111,7 @@ pub async fn listing_mount(uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)
 /// One traversal uses one mountinfo snapshot. A nested local mount masks a
 /// remote parent. The snapshot is a scheduling hint, never an identity guard.
 #[derive(Default, Clone)]
-pub struct MountPlan(Arc<Vec<MountEntry>>, Arc<volume::Records>);
+pub struct MountPlan(Arc<Vec<MountEntry>>, Arc<volume::Records>, Arc<Vec<std::path::PathBuf>>);
 type MountEntry = (std::path::PathBuf, Option<(MountedKind, u64)>);
 
 struct Snapshot {
@@ -324,8 +324,13 @@ impl MountPlan {
     pub fn volume(&self, id: u64) -> Option<&Volume> {
         self.1.values().find(|row| row.key.mount == id)
     }
-    /// Resolve the deepest namespace mount, independent of presentation filters.
+    /// Return the deepest unambiguous prefix. A stacked mount cannot be
+    /// resolved by record order or mount ID. Do not guess which layer is
+    /// visible, even for a descendant that may belong to a hidden layer.
     pub fn at(&self, path: &Path) -> Option<&Volume> {
+        if self.2.iter().any(|point| path.starts_with(point)) {
+            return None;
+        }
         self.1
             .values()
             .filter(|row| path.starts_with(&row.point))
@@ -403,7 +408,16 @@ impl MountPlan {
             }
             mounts.push((path, kind.map(|k| (k, id))));
         }
-        Ok(Self(Arc::new(mounts), Arc::new(records)))
+        // Precompute ambiguous prefixes once per snapshot. Keep the hot
+        // lookup allocation-free and retain both records for fd lookups.
+        let mut seen = std::collections::BTreeSet::new();
+        let mut stacked = Vec::new();
+        for (point, _) in &mounts {
+            if !seen.insert(point) {
+                stacked.push(point.clone());
+            }
+        }
+        Ok(Self(Arc::new(mounts), Arc::new(records), Arc::new(stacked)))
     }
     /// Read mount metadata off the runtime thread.
     pub async fn load() -> Self {
@@ -430,7 +444,11 @@ impl MountPlan {
     /// Automatic thumbnails must not trigger remote or user-space I/O.
     #[must_use]
     pub fn allows_automatic_thumbnail(&self, uri: &hics_fm_core::Uri) -> bool {
-        !self.0.is_empty() && self.lookup(uri).is_none()
+        let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
+        !self.0.is_empty()
+            && !path.components().any(|part| part == std::path::Component::ParentDir)
+            && !self.2.iter().any(|point| path.starts_with(point))
+            && self.lookup(uri).is_none()
     }
 
     /// Return the most specific volume and its current Linux mount ID.
@@ -541,12 +559,39 @@ mod tests {
     }
 
     #[test]
+    fn stacked_mount_never_uses_record_order() -> std::io::Result<()> {
+        let local = "13 0 0:2 / /share rw - ext4 disk rw\n";
+        let remote = "12 0 0:1 / /share rw - nfs server:/ rw\n";
+        let child = "14 13 0:3 / /share/cache rw - ext4 disk rw\n";
+        for rows in [[local, remote, child], [remote, local, child]] {
+            let plan = MountPlan::read(rows.concat().as_bytes())?;
+            assert_eq!(plan.1.len(), 3, "all stacked rows must be parsed");
+            for path in ["/share", "/share/file", "/share/cache/file"] {
+                assert!(plan.at(Path::new(path)).is_none(), "ambiguous prefix for {path}");
+                let uri = hics_fm_core::Uri::from_absolute_bytes(path.as_bytes())
+                    .map_err(std::io::Error::other)?;
+                assert!(
+                    !plan.allows_automatic_thumbnail(&uri),
+                    "no speculative thumbnail through {path}"
+                );
+            }
+            assert!(plan.volume(12).is_some(), "descriptor lookup remains available");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn local_submount_does_not_join_parent_queue() -> Result<(), Box<dyn std::error::Error>> {
         let data =
             b"12 0 0:1 / /share rw - cifs server rw\n13 0 0:2 / /share/cache rw - ext4 disk rw\n";
         let plan = MountPlan::read(data.as_slice())?;
         let uri = |s| hics_fm_core::Uri::from_absolute_bytes(s);
         assert_eq!(plan.lookup(&uri(b"/share/cache/file")?), None);
+        assert!(plan.allows_automatic_thumbnail(&uri(b"/share/cache/file")?), "local child");
+        assert!(
+            !plan.allows_automatic_thumbnail(&uri(b"/share/cache/../file")?),
+            "parent traversal can leave the local child"
+        );
         assert_eq!(plan.lookup(&uri(b"/share/cache2/file")?), Some((MountedKind::Smb, 12)));
         Ok(())
     }

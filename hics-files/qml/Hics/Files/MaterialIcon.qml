@@ -5,6 +5,9 @@ import Hics.Files 1.0
 Text {
     id: glyph
     required property string symbol
+    // Repeated view delegates share Qt's glyph atlas. A layer per placeholder
+    // would otherwise split every grid batch when both thumbnail pages fill.
+    property bool batchGlyphs: false
     onSymbolChanged: cache.invalidate()
     onFontChanged: cache.invalidate()
     onColorChanged: cache.invalidate()
@@ -21,10 +24,10 @@ Text {
                         })
     // Qt rasterises curves at the window DPR. Cache a live layer only on
     // accelerated backends. The software renderer paints the glyph directly.
-    renderType: Text.CurveRendering
+    renderType: batchGlyphs ? Text.QtRendering : Text.CurveRendering
     // One cached texture per live symbol. Drop it synchronously on a key
     // change, even if the replacement has the same physical dimensions.
-    layer.enabled: cache.admitted && visible && GraphicsInfo.api !== GraphicsInfo.Software && width
+    layer.enabled: !batchGlyphs && cache.admitted && visible && GraphicsInfo.api !== GraphicsInfo.Software && width
                    > 0 && height > 0
     layer.textureSize: Qt.size(Math.ceil(width * cache.ratio), Math.ceil(height * cache.ratio))
     antialiasing: true

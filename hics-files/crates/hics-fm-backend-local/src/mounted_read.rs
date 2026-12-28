@@ -1,10 +1,15 @@
-//! Bounded positional reads on already pinned remote files. No path crosses exec.
+//! Bounded remote file operations. Paths stay out of argv and the environment.
+mod open;
+mod stat;
+mod stat_wire;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{
     OpContext, ReadRequest, VfsError,
     child_guard::{Kill, clean_descriptors},
 };
+pub(super) use open::open_remote;
 use rustix::process::{Pid, Signal};
+pub(super) use stat::{remote_stat, space_path};
 use std::{
     fs::File,
     io::{self, Read, Write},
@@ -28,27 +33,27 @@ static CHILDREN: Semaphore = Semaphore::const_new(4);
 // an extra /dev/null, which must not be whitelisted by clean_descriptors.
 // Queue exactly one pinned directory before exec on a fresh socket pair.
 fn space_channel(directory: &File) -> io::Result<Stdio> {
-    use rustix::net::{SendAncillaryBuffer, SendAncillaryMessage, SendFlags, sendmsg};
-    use std::{
-        mem::MaybeUninit,
-        os::{
-            fd::{AsFd, OwnedFd},
-            unix::net::UnixDatagram,
-        },
-    };
+    use std::os::{fd::OwnedFd, unix::net::UnixDatagram};
     let (writer, reader) = UnixDatagram::pair()?;
-    let handles = [directory.as_fd()];
-    let mut buffer = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
-    let mut control = SendAncillaryBuffer::new(&mut buffer);
-    if !control.push(SendAncillaryMessage::ScmRights(&handles))
-        || sendmsg(&writer, &[io::IoSlice::new(b"S")], &mut control, SendFlags::DONTWAIT)? != 1
-    {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
+    send_descriptor(&writer, directory)?;
     Ok(Stdio::from(OwnedFd::from(reader)))
 }
 
-fn space_directory(input: &io::Stdin) -> io::Result<std::os::fd::OwnedFd> {
+fn send_descriptor(writer: impl std::os::fd::AsFd, file: &File) -> io::Result<()> {
+    use rustix::net::{SendAncillaryBuffer, SendAncillaryMessage, SendFlags, sendmsg};
+    use std::{mem::MaybeUninit, os::fd::AsFd};
+    let handles = [file.as_fd()];
+    let mut buffer = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
+    let mut control = SendAncillaryBuffer::new(&mut buffer);
+    if !control.push(SendAncillaryMessage::ScmRights(&handles))
+        || sendmsg(writer, &[io::IoSlice::new(b"S")], &mut control, SendFlags::DONTWAIT)? != 1
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(())
+}
+
+fn receive_descriptor(input: impl std::os::fd::AsFd) -> io::Result<std::os::fd::OwnedFd> {
     use rustix::net::{RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, ReturnFlags, recvmsg};
     let mut buffer = [std::mem::MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
     let mut control = RecvAncillaryBuffer::new(&mut buffer);
@@ -84,16 +89,33 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
-    if operation == SPACE {
+    if operation == stat::FLAG {
+        if kind != FileType::Socket || length != stat_wire::MAX_BYTES {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return stat::serve(&input, &mut output, offset);
+    }
+    if operation == open::OPEN {
+        if kind != FileType::Socket || offset != 0 || length != 0 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return open::serve_open(&input, &mut output);
+    }
+    if operation == SPACE || operation == stat::SPACE_PATH {
         if kind != FileType::Socket || offset != 0 || length != crate::space::WIRE_BYTES {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         use std::os::fd::AsRawFd;
-        let directory = space_directory(&input)?;
-        if FileType::from_raw_mode(fstat(&directory)?.st_mode) != FileType::Directory {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
-        match crate::space::sample(directory.as_raw_fd(), true) {
+        let directory = if operation == SPACE {
+            let fd = receive_descriptor(&input)?;
+            if FileType::from_raw_mode(fstat(&fd)?.st_mode) != FileType::Directory {
+                return Err(io::ErrorKind::InvalidInput.into());
+            }
+            Ok(File::from(fd))
+        } else {
+            crate::space::open_directory(&open::receive_name(&input)?)
+        };
+        match directory.and_then(|dir| crate::space::sample(dir.as_raw_fd(), true)) {
             Ok(values) => {
                 output.write_all(&0_i32.to_le_bytes())?;
                 for value in values {
@@ -138,7 +160,7 @@ pub fn mounted_read_process() -> Option<ExitCode> {
     let mut args = std::env::args_os().skip(1);
     let flag = args.next();
     let operation = match flag.as_deref().and_then(std::ffi::OsStr::to_str) {
-        Some(op @ (FLAG | SPACE | DIRECTORY)) => op,
+        Some(op @ (FLAG | SPACE | DIRECTORY | open::OPEN | stat::FLAG | stat::SPACE_PATH)) => op,
         _ => {
             REGISTERED.store(allowed, Ordering::Release);
             return None;
@@ -244,6 +266,19 @@ async fn supervise(
 ) -> io::Result<Vec<u8>> {
     let permit = CHILDREN.acquire().await.map_err(|_| io::ErrorKind::Interrupted)?;
     // Queueing many reads must not duplicate a descriptor per waiter.
+    launch(permit, flag, offset, length, move || {
+        if flag == SPACE { space_channel(&file) } else { Ok(Stdio::from(file.try_clone()?)) }
+    })
+    .await
+}
+
+async fn launch(
+    permit: SemaphorePermit<'static>,
+    flag: &'static str,
+    offset: u64,
+    length: usize,
+    input: impl FnOnce() -> io::Result<Stdio> + Send + 'static,
+) -> io::Result<Vec<u8>> {
     let prepare = move || {
         let mut cmd = Command::new("/proc/self/exe");
         cmd.arg(flag)
@@ -252,11 +287,7 @@ async fn supervise(
             .arg(length.to_string())
             .current_dir("/")
             .env_clear()
-            .stdin(if flag == SPACE {
-                space_channel(&file)?
-            } else {
-                Stdio::from(file.try_clone()?)
-            })
+            .stdin(input()?)
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         Ok(cmd)
@@ -327,6 +358,25 @@ fn request(
                 result.map_err(|e| VfsError::from_io(e,&uri))
             }
         }
+    })
+}
+
+/// Resolve one mount snapshot per batch, before touching any target.
+/// A bind mount can cover one file without covering its siblings.
+pub(super) fn isolate(uris: &[Uri]) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    if !registered() {
+        return false;
+    }
+    let Ok(plan) = hics_fm_vfs::mounts::cached_plan() else {
+        return true;
+    };
+    uris.iter().any(|uri| {
+        let path = std::path::Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
+        // Uri preserves a/.. because a may be a symlink. A lexical mount
+        // prefix cannot tell which filesystem the kernel will cross here.
+        path.components().any(|c| c == std::path::Component::ParentDir)
+            || plan.at(path).is_none_or(|v| crate::listing_volume::network(&v.key.filesystem))
     })
 }
 

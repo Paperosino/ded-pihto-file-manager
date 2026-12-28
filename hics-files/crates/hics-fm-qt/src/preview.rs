@@ -257,27 +257,23 @@ impl qobject::PreviewModel {
         self.as_mut().rust_mut().cancellation = cancellation.clone();
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
-        let budget = if matches!(mode, PreviewMode::Prefetch | PreviewMode::Thumbnail) {
-            match parsed
-                .as_str()
-                .rsplit('.')
-                .next()
-                .unwrap_or_default()
-                .to_ascii_lowercase()
-                .as_str()
-            {
-                "nef" | "dng" | "cr2" | "arw" => Duration::from_secs(8),
-                "mp4" | "mov" | "mkv" | "avi" | "webm" => Duration::from_secs(6),
-                "mp3" | "ogg" | "flac" | "wav" => Duration::from_secs(4),
-                _ => mode.budget(),
-            }
-        } else {
-            mode.budget()
-        };
-        let start = schedule::boot();
-        let deadline = Instant::now() + budget;
+        let budget = thumbnail_jobs::budget(&parsed, mode);
+        let queued = schedule::boot();
+        let initial_deadline = Instant::now() + budget;
         runtime.spawn(async move {
+            let admission = if mode == PreviewMode::Thumbnail && !revision.is_empty() {
+                thumbnail_jobs::admit_row(&cancellation, queued).await.map(Some)
+            } else {
+                Ok(None)
+            };
+            if cancellation.is_cancelled() { return; }
+            let (start, deadline) = if matches!(admission, Ok(Some(_))) {
+                (schedule::boot(), Instant::now() + budget)
+            } else {
+                (queued, initial_deadline)
+            };
             let job = async {
+                admission.as_ref().map_err(|code| *code)?;
                 if mode==PreviewMode::Facts {return inspector::query(parsed,cancellation.clone()).await.map(|reply|(reply,None));}
                 let lease = schedule::policy(!matches!(mode, PreviewMode::Full | PreviewMode::Playback)).await?;
                 if schedule::expired(start,schedule::boot(),budget) { return Err("expired") }

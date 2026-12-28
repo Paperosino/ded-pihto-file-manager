@@ -16,6 +16,9 @@ Dialog {
     readonly property bool confirming: confirmEmpty.visible || purgeDialog.visible
                                        || conflictDialog.visible
     readonly property string accessibleName: qsTr("Trash")
+    readonly property string displayedError: trashModel.error === "trash_worker_failed"
+                                             ? qsTr("Trash operation failed. Refresh to check the result.")
+                                             : trashModel.error
     property Item returnFocusItem
 
     readonly property var entries: {
@@ -130,7 +133,7 @@ Dialog {
             if (!panel.awaitingListing || trashModel.busy || !panel.opened)
                 return;
             panel.awaitingListing = false;
-            panel.listingReady(trashModel.count, trashModel.error);
+            panel.listingReady(trashModel.count, panel.displayedError);
         }
     }
     onAboutToHide: awaitingListing = false
@@ -214,7 +217,7 @@ Dialog {
             Layout.topMargin: Theme.spaceM
             textFormat: Text.PlainText
             visible: trashModel.error.length > 0
-            text: trashModel.error
+            text: panel.displayedError
             color: Theme.error
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 3

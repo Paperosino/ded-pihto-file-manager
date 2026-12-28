@@ -178,6 +178,9 @@ impl Journal {
             return Err(JournalError::UnsafeFile);
         }
         let mut kept = raw;
+        // The verified segment and in-memory events must make exactly the
+        // same retention decisions. Compute membership only once per event.
+        let mut keep = Vec::new();
         if prefix {
             // The entire image matched. Only find the end of the retired
             // triplets, then copy the rest in one pass.
@@ -188,9 +191,10 @@ impl Journal {
             }
             kept.drain(..end);
         } else {
+            keep.extend(self.events.iter().map(|event| !expired.contains(&event.op)));
             retain_lines(
                 &mut kept,
-                self.events.iter().map(|event| (event, !expired.contains(&event.op))),
+                self.events.iter().zip(keep.iter().copied()),
                 self.image.is_none(),
             )?;
         }
@@ -232,9 +236,18 @@ impl Journal {
         self.file = replacement;
         self.bytes = kept.len();
         self.image = (kept.len() <= IMAGE_LIMIT).then_some(kept);
-        self.events.retain(|e| !expired.contains(&e.op));
-        self.states.retain(|id, _| !expired.contains(id));
-        self.last_steps.retain(|id, _| !expired.contains(id));
+        if prefix {
+            // only_clean_copies proved one ordered triplet per operation.
+            self.events.drain(..expired.len() * 3);
+        } else {
+            let mut retained = keep.into_iter();
+            self.events
+                .retain(|event| retained.next().unwrap_or_else(|| !expired.contains(&event.op)));
+        }
+        for id in expired {
+            self.states.remove(id);
+            self.last_steps.remove(id);
+        }
         Ok(true)
     }
 
@@ -546,8 +559,14 @@ mod tests {
             assert_eq!(lines.next(), Some(retained), "changed retained copy");
         }
         assert_eq!(lines.count(), 2, "expected exactly two new Begin records");
+        let expected_events = journal.events.clone();
+        let expected_states = journal.states.clone();
+        let expected_steps = journal.last_steps.clone();
         drop(journal);
         let reopened = Journal::open_existing(&path, limits)?;
+        assert_eq!(reopened.events, expected_events);
+        assert_eq!(reopened.states, expected_states);
+        assert_eq!(reopened.last_steps, expected_steps);
         assert_eq!(reopened.state(recent[0]), None);
         assert_eq!(reopened.state(recent[1]), None);
         assert_eq!(reopened.state(recent[2]), Some(State::Committed));

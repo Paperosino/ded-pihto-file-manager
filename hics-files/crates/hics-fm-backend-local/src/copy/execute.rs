@@ -37,7 +37,7 @@ struct WindowTarget<'a> {
     root: &'a File,
     parent: &'a [u8],
     name: CString,
-    fd: &'a std::sync::Arc<File>,
+    fd: &'a File,
     identity: hics_fm_vfs::LocalIdentity,
     descriptors: &'a mut Option<crate::namespace::ProcDirectory>,
 }
@@ -250,14 +250,17 @@ fn execute(
             .batch_directory
             .as_ref()
             .filter(|(dir, _)| dir.local_bytes() == target_parent)
-            .map(|(_, fd)| fd)
+            .map(|(_, fd)| fd.as_ref())
             .zip(options.expected_target_parent)
     });
+    // The context pins the batch directory through publication and sync.
+    let owned_target;
     let target = if let Some((fd, expected)) = shared {
         check_directory(target_parent, expected, to)?;
-        fd.clone()
+        fd
     } else {
-        std::sync::Arc::new(crate::namespace::open(target_parent, to)?)
+        owned_target = crate::namespace::open(target_parent, to)?;
+        &owned_target
     };
     if let Some(expected) = options.expected_target_parent {
         let actual = crate::sys::stat_at(
@@ -276,17 +279,18 @@ fn execute(
         Some(decision) => decision,
         None => {
             context.blocking_copy_step()?;
-            let space = crate::space::measured(&target, to)?;
+            let space = crate::space::measured(target, to)?;
             crate::space_mode::for_space(initial.size(), space)
         },
     };
-    let map_target = |e| crate::name_policy::leaf_error(e, &target, target_name.as_bytes(), to);
+    let map_target = |e| crate::name_policy::leaf_error(e, target, target_name.as_bytes(), to);
+    let owned_sync;
     let sync_directory = if options.strict_durability && shared.is_some() {
-        Some(target.clone())
+        Some(target)
     } else if options.strict_durability {
-        Some(std::sync::Arc::new(
-            opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0).map_err(map_target)?,
-        ))
+        owned_sync =
+            opened(target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0).map_err(map_target)?;
+        Some(&owned_sync)
     } else {
         None
     };
@@ -302,14 +306,14 @@ fn execute(
             return Err(VfsError::insufficient_space(to, decision.needed_bytes));
         }
         opened(
-            &target,
+            target,
             &target_name,
             libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC,
             0o600,
         )
         .map_err(map_target)?
     } else {
-        match opened(&target, c".", libc::O_TMPFILE | libc::O_RDWR, 0o600) {
+        match opened(target, c".", libc::O_TMPFILE | libc::O_RDWR, 0o600) {
             Ok(file) => file,
             Err(error)
                 if matches!(
@@ -322,7 +326,7 @@ fn execute(
                 // descriptor and no-clobber link/rename; the payload is never visible
                 // under the final name before verification.
                 context.check()?;
-                let (stage, file) = nfs_stage::Stage::create(&target).map_err(map_target)?;
+                let (stage, file) = nfs_stage::Stage::create(target).map_err(map_target)?;
                 named_stage = Some(stage);
                 file
             },
@@ -506,17 +510,12 @@ fn execute(
         // Sticky is part of the ordinary source mode, not a privilege-bearing bit.
         // `preserve_mode` keeps it; dropping it here would silently change the mode.
         let mode = if options.preserve_mode { initial.mode() & 0o1777 } else { 0o600 };
-        let mut special_bits_cleared = false;
-        let special = if !options.preserve_mode {
-            0
-        } else if !owner_denied && owner_matches()? {
-            initial.mode() & 0o6000
-        } else {
-            // Never turn a foreign SUID/SGID file into an executable for the
-            // copying user's owner/group. The requirement is to clear and report.
-            special_bits_cleared = initial.mode() & 0o6000 != 0;
-            0
-        };
+        let (special, special_bits_cleared) = privilege::special_mode(
+            initial.mode(),
+            options.preserve_mode,
+            owner_denied,
+            owner_matches,
+        )?;
         let mut warnings = extra.apply(&output, to, context)?;
         checkpoint(Checkpoint::MetadataApplied);
         context.check()?;
@@ -647,10 +646,10 @@ fn execute(
             check_directory(target_parent, expected, to)?;
             context.check()?;
         }
-        let via_proc = || descriptors.publish(&output, &target, &target_name);
+        let via_proc = || descriptors.publish(&output, target, &target_name);
         if named_stage.is_none() {
             use rustix::fs::{AtFlags, linkat};
-            let link = linkat(&output, c"", &*target, target_name.as_c_str(), AtFlags::EMPTY_PATH);
+            let link = linkat(&output, c"", target, target_name.as_c_str(), AtFlags::EMPTY_PATH);
             finish_anonymous_link(link, via_proc)
         } else {
             via_proc()
@@ -876,7 +875,13 @@ mod tests {
         }
         let mut current = 0;
         let mut swap = Ok(());
+        let (_, directory) = context.batch_directory.as_ref().ok_or("missing batch directory")?;
+        let mut stages = 0;
         let results = private_window(files, &context, |point| {
+            if point == Checkpoint::StageOpened {
+                assert_eq!(Arc::strong_count(directory), 1);
+                stages += 1;
+            }
             if point == Checkpoint::SourcePinned && swap.is_ok() {
                 let src = root.path().join(current.to_string());
                 swap = fs::rename(&src, root.path().join("old"))
@@ -886,6 +891,7 @@ mod tests {
         })?;
         swap?;
         assert_eq!(current, 64, "did not pin every source: {results:?}");
+        assert_eq!(stages, 64);
         assert_eq!(results.len(), 64, "window stopped at a replaced name");
         for (n, result) in (0..64u8).zip(results) {
             result?;

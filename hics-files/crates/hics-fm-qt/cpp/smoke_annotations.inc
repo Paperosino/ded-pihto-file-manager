@@ -104,6 +104,11 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_ANNOTATION")) {
     const int status = metadata->property("annotationStatus").toInt();
     if (status == 1 || metadata->property("busy").toBool()) { advance(7); return; }
     const int expected = qEnvironmentVariableIntValue("HICS_FM_TEST_EXPECT_ERROR");
+    if (expected == 8 && editor->property("issue").toString()
+        != QStringLiteral("Сервер NFS ограничивает изменение метаданных файла.")) {
+        failEdit("missing localized server refusal");
+        return;
+    }
     if (status != expected || editor->property("visible").toBool() != (expected != 0)
         || (expected && (editor->property("issue").toString().isEmpty() || !revealed("annotationIssue")))
         || !metadata->property("error").toString().isEmpty()

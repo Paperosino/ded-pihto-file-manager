@@ -9,8 +9,23 @@ mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
-printf %s "Keyboard preview fixture" >"$base/home/sample.txt"
-g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/preview.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+probe=qa/keyboard/preview.cpp
+if [[ ${3:-} == folder-source ]]; then
+    probe=qa/keyboard/folder-preview.cpp
+    cp qml/Hics/Files/{QuickView,FileView}.qml "$base/"
+    mkdir "$base/home/folder" "$base/home/empty"
+    touch "$base/home/folder/a" "$base/home/folder/b"
+elif [[ ${3:-} == navigation-source || ${3:-} == navigation ]]; then
+    probe=qa/keyboard/navigation-keys.cpp
+    if [[ $3 == navigation-source ]]; then
+        cp qml/Hics/Files/HicsFileManager.qml "$base/"
+    fi
+    mkdir "$base/home/child" "$base/gone"
+    touch "$base/home/child/leaf" "$base/gone/sentinel"
+else
+    printf %s "Keyboard preview fixture" >"$base/home/sample.txt"
+fi
+g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
@@ -23,4 +38,11 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/preview.log" >&2; then
     exit 1
 fi
-grep "^PASS preview " "$base/preview.log"
+if [[ ${3:-} == navigation-source || ${3:-} == navigation ]]; then
+    bash qa/keyboard/check-tab-recovery.sh "$base"
+fi
+case ${3:-} in
+    navigation-source) grep "^PASS navigation source " "$base/preview.log" ;;
+    navigation) grep "^PASS navigation packaged " "$base/preview.log" ;;
+    *) grep "^PASS preview " "$base/preview.log" ;;
+esac

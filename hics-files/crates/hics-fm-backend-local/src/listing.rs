@@ -91,9 +91,19 @@ pub(super) fn observe_entries(
     options: &ListOptions,
     maintenance: Option<&hics_fm_vfs::mounts::Maintenance>,
     context: &OpContext,
-) -> Result<Vec<bool>, VfsError> {
+) -> Result<[bool; sys::stat_batch::WIDTH], VfsError> {
+    if entries.len() > sys::stat_batch::WIDTH {
+        return Err(VfsError::InvalidInput("oversized listing chunk".into()));
+    }
     let needs = |e: &DirEntry| options.stat_all || e.kind == EntryKind::Unknown;
-    let names: Vec<_> = entries.iter().filter(|e| needs(e)).map(|e| e.name.as_bytes()).collect();
+    let mut storage = [b"".as_slice(); sys::stat_batch::WIDTH];
+    let mut used = 0;
+    for (name, entry) in storage.iter_mut().zip(entries.iter().filter(|e| needs(e))) {
+        *name = entry.name.as_bytes();
+        used += 1;
+    }
+    let names =
+        storage.get(..used).ok_or_else(|| VfsError::InvalidInput("invalid stat batch".into()))?;
     if let Some(scan) = maintenance {
         scan.checkpoint(context)?;
     }
@@ -101,12 +111,11 @@ pub(super) fn observe_entries(
     let mask = if options.persistent_identity { sys::LAZY_MASK } else { sys::LISTING_MASK };
     let _timer = hics_fm_vfs::telemetry::StatBatchTimer::start(names.len());
     let mut replies =
-        batch.observe(fd, &names, options.stat_sync, mask, context).map(Vec::into_iter);
-    let mut keep = Vec::with_capacity(entries.len());
-    for entry in entries {
+        batch.observe(fd, names, options.stat_sync, mask, context).map(Vec::into_iter);
+    let mut keep = [true; sys::stat_batch::WIDTH];
+    for (entry, visible) in entries.iter_mut().zip(&mut keep) {
         context.blocking_copy_step()?;
         if !needs(entry) {
-            keep.push(true);
             continue;
         }
         let reply = match replies.as_mut() {
@@ -126,8 +135,7 @@ pub(super) fn observe_entries(
                 entry.apply_observation(&meta);
             },
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                keep.push(false);
-                continue;
+                *visible = false;
             },
             // Keep the dirent, never invent a size or identity. Device and I/O
             // errors still terminate the scan. Mutation plans stay strict.
@@ -147,7 +155,6 @@ pub(super) fn observe_entries(
                     ) => {},
             Err(error) => return Err(VfsError::from_io(error, uri)),
         }
-        keep.push(true);
     }
     Ok(keep)
 }
@@ -338,21 +345,16 @@ pub(super) fn list_directory(
         let mut pending = pending.into_iter();
         while !pending.as_slice().is_empty() {
             let width = if remote { 1 } else { pending.len().min(sys::stat_batch::WIDTH) };
-            let mut chunk: Vec<_> = pending.by_ref().take(width).collect();
+            // Observe the next bounded slice in place. Consume exactly these
+            // rows only after releasing the remote metadata permit.
+            let (chunk, _) = pending.as_mut_slice().split_at_mut(width);
             let keep = {
                 let _slot = remote.then(|| listing_volume::Permit::acquire(context)).transpose()?;
-                let keep = observe_entries(
-                    &mut batch,
-                    fd,
-                    &mut chunk,
-                    uri,
-                    &policy,
-                    maintenance,
-                    context,
-                )?;
+                let keep =
+                    observe_entries(&mut batch, fd, chunk, uri, &policy, maintenance, context)?;
                 observe(ListStep::Attributes);
                 context.check()?;
-                for entry in &mut chunk {
+                for entry in chunk {
                     if entry.kind == EntryKind::Symlink {
                         observe(ListStep::Link);
                         context.check()?;
@@ -380,7 +382,7 @@ pub(super) fn list_directory(
                 }
                 keep
             };
-            for (entry, visible) in chunk.into_iter().zip(keep) {
+            for (entry, visible) in pending.by_ref().take(width).zip(keep) {
                 if !visible {
                     continue;
                 }
@@ -409,6 +411,48 @@ pub(super) fn list_directory(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mixed_listing_keeps_observations_aligned() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let directory = std::fs::File::open(root.path())?;
+        std::fs::write(root.path().join("live"), b"abc")?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let mut options = ListOptions::default();
+        options.stat_all = false;
+        let mut entries = Vec::new();
+        for index in 0..=sys::stat_batch::WIDTH {
+            let (name, kind) = match index % 3 {
+                0 => ("known", EntryKind::File),
+                1 => ("missing", EntryKind::Unknown),
+                _ => ("live", EntryKind::Unknown),
+            };
+            entries.push(DirEntry::new(
+                EntryId(index as u64),
+                EntryName::new(name.as_bytes().to_vec())?,
+                kind,
+            ));
+        }
+        let mut batch = sys::stat_batch::Batch::default();
+        let mut inspect = |rows: &mut [DirEntry]| {
+            observe_entries(&mut batch, directory.as_raw_fd(), rows, &uri, &options, None, &context)
+        };
+        assert!(
+            matches!(inspect(&mut entries), Err(VfsError::InvalidInput(_))),
+            "a batch exceeding the stat width must return InvalidInput"
+        );
+        assert!(
+            entries.pop().is_some(),
+            "expected an extra entry to remove before retrying at the stat width"
+        );
+        let visible = inspect(&mut entries)?;
+        for (index, entry) in entries.iter().enumerate() {
+            assert_eq!(visible[index], index % 3 != 1);
+            assert_eq!(entry.size, (index % 3 == 2).then_some(3));
+        }
+        Ok(())
+    }
 
     #[test]
     fn unknown_dirent_uses_nofollow_stat_even_without_eager_metadata()

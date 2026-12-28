@@ -144,6 +144,31 @@ impl<'a> Document<'a> {
         self.parent.sync_all()
     }
 }
+
+#[test]
+fn linked_inputs_reanchor_and_refuse_magic_targets() -> io::Result<()> {
+    use std::{
+        fs,
+        os::{fd::AsRawFd, unix::fs::symlink},
+    };
+    let temp = tempfile::tempdir()?;
+    let cfg = temp.path().join("cfg");
+    fs::create_dir(&cfg)?;
+    let target = temp.path().join("external");
+    fs::write(&target, b"data")?;
+    let held = File::open(&target)?;
+    let link = cfg.join("input");
+    for name in [Path::new("../external"), target.as_path()] {
+        symlink(name, &link)?;
+        assert_eq!(super::read_bounded(&link, 4)?.as_deref(), Some(b"data".as_slice()));
+        assert!(super::read_bounded(&link, 3).is_err(), "byte limit bypass");
+        fs::remove_file(&link)?;
+    }
+    symlink(format!("/proc/thread-self/fd/{}", held.as_raw_fd()), &link)?;
+    assert!(super::read_bounded(&link, 4).is_err(), "read a magic target");
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -176,28 +201,4 @@ mod tests {
         assert_eq!(fs::read(&path)?, b"foreign");
         Ok(())
     }
-}
-
-#[test]
-fn linked_inputs_reanchor_and_refuse_magic_targets() -> io::Result<()> {
-    use std::{
-        fs,
-        os::{fd::AsRawFd, unix::fs::symlink},
-    };
-    let temp = tempfile::tempdir()?;
-    let cfg = temp.path().join("cfg");
-    fs::create_dir(&cfg)?;
-    let target = temp.path().join("external");
-    fs::write(&target, b"data")?;
-    let held = File::open(&target)?;
-    let link = cfg.join("input");
-    for name in [Path::new("../external"), target.as_path()] {
-        symlink(name, &link)?;
-        assert_eq!(super::read_bounded(&link, 4)?.as_deref(), Some(b"data".as_slice()));
-        assert!(super::read_bounded(&link, 3).is_err(), "byte limit bypass");
-        fs::remove_file(&link)?;
-    }
-    symlink(format!("/proc/thread-self/fd/{}", held.as_raw_fd()), &link)?;
-    assert!(super::read_bounded(&link, 4).is_err(), "read a magic target");
-    Ok(())
 }

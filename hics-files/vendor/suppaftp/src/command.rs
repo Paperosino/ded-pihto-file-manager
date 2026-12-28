@@ -106,6 +106,18 @@ pub enum ProtectionLevel {
 }
 
 impl Command {
+    /// Serialize exactly one control line, without echoing private arguments in errors.
+    pub(crate) fn control_line(&self) -> crate::FtpResult<String> {
+        let wire = self.to_string();
+        match wire.strip_suffix("\r\n") {
+            Some(body) if !body.contains(['\r', '\n']) => Ok(wire),
+            _ => Err(crate::FtpError::ConnectionError(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "invalid FTP control line",
+            ))),
+        }
+    }
+
     fn encode_eprt(addr: &SocketAddr) -> String {
         let (protocol, network_addr, tcp_port) = match addr {
             SocketAddr::V4(addr) => (1, addr.ip().to_string(), addr.port()),

@@ -4,8 +4,10 @@
 #include <QTest>
 #include <QTimer>
 #include <atomic>
+#include <cstring>
 #include <dlfcn.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 
 // Hold only the reply from a successful write to the selected inode.
 static std::atomic<int> gate{0};
@@ -36,9 +38,12 @@ extern "C" int fchmod(int fd, mode_t mode) noexcept {
     return hold(fd, real(fd, mode), 1);
 }
 
-extern "C" int acl_set_fd(int fd, void *acl) {
-    static auto real = reinterpret_cast<decltype(&acl_set_fd)>(dlsym(RTLD_NEXT, "acl_set_fd"));
-    return hold(fd, real(fd, acl), 2);
+extern "C" int fsetxattr(int fd, const char *name, const void *value, size_t size, int flags) noexcept {
+    static auto real = reinterpret_cast<decltype(&fsetxattr)>(dlsym(RTLD_NEXT, "fsetxattr"));
+    const int result = real(fd, name, value, size, flags);
+    if (result == 0 && gate == -2 && std::strcmp(name, "system.posix_acl_access") == 0)
+        return hold(fd, result, 2);
+    return result;
 }
 
 static QQuickItem *visibleItem(QQuickItem *parent, const QString &name) {

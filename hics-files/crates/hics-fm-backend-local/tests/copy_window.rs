@@ -231,3 +231,35 @@ async fn private_window_preserves_empty_dense_and_trailing_hole_lengths() -> Tes
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn private_window_compares_exact_leaf_bytes_under_one_parent() -> TestResult {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    let root = tempfile::tempdir()?;
+    let (ctx, mut files) = fixture(root.path())?;
+    let dst = root.path().join("out");
+    let left = dst.join(OsStr::from_bytes(b"item-\xff"));
+    let right = dst.join(OsStr::from_bytes(b"item-\xfe"));
+    files[0].1 = uri(&left)?;
+    files[1].1 = uri(&right)?;
+    files[2].1 = uri(&root.path().join("other"))?;
+    assert!(
+        LocalBackend.copy_private_window(&files, ctx.child()).await?.is_empty(),
+        "the private copy window must decline destinations in different directories"
+    );
+    assert_eq!(fs::read_dir(&dst)?.count(), 0);
+    files[2].1 = uri(&left)?;
+    assert!(
+        LocalBackend.copy_private_window(&files, ctx.child()).await?.is_empty(),
+        "the private copy window must decline duplicate destination names"
+    );
+    assert_eq!(fs::read_dir(&dst)?.count(), 0);
+    let results = LocalBackend.copy_private_window(&files[..2], ctx).await?;
+    assert!(
+        matches!(results.as_slice(), [Ok(_), Ok(_)]),
+        "both copies must succeed for byte-distinct non-UTF-8 names in one directory"
+    );
+    assert_eq!(fs::read(left)?, b"a");
+    assert_eq!(fs::read(right)?, b"b");
+    Ok(())
+}

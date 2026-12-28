@@ -226,9 +226,9 @@ Dialog {
             }
             Label {
                 id: feedback
-                onTextChanged: if (text.length)
+                onTextChanged: if (feedback.text.length)
                                    Qt.callLater(editor.reveal, feedback)
-                onHeightChanged: if (text.length)
+                onHeightChanged: if (feedback.text.length)
                                      Qt.callLater(editor.reveal, feedback)
                 font.pixelSize: Theme.fontNormal
                 Layout.fillWidth: true

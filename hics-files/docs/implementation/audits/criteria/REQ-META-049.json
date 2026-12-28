@@ -23,11 +23,11 @@
       "route": "docs/implementation/audits/OWNER-FD-6b064049.md",
       "check": "test-owner-boundary.py и test-copy-metadata-order.py на CLI",
       "expected": "Только дочерний помощник вызывает fchown",
-      "observed": "d7a5c2d7 / f6d451fc. На 1d38777f копирование напрямую вызывало fchown. Теперь сканер прошёл 687 файлов, отдельная обвязка Rust подтвердила EPERM и смену группы.",
+      "observed": "d7a5c2d7 / f6d451fc. На 1d38777f копирование напрямую вызывало fchown. Теперь сканер прошёл 687 файлов, отдельная обвязка Rust подтвердила EPERM и смену группы. Нативный код bf6ed6b9 прошёл 6 CTest и KVM policy, GUI с готовым бинарником прошёл file. См. docs/implementation/OWNERSHIP.md.",
       "verdict": "NOT RUN",
       "probes": [],
       "basis": "",
-      "reason": "Для сквозной приёмки текущей ревизии остаются проверки Rust, CLI и KVM по маршруту отчёта."
+      "reason": "Остаётся сквозная проверка единой ревизии Rust, CLI и GUI. SHA исходников готового приложения не подтверждён."
     }
   ],
   "criteria_change": "Уточнена граница проверки fd на d7a5c2d7 и f6d451fc."

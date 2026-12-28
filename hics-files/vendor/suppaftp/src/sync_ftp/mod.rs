@@ -731,7 +731,6 @@ where
 
     /// Execute a command on the server and return the response
     pub fn site(&mut self, command: impl ToString) -> FtpResult<Response> {
-        debug!("Sending SITE command: {}", command.to_string());
         self.perform(Command::Site(command.to_string()))?;
         self.read_response(Status::CommandOk)
     }
@@ -743,7 +742,6 @@ where
         expected_code: &[Status],
     ) -> FtpResult<Response> {
         let command = command.to_string();
-        debug!("Sending custom command: {}", command);
         self.perform(Command::Custom(command))?;
         self.read_response_in(expected_code)
     }
@@ -846,7 +844,7 @@ where
 
     /// Write data to stream with command to perform
     fn perform(&mut self, command: Command) -> FtpResult<()> {
-        let command = command.to_string();
+        let command = command.control_line()?;
 
         let stream = self.reader.get_mut();
         stream

@@ -581,6 +581,28 @@ async fn watch(token: CancellationToken, notify: impl Fn()) -> io::Result<()> {
         // Re-register all ancestors after rename/removal; no file-only watcher is lost.
     }
 }
+
+#[test]
+fn section_state_is_bounded_and_never_redirects() -> io::Result<()> {
+    use std::{fs, os::unix::fs::symlink};
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("bookmarks.toml");
+    let data = temp.path().join("places-sections");
+    assert_eq!(section_state(&path, None)?, 0);
+    assert_eq!(fs::read_dir(temp.path())?.count(), 0);
+    assert_eq!(section_state(&path, Some(8))?, 8);
+    assert_eq!(section_state(&path, Some(2))?, 10);
+    assert_eq!(fs::read(&data)?, [1, 10]);
+    fs::write(&data, [1, 10, 0])?;
+    assert!(section_state(&path, Some(4)).is_err(), "oversized state accepted");
+    fs::rename(&data, &path)?;
+    symlink(&path, &data)?;
+    assert!(section_state(&path, None).is_err(), "redirected section read");
+    assert!(section_state(&path, Some(2)).is_err(), "redirected section write");
+    assert_eq!(fs::read(&path)?, [1, 10, 0]);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -684,25 +706,4 @@ show_in_places=true
             "English fallback for Documents missing: {rows:?}"
         );
     }
-}
-
-#[test]
-fn section_state_is_bounded_and_never_redirects() -> io::Result<()> {
-    use std::{fs, os::unix::fs::symlink};
-    let temp = tempfile::tempdir()?;
-    let path = temp.path().join("bookmarks.toml");
-    let data = temp.path().join("places-sections");
-    assert_eq!(section_state(&path, None)?, 0);
-    assert_eq!(fs::read_dir(temp.path())?.count(), 0);
-    assert_eq!(section_state(&path, Some(8))?, 8);
-    assert_eq!(section_state(&path, Some(2))?, 10);
-    assert_eq!(fs::read(&data)?, [1, 10]);
-    fs::write(&data, [1, 10, 0])?;
-    assert!(section_state(&path, Some(4)).is_err(), "oversized state accepted");
-    fs::rename(&data, &path)?;
-    symlink(&path, &data)?;
-    assert!(section_state(&path, None).is_err(), "redirected section read");
-    assert!(section_state(&path, Some(2)).is_err(), "redirected section write");
-    assert_eq!(fs::read(&path)?, [1, 10, 0]);
-    Ok(())
 }

@@ -136,6 +136,10 @@ fn entry_json(entry: &trash::TrashEntry) -> serde_json::Value {
 /// clearing entries from real mounted volumes. Use the same ownership
 /// validation as ordinary discovery, even when the home trash is synthetic.
 fn visible_trashes() -> Vec<trash::TrashLocation> {
+    #[cfg(test)]
+    if panic_probe_enabled() {
+        return Vec::new();
+    }
     if std::env::args_os().any(|arg| arg == "--smoke-test") {
         return trash::home_trash()
             .filter(|root| trash::usable_existing_trash(root, trash::current_uid()))
@@ -202,13 +206,33 @@ fn read_trash() -> Result<(serde_json::Value, serde_json::Value), String> {
     Ok((serde_json::Value::Array(rows), serde_json::json!(problems)))
 }
 
+fn job_trashes(
+    cx: &hics_fm_vfs::OpContext,
+) -> Result<Vec<trash::TrashLocation>, hics_fm_vfs::VfsError> {
+    cx.check()?;
+    if std::env::args_os().any(|arg| arg == "--smoke-test") {
+        return Ok(visible_trashes());
+    }
+    trash::discover_all_with_context(cx)
+}
+
 /// Re-read all visible locations and require the record selected in the panel.
 fn find_entry(key: &str, stop: &CancellationToken) -> Result<Option<trash::TrashEntry>, String> {
-    for location in visible_trashes() {
+    let cx = job_context(stop);
+    let locations = match job_trashes(&cx) {
+        Ok(locations) => locations,
+        Err(hics_fm_vfs::VfsError::Cancelled) if stop.is_cancelled() => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    for location in locations {
         if stop.is_cancelled() {
             return Ok(None);
         }
-        let Ok((entries, _)) = trash::list(&location) else { continue };
+        let (entries, _) = match trash::list_with_context(&location, &cx) {
+            Ok(list) => list,
+            Err(hics_fm_vfs::VfsError::Cancelled) if stop.is_cancelled() => return Ok(None),
+            Err(_) => continue,
+        };
         for entry in entries {
             if stop.is_cancelled() {
                 return Ok(None);
@@ -222,10 +246,13 @@ fn find_entry(key: &str, stop: &CancellationToken) -> Result<Option<trash::Trash
 }
 
 /// Alternative path next to the original: `name (restored).ext`, then numbered.
-fn alternative_path(original: &Path) -> std::io::Result<PathBuf> {
+fn alternative_path(original: &Path, stop: &CancellationToken) -> std::io::Result<PathBuf> {
     let parent = original.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
     let stem = original.file_stem().ok_or(std::io::ErrorKind::InvalidInput)?;
     for counter in 1..=100 {
+        if stop.is_cancelled() {
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
         let mut leaf = stem.to_os_string();
         if counter == 1 {
             leaf.push(" (restored)");
@@ -237,7 +264,11 @@ fn alternative_path(original: &Path) -> std::io::Result<PathBuf> {
             leaf.push(extension);
         }
         let candidate = parent.join(leaf);
-        match candidate.symlink_metadata() {
+        let result = candidate.symlink_metadata();
+        if stop.is_cancelled() {
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
+        match result {
             Ok(_) => {},
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(candidate),
             Err(e) => return Err(e),
@@ -280,7 +311,15 @@ async fn restore_confirmed(
     let prepared = tokio::task::spawn_blocking(move || {
         let Some(entry) = find_entry(&lookup, &stop)? else { return Ok(None) };
         let destination = match alternative {
-            None => alternative_path(&entry.original).map_err(|e| e.to_string())?,
+            None => match alternative_path(&entry.original, &stop) {
+                Ok(path) => path,
+                Err(error)
+                    if error.kind() == std::io::ErrorKind::Interrupted && stop.is_cancelled() =>
+                {
+                    return Ok(None);
+                },
+                Err(error) => return Err(error.to_string()),
+            },
             Some(name) if name.is_empty() => entry.original.clone(),
             Some(name) => PathBuf::from(name),
         };
@@ -341,11 +380,23 @@ async fn purge_confirmed(
             return Err("duplicate trash key".to_owned());
         }
         let mut matched = Vec::new();
-        for location in visible_trashes() {
+        let cx = job_context(&stop);
+        let locations = match job_trashes(&cx) {
+            Ok(locations) => locations,
+            Err(hics_fm_vfs::VfsError::Cancelled) if stop.is_cancelled() => return Ok(Vec::new()),
+            Err(error) => return Err(error.to_string()),
+        };
+        for location in locations {
             if stop.is_cancelled() {
                 return Ok(Vec::new());
             }
-            let (items, _) = trash::list(&location).map_err(|e| e.to_string())?;
+            let (items, _) = match trash::list_with_context(&location, &cx) {
+                Ok(list) => list,
+                Err(hics_fm_vfs::VfsError::Cancelled) if stop.is_cancelled() => {
+                    return Ok(Vec::new());
+                },
+                Err(error) => return Err(error.to_string()),
+            };
             for entry in items {
                 if stop.is_cancelled() {
                     return Ok(Vec::new());
@@ -404,7 +455,7 @@ fn blocking_failure(op_id: &'static str, error: tokio::task::JoinError) -> Strin
     if error.is_panic() {
         tracing::error!(target: "hics_files", op_id, "background task panicked");
     }
-    "trash worker failed".to_owned()
+    "trash_worker_failed".to_owned()
 }
 
 async fn guarded_job<T>(
@@ -413,7 +464,7 @@ async fn guarded_job<T>(
 ) -> Result<T, String> {
     crate::worker::recover_worker(op_id, job)
         .await
-        .unwrap_or_else(|()| Err("trash worker failed".to_owned()))
+        .unwrap_or_else(|()| Err("trash_worker_failed".to_owned()))
 }
 
 enum Job {
@@ -474,7 +525,8 @@ impl qobject::TrashModel {
             },
         }
         let qt = self.qt_thread();
-        runtime.spawn(async move {
+        let fallback = self.qt_thread();
+        let work = async move {
             let outcome = job.await;
             if restoring {
                 let cancelled = matches!(outcome, Ok(None));
@@ -537,6 +589,21 @@ impl qobject::TrashModel {
                     model.as_mut().restored(&folder);
                 }
             }));
+        };
+        runtime.spawn(async move {
+            // Cover the snapshot and progress bookkeeping outside the mutation guard.
+            if crate::worker::recover_worker("trash.job", work).await.is_err() {
+                crate::delivery(fallback.queue(move |mut model| {
+                    crate::require_gui_thread();
+                    model.as_mut().set_error(QString::from("trash_worker_failed"));
+                    model.as_mut().set_restore_cancelled(false);
+                    model.as_mut().set_restore_stopping(false);
+                    model.as_mut().set_restore_active(false);
+                    model.as_mut().set_purge_cancelled(false);
+                    model.as_mut().set_purge_active(false);
+                    model.as_mut().set_busy(false);
+                }));
+            }
         });
     }
 
@@ -554,6 +621,17 @@ impl qobject::TrashModel {
 
     fn start_restore(self: Pin<&mut Self>, key: String, alternative: Option<String>) {
         let token = CancellationToken::new();
+        #[cfg(test)]
+        if panic_probe_enabled() && key == "arc024-fault" {
+            let stop = token.clone();
+            return self.start_job(
+                async move {
+                    stop.cancelled().await;
+                    std::panic::resume_unwind(Box::new("private payload"))
+                },
+                Job::Restore(token),
+            );
+        }
         let job = restore_confirmed(key, alternative, token.clone());
         self.start_job(guarded_job("trash.restore", job), Job::Restore(token));
     }
@@ -590,6 +668,11 @@ impl qobject::TrashModel {
             let mut last = std::time::Instant::now();
             // Keep the committed count outside the unwind boundary.
             let result = guarded_job("trash.purge", async {
+                #[cfg(test)]
+                if panic_probe_enabled() {
+                    work.cancelled().await;
+                    std::panic::resume_unwind(Box::new("private payload"))
+                }
                 match keys.await {
                     Ok(keys) if i32::try_from(keys.len()) == Ok(total) => {
                         purge_confirmed(keys, &work, || {
@@ -669,8 +752,61 @@ impl qobject::TrashModel {
 }
 
 #[cfg(test)]
+pub(crate) fn panic_probe_enabled() -> bool {
+    std::env::var_os("HICS_FM_PROGRESS_QT_CHILD").is_some()
+}
+
+#[cfg(test)]
 mod tests {
     use super::alternative_path;
+
+    #[test]
+    fn panic_progress_qt() -> Result<(), Box<dyn std::error::Error>> {
+        if !super::panic_probe_enabled() {
+            let fixture = tempfile::tempdir()?;
+            let page = fixture.path().join("Progress.qml");
+            let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../qa/restore-progress/panic_progress.qml");
+            std::fs::copy(source, &page)?;
+            let output = std::process::Command::new(std::env::current_exe()?)
+                .args(["--exact", "trash_model::tests::panic_progress_qt", "--test-threads=1"])
+                .env("HICS_FM_PROGRESS_QT_CHILD", page)
+                .env("XDG_DATA_HOME", fixture.path().join("data"))
+                .env("XDG_CACHE_HOME", fixture.path().join("cache"))
+                .env("XDG_CONFIG_HOME", fixture.path().join("config"))
+                .env("XDG_STATE_HOME", fixture.path().join("state"))
+                .env("XDG_RUNTIME_DIR", fixture.path())
+                .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+                .env("HOME", fixture.path())
+                .env("QT_QPA_PLATFORM", "offscreen")
+                .env("QT_QUICK_BACKEND", "software")
+                .env("QML_DISABLE_DISK_CACHE", "1")
+                .output()?;
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success() && stdout.contains("1 passed"),
+                "Qt child failed: {stdout} {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return Ok(());
+        }
+        let page = std::env::var("HICS_FM_PROGRESS_QT_CHILD")?;
+        let url = cxx_qt_lib::QUrl::from_local_file(&super::QString::from(&page));
+        let runtime =
+            tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
+        let status = crate::with_runtime(&runtime, |_| {
+            let mut app = cxx_qt_lib::QGuiApplication::new();
+            let mut engine = cxx_qt_lib::QQmlApplicationEngine::new();
+            engine.pin_mut().load(&url);
+            if !crate::engine_ready(&engine) {
+                return 1;
+            }
+            app.pin_mut().exec()
+        })
+        .ok_or("failed to bind the Qt runtime")?;
+        assert_eq!(status, 0, "Qt progress probe failed");
+        Ok(())
+    }
 
     #[tokio::test]
     async fn panic_after_stop_keeps_committed_count_and_reports_failure() {
@@ -684,7 +820,7 @@ mod tests {
         })
         .await;
         assert_eq!(done, 1);
-        assert_eq!(result, Err("trash worker failed".to_owned()));
+        assert_eq!(result, Err("trash_worker_failed".to_owned()));
     }
 
     #[tokio::test]
@@ -735,17 +871,37 @@ mod tests {
     use std::os::unix::ffi::OsStrExt;
 
     #[test]
+    fn cancelled_alternative_never_returns_a_free_name() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let stop = super::CancellationToken::new();
+        stop.cancel();
+        let result = alternative_path(&dir.path().join("free.txt"), &stop);
+        assert!(
+            matches!(result, Err(error) if error.kind() == std::io::ErrorKind::Interrupted),
+            "cancelled name selection should report Interrupted even when the path is free"
+        );
+        assert!(
+            matches!(super::find_entry("missing", &stop), Ok(None)),
+            "a cancelled trash lookup should return Ok(None)"
+        );
+        Ok(())
+    }
+
+    #[test]
     fn alternative_keeps_extension_and_avoids_taken_names() -> std::io::Result<()> {
         let dir = tempfile::tempdir()?;
         let original = dir.path().join("report.txt");
-        let first = alternative_path(&original)?;
+        let first = alternative_path(&original, &super::CancellationToken::new())?;
         assert_eq!(first, dir.path().join("report (restored).txt"));
         std::os::unix::fs::symlink("missing", &first)?;
-        assert_eq!(alternative_path(&original)?, dir.path().join("report (restored 2).txt"));
+        assert_eq!(
+            alternative_path(&original, &super::CancellationToken::new())?,
+            dir.path().join("report (restored 2).txt")
+        );
         for n in 2..=100 {
             std::fs::write(dir.path().join(format!("report (restored {n}).txt")), b"x")?;
         }
-        let outcome = alternative_path(&original);
+        let outcome = alternative_path(&original, &super::CancellationToken::new());
         assert!(
             matches!(outcome, Err(ref e) if e.kind()==std::io::ErrorKind::AlreadyExists),
             "exhausted alternatives for {original:?} should report AlreadyExists, got {outcome:?}"
@@ -761,7 +917,10 @@ mod tests {
             (b"a\xff.\xfe", b"a\xff (restored).\xfe"),
         ] {
             assert_eq!(
-                alternative_path(&dir.path().join(OsStr::from_bytes(name)))?,
+                alternative_path(
+                    &dir.path().join(OsStr::from_bytes(name)),
+                    &super::CancellationToken::new()
+                )?,
                 dir.path().join(OsStr::from_bytes(expected))
             );
         }

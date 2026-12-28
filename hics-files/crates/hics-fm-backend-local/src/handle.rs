@@ -12,23 +12,59 @@ pub(super) fn bounded(mut cx: OpContext) -> OpContext {
     cx
 }
 
+const OPEN_FLAGS: i32 = libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY;
+
 struct LocalFile(Arc<File>, Uri, bool);
 
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(uri: Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
-    blocking::run_read(bounded(cx), move |worker| {
-        let file = crate::namespace::entry(
-            uri.local_bytes(),
-            libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY,
-        )
-        .map_err(|e| VfsError::from_io(e, &uri))?;
-        worker.check()?;
-        if !file.metadata().map_err(|e| VfsError::from_io(e, &uri))?.is_file() {
-            return Err(VfsError::Unsupported { op: "open_read", scheme: "file" });
-        }
-        let remote = crate::mounted_read::remote(&file);
+    let cx = bounded(cx);
+    hics_fm_vfs::boxed_request(async move {
+        let target = uri.clone();
+        let opened = blocking::run_read(cx.child(), move |worker| {
+            if crate::mounted_read::isolate(std::slice::from_ref(&target)) {
+                return Ok(None);
+            }
+            worker.check()?;
+            let Some(file) = crate::namespace::local_entry(target.local_bytes(), OPEN_FLAGS)
+                .map_err(|e| open_error(e, &target))?
+            else {
+                return Ok(None);
+            };
+            let file = checked_file(file).map_err(|e| open_error(e, &target))?;
+            worker.check()?;
+            let remote = crate::mounted_read::remote(&file);
+            Ok(Some((file, remote)))
+        })
+        .await?;
+        let (file, remote) = match opened {
+            Some(pair) => pair,
+            None => (crate::mounted_read::open_remote(&uri, &cx).await?, true),
+        };
+        cx.check()?;
         Ok(FileHandle::new(LocalFile(Arc::new(file), uri, remote)))
     })
+}
+
+pub(super) fn open_file(path: &[u8]) -> std::io::Result<File> {
+    checked_file(crate::namespace::entry(path, OPEN_FLAGS)?)
+}
+
+fn checked_file(file: File) -> std::io::Result<File> {
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        let errno = if metadata.is_dir() { libc::EISDIR } else { libc::EOPNOTSUPP };
+        return Err(std::io::Error::from_raw_os_error(errno));
+    }
+    Ok(file)
+}
+
+pub(super) fn open_error(error: std::io::Error, uri: &Uri) -> VfsError {
+    if matches!(error.raw_os_error(), Some(libc::EISDIR | libc::EOPNOTSUPP)) {
+        VfsError::Unsupported { op: "open_read", scheme: "file" }
+    } else {
+        VfsError::from_io(error, uri)
+    }
 }
 
 impl ReadSource for LocalFile {

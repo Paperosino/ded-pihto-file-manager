@@ -104,6 +104,407 @@ pub fn optional_time(value: Option<i64>) -> Option<String> {
     value.map(|seconds| seconds.to_string())
 }
 
+/// The kind of an entry as the interface names it (REQ-META-002).
+///
+/// The type column is the one place a user reads "what is this thing", so collapsing
+/// symlinks and sockets into "File" is a real misstatement: a symlink can be deleted
+/// without touching its target, and a socket is not copied like a file. Each kind gets its
+/// own label and its own icon.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum EntryType {
+    /// A directory.
+    Directory,
+    /// A regular file.
+    File,
+    /// A symbolic link, not followed.
+    Symlink,
+    /// A device, pipe or socket.
+    Special,
+    /// The backend has not reported the type yet.
+    Unknown,
+}
+
+impl EntryType {
+    /// The stable identifier used in code and in the translation catalogue's context.
+    #[must_use]
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Directory => "directory",
+            Self::File => "file",
+            Self::Symlink => "symlink",
+            Self::Special => "special",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The Material Symbol that represents this kind.
+    ///
+    /// Icons carry meaning here as much as the text does: a folder and a document are
+    /// recognised at a glance, and a broken link must not look like a document.
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        match self {
+            Self::Directory => "folder",
+            Self::File => "draft",
+            Self::Symlink => "link",
+            Self::Special => "settings_input_component",
+            Self::Unknown => "help",
+        }
+    }
+
+    /// Whether the entry can be opened as a folder.
+    #[must_use]
+    pub fn is_directory(self) -> bool {
+        self == Self::Directory
+    }
+
+    /// Whether `type_name` (as shown to the user) belongs to this class.
+    ///
+    /// The comparison is done on the *displayed* name rather than by an identity check, so
+    /// a test can prove that what the user sees distinguishes the kinds.
+    #[must_use]
+    pub fn matches_name(self, type_name: &str) -> bool {
+        match self {
+            Self::Directory => type_name == "Folder" || type_name == "Папка",
+            Self::File => type_name == "File" || type_name == "Файл",
+            Self::Symlink => type_name == "Link" || type_name == "Ссылка",
+            Self::Special => type_name == "Special file" || type_name == "Особый файл",
+            Self::Unknown => type_name == "Unknown" || type_name == "Неизвестно",
+        }
+    }
+}
+
+/// How a name that is not valid UTF-8 is presented (REQ-META-001).
+///
+/// Two things must be true at once: the user must be able to *read* the name, and the
+/// exact bytes must remain available. A replacement character alone loses which byte it
+/// replaced, so each invalid byte carries its value; and the tooltip needs the whole name
+/// as a hex dump, because a name can be invalid in ways the marker makes ambiguous (a
+/// valid `[FF]` in the name looks the same as a marker).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MalformedName {
+    /// The readable form, with `U+FFFD[XX]` for each invalid byte.
+    pub display: String,
+    /// The whole name as space-separated upper-case hex byte pairs.
+    pub hex: String,
+}
+
+/// Present a name that may contain invalid UTF-8.
+///
+/// Returns `None` for a well-formed name, so callers do not show a hex dump for every
+/// ordinary file.
+///
+/// Preserve the exact byte spelling alongside a readable label.
+///
+/// ```
+/// use hics_fm_core::{MalformedName, malformed_name};
+/// let bad: MalformedName = malformed_name(b"a\xffb").unwrap();
+/// assert_eq!(bad.hex, "61 FF 62");
+/// assert!(!bad.display.is_empty());
+/// ```
+#[must_use]
+pub fn malformed_name(bytes: &[u8]) -> Option<MalformedName> {
+    if std::str::from_utf8(bytes).is_ok() {
+        return None;
+    }
+    let mut display = String::new();
+    for chunk in bytes.utf8_chunks() {
+        for character in chunk.valid().chars() {
+            match character {
+                '\\' => display.push_str("\\\\"),
+                '\n' => display.push_str("\\n"),
+                '\r' => display.push_str("\\r"),
+                '\t' => display.push_str("\\t"),
+                other if (other as u32) < 0x20 || other == '\u{7F}' => {
+                    display.push_str(&format!("\\x{:02X}", other as u32));
+                },
+                other => display.push(other),
+            }
+        }
+        for byte in chunk.invalid() {
+            display.push_str(&format!("\u{FFFD}[{byte:02X}]"));
+        }
+    }
+    let hex = bytes.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join(" ");
+    Some(MalformedName { display, hex })
+}
+
+/// Device text as "block 8:1" or "character 1:3" (REQ-META-015).
+///
+/// Only a device node has a device number, and the major:minor pair is what names the
+/// driver: `8:1` is the first partition of the first SCSI disk, and someone comparing two
+/// device files needs that pair, not a single opaque number.
+#[must_use]
+pub fn device_number(kind: crate::EntryType, (major, minor): (u32, u32)) -> Option<String> {
+    match kind {
+        // The backend reports Special for every non-regular kind; the pair is still the
+        // only useful thing to show, so both spellings collapse to one form.
+        crate::EntryType::Special if major != 0 || minor != 0 => Some(format!("{major}:{minor}")),
+        _ => None,
+    }
+}
+
+/// The symbolic mode followed by the ACL marker when the file carries one (REQ-META-118).
+///
+/// `ls -l` appends `+` when an extended access ACL is present. The information is not
+/// cosmetic: `rw-r--r--` and `rw-r--r--+` grant different access to someone, and a person
+/// comparing permissions from a screenshot would otherwise conclude the file is open.
+///
+/// Account for a named ACL entry and its effective permissions.
+///
+/// ```
+/// use hics_fm_core::{symbolic_mode_with_acl, symbolic_mode, octal_mode,
+///     acl_grants_beyond_mode, acl_masked, acl_marker};
+/// let extended = acl_grants_beyond_mode(&[0x01, 0x02, 0x04, 0x10, 0x20]);
+/// assert!(extended);
+/// assert_eq!(acl_masked(0o7, Some(0o4)), 0o4);
+/// assert_eq!(octal_mode(0o644), "0644");
+/// assert_eq!(symbolic_mode(0o644), "rw-r--r--");
+/// assert_eq!(symbolic_mode_with_acl(0o644, extended),
+///     symbolic_mode(0o644) + acl_marker(Some(extended)));
+/// ```
+#[must_use]
+pub fn symbolic_mode_with_acl(mode: u32, extended_acl: bool) -> String {
+    let mut text = symbolic_mode(mode);
+    if extended_acl {
+        text.push('+');
+    }
+    text
+}
+
+/// Whether a decoded POSIX access ACL grants anything the mode bits alone do not.
+///
+/// `ls -l` appends `+` when it sees an extended access ACL. The three base entries
+/// (`ACL_USER_OBJ` 0x01, `ACL_GROUP_OBJ` 0x04, `ACL_OTHER` 0x20) repeat the owner, group
+/// and other permissions, so those alone grant exactly what the mode grants and are *not*
+/// marked. Any other entry — a named user, a named group, a mask, or default entries —
+/// can grant access the mode bits do not, which is precisely the difference the marker
+/// warns about (REQ-META-118).
+///
+/// The mask alone still counts: an ACL that a decoder reads with a mask has been through
+/// the extended layout, and the group class is then no longer simply `mode & 07`.
+#[must_use]
+pub fn acl_grants_beyond_mode(tags: &[u16]) -> bool {
+    tags.iter().any(|tag| !matches!(tag, 0x01 | 0x04 | 0x20))
+}
+
+/// The group-class permissions a named user or group entry is masked by.
+///
+/// The kernel intersects every named entry's permission with the ACL mask before applying
+/// it, so a named entry that the mask strips to nothing grants nothing. A decoder needs
+/// this rule to tell a denial from a grant.
+#[must_use]
+pub fn acl_masked(permissions: u16, mask: Option<u16>) -> u16 {
+    match mask {
+        Some(mask) => permissions & mask,
+        None => permissions,
+    }
+}
+
+/// The `+` marker for a listing row, given what the backend found (REQ-META-118).
+///
+/// A lookup that was not attempted is not a denial: `None` means "we did not look", and
+/// the row then shows the plain mode rather than claiming there is no ACL.
+#[must_use]
+pub fn acl_marker(extended_acl: Option<bool>) -> &'static str {
+    if extended_acl == Some(true) { "+" } else { "" }
+}
+
+/// The optimal I/O block size as text (REQ-META-016), or nothing when unknown.
+#[must_use]
+pub fn block_size_text(block_size: u32) -> Option<String> {
+    (block_size > 0).then(|| block_size.to_string())
+}
+
+/// How many entries a directory holds, and how sure the number is (REQ-META-028).
+///
+/// Two sources answer this, and they answer differently:
+///
+/// * reading the directory gives the exact count but costs a pass over it;
+/// * `st_nlink - 2` is free, because every subdirectory carries a `..` link back into its
+///   parent, so the count is the number of *subdirectories only* — files in the directory
+///   do not add a link.
+///
+/// On filesystems with this link-count convention, the second number is a lower bound,
+/// which is why the interface shows `12+`
+/// rather than `12`: a directory holding three folders and nine files has `nlink` 5 and
+/// would otherwise claim to hold three things. Filesystems such as btrfs report directory
+/// link counts below two; there the heuristic is unavailable and entries must be counted.
+///
+/// Prefer a completed count over the directory link estimate.
+///
+/// ```
+/// use hics_fm_core::{EntryCount, EntryType, block_size_text, device_number};
+/// let dir = EntryType::Directory;
+/// assert!(dir.is_directory() && dir.matches_name("Folder"));
+/// assert_eq!(dir.id(), "directory");
+/// assert_eq!(dir.symbol(), "folder");
+/// assert_eq!(device_number(dir, (8, 1)), None);
+/// assert_eq!(block_size_text(4096).as_deref(), Some("4096"));
+/// let estimate = EntryCount::from_nlink(5).unwrap();
+/// assert!(estimate.is_lower_bound());
+/// assert_eq!(estimate.lower(), 3);
+/// assert_eq!(EntryCount::best(Some(10), Some(5)).unwrap().display(), "10");
+/// ```
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum EntryCount {
+    /// A counted total.
+    Exact(u64),
+    /// At least this many, from the link count.
+    AtLeast(u64),
+}
+
+impl EntryCount {
+    /// The lower bound of the count.
+    #[must_use]
+    pub fn lower(self) -> u64 {
+        match self {
+            Self::Exact(count) | Self::AtLeast(count) => count,
+        }
+    }
+
+    /// Whether the count is a lower bound rather than a total.
+    #[must_use]
+    pub fn is_lower_bound(self) -> bool {
+        matches!(self, Self::AtLeast(_))
+    }
+
+    /// The count from a directory's link count.
+    ///
+    /// The subdirectory heuristic requires at least two links. Some filesystems, including
+    /// btrfs, report one for directories; such counts yield no estimate rather than a
+    /// wrapped-around number.
+    #[must_use]
+    pub fn from_nlink(nlink: u32) -> Option<Self> {
+        (nlink >= 2).then(|| Self::AtLeast(u64::from(nlink - 2)))
+    }
+
+    /// Combine a free lower bound with a counted total.
+    ///
+    /// The total wins when it is available, because it is the number the user asked for;
+    /// the bound stays available when counting was refused or is still running.
+    #[must_use]
+    pub fn best(counted: Option<u64>, nlink: Option<u32>) -> Option<Self> {
+        counted.map(Self::Exact).or_else(|| nlink.and_then(Self::from_nlink))
+    }
+}
+
+impl EntryCount {
+    /// The number as shown: `12` for a total, `12+` for a lower bound (REQ-META-028).
+    ///
+    /// The plus is the whole point. A bare `12` over a directory holding forty entries is
+    /// a wrong statement, and the user has no way to tell it from a right one.
+    #[must_use]
+    pub fn display(self) -> String {
+        match self {
+            Self::Exact(count) => count.to_string(),
+            Self::AtLeast(count) => format!("{count}+"),
+        }
+    }
+}
+
+/// Whether an entry has another name somewhere (REQ-META-013).
+///
+/// A hard link is not a copy: both names are the same file, so editing through one changes
+/// the other, and deleting one leaves the data. That is surprising enough that the row
+/// carries a badge rather than leaving it to the properties dialog.
+///
+/// Directories always have `nlink >= 2` — their own entry and `.` — so the badge is for
+/// files only; flagging every folder would make the badge meaningless.
+#[must_use]
+pub fn has_other_links(nlink: Option<u32>, directory: bool) -> bool {
+    !directory && nlink.is_some_and(|count| count > 1)
+}
+
+/// The badge text for an entry, or nothing when it has a single name.
+#[must_use]
+pub fn link_badge(nlink: Option<u32>, directory: bool) -> Option<String> {
+    if !has_other_links(nlink, directory) {
+        return None;
+    }
+    Some(nlink.unwrap_or(0).to_string())
+}
+
+/// Running total for a recursive directory size (REQ-META-029/030).
+///
+/// Two rules make this different from summing every file:
+///
+/// * a hard link seen twice must be counted once, or a directory of links reports a size
+///   that is not on the disk;
+/// * a file's *allocated* size differs from its logical size, and the question "how much
+///   does this folder occupy" means the allocated one.
+///
+/// The set is keyed by `(device, inode)`, because an inode number alone is only unique
+/// within its filesystem: the same number exists on every device.
+///
+/// Show a link badge for each name but count disk usage only once.
+///
+/// ```
+/// use hics_fm_core::{SizeTally, has_other_links, link_badge};
+/// assert!(has_other_links(Some(2), false));
+/// assert_eq!(link_badge(Some(2), false).as_deref(), Some("2"));
+/// let mut tally = SizeTally::default();
+/// tally.add(Some((1, 7)), 4096, 100);
+/// tally.add(Some((1, 7)), 4096, 100);
+/// assert_eq!((tally.entries(), tally.duplicates(), tally.skipped), (2, 1, 0));
+/// assert_eq!((tally.allocated(), tally.logical()), (4096, 100));
+/// ```
+#[derive(Debug, Default)]
+pub struct SizeTally {
+    /// Descendants skipped due to access denial or disappearance.
+    pub skipped: u64,
+    seen: std::collections::HashSet<(u64, u64)>,
+    allocated: u64,
+    logical: u64,
+    entries: u64,
+    duplicates: u64,
+}
+
+impl SizeTally {
+    /// Account for one entry.
+    ///
+    /// `identity` is `(device, inode)`; entries without one — a backend that did not
+    /// report it — are always counted, because wrongly skipping a file would understate
+    /// the total while wrongly counting a link only overstates it for links that exist.
+    pub fn add(&mut self, identity: Option<(u64, u64)>, allocated: u64, logical: u64) {
+        self.entries = self.entries.saturating_add(1);
+        if let Some(key) = identity {
+            if !self.seen.insert(key) {
+                self.duplicates = self.duplicates.saturating_add(1);
+                return;
+            }
+        }
+        self.allocated = self.allocated.saturating_add(allocated);
+        self.logical = self.logical.saturating_add(logical);
+    }
+
+    /// Bytes occupied on disk, counting each inode once.
+    #[must_use]
+    pub fn allocated(&self) -> u64 {
+        self.allocated
+    }
+
+    /// Sum of the logical sizes, counting each inode once.
+    #[must_use]
+    pub fn logical(&self) -> u64 {
+        self.logical
+    }
+
+    /// How many entries were seen, including duplicates.
+    #[must_use]
+    pub fn entries(&self) -> u64 {
+        self.entries
+    }
+
+    /// How many were skipped as already counted.
+    #[must_use]
+    pub fn duplicates(&self) -> u64 {
+        self.duplicates
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -507,406 +908,5 @@ mod tests {
             assert_eq!(tally.allocated(), 2048);
             assert_eq!(tally.duplicates(), 0);
         }
-    }
-}
-
-/// The kind of an entry as the interface names it (REQ-META-002).
-///
-/// The type column is the one place a user reads "what is this thing", so collapsing
-/// symlinks and sockets into "File" is a real misstatement: a symlink can be deleted
-/// without touching its target, and a socket is not copied like a file. Each kind gets its
-/// own label and its own icon.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum EntryType {
-    /// A directory.
-    Directory,
-    /// A regular file.
-    File,
-    /// A symbolic link, not followed.
-    Symlink,
-    /// A device, pipe or socket.
-    Special,
-    /// The backend has not reported the type yet.
-    Unknown,
-}
-
-impl EntryType {
-    /// The stable identifier used in code and in the translation catalogue's context.
-    #[must_use]
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Directory => "directory",
-            Self::File => "file",
-            Self::Symlink => "symlink",
-            Self::Special => "special",
-            Self::Unknown => "unknown",
-        }
-    }
-
-    /// The Material Symbol that represents this kind.
-    ///
-    /// Icons carry meaning here as much as the text does: a folder and a document are
-    /// recognised at a glance, and a broken link must not look like a document.
-    #[must_use]
-    pub fn symbol(self) -> &'static str {
-        match self {
-            Self::Directory => "folder",
-            Self::File => "draft",
-            Self::Symlink => "link",
-            Self::Special => "settings_input_component",
-            Self::Unknown => "help",
-        }
-    }
-
-    /// Whether the entry can be opened as a folder.
-    #[must_use]
-    pub fn is_directory(self) -> bool {
-        self == Self::Directory
-    }
-
-    /// Whether `type_name` (as shown to the user) belongs to this class.
-    ///
-    /// The comparison is done on the *displayed* name rather than by an identity check, so
-    /// a test can prove that what the user sees distinguishes the kinds.
-    #[must_use]
-    pub fn matches_name(self, type_name: &str) -> bool {
-        match self {
-            Self::Directory => type_name == "Folder" || type_name == "Папка",
-            Self::File => type_name == "File" || type_name == "Файл",
-            Self::Symlink => type_name == "Link" || type_name == "Ссылка",
-            Self::Special => type_name == "Special file" || type_name == "Особый файл",
-            Self::Unknown => type_name == "Unknown" || type_name == "Неизвестно",
-        }
-    }
-}
-
-/// How a name that is not valid UTF-8 is presented (REQ-META-001).
-///
-/// Two things must be true at once: the user must be able to *read* the name, and the
-/// exact bytes must remain available. A replacement character alone loses which byte it
-/// replaced, so each invalid byte carries its value; and the tooltip needs the whole name
-/// as a hex dump, because a name can be invalid in ways the marker makes ambiguous (a
-/// valid `[FF]` in the name looks the same as a marker).
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct MalformedName {
-    /// The readable form, with `U+FFFD[XX]` for each invalid byte.
-    pub display: String,
-    /// The whole name as space-separated upper-case hex byte pairs.
-    pub hex: String,
-}
-
-/// Present a name that may contain invalid UTF-8.
-///
-/// Returns `None` for a well-formed name, so callers do not show a hex dump for every
-/// ordinary file.
-///
-/// Preserve the exact byte spelling alongside a readable label.
-///
-/// ```
-/// use hics_fm_core::{MalformedName, malformed_name};
-/// let bad: MalformedName = malformed_name(b"a\xffb").unwrap();
-/// assert_eq!(bad.hex, "61 FF 62");
-/// assert!(!bad.display.is_empty());
-/// ```
-#[must_use]
-pub fn malformed_name(bytes: &[u8]) -> Option<MalformedName> {
-    if std::str::from_utf8(bytes).is_ok() {
-        return None;
-    }
-    let mut display = String::new();
-    for chunk in bytes.utf8_chunks() {
-        for character in chunk.valid().chars() {
-            match character {
-                '\\' => display.push_str("\\\\"),
-                '\n' => display.push_str("\\n"),
-                '\r' => display.push_str("\\r"),
-                '\t' => display.push_str("\\t"),
-                other if (other as u32) < 0x20 || other == '\u{7F}' => {
-                    display.push_str(&format!("\\x{:02X}", other as u32));
-                },
-                other => display.push(other),
-            }
-        }
-        for byte in chunk.invalid() {
-            display.push_str(&format!("\u{FFFD}[{byte:02X}]"));
-        }
-    }
-    let hex = bytes.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join(" ");
-    Some(MalformedName { display, hex })
-}
-
-/// Device text as "block 8:1" or "character 1:3" (REQ-META-015).
-///
-/// Only a device node has a device number, and the major:minor pair is what names the
-/// driver: `8:1` is the first partition of the first SCSI disk, and someone comparing two
-/// device files needs that pair, not a single opaque number.
-#[must_use]
-pub fn device_number(kind: crate::EntryType, (major, minor): (u32, u32)) -> Option<String> {
-    match kind {
-        // The backend reports Special for every non-regular kind; the pair is still the
-        // only useful thing to show, so both spellings collapse to one form.
-        crate::EntryType::Special if major != 0 || minor != 0 => Some(format!("{major}:{minor}")),
-        _ => None,
-    }
-}
-
-/// The symbolic mode followed by the ACL marker when the file carries one (REQ-META-118).
-///
-/// `ls -l` appends `+` when an extended access ACL is present. The information is not
-/// cosmetic: `rw-r--r--` and `rw-r--r--+` grant different access to someone, and a person
-/// comparing permissions from a screenshot would otherwise conclude the file is open.
-///
-/// Account for a named ACL entry and its effective permissions.
-///
-/// ```
-/// use hics_fm_core::{symbolic_mode_with_acl, symbolic_mode, octal_mode,
-///     acl_grants_beyond_mode, acl_masked, acl_marker};
-/// let extended = acl_grants_beyond_mode(&[0x01, 0x02, 0x04, 0x10, 0x20]);
-/// assert!(extended);
-/// assert_eq!(acl_masked(0o7, Some(0o4)), 0o4);
-/// assert_eq!(octal_mode(0o644), "0644");
-/// assert_eq!(symbolic_mode(0o644), "rw-r--r--");
-/// assert_eq!(symbolic_mode_with_acl(0o644, extended),
-///     symbolic_mode(0o644) + acl_marker(Some(extended)));
-/// ```
-#[must_use]
-pub fn symbolic_mode_with_acl(mode: u32, extended_acl: bool) -> String {
-    let mut text = symbolic_mode(mode);
-    if extended_acl {
-        text.push('+');
-    }
-    text
-}
-
-/// Whether a decoded POSIX access ACL grants anything the mode bits alone do not.
-///
-/// `ls -l` appends `+` when it sees an extended access ACL. The three base entries
-/// (`ACL_USER_OBJ` 0x01, `ACL_GROUP_OBJ` 0x04, `ACL_OTHER` 0x20) repeat the owner, group
-/// and other permissions, so those alone grant exactly what the mode grants and are *not*
-/// marked. Any other entry — a named user, a named group, a mask, or default entries —
-/// can grant access the mode bits do not, which is precisely the difference the marker
-/// warns about (REQ-META-118).
-///
-/// The mask alone still counts: an ACL that a decoder reads with a mask has been through
-/// the extended layout, and the group class is then no longer simply `mode & 07`.
-#[must_use]
-pub fn acl_grants_beyond_mode(tags: &[u16]) -> bool {
-    tags.iter().any(|tag| !matches!(tag, 0x01 | 0x04 | 0x20))
-}
-
-/// The group-class permissions a named user or group entry is masked by.
-///
-/// The kernel intersects every named entry's permission with the ACL mask before applying
-/// it, so a named entry that the mask strips to nothing grants nothing. A decoder needs
-/// this rule to tell a denial from a grant.
-#[must_use]
-pub fn acl_masked(permissions: u16, mask: Option<u16>) -> u16 {
-    match mask {
-        Some(mask) => permissions & mask,
-        None => permissions,
-    }
-}
-
-/// The `+` marker for a listing row, given what the backend found (REQ-META-118).
-///
-/// A lookup that was not attempted is not a denial: `None` means "we did not look", and
-/// the row then shows the plain mode rather than claiming there is no ACL.
-#[must_use]
-pub fn acl_marker(extended_acl: Option<bool>) -> &'static str {
-    if extended_acl == Some(true) { "+" } else { "" }
-}
-
-/// The optimal I/O block size as text (REQ-META-016), or nothing when unknown.
-#[must_use]
-pub fn block_size_text(block_size: u32) -> Option<String> {
-    (block_size > 0).then(|| block_size.to_string())
-}
-
-/// How many entries a directory holds, and how sure the number is (REQ-META-028).
-///
-/// Two sources answer this, and they answer differently:
-///
-/// * reading the directory gives the exact count but costs a pass over it;
-/// * `st_nlink - 2` is free, because every subdirectory carries a `..` link back into its
-///   parent, so the count is the number of *subdirectories only* — files in the directory
-///   do not add a link.
-///
-/// On filesystems with this link-count convention, the second number is a lower bound,
-/// which is why the interface shows `12+`
-/// rather than `12`: a directory holding three folders and nine files has `nlink` 5 and
-/// would otherwise claim to hold three things. Filesystems such as btrfs report directory
-/// link counts below two; there the heuristic is unavailable and entries must be counted.
-///
-/// Prefer a completed count over the directory link estimate.
-///
-/// ```
-/// use hics_fm_core::{EntryCount, EntryType, block_size_text, device_number};
-/// let dir = EntryType::Directory;
-/// assert!(dir.is_directory() && dir.matches_name("Folder"));
-/// assert_eq!(dir.id(), "directory");
-/// assert_eq!(dir.symbol(), "folder");
-/// assert_eq!(device_number(dir, (8, 1)), None);
-/// assert_eq!(block_size_text(4096).as_deref(), Some("4096"));
-/// let estimate = EntryCount::from_nlink(5).unwrap();
-/// assert!(estimate.is_lower_bound());
-/// assert_eq!(estimate.lower(), 3);
-/// assert_eq!(EntryCount::best(Some(10), Some(5)).unwrap().display(), "10");
-/// ```
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum EntryCount {
-    /// A counted total.
-    Exact(u64),
-    /// At least this many, from the link count.
-    AtLeast(u64),
-}
-
-impl EntryCount {
-    /// The lower bound of the count.
-    #[must_use]
-    pub fn lower(self) -> u64 {
-        match self {
-            Self::Exact(count) | Self::AtLeast(count) => count,
-        }
-    }
-
-    /// Whether the count is a lower bound rather than a total.
-    #[must_use]
-    pub fn is_lower_bound(self) -> bool {
-        matches!(self, Self::AtLeast(_))
-    }
-
-    /// The count from a directory's link count.
-    ///
-    /// The subdirectory heuristic requires at least two links. Some filesystems, including
-    /// btrfs, report one for directories; such counts yield no estimate rather than a
-    /// wrapped-around number.
-    #[must_use]
-    pub fn from_nlink(nlink: u32) -> Option<Self> {
-        (nlink >= 2).then(|| Self::AtLeast(u64::from(nlink - 2)))
-    }
-
-    /// Combine a free lower bound with a counted total.
-    ///
-    /// The total wins when it is available, because it is the number the user asked for;
-    /// the bound stays available when counting was refused or is still running.
-    #[must_use]
-    pub fn best(counted: Option<u64>, nlink: Option<u32>) -> Option<Self> {
-        counted.map(Self::Exact).or_else(|| nlink.and_then(Self::from_nlink))
-    }
-}
-
-impl EntryCount {
-    /// The number as shown: `12` for a total, `12+` for a lower bound (REQ-META-028).
-    ///
-    /// The plus is the whole point. A bare `12` over a directory holding forty entries is
-    /// a wrong statement, and the user has no way to tell it from a right one.
-    #[must_use]
-    pub fn display(self) -> String {
-        match self {
-            Self::Exact(count) => count.to_string(),
-            Self::AtLeast(count) => format!("{count}+"),
-        }
-    }
-}
-
-/// Whether an entry has another name somewhere (REQ-META-013).
-///
-/// A hard link is not a copy: both names are the same file, so editing through one changes
-/// the other, and deleting one leaves the data. That is surprising enough that the row
-/// carries a badge rather than leaving it to the properties dialog.
-///
-/// Directories always have `nlink >= 2` — their own entry and `.` — so the badge is for
-/// files only; flagging every folder would make the badge meaningless.
-#[must_use]
-pub fn has_other_links(nlink: Option<u32>, directory: bool) -> bool {
-    !directory && nlink.is_some_and(|count| count > 1)
-}
-
-/// The badge text for an entry, or nothing when it has a single name.
-#[must_use]
-pub fn link_badge(nlink: Option<u32>, directory: bool) -> Option<String> {
-    if !has_other_links(nlink, directory) {
-        return None;
-    }
-    Some(nlink.unwrap_or(0).to_string())
-}
-
-/// Running total for a recursive directory size (REQ-META-029/030).
-///
-/// Two rules make this different from summing every file:
-///
-/// * a hard link seen twice must be counted once, or a directory of links reports a size
-///   that is not on the disk;
-/// * a file's *allocated* size differs from its logical size, and the question "how much
-///   does this folder occupy" means the allocated one.
-///
-/// The set is keyed by `(device, inode)`, because an inode number alone is only unique
-/// within its filesystem: the same number exists on every device.
-///
-/// Show a link badge for each name but count disk usage only once.
-///
-/// ```
-/// use hics_fm_core::{SizeTally, has_other_links, link_badge};
-/// assert!(has_other_links(Some(2), false));
-/// assert_eq!(link_badge(Some(2), false).as_deref(), Some("2"));
-/// let mut tally = SizeTally::default();
-/// tally.add(Some((1, 7)), 4096, 100);
-/// tally.add(Some((1, 7)), 4096, 100);
-/// assert_eq!((tally.entries(), tally.duplicates(), tally.skipped), (2, 1, 0));
-/// assert_eq!((tally.allocated(), tally.logical()), (4096, 100));
-/// ```
-#[derive(Debug, Default)]
-pub struct SizeTally {
-    /// Descendants skipped due to access denial or disappearance.
-    pub skipped: u64,
-    seen: std::collections::HashSet<(u64, u64)>,
-    allocated: u64,
-    logical: u64,
-    entries: u64,
-    duplicates: u64,
-}
-
-impl SizeTally {
-    /// Account for one entry.
-    ///
-    /// `identity` is `(device, inode)`; entries without one — a backend that did not
-    /// report it — are always counted, because wrongly skipping a file would understate
-    /// the total while wrongly counting a link only overstates it for links that exist.
-    pub fn add(&mut self, identity: Option<(u64, u64)>, allocated: u64, logical: u64) {
-        self.entries = self.entries.saturating_add(1);
-        if let Some(key) = identity {
-            if !self.seen.insert(key) {
-                self.duplicates = self.duplicates.saturating_add(1);
-                return;
-            }
-        }
-        self.allocated = self.allocated.saturating_add(allocated);
-        self.logical = self.logical.saturating_add(logical);
-    }
-
-    /// Bytes occupied on disk, counting each inode once.
-    #[must_use]
-    pub fn allocated(&self) -> u64 {
-        self.allocated
-    }
-
-    /// Sum of the logical sizes, counting each inode once.
-    #[must_use]
-    pub fn logical(&self) -> u64 {
-        self.logical
-    }
-
-    /// How many entries were seen, including duplicates.
-    #[must_use]
-    pub fn entries(&self) -> u64 {
-        self.entries
-    }
-
-    /// How many were skipped as already counted.
-    #[must_use]
-    pub fn duplicates(&self) -> u64 {
-        self.duplicates
     }
 }

@@ -45,7 +45,9 @@ pub(crate) use admission::copy;
 fn unsupported(op: &'static str) -> VfsError {
     VfsError::Unsupported { op, scheme: "file" }
 }
+mod privilege;
 mod source_check;
+mod targets;
 use source_check::{source_unchanged, unchanged_strictly};
 
 mod execute;

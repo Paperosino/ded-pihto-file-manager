@@ -53,6 +53,7 @@ static void run() {
     QObject::connect(timer, &QTimer::timeout, timer, [timer] {
         static int step = 0, ticks = 0;
         static QElapsedTimer elapsed;
+        static QRectF hovered;
         if (++ticks > 750) qFatal("restore timeout at step %d", step);
         for (auto *window : QGuiApplication::allWindows()) {
             auto *w = qobject_cast<QQuickWindow *>(window);
@@ -75,7 +76,22 @@ static void run() {
                 click(item("trashButton"));
                 break;
             case 1:
-                if (!opened || flag("busy") || !restore) return;
+                if (!opened || flag("busy") || !restore || !restore->isEnabled()) {
+                    hovered = {};
+                    return;
+                }
+                // Hover can trigger a deferred relayout of the delegate.
+                // Require a stable, rendered target before the only click.
+                {
+                    const auto rect = restore->mapRectToScene(restore->boundingRect());
+                    if (rect.isEmpty() || !w->contentItem()->boundingRect().contains(rect)) return;
+                    if (hovered != rect) {
+                        hovered = rect;
+                        QTest::mouseMove(w, rect.center().toPoint());
+                        if (w->grabWindow().isNull()) qFatal("restore layout capture failed");
+                        return;
+                    }
+                }
                 if (model->property("count").toInt() != 1) qFatal("unexpected fixture");
                 if (stat("/work/data/Trash/info/probe.trashinfo", &fixture)
                     || !S_ISREG(fixture.st_mode)) qFatal("invalid metadata fixture");
@@ -84,7 +100,9 @@ static void run() {
                 click(restore);
                 break;
             case 2:
-                if (!pending || flag("restoreStopping")) qFatal("premature completion");
+                if (!pending || flag("restoreStopping")) qFatal("premature completion: phase=%d open=%d busy=%d active=%d cancelled=%d error=%s",
+                    int(phase.load()), int(opened), int(flag("busy")), int(flag("restoreActive")),
+                    int(flag("restoreCancelled")), qPrintable(model->property("error").toString()));
                 if (elapsed.elapsed() > 1000) qFatal("late progress");
                 if (phase != Reading) return;
                 if (elapsed.elapsed() < 220 || !progress || !stop) return;

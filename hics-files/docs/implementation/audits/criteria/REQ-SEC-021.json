@@ -542,11 +542,11 @@
       "route": "docs/implementation/audits/OWNER-FD-6b064049.md",
       "check": "ownership-walk-fd и KVM file",
       "expected": "Ограниченный openat2 с тремя попытками при EAGAIN",
-      "observed": "d7a5c2d7 / f6d451fc. Нативная проверка EAGAIN и EXDEV прошла.",
+      "observed": "d7a5c2d7 / f6d451fc. Нативная проверка EAGAIN и EXDEV прошла. Нативный код bf6ed6b9 прошёл 6 CTest и KVM policy, GUI с готовым бинарником прошёл file. См. docs/implementation/OWNERSHIP.md.",
       "verdict": "NOT RUN",
       "probes": [],
       "basis": "",
-      "reason": "Для сквозной приёмки текущей ревизии остаются проверки Rust, CLI и KVM по маршруту отчёта."
+      "reason": "Остаётся сквозная проверка единой ревизии Rust, CLI и GUI. SHA исходников готового приложения не подтверждён."
     }
   ],
   "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 98a658d4. Добавлен отдельный маршрут совместной проверки, прежние наблюдения относятся к исходным сборкам. Уточнена граница проверки fd на d7a5c2d7 и f6d451fc."

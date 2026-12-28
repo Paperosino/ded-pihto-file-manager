@@ -63,17 +63,21 @@ pub(crate) fn write(file: &File, key: &str, old: Option<&str>, new: &str) -> Res
     let mode = if old.is_some() { XattrFlags::REPLACE } else { XattrFlags::CREATE };
     match fs::fsetxattr(file, key, new.as_bytes(), mode) {
         Err(Errno::EXIST | Errno::NODATA) => Err(Error::Conflict),
-        Err(error) => Err(attribute_write_error(error, || {
+        Err(error) => Err(attribute_write_error(error, old.is_some(), || {
             fs::fstatfs(file).is_ok_and(|stat| stat.f_type == 0x6969)
         })),
         Ok(()) => Ok(()),
     }
 }
 
-// Probe the pinned target only on EPERM. EACCES retains the existing
-// cache-only fallback for attributes absent from the source snapshot.
-fn attribute_write_error(error: Errno, on_nfs: impl FnOnce() -> bool) -> Error {
-    if error == Errno::PERM && on_nfs() { Error::NfsMetadataDenied } else { error.into() }
+// A readable native value cannot be superseded by a cache-only update.
+// Preserve the EACCES fallback only when the snapshot lacked the attribute.
+fn attribute_write_error(error: Errno, replacing: bool, on_nfs: impl FnOnce() -> bool) -> Error {
+    if (error == Errno::PERM || (replacing && error == Errno::ACCESS)) && on_nfs() {
+        Error::NfsMetadataDenied
+    } else {
+        error.into()
+    }
 }
 /// # Errors: returns an error when the operation fails.
 pub(crate) fn verify(file: &File, key: &str, expected: &str) -> Result<()> {
@@ -129,16 +133,23 @@ mod tests {
 
     #[test]
     fn nfs_metadata_annotation_denial_is_descriptor_specific() {
-        assert!(
-            matches!(attribute_write_error(Errno::PERM, || true), Error::NfsMetadataDenied),
-            "NFS EPERM lost its server classification"
-        );
-        assert!(
-            matches!(attribute_write_error(Errno::PERM, || false), Error::Io(_)),
-            "local permission denial mislabeled as NFS"
-        );
+        for (error, replacing) in [(Errno::PERM, false), (Errno::PERM, true), (Errno::ACCESS, true)]
+        {
+            assert!(
+                matches!(
+                    attribute_write_error(error, replacing, || true),
+                    Error::NfsMetadataDenied
+                ),
+                "NFS denial lost its classification: {error}, replacing={replacing}"
+            );
+            assert!(
+                matches!(attribute_write_error(error, replacing, || false), Error::Io(e)
+                    if e.raw_os_error() == Some(error.raw_os_error())),
+                "local error changed: {error}, replacing={replacing}"
+            );
+        }
         let mut queried = false;
-        let error = attribute_write_error(Errno::ACCESS, || {
+        let error = attribute_write_error(Errno::ACCESS, false, || {
             queried = true;
             true
         });

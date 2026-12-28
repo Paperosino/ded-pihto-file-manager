@@ -1,6 +1,8 @@
 """Probe the same unprivileged binary and descriptor-only protocol used by the GUI."""
+import errno
 import os
 import socket
+import stat
 from pathlib import Path
 import struct
 import subprocess
@@ -8,8 +10,230 @@ import sys
 import tempfile
 
 
+def check_open(app, work):
+    path = Path(work) / os.fsdecode(b"open-\xff")
+    raw = os.fsencode(path.absolute())
+    parent = str(os.getpid())
+    args = (parent, "0", "0")
+
+    def request(packet, error=0, argv=args, extra=()):
+        client, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with client, child:
+            client.send(packet)
+            result = subprocess.run(
+                [app, "--hics-mounted-open", *argv], env={}, cwd="/", stdin=child,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10,
+                pass_fds=extra, check=False,
+            )
+            expected = (1, b"") if error is None else (47, struct.pack("<i", error))
+            if (result.returncode, result.stdout) != expected:
+                raise SystemExit(f"open {packet[-30:]!r} ({len(packet)} bytes) {argv}: "
+                                 f"got {result.returncode}, {result.stdout!r}, expected {expected}")
+            client.setblocking(False)
+            # The helper has exited. No response may arrive after this check.
+            if error == 0:
+                tag, handles, flags, _ = socket.recv_fds(client, 2, 2)
+                try:
+                    if tag != b"S" or len(handles) != 1 or flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC):
+                        raise SystemExit("invalid mounted-open descriptor response")
+                    fd = handles[0]
+                    before = os.fstat(fd)
+                    if not stat.S_ISREG(before.st_mode) or not os.path.samestat(before, path.stat()):
+                        raise SystemExit("mounted-open returned the wrong file")
+                    path.unlink()
+                    path.write_bytes(b"replacement")
+                    if os.read(fd, 100) != b"original":
+                        raise SystemExit("mounted-open lost the original file after replacement")
+                finally:
+                    for fd in handles:
+                        os.close(fd)
+            try:
+                client.recv(1)
+            except BlockingIOError:
+                return
+            raise SystemExit("unexpected mounted-open response datagram")
+
+    # Both boundary lengths name the same file before any packet truncation.
+    for packet in (raw, raw.rjust(4095, b"/")):
+        path.write_bytes(b"original")
+        request(packet)
+    link = path.with_name("link")
+    link.symlink_to(path.name)
+    request(os.fsencode(link.absolute()), errno.ELOOP)
+    request(os.fsencode(path.parent.absolute()), errno.EISDIR)
+    request(b"/", errno.EISDIR)
+    request(raw + b"-missing", errno.ENOENT)
+    for packet in (b"", b"relative", raw + b"\0suffix", raw.rjust(4096, b"/")):
+        request(packet, None)
+    for argv in (("0", "0", "0"), (parent, "1", "0"), (parent, "0", "1")):
+        request(raw, None, argv)
+    with path.open("rb") as source:
+        request(raw, None, extra=(source.fileno(),))
+        rejected = subprocess.run(
+            [app, "--hics-mounted-open", *args], env={}, cwd="/", stdin=source,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10, check=False,
+        )
+        if rejected.returncode != 1 or rejected.stdout:
+            raise SystemExit("mounted-open accepted a regular file as stdin")
+    print("PASS mounted open: pinned raw name, descriptor, packet limits, errno, invalid requests")
+
+
+def check_stat(app, work):
+    path = Path(work).absolute() / os.fsdecode(b"stat-\xff")
+    path.write_bytes(b"stat target contents")
+    raw = os.fsencode(path)
+    link = path.with_name("stat-link")
+    link.symlink_to(path.name)
+    parent = os.getpid()
+
+    def request(packet, mode=0, length=512, pid=parent, error=0, handles=(), extra=()):
+        client, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with client, child:
+            if handles:
+                socket.send_fds(client, [packet], handles)
+            else:
+                client.send(packet)
+            result = subprocess.run(
+                [app, "--hics-mounted-stat", str(pid), str(mode), str(length)],
+                env={}, cwd="/", stdin=child, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=10, pass_fds=extra, check=False,
+            )
+            client.setblocking(False)
+            try:
+                client.recv(1)
+            except BlockingIOError:
+                pass
+            else:
+                raise SystemExit("unexpected mounted-stat response datagram")
+        status, data = result.returncode, result.stdout
+        if error is None:
+            valid = status == 1 and not data
+        elif error:
+            valid = status == 47 and data == struct.pack("<i", error)
+        else:
+            valid = status == 47 and data[:4] == bytes(4) and 8 <= len(data) <= 516
+        if not valid:
+            raise SystemExit(f"stat {packet[-30:]!r} mode={mode} length={length} pid={pid} "
+                             f"expected errno={error}, got status={status} data={data[:32]!r}")
+        if error == 0:
+            mask, kind = struct.unpack_from("<IB", data, 4)
+            # Linux STATX_TYPE | STATX_MODE | STATX_INO | STATX_SIZE
+            if mask & 0x303 != 0x303:
+                raise SystemExit(f"mounted-stat missing metadata in mask {mask:#x}")
+            # stat_wire encodes each optional integer with a one-byte presence tag.
+            pos = 9
+            fields = []
+            for fmt in ("<I", "<I", "<I", "<I", "<Q", "<Q"):
+                tag, = struct.unpack_from("B", data, pos)
+                pos += 1
+                if tag not in (0, 1):
+                    raise SystemExit(f"mounted-stat invalid field tag {tag}")
+                fields.append(struct.unpack_from(fmt, data, pos)[0] if tag else None)
+                pos += tag * struct.calcsize(fmt)
+            permissions, _, _, _, inode, size = fields
+            expected = os.stat(packet) if mode & 1 else os.lstat(packet)
+            expected_kind = 3 if stat.S_ISLNK(expected.st_mode) else 2
+            actual = kind, permissions, inode, size
+            reference = expected_kind, expected.st_mode, expected.st_ino, expected.st_size
+            if actual != reference:
+                raise SystemExit(f"mounted-stat mode={mode}: got {actual}, expected {reference}")
+
+    for mode in range(4):
+        request(raw, mode)
+        request(os.fsencode(link), mode)
+    request(raw.rjust(4095, b"/"))
+    for packet in (b"", b"relative", raw + b"\0suffix", raw.rjust(4096, b"/")):
+        request(packet, error=None)
+    request(raw, pid=0, error=None)
+    request(raw, mode=4, error=None)
+    for length in (0, 511, 513):
+        request(raw, length=length, error=None)
+    with path.open("rb") as source:
+        request(raw, handles=[source.fileno()], error=None)
+        request(raw, extra=(source.fileno(),), error=None)
+    path.unlink()
+    request(raw, error=errno.ENOENT)
+    for mode in range(4):
+        request(os.fsencode(link), mode, error=errno.ENOENT if mode & 1 else 0)
+    print("PASS mounted stat: raw names, symlink modes, metadata mask, errno, invalid requests")
+
+
+def check_space_response(result, expected):
+    if result.returncode != 47 or len(result.stdout) != 44:
+        raise SystemExit(f"bad directory probe: status={result.returncode} data={result.stdout[:44]!r}")
+    error, unit, available, blocks, flags, names = struct.unpack("<i5Q", result.stdout)
+    # Other writers can change f_bavail between the two probes.
+    if error or available > blocks or (unit, blocks, flags, names) != (
+            expected.f_frsize, expected.f_blocks, expected.f_flag, expected.f_namemax):
+        raise SystemExit("directory response differs from fstatvfs")
+
+
+def check_space_path(app, work):
+    path = Path(work).absolute() / os.fsdecode(b"space-\xff")
+    path.mkdir()
+    raw = os.fsencode(path)
+    link = path.with_name("space-link")
+    link.symlink_to(path.name)
+    parent = os.getpid()
+
+    def request(packet, offset=0, length=40, pid=parent, errors=(), handles=(), extra=()):
+        client, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with client, child:
+            if handles:
+                socket.send_fds(client, [packet], handles)
+            else:
+                client.send(packet)
+            result = subprocess.run(
+                [app, "--hics-mounted-space-path", str(pid), str(offset), str(length)],
+                env={}, cwd="/", stdin=child, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=10, pass_fds=extra, check=False,
+            )
+            client.setblocking(False)
+            try:
+                client.recv(1)
+            except BlockingIOError:
+                pass
+            else:
+                raise SystemExit("unexpected mounted-space-path response datagram")
+        if errors is None:
+            valid = result.returncode == 1 and not result.stdout
+        elif errors:
+            valid = result.returncode == 47 and result.stdout in [struct.pack("<i", e) for e in errors]
+        else:
+            check_space_response(result, expected)
+            return
+        if not valid:
+            raise SystemExit(f"space-path {packet[-30:]!r} offset={offset} length={length} pid={pid} "
+                             f"expected errors={errors}, got status={result.returncode} data={result.stdout[:44]!r}")
+
+    fd = os.open(path, os.O_DIRECTORY | os.O_PATH)
+    try:
+        expected = os.fstatvfs(fd)
+        request(raw)
+        request(raw + b"/")
+        request(raw.rjust(4095, b"/"))
+        for suffix in (b"", b"/", b"///"):
+            request(os.fsencode(link) + suffix, errors=(errno.ENOTDIR, errno.ELOOP))
+        for packet in (b"", b"relative", raw + b"\0suffix", raw.rjust(4096, b"/")):
+            request(packet, errors=None)
+        request(raw, pid=0, errors=None)
+        request(raw, offset=1, errors=None)
+        for length in (0, 39, 41):
+            request(raw, length=length, errors=None)
+        request(raw, handles=[fd], errors=None)
+        request(raw, extra=(fd,), errors=None)
+    finally:
+        os.close(fd)
+    path.rmdir()
+    request(raw, errors=(errno.ENOENT,))
+    print("PASS mounted space path: raw names, fstatvfs, final symlink, errno, invalid requests")
+
+
 def main(app):
     with tempfile.TemporaryDirectory() as work:
+        check_open(app, work)
+        check_stat(app, work)
+        check_space_path(app, work)
         path = Path(work) / "original"
         data = bytes(range(256)) * 4097
         path.write_bytes(data)
@@ -91,12 +315,7 @@ def main(app):
                     if rejected.returncode != 1 or rejected.stdout:
                         raise SystemExit("invalid space descriptor accepted")
             result = measure([fd])
-            if result.returncode != 47 or len(result.stdout) != 44:
-                raise SystemExit(f"bad directory probe: status={result.returncode}")
-            error, unit, available, blocks, flags, names = struct.unpack("<i5Q", result.stdout)
-            if error or available > blocks or (unit, blocks, flags, names) != (
-                    expected.f_frsize, expected.f_blocks, expected.f_flag, expected.f_namemax):
-                raise SystemExit("directory response differs from fstatvfs")
+            check_space_response(result, expected)
         finally:
             os.close(fd)
     print("PASS mounted capacity: pinned O_PATH, allocation unit, blocks, flags, name limit")

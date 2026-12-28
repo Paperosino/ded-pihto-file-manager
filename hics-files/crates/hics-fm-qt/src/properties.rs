@@ -842,6 +842,11 @@ impl qobject::PropertiesModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let work = async {
+                #[cfg(test)]
+                if crate::trash_model::panic_probe_enabled() {
+                    context.cancellation.cancelled().await;
+                    std::panic::resume_unwind(Box::new("private payload"))
+                }
                 let engine = crate::operations::engine().await?;
                 engine
                     .execute(
@@ -944,6 +949,11 @@ impl qobject::PropertiesModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let work = async {
+                #[cfg(test)]
+                if crate::trash_model::panic_probe_enabled() {
+                    context.cancellation.cancelled().await;
+                    std::panic::resume_unwind(Box::new("private payload"))
+                }
                 let receipt = crate::operations::engine()
                     .await?
                     .execute(

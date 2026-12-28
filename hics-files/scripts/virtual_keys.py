@@ -1,14 +1,52 @@
 """Keyboard-only Wayland journeys against an independently launched application."""
+from contextlib import ExitStack
 import json
-from gi.repository import Atspi
+from gi.repository import Atspi, GLib
 
 
-def exercise(table, home, rtl, keyboard, until, visible_named, find):
+def intact_before_trash(source, trash, files, identities):
+    """Check all four files at every boundary before confirmation."""
+    if {p.name for p in source.iterdir()} != set(files):
+        return False
+    for name, payload in files.items():
+        path = source / name
+        if (path.is_symlink() or not path.is_file() or path.stat().st_ino != identities[name]
+                or path.read_bytes() != payload):
+            return False
+    return all(not folder.exists() or not any(folder.iterdir())
+               for folder in (trash / "files", trash / "info"))
+
+
+def preview_list(frame, visible_named):
+    """QuickView.qml exposes its own named list, distinct from the main table."""
+    return (visible_named(frame, Atspi.Role.LIST, "Quick view: \u2068folder\u2069")
+            or visible_named(frame, Atspi.Role.LIST, "Quick view: folder"))
+
+
+def folder_preview(frame, visible_named):
+    listing = preview_list(frame, visible_named)
+    if not listing:
+        return None
+    child = (visible_named(listing, Atspi.Role.LIST_ITEM, "inside.txt")
+             or visible_named(listing, Atspi.Role.LIST_ITEM, "\u2068inside.txt\u2069"))
+    if child and child.get_state_set().contains(Atspi.StateType.SELECTED):
+        return listing, child
+    return None
+
+
+def exercise(table, home, rtl, keyboard, until, visible_named, find, record=None):
     frame = table
     while frame.get_role() != Atspi.Role.FRAME:
         frame = frame.get_parent()
     app = frame.get_parent()
     views = home.parent / 'config/hics-fm/views.json'
+
+    def report(case, **observed):
+        if record is not None:
+            record(case, observed)
+
+    def label(node):
+        return node.get_name().replace('\u2068', '').replace('\u2069', '')
 
     def key(code, *modifiers):
         for mod in modifiers:
@@ -37,46 +75,88 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find):
         if not entry.set_text_contents(value):
             raise RuntimeError(("cannot enter", entry.get_name()))
         until(lambda: Atspi.Text.get_text(entry, 0, -1) == value)
+        return Atspi.Text.get_text(entry, 0, -1)
 
     def row(index):
         return table.get_child_at_index(index)
 
+    def focus_after():
+        # A modal can vanish before the deferred focus transfer reaches AT-SPI.
+        # Record the observed row, including a failure, before the next gesture.
+        import time
+        end = time.monotonic() + 2
+        while True:
+            names = [label(row(i)) for i in range(table.get_child_count()) if focused(row(i))]
+            if names or time.monotonic() >= end:
+                return names
+            time.sleep(.04)
+
+    def selected():
+        return [label(row(i)) for i in range(table.get_child_count())
+                if row(i).get_state_set().contains(Atspi.StateType.SELECTED)]
+
+    def contents(path):
+        return {p.name: p.read_bytes().hex() for p in path.iterdir()}
+
     def folder():
         return table.get_child_count() == 7 and 'inside.txt' in row(6).get_name()
 
+    def tabs():
+        return json.loads(views.read_text()).get('paneSession', {}).get('tabs')
+
     def tab(index):
-        session = json.loads(views.read_text()).get('paneSession', {}).get('tabs')
+        session = tabs()
         return session and session[0] == index and len(session[1]) == 2
 
     ctrl, shift, alt = 29, 42, 56
     until(lambda: focused(row(0)))
+    cycle = [tabs()]
+    focus_cycle = []
     key(20, ctrl)
     until(lambda: tab(1))
+    cycle.append(tabs())
     key(38, ctrl)
-    type_text(str(home / 'folder'))
+    address = type_text(str(home / 'folder'))
     key(28)
     until(folder)
+    report("K-04", entered=address == str(home / 'folder'), destination=label(table),
+           rows=[label(row(i)) for i in range(table.get_child_count())])
     print("PASS AT-SPI keyboard address", rtl, flush=True)
     key(15, ctrl)
     until(lambda: tab(0) and table.get_child_count() == 121)
+    focus_cycle.append(focus_after())
+    cycle.append(tabs())
     key(15, ctrl)
     until(lambda: tab(1) and folder())
+    focus_cycle.append(focus_after())
+    cycle.append(tabs())
     key(17, ctrl)
     until(lambda: table.get_child_count() == 121 and not visible_named(frame, Atspi.Role.PUSH_BUTTON, 'Open in new tab'))
+    until(lambda: tabs() is None)
+    focus_cycle.append(focus_after())
+    cycle.append(tabs())
+    # A single tab is omitted by remember_tabs. Never include private paths.
+    report("K-10", sessions=[None if session is None else [session[0], len(session[1])]
+                             for session in cycle], final_rows=table.get_child_count(), focused=focus_cycle)
     print("PASS AT-SPI keyboard tab cycle", rtl, flush=True)
     key(102)
     until(lambda: focused(row(0)))
     key(30, ctrl)
     until(lambda: row(0).get_state_set().contains(Atspi.StateType.SELECTED))
+    before = selected()
     key(33, ctrl)
     type_text("file117")
     until(lambda: table.get_child_count() == 1 and 'file117.txt' in row(0).get_name())
+    filtered = [label(row(i)) for i in range(table.get_child_count())]
     key(1)
     until(lambda: table.get_child_count() == 121 and row(0).get_state_set().contains(Atspi.StateType.SELECTED))
+    restored = selected()
     # First Escape clears the text. The second closes the empty bar.
     key(1)
     until(lambda: not visible_named(frame, Atspi.Role.TEXT, "Filter by name…")
           and any(focused(row(i)) for i in range(table.get_child_count())))
+    report("K-09", before=before, filtered=filtered, restored=restored, focused=focus_after(),
+           rows=table.get_child_count(), filter_open=bool(visible_named(frame, Atspi.Role.TEXT, "Filter by name…")))
     key(57, ctrl, shift)
     print("PASS AT-SPI keyboard filter escape", rtl, flush=True)
 
@@ -93,12 +173,19 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find):
     for i in range(1, 6):
         key(108)
         until(lambda: focused(row(i)))
-    for _ in range(3):
+    current = next(i for i in range(table.get_child_count()) if focused(row(i)))
+    chosen = label(row(current))
+    for attempt in range(3):
         key(28)
         until(lambda: table.get_child_count() == 1 and 'proof.txt' in row(0).get_name())
-        until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, 'dir5'))
+        crumb = until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, chosen))
+        if not attempt:
+            report("K-02", ordinal=current + 1, chosen=chosen, breadcrumb=label(crumb),
+                   opened=label(table), children=[label(row(i)) for i in range(table.get_child_count())])
         key(103, alt)
         until(lambda: table.get_child_count() == 7 and focused(row(5)))
+        if not attempt:
+            report("K-03", parent=label(table), current=label(row(current)), focused=focused(row(current)))
     print("PASS AT-SPI keyboard enter and return", rtl, flush=True)
     key(60)
     type_text("renamed")
@@ -106,6 +193,8 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find):
     until(lambda: (parent / 'renamed/proof.txt').read_bytes() == b'proof'
           if (parent / 'renamed/proof.txt').exists() else False)
     until(lambda: focused(row(5)) and 'renamed' in row(5).get_name())
+    report("K-05", old_exists=(parent / chosen).exists(), current=label(row(5)),
+           focused=focused(row(5)), contents=contents(parent / 'renamed'))
     print("PASS AT-SPI keyboard rename", rtl, flush=True)
 
     # Keep destructive operations in a private directory with known identities.
@@ -117,20 +206,49 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find):
     until(lambda: table.get_child_count() == 3 and 'part0' in row(0).get_name())
     key(102)
     until(lambda: focused(row(0)) and row(0).get_state_set().contains(Atspi.StateType.SELECTED))
+
+    def paste(destination, count):
+        # The successful dialog can disappear between two AT-SPI polls.
+        # Subscribe before Ctrl+V and retain only copy-specific phase labels.
+        phases = []
+
+        def changed(event, *_):
+            text = event.any_data
+            if (isinstance(text, str) and event.source.get_application() == app
+                    and (text in ("Checking sources and destination…", "Copying…", "Copy finished")
+                         or text.startswith("Processed ") and " · Copied " in text)):
+                phases.append(text)
+
+        def closed():
+            context = GLib.MainContext.default()
+            while context.pending():
+                context.iteration(False)
+            return not any(visible_named(app, Atspi.Role.LABEL, name) for name in
+                           ("Checking sources and destination…", "Copying…", "Copy finished"))
+
+        listener = Atspi.EventListener.new(changed)
+        with ExitStack() as subscriptions:
+            for signal in ("object:property-change:accessible-name", "object:announcement"):
+                if not listener.register(signal):
+                    raise RuntimeError(("cannot observe copy progress", signal))
+                subscriptions.callback(listener.deregister, signal)
+            key(47, ctrl)
+            until(lambda: table.get_child_count() == count and len(list(destination.iterdir())) == count)
+            until(closed)
+            return dict(phases=phases, closed=closed(), target=contents(destination))
+
     key(25, ctrl, shift)
     type_text('copy')
-    until(lambda: visible_named(app, Atspi.Role.PUSH_BUTTON, 'Copy'))
+    command = until(lambda: visible_named(app, Atspi.Role.PUSH_BUTTON, 'Copy')).get_name()
     key(28)
     until(lambda: not visible_named(app, Atspi.Role.TEXT, "Search commands"))
     visit(parent / 'dir1')
     until(lambda: table.get_child_count() == 0)
     until(lambda: visible_named(frame, Atspi.Role.LABEL, "Empty folder"))
-    key(47, ctrl)
-    until(lambda: table.get_child_count() == 1 and (parent / 'dir1/part0').read_bytes() == files['part0'])
-    until(lambda: visible_named(app, Atspi.Role.LABEL, "Copy finished"))
-    until(lambda: visible_named(app, Atspi.Role.PUSH_BUTTON, "Close"))
-    key(1)
-    until(lambda: not visible_named(app, Atspi.Role.PUSH_BUTTON, "Close"))
+    copied = paste(parent / 'dir1', 1)
+    if copied['target'] != {'part0': files['part0'].hex()}:
+        raise RuntimeError("palette copy changed the payload")
+    report("K-13", command=command, target=copied['target'])
     print("PASS AT-SPI keyboard palette copy", rtl, flush=True)
 
     visit(source)
@@ -138,28 +256,48 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find):
     for _ in range(3):
         key(108, shift)
     until(lambda: [i for i in range(3) if row(i).get_state_set().contains(Atspi.StateType.SELECTED)] == [0, 1, 2])
+    selection = selected()
     key(46, ctrl)
     target = parent / 'dir2'
     visit(target)
     until(lambda: table.get_child_count() == 0)
     until(lambda: visible_named(frame, Atspi.Role.LABEL, "Empty folder"))
-    key(47, ctrl)
-    until(lambda: table.get_child_count() == 3 and
-          {p.name: p.read_bytes() for p in target.iterdir()} == files)
-    until(lambda: visible_named(app, Atspi.Role.LABEL, "Copy finished"))
-    until(lambda: visible_named(app, Atspi.Role.PUSH_BUTTON, "Close"))
-    key(1)
-    until(lambda: not visible_named(app, Atspi.Role.PUSH_BUTTON, "Close"))
+    copied = paste(target, 3)
+    if copied['target'] != {name: data.hex() for name, data in files.items()}:
+        raise RuntimeError("range copy changed the payload")
+    report("K-08", selected=selection, source=contents(source), **copied)
     print("PASS AT-SPI keyboard range paste", rtl, flush=True)
     (target / '.hidden').write_bytes(b'hidden')
+
+    def hidden():
+        return any(label(row(i)) == '.hidden' for i in range(table.get_child_count()))
+
+    def stored():
+        records = json.loads(views.read_text()).get('views', {})
+        return records.get(target.as_uri(), records.get(str(target), {})).get('showHidden')
+
+    visibility = [hidden()]
     key(35, ctrl)
     until(lambda: table.get_child_count() == 4 and any('.hidden' in row(i).get_name() for i in range(4)))
+    visibility.append(hidden())
     visit(parent)
     until(lambda: table.get_child_count() == 7)
     visit(target)
     until(lambda: table.get_child_count() == 4 and any('.hidden' in row(i).get_name() for i in range(4)))
+    visibility.append(hidden())
+    until(lambda: stored() is True)
+    persisted = [stored()]
     key(35, ctrl, shift)
     until(lambda: table.get_child_count() == 3)
+    visibility.append(hidden())
+    visit(parent)
+    until(lambda: table.get_child_count() == 7)
+    visit(target)
+    until(lambda: table.get_child_count() == 3)
+    visibility.append(hidden())
+    until(lambda: stored() is False)
+    persisted.append(stored())
+    report("K-14", visibility=visibility, persisted=persisted)
     print("PASS AT-SPI keyboard hidden chords", rtl, flush=True)
     visit(parent)
     until(lambda: table.get_child_count() == 7)
@@ -171,12 +309,20 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find):
     until(lambda: column('dir0'))
     key(102)
     until(lambda: focused(column('dir0')))
+    focus = [label(column("dir0"))]
     key(106)
     until(lambda: column('part0'))
     key(102)
     until(lambda: focused(column('part0')))
+    focus.append(label(column("part0")))
     key(105)
     until(lambda: focused(column('dir0')))
+    focus.append(label(column("dir0")))
+    # Left only moves focus. Selecting a file closes the child column.
+    key(107)
+    until(lambda: focused(column('inside.txt')) and not column('part0'))
+    focus.append(label(column("inside.txt")))
+    report("K-15", focus=focus, previous_child_visible=bool(column('part0')))
     key(3, ctrl)
     table = until(lambda: find(frame, count=7))
     print("PASS AT-SPI keyboard Miller columns", rtl, flush=True)
@@ -188,19 +334,56 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find):
     identities = {p.name: p.stat().st_ino for p in source.iterdir()}
     key(30, ctrl)
     until(lambda: all(row(i).get_state_set().contains(Atspi.StateType.SELECTED) for i in range(4)))
-    key(111)
+    all_selected = selected()
     trash = home.parent / 'data/Trash'
+    intact = []
+
+    def checkpoint(stage):
+        if not intact_before_trash(source, trash, files, identities):
+            raise RuntimeError(f"source or trash changed {stage}")
+        intact.append(stage)
+
+    key(111)
+    # Prior builds moved the whole selection without asking. Keep collecting
+    # Undo observations in that case, but the K-06 input oracle rejects it.
+    def confirmation():
+        return visible_named(frame, Atspi.Role.PUSH_BUTTON, "Move to trash")
+
+    def cancel_focused():
+        confirm = confirmation()
+        return confirm and focused(visible_named(confirm.get_parent(), Atspi.Role.PUSH_BUTTON, "Cancel"))
+
+    until(lambda: not list(source.iterdir()) or confirmation())
+    confirmed = False
+    if confirmation():
+        until(cancel_focused)
+        checkpoint("before Escape")
+        key(1)
+        until(lambda: not confirmation() and any(focused(row(i)) for i in range(4)))
+        checkpoint("after Escape")
+        key(111)
+        until(cancel_focused)
+        key(15)
+        until(lambda: focused(confirmation()))
+        checkpoint("before Enter")
+        key(28)
+        confirmed = True
     until(lambda: table.get_child_count() == 0 and not list(source.iterdir())
           and all((trash / 'files' / name).is_file()
                   and (trash / 'files' / name).read_bytes() == payload
                   and (trash / 'info' / (name + '.trashinfo')).is_file()
                   for name, payload in files.items()))
-    until(lambda: visible_named(app, Atspi.Role.PUSH_BUTTON, 'Restore from Trash'))
-    print("PASS AT-SPI keyboard trash all", rtl, flush=True)
+    restore = until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, 'Restore from Trash'))
+    report("K-06", intact=intact, confirmed=confirmed, restore=label(restore), selected=all_selected, source=contents(source), rows=table.get_child_count(),
+           trashed=contents(trash / 'files'), metadata=sorted(p.name for p in (trash / 'info').iterdir()))
+    print("PASS AT-SPI keyboard trash all" if confirmed else "FAIL K-06 missing confirmation", rtl, flush=True)
     key(44, ctrl)
     until(lambda: table.get_child_count() == 4 and all(
         (source / name).is_file() and (source / name).read_bytes() == payload
         and (source / name).stat().st_ino == identities[name]
         and not (trash / 'info' / (name + '.trashinfo')).exists()
         for name, payload in files.items()))
+    report("K-07", restored=contents(source), rows=table.get_child_count(),
+           same_identity={p.name: p.stat().st_ino for p in source.iterdir()} == identities,
+           trash=contents(trash / 'files'), metadata=sorted(p.name for p in (trash / 'info').iterdir()))
     print("PASS AT-SPI keyboard trash undo", rtl, flush=True)
