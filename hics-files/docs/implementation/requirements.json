@@ -33639,7 +33639,10 @@
         "crates/hics-fm-backend-local/src/mounted_read/directory.rs",
         "crates/hics-fm-backend-local/src/hardlink.rs",
         "crates/hics-fm-backend-local/src/symlink_copy.rs",
-        "crates/hics-fm-backend-local/src/mounted_read/links.rs"
+        "crates/hics-fm-backend-local/src/mounted_read/links.rs",
+        "crates/hics-fm-backend-local/src/acl_edit.rs",
+        "crates/hics-fm-backend-local/src/permission_edit.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/access.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-105.json",
@@ -33660,7 +33663,7 @@
         "crates/hics-fm-ops/tests/create_file.rs",
         "crates/hics-fm-backend-local/tests/ancestry.rs"
       ],
-      "remaining": "Проверить дедлайны и прерывание прочих операций, включая корзину, копирование обычных файлов, права, ACL и метаданные каталогов. Учитывать неопределённый результат на сервере."
+      "remaining": "Проверить дедлайны и прерывание прочих операций, включая корзину, копирование обычных файлов и метаданные каталогов. Учитывать неопределённый результат на сервере."
     },
     {
       "id": "REQ-VFS-106",
@@ -33705,7 +33708,10 @@
         "crates/hics-fm-backend-local/src/mounted_read/directory.rs",
         "crates/hics-fm-backend-local/src/hardlink.rs",
         "crates/hics-fm-backend-local/src/symlink_copy.rs",
-        "crates/hics-fm-backend-local/src/mounted_read/links.rs"
+        "crates/hics-fm-backend-local/src/mounted_read/links.rs",
+        "crates/hics-fm-backend-local/src/acl_edit.rs",
+        "crates/hics-fm-backend-local/src/permission_edit.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/access.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-107.json",
@@ -33724,7 +33730,7 @@
         "crates/hics-fm-ops/tests/create_file.rs",
         "crates/hics-fm-backend-local/tests/ancestry.rs"
       ],
-      "remaining": "Проверить дедлайны и прерывание прочих операций, включая корзину, копирование обычных файлов, права, ACL и метаданные каталогов. Учитывать неопределённый результат на сервере."
+      "remaining": "Проверить дедлайны и прерывание прочих операций, включая корзину, копирование обычных файлов и метаданные каталогов. Учитывать неопределённый результат на сервере."
     },
     {
       "id": "REQ-VFS-201",

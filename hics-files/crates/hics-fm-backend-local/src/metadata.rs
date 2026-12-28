@@ -182,19 +182,6 @@ impl EntryPath {
         .map(File::from)
     }
 
-    /// Never issue an ordinary open before checking the selected object.
-    /// O_NONBLOCK alone would still call a substituted device's open handler.
-    /// The readable descriptor must come from this same pin, not the name.
-    pub(crate) fn open_held(&self, expected: hics_fm_vfs::LocalIdentity) -> io::Result<File> {
-        let pin = self.open_entry()?;
-        if !crate::linux::observed_identity(&pin)
-            .is_some_and(|actual| expected.matches_observation(actual))
-        {
-            return Err(io::Error::from_raw_os_error(libc::ESTALE));
-        }
-        crate::namespace::reopen_pin(&pin, false)
-    }
-
     /// The `statx` view of the entry the descriptor pin is about.
     pub(crate) fn observe(&self, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
         let entry = match follow {

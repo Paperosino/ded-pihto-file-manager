@@ -3,7 +3,7 @@
 //! The UI sends entries, never raw xattr bytes. `PosixAcl::encode` is the single validator
 //! of tag order, id kind, duplicate ids and the required mask; the backend also re-reads
 //! the current ACL and compares it with the captured previous value before writing.
-use crate::metadata::EntryPath;
+use crate::mounted_read::access::{self, Target};
 use crate::sys::acl_wire::{
     ACCESS_ACL, DEFAULT_ACL, TAG_GROUP, TAG_GROUP_OBJ, TAG_MASK, TAG_OTHER, TAG_USER, TAG_USER_OBJ,
 };
@@ -180,6 +180,7 @@ fn same_identity(file: &File, expected: LocalIdentity) -> bool {
     crate::linux::observed_identity(file).is_some_and(|actual| expected.matches_observation(actual))
 }
 
+#[cfg(test)]
 fn set_checked(
     uri: &hics_fm_core::Uri,
     expected: LocalIdentity,
@@ -188,11 +189,21 @@ fn set_checked(
     entries: Vec<AclEntry>,
     context: &OpContext,
 ) -> Result<AclSnapshot, VfsError> {
+    let path = Target::direct(uri).map_err(|e| VfsError::from_io(e, uri))?;
+    perform(uri, expected, kind, previous, entries, context, path)
+}
+
+pub(crate) fn perform(
+    uri: &hics_fm_core::Uri,
+    expected: LocalIdentity,
+    kind: AclKind,
+    previous: Vec<AclEntry>,
+    entries: Vec<AclEntry>,
+    context: &OpContext,
+    path: Target,
+) -> Result<AclSnapshot, VfsError> {
     context.check()?;
-    let path = EntryPath::new(uri.local_bytes()).map_err(|e| VfsError::from_io(e, uri))?;
-    let observed = path
-        .observe(hics_fm_vfs::Follow::NoFollow, hics_fm_vfs::StatSync::Refresh)
-        .map_err(|e| VfsError::from_io(e, uri))?;
+    let observed = path.observe().map_err(|e| VfsError::from_io(e, uri))?;
     if !observed.local_identity.is_some_and(|id| expected.matches_observation(id)) {
         return Err(VfsError::SourceChanged { uri: uri.clone() });
     }
@@ -203,7 +214,8 @@ fn set_checked(
         return Err(VfsError::InvalidInput("a default ACL requires a directory".into()));
     }
     crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, uri)?;
-    let file = path.open_held(expected).map_err(|e| {
+    path.authorize()?;
+    let file = path.open_held(uri, expected).map_err(|e| {
         if e.raw_os_error() == Some(libc::ESTALE) {
             VfsError::SourceChanged { uri: uri.clone() }
         } else {
@@ -213,6 +225,17 @@ fn set_checked(
     if !same_identity(&file, expected) {
         return Err(VfsError::SourceChanged { uri: uri.clone() });
     }
+    let held = crate::sys::stat_at(
+        std::os::fd::AsRawFd::as_raw_fd(&file),
+        b"",
+        hics_fm_vfs::Follow::NoFollow,
+        hics_fm_vfs::StatSync::Refresh,
+    )
+    .map_err(|e| VfsError::from_io(e, uri))?;
+    if held.kind != observed.kind || held.uid != observed.uid || held.gid != observed.gid {
+        return Err(VfsError::SourceChanged { uri: uri.clone() });
+    }
+    crate::sys::removal::preflight(held.attributes, held.attributes_mask, uri)?;
     let current = match kind {
         AclKind::Access => access_entries(&file, uri, context)?
             .ok_or(VfsError::Unsupported { op: "acl", scheme: "file" })?,
@@ -258,13 +281,16 @@ fn commit_acl(
     // The syscall committed. A late stop must not suppress the observed ACL
     // or prevent the engine from recording the mutation in its journal.
     let observation = OpContext::new(context.generation);
-    let result = match kind {
-        AclKind::Access => access_entries(file, uri, &observation)?,
-        AclKind::Default => default_entries(file, uri, &observation)?,
-        _ => return Err(VfsError::Unsupported { op: "acl", scheme: "file" }),
-    }
-    .ok_or(VfsError::Unsupported { op: "acl", scheme: "file" })?;
-    Ok(crate::acl::snapshot(&result))
+    let read_back = || -> Result<AclSnapshot, VfsError> {
+        let result = match kind {
+            AclKind::Access => access_entries(file, uri, &observation)?,
+            AclKind::Default => default_entries(file, uri, &observation)?,
+            _ => return Err(VfsError::Unsupported { op: "acl", scheme: "file" }),
+        }
+        .ok_or(VfsError::Unsupported { op: "acl", scheme: "file" })?;
+        Ok(crate::acl::snapshot(&result))
+    };
+    read_back().map_err(|e| VfsError::Published { uri: uri.clone(), source: io::Error::other(e) })
 }
 
 /// Replace one ACL through a held descriptor, re-reading the accepted value afterwards.
@@ -276,9 +302,7 @@ pub(crate) fn set_acl_checked(
     entries: Vec<AclEntry>,
     context: OpContext,
 ) -> hics_fm_vfs::AclRequest {
-    crate::blocking::run_mutation(context, move |ctx| {
-        set_checked(&uri, expected, kind, previous, entries, ctx)
-    })
+    hics_fm_vfs::boxed_request(access::acl(uri, expected, kind, previous, entries, context))
 }
 
 #[cfg(test)]
@@ -329,6 +353,24 @@ mod tests {
             assert!(matches!(outcome, Err(VfsError::Cancelled)), "early stop: {outcome:?}");
             assert_eq!(file.metadata()?.mode() & 0o777, 0o700, "cancelled write ran");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn readback_failure_after_write_is_published() -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("target");
+        use std::os::unix::fs::OpenOptionsExt;
+        File::create(&path)?;
+        let file = std::fs::OpenOptions::new().custom_flags(libc::O_PATH).read(true).open(&path);
+        let uri = hics_fm_core::Uri::from_absolute_bytes(b"/target")?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let result = commit_acl(&file?, &uri, AclKind::Access, &context, || {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640))
+        });
+        assert_eq!(path.metadata()?.mode() & 0o777, 0o640, "write must have run");
+        assert!(matches!(result, Err(VfsError::Published { .. })), "readback failed: {result:?}");
         Ok(())
     }
 

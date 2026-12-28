@@ -194,7 +194,12 @@ pub(super) async fn exchange(
             }
         }
         let peer = tokio::net::UnixDatagram::from_std(parent).map_err(map)?;
-        let child = launch(permit, flag, u64::from(mode), MAX_REPLY, move || Ok(child));
+        let limit = if matches!(flag, super::access::MODE | super::access::ACL) {
+            super::access::MAX_REPLY
+        } else {
+            MAX_REPLY
+        };
+        let child = launch(permit, flag, u64::from(mode), limit, move || Ok(child));
         tokio::pin!(child);
         let mut buf = [0; 6];
         let result = tokio::select! {

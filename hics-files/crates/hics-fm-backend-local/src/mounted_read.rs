@@ -1,4 +1,5 @@
 //! Bounded remote file operations. Paths stay out of argv and the environment.
+pub(crate) mod access;
 pub(crate) mod directory;
 mod entries;
 pub(crate) mod links;
@@ -97,6 +98,15 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let kind = FileType::from_raw_mode(fstat(&input)?.st_mode);
+    if matches!(operation, access::MODE | access::ACL) {
+        if kind != FileType::Socket || length != access::MAX_REPLY || offset != 0 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let mut reply = Vec::new();
+        access::serve(operation, &input, &mut reply)?;
+        output.write_all(&reply)?;
+        return output.flush();
+    }
     if matches!(operation, directory::SYNC | directory::TREE) {
         if kind != FileType::Socket || length != mkdir::MAX_REPLY {
             return Err(io::ErrorKind::InvalidInput.into());
@@ -220,6 +230,8 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | links::HARD
             | links::SOFT
             | directory::SYNC
+            | access::MODE
+            | access::ACL
             | directory::TREE
             | remove::FILE
             | remove::DIR

@@ -23,6 +23,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 async fn exercise() -> Result<(), Box<dyn std::error::Error>> {
     links(true).await?;
+    access(false).await?;
+    access(true).await?;
     links(false).await?;
     verify(false).await?;
     verify(true).await?;
@@ -710,5 +712,111 @@ async fn links(hard: bool) -> Result<(), Box<dyn std::error::Error>> {
         }
         println!("PASS link {op} {name} inode and reopened journal");
     }
+    Ok(())
+}
+
+async fn access(acl: bool) -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{AclEntry, AclKind};
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let base = std::path::PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
+    let op = if acl { "acls" } else { "mode" };
+    let entries = |group| {
+        vec![
+            AclEntry { tag: 1, id: None, permissions: 6 },
+            AclEntry { tag: 4, id: None, permissions: group },
+            AclEntry { tag: 32, id: None, permissions: 0 },
+        ]
+    };
+    for case in ["ok", "swap", "stale", "cancel", "readback"] {
+        if case == "readback" && !acl {
+            continue;
+        }
+        let leaf = format!("{op}-{case}");
+        let backing = base.join("backing").join(&leaf);
+        let uri = Uri::from_absolute_bytes(base.join("mount").join(&leaf).as_os_str().as_bytes())?;
+        std::fs::write(&backing, b"original")?;
+        let chmod =
+            |bits| std::fs::set_permissions(&backing, std::fs::Permissions::from_mode(bits));
+        chmod(0o600)?;
+        let mut cx = OpContext::new(DirGeneration(1));
+        let id = LocalBackend
+            .stat(&uri, Follow::NoFollow, StatSync::Refresh, cx.child())
+            .await?
+            .local_identity
+            .ok_or("no id")?;
+        let pause = Arc::new(CopyPause::default());
+        pause.request(true);
+        cx.copy_pause = Some(pause.clone());
+        let mut work = Box::pin(async {
+            if acl {
+                LocalBackend
+                    .set_acl_checked(&uri, id, AclKind::Access, entries(0), entries(4), cx.child())
+                    .await
+                    .map(|result| assert_eq!(result.entries.as_ref(), entries(4)))
+            } else {
+                LocalBackend
+                    .set_mode_checked(&uri, id, 0o600, 0o640, false, cx.child())
+                    .await
+                    .map(|_| ())
+            }
+        });
+        timeout(Duration::from_secs(3), async {
+            while pause.status() != PauseStatus::Paused {
+                tokio::select! {
+                    result=&mut work=>return Err(format!("early {leaf} {result:?}")),
+                    ()=sleep(Duration::from_millis(10))=>{}
+                }
+            }
+            Ok::<_, String>(())
+        })
+        .await??;
+        let mode = || backing.metadata().map(|m| m.mode() & 0o777);
+        assert_eq!(mode()?, 0o600, "premature {leaf}");
+        let old = backing.with_extension("old");
+        if case == "swap" {
+            std::fs::rename(&backing, &old)?;
+            std::fs::write(&backing, b"replacement")?;
+            chmod(0o600)?;
+        } else if case == "stale" {
+            chmod(0o604)?;
+        }
+        pause.request(false);
+        if case == "cancel" {
+            timeout(Duration::from_secs(3),async {
+                while mode()?!=0o640 {
+                    tokio::select!{
+                        result=&mut work=>return Err(format!("unexpected {leaf} {result:?}").into()),
+                        ()=sleep(Duration::from_millis(10))=>{}
+                    }
+                }
+                Ok::<_,Box<dyn std::error::Error>>(())
+            }).await??;
+            cx.cancellation.cancel();
+        }
+        let result = timeout(Duration::from_secs(3), work).await?;
+        if case == "cancel" {
+            std::fs::write(base.join("backing").join(format!("release-{leaf}")), b"")?;
+            assert!(matches!(result, Err(VfsError::Io { .. })), "{leaf} {result:?}");
+        } else if case == "readback" {
+            assert!(matches!(result, Err(VfsError::Published { .. })), "{leaf} {result:?}");
+        } else if case == "swap" || case == "stale" {
+            assert!(matches!(result, Err(VfsError::SourceChanged { .. })), "{leaf} {result:?}");
+            if case == "swap" {
+                assert_eq!(old.metadata()?.mode() & 0o777, 0o600);
+            }
+        } else {
+            result?;
+        }
+        assert_eq!(
+            mode()?,
+            match case {
+                "swap" => 0o600,
+                "stale" => 0o604,
+                _ => 0o640,
+            },
+            "{leaf}"
+        );
+    }
+    println!("PASS mounted {op} edits with approval, swap, stale and late cancellation");
     Ok(())
 }

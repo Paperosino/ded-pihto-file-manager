@@ -19,7 +19,7 @@
 //! [`PermissionFailure`] so the interface can name the cause instead of a generic "error"
 //! (REQ-META-048).
 
-use crate::metadata::EntryPath;
+use crate::mounted_read::access::{self, Target};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{Follow, OpContext, PermissionChange, StatSync, VfsError};
 use std::{
@@ -102,7 +102,9 @@ pub(crate) fn set_mode(
     keep_special_bits: bool,
     context: OpContext,
 ) -> Pin<Box<dyn Future<Output = Result<PermissionChange, VfsError>> + Send + Sync>> {
-    crate::blocking::run_mutation(context, move |ctx| change(&uri, mode, keep_special_bits, ctx))
+    hics_fm_vfs::boxed_request(async move {
+        access::mode(uri, None, mode, keep_special_bits, context).await.map(|v| v.0)
+    })
 }
 
 /// Apply a change only to the selection inspected by the properties dialog.
@@ -124,22 +126,14 @@ pub(crate) async fn set_guarded_mode(
     keep_special_bits: bool,
     context: OpContext,
 ) -> Result<(PermissionChange, Option<hics_fm_vfs::AclSnapshot>), VfsError> {
-    crate::blocking::run_mutation(context, move |ctx| {
-        let (change, file) = change_checked(
-            &uri,
-            mode,
-            keep_special_bits,
-            Some((expected, previous)),
-            || Ok(()),
-            ctx,
-        )?;
-        // A failed supplementary ACL lookup cannot undo a completed chmod.
-        let acl = crate::acl::access_acl(&file, ctx).ok().flatten().filter(|acl| acl.extended);
-        Ok((change, acl))
-    })
-    .await
+    access::mode(uri, Some((expected, previous)), mode, keep_special_bits, context).await
 }
 
+pub(crate) fn path_error(e: io::Error, uri: &Uri) -> VfsError {
+    PermissionFailure::from_io(e, true).into_vfs_error(uri)
+}
+
+#[cfg(test)]
 fn change(
     uri: &Uri,
     mode: u32,
@@ -149,6 +143,7 @@ fn change(
     change_checked(uri, mode, keep_special_bits, None, || Ok(()), ctx).map(|(change, _)| change)
 }
 
+#[cfg(test)]
 fn change_checked(
     uri: &Uri,
     mode: u32,
@@ -157,14 +152,23 @@ fn change_checked(
     before_open: impl FnOnce() -> io::Result<()>,
     ctx: &OpContext,
 ) -> Result<(PermissionChange, std::fs::File), VfsError> {
+    let path = Target::direct(uri).map_err(|e| path_error(e, uri))?;
+    perform(uri, mode, keep_special_bits, selected, before_open, ctx, path)
+}
+pub(crate) fn perform(
+    uri: &Uri,
+    mode: u32,
+    keep_special_bits: bool,
+    selected: Option<(hics_fm_vfs::LocalIdentity, Option<u32>)>,
+    before_open: impl FnOnce() -> io::Result<()>,
+    ctx: &OpContext,
+    path: Target,
+) -> Result<(PermissionChange, std::fs::File), VfsError> {
     let failure = |failure: PermissionFailure| failure.into_vfs_error(uri);
-    let path = EntryPath::new(uri.local_bytes())
-        .map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
     // Observe the entry itself — not its target — so a symbolic link is recognised as one
     // and a file whose name now points elsewhere is not edited by accident (REQ-META-047).
-    let observed = path
-        .observe(Follow::NoFollow, StatSync::Refresh)
-        .map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
+    let observed =
+        path.observe().map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
     if observed.kind == hics_fm_vfs::EntryKind::Symlink {
         return Err(failure(PermissionFailure::Symlink));
     }
@@ -183,9 +187,10 @@ fn change_checked(
     let owner = observed.uid.is_some_and(caller_owns);
     let target = (mode & NORMAL_BITS) | if keep_special_bits { current & SPECIAL_BITS } else { 0 };
     let expected = observed.local_identity.ok_or_else(|| failure(PermissionFailure::Changed))?;
+    path.authorize()?;
     before_open().map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
     let file = path
-        .open_held(expected)
+        .open_held(uri, expected)
         .map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
     // The descriptor was opened after the observation; a rename in between would make the
     // two describe different objects, and the change would land on the new one.

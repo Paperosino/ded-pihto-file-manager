@@ -49,6 +49,76 @@ def identity(path):
                        st.st_ino, 0, 0)
 
 
+def check_access(app, work):
+    def acl(rows):
+        return struct.pack("<I", 2) + b"".join(struct.pack("<HHI", *row) for row in rows)
+
+    undefined = 0xffffffff
+    basic = acl([(1, 6, undefined), (4, 0, undefined), (32, 0, undefined)])
+    extended = acl([(1, 6, undefined), (2, 4, 424242), (4, 0, undefined),
+                    (16, 4, undefined), (32, 0, undefined)])
+    for op, token in (("chmod", b"mode"), ("acl", b"acl")):
+        args = [app, "--hics-mounted-" + op, str(os.getpid()), "0", "8260"]
+        for case in ("wrong", "swap", "stale", "commit", "default", "remove"):
+            directory = case in ("default", "remove")
+            if directory and op != "acl":
+                continue
+            path = Path(work) / (op + "-" + case)
+            if directory:
+                path.mkdir()
+            else:
+                path.touch()
+                path.chmod(0o600)
+            attr = "system.posix_acl_" + ("default" if directory else "access")
+            if case == "remove":
+                os.setxattr(path, attr, extended)
+            if op == "chmod":
+                packets = [struct.pack("<IB", 0o640, 0) + identity(path) + struct.pack("<BI", 1, 0o600)]
+                expected = struct.pack("<II", 0o640, 0o640) + bytes(1)
+            else:
+                previous = extended if case == "remove" else bytes(1) if directory else basic
+                expected = bytes(1) if case == "remove" else extended
+                packets = [identity(path)[1:] + bytes([directory]), previous, expected]
+            sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+            with sender, child:
+                sender.settimeout(4)
+                sender.send(os.fsencode(path))
+                for packet in packets:
+                    sender.send(packet)
+                with subprocess.Popen(args, env={}, cwd="/", stdin=child,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                    try:
+                        if sender.recv(32) != b"ready":
+                            raise SystemExit(f"{op} {case} missing ready")
+                        if not directory and path.stat().st_mode & 0o777 != 0o600:
+                            raise SystemExit(f"{op} changed before authorization")
+                        if case == "swap":
+                            old = path.rename(path.with_suffix(".old"))
+                            path.touch(mode=0o600)
+                        if case == "stale":
+                            path.chmod(0o604)
+                        sender.send(b"no" if case == "wrong" else token)
+                        reply, _ = proc.communicate(timeout=4)
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+            if case == "wrong":
+                if reply or proc.returncode == 47:
+                    raise SystemExit(f"{op} accepted wrong token")
+            elif proc.returncode != 47 or reply != (bytes(4) + b"\1" if case in ("swap", "stale")
+                                                   else bytes(5) + expected):
+                raise SystemExit(f"{op} {case} invalid reply {reply!r} rc={proc.returncode}")
+            if case == "swap" and old.stat().st_mode & 0o777 != 0o600:
+                raise SystemExit(f"{op} changed displaced object")
+            mode = {"commit": 0o640, "stale": 0o604}.get(case, 0o600)
+            if not directory and path.stat().st_mode & 0o777 != mode:
+                raise SystemExit(f"{op} {case} incorrect disk permissions")
+            actual = os.getxattr(path, attr) if attr in os.listxattr(path) else None
+            if actual != (extended if op == "acl" and case in ("commit", "default") else None):
+                raise SystemExit(f"{op} {case} incorrect on-disk ACL")
+    print("PASS mounted access: chmod, access and default ACL, removal, stale mode, swap and token")
+
+
 def check_links(app, work):
     for operation, token, wrong in (("hardlink", b"hard", b"soft"), ("symlink", b"soft", b"hard")):
         folder = Path(work) / operation
@@ -602,6 +672,7 @@ def main(app):
         check_rename(app, work)
         check_removal(app, work)
         check_directory_checks(app, work)
+        check_access(app, work)
         check_links(app, work)
         check_stat(app, work)
         check_space_path(app, work)

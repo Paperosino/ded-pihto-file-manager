@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #define FUSE_USE_VERSION 31
 #include <errno.h>
+#include <sys/xattr.h>
 #include <fcntl.h>
 #include <fuse3/fuse.h>
 #include <stdio.h>
@@ -12,6 +13,13 @@ static int root;
 static const char *component(const char *path) {
   if (!strcmp(path, "/"))
     return ".";
+  if (!strncmp(path, "/mode-", 6) || !strncmp(path, "/acls-", 6)) {
+    const char *suffix = path + 6;
+    if (!strcmp(suffix, "ok") || !strcmp(suffix, "stale") ||
+        !strcmp(suffix, "swap") || !strcmp(suffix, "cancel") ||
+        !strcmp(suffix, "readback"))
+      return path + 1;
+  }
   if (!strncmp(path, "/hard-", 6) || !strncmp(path, "/soft-", 6)) {
     const char *suffix = path + 6;
     if (!strcmp(suffix, "ok") || !strcmp(suffix, "source") ||
@@ -91,6 +99,41 @@ static int acknowledge(const char *name, const char *scenario) {
     }
   }
   return 0;
+}
+static int change_mode(const char *path, mode_t mode, struct fuse_file_info *fi) {
+  (void)fi;
+  const char *name = component(path);
+  if (!name || strncmp(name, "mode-", 5) || worker("--hics-mounted-chmod"))
+    return -EPERM;
+  if (fchmodat(root, name, mode, 0))
+    return -errno;
+  return acknowledge(name, name + 5);
+}
+static int read_acl(const char *path, const char *key, char *data, size_t size) {
+  const char *name = component(path);
+  if (!name || strncmp(name, "acls-", 5) || strcmp(key, "system.posix_acl_access"))
+    return -ENODATA;
+  int fd = openat(root, name, O_RDONLY | O_NOFOLLOW);
+  if (fd < 0)
+    return -errno;
+  struct stat st;
+  int fail = !strcmp(name, "acls-readback") && !fstat(fd, &st) && (st.st_mode & 0040);
+  int n = fail ? -EIO : (int)fgetxattr(fd, key, data, size);
+  int result = !fail && n < 0 ? -errno : n;
+  close(fd);
+  return result;
+}
+static int write_acl(const char *path, const char *key, const char *data, size_t size, int flags) {
+  const char *name = component(path);
+  if (!name || strncmp(name, "acls-", 5) || strcmp(key, "system.posix_acl_access") ||
+      worker("--hics-mounted-acl"))
+    return -EPERM;
+  int fd = openat(root, name, O_RDONLY | O_NOFOLLOW);
+  if (fd < 0)
+    return -errno;
+  int result = fsetxattr(fd, key, data, size, flags) ? -errno : 0;
+  close(fd);
+  return result ? result : acknowledge(name, name + 5);
 }
 static int directory_probe(const char *name, const char *flag) {
   int rc = worker(flag);
@@ -213,7 +256,7 @@ static int sync_folder(const char *path, int datasync,
              : 0;
 }
 static void *configure(struct fuse_conn_info *connection, struct fuse_config *config) {
-  (void)connection;
+  connection->want |= connection->capable & FUSE_CAP_POSIX_ACL;
   config->use_ino = 1;
   return NULL;
 }
@@ -223,6 +266,9 @@ int main(int argc, char **argv) {
     return 1;
   const struct fuse_operations ops = {.init = configure,
                                       .getattr = attributes,
+                                      .chmod = change_mode,
+                                      .getxattr = read_acl,
+                                      .setxattr = write_acl,
                                       .rename = move_entry,
                                       .link = hardlink_file,
                                       .symlink = symlink_file,
