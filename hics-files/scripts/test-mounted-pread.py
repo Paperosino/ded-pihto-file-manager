@@ -479,6 +479,39 @@ def check_entries(app, work):
     print("PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches")
 
 
+def check_reclaim(app, work):
+    for case in ("label", "swapped", "missing-pin", "ok"):
+        root = Path(work) / ("recover-" + case)
+        folder = root / (".hics-copy-" + "a" * 32)
+        folder.mkdir(mode=0o700, parents=True)
+        data = folder / "data"
+        data.write_bytes(b"original")
+        sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child:
+            sender.send(os.fsencode("unrelated" if case == "label" else folder.name))
+            for path in (root, folder, data):
+                if case == "missing-pin" and path == data:
+                    break
+                fd = os.open(path, os.O_PATH | os.O_NOFOLLOW)
+                try:
+                    socket.send_fds(sender, [b"S"], [fd])
+                finally:
+                    os.close(fd)
+            if case == "swapped":
+                data.rename(folder / "old")
+                data.write_bytes(b"replacement")
+            result = subprocess.run(
+                [app, "--hics-mounted-reclaim", str(os.getpid()), "0", "0"],
+                stdin=child, capture_output=True, timeout=5, cwd="/", env={}, check=False)
+        if case == "ok":
+            if result.returncode != 47 or list(root.iterdir()):
+                raise SystemExit("stage was not reclaimed")
+        elif result.returncode != 1 or data.read_bytes() != (
+                b"replacement" if case == "swapped" else b"original"):
+            raise SystemExit(f"unsafe stage recovery: {case}")
+    print("PASS mounted reclaim: original only, label, swapped payload, incomplete record")
+
+
 def check_transfer(app, work):
     src = os.fsencode(work) + b"/transfer-\xff"
     size = 16 * 1024 * 1024
@@ -490,13 +523,16 @@ def check_transfer(app, work):
     for case in ("invalid", "reject", "race", "commit"):
         dst = os.fsencode(work) + b"/copy-" + case.encode()
         sender, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
-        with sender, child:
+        reader, writer = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with sender, child, reader, writer:
             sender.settimeout(4)
             # No optional identities, no clone, require sparse, mode, xattrs and sync.
             packet = bytes([0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0])
             sender.send(src)
             sender.send(dst)
             sender.send(packet + b"!" if case == "invalid" else packet)
+            socket.send_fds(sender, [b"S"], [writer.fileno()])
+            socket.send_fds(sender, [b"S"], [reader.fileno()])
             with subprocess.Popen([app, "--hics-mounted-copy", str(os.getpid()), "0", "512"],
                                   stdin=child, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   cwd="/", env={}) as proc:
@@ -857,6 +893,7 @@ def check_space_path(app, work):
 def main(app):
     with tempfile.TemporaryDirectory() as work:
         check_transfer(app, work)
+        check_reclaim(app, work)
         check_activation(app, work)
         check_open(app, work)
         check_entries(app, work)

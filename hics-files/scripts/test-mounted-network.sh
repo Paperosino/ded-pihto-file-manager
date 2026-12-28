@@ -371,6 +371,7 @@ if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     grep -q '^PASS: NFS listing open, local directory, cancellation, deadline and reap' boot.log
     grep -q '^PASS: NFS ACL server refusal and unchanged mode' boot.log
     grep -q '^PASS: NFS unprivileged copy owner denial' boot.log
+    grep -q '^PASS: NFS interrupted worker stage removed without publication' boot.log
     grep -q '^PASS: NFS root_squash ' boot.log
     grep -q '^PASS: NFS metadata CLI and Qt refused, original values preserved' boot.log
     for action in tag-add field-update rating comment; do

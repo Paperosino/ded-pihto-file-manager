@@ -53,6 +53,7 @@ pub(super) fn serve(input: &io::Stdin, out: &mut impl Write) -> io::Result<()> {
         let file = File::from(super::receive_descriptor(input)?);
         cx.portal_sources = Some(Arc::new(std::collections::HashMap::from([(from.clone(), file)])));
     }
+    super::reclaim::install(input)?;
     let progress = Arc::new(CopyProgress::default());
     cx.copy_progress = Some(progress.clone());
     cx.direct_copy_confirmed = direct;
@@ -170,8 +171,17 @@ pub(crate) async fn copy(
             grants.get(&from).ok_or_else(|| VfsError::SourceChanged { uri: from.clone() })?;
         super::send_descriptor(&parent, file).map_err(map)?;
     }
+    let recovery = super::reclaim::channel(&parent).map_err(map)?;
     let peer = tokio::net::UnixDatagram::from_std(parent).map_err(map)?;
-    let child = super::launch(permit, FLAG, 0, LIMIT, move || Ok(child));
+    let child = super::launch_with(
+        permit,
+        FLAG,
+        0,
+        LIMIT,
+        move || Ok(child),
+        |pipe| super::receive(pipe, LIMIT),
+        Some(recovery),
+    );
     tokio::pin!(child);
     let mut state = State::default();
     let mut packet = [0; 40];

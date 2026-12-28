@@ -34,15 +34,19 @@ impl<'a> Stage<'a> {
             0o600,
         )?;
         guard.payload = Some(identity(&file.metadata()?));
+        crate::mounted_read::reclaim::record(&guard.label, parent, &guard.dir, &file)?;
         Ok((guard, file))
     }
 
-    fn cleanup(&mut self) -> io::Result<()> {
+    fn cleanup(&mut self, pin: Option<File>) -> io::Result<()> {
         if let Some(expected) = self.payload {
             let file = opened(&self.dir, c"data", libc::O_PATH | libc::O_NOFOLLOW, 0)?;
             if identity(&file.metadata()?) != expected {
                 return Err(io::ErrorKind::InvalidData.into());
             }
+            crate::mounted_read::reclaim::release()?;
+            drop(pin);
+            drop(file);
             unlinkat(&self.dir, c"data", AtFlags::empty())?;
             self.payload = None;
         }
@@ -57,21 +61,72 @@ impl<'a> Stage<'a> {
     }
     pub(crate) fn finish(mut self) -> io::Result<()> {
         self.removed = true;
-        self.cleanup()
+        self.cleanup(None)
     }
 }
 impl Drop for Stage<'_> {
     fn drop(&mut self) {
         if !self.removed {
-            let _cleanup = self.cleanup();
+            let _cleanup = self.cleanup(None);
         }
     }
+}
+
+pub(crate) fn recover(parent: &File, dir: File, label: String, payload: File) -> io::Result<()> {
+    let suffix = label.strip_prefix(".hics-copy-").ok_or(io::ErrorKind::InvalidData)?;
+    let meta = dir.metadata()?;
+    let data = payload.metadata()?;
+    if suffix.len() != 32
+        || !suffix.bytes().all(|v| v.is_ascii_hexdigit())
+        || !meta.is_dir()
+        || meta.mode() & 0o077 != 0
+        || !data.is_file()
+        || data.dev() != meta.dev()
+        || parent.metadata()?.dev() != meta.dev()
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let folder = opened(
+        parent,
+        &CString::new(label.as_str())?,
+        libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+        0,
+    )?;
+    if identity(&folder.metadata()?) != identity(&meta) {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Stage { parent, dir, label, payload: Some(identity(&data)), removed: true }
+        .cleanup(Some(payload))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn recovery_refuses_replaced_payload_and_moved_directory() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let parent = File::open(work.path())?;
+        for moved in [true, false] {
+            let (mut stage, file) = Stage::create(&parent)?;
+            stage.removed = true;
+            let folder = work.path().join(&stage.label);
+            let leaf = folder.join("data");
+            if moved {
+                fs::rename(&folder, work.path().join("moved"))?;
+                fs::create_dir(&folder)?;
+            } else {
+                fs::rename(&leaf, folder.join("old"))?;
+            }
+            fs::write(&leaf, b"foreign")?;
+            assert!(recover(&parent, stage.dir.try_clone()?, stage.label.clone(), file).is_err());
+            assert_eq!(fs::read(&leaf)?, b"foreign");
+            let original = if moved { work.path().join("moved/data") } else { folder.join("old") };
+            assert!(original.is_file());
+        }
+        Ok(())
+    }
 
     #[test]
     fn moved_stage_does_not_remove_replacement_directory() -> io::Result<()> {

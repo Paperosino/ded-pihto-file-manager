@@ -215,11 +215,55 @@ async fn mounted_entries() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+async fn interrupted_stage(
+    mounts: &MountPlan,
+    input: &Uri,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::{fs, future::poll_fn, sync::Arc, task::Poll};
+    let target = Uri::parse("file:///mnt/squash/interrupted")?;
+    let mut context = mounts.copy_context(input, &target, &OpContext::new(DirGeneration(1)));
+    let progress = Arc::new(hics_fm_vfs::CopyProgress::default());
+    context.copy_progress = Some(progress.clone());
+    let mut copy =
+        Box::pin(LocalBackend.copy_file(input, &target, CopyFileOptions::private_data(), context));
+    // Stop polling once the worker has created data, before granting publication.
+    poll_fn(|cx| {
+        if let Poll::Ready(result) = copy.as_mut().poll(cx) {
+            return Poll::Ready(Err(format!("copy finished before interruption: {result:?}")));
+        }
+        if progress.snapshot().total_bytes.is_some() { Poll::Ready(Ok(())) } else { Poll::Pending }
+    })
+    .await?;
+    let stages = || -> std::io::Result<Vec<_>> {
+        fs::read_dir("/mnt/squash")?.map(|e| e.map(|e| e.path())).collect()
+    };
+    let before = stages()?;
+    let stage = before
+        .iter()
+        .find(|p| p.file_name().is_some_and(|n| n.as_encoded_bytes().starts_with(b".hics-copy-")))
+        .ok_or("missing private stage")?;
+    assert!(stage.join("data").is_file());
+    drop(copy);
+    let start = Instant::now();
+    while stage.try_exists()? {
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "NFS stage leaked: {:?}",
+            fs::read_dir(stage)?.collect::<Vec<_>>()
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(!std::path::Path::new("/mnt/squash/interrupted").try_exists()?);
+    println!("PASS: NFS interrupted worker stage removed without publication");
+    Ok(())
+}
+
 async fn ordinary_copy() -> Result<(), Box<dyn std::error::Error>> {
     mounted_entries().await?;
     mounted_mkdir().await?;
     let mounts = MountPlan::load().await;
     let input = Uri::parse("file:///export/root-probe")?;
+    interrupted_stage(&mounts, &input).await?;
     let target = Uri::parse("file:///mnt/squash/copied")?;
     let context = mounts.copy_context(&input, &target, &OpContext::new(DirGeneration(1)));
     assert!(context.deadline.is_some());

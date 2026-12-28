@@ -206,7 +206,7 @@ async fn run<T: Send + 'static>(
         let home = trash::data_home();
         let path = home.as_deref().map_or(&[0][..], |p| p.as_os_str().as_bytes());
         let (_parent, child) = open::channel(path)?;
-        launch_with(permit, flag, u64::from(home_only), 0, move || Ok(child), decode).await
+        launch_with(permit, flag, u64::from(home_only), 0, move || Ok(child), decode, None).await
     };
     tokio::select! {
     biased;

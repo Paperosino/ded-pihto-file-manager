@@ -238,6 +238,7 @@ def audit_script(stage,text):
         exact_lines(text, [
             "PASS: NFS ACL server refusal and unchanged mode",
             "PASS: NFS unprivileged copy owner denial",
+            "PASS: NFS interrupted worker stage removed without publication",
             "PASS: NFS metadata CLI and Qt refused, original values preserved",
             "PASS: NFS stat saturation, independent local metadata, cancellation and reap",
             "PASS: NFS empty file identity, exclusive create and symlink preserved",
@@ -659,6 +660,7 @@ def audit_script(stage,text):
     elif stage=="script:mounted-read":
         exact_lines(text, [
             "PASS mounted entries: pinned raw names, missing row, dangling link, malformed batches",
+            "PASS mounted reclaim: original only, label, swapped payload, incomplete record",
             "PASS mounted create-file: raw name, pinned parent and invalid authorisation",
             "PASS mounted directory checks: raw path, ancestry, budgets and packet sizes",
             "PASS mounted links: raw bytes, timestamps, receipts, token and parent replacement",
