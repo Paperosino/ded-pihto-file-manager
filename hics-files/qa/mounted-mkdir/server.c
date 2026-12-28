@@ -54,6 +54,9 @@ static int length_change(const char *path,off_t size,struct fuse_file_info *fi) 
   return result;
 }
 static const char *component(const char *path) {
+  if (!strcmp(path,"/readacl-cancel") || !strcmp(path,"/readacl-timeout")) return path+1;
+  if (!strcmp(path,"/fields-cancel") || !strcmp(path,"/fields-timeout")) return path+1;
+  if (!strcmp(path,"/inspect-cancel") || !strcmp(path,"/inspect-timeout")) return path+1;
   if (!strcmp(path, "/size-root") || !strcmp(path, "/size-child")) return path+1;
   for (int i = 0; stalled[i].path; ++i)
     if (!strcmp(path, stalled[i].path))
@@ -136,6 +139,18 @@ static int attributes(const char *path, struct stat *st,
     if (!strcmp(path, "/grant-cancel") && faccessat(root, "grant-ready", F_OK, 0))
       break;
     int rc = directory_probe(name, stalled[i].flag);
+    if (rc) return rc;
+  }
+  if (!strncmp(name,"readacl-",8) && !worker("--hics-mounted-read-acl")) {
+    int rc = directory_probe(name,"--hics-mounted-read-acl");
+    if (rc) return rc;
+  }
+  if (!strncmp(name,"fields-",7) && !worker("--hics-mounted-fields")) {
+    int rc = directory_probe(name,"--hics-mounted-fields");
+    if (rc) return rc;
+  }
+  if (!strncmp(name,"inspect-",8) && !worker("--hics-mounted-inspect")) {
+    int rc = directory_probe(name,"--hics-mounted-inspect");
     if (rc) return rc;
   }
   if (!strcmp(name,"size-root") && !worker("--hics-mounted-tree-root")) {

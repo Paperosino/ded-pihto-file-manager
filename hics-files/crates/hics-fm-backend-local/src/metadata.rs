@@ -196,6 +196,9 @@ pub(crate) fn access_acl(
     uri: Uri,
     context: OpContext,
 ) -> Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send + Sync>> {
+    if crate::mounted_read::registered() {
+        return Box::pin(async move { crate::mounted_read::properties::acl(&uri, context).await });
+    }
     crate::blocking::run(context.clone(), move || read_acl(&uri, &context))
 }
 
@@ -203,7 +206,7 @@ fn observe(uri: &Uri, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
     EntryPath::new(uri.local_bytes())?.observe(follow, sync)
 }
 
-fn read_acl(uri: &Uri, context: &OpContext) -> Result<AclSnapshot, VfsError> {
+pub(crate) fn read_acl(uri: &Uri, context: &OpContext) -> Result<AclSnapshot, VfsError> {
     let io_error = |error: io::Error| VfsError::from_io(error, uri);
     let path = EntryPath::new(uri.local_bytes()).map_err(io_error)?;
     let pin = path.open_entry().map_err(io_error)?;

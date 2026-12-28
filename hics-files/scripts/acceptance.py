@@ -658,6 +658,7 @@ def audit_script(stage,text):
                            "PASS mounted direct ok verified",
                            "PASS mounted direct full verified",
                            "PASS mounted tree size root cancelled and child timed out during local navigation",
+                           "PASS mounted properties, access ACL and fields cancelled and timed out, retry identity preserved",
                            "PASS mounted direct late verified"])
         exact_lines(text, [f"PASS mounted transfer {case} worker, progress and publication"
                            for case in ("ok", "grant", "pause", "cancel", "timeout", "conflict", "batch", "swap")])

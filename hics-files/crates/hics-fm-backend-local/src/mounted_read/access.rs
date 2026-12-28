@@ -177,13 +177,13 @@ pub(crate) async fn acl(
 fn invalid() -> io::Error {
     io::ErrorKind::InvalidData.into()
 }
-fn encode(entries: Vec<AclEntry>) -> io::Result<Vec<u8>> {
+pub(super) fn encode(entries: Vec<AclEntry>) -> io::Result<Vec<u8>> {
     if entries.is_empty() {
         return Ok(vec![0]);
     }
     PosixAcl::new(entries).encode()
 }
-fn decode(bytes: &[u8]) -> io::Result<Vec<AclEntry>> {
+pub(super) fn decode(bytes: &[u8]) -> io::Result<Vec<AclEntry>> {
     if bytes == [0] {
         return Ok(Vec::new());
     }

@@ -27,7 +27,10 @@ mod copy_stream;
 mod handle;
 mod mounted_read;
 pub use copy::batch_directory;
-pub use mounted_read::mounted_read_process;
+pub use mounted_read::{
+    mounted_read_process, mounted_read_with_fields,
+    properties::{FieldReader, inspect_fields},
+};
 mod checksum;
 mod copy_metadata;
 mod create_file;
@@ -628,7 +631,7 @@ impl LocalBackend {
 
     /// The extended access ACL of one entry (REQ-META-118).
     ///
-    /// One attribute read on the blocking pool, through a descriptor rather than the path,
+    /// The registered host isolates the descriptor-based attribute read in a child,
     /// so it stays correct when the name is replaced while the properties panel is open.
     pub fn access_acl(
         &self,

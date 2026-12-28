@@ -14,6 +14,7 @@ pub(crate) mod transfer;
 pub(super) use entries::{observe, width};
 mod mutation_wire;
 mod open;
+pub(crate) mod properties;
 pub(crate) mod reclaim;
 pub(crate) mod recycled_view;
 mod stat;
@@ -97,7 +98,12 @@ fn receive_descriptor(input: impl std::os::fd::AsFd) -> io::Result<std::os::fd::
     Ok(fd)
 }
 
-fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
+fn serve(
+    operation: &str,
+    offset: u64,
+    length: usize,
+    fields: Option<properties::FieldReader>,
+) -> io::Result<()> {
     use rustix::fs::{FileType, fstat};
     let input = io::stdin();
     let mut output = io::stdout().lock();
@@ -195,6 +201,23 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
         }
         return entries::serve(&input, &mut output, offset);
     }
+    if operation == properties::ACL {
+        if kind != FileType::Socket || offset != 0 || length != properties::LIMIT {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return properties::serve_acl(&input, &mut output);
+    }
+    if matches!(operation, properties::FLAG | properties::FIELDS) {
+        if kind != FileType::Socket || offset != 0 || length != properties::LIMIT {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let reader = if operation == properties::FIELDS {
+            Some(fields.ok_or(io::ErrorKind::Unsupported)?)
+        } else {
+            None
+        };
+        return properties::serve(&input, &mut output, reader);
+    }
     if operation == stat::PINNED {
         if kind != FileType::Directory || length != stat_wire::MAX_BYTES {
             return Err(io::ErrorKind::InvalidInput.into());
@@ -270,6 +293,13 @@ fn serve(operation: &str, offset: u64, length: usize) -> io::Result<()> {
 /// Dispatch before starting Qt or Tokio. Embedders must opt in to self-exec.
 #[must_use]
 pub fn mounted_read_process() -> Option<ExitCode> {
+    mounted_read_with_fields(None)
+}
+
+/// Register a host metadata reader before Qt startup. It runs only in the
+/// authenticated, supervised fields child with an explicit profile.
+#[must_use]
+pub fn mounted_read_with_fields(fields: Option<properties::FieldReader>) -> Option<ExitCode> {
     let uid = rustix::process::getuid();
     let allowed = !uid.is_root() && uid == rustix::process::geteuid();
     let mut args = std::env::args_os().skip(1);
@@ -309,6 +339,9 @@ pub fn mounted_read_process() -> Option<ExitCode> {
             | remove::FILE
             | remove::DIR
             | entries::FLAG
+            | properties::ACL
+            | properties::FIELDS
+            | properties::FLAG
             | stat::PINNED
             | stat::FLAG
             | stat::SPACE_PATH),
@@ -336,7 +369,7 @@ pub fn mounted_read_process() -> Option<ExitCode> {
         || parent.is_none()
         || rustix::process::getppid() != parent
         || !clean_descriptors().unwrap_or(false)
-        || serve(operation, offset, length).is_err()
+        || serve(operation, offset, length, fields).is_err()
     {
         return Some(ExitCode::FAILURE);
     }

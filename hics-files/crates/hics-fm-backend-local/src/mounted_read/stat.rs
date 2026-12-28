@@ -69,7 +69,7 @@ pub(crate) async fn remote_stat(
     stat_wire::decode(&bytes).map_err(|e| VfsError::from_io(e, uri))
 }
 
-async fn bounded_request(
+pub(super) async fn bounded_request(
     uri: &Uri,
     context: &OpContext,
     flag: &'static str,

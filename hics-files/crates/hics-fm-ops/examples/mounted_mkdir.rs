@@ -12,7 +12,7 @@ use std::{
 use tokio::time::{sleep, timeout};
 
 fn main() -> ExitCode {
-    if let Some(code) = hics_fm_backend_local::mounted_read_process() {
+    if let Some(code) = hics_fm_backend_local::mounted_read_with_fields(Some(tree_size::fields)) {
         return code;
     }
     std::process::Termination::report(run())

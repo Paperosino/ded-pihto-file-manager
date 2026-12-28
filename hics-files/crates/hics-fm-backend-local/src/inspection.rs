@@ -142,7 +142,7 @@ fn regions(file: &File, size: u64, cx: &OpContext) -> Option<Vec<FileRegion>> {
     Some(out)
 }
 
-fn inspect(
+pub(crate) fn inspect(
     uri: &Uri,
     expected: LocalIdentity,
     cx: &OpContext,
@@ -246,6 +246,9 @@ pub async fn inspect_file(
     expected: LocalIdentity,
     context: OpContext,
 ) -> Result<FileInspection, VfsError> {
+    if crate::mounted_read::registered() {
+        return crate::mounted_read::properties::request(uri, expected, context).await;
+    }
     crate::blocking::run(context.child(), move || inspect(&uri, expected, &context, |_| {})).await
 }
 

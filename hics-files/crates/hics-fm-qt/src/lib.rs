@@ -51,7 +51,7 @@ pub mod search_text;
 mod storage;
 mod transfer_estimate;
 mod trash_model;
-pub use hics_fm_backend_local::mounted_read_process;
+
 pub use hics_fm_backend_local::trash::install_data_home as install_trash_data_home;
 mod type_ahead;
 mod view_store;
@@ -70,6 +70,12 @@ pub use hics_fm_backend_local::{install_mount_reader, install_native_report};
 
 /// Application-owned inotify guard; shutdown is awaited before the runtime is dropped.
 pub use view_store::ImportantPlacesWatch;
+
+/// Dispatch supervised metadata reads before starting the Qt runtime.
+#[must_use]
+pub fn mounted_read_process() -> Option<std::process::ExitCode> {
+    hics_fm_backend_local::mounted_read_with_fields(Some(properties::read_user_fields))
+}
 
 /// Load persistent folder preferences on a blocking worker before creating QML.
 pub async fn initialize_view_state() -> std::io::Result<()> {

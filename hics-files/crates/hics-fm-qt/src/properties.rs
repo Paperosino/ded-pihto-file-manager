@@ -528,19 +528,24 @@ impl qobject::PropertiesModel {
                 let mut extra = OpContext::new(DirGeneration(generation));
                 extra.cancellation = cancellation.clone();
                 extra.deadline = Some(Instant::now() + Duration::from_secs(5));
-                match hics_fm_backend_local::inspect_file(parsed.clone(), expected, extra).await {
+                match hics_fm_backend_local::inspect_file(parsed.clone(), expected, extra.child())
+                    .await
+                {
                     Ok(snapshot) => {
-                        let uri = parsed.clone();
-                        let token = cancellation.clone();
-                        let own = tokio::task::spawn_blocking(move || {
-                            if token.is_cancelled() {
-                                return None;
-                            }
-                            read_user_fields(&uri, expected)
-                        })
-                        .await
-                        .ok()
-                        .flatten();
+                        let own = if let Some(profile) = crate::qt_profile::current() {
+                            hics_fm_backend_local::inspect_fields(
+                                &parsed,
+                                expected,
+                                extra,
+                                profile.search.cache_root(),
+                                profile.search.config_root(),
+                            )
+                            .await
+                            .ok()
+                            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                        } else {
+                            None
+                        };
                         inspection = encode_inspection(&snapshot, own);
                         acl_access_entries = snapshot.acl_access;
                         acl_default_entries = snapshot.acl_default;
@@ -1357,9 +1362,13 @@ fn escaped_attribute(raw: &[u8]) -> String {
     out
 }
 
-fn read_user_fields(uri: &Uri, id: hics_fm_vfs::LocalIdentity) -> Option<serde_json::Value> {
+pub(crate) fn read_user_fields(
+    uri: &Uri,
+    id: hics_fm_vfs::LocalIdentity,
+    cache: &std::path::Path,
+    config: &std::path::Path,
+) -> Option<Vec<u8>> {
     use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
-    let cache = crate::qt_profile::current()?.search.cache_root();
     let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
     let mut own = hics_fm_meta::own::inspect(
         &cache.join("hics-fm"),
@@ -1376,16 +1385,12 @@ fn read_user_fields(uri: &Uri, id: hics_fm_vfs::LocalIdentity) -> Option<serde_j
         )
         .ok();
     }
-    if let (Some(tags), Some(config)) = (
-        own.get("values").and_then(|v| v.get("tags")).and_then(|v| v.as_array()),
-        crate::view_store::views_path(),
-    ) {
-        if let Ok(colors) = hics_fm_meta::own::tag_colors(&config.with_file_name("tags.toml"), tags)
-        {
+    if let Some(tags) = own.get("values").and_then(|v| v.get("tags")).and_then(|v| v.as_array()) {
+        if let Ok(colors) = hics_fm_meta::own::tag_colors(&config.join("hics-fm/tags.toml"), tags) {
             own.as_object_mut()?.insert("tagColors".into(), serde_json::Value::Array(colors));
         }
     }
-    Some(own)
+    serde_json::to_vec(&own).ok()
 }
 fn encode_capabilities(
     inspection: &hics_fm_backend_local::CapabilityInspection,
