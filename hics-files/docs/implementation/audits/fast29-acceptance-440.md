@@ -18,3 +18,25 @@
 Кандидат 6937254b проверен отдельно от main на Linux 7.0.0-56-generic с Rust 1.85.0. В пакете hics-fm-vfs два точных теста под strace прошли, в том числе проверены два относительных открытия loadavg, общий дескриптор для mounts и mountinfo, четыре ожидаемых отказа. Для search прошёл cargo check. Локальный отчёт стенда — inbox/remote-proc-6937254b.md. Это ограниченное свидетельство по REQ-VFS-032/033 и REQ-SEC-020/021. Все пять временных каталогов серверной проверки удалены.
 
 Попытка серверного запуска Qt для 62bab63d и aa61385b остановилась до пробы. Переданная среда x86-64-v3 на Xeon без AVX2 завершилась SIGILL (132). Отдельно проверено удаление временного каталога. Этот отказ стенда не оценивает работу приложения.
+
+## Перенос двух сценариев на локальный стенд · lead442
+
+На той же паре приложения и сценариев контрольная сумма APP совпала до запуска каждого сценария и после завершения обоих.
+
+- 62bab63d · qa/keyboard/session-middle.sh · PASS. В трёх вкладках активна средняя (индекс 1), проверены два перезапуска и цикл 1 → 2 → 0 → 1.
+- aa61385b · qa/keyboard/tag-cycle.sh · FAIL, код 134. Получены маркеры create, conflict, rename со сверкой диска. В стадии remove проба остановилась на ожидании tag labels and pixels, фокус propertiesClose. В tag-cycle.cpp:96–97 это ожидание предшествует выбору действия в строках 103–108. Удаление не подтверждено и его отказ не доказан. Стадия reopen не запускалась.
+
+## Внешние свидетельства · 11:01 МСК 29 декабря
+
+Снимок состояния репозитория Paperosino/ded-pihto-file-manager через gh. API actions/runners вернул пустой список. Это наблюдение о доступных исполнителях на момент проверки.
+
+- REQ-TEST-120. [Nightly 52253519077](https://github.com/Paperosino/ded-pihto-file-manager/actions/runs/52253519077) queued, четыре задания. files-nightly.yml запрашивает self-hosted с files-nightly и отдельными метками агентов. Результатов 24 систем одной попытки нет.
+- REQ-ARCV-076. [Archive 52476375012](https://github.com/Paperosino/ded-pihto-file-manager/actions/runs/52476375012) pending. Нужен hics-performance. Это не свидетельство публикации JSON и JUnit на целевой системе.
+- REQ-TEST-010 и REQ-TEST-122. Запрос pulls?state=all&per_page=1 вернул пустой массив. Нет PR с измеренным тёплым CI или отдельным утверждением эталонов RTL.
+- [Evidence 52476374997](https://github.com/Paperosino/ded-pihto-file-manager/actions/runs/52476374997) на fcd6fc10 завершился ModuleNotFoundError для lxml. Локально на 8629e854 прошёл одиночный python3 -B scripts/test-oracles.py Oracles.test_qml_inventory_rejects_replaced_component_and_stale_report. Проверка не заменяет успешный GitHub job.
+
+## Проверки на ПК пользователя 29 декабря, cf441–443
+
+- В cf441 на APP 52441b7d из ff96fce9 проверены оба масштаба Wayland/OpenGL. В F5 normal с HICS_F5_STAGES=1 копирование 5000 файлов по 4096 байт заняло 3261 мс при 125% и 3247 мс при 150%. В каждом прогоне получено 79 окон, байты совпали, ошибок синхронизации нет. Бюджет 250 мс превышен. Это диагностика debug. Исходные данные находятся в run441-1.25 и run441-1.5 в /var/tmp/dpfm/integrate-b4a0255c.
+- В cf442 на отдельном снимке 6996a8bb с APP eaf7084e сценарии terminal-panel.sh exit и unbound прошли, хеш совпал до и после проверок. Результат относится к этой ветке.
+- В cf443 на отдельном снимке 71489dd7 прошли startup_builds_each_profile_object_once и startup_publishes_once_and_preserves_a_modified_host_store. В каждом запуске выбран один тест, 403 отфильтрованы. Время первого кадра и ответа на ввод эти тесты не измеряют.
