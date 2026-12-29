@@ -2,9 +2,54 @@
 from pathlib import Path
 import json
 import runpy
+import subprocess
+import tempfile
 import unittest
 
 CHECK = runpy.run_path(str(Path(__file__).with_name("check-cancellation-routes.py")))
+
+
+class MountedGuest(unittest.TestCase):
+    def test_native_mtp_requires_package_and_daemon(self):
+        script = (CHECK["ROOT"] / "scripts/test-mounted-network.sh").read_text()
+        # Run only the guards, without sourcing guest setup or starting jobs.
+        host, boundary, _ = script.partition('source "$(dirname "$0")/network-guest-release.sh"')
+        self.assertTrue(boundary)
+        unpack = script.index('    bsdtar xf "$mtp_package" -C root usr')
+        package = script[script.index("\n", unpack):script.index("    cp -L /usr/bin/", unpack)]
+        start = script.index("if [[ -f /native-only && ! -x /usr/lib/gvfsd-mtp ]]")
+        guest = script[start:script.index("if [[ -x /usr/lib/gvfsd-mtp ]];then", start)]
+        guest = guest.replace("/native-only", "./native-only").replace("/usr/lib/gvfsd-mtp", "./gvfsd-mtp")
+        with tempfile.TemporaryDirectory(dir=CHECK["ROOT"]) as folder:
+            def check(code, error="", **env):
+                result = subprocess.run(["/bin/bash", "-c", code], env=env, cwd=folder,
+                                        text=True, capture_output=True, timeout=3)
+                self.assertEqual(result.returncode, int(bool(error)), result.stderr)
+                if error:
+                    self.assertIn(error, result.stderr)
+
+            check(host, HICS_NATIVE_ONLY="0")
+            for mode in "123456":
+                check(host, "HICS_GVFS_MTP_PACKAGE", HICS_NATIVE_ONLY=mode)
+            for path in ("", "missing", "."):
+                check(host, "HICS_GVFS_MTP_PACKAGE", HICS_NATIVE_ONLY="1", HICS_GVFS_MTP_PACKAGE=path)
+            marker = Path(folder) / "native-only"
+            check(guest)
+            marker.touch()
+            check(host, HICS_NATIVE_ONLY="1", HICS_GVFS_MTP_PACKAGE=str(marker))
+            check(guest, "Native MTP fixture missing")
+            daemon = Path(folder) / "root/usr/lib/gvfsd-mtp"
+            daemon.parent.mkdir(parents=True)
+            check(package, "Missing executable")
+            daemon.touch()
+            check(package, "Missing executable")
+            daemon.chmod(0o700)
+            check(package)
+            daemon = Path(folder) / "gvfsd-mtp"
+            daemon.touch()
+            check(guest, "Native MTP fixture missing")
+            daemon.chmod(0o700)
+            check(guest)
 
 
 class IndirectCommands(unittest.TestCase):

@@ -2,6 +2,11 @@
 # Arch Linux, KVM, built-in virtio-blk and ext4. Only the disposable disk is attached.
 set -euo pipefail
 umask 077
+mtp_package=${HICS_GVFS_MTP_PACKAGE:-}
+if [[ ${HICS_NATIVE_ONLY:-0} != 0 && ( ! -f $mtp_package || ! -r $mtp_package ) ]]; then
+    echo 'Native MTP guest requires HICS_GVFS_MTP_PACKAGE pointing to a readable gvfs-mtp package' >&2
+    exit 1
+fi
 source "$(dirname "$0")/network-guest-release.sh"
 v=$(network_guest_release)
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
@@ -23,7 +28,6 @@ fi
 flock -w 240 9
 make mtp
 if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]];then
-    : "${HICS_GVFS_MTP_PACKAGE:?USB picker guest needs matching gvfs-mtp package}"
     cargo build --offline --locked -p hics-fm-app
 fi
 cargo build --offline --locked -p hics-fm-storage --example mount_acceptance --example phone_acceptance
@@ -33,7 +37,6 @@ if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     guest_copy=(HICS_COPY_INSTALL=/usr/bin/hics-fm-helper)
 fi
 env "${guest_copy[@]}" cargo build --offline --locked -p hics-fm-backend-local --example nfs_copy
-mtp_package=${HICS_GVFS_MTP_PACKAGE:-}
 if [[ -n $mtp_package ]]; then
     mtp_package=$(realpath "$mtp_package")
     expected=$(pacman -Sp --print-format '%h' gvfs-mtp | tail -1)
@@ -101,6 +104,10 @@ if [[ -n $mtp_package ]]; then
     fi
     usb=(-trace "enable=usb_mtp_command,file=$PWD/containers.log" -device "$controller" -device "usb-mtp,rootdir=$PWD/data,readonly=$writable")
     bsdtar xf "$mtp_package" -C root usr
+    [[ -f root/usr/lib/gvfsd-mtp && -x root/usr/lib/gvfsd-mtp ]] || {
+        echo 'Missing executable /usr/lib/gvfsd-mtp in guest package' >&2
+        exit 1
+    }
     cp -L /usr/bin/{dbus-daemon,dbus-uuidgen,udevadm} root/usr/bin/
     cp --parents /usr/lib/{gvfsd,gvfsd-fuse,gio/modules/libgvfsdbus.so,udev/mtp-probe,systemd/libsystemd-shared*.so} \
         /usr/share/dbus-1/services/org.gtk.vfs.Daemon.service /usr/lib/udev/rules.d/*mtp* \
@@ -263,6 +270,10 @@ if [[ -x /usr/bin/sshfs ]];then
     umount /mnt
     echo PASS: sshfs disconnect
 fi
+fi
+if [[ -f /native-only && ! -x /usr/lib/gvfsd-mtp ]]; then
+    echo 'Native MTP fixture missing /usr/lib/gvfsd-mtp' >&2
+    exit 1
 fi
 if [[ -x /usr/lib/gvfsd-mtp ]];then
 modprobe fuse
