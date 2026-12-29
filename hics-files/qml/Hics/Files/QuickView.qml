@@ -61,11 +61,7 @@ Dialog {
             return qsTr("Preparing preview…");
         return folderPreview.count ? "" : qsTranslate("FolderPlaceholder", "Empty folder");
     }
-    readonly property string bodyText: directory ? folderMessage() : (preview.busy || (preview.kind
-                                                                                       === "image"
-                                                                                       && image.status
-                                                                                       === Image.Loading)
-                                                                      || quickView.mediaLoading)
+    readonly property string bodyText: directory ? folderMessage() : progress.cancelling ? "" : progress.pending
                                                    ? qsTr("Preparing preview…") : preview.kind
                                                      === "text" ? preview.text : preview.kind
                                                                   === "image" ? (imageFailed ? qsTr(
@@ -218,6 +214,13 @@ Dialog {
                                                                           && quickView.contentItem.activeFocus)));
     }
     onAboutToHide: {
+        // Do not flash an unsupported-file message while the cancelled request fades out.
+        progress.cancelling = progress.pending;
+        fullPreviewDelay.stop();
+        if (cachedPreview.busy)
+            cachedPreview.cancel();
+        if (preview.busy)
+            preview.cancel();
         playing = false;
         stopMedia();
     }
@@ -227,6 +230,7 @@ Dialog {
         stopMedia();
         preview.cancel();
         cachedPreview.cancel();
+        progress.cancelling = false;
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
     }
@@ -270,10 +274,15 @@ Dialog {
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
         BusyIndicator {
+            id: progress
+            property bool cancelling: false
+            readonly property bool pending: cachedPreview.busy || fullPreviewDelay.running ||
+                                            preview.busy || image.status === Image.Loading ||
+                                            quickView.mediaLoading
+            objectName: "quickViewProgress"
             Layout.alignment: Qt.AlignHCenter
-            running: (preview.busy || image.status === Image.Loading || quickView.mediaLoading) &&
-                     !Motion.reduced
-            visible: preview.busy || image.status === Image.Loading || quickView.mediaLoading
+            running: pending && !Motion.reduced
+            visible: pending
             Accessible.name: qsTr("Preparing preview")
         }
         Item {
@@ -414,9 +423,8 @@ Dialog {
             Label {
                 objectName: "quickViewBody"
                 anchors.fill: parent
-                visible: quickView.directory ? !contents.visible : preview.busy || image.status
-                                               === Image.Loading || quickView.imageFailed
-                                               || quickView.mediaLoading || (preview.kind
+                visible: quickView.directory ? !contents.visible : progress.pending || quickView.imageFailed
+                                               || (preview.kind
                                                                              !== "image"
                                                                              && preview.kind
                                                                              !== "text"
