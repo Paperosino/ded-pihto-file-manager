@@ -62,4 +62,4 @@ for mode in "${cases[@]}"; do
     test -s "$root/$frame.png"
     grep -Fx "PASS view-more $mode" "$root/probe.log"
 done
-sha256sum -c "$base/inputs.sha256"
+sha256sum --quiet -c "$base/inputs.sha256"

@@ -536,6 +536,9 @@ def audit_script(stage,text):
                           "PASS ten unsafe ZIP refusals and intact sentinel"])
     elif stage=="script:startup-orphans":
         exact_lines(text,["PASS GUI startup moved only expired journal-owned stage to trash"])
+    elif stage=="script:keyboard-workflows":
+        require(text.splitlines() == ["PASS keyboard workflows 4 suites"],
+                "incomplete or duplicated keyboard workflow summary")
     elif stage=="script:keyboard-functional":
         require(text.splitlines() == ["PASS keyboard functional 9 suites"],
                 "incomplete or duplicated keyboard functional summary")
@@ -1606,6 +1609,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
         "script:archive-boundary":PY+["scripts/archive_boundary.py",binary.with_name("hics-fm-cli")],
         "script:startup-orphans":["bash","qa/archive-undo/startup.sh",binary,binary.with_name("hics-fm-cli"),out/"startup-orphans"],
+        "script:keyboard-workflows":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-workflows","workflows"],
         "script:keyboard-functional":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-functional"],
         "script:keyboard-extended":["bash","qa/keyboard/extended.sh",binary,out/"keyboard-extended"],
         "script:keyboard-routes":["bash","qa/keyboard/all.sh",binary,out/"keyboard-routes"],

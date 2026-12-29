@@ -44,3 +44,17 @@ bash qa/keyboard/functional.sh "$APP" "$OUT"
 bash -n qa/keyboard/functional.sh
 python3 -B qa/keyboard/functional_test.py
 ```
+
+## Дополнительные действия
+
+Стадия script:keyboard-workflows использует отдельный пустой путь OUT
+и требует рядом с APP собранный hics-fm. Запуск под той же блокировкой QA.
+
+    bash qa/keyboard/functional.sh "$APP" "$OUT" workflows
+
+Сверяются семь строк четырёх наборов — вторичный ключ, Glob и ветка поиска,
+создание папки из выделенных файлов с отменой, поиск записи журнала по ID,
+Orthodox и Spatial. Проверка SHA приложения и модуля view-more остаётся
+обязательной. В stdout выводятся только итоги, диагностические ошибки
+проверки сумм остаются в stderr. Для успешного запуска требуется точная
+строка PASS keyboard workflows 4 suites и код 0.

@@ -153,6 +153,15 @@ class Oracles(unittest.TestCase):
                         cli.audit_keymap(stage, bad)
 
 
+    def test_keyboard_workflows_floor(self):
+        stage = "script:keyboard-workflows"
+        self.assertIn(stage, rules.plan("REQ-KBD-131", {"criteria": []}, [])["stages"])
+        marker = "PASS keyboard workflows 4 suites"
+        cli.audit_script(stage, marker + "\n")
+        for bad in ("", "PASS keyboard functional 9 suites", marker + "\n" + marker, marker + "\nFAIL"):
+            with self.assertRaises(ValueError):
+                cli.audit_script(stage, bad)
+
     def test_keyboard_functional_floor(self):
         stage = "script:keyboard-functional"
         self.assertIn(stage, rules.plan("REQ-KBD-131", {"criteria": []}, [])["stages"])

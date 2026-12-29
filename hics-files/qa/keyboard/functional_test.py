@@ -44,6 +44,14 @@ EXPECTED = {
     "remap-extended": ["PASS keyboard conflict transfer, retained alias, reset and restart"],
 }
 
+WORKFLOWS = {
+    "view-more": [f"PASS view-more {case}" for case in ("secondary", "glob", "branch")],
+    "group-selection": ["PASS keyboard groupSelection five original files and one Ctrl+Z"],
+    "recovery-keys": ["PASS keyboard journal op_id=01D39ZY06FGSCTVN4T2V9PKHFZ unchanged after Escape"],
+    "layout-keys": [f"PASS keyboard layout {mode} and independent evidence" for mode in ("orthodox", "spatial")],
+}
+
+
 STUB = r'''set -eu
 [[ $1 == "$PWD/app fixture" && $2 == "$PWD/out fixture/"* ]]
 name=${0##*/}
@@ -74,18 +82,38 @@ class Functional(unittest.TestCase):
         app = self.root / "app fixture"
         app.write_text("#!/bin/sh\nexit 99\n")
         app.chmod(0o700)
-        for label, lines in EXPECTED.items():
+        for label, lines in (EXPECTED | WORKFLOWS).items():
             name = "meta-extended" if label.startswith("meta-extended-") else label
             (self.scripts / f"{name}.sh").write_text(STUB)
             (self.root / f"{label}.expected").write_text("\n".join(lines) + "\n")
 
-    def invoke(self, code=0):
-        result = subprocess.run(["bash", "qa/keyboard/functional.sh", "app fixture", "out fixture"],
+    def invoke(self, code=0, *args):
+        result = subprocess.run(["bash", "qa/keyboard/functional.sh", "app fixture", "out fixture", *args],
                                 cwd=self.root, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, code, result.stderr)
-        self.assertEqual(result.stdout, "" if code else MARKER)
+        marker = "PASS keyboard workflows 4 suites\n" if args else MARKER
+        self.assertEqual(result.stdout, "" if code else marker)
         if code:
-            self.assertNotIn(MARKER, result.stderr)
+            self.assertNotIn(marker, result.stderr)
+
+    def test_workflows(self):
+        self.invoke(0, "workflows")
+        self.assertEqual((self.out / "exits.tsv").read_text().splitlines(),
+                         [f"{label}\t0" for label in WORKFLOWS])
+
+    def test_missing_branch(self):
+        path = self.root / "view-more.expected"
+        path.write_text(path.read_text().replace("PASS view-more branch\n", ""))
+        self.invoke(1, "workflows")
+        self.assertFalse((self.out / "group-selection").exists())
+
+    def test_wrong_journal_operation(self):
+        path = self.root / "recovery-keys.expected"
+        path.write_text(path.read_text().replace("HFZ", "HFY"))
+        self.invoke(1, "workflows")
+
+    def test_unknown_profile(self):
+        self.invoke(2, "workflow")
 
     def test_all_modes_and_no_reuse(self):
         self.invoke()
