@@ -182,7 +182,10 @@ pub(crate) mod qobject {
         fn create_file(self: Pin<&mut FolderModel>, name: &QString);
         #[qinvokable]
         #[cxx_name = "loadTemplates"]
-        fn load_templates(self: Pin<&mut FolderModel>);
+        fn load_templates(self: Pin<&mut FolderModel>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "cancelTemplates"]
+        fn cancel_templates(self: Pin<&mut FolderModel>, request: &QString);
         #[qinvokable]
         #[cxx_name = "createFromTemplate"]
         fn create_from_template(self: Pin<&mut FolderModel>, key: &QString, name: &QString);

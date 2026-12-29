@@ -15,10 +15,10 @@ struct ProgressFrame {
 
     template<class Find>
     void start(QQuickWindow *window, Find find, const char *label, const char *button,
-               const QString &expected) {
+               const QString &expected, const char *statusProperty = "text") {
         clock.start();
         QObject::connect(window, &QQuickWindow::afterAnimating, window,
-                         [this, window, find, label, button, expected] {
+                         [this, window, find, label, button, expected, statusProperty] {
             if (ready) return;
             auto status = find(label);
             auto stop = find(button);
@@ -28,7 +28,7 @@ struct ProgressFrame {
                         item->mapToScene(item->boundingRect().center()));
             };
             if (!shown(status) || !shown(stop) || !stop->isEnabled()
-                || status->property("text").toString() != expected) return;
+                || status->property(statusProperty).toString() != expected) return;
             ready = clock.nsecsElapsed();
             QObject::connect(window, &QQuickWindow::frameSwapped, window, [this] {
                 swapped.store(clock.nsecsElapsed());

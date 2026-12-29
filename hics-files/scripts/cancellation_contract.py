@@ -4,6 +4,7 @@ OPERATIONS = {
     "projection": (
         "rust:hics-fm-core:filter::tests::cancelled_filter_preserves_last_complete_projection",
         "rust:hics-fm-qt:model::ordering::tests::projection::cancelled_sort_discards_partial_merge",
+        "rust:hics-fm-qt:model::ordering::tests::projection::cancelled_projection_stops_sparse_scan_and_discards_tail",
     ),
     "search": (
         "rust:hics-fm-search:scope::tests::cancellation_precedes_root_io",
@@ -12,6 +13,7 @@ OPERATIONS = {
     ),
     "listing": (
         "script:listing-cancel",
+        "rust:hics-fm-qt:model::templates::tests::cancelled_template_picker_stops_stream_and_rejects_late_rows",
         "rust:hics-fm-vfs:cancelled_listing_never_publishes_buffered_rows",
         "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
         "script:gvfs-deadline",

@@ -16,6 +16,7 @@ WORKERS = {
         "backend::tests::cancelled_archive_browse_stops_before_open_list_and_decode",
         "backend::tests::streaming_cancelled_finish_publishes_no_evidence_and_poisons",
         "backend::tests::streaming_open_honors_cancellation",
+        "edit::parallel::tests::changed_second_input_and_cancelled_writer_stop_the_pair",
         "edit::tests::safeguards::archive_creation_cancellation_stops_before_open_and_between_blocks",
     ),
     "backend-gvfs": (

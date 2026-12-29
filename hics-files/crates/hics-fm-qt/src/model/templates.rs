@@ -22,6 +22,29 @@ pub(super) struct Source {
 
 type Choices = (String, BTreeMap<String, Source>);
 
+impl Catalog {
+    fn begin(&mut self, token: CancellationToken) -> Option<u64> {
+        self.cancel.cancel();
+        self.rows.clear();
+        self.serial = self.serial.checked_add(1)?;
+        self.cancel = token;
+        Some(self.serial)
+    }
+
+    fn accepts(&self, serial: u64) -> bool {
+        self.serial == serial && !self.cancel.is_cancelled()
+    }
+
+    fn dismiss(&mut self, serial: u64) -> bool {
+        if !self.accepts(serial) {
+            return false;
+        }
+        self.cancel.cancel();
+        self.rows.clear();
+        true
+    }
+}
+
 impl Drop for Catalog {
     fn drop(&mut self) {
         self.cancel.cancel();
@@ -50,34 +73,46 @@ impl Source {
 }
 
 impl qobject::FolderModel {
-    pub fn load_templates(mut self: Pin<&mut Self>) {
-        let catalog = &mut self.as_mut().rust_mut().get_mut().templates;
-        catalog.cancel.cancel();
-        catalog.rows.clear();
-        let Some(serial) = catalog.serial.checked_add(1) else {
+    pub fn cancel_templates(mut self: Pin<&mut Self>, request: &QString) {
+        let Ok(serial) = request.to_string().parse::<u64>() else { return };
+        if self.as_mut().rust_mut().templates.dismiss(serial) {
+            self.set_template_choices(QString::from(r#"{"state":"cancelled"}"#));
+        }
+    }
+
+    pub fn load_templates(mut self: Pin<&mut Self>) -> QString {
+        let mut context = OpContext::new(DirGeneration(self.rust().generation));
+        context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
+        let Some(serial) = self.as_mut().rust_mut().templates.begin(context.cancellation.clone())
+        else {
             self.set_template_choices(QString::from(r#"{"state":"error"}"#));
-            return;
+            return QString::default();
         };
-        catalog.serial = serial;
         let (Some(runtime), Some(parent)) =
             (crate::runtime_handle(), self.rust().uri.clone().filter(Uri::is_local))
         else {
             self.set_template_choices(QString::from(r#"{"state":"error"}"#));
-            return;
+            return QString::default();
         };
-        let mut context = OpContext::new(DirGeneration(self.rust().generation));
-        context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
-        self.as_mut().rust_mut().templates.cancel = context.cancellation.clone();
         let qt = self.qt_thread();
         self.as_mut().set_template_choices(QString::default());
         runtime.spawn(async move {
-            let result = crate::worker::recover_worker("templates",collect_templates(parent, serial, context)).await.unwrap_or_else(|()|Err(VfsError::Worker("templates".into())));
+            let result = crate::worker::recover_worker(
+                "templates",
+                collect_templates(parent, serial, context),
+            )
+            .await
+            .unwrap_or_else(|()| Err(VfsError::Worker("templates".into())));
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
-                if model.rust().templates.serial != serial {return;}
+                if !model.rust().templates.accepts(serial) {
+                    return;
+                }
                 let (json, rows) = match result {
                     Ok(value) => value,
-                    Err(VfsError::NotFound {..}) => (json!({"state":"missing"}).to_string(), BTreeMap::new()),
+                    Err(VfsError::NotFound { .. }) => {
+                        (json!({"state":"missing"}).to_string(), BTreeMap::new())
+                    },
                     Err(error) => {
                         tracing::warn!(target:"hics_files", component="templates", kind=?std::mem::discriminant(&error), "Template listing failed");
                         (json!({"state":"error"}).to_string(), BTreeMap::new())
@@ -87,6 +122,8 @@ impl qobject::FolderModel {
                 model.set_template_choices(QString::from(json.as_str()));
             }));
         });
+        // QML numbers cannot represent an arbitrary u64 request id.
+        QString::from(serial.to_string().as_str())
     }
 
     pub fn create_from_template(mut self: Pin<&mut Self>, key: &QString, name: &QString) {
@@ -150,10 +187,23 @@ async fn collect_templates(
     context: OpContext,
 ) -> Result<Choices, VfsError> {
     context.check()?;
-    let Some(folder) = tokio::task::spawn_blocking(directory)
-        .await
-        .map_err(|e| VfsError::worker_failure("qt.templates.config", e))??
-    else {
+    let worker = context.child();
+    let mut config = tokio::task::spawn_blocking(move || {
+        worker.check()?;
+        directory()
+    });
+    let folder = tokio::select! {
+        biased;
+        () = context.cancellation.cancelled() => {
+            // An executing read cannot be preempted. Discard its reply without
+            // starting a listing; an unstarted blocking task can still be aborted.
+            config.abort();
+            return Err(VfsError::Cancelled);
+        },
+        result = &mut config => result.map_err(|e| VfsError::worker_failure("qt.templates.config", e))??,
+    };
+    context.check()?;
+    let Some(folder) = folder else {
         return Ok((json!({"state":"disabled"}).to_string(), BTreeMap::new()));
     };
     list_templates(&folder, &parent, serial, context).await
@@ -177,6 +227,7 @@ async fn list_templates(
     options.persistent_identity = true;
     options.stat_sync = StatSync::Refresh;
     let mounted = hics_fm_vfs::mounts::listing_kind(folder).await.is_some();
+    context.check()?;
     let mut stream = crate::network_runtime::listing(mounted, || {
         LocalBackend.list(folder, options, context.child())
     })?;
@@ -191,6 +242,7 @@ async fn list_templates(
                 return Ok((json!({"state":"limit"}).to_string(), BTreeMap::new()));
             }
             for entry in batch.entries {
+                context.check()?;
                 if entry.kind != EntryKind::File
                     || entry.name.is_hidden()
                     || entry.name.needs_escaped_edit()
@@ -206,10 +258,12 @@ async fn list_templates(
                 rows.push((name.to_owned(), source));
             }
             if batch.complete {
+                context.check()?;
                 rows.sort_unstable_by(|a, b| a.0.cmp(&b.0));
                 let mut choices = Vec::new();
                 let mut sources = BTreeMap::new();
                 for (index, (name, source)) in rows.into_iter().enumerate() {
+                    context.check()?;
                     let key = format!("{serial}-{index}");
                     choices.push(json!({"key":key,"name":name}));
                     sources.insert(key, source);
@@ -224,12 +278,48 @@ async fn list_templates(
         stream.close().await.map_err(|e| VfsError::worker_failure("qt.templates.close", e));
     let choices = result?;
     closed?;
+    context.check()?;
     Ok(choices)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn cancelled_template_picker_stops_stream_and_rejects_late_rows()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut catalog = Catalog::default();
+        let context = OpContext::new(DirGeneration(1));
+        let first = catalog.begin(context.cancellation.clone()).ok_or("missing first request")?;
+        let child = context.child();
+        let token = child.cancellation.clone();
+        let (sender, receiver) = tokio::sync::mpsc::channel(1);
+        let (entered, waiting) = tokio::sync::oneshot::channel();
+        let worker = tokio::spawn(async move {
+            if entered.send(()).is_ok() {
+                token.cancelled().await;
+            }
+            drop(sender);
+        });
+        let mut stream = hics_fm_vfs::DirStream::new(receiver, child, worker);
+        waiting.await?;
+        assert!(catalog.dismiss(first), "active picker did not own its request");
+        assert!(context.cancellation.is_cancelled(), "dismiss left catalog running");
+        assert!(!catalog.accepts(first), "queued rows survived dismissal");
+        assert!(
+            matches!(stream.next().await, Some(Err(VfsError::Cancelled))),
+            "dismiss did not interrupt the pending directory read"
+        );
+        stream.close().await?;
+        let retry = OpContext::new(DirGeneration(1));
+        let second = catalog.begin(retry.cancellation.clone()).ok_or("missing retry")?;
+        assert!(!catalog.dismiss(first), "stale picker dismissed another request");
+        assert!(!catalog.accepts(first), "old completion replaced the retry");
+        assert!(catalog.accepts(second), "late close cancelled the new picker");
+        assert!(!retry.cancellation.is_cancelled(), "retry token was cancelled");
+        Ok(())
+    }
+
     #[tokio::test]
     async fn template_catalog_filters_and_freezes_both_identities()
     -> Result<(), Box<dyn std::error::Error>> {

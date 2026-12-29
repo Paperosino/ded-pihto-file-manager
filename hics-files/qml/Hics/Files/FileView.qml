@@ -4354,7 +4354,15 @@ FocusScope {
                                            && owner.location === directory && root.visible
         onValidScopeChanged: if (!validScope && visible)
                                  close()
-        onAboutToShow: owner.loadTemplates()
+        property string catalogRequest: ""
+        function dismissCatalog() {
+            if (owner && catalogRequest.length && !key.length)
+                owner.cancelTemplates(catalogRequest);
+            catalogRequest = "";
+        }
+        onAboutToShow: catalogRequest = owner.loadTemplates()
+        onAboutToHide: dismissCatalog()
+        Component.onDestruction: dismissCatalog()
         onOpened: {
             if (choices.count)
                 choices.forceActiveFocus();
@@ -4424,11 +4432,10 @@ FocusScope {
                 }
                 Label {
                     anchors.fill: parent
-                    visible: choices.count === 0
+                    visible: choices.count === 0 && picker.catalog.state !== "loading"
+                             && picker.catalog.state !== "cancelled"
                     text: {
                         switch (picker.catalog.state) {
-                        case "loading":
-                            return qsTr("Loading templates…");
                         case "error":
                             return qsTr("Cannot read the templates folder.");
                         case "disabled":
@@ -4447,8 +4454,16 @@ FocusScope {
                     wrapMode: Text.Wrap
                 }
             }
+            LoadingSkeleton {
+                objectName: "templateLoading"
+                anchors.fill: choices
+                loading: picker.visible && picker.catalog.state === "loading"
+                label: qsTr("Loading templates…")
+                Accessible.role: Accessible.ProgressBar
+            }
             ToolbarButton {
                 id: cancelTemplate
+                objectName: "cancelTemplateCatalog"
                 onClicked: picker.close()
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right

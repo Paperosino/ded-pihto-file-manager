@@ -81,13 +81,13 @@ impl ProjectionJob {
             }
             *slot = false;
         }
-        let removed = self
-            .previous
-            .iter()
-            .enumerate()
-            .filter(|(_, index)| present.get(**index).copied().unwrap_or(false))
-            .filter_map(|(i, _)| i32::try_from(i).ok())
-            .collect();
+        let removed = project_rows(&self.previous, cancel, |row, &index| {
+            if present.get(index).copied().unwrap_or(false) {
+                i32::try_from(row).ok()
+            } else {
+                None
+            }
+        })?;
         Some(Ok(Projection { kept, candidate_count, inserted, removed, order, by_id }))
     }
 }
@@ -802,6 +802,24 @@ fn sort_until(
     (!cancelled()).then_some(())
 }
 
+// Count input rows, including folded groups and unchanged rows that emit nothing.
+fn project_rows<T, U>(
+    rows: &[T],
+    cancel: &CancellationToken,
+    mut select: impl FnMut(usize, &T) -> Option<U>,
+) -> Option<Vec<U>> {
+    let mut result = Vec::new();
+    for (row, value) in rows.iter().enumerate() {
+        if row % 1024 == 0 && cancel.is_cancelled() {
+            return None;
+        }
+        if let Some(item) = select(row, value) {
+            result.push(item);
+        }
+    }
+    (!cancel.is_cancelled()).then_some(result)
+}
+
 pub(super) fn filtered_indices(
     entries: &[DirEntry],
     uri: Option<&Uri>,
@@ -875,12 +893,10 @@ pub(super) fn filtered_indices(
     if cancel.is_cancelled() {
         return None;
     }
-    let mut kept: Vec<_> = visible
-        .iter()
-        .filter_map(|index| usize::try_from(*index).ok())
-        .filter_map(|index| sources.get(index).copied())
-        .filter(|&i| entries.get(i).is_some_and(|entry| !sort.folded(entry, collapsed)))
-        .collect();
+    let mut kept = project_rows(visible, cancel, |_, &index| {
+        let source = *sources.get(usize::try_from(index).ok()?)?;
+        (!sort.folded(entries.get(source)?, collapsed)).then_some(source)
+    })?;
     sort_until(entries, &mut kept, sort, || cancel.is_cancelled())?;
     Some(Ok((kept, sources.len())))
 }
@@ -978,6 +994,28 @@ mod tests {
                 "stale row should not index a new snapshot"
             );
             Ok(())
+        }
+
+        #[test]
+        fn cancelled_projection_stops_sparse_scan_and_discards_tail() {
+            let rows: Vec<_> = (0..4097).rev().collect();
+            for (stop, expected) in [(17, 1024), (rows.len() - 1, rows.len())] {
+                let token = CancellationToken::new();
+                let mut visited = 0;
+                let result = project_rows(&rows, &token, |row, value| {
+                    visited += 1;
+                    if row == stop {
+                        token.cancel();
+                    }
+                    (row == 0).then_some(*value)
+                });
+                assert!(result.is_none(), "cancel at {stop} returned a partial projection");
+                assert_eq!(visited, expected, "wrong scan boundary after cancel at {stop}");
+            }
+            let retry = project_rows(&rows, &CancellationToken::new(), |row, value| {
+                (row % 2048 == 0).then_some(*value)
+            });
+            assert_eq!(retry, Some(vec![4096, 2048, 0]), "retry changed source order");
         }
 
         #[test]
