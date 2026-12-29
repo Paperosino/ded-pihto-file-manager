@@ -215,3 +215,175 @@ pub(super) fn perform(
     }
     Err(crate::name_policy::leaf_error(error, destination, target_name.as_bytes(), &to))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::protected::{Test, id, uri};
+    use hics_fm_core::DirGeneration;
+    use std::{fs, io, os::unix::fs::symlink, path::Path};
+
+    fn fixture_error(source: io::Error) -> VfsError {
+        VfsError::Io { source, uri: None }
+    }
+
+    #[test]
+    fn checked_name_is_reobserved_after_authorization() -> Test {
+        for replacement in ["file", "link", "missing"] {
+            let root = tempfile::tempdir()?;
+            let src = root.path().join("src");
+            let saved = root.path().join("saved");
+            let dst = root.path().join("dst");
+            fs::write(&src, b"original")?;
+            let expected_source = id(&src)?;
+            let from = uri(&src)?;
+            let mut steps = Vec::new();
+            let result = perform(
+                from.clone(),
+                uri(&dst)?,
+                RenameFlags::NoReplaceChecked { expected_source },
+                &OpContext::new(DirGeneration(1)),
+                |step| steps.push(step),
+                false,
+                || {
+                    fs::rename(&src, &saved).map_err(fixture_error)?;
+                    match replacement {
+                        "file" => fs::write(&src, b"foreign").map_err(fixture_error),
+                        // Following this link would falsely confirm the pinned inode.
+                        "link" => symlink("saved", &src).map_err(fixture_error),
+                        _ => Ok(()),
+                    }
+                },
+            );
+            assert_eq!(steps.last(), Some(&Step::Descriptor), "{replacement}: {result:?}");
+            assert_eq!(id(&saved)?, expected_source);
+            assert_eq!(fs::read(&saved)?, b"original");
+            hics_fm_test_fs::assert_absent!(dst, "published after {replacement} substitution");
+            if replacement == "missing" {
+                assert!(
+                    matches!(&result, Err(VfsError::NotFound { uri }) if uri == &from),
+                    "lost source disappearance: {result:?}"
+                );
+                hics_fm_test_fs::assert_absent!(src, "missing source reappeared");
+            } else {
+                assert!(
+                    matches!(&result, Err(VfsError::SourceChanged { uri }) if uri == &from),
+                    "accepted {replacement} after authorization: {result:?}"
+                );
+                if replacement == "link" {
+                    assert_eq!(fs::read_link(&src)?, Path::new("saved"));
+                } else {
+                    assert_eq!(fs::read(&src)?, b"foreign");
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn authorization_refusal_stops_before_rename() -> Test {
+        let root = tempfile::tempdir()?;
+        let src = root.path().join("src");
+        let dst = root.path().join("dst");
+        fs::write(&src, b"original")?;
+        let expected_source = id(&src)?;
+        for flags in [RenameFlags::NoReplace, RenameFlags::NoReplaceChecked { expected_source }] {
+            let mut called = false;
+            let mut steps = Vec::new();
+            let result = perform(
+                uri(&src)?,
+                uri(&dst)?,
+                flags,
+                &OpContext::new(DirGeneration(1)),
+                |step| steps.push(step),
+                false,
+                || {
+                    called = true;
+                    Err(fixture_error(io::Error::from_raw_os_error(libc::EACCES)))
+                },
+            );
+            assert!(called, "authorization was bypassed: {result:?}");
+            assert!(
+                matches!(&result, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EACCES)),
+                "authorization error changed: {result:?}"
+            );
+            assert!(
+                !steps.contains(&Step::NameChecked) && !steps.contains(&Step::Committed),
+                "continued after refusal: {steps:?}"
+            );
+            assert_eq!(id(&src)?, expected_source);
+            assert_eq!(fs::read(&src)?, b"original");
+            hics_fm_test_fs::assert_absent!(dst, "published without authorization");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn checked_rename_keeps_both_parent_fds_across_authorization() -> Test {
+        let root = tempfile::tempdir()?;
+        let input = root.path().join("input");
+        let output = root.path().join("output");
+        let held_input = root.path().join("held-input");
+        let held_output = root.path().join("held-output");
+        fs::create_dir(&input)?;
+        fs::create_dir(&output)?;
+        let src = input.join("src");
+        let dst = output.join("dst");
+        fs::write(&src, b"original")?;
+        let expected_source = id(&src)?;
+        let moved = perform(
+            uri(&src)?,
+            uri(&dst)?,
+            RenameFlags::NoReplaceChecked { expected_source },
+            &OpContext::new(DirGeneration(1)),
+            |_| {},
+            true,
+            || {
+                fs::rename(&input, &held_input).map_err(fixture_error)?;
+                fs::rename(&output, &held_output).map_err(fixture_error)?;
+                fs::create_dir(&input).map_err(fixture_error)?;
+                fs::create_dir(&output).map_err(fixture_error)?;
+                fs::write(&src, b"foreign").map_err(fixture_error)
+            },
+        )?;
+        assert!(moved, "local rename unexpectedly delegated");
+        assert_eq!(id(&held_output.join("dst"))?, expected_source);
+        assert_eq!(fs::read(held_output.join("dst"))?, b"original");
+        assert_eq!(fs::read(&src)?, b"foreign");
+        hics_fm_test_fs::assert_absent!(held_input.join("src"), "old source retained");
+        hics_fm_test_fs::assert_absent!(dst, "redirected destination used");
+        Ok(())
+    }
+
+    #[test]
+    fn late_destination_is_protected_by_noreplace() -> Test {
+        let root = tempfile::tempdir()?;
+        let src = root.path().join("src");
+        let dst = root.path().join("dst");
+        fs::write(&src, b"original")?;
+        let expected_source = id(&src)?;
+        let mut inserted = None;
+        let result = perform(
+            uri(&src)?,
+            uri(&dst)?,
+            RenameFlags::NoReplaceChecked { expected_source },
+            &OpContext::new(DirGeneration(1)),
+            |step| {
+                if step == Step::NameChecked {
+                    inserted = Some(symlink("missing", &dst));
+                }
+            },
+            false,
+            || Ok(()),
+        );
+        inserted.ok_or("final source check not reached")??;
+        assert!(
+            matches!(&result, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EEXIST)),
+            "late destination was not protected: {result:?}"
+        );
+        assert_eq!(id(&src)?, expected_source);
+        assert_eq!(fs::read(&src)?, b"original");
+        assert_eq!(fs::read_link(&dst)?, Path::new("missing"));
+        Ok(())
+    }
+}

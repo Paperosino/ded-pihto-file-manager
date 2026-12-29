@@ -97,22 +97,44 @@ fn mount(file: &File) -> io::Result<u64> {
 /// The caller must check the allowed file type before opening and compare
 /// the returned identity while the original pin is still borrowed.
 /// # Errors
-/// Returns the kernel error. Only EINVAL can mean an unknown O_EMPTYPATH.
+/// Returns the kernel error, including EINVAL on an unknown O_EMPTYPATH.
 pub fn open_empty_path(file: &File, writable: bool) -> rustix::io::Result<File> {
+    try_open_empty_path(file, writable)?.ok_or(rustix::io::Errno::INVAL)
+}
+
+// A kernel rejecting an unknown flag does so before attempting resolution.
+// EINVAL after a retry is not evidence that the flag was unknown.
+fn retry_empty_path<T>(
+    mut call: impl FnMut() -> rustix::io::Result<T>,
+) -> rustix::io::Result<Option<T>> {
+    let mut first = true;
+    retry(|| {
+        let result = call();
+        if first && matches!(result, Err(rustix::io::Errno::INVAL)) {
+            return Ok(None);
+        }
+        first = false;
+        result.map(Some)
+    })
+}
+
+/// Like [`open_empty_path`], but distinguish initial EINVAL for compatibility.
+/// The caller must enforce the same type and identity checks.
+/// # Errors
+/// Returns every other error, including EINVAL following EAGAIN.
+pub fn try_open_empty_path(file: &File, writable: bool) -> rustix::io::Result<Option<File>> {
     // Linux UAPI asm-generic/fcntl.h. Neither rustix 1.1.6 nor libc 0.2.192
     // exports O_EMPTYPATH yet. Unknown openat2 flags are never ignored.
     let empty_path = OFlags::from_bits_retain(1 << 26);
     let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
     let flags = access | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY | empty_path;
     let strict = WALK | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV;
-    retry(|| fs::openat2(file, c"", flags, Mode::empty(), strict)).map(File::from)
+    retry_empty_path(|| fs::openat2(file, c"", flags, Mode::empty(), strict).map(File::from))
 }
 
 fn reopen_readonly(file: &File) -> io::Result<File> {
-    match open_empty_path(file, false) {
-        Ok(input) => return Ok(input),
-        Err(rustix::io::Errno::INVAL) => {},
-        Err(error) => return Err(error.into()),
+    if let Some(input) = try_open_empty_path(file, false)? {
+        return Ok(input);
     }
 
     // Linux 6.18 compatibility. dup shares the cursor and may preserve write
@@ -264,6 +286,26 @@ mod tests {
         let fake = File::open(".")?;
         assert!(descriptor_link(&fake, &file).is_err(), "accepted a foreign directory");
         Ok(())
+    }
+
+    #[test]
+    fn only_initial_einval_can_select_numeric_reopen() {
+        for retries in 0..=3 {
+            for terminal in [Ok(()), Err(Errno::INVAL), Err(Errno::ACCESS), Err(Errno::AGAIN)] {
+                let mut calls = 0;
+                let result = retry_empty_path(|| {
+                    calls += 1;
+                    if calls <= retries { Err(Errno::AGAIN) } else { terminal }
+                });
+                let expected = if retries == 0 && terminal == Err(Errno::INVAL) {
+                    Ok(None)
+                } else {
+                    terminal.map(Some)
+                };
+                assert_eq!(result, expected);
+                assert_eq!(calls, if terminal == Err(Errno::AGAIN) { 4 } else { retries + 1 });
+            }
+        }
     }
 
     #[test]

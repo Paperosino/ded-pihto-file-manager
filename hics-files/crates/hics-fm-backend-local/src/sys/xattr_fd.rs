@@ -1,16 +1,11 @@
 //! Descriptor-anchored symlink attributes through trusted procfs magic links.
 //!
 //! REQ-META-060 exception: only a symlink pinned with O_PATH | O_NOFOLLOW may
-//! use `/proc/self/fd/<fd>`. Regular files and directories must use
+//! use the verified process descriptor table. Regular files and directories must use
 //! `flistxattr`; this module rejects any descriptor that is not a pinned
 //! symlink. The held descriptor is never replaced by the source user path,
 //! and a missing procfs is surfaced as an error rather than retried by path.
-use std::{
-    ffi::{CStr, CString},
-    fs::File,
-    io,
-    os::fd::AsRawFd,
-};
+use std::{ffi::CStr, fs::File, io, os::fd::AsRawFd};
 
 fn pinned_symlink(file: &File) -> io::Result<()> {
     let metadata = file.metadata()?;
@@ -30,45 +25,81 @@ fn pinned_symlink(file: &File) -> io::Result<()> {
     Ok(())
 }
 
-fn path(file: &File) -> io::Result<CString> {
-    CString::new(format!("/proc/self/fd/{}", file.as_raw_fd())).map_err(io::Error::other)
-}
-fn count(value: libc::ssize_t) -> io::Result<usize> {
-    if value < 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        usize::try_from(value).map_err(io::Error::other)
-    }
-}
-pub(crate) fn list(file: &File, buffer: &mut [u8]) -> io::Result<usize> {
+// Empty-path xattr calls reject O_PATH with EBADF. Resolve only the decimal
+// alias of this live symlink pin, never a path supplied by its caller.
+fn relative(
+    file: &File,
+    operation: impl FnOnce(libc::c_int, &CStr) -> libc::c_long,
+) -> io::Result<usize> {
     pinned_symlink(file)?;
-    // Both flistxattr and listxattrat(AT_EMPTY_PATH) reject O_PATH with EBADF.
-    // Keep the descriptor pinned across the trusted procfs alias; never pass
-    // the original source name and never fall back to it on failure.
-    let path = path(file)?;
-    // SAFETY: held O_PATH|O_NOFOLLOW symlink descriptor via trusted procfs
-    // alias; bounded writable list buffer.
-    count(unsafe { libc::listxattr(path.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len()) })
+    crate::namespace::ProcPin::with_xattr_descriptor(file, |dir, leaf| {
+        let value = operation(dir.as_raw_fd(), leaf);
+        if value < 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            usize::try_from(value).map_err(io::Error::other)
+        }
+    })
+}
+
+fn args(pointer: *const u8, len: usize) -> io::Result<linux_raw_sys::general::xattr_args> {
+    Ok(linux_raw_sys::general::xattr_args {
+        value: u64::try_from(pointer.addr()).map_err(io::Error::other)?,
+        size: u32::try_from(len).map_err(|_| io::ErrorKind::InvalidInput)?,
+        flags: 0,
+    })
+}
+
+pub(crate) fn list(file: &File, buffer: &mut [u8]) -> io::Result<usize> {
+    relative(file, |dir, leaf| {
+        // SAFETY: verified live table and terminated decimal name, writable slice.
+        unsafe {
+            libc::syscall(
+                libc::c_long::from(linux_raw_sys::general::__NR_listxattrat),
+                dir,
+                leaf.as_ptr(),
+                0,
+                buffer.as_mut_ptr(),
+                buffer.len(),
+            )
+        }
+    })
 }
 pub(crate) fn get(file: &File, name: &CStr, buffer: &mut [u8]) -> io::Result<usize> {
-    pinned_symlink(file)?;
-    let path = path(file)?;
-    let pointer = if buffer.is_empty() { std::ptr::null_mut() } else { buffer.as_mut_ptr().cast() };
-    // SAFETY: live FD alias, terminated name, writable bytes (or null/zero length query).
-    count(unsafe { libc::getxattr(path.as_ptr(), name.as_ptr(), pointer, buffer.len()) })
+    let request = args(buffer.as_mut_ptr(), buffer.len())?;
+    relative(file, |dir, leaf| {
+        // SAFETY: both names are terminated and request points into the live
+        // exclusively borrowed buffer. A zero size requests only the length.
+        unsafe {
+            libc::syscall(
+                libc::c_long::from(linux_raw_sys::general::__NR_getxattrat),
+                dir,
+                leaf.as_ptr(),
+                0,
+                name.as_ptr(),
+                &raw const request,
+                std::mem::size_of_val(&request),
+            )
+        }
+    })
 }
 pub(crate) fn set(file: &File, name: &CStr, buffer: &[u8]) -> io::Result<()> {
-    pinned_symlink(file)?;
-    let path = path(file)?;
-    // SAFETY: retained descriptor alias, terminated name and readable source bytes.
-    if unsafe {
-        libc::setxattr(path.as_ptr(), name.as_ptr(), buffer.as_ptr().cast(), buffer.len(), 0)
-    } != 0
-    {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(())
-    }
+    let request = args(buffer.as_ptr(), buffer.len())?;
+    relative(file, |dir, leaf| {
+        // SAFETY: live table, terminated names and readable bytes for the call.
+        unsafe {
+            libc::syscall(
+                libc::c_long::from(linux_raw_sys::general::__NR_setxattrat),
+                dir,
+                leaf.as_ptr(),
+                0,
+                name.as_ptr(),
+                &raw const request,
+                std::mem::size_of_val(&request),
+            )
+        }
+    })
+    .map(|_| ())
 }
 
 #[cfg(test)]
@@ -100,6 +131,11 @@ mod tests {
             Ok(())
         }
     }
+    // Independent kernel oracle for inode comparisons only.
+    fn path(file: &File) -> io::Result<std::ffi::CString> {
+        std::ffi::CString::new(format!("/proc/self/fd/{}", file.as_raw_fd()))
+            .map_err(io::Error::other)
+    }
     fn alias_path(file: &File) -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
         Ok(std::path::PathBuf::from(std::ffi::OsStr::from_bytes(path(file)?.to_bytes())))
     }
@@ -124,6 +160,12 @@ mod tests {
         fs::write(&victim, b"target")?;
         symlink(&victim, &link)?;
         let file = pin(&link)?;
+        crate::namespace::ProcPin::with_xattr_descriptor(&file, |dir, number| {
+            assert_eq!(number.to_bytes(), file.as_raw_fd().to_string().as_bytes());
+            let stat = rustix::fs::statat(dir, number, rustix::fs::AtFlags::empty())?;
+            assert_eq!(stat.st_ino, file.metadata()?.ino());
+            Ok(())
+        })?;
         let alias = path(&file)?;
         let bytes = alias.to_bytes();
         assert!(

@@ -361,3 +361,109 @@ strace -f -qq -s 512 -e trace=unshare,fchdir,open,openat,openat2,readlinkat,inot
 git diff --check прошёл. Полный сценарий cf310 остаётся за интегратором.
 По сообщению ведущего в 302 прошли 17 трасс дескрипторов. Эти данные
 не переносились в статусы матриц.
+
+## Граница EAGAIN и совместимого открытия
+
+Срез SEC-021 и VFS-033, базовая реализация сверена с 6e4d299d.
+Ранее оба потребителя рассматривали любой конечный EINVAL как основание
+для открытия по числу. После одного, двух или трёх EAGAIN это позволяло
+начать новую попытку с resolve=0. В resolution::try_open_empty_path теперь
+только первый EINVAL даёт Ok(None). Оба потребителя сохраняют все остальные
+ошибки, включая поздний EINVAL. Исходная сигнатура open_empty_path и её
+строгая семантика сохранены. Единственный цикл retry по-прежнему ограничен
+тремя повторами. Первый EINVAL сам по себе не доказывает версию ядра.
+
+Контроль на 7.3.8-1-cachyos через python3 -B, ctypes и дисковый TMPDIR.
+После unlink и замены исходного имени у удерживаемого файла st_nlink равен
+нулю. При BENEATH, NO_MAGICLINKS, NO_SYMLINKS и NO_XDEV для O_RDONLY и
+O_RDWR пустое имя без O_EMPTYPATH дало ENOENT, точка дала ENOTDIR,
+числовая ссылка procfs дала ELOOP. Чтение из dup исходного O_PATH дало
+EBADF. Строгое открытие прежнего имени вернуло замену. С O_EMPTYPATH оба
+дескриптора читали старые байты. Это контроль альтернатив на новом ядре.
+
+Для 6.18 общего строгого перехода от одного удалённого O_PATH к новому
+читаемому либо записываемому файловому описанию здесь не подтверждено.
+Вариант для владельцев вызывающих операций — до потери имени получать
+независимые дескрипторы нужных режимов через строгий openat2 с проверкой
+типа и идентичности, затем передавать их потребителям. Для уже переданного
+безымянного файла или дескриптора портала нужен отдельный контракт владельца
+доступа. Обычный dup не даёт независимую позицию и не снимает право записи.
+Нельзя выдавать такой вариант за замену для произвольного O_PATH.
+
+Остаётся resolve=0 после первого EINVAL. Отказ от него без миграции
+потребителей повредит совместимости с минимальным ядром UX-024. Прогон
+на 6.18 отсутствует. Новая проверка моделирует последовательности ошибок,
+а не их естественное воспроизведение. Rust-тесты здесь не запускались.
+Команды для единой интеграционной версии на обоих ядрах
+
+```bash
+set -eo pipefail
+export TMPDIR=/var/tmp/dpfm/tmp CARGO_TARGET_DIR=/var/tmp/dpfm/target-base CARGO_INCREMENTAL=0
+proc_check_exact() {
+    local package=$1 name=$2 log
+    log=$(mktemp "$TMPDIR/proc-guard.XXXXXXXX")
+    cargo test --locked --offline -p "$package" --lib "$name" -- --exact --show-output --color never 2>&1 | tee "$log"
+    test "$(grep -Fxc "test $name ... ok" "$log")" = 1
+    grep -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured;' "$log"
+    if grep -Eiq '^[[:space:]]*(skip(ped)?|blocked)\b' "$log"; then return 1; fi
+}
+proc_check_exact hics-fm-vfs resolution::tests::only_initial_einval_can_select_numeric_reopen
+proc_check_exact hics-fm-vfs resolution::tests::read_pin_opens_path_only_file_with_independent_cursors
+proc_check_exact hics-fm-backend-local namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent
+proc_check_exact hics-fm-backend-archive namespace::tests::decoder_pin_survives_replacement_without_sharing_access
+proc_check_exact hics-fm-backend-local copy::reopen::tests::detached_pin_keeps_read_only_cursor_and_rejects_replacement_link
+```
+
+Отдельно сохранить REOPEN из test-path-boundaries и вывод copy_reopen_trace.py.
+Успех этих функциональных тестов при legacy не подтверждает строгую политику.
+
+## Отдельная проверка O_EMPTYPATH на двух ядрах
+
+В `server-qa/dpfm-qa-1798511536.log` строки 236–240 относятся к
+Linux 6.8.0-90-generic. Испытание закрепило существующий Cargo.toml с O_PATH.
+Первый openat2 с пустой строкой, 0x4000000, O_RDONLY, O_NOCTTY, O_NONBLOCK,
+O_LARGEFILE, O_CLOEXEC и четырьмя строгими RESOLVE вернул ENOENT.
+Тест read_pin_opens_path_only_file_with_independent_cursors завершился FAILED.
+На этом основании не добавлялся переход по числу после ENOENT.
+
+В двух guest349 проверены версии 6.18.68-1-cachyos-lts и 7.4.0-3-cachyos.
+Журналы совпали по SHA-256 с runner-guest349.md. По сценарию
+test-copy-mounts-guest.sh из 6e4d299d это copy_mounts_native и copy_mixed_window.
+Проверены копии с FAT и NTFS и отказ смешанного окна. В журналах нет
+параметров и результата пустого openat2. Поведение 6.18 из них вывести нельзя.
+
+Для прямой проверки запускать из hics-files той же сборки, что и VFS_LIBTEST
+(функция fast29_libtest выше). Скрипт переносит один готовый libtest и
+настоящий Cargo.toml по пути CARGO_MANIFEST_DIR в одноразовый ext4-образ.
+Тест выполняется под UID 1000 без сети, на диске гостя, под strace. Нужны
+Btrfs TMPDIR, qa.lock, KVM, QEMU, e2fsprogs, strace, setpriv, bash, ldd,
+Python и установленные пары ядра и модулей. Скрипт не собирает приложение.
+
+```bash
+set -eo pipefail
+export TMPDIR=/var/tmp/dpfm/tmp
+# VFS_LIBTEST из текущего каталога сборки, OUT — существующий каталог на диске.
+vfs=$(realpath -e -- "${VFS_LIBTEST:?}")
+reports=$(mktemp -d "${OUT:?}/proc-kernels.XXXXXXXX")
+echo "$reports"
+failed=0
+for release in 6.18.68-1-cachyos-lts 7.4.0-3-cachyos; do
+    if ! HICS_FM_TEST_GUEST_RELEASE="$release" bash scripts/test-proc-empty-path-guest.sh "$vfs" 2>&1 | tee "$reports/$release.log"; then
+        failed=1
+    fi
+done
+sha256sum "$reports"/*.log
+test "$failed" = 0
+```
+
+Сверить одинаковые хеши libtest и манифеста. В каждом отчёте нужны правильный
+uname, один успешный тест без ignored, два строгих чтения от закреплённого fd
+и строка PASS strict O_EMPTYPATH. Диагностика NOT STRICT указывает errno
+и наличие числового resolve=0. Такая ветвь не засчитывается даже при
+функциональном успехе libtest. Отсутствие ожидаемого pin означает проблему
+с исходным путём или стендом. Эта проба не проверяет удалённый файл и O_RDWR.
+
+Здесь выполнены bash -n для обоих сценариев, контроль анализатора на фрагменте
+6.8 с добавленной рамкой отчёта, синтетическом EINVAL с числовым переходом,
+двух формах успешной записи флага и 12 отрицательных вариантах. Гости не
+запускались. Без их протоколов результат обеих проб остаётся NOT RUN.

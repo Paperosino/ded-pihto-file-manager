@@ -23,7 +23,7 @@ pub(crate) enum Observation {
 pub(crate) struct ProcDirectory {
     fd: std::os::fd::OwnedFd,
     process: u32,
-    // /proc/thread-self/fd names the opening task's descriptor table.
+    // The verified procfs table belongs to the opening task or process.
     // Moving the directory or a reference to another worker is invalid.
     task_local: std::marker::PhantomData<std::rc::Rc<()>>,
 }
@@ -110,6 +110,10 @@ impl<'a> CopyObservation<'a> {
 
 impl ProcDirectory {
     pub(crate) fn open() -> io::Result<Self> {
+        Self::open_table(c"thread-self/fd")
+    }
+
+    fn open_table(relative: &CStr) -> io::Result<Self> {
         use rustix::fs::{Mode, OFlags, ResolveFlags};
         let proc = entry(b"/proc", libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW)?;
         if crate::sys::copy_io::filesystem(&proc)?.f_type != libc::PROC_SUPER_MAGIC {
@@ -117,7 +121,7 @@ impl ProcDirectory {
         }
         let descriptors = confined(
             &proc,
-            c"thread-self/fd",
+            relative,
             OFlags::PATH | OFlags::DIRECTORY,
             Mode::empty(),
             ResolveFlags::NO_XDEV,
@@ -178,10 +182,8 @@ fn verify_reopened(file: File, original: &PinIdentity) -> io::Result<File> {
 
 fn open_admitted(pin: &File, writable: bool, table: Option<&ProcDirectory>) -> io::Result<File> {
     use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-    match hics_fm_vfs::resolution::open_empty_path(pin, writable) {
-        Ok(file) => return Ok(file),
-        Err(rustix::io::Errno::INVAL) => {},
-        Err(error) => return Err(error.into()),
+    if let Some(file) = hics_fm_vfs::resolution::try_open_empty_path(pin, writable)? {
+        return Ok(file);
     }
 
     // Only kernels without empty-path reopen need the numeric procfs lookup.
@@ -209,6 +211,27 @@ fn open_admitted(pin: &File, writable: bool, table: Option<&ProcDirectory>) -> i
 impl<'a> ProcPin<'a> {
     pub(crate) fn new(file: &'a File) -> io::Result<Self> {
         Ok(Self { directory: ProcDirectory::open()?, file })
+    }
+
+    /// Keep the checked procfs leaf and the descriptor table alive for one
+    /// relative operation. The callback never receives the original path.
+    pub(crate) fn with_xattr_descriptor<T>(
+        file: &File,
+        operation: impl FnOnce(std::os::fd::BorrowedFd<'_>, &CStr) -> io::Result<T>,
+    ) -> io::Result<T> {
+        use std::os::fd::AsFd;
+        use std::os::unix::fs::MetadataExt;
+        // META-060 permits only the process table. Reject a different object
+        // if the caller has a private descriptor table.
+        let directory = ProcDirectory::open_table(c"self/fd")?;
+        let table = directory.descriptors()?;
+        let (number, _link) = hics_fm_vfs::resolution::descriptor_link(table, file)?;
+        let alias = rustix::fs::statat(table, number.as_c_str(), rustix::fs::AtFlags::empty())?;
+        let pin = file.metadata()?;
+        if alias.st_dev != pin.dev() || alias.st_ino != pin.ino() {
+            return Err(io::Error::from_raw_os_error(libc::ESTALE));
+        }
+        operation(table.as_fd(), number.as_c_str())
     }
 
     /// The kernel-reported name is observational. Callers must still check
