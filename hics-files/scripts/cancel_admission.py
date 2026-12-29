@@ -18,6 +18,7 @@ WORKERS = {
         "backend::tests::streaming_open_honors_cancellation",
         "edit::parallel::tests::changed_second_input_and_cancelled_writer_stop_the_pair",
         "edit::tests::safeguards::archive_creation_cancellation_stops_before_open_and_between_blocks",
+        "extract::deflate_window::tests::cancellation_after_first_deflate_link_discards_verified_tail",
     ),
     "backend-gvfs": (
         "tests::cancellation_during_ready_poll_discards_result",

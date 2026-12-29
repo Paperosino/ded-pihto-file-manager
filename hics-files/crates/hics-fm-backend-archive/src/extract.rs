@@ -11,6 +11,8 @@ use std::{
     os::unix::fs::MetadataExt,
 };
 
+mod deflate_window;
+
 const RESOLVE: ResolveFlags = ResolveFlags::NO_XDEV;
 
 /// Extraction limits are independent of the ability to list large ZIP64 directories.
@@ -311,6 +313,14 @@ impl Extraction {
                     }
                     Ok(())
                 })?;
+                if staged.is_empty() && window >= 2 && steps.len() - i >= 2 && *sync_workers > 1 {
+                    self.stage_deflate(
+                        root,
+                        steps.iter().skip(i).take(window.min(*sync_workers)),
+                        ctx,
+                        &mut staged,
+                    )?;
+                }
                 ctx.check()?;
                 self.archive.check()?;
             }
