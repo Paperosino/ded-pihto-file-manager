@@ -27,6 +27,41 @@ BOUNDARY = dict(
 
 
 class ArchiveBudgets(unittest.TestCase):
+    def test_mount_partial_line_cannot_hold_startup_open(self):
+        reader, writer = os.pipe()
+        with os.fdopen(reader, "rb") as stream, os.fdopen(writer, "wb", buffering=0) as peer:
+            peer.write(b'"partial')
+            with self.assertRaisesRegex(ValueError, "timeout"):
+                bench.mount_reply(stream, timeout=0.05)
+
+    def test_mount_protocol(self):
+        for raw in (b'"valid"\n', b'"partial', b'', b'x' * 513):
+            with self.subTest(raw=raw[:12]), tempfile.TemporaryFile() as stream:
+                stream.write(raw)
+                stream.seek(0)
+                if raw.endswith(b'\n'):
+                    self.assertEqual(bench.mount_reply(stream), raw)
+                elif not raw:
+                    self.assertEqual(bench.mount_reply(stream), b'')
+                else:
+                    with self.assertRaises(ValueError):
+                        bench.mount_reply(stream, limit=512)
+
+    def test_mount_target_is_private_lease(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lease = root / "hics-fm" / ("0" * 26)
+            lease.parent.mkdir()
+            self.assertEqual(bench.mount_target(root, json.dumps(str(lease))), lease)
+            for wrong in (root, root / ".." / "outside", lease.parent / "other",
+                          root / "other" / lease.name, root / "hics-fm" / ".." / lease.name):
+                with self.assertRaises(ValueError):
+                    bench.mount_target(root, json.dumps(str(wrong)))
+            lease.parent.rmdir()
+            lease.parent.symlink_to(root)
+            with self.assertRaises(ValueError):
+                bench.mount_target(root, json.dumps(str(lease)))
+
     def test_specification_matches_both_gates(self):
         spec = Path(__file__).resolve().parents[1] / "docs/spec/16-archives.md"
         section = spec.read_text().split("### 12.1 Бюджеты", 1)[1].split("### 12.2", 1)[0]
@@ -230,6 +265,6 @@ class ArchiveBudgets(unittest.TestCase):
 
 if __name__ == "__main__":
     result = unittest.main(exit=False).result
-    if not result.wasSuccessful() or result.skipped or result.testsRun != 9:
+    if not result.wasSuccessful() or result.skipped or result.testsRun != 12:
         sys.exit(1)
     print("PASS ARCV-076 13 spec budgets, CLI overruns and CI verdict")

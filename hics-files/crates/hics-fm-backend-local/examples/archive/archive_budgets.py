@@ -168,6 +168,35 @@ def deletion(cli, root, samples):
                 and z.testzip() is None, "incorrect rewrite")
 
 
+def mount_reply(stream, timeout=30, limit=32768):
+    """Bound the entire JSON line, including gaps between fragments."""
+    deadline = time.monotonic() + timeout
+    raw = bytearray()
+    while len(raw) < limit:
+        remaining = deadline - time.monotonic()
+        require(remaining > 0 and select.select([stream], [], [], remaining)[0],
+                "FUSE startup timeout")
+        chunk = os.read(stream.fileno(), min(4096, limit - len(raw)))
+        if not chunk:
+            require(not raw, "truncated FUSE reply")
+            return b""
+        raw.extend(chunk)
+        if b"\n" in chunk:
+            require(raw.index(10) == len(raw) - 1, "unexpected FUSE output")
+            return bytes(raw)
+    raise ValueError("oversized FUSE reply")
+
+
+def mount_target(root, raw):
+    # The CLI reserves XDG_RUNTIME_DIR/hics-fm/<ULID>. Do not follow a
+    # replacement symlink or pass a foreign mount to fusermount3.
+    runtime = root / "hics-fm"
+    mount = Path(json.loads(raw))
+    require(mount.parent == runtime and re.fullmatch(r"[0-7][0-9A-HJKMNP-TV-Z]{25}", mount.name)
+            and not runtime.is_symlink() and not mount.is_symlink(), "invalid FUSE lease")
+    return mount
+
+
 def fuse(cli, root, samples):
     path = root / "mount.zip"
     data = payload(READ_SIZE)
@@ -175,12 +204,11 @@ def fuse(cli, root, samples):
         z.writestr("file", data)
     with subprocess.Popen([cli, "archive", "mount", path], stdout=subprocess.PIPE) as proc:
         try:
-            require(select.select([proc.stdout], [], [], 30)[0], "FUSE startup timeout")
-            raw = proc.stdout.readline()
+            raw = mount_reply(proc.stdout)
             if not raw:
                 raise OSError(f"FUSE mount failed (exit {proc.wait(timeout=5)})")
-            mount = Path(json.loads(raw))
-            require(mount.is_relative_to(root) and os.path.ismount(mount), "no FUSE mount")
+            mount = mount_target(root, raw)
+            require(os.path.ismount(mount), "no FUSE mount")
             try:
                 with (mount / "file").open("rb", buffering=0) as file:
                     start = time.monotonic_ns()
