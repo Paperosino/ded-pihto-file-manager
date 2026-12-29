@@ -90,21 +90,8 @@ pub(super) fn spawn_decoder(source: File, len: u64) -> io::Result<std::process::
     // bwrap consumes the filter from descriptor 2 before setpriv runs.
     Command::new("/usr/bin/bwrap")
         .env_clear()
+        .args(crate::archive_worker::SANDBOX_BASE)
         .args([
-            "--unshare-all",
-            "--die-with-parent",
-            "--new-session",
-            "--cap-drop",
-            "ALL",
-            "--ro-bind",
-            "/usr/lib",
-            "/usr/lib",
-            "--symlink",
-            "usr/lib",
-            "/lib",
-            "--symlink",
-            "usr/lib",
-            "/lib64",
             "--ro-bind",
             "/usr/bin/bsdtar",
             "/usr/bin/bsdtar",

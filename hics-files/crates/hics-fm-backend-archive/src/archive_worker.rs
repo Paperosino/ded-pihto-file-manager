@@ -365,35 +365,33 @@ fn collect(
     }
 }
 
+// On Mint /lib64 contains the ELF interpreter symlink into the multiarch
+// directory. Mapping it to /usr/lib instead only works on some distributions.
+pub(super) const SANDBOX_BASE: &[&str] = &[
+    "--unshare-all",
+    "--die-with-parent",
+    "--new-session",
+    "--cap-drop",
+    "ALL",
+    "--ro-bind",
+    "/usr/lib",
+    "/usr/lib",
+    "--symlink",
+    "usr/lib",
+    "/lib",
+    "--ro-bind-try",
+    "/lib64",
+    "/lib64",
+];
+
 fn decoder(input: File) -> io::Result<Command> {
     // Pin the running binary before exec. FD 2 is read-only and carries
     // no application logs. No path to the archive enters the namespace.
     let mut command = Command::new("/usr/bin/bwrap");
     command
         .env_clear()
-        .args([
-            "--unshare-all",
-            "--die-with-parent",
-            "--new-session",
-            "--cap-drop",
-            "ALL",
-            "--ro-bind",
-            "/usr/lib",
-            "/usr/lib",
-            "--symlink",
-            "usr/lib",
-            "/lib",
-            "--symlink",
-            "usr/lib",
-            "/lib64",
-            "--ro-bind",
-            "/proc/self/fd/2",
-            "/decoder",
-            "--remount-ro",
-            "/",
-            "/decoder",
-            FLAG,
-        ])
+        .args(SANDBOX_BASE)
+        .args(["--ro-bind", "/proc/self/fd/2", "/decoder", "--remount-ro", "/", "/decoder", FLAG])
         .stdin(input)
         .stdout(Stdio::piped())
         .stderr(File::open("/proc/self/exe")?);
@@ -670,6 +668,18 @@ fn decode_rar(
 #[cfg(test)]
 mod member_tests {
     use super::*;
+
+    #[test]
+    fn sandbox_launches_pinned_elf_with_host_interpreter() -> io::Result<()> {
+        let status = Command::new("/usr/bin/bwrap")
+            .env_clear()
+            .args(SANDBOX_BASE)
+            .args(["--ro-bind", "/proc/self/fd/2", "/decoder", "--remount-ro", "/", "/decoder"])
+            .stderr(File::open("/usr/bin/true")?)
+            .status()?;
+        assert!(status.success(), "archive sandbox failed to exec pinned ELF: {status}");
+        Ok(())
+    }
 
     #[test]
     fn member_pipe_accepts_only_read_only_owned_input() -> Result<()> {

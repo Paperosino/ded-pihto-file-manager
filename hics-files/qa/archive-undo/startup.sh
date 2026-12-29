@@ -22,7 +22,7 @@ int clock_gettime(clockid_t id, struct timespec *t) {
 }
 C
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr \
-    --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
+    --symlink usr/lib /lib --ro-bind-try /lib64 /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$cli" /cli --bind "$root" /work --chdir /work/home \
     --bind "$root/storage" /var/tmp --bind "$root/storage" /tmp \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state XDG_CONFIG_HOME=/work/config \

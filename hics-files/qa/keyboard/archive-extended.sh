@@ -24,7 +24,7 @@ for mode in zip tar.zst 7z rar4 rar5 cancel confirm extract temporary undo undo-
     gui=0
     if ! timeout -k 5 75 bwrap --die-with-parent --unshare-all --new-session --cap-drop ALL \
         --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
-        --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
+        --symlink usr/lib /lib --ro-bind-try /lib64 /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
         --ro-bind "$app" /app --ro-bind "$base/probe.so" /probe.so --bind "$fixture" /work \
         --bind "$fixture/storage" /var/tmp --bind "$fixture/tmp" /tmp --chdir /work/home \
         /usr/bin/env -i HOME=/work/home CASE="$mode" XDG_STATE_HOME=/work/state \
