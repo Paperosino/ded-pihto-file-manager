@@ -59,10 +59,13 @@ python3 -B scripts/batch-rename-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-
 что в данном срезе нет отдельной привязки. Одинаковое состояние busy может
 обслуживать несколько независимых действий.
 
+[Сверка с планом и границы доказательств](fast29-eng065-93502b91.md)
+охватывает также повтор чтения, добавление в архив и жёсткое обновление.
+
 | Маршрут | Первичные ID | Мост Qt | Вызов QML | Проба |
 |---|---|---|---|---|
-| Чтение папки | REQ-VFS-006 REQ-VFS-002 | model.busy model.listing_active model.cancel_listing | FileView:target.cancelListing | qa/listing-cancel/run.sh backend-local:cancellation_releases_a_backpressured_producer backend-local:cancelled_listing_never_sends_another_batch_or_false_completion vfs:cancelled_listing_never_publishes_buffered_rows vfs:c06_c09_partial_list_cancel_and_replay |
-| Ручное обновление | REQ-SEL-029 | model.manual_refresh_active model.cancel_refresh | FileView:target.cancelRefresh | qa/listing-cancel/run.sh |
+| Чтение папки | REQ-VFS-006 REQ-VFS-002 | model.busy model.listing_active model.cancel_listing | FileView:owner.retryListing FileView:target.cancelListing | qa/listing-cancel/run.sh backend-local:cancellation_releases_a_backpressured_producer backend-local:cancelled_listing_never_sends_another_batch_or_false_completion vfs:cancelled_listing_never_publishes_buffered_rows vfs:c06_c09_partial_list_cancel_and_replay |
+| Ручное обновление | REQ-SEL-029 REQ-KBD-001 | model.manual_refresh_active model.cancel_refresh | HicsFileManager:folder.requestManualRefresh FileView:target.cancelRefresh HicsFileManager:folder.requestHardRefresh | qa/listing-cancel/run.sh qt:navigation_revokes_the_previous_refresh_timer_even_with_the_same_serial qt:hard_refresh_stop_retires_volume_worker_and_allows_retry qt:late_volume_reply_cannot_reenable_mutations |
 | Отложенное обновление и наблюдение | REQ-VFS-055 REQ-SEL-029 | model.refreshing model.watching model.stop_watching | FilePicker:picker.stopWatching | qt:deferred_refresh_preserves_manual_cancel_until_required_work_arrives qt:hard_refresh_keeps_space_probe_without_making_required_work_cancellable |
 | Сортировка | REQ-VIEW-032 REQ-VIEW-085 | model.sorting model.cancel_sort | HicsFileManager:folder.cancelSort | qt:cancelled_sort_discards_partial_merge |
 | Фильтр | REQ-SEARCH-008 | - | - | core:cancelled_filter_preserves_last_complete_projection qt:cancelled_projection_stops_sparse_scan_and_discards_tail |
@@ -83,7 +86,7 @@ python3 -B scripts/batch-rename-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-
 | Конфликты | REQ-OPS-104 | - | - | qt:duplicate_raw_names_and_dangling_link_are_conflicts qt:comparison_previews_without_mutations_and_preserves_links |
 | Страница отчёта | REQ-OPS-005 | copy_job.report_loading copy_job.cancel_report_page | CopyReportDialog:copyJob.cancelReportPage | qt:cancelled_report_page_never_returns_plain_or_cached_rows |
 | Сохранение отчёта | REQ-OPS-005 | copy_job.saving_report copy_job.cancel_report_save | CopyReportDialog:copyJob.cancelReportSave | qt:report_export_cancellation_preserves_previous_snapshot |
-| Возврат отчёта | REQ-OPS-005 | copy_job.restoring_report copy_job.cancel_report_load | HicsFileManager:reportJob.cancelReportLoad | qt:report_load_cancellation_stops_read_validation_and_allows_retry qt:report_reader_retry_after_cancellation_cannot_advance_file qt:cancelled_report_index_discards_processed_and_unprocessed_rows qa/report-cancel/run.sh |
+| Возврат отчёта | REQ-OPS-005 | copy_job.restoring_report copy_job.cancel_report_load | HicsFileManager:reportJob.cancelReportLoad | qt:report_load_cancellation_stops_read_validation_and_allows_retry qt:report_reader_retry_after_cancellation_cannot_advance_file qt:cancelled_report_index_discards_processed_and_unprocessed_rows qa/report-cancel/run.sh qt:error_export_cancelled_between_rows_discards_prefix_and_allows_retry qt:error_export_cancellation_at_completion_discards_last_row_and_summary qt:cancelled_error_export_already_queued_cannot_replace_retry |
 | Вставка | REQ-SEL-900 | paste_job.busy paste_job.cancel | HicsFileManager:pasteJob.cancel | qt:paste_cancelled_before_mutation_preserves_sources_and_destination qt:paste_lookup_checks_cancellation_when_delivered |
 | Перетаскивание | REQ-SEL-065 | paste_job.cancel_drops | HicsFileManager:pasteJob.cancelDrops | qt:cancelled_drop_rejects_pinned_sources_before_delivery |
 | Извлечение | REQ-ARCV-039 REQ-SEC-045 | model.stop_archive | ExtractionPanel:owner.stopArchive | backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes backend-archive:streaming_cancelled_finish_publishes_no_evidence_and_poisons backend-archive:streaming_open_honors_cancellation qa/archive-undo/interrupt.py backend-archive:cancellation_after_first_deflate_link_discards_verified_tail |
@@ -99,7 +102,7 @@ python3 -B scripts/batch-rename-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-
 | ACL | REQ-META-055 | properties.acl_saving properties.cancel_save | AclEditorDialog:metadata.cancelSave | backend-local:cancellation_respects_acl_commit_boundary qa/permissions-progress/run.sh vfs:c49_set_acl_checked_refuses_unsupported_and_cancelled_requests |
 | Владелец и polkit | REQ-META-050 REQ-SEC-061 | - | OwnershipDialog:client.cancel | scripts/test-ownership-guest.sh |
 | Том и авторизация udisks2 | REQ-SRC-022 REQ-INT-040 | storage.busy storage.waiting storage.cancel | StorageDialog:service.cancel | qa/cancel-routes/run.py crates/hics-fm-storage/examples/cancel_routes.rs scripts/storage_fixture.py |
-| Проба монтирования | REQ-VFS-107 | - | - | scripts/test-mount-probe-app.sh vfs:priority_is_local_nested_and_cancellable storage:completion_loses_to_cancellation_or_expiry storage:cancellation_stops_running_reader_and_returns_budget |
+| Проба монтирования | REQ-VFS-107 | - | - | scripts/test-mount-probe-app.sh vfs:priority_is_local_nested_and_cancellable storage:completion_loses_to_cancellation_or_expiry storage:cancellation_stops_running_reader_and_returns_budget storage:stall_is_killed_and_reaped_before_budget_is_returned |
 | Сетевое перечисление | REQ-VFS-105 REQ-NET-003 | - | - | scripts/test-gvfs-deadline.sh backend-gvfs:oversized_callback_is_split_and_cancellation_stops_delivery backend-gvfs:cancellation_in_last_delivery_stops_reply backend-gvfs:cancellation_during_ready_poll_discards_result backend-gvfs:stalled_registration_obeys_deadline_and_cancellation |
 | Обход поиска | REQ-SEARCH-020 | index_search.busy index_search.cancel | SearchDialog:search.cancel | scripts/test-search-cancel.py search:cancellation_precedes_root_io search:marker_cycles_and_cancelled_traversal search:branch_depth_bytes_exclusions_and_cancellation search:cancel_disk_walk search:cancelled_merge_and_output_discard_partial_rows_and_retry |
 | Живой запрос | REQ-SEARCH-061 REQ-SEARCH-062 REQ-SEARCH-076 | index_search.cancel | SearchDialog:search.cancel | qt:cancellation_discards_partial_pages |
@@ -109,7 +112,7 @@ python3 -B scripts/batch-rename-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-
 | Переход к недавней цели | REQ-SRC-081 | index_search.cancel | SearchDialog:search.cancel | search:cancelled_recent_target_rejects_late_metadata_and_allows_retry |
 | Просмотр | REQ-THM-060 | preview.busy preview.cancel | QuickView:preview.cancel | qt:stale_or_cancelled_reply_cannot_publish qt:cancelled_media_wait_does_not_need_decoder_release qt:helper_failure_missing_executable_and_initial_cancel_are_explicit |
 | Инспектор | REQ-THM-082 | - | - | qt:cancellation_prevents_a_second_read |
-| Миниатюры | REQ-THM-030 | - | FileDelegate:cached.cancel | qt:running_work_survives_cancellation_and_serves_late_subscribers |
+| Миниатюры | REQ-THM-030 | - | FileDelegate:cached.cancel FileDelegate:cached.refreshThumbnail GalleryView:thumb.refreshThumbnail | qt:running_work_survives_cancellation_and_serves_late_subscribers qt:refresh_cancel_queued_releases_flight_and_retries qt:refresh_cancel_running_reaps_helper_and_discards_late_image |
 | Закладки и импорт | REQ-SRC-042 REQ-SRC-044 | places.busy places.cancel_bookmark_edit | PlacesSidebar:places.cancelBookmarkEdit | qt:cancelled_bookmark_change_preserves_file_and_releases_lock qt:cancelled_xbel_import_stops_between_records qt:cancelled_gtk_import_stops_between_records qt:cancelled_bookmark_import_stops_duplicate_only_merge |
 | Переименование тега | REQ-SRC-067 | - | - | meta:late_conflict_preserves_first_commit_and_cancellation_does_not_write |
 | Настройки | REQ-CFG-003 | preferences.busy preferences.cancel_preference_save | HicsFileManager:hicsPreferences.cancelPreferenceSave | qt:cancelled_preferences_and_presets_keep_committed_policy |
@@ -118,11 +121,11 @@ python3 -B scripts/batch-rename-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-
 | Жёсткие ссылки | REQ-OPS-025 | - | - | qt:hardlink_groups_and_cancellation_do_not_publish_unintended_copies backend-local:changed_source_parent_and_cancelled_request_never_publish backend-local:pause_requires_resume_and_cancellation_wakes_before_publication ops:hardlink_postpublication_errors_are_pending_late_cancel_commits_and_unsupported_never_copies |
 | MIME при перечислении | REQ-META-101 | - | - | qt:replaced_regular_identity_and_cancelled_context_are_rejected |
 | Наблюдение за XDG | REQ-SRC-004 | - | - | qt:cancellation_awaits_started_read_and_rejects_its_late_result |
-| Удаление индекса | REQ-SEARCH-081 | - | - | search:cancelled_index_clear_keeps_unvisited_slots_and_releases_lock |
+| Объём и удаление индекса | REQ-SEARCH-081 | index_search.cancel | SearchDialog:search.inspect_usage SearchDialog:search.clear_catalog SearchDialog:search.cancel | search:usage_and_purge_owned_staging search:cancelled_index_clear_keeps_unvisited_slots_and_releases_lock |
 | Резервный поиск | REQ-SEARCH-090 | - | - | search:unavailable_index_falls_back_only_for_names_and_respects_cancellation |
 | Извлечение текста | REQ-SEARCH-052 | - | - | search:stalled_child_is_reaped_on_timeout_and_cancellation search:large_pdf_has_a_page_budget_and_honours_cancellation |
 | Внешний провайдер | REQ-SEARCH-073 | - | - | search:cancellation_interrupts_provider_and_rejects_late_ids |
-| Создание архива | REQ-ARCV-043 | model.stop_archive | HicsFileManager:owner.stopArchive | backend-archive:archive_creation_cancellation_stops_before_open_and_between_blocks backend-archive:changed_second_input_and_cancelled_writer_stop_the_pair |
+| Создание архива | REQ-ARCV-043 REQ-ARCV-049 REQ-ARCV-050 | model.stop_archive | HicsFileManager:owner.createTar HicsFileManager:owner.createAesZip HicsFileManager:owner.addToArchive HicsFileManager:tarDialog.owner.stopArchive | backend-archive:archive_creation_cancellation_stops_before_open_and_between_blocks backend-archive:changed_second_input_and_cancelled_writer_stop_the_pair backend-archive:zip_add_cancel_preserves_original_and_retries backend-archive:tar_add_cancel_preserves_original_and_retries |
 | Состав отчёта после отмены | REQ-OPS-005 | - | - | qt:empty_and_warning_cancelled_uncertain_results_have_explicit_membership |
 | Классификация ошибки поиска | REQ-ENG-035 | - | - | search:preserves_io_source_and_distinguishes_cancellation |
 | Первый пакет | REQ-VFS-002 | - | - | vfs:first_budget_disarms_after_batch_and_cancel_has_priority vfs:stalled_first_batch_cancels_worker_and_closes_channel |

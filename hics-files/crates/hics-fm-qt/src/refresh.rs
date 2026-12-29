@@ -168,6 +168,8 @@ impl qobject::FolderModel {
             self.set_error(crate::model::message("refresh_generation", &[]));
             return;
         };
+        // A soft refresh also retires any space lookup for the previous generation.
+        self.as_mut().rust_mut().volume_probe = None;
         self.as_mut().rust_mut().generation = generation;
         let old = Arc::clone(&self.rust().entries);
         let projection = Arc::clone(&self.rust().published_filter);

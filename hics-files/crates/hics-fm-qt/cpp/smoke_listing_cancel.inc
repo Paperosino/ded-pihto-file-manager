@@ -31,7 +31,7 @@ const auto observeCancelFrame = [window](QObject* scope, const char* statusName,
 };
 // REQ-UX-003: wait for the intercepted worker, never synthesize model state.
 if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL")) {
-    // 1..5 keep the single-pane contract. 11..14 and 21..24 repeat it on
+    // 6..9 cover Ctrl+Shift+R. 11..14 and 21..24 repeat the ordinary cases on
     // opposite sides, dispatching F5 before an actual async sort completes.
     const int side = scenario / 10;
     const int mode = scenario % 10;
@@ -138,10 +138,42 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
     auto* retry = visible("emptyStatePrimary");
     const bool automatic = mode == 5;
     const auto expectedFailure = automatic ? QStringLiteral("timeout") : QStringLiteral("cancelled");
-    const bool manual = mode == 3 || mode == 4;
+    const bool hard = mode >= 6 && mode <= 9;
+    const bool manual = mode == 3 || mode == 4 || hard;
+    const int selected = mode >= 8 ? 1 : 0;
+    const auto selectionMatches = [&] {
+        const int role = rows->roleNames().key("isSelected", -1);
+        bool viewOk = false, modelOk = false;
+        if (role < 0 || view->property("selectionCount").toInt(&viewOk) != selected
+            || model->property("selectedCount").toInt(&modelOk) != selected
+            || !viewOk || !modelOk) return false;
+        for (int i = 0; i < rows->rowCount(); ++i) {
+            const bool expected = selected && uriAt(i).endsWith("/folder");
+            const auto actual = rows->index(i, 0).data(role);
+            if (!actual.isValid() || actual.toBool() != expected) return false;
+        }
+        return true;
+    };
+    const auto spaceReady = [&] {
+        bool ok = false;
+        model->property("volumeFreeBytes").toString().toULongLong(&ok);
+        return ok;
+    };
+    const auto hardRefresh = [&] {
+        key(Qt::Key_R, Qt::ControlModifier | Qt::ShiftModifier);
+        // F5 also starts a scan, but only a hard refresh synchronously
+        // clears the space value before the worker queues its new sample.
+        return model->property("manualRefreshActive").toBool()
+            && model->property("refreshing").toBool()
+            && model->property("volumeFreeBytes").toString().isEmpty();
+    };
     const bool updating = model->property("manualRefreshActive").toBool();
     const bool refreshing = model->property("refreshing").toBool();
     if (manual && m_listingStage != 0) {
+        if (hard && !selectionMatches()) { fail("hard refresh lost selection"); return; }
+        if (hard && m_listingStage < 7 && m_watchApplied != 0) {
+            fail("hard refresh applied cancelled scan"); return;
+        }
         const auto snapshot = view->property("_smokeF5Snapshot").toStringList();
         if (snapshot.size() != 3 || rows->rowCount() != 3 || busy || active || retry
             || !failure.isEmpty() || !model->property("error").toString().isEmpty()
@@ -155,6 +187,7 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
         if (busy || model->property("sorting").toBool() || rows->rowCount() != 3) break;
         if (panel || (mode != 1 && mode != 2 && !manual && !automatic)) { fail("unexpected initial panel or mode"); return; }
         if (manual && refreshing) break;
+        if (hard && !spaceReady()) break;
         int folder = 0;
         while (folder < rows->rowCount() && !uriAt(folder).endsWith("/folder")) ++folder;
         if (folder == rows->rowCount()) { fail("missing fixture"); return; }
@@ -162,6 +195,15 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
                 Qt::QueuedConnection);
         view->setProperty("currentIndex", folder);
         view->forceActiveFocus();
+        if (hard) {
+            if (view->property("selectionCount").toInt())
+                key(Qt::Key_Space, Qt::ControlModifier | Qt::ShiftModifier);
+            if (selected) key(Qt::Key_Space, Qt::ControlModifier);
+            if (!selectionMatches()) { fail("hard refresh initial selection"); return; }
+            if (!connect(model, SIGNAL(refreshApplied()), this, SLOT(watch_applied()))) {
+                fail("missing refreshApplied"); return;
+            }
+        }
         if (manual) {
             const QStringList snapshot{uriAt(0), uriAt(1), uriAt(2)};
             if (!snapshot.contains("file:///work/home/file2.txt")
@@ -174,7 +216,7 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
             connect(rows, &QAbstractItemModel::rowsRemoved, view, changed);
             connect(rows, &QAbstractItemModel::rowsInserted, view, changed);
             QFile armed("/work/armed");
-            if (!armed.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("arm F5"); return; }
+            if (!armed.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("arm manual refresh"); return; }
         }
         if (side && manual) {
             // Reapply the same order so any later change to the snapshot is a failure.
@@ -184,7 +226,11 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
         }
         m_listingClock = observeCancelFrame(view, "listingProgressText", "cancelListingButton");
         ++m_listingStage;
-        key(manual ? Qt::Key_F5 : Qt::Key_Return);
+        if (hard) {
+            if (!hardRefresh()) { fail("Ctrl+Shift+R did not invalidate space"); return; }
+        } else {
+            key(manual ? Qt::Key_F5 : Qt::Key_Return);
+        }
         if (side && manual) {
             if (!model->property("sorting").toBool() || model->property("refreshing").toBool()
                 || model->property("manualRefreshActive").toBool()) { fail("F5 not deferred"); return; }
@@ -199,6 +245,10 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
             break;
         }
         if (m_listingClock.elapsed() <= 200) break;
+        if (hard && !spaceReady()) {
+            if (m_listingClock.elapsed() > 2500) { fail("hard refresh space missing"); return; }
+            break;
+        }
         // Visibility can precede polish and hit testing of the newly revealed strip.
         if (!panel->property("_probeFrame").isValid()) {
             panel->setProperty("_probeFrame", m_listingFrames);
@@ -227,12 +277,13 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
             break;
         }
         m_listingClock.restart();
-        if (mode == 1 || mode == 3) {
+        const char* operation = hard ? "hard-refresh" : (manual ? "refresh" : "listing");
+        if (mode == 1 || mode == 3 || mode == 6 || mode == 8) {
             click(cancel);
-            std::fprintf(stderr, "CANCEL_ACTION %s button\n", manual ? "refresh" : "listing");
+            std::fprintf(stderr, "CANCEL_ACTION %s button\n", operation);
         } else {
             key(Qt::Key_Escape);
-            std::fprintf(stderr, "CANCEL_ACTION %s escape\n", manual ? "refresh" : "listing");
+            std::fprintf(stderr, "CANCEL_ACTION %s escape\n", operation);
         }
         break;
     }
@@ -279,16 +330,23 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
         break;
     case 4:
         if (manual) {
-            if (panel || refreshing || updating) { fail("stale F5 worker"); return; }
+            if (panel || refreshing || updating) { fail("stale manual refresh worker"); return; }
             if (m_listingFrames < 2) { window->update(); break; }
             if (m_listingClock.elapsed() < 500) break;
-            if (!window->grabWindow().save(m_output)) { fail("F5 screenshot"); return; }
-            std::fprintf(stderr, "PASS F5 cancel retained snapshot\n");
+            if (!window->grabWindow().save(m_output)) { fail("manual refresh screenshot"); return; }
+            if (hard)
+                std::fprintf(stderr, "PASS hard refresh cancel retained snapshot selected=%d\n", selected);
+            else
+                std::fprintf(stderr, "PASS F5 cancel retained snapshot\n");
             QFile arm("/work/retry-armed");
             if (!arm.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("arm retry"); return; }
             m_listingStage = 6;
             m_listingClock.restart();
-            key(Qt::Key_F5);
+            if (hard) {
+                if (!spaceReady() || !hardRefresh()) { fail("hard retry did not invalidate space"); return; }
+            } else {
+                key(Qt::Key_F5);
+            }
             break;
         }
         if (busy || active || panel || rows->rowCount() || failure != expectedFailure || !retry
@@ -310,7 +368,7 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
         finishSmoke(0);
         return;
     case 6: {
-        if (m_listingClock.elapsed() > 2500) { fail("second F5 did not read directory"); return; }
+        if (m_listingClock.elapsed() > 2500) { fail("manual retry did not read directory"); return; }
         if (!QFileInfo::exists("/work/retry-blocked")) break;
         if (!refreshing || !updating || QFileInfo::exists("/work/retry-released")) {
             fail("second read is not a manual refresh"); return;
@@ -321,10 +379,16 @@ if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CAN
         break;
     }
     case 7:
-        if (m_listingClock.elapsed() > 5000) { fail("second F5 did not settle"); return; }
+        if (m_listingClock.elapsed() > 5000) { fail("manual retry did not settle"); return; }
         if (refreshing || updating || panel || model->property("sorting").toBool()) break;
-        if (!QFileInfo::exists("/work/retry-released")) { fail("premature F5 completion"); return; }
-        std::fprintf(stderr, "PASS F5 retry read after cancellation\n");
+        if (!QFileInfo::exists("/work/retry-released")) { fail("premature manual retry completion"); return; }
+        if (hard) {
+            if (!spaceReady()) break;
+            if (m_watchApplied != 1) { fail("expected one hard refresh publication"); return; }
+            std::fprintf(stderr, "PASS hard refresh retry applied once selected=%d\n", selected);
+        } else {
+            std::fprintf(stderr, "PASS F5 retry read after cancellation\n");
+        }
         if (side) std::fprintf(stderr, "PASS isolated pane=%d mode=%d\n", side, mode);
         finishSmoke(0);
         return;

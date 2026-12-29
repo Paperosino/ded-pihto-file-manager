@@ -59,6 +59,72 @@ def png(path):
         image.verify()
 
 
+HARD = (6, 7, 8, 9)
+SPLIT = (11, 12, 13, 14, 21, 22, 23, 24)
+
+
+def hard_events(mode, log):
+    selected, action = {
+        6: (0, "button"), 7: (0, "escape"), 8: (1, "button"), 9: (1, "escape"),
+    }[mode]
+    prefixes = ("UX003 ", "CANCEL_ACTION ", "PASS hard refresh ", "PASS F5 ", "PASS listing ")
+    records = [line for line in log.splitlines() if line.startswith(prefixes)]
+    if len(records) != 4 or not records[0].startswith("UX003 ") or records[1:] != [
+        f"CANCEL_ACTION hard-refresh {action}",
+        f"PASS hard refresh cancel retained snapshot selected={selected}",
+        f"PASS hard refresh retry applied once selected={selected}",
+    ]:
+        raise ValueError(f"hard refresh mode {mode}: unexpected events {records}")
+
+
+def extended_events(work, log):
+    scenario = int(work.name)
+    side, mode = divmod(scenario, 10)
+    if scenario in HARD:
+        hard_events(scenario, log)
+        ready, frame = timing(log, listing=True)
+    else:
+        ready, frame = split_evidence(work, log)
+        outcomes = [line for line in log.splitlines() if line.startswith(
+            ("PASS F5 ", "PASS listing ", "PASS hard refresh ", "PASS isolated pane="))]
+        expected = (["PASS F5 cancel retained snapshot", "PASS F5 retry read after cancellation"]
+                    if mode >= 3 else ["PASS listing cancel and retry"])
+        require(outcomes == expected + [f"PASS isolated pane={side} mode={mode}"], work)
+    operation = "refresh" if mode >= 3 else "listing"
+    armed = f"LISTING_ARMED mode={scenario} pane={side} operation={operation}"
+    prefixes = ("LISTING_ARMED ", "UX003 ", "DEFERRED ", "CANCEL_ACTION ",
+                "PASS F5 ", "PASS listing ", "PASS hard refresh ", "PASS isolated pane=")
+    records = [line for line in log.splitlines() if line.startswith(prefixes)]
+    index = int(side != 0 and mode >= 3)
+    require(records[index:index+2] == [armed, f"UX003 ready_ns={ready} frame_ns={frame}"]
+            and records[index+2].startswith("CANCEL_ACTION ")
+            and sum(line.startswith("LISTING_ARMED ") for line in records) == 1,
+            f"{work}: missing or mismatched frame owner {records}")
+    return ready, frame
+
+
+def extended_capture(work):
+    markers = ["blocked", "release", "released", "probe.log"]
+    if int(work.name) % 10 >= 3:
+        markers.extend(("armed", "retry-armed", "retry-blocked", "retry-release", "retry-released"))
+    for name in markers:
+        path = work / name
+        require(not path.is_symlink() and path.is_file(), path)
+    result = extended_events(work, (work / "probe.log").read_text())
+    for suffix in ("", ".loading.png", ".cancelled.png"):
+        path = work / ("output.png" + suffix)
+        require(not path.is_symlink(), path)
+        png(path)
+    return result
+
+
+def extended_frames(base):
+    paths = [base / str(mode) for mode in (*HARD, *SPLIT)]
+    for work in paths:
+        require(work.is_dir() and not work.is_symlink(), work)
+    return {work.name: extended_capture(work) for work in paths}
+
+
 def alternate_capture(app, run, locale, selected):
     py = [sys.executable, "-B"]
     subprocess.run([*py, "scripts/visual/run.py", "--binary", app, "--output", run,
@@ -113,6 +179,8 @@ def verify(app, root, alternate=None, selected=None):
             require(log.splitlines().count(expected) == 1, work)
             png(work / "output.png")
             print(f"UX003 {name}/{mode}", *timing(log, listing=name != "trash-cancel"))
+    for scenario, stamp in extended_frames(root / "listing-cancel").items():
+        print(f"UX003 listing-cancel/{scenario}", *stamp)
 
 
 if __name__ == "__main__":
@@ -120,9 +188,8 @@ if __name__ == "__main__":
         print("listing ready and frame (ns)", *timing(Path(sys.argv[2]).read_text(), listing=True))
     elif len(sys.argv) == 3 and sys.argv[1] == "--split-log":
         path = Path(sys.argv[2])
-        result = split_evidence(path.parent, path.read_text())
-        for suffix in ("", ".loading.png", ".cancelled.png"):
-            png(path.parent / ("output.png" + suffix))
+        require(path.name == "probe.log" and int(path.parent.name) in SPLIT, path)
+        result = extended_capture(path.parent)
         print("split ready and frame (ns)", path.parent.name, *result)
     else:
         parser = argparse.ArgumentParser()

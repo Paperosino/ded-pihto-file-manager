@@ -20,6 +20,7 @@ TRANSCRIPTS = {
         "PASS listing cancellation mode 2",
         "PASS listing cancellation mode 3",
         "PASS listing cancellation mode 4",
+        *(f"PASS listing cancellation mode {mode}" for mode in (11,12,13,14,21,22,23,24,6,7,8,9)),
     ),
     "script:trash-cancel": (
         "PASS purge cancellation mode 1",
@@ -69,6 +70,14 @@ class CancellationContract(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "missing exact marker") as error:
                             audit_script(stage, "\n".join((*others, replacement)))
                         self.assertIn(marker, str(error.exception))
+
+    def test_listing_rejects_repeated_reordered_and_unknown_modes(self):
+        stage = "script:listing-cancel"
+        lines = TRANSCRIPTS[stage]
+        for bad in ((*lines, lines[-1]), (*lines, "PASS listing cancellation mode 10"),
+                    (*lines[:-2], lines[-1], lines[-2])):
+            with self.assertRaisesRegex(ValueError, "duplicated or out of order"):
+                audit_script(stage, "\n".join(bad))
 
     def test_garbage_and_unrelated_evidence(self):
         for stage in TRANSCRIPTS:

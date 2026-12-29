@@ -16,6 +16,8 @@ WORKERS = {
         "backend::tests::cancelled_archive_browse_stops_before_open_list_and_decode",
         "backend::tests::streaming_cancelled_finish_publishes_no_evidence_and_poisons",
         "backend::tests::streaming_open_honors_cancellation",
+        "edit::add_cancel::zip_add_cancel_preserves_original_and_retries",
+        "edit::add_cancel::tar_add_cancel_preserves_original_and_retries",
         "edit::parallel::tests::changed_second_input_and_cancelled_writer_stop_the_pair",
         "edit::tests::safeguards::archive_creation_cancellation_stops_before_open_and_between_blocks",
         "extract::deflate_window::tests::cancellation_after_first_deflate_link_discards_verified_tail",
@@ -91,6 +93,11 @@ WORKERS = {
         "review_is_append_only_preserves_objects_and_survives_reopen",
     ),
     "qt": (
+        "copy_job::tests::error_export_cancelled_between_rows_discards_prefix_and_allows_retry",
+        "copy_job::tests::error_export_cancellation_at_completion_discards_last_row_and_summary",
+        "copy_job::controller::tests::cancelled_error_export_already_queued_cannot_replace_retry",
+        "model::navigation::volume_probe_tests::hard_refresh_stop_retires_volume_worker_and_allows_retry",
+        "model::navigation::tests::late_volume_reply_cannot_reenable_mutations",
         "batch_rename::tests::cancelled_batch_undo_keeps_receipt_until_worker_finishes",
         "bookmarks::import::tests::cancelled_xbel_import_stops_between_records",
         "bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock",
@@ -119,6 +126,8 @@ WORKERS = {
         "preview::inspector::tests::cancellation_prevents_a_second_read",
         "preview::tests::helper_failure_missing_executable_and_initial_cancel_are_explicit",
         "preview::tests::stale_or_cancelled_reply_cannot_publish",
+        "preview::thumbnail_jobs::refresh_tests::refresh_cancel_queued_releases_flight_and_retries",
+        "preview::thumbnail_jobs::refresh_tests::refresh_cancel_running_reaps_helper_and_discards_late_image",
         "preview::thumbnail_jobs::tests::running_work_survives_cancellation_and_serves_late_subscribers",
         "preview::worker::tests::cancelled_media_wait_does_not_need_decoder_release",
         "properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work",
@@ -407,7 +416,9 @@ def audit(stage, text):
     elif stage == "script:ux-cancel-frames":
         locale, = values("UX003 alternate ")
         require(re.fullmatch(r"(ru|en) [0-9a-f]{64}", locale), locale)
-        for group, modes in (("listing-cancel", (1, 2, 3, 4)), ("mounted-cancel", (1, 2, 5)),
+        listing = (1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 21, 22, 23, 24)
+        values("UX003 listing-cancel/", count=len(listing))
+        for group, modes in (("listing-cancel", listing), ("mounted-cancel", (1, 2, 5)),
                              ("trash-cancel", (1, 2))):
             for mode in modes:
                 stamp, = values(f"UX003 {group}/{mode} ")

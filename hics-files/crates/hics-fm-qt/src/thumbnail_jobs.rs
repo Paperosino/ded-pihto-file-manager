@@ -113,16 +113,21 @@ pub(super) async fn request(
     if !hics_fm_vfs::mounts::MountPlan::load().await.allows_automatic_thumbnail(&uri) {
         return Err("unsupported");
     }
+    let (lane, revision) = dispatch(mode, revision);
+    run(uri, cancel, deadline, lane, revision, move |uri, token| {
+        prepare(&uri, &token, deadline, mode)
+    })
+    .await
+}
+
+fn dispatch(mode: PreviewMode, revision: &str) -> (Priority, Option<&str>) {
     let lane = match mode {
         super::PreviewMode::CacheOnly => Priority::Background,
         super::PreviewMode::Prefetch => Priority::Prefetch,
         _ => Priority::Visible,
     };
     let revision = (mode != PreviewMode::RefreshThumbnail).then_some(revision);
-    run(uri, cancel, deadline, lane, revision, move |uri, token| {
-        prepare(&uri, &token, deadline, mode)
-    })
-    .await
+    (lane, revision)
 }
 
 // Never attach a recycled delegate to a decode started before a row change.
@@ -208,6 +213,10 @@ pub(super) fn admit(uri: &str) -> Result<(), &'static str> {
 }
 
 #[cfg(test)]
+#[path = "thumbnail_refresh_tests.rs"]
+mod refresh_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -252,7 +261,7 @@ mod tests {
     // Both paused runtimes compete for the same process-wide decoder queue.
     // Wait before arming deadlines so one clock cannot jump to timeout while
     // the other runtime is still running its real helper.
-    static LIVE_QUEUE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    pub(super) static LIVE_QUEUE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     #[tokio::test(start_paused = true)]
     async fn last_subscriber_stops_process() -> Result<(), Box<dyn std::error::Error>> {

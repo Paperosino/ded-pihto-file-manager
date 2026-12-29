@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+from contextlib import contextmanager
 import signal
 import subprocess
 import sys
@@ -688,7 +689,11 @@ def audit_script(stage,text):
         exact_lines(text,[f"PASS mounted readdir cancel before release and retry mode {mode}" for mode in (1,2)])
         exact_lines(text,["PASS mounted readdir automatic timeout before release and retry"])
     elif stage=="script:listing-cancel":
-        exact_lines(text,[f"PASS listing cancellation mode {mode}" for mode in (1,2,3,4)])
+        modes = (1, 2, 3, 4, 11, 12, 13, 14, 21, 22, 23, 24, 6, 7, 8, 9)
+        exact_lines(text, [f"PASS listing cancellation mode {mode}" for mode in modes])
+        markers = [line for line in text.splitlines() if line.startswith("PASS listing cancellation mode ")]
+        require(markers == [f"PASS listing cancellation mode {mode}" for mode in modes],
+                "listing cancellation modes missing, duplicated or out of order")
     elif stage=="script:trash-cancel":
         exact_lines(text,[f"PASS purge cancellation mode {mode}" for mode in (1,2)])
     elif stage=="script:address-reject":
@@ -1857,6 +1862,54 @@ def commands(out,binary,cases,selected,base):
     }
 
 
+@contextmanager
+def stage_stderr(argv, log, stream):
+    # Rust dependencies can write diagnostics without a final newline while
+    # libtest is halfway through a result. Only stdout can prove a test ran.
+    if argv[:2] != ["cargo", "test"] or "--exact" not in argv:
+        yield subprocess.STDOUT
+        return
+    with tempfile.TemporaryFile(dir=log.parent) as errors:
+        try:
+            yield errors
+        finally:
+            errors.seek(0)
+            for fragment in iter(lambda: errors.readline(65536), b""):
+                stream.write(b"\n[stderr] " + repr(fragment).encode("ascii"))
+
+
+GUEST_DRIVERS = ("scripts/test-mounted-network.sh", "scripts/copy_mounts_accept.py")
+
+
+def guest_fds(argv, lock=Path("/var/tmp/dpfm/qa.lock")):
+    if not any(driver in argv for driver in GUEST_DRIVERS):
+        return ()
+    try:
+        if Path("/proc/self/fd/9").samefile(lock):
+            return (9,)
+    except FileNotFoundError:
+        pass
+    # An outer shell can retain the lease but close fd 9 on the Python
+    # invocation. Waiting in the guest would then block on our own parent.
+    pid = os.getppid()
+    while pid > 1:
+        parent = Path("/proc") / str(pid)
+        try:
+            status = (parent / "status").read_text(errors="replace")
+        except OSError:
+            break
+        pid = int(next(row.split()[1] for row in status.splitlines() if row.startswith("PPid:")))
+        try:
+            if not (parent / "fd/9").samefile(lock):
+                continue
+            info = (parent / "fdinfo/9").read_text()
+        except OSError:
+            continue
+        require(not re.search(r"^lock:.*FLOCK\s+ADVISORY\s+WRITE ", info, re.M),
+                "parent holds qa.lock but fd 9 was closed: remove 9>&- from the acceptance invocation")
+    return ()
+
+
 def run_stage(argv,log,env):
     # Stage leaders run in a separate session so a timeout can stop the
     # whole tree. Forward termination even when only the runner is signalled.
@@ -1870,21 +1923,15 @@ def run_stage(argv,log,env):
         if proc is not None:
             raise SystemExit(128 + signum)
 
-    with log.open("wb") as stream:
+    with log.open("wb") as stream, stage_stderr(argv, log, stream) as errors:
         previous = {sig: signal.signal(sig, terminate)
                     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
         try:
             # A guest nested under the batch lock must inherit its open file
             # description. Never pass an unrelated descriptor to a stage.
-            inherit = ()
-            if any(name in argv for name in ("scripts/test-mounted-network.sh", "scripts/copy_mounts_accept.py")):
-                try:
-                    if Path("/proc/self/fd/9").samefile("/var/tmp/dpfm/qa.lock"):
-                        inherit = (9,)
-                except FileNotFoundError:
-                    pass
+            inherit = guest_fds(argv)
             proc = subprocess.Popen(argv, cwd=ROOT, env=env, stdout=stream, pass_fds=inherit,
-                                    stderr=subprocess.STDOUT, start_new_session=True)
+                                    stderr=errors, start_new_session=True)
             if pending is not None:
                 raise SystemExit(128 + pending)
             return proc.wait(timeout=2400)
@@ -1937,12 +1984,14 @@ def execute(out,plans,selected,base,cache=None,*,batch_rust=False):
     env=run_environment(out,selected)
     binary=Path(env.get("CARGO_TARGET_DIR","target")).resolve()/"debug/hics-fm-app"
     table=commands(out,binary,cases,selected,base)
+    sequence=stages_for(plans)
+    for stage in sequence:
+        guest_fds(table.get(stage, ()))
     results,frames={},{}
     build=pair=None
     context=cachelib.environment(env,out)
     if cache:
         cache.context=context
-    sequence=stages_for(plans)
     groups=diagnostic_rust.groups(sequence) if batch_rust else {}
     for stage in sequence:
         log=out/(stage.replace(":","_")+".log")

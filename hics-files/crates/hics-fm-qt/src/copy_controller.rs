@@ -2,6 +2,12 @@
 use super::*;
 use crate::worker::recover_worker;
 
+impl CopyJobRust {
+    fn accepts_loaded_report(&self, token: &CancellationToken, serial: u64) -> bool {
+        !token.is_cancelled() && self.serial == serial && !self.has_report
+    }
+}
+
 impl qobject::CopyJob {
     fn apply_progress(
         mut self: Pin<&mut Self>,
@@ -136,7 +142,7 @@ impl qobject::CopyJob {
             .and_then(|result| result);
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
-                if token.is_cancelled() || job.rust().serial != serial || *job.has_report() {
+                if !job.rust().accepts_loaded_report(&token, serial) {
                     return;
                 }
                 job.as_mut().set_restoring_report(false);
@@ -815,6 +821,30 @@ mod tests {
                 DELIVERIES.fetch_or(bit, Ordering::Release);
             }
         }));
+    }
+
+    #[test]
+    fn cancelled_error_export_already_queued_cannot_replace_retry() {
+        let mut job = CopyJobRust::default();
+        let serial = job.serial;
+        let old = job.load_cancellation.clone();
+        let report = json!({"results": [
+            {"status": "error", "uri": "file:///late", "detail": "private"}
+        ]});
+        let ready = report_errors_until(&report, &|| old.is_cancelled());
+        assert_eq!(ready, "file:///late: […]", "worker must finish before cancellation");
+        assert!(job.accepts_loaded_report(&old, serial), "initial load was not eligible");
+
+        // A retry can start before the old GUI callback runs. Loading a saved
+        // report does not advance the transfer serial.
+        job.load_cancellation.cancel();
+        job.load_cancellation = CancellationToken::new();
+        let retry = job.load_cancellation.clone();
+        assert!(!job.accepts_loaded_report(&old, serial), "late error export accepted");
+        assert!(job.accepts_loaded_report(&retry, serial), "retry incorrectly suppressed");
+        assert!(!job.accepts_loaded_report(&retry, serial + 1), "wrong transfer accepted");
+        job.has_report = true;
+        assert!(!job.accepts_loaded_report(&retry, serial), "existing report overwritten");
     }
 
     #[test]

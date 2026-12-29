@@ -1,4 +1,6 @@
 //! Single-container transactions. Only plain files and explicit empty directories are accepted.
+#[cfg(test)]
+mod add_cancel;
 mod aes;
 mod compact;
 mod parallel;
@@ -53,7 +55,10 @@ impl Drop for Part<'_> {
 impl Write for Checked<'_> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.1.check().map_err(io::Error::other)?;
-        self.0.write(buf)
+        let written = self.0.write(buf)?;
+        #[cfg(test)]
+        add_cancel::after_write(self.0, self.1)?;
+        Ok(written)
     }
     fn flush(&mut self) -> io::Result<()> {
         self.1.check().map_err(io::Error::other)?;

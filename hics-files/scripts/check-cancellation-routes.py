@@ -152,7 +152,7 @@ def command_routes(out, app, key):
 # still selects both modes, compiles the right helper or forwards its inputs.
 DRIVER_STEPS = {
     "qa/cancel-routes/ux.py": ('("listing-cancel", (1, 2, 3, 4))', '("trash-cancel", (1, 2))',
-        '("mounted-cancel", (1, 2, 5))', 'timing(log, listing=name != "trash-cancel")'),
+        '("mounted-cancel", (1, 2, 5))', 'timing(log, listing=name != "trash-cancel")', 'extended_frames(root / "listing-cancel").items()', 'UX003 listing-cancel/{scenario}'),
     "scripts/test-ownership-guest.sh": ('python3 -B scripts/ownership-guest/verify.py "$result"',),
     "scripts/storage_fixture.py": ('pressure = os.environ.get("HICS_FM_TEST_NETWORK_PRESSURE") == "1"',),
     "crates/hics-fm-storage/examples/cancel_routes.rs": ('Some("udisks") => udisks()',

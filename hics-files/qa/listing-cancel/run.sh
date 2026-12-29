@@ -28,14 +28,24 @@ if [[ ${3:-} == private-fuse ]]; then
     }
 else
     cc -std=c11 -Wall -Wextra -Werror -fPIC -shared qa/listing-cancel/hold.c -o "$base/hold.so" -ldl
+    g++ -std=c++20 -Wall -Wextra -Werror -fPIC -shared qa/listing-cancel/frame.cpp \
+        -o "$base/frame.so" $(pkg-config --cflags --libs Qt6Quick)
     launcher=()
     modes=(1 2 3 4)
     if [[ ${3:-} == split ]]; then modes=(); fi
     modes+=(11 12 13 14 21 22 23 24)
-    preload=(LD_PRELOAD=/hold.so)
-    bind=(--ro-bind "$base/hold.so" /hold.so)
+    if [[ ${3:-} == hard ]]; then modes=(); fi
+    if [[ ${3:-} != split ]]; then modes+=(6 7 8 9); fi
 fi
 for mode in "${modes[@]}"; do
+    if [[ ${3:-} != private-fuse ]]; then
+        preload=(LD_PRELOAD=/hold.so)
+        bind=(--ro-bind "$base/hold.so" /hold.so)
+        if ((mode >= 6)); then
+            preload=(LD_PRELOAD=/hold.so:/frame.so)
+            bind+=(--ro-bind "$base/frame.so" /frame.so)
+        fi
+    fi
     fixture="$base/$mode"
     mkdir -p "$fixture"/{home/folder,run,cache,config,data,state,storage}
     chmod 1777 "$fixture/storage"
@@ -74,12 +84,16 @@ for mode in "${modes[@]}"; do
     fi
     if ((mode >= 10)); then
         python3 -B qa/cancel-routes/ux.py --split-log "$fixture/probe.log"
-    else
+    elif ((mode <= 5)); then
         python3 -B qa/cancel-routes/ux.py --listing-log "$fixture/probe.log"
     fi
     printf unchanged | cmp - "$fixture/home/folder/$sentinel"
     if ((mode % 10 == 5)); then
         grep -Fxq 'PASS listing timeout and retry' "$fixture/probe.log"
+    elif ((mode >= 6 && mode <= 9)); then
+        printf 'second file' | cmp - "$fixture/home/file2.txt"
+        printf 'tenth file' | cmp - "$fixture/home/file10.txt"
+        python3 -B qa/listing-cancel/hard.py "$fixture"
     elif ((mode % 10 >= 3)); then
         printf 'tenth file' | cmp - "$fixture/home/file10.txt"
         for marker in retry-armed retry-blocked retry-release retry-released; do

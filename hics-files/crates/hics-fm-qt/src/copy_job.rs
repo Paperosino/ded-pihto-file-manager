@@ -566,7 +566,9 @@ fn report_errors_until(archive: &Value, cancelled: &dyn Fn() -> bool) -> String 
             return String::new();
         }
     }
-    text
+    // The last diagnostic (or a summary without rows) has no next iteration
+    // to discard the accumulated text if the load was cancelled during formatting.
+    if cancelled() { String::new() } else { text }
 }
 
 fn archive_report(report: Report, requested: Vec<Value>, target: String) -> Value {

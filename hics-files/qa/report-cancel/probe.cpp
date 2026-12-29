@@ -1,4 +1,5 @@
 // Delay the return of a real read on the disposable report inode only.
+#include <QClipboard>
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QQuickItem>
@@ -131,6 +132,8 @@ static void start() {
                 ++stage;
                 return;
             }
+            static QMetaObject::Connection clipboardGuard;
+            const auto sentinel = QStringLiteral("unrelated clipboard after cancellation");
             switch (stage) {
             case 0: {
                 click(w->findChild<QQuickItem *>("recoveryButton"));
@@ -168,12 +171,21 @@ static void start() {
                         "stop did not detach the pending read");
                 if (action == "escape") click(w->findChild<QQuickItem *>("recoveryButton"));
                 break;
-            case 4:
+            case 4: {
                 if (!dialog->property("opened").toBool()) return;
+                require(QGuiApplication::platformName() == "offscreen", "private clipboard required");
+                auto *clipboard = QGuiApplication::clipboard();
+                clipboard->setText(sentinel);
+                require(clipboard->text() == sentinel, "cannot seed clipboard");
+                clipboardGuard = QObject::connect(clipboard, &QClipboard::dataChanged, timer, [] {
+                    require(false, "background report changed clipboard");
+                });
+                require(clipboardGuard, "missing clipboard observer");
                 gate = -2;
                 click(load);
                 require(pending(), "retry did not start");
                 break;
+            }
             case 5: {
                 require(pending() && !has(), "late completion reset retry");
                 if (gate != 2) return;
@@ -192,6 +204,8 @@ static void start() {
             case 6:
                 require(pending() && !has() && !job->property("reportError").toBool(),
                         "cancelled delivery changed retry");
+                require(job->property("reportErrors").toString().isEmpty(),
+                        "cancelled load published error text");
                 gate = 0;
                 released = 2;
                 released.notify_all();
@@ -200,6 +214,11 @@ static void start() {
                 if (pending()) return;
                 require(has() && !job->property("reportError").toBool()
                         && !job->property("reportUri").toString().isEmpty(), "retry failed");
+                require(job->property("reportErrors").toString() ==
+                        QStringLiteral("[…]\nfile:///first: […]\nfile:///second: […]"),
+                        "retry lost or exposed diagnostics");
+                require(QGuiApplication::clipboard()->text() == sentinel, "clipboard replaced");
+                QObject::disconnect(clipboardGuard);
                 timer->stop();
                 fprintf(stderr, "PASS report cancellation %s ready_ns=%lld frame_ns=%lld\n",
                         action.constData(), static_cast<long long>(visibleAt),

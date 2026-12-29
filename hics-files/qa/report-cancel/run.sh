@@ -25,8 +25,10 @@ import json
 from pathlib import Path
 import sys
 report = dict(format="hics-copy-report", version=1, resultsComplete=True,
-              requestedSources=["file:///pending"], results=[], padding="x" * 150000,
-              summary=dict(phase=4, total=1, processed=0, copied=0, failed=0,
+              requestedSources=["file:///first", "file:///second", "file:///pending"],
+              results=[dict(uri="file:///" + name, name=name, status="error", detail="private")
+                       for name in ("first", "second")], padding="x" * 150000,
+              summary=dict(phase=4, total=3, processed=2, copied=0, failed=2,
                            warnings=0, unprocessed=1, error="cancelled"))
 path = Path(sys.argv[1])
 if sys.argv[2] == "review":

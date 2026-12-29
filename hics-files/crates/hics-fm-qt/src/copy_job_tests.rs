@@ -739,6 +739,61 @@ fn error_export_excludes_untrusted_diagnostics_and_noncanonical_uris()
 }
 
 #[test]
+fn error_export_cancelled_between_rows_discards_prefix_and_allows_retry() {
+    let report = json!({
+        "summary": {"error": "private summary"},
+        "results": [
+            {"status": "error", "uri": "file:///first", "detail": "private one"},
+            {"status": "error", "uri": "file:///second", "detail": "private two"},
+            {"status": "error", "uri": "file:///third", "detail": "private three"}
+        ]
+    });
+    let load = CancellationToken::new();
+    let worker = load.clone();
+    let checks = std::cell::Cell::new(0);
+    let text = report_errors_until(&report, &|| {
+        // The second row boundary follows the first formatted error.
+        checks.set(checks.get() + 1);
+        if checks.get() == 2 {
+            load.cancel();
+        }
+        worker.is_cancelled()
+    });
+    assert!(worker.is_cancelled(), "the second row boundary was never reached");
+    assert_eq!(checks.get(), 2, "export continued after cancellation");
+    assert!(text.is_empty(), "cancelled export leaked the summary or first error");
+    let retry = CancellationToken::new();
+    assert_eq!(
+        report_errors_until(&report, &|| retry.is_cancelled()),
+        "[…]\nfile:///first: […]\nfile:///second: […]\nfile:///third: […]",
+        "a fresh load must return the entire sanitized error list in order"
+    );
+}
+
+#[test]
+fn error_export_cancellation_at_completion_discards_last_row_and_summary() {
+    let report = json!({"results": [
+        {"status": "error", "uri": "file:///last", "detail": "private"}
+    ]});
+    let token = CancellationToken::new();
+    let started = std::cell::Cell::new(false);
+    let text = report_errors_until(&report, &|| {
+        if started.replace(true) {
+            token.cancel();
+        }
+        token.is_cancelled()
+    });
+    assert!(token.is_cancelled(), "missing final cancellation boundary");
+    assert!(text.is_empty(), "last error escaped after cancellation");
+    let summary = json!({"summary": {"error": "private"}, "results": []});
+    assert_eq!(report_errors(&summary), "[…]", "control summary must be nonempty");
+    assert!(
+        report_errors_until(&summary, &|| token.is_cancelled()).is_empty(),
+        "a report without rows must also respect cancellation"
+    );
+}
+
+#[test]
 fn error_export_includes_late_rows_and_refuses_partial_clipboard_data() {
     let mut results = vec![json!({"status":"ok","detail":"not an error"}); 201];
     let denied = crate::model::message("copy_denied", &[]).to_string();

@@ -589,8 +589,8 @@ impl qobject::FolderModel {
     }
 
     pub fn refresh_volume_space(mut self: Pin<&mut Self>) {
-        let Some(serial) = self.rust().volume_probe_serial.checked_add(1) else { return };
-        self.as_mut().rust_mut().volume_probe_serial = serial;
+        let context = self.as_mut().rust_mut().begin_volume_probe();
+        let token = context.cancellation.clone();
         let Some(uri) = self.rust().uri.clone() else {
             self.as_mut().set_volume_free_bytes(QString::default());
             return;
@@ -606,37 +606,38 @@ impl qobject::FolderModel {
             self.as_mut().set_volume_free_bytes(QString::default());
             return;
         };
-        self.as_mut().set_volume_free_bytes(QString::default());
         let epoch = hics_fm_vfs::view_cache::generation();
         let generation = self.rust().generation;
-        let context = OpContext::new(DirGeneration(generation));
+        self.as_mut().set_volume_free_bytes(QString::default());
+        // Clearing the label can synchronously navigate or start a newer probe.
+        if token.is_cancelled() {
+            return;
+        }
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let Ok(space) = hics_fm_vfs::view_cache::display_space(
-                &uri,
-                LocalBackend.filesystem_space(&uri, context),
-            )
-            .await
-            else {
+            let Ok(space) = read_volume_space(&uri, context).await else {
                 // ENOENT/statfs failures convey nothing about write access. Keep
                 // the last confirmed state for this directory, including RO.
                 return;
             };
+            if token.is_cancelled() {
+                return;
+            }
             let free = space.available_bytes.to_string();
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
-                if volume_probe_current(
-                    (generation, serial, epoch),
-                    (
-                        model.rust().generation,
-                        model.rust().volume_probe_serial,
+                let current = |state: &FolderModelRust| {
+                    state.volume_probe_current(
+                        &token,
+                        &uri,
+                        (generation, epoch),
                         hics_fm_vfs::view_cache::generation(),
-                    ),
-                    model.rust().listing_failure == QString::from("disconnected"),
-                ) {
+                    )
+                };
+                if current(model.rust()) {
                     model.as_mut().set_volume_read_only(space.read_only);
                     let value = QString::from(&free);
-                    if model.volume_free_bytes() != &value {
+                    if current(model.rust()) && model.volume_free_bytes() != &value {
                         model.as_mut().set_volume_free_bytes(value);
                     }
                 }
@@ -667,12 +668,36 @@ pub(super) fn initial_read_only(previous: Option<&Uri>, next: &Uri, read_only: b
     provider_read_only(next.scheme()) || (previous == Some(next) && read_only)
 }
 
-fn volume_probe_current(
-    requested: (u64, u64, u64),
-    current: (u64, u64, u64),
-    disconnected: bool,
-) -> bool {
-    requested == current && !disconnected
+impl FolderModelRust {
+    fn begin_volume_probe(&mut self) -> OpContext {
+        let mut context = OpContext::new(DirGeneration(self.generation));
+        let owner = if self.refreshing { &self.refresh_cancellation } else { &self.cancellation };
+        context.cancellation = owner.child_token();
+        // Replacement revokes the old reader and its queued reply, never the listing.
+        self.volume_probe = Some(context.cancellation.clone().drop_guard());
+        context
+    }
+
+    fn volume_probe_current(
+        &self,
+        token: &CancellationToken,
+        uri: &Uri,
+        requested: (u64, u64),
+        epoch: u64,
+    ) -> bool {
+        // refreshingChanged can start a probe between generation and URI assignment.
+        !token.is_cancelled()
+            && requested == (self.generation, epoch)
+            && self.uri.as_ref() == Some(uri)
+            && self.listing_failure != QString::from("disconnected")
+    }
+}
+
+async fn read_volume_space(
+    uri: &Uri,
+    context: OpContext,
+) -> Result<hics_fm_vfs::FilesystemSpace, VfsError> {
+    hics_fm_vfs::view_cache::display_space(uri, LocalBackend.filesystem_space(uri, context)).await
 }
 
 fn navigation_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
@@ -788,6 +813,10 @@ fn valid_drop_effect(raw: &str, gnome: &str, kde: &str, cut: bool) -> bool {
 }
 
 #[cfg(test)]
+#[path = "volume_probe_tests.rs"]
+mod volume_probe_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]
@@ -811,13 +840,28 @@ mod tests {
     }
 
     #[test]
-    fn late_volume_reply_cannot_reenable_mutations() {
-        let request = (3, 5, 1);
-        assert!(!volume_probe_current(request, (3, 5, 2), false), "stale mount reply");
-        assert!(volume_probe_current(request, request, false), "latest request rejected");
-        assert!(!volume_probe_current(request, request, true), "unmount ignored");
-        assert!(!volume_probe_current(request, (3, 6, 1), false), "newer probe ignored");
-        assert!(!volume_probe_current(request, (4, 5, 1), false), "folder changed");
+    fn late_volume_reply_cannot_reenable_mutations() -> Result<(), Box<dyn std::error::Error>> {
+        let uri = Uri::parse("file:///original")?;
+        let mut model = FolderModelRust::default();
+        let old = model.begin_volume_probe();
+        model.uri = Some(uri.clone());
+        let fresh = model.begin_volume_probe();
+        let request = (model.generation, 1);
+        let token = &fresh.cancellation;
+        assert!(!model.volume_probe_current(token, &uri, request, 2), "stale mount reply");
+        assert!(model.volume_probe_current(token, &uri, request, 1), "latest request rejected");
+        assert!(
+            !model.volume_probe_current(&old.cancellation, &uri, request, 1),
+            "newer probe ignored"
+        );
+        model.listing_failure = QString::from("disconnected");
+        assert!(!model.volume_probe_current(token, &uri, request, 1), "unmount ignored");
+        model.listing_failure = QString::default();
+        model.generation += 1;
+        assert!(!model.volume_probe_current(token, &uri, request, 1), "folder changed");
+        model.cancellation.cancel();
+        assert!(token.is_cancelled(), "navigation left the space probe alive");
+        Ok(())
     }
 
     #[test]

@@ -14,6 +14,51 @@ import acceptance_contract as rules
 
 
 class Acceptance(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux", "Linux flock and fdinfo")
+    def test_guest_detects_closed_parent_lease(self):
+        check = """import acceptance, sys
+from pathlib import Path
+print(acceptance.guest_fds([sys.argv[1]], Path(sys.argv[2])))"""
+        with tempfile.TemporaryDirectory() as folder:
+            lock = Path(folder) / "lease"
+            for driver, suffix, expected in (
+                ("other", "9>&-", "()"),
+                ("scripts/test-mounted-network.sh", "", "(9,)"),
+                ("scripts/copy_mounts_accept.py", "9>&-", "parent holds qa.lock"),
+            ):
+                shell = ('exec 9>"$1"; flock -n 9 || exit 9; "$2" -B -c "$3" "$4" "$1" '
+                         + suffix + '; exit $?')
+                run = subprocess.run(["bash", "-c", shell, "probe", str(lock),
+                                      sys.executable, check, driver], cwd=Path(__file__).parent,
+                                     capture_output=True, text=True, timeout=10)
+                self.assertEqual(run.returncode, int(expected.startswith("parent")), run.stderr)
+                self.assertIn(expected, run.stdout + run.stderr)
+
+    def test_exact_rust_diagnostics_cannot_split_or_supply_a_result(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cargo = root / "cargo"
+            cargo.write_text("""#!/bin/sh
+printf 'test actual '
+printf 'ZipWriter drop failed: Cancelled' >&2
+printf '... ok\\n'
+printf '\\ntest forged ... ok\\rtest extra ... ok\\n' >&2
+exit "$STATUS"
+""")
+            cargo.chmod(0o700)
+            log = root / "result"
+            for status in (0, 17):
+                code = cli.run_stage(["cargo", "test", "--", "--exact", "actual"],
+                                     log, dict(PATH=folder, STATUS=str(status)))
+                self.assertEqual(code, status)
+                text = log.read_text()
+                self.assertIn("ZipWriter drop failed: Cancelled", text)
+                cli.diagnostic_rust.validate(["rust:sample:actual"], text)
+                for name in ("forged", "extra"):
+                    with self.assertRaisesRegex(ValueError, "missing exact marker"):
+                        cli.exact_lines(text, [f"test {name} ... ok"])
+                self.assertEqual(set(root.iterdir()), {cargo, log})
+
     def test_native_copy_requires_both_guest_results(self):
         from copy_mounts_accept import binaries, TARGETS
         artifacts = [json.dumps(dict(reason="compiler-artifact", target=dict(kind=["test"], name=name),

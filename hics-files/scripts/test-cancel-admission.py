@@ -17,7 +17,7 @@ UX = "REQ-UX-003"
 
 def frame_log():
     result = ["UX003 alternate en " + "a" * 64]
-    for name, modes in (("listing-cancel", "1234"), ("mounted-cancel", "125"), ("trash-cancel", "12")):
+    for name, modes in (("listing-cancel", (1,2,3,4,6,7,8,9,11,12,13,14,21,22,23,24)), ("mounted-cancel", "125"), ("trash-cancel", "12")):
         result.extend(f"UX003 {name}/{mode} 175000000 200000000" for mode in modes)
     return result
 
@@ -206,6 +206,18 @@ class Admission(unittest.TestCase):
                 profile.audit(stage, log.replace("200", "201", 1))
         with self.assertRaises(ValueError):
             profile.audit("script:ux-cancel-frames", "\n".join(frame_log()).replace("175000000", "174999999", 1))
+
+    def test_each_listing_frame_has_its_own_deadline(self):
+        log = "\n".join(frame_log())
+        for line in frame_log():
+            if not line.startswith("UX003 listing-cancel/"):
+                continue
+            for bad in ("174999999 200000000", "175000000 200000001", "190000000 189999999"):
+                broken = log.replace(line, line.split(" 175")[0] + " " + bad)
+                with self.subTest(line=line, bad=bad), self.assertRaises(ValueError):
+                    profile.audit("script:ux-cancel-frames", broken)
+        with self.assertRaises(ValueError):
+            profile.audit("script:ux-cancel-frames", log + "\nUX003 listing-cancel/10 175000000 199999999")
 
     def test_network_and_search_deadlines(self):
         fixtures = {
