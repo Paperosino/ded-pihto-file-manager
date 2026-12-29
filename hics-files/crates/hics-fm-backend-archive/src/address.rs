@@ -133,6 +133,12 @@ impl Address {
 
     /// Encode an entry within the selected archive without decoding its filename.
     pub fn entry_uri(&self, path: &[u8], directory: bool) -> String {
+        let mut uri = self.container_prefix();
+        append_member(&mut uri, path, directory);
+        uri
+    }
+
+    pub(super) fn container_prefix(&self) -> String {
         let mut prefix = "archive://".to_owned();
         prefix.push_str(&"archive%3A%2F%2F".repeat(self.chain.len()));
         let outer = encode(self.outer.local_bytes());
@@ -146,10 +152,6 @@ impl Address {
             prefix.push_str(&encode(inner));
         }
         prefix.push_str("!/");
-        prefix.push_str(&encode(path));
-        if directory && !path.is_empty() {
-            prefix.push('/');
-        }
         prefix
     }
 }
@@ -177,21 +179,50 @@ pub(crate) fn sanitize(raw: &[u8]) -> Result<Vec<u8>> {
     Ok(path)
 }
 
+pub(super) fn append_member(uri: &mut String, path: &[u8], directory: bool) {
+    uri.reserve(path.len() + usize::from(directory));
+    encode_into(uri, path);
+    if directory && !path.is_empty() {
+        uri.push('/');
+    }
+}
+
 fn encode(path: &[u8]) -> String {
-    let mut result = String::new();
+    let mut result = String::with_capacity(path.len());
+    encode_into(&mut result, path);
+    result
+}
+
+fn encode_into(result: &mut String, path: &[u8]) {
+    use std::fmt::Write;
     for &byte in path {
         if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
             result.push(char::from(byte));
         } else {
-            result.push_str(&format!("%{byte:02X}"));
+            write!(result, "%{byte:02X}").ok();
         }
     }
-    result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn listing_prefix_reuses_only_container_bytes() -> Result<()> {
+        let root = "archive://archive%3A%2F%2F%2Fdata%2Fa.zip!/z.zip!/";
+        let prefix = Address::parse(root, 2)?.container_prefix();
+        for (path, directory, expected) in [
+            (&b"docs/a!%\xff"[..], false, "docs/a%21%25%FF"),
+            (b"next", true, "next/"),
+            (b"", true, ""),
+        ] {
+            let mut uri = prefix.clone();
+            append_member(&mut uri, path, directory);
+            assert_eq!(uri, format!("{root}{expected}"));
+        }
+        Ok(())
+    }
+
     #[test]
     fn child_and_parent_preserve_member_bytes_and_container()
     -> std::result::Result<(), Box<dyn std::error::Error>> {

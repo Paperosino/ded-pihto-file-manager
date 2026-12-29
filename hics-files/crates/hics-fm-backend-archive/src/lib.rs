@@ -288,6 +288,8 @@ impl Archive {
         let choice = names::detect(&self.records, policy, cx)?;
         let mut rows = BTreeMap::new();
         let mut found = prefix.is_empty();
+        let container = self.address.container_prefix();
+        let depth = prefix.split(|c| *c == b'/').filter(|c| !c.is_empty()).count();
         let mut uri_budget = 64_usize << 20;
         for record in &self.records {
             if let Some(cx) = cx {
@@ -315,16 +317,19 @@ impl Archive {
             if implied && rows.contains_key(name) {
                 continue;
             }
-            let mut full = prefix.clone();
-            if !full.is_empty() {
-                full.push(b'/');
-            }
-            full.extend_from_slice(name);
+            // tail is a suffix of the sanitized path. Borrow the exact child
+            // prefix, including for a directory implied by a deeper member.
+            let end = record.path.len() - tail.len() + name.len();
+            let full = record.path.get(..end).ok_or(Error::Invalid("invalid child name"))?;
             let (label, encoding) = names::label(record, choice.encoding);
-            let depth = prefix.split(|c| *c == b'/').filter(|c| !c.is_empty()).count();
-            let label =
-                label.split('/').nth(depth).ok_or(Error::Invalid("invalid label"))?.to_owned();
-            let uri = self.address.entry_uri(&full, directory);
+            let label = if depth == 0 && !label.contains('/') {
+                label
+            } else {
+                label.split('/').nth(depth).ok_or(Error::Invalid("invalid label"))?.to_owned()
+            };
+            let mut uri = String::with_capacity(container.len() + full.len() + 1);
+            uri.push_str(&container);
+            address::append_member(&mut uri, full, directory);
             if uri.len() > 65536 {
                 return invalid("archive address too long");
             }
@@ -338,7 +343,7 @@ impl Archive {
                 label,
                 encoding,
                 uncertain: choice.uncertain && encoding == choice.encoding.name(),
-                original: if implied { full.clone() } else { record.raw.clone() },
+                original: if implied { full.to_vec() } else { record.raw.clone() },
                 uri,
                 directory,
                 modified: if implied { None } else { record.modified },
