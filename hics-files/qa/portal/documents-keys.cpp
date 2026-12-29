@@ -11,6 +11,8 @@
 #include <QTest>
 #include <QTimer>
 #include <QUrl>
+#include <cstdio>
+#include <cstdlib>
 
 static void exercise(QQuickWindow *w, QQuickItem *view, QObject *model, QObject *activation) {
     const auto root = qEnvironmentVariable("PORTAL_CASE");
@@ -29,11 +31,25 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *model, QObject 
     auto *query = item("commandQuery");
     QSignalSpy selected(activation, SIGNAL(externalSelected(QString,QString,bool)));
     if (!palette || !query || !selected.isValid()) qFatal("Missing command or chooser controls");
+    auto fail = [&](const char *label) {
+        auto *dialog = w->findChild<QObject *>("copyDialog");
+        auto *job = w->findChild<QObject *>("copyJob");
+        auto *path = item("copyDestinationPath");
+        const auto report = job ? QJsonDocument::fromJson(job->property("snapshot").toByteArray()).object()
+                                : QJsonObject{};
+        std::fprintf(stderr, "Documents keyboard failed at %s focus=%s pathMatches=%d conflicts=%d "
+                             "phase=%d copied=%d failed=%d skipped=%d\n", label,
+                     w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-",
+                     int(path && path->property("text").toString() == target),
+                     dialog ? dialog->property("conflictsLeft").toInt() : -1,
+                     report["phase"].toInt(-1), report["copied"].toInt(-1),
+                     report["failed"].toInt(-1), report["skipped"].toInt(-1));
+        std::fflush(stderr);
+        w->grabWindow().save(root + "/stalled.png");
+        std::exit(46);
+    };
     auto wait = [&](auto condition, const char *label) {
-        if (!QTest::qWaitFor(condition, 5000))
-            qFatal("Documents keyboard stalled at %s, focus=%s location=%s", label,
-                   w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-",
-                   qPrintable(view->property("activeLocation").toString()));
+        if (!QTest::qWaitFor(condition, 5000)) fail(label);
     };
     auto idle = [&] {
         return !model->property("busy").toBool() && !model->property("refreshing").toBool() &&
@@ -101,18 +117,36 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *model, QObject 
                !reason.contains("clipboard.");
     }, "refuse clipboard path");
     command("copyTo");
-    wait([&] { return item("copyDestinationPath") && item("copyDestinationPath")->hasActiveFocus(); },
-         "destination focus");
+    auto *copyDialog = w->findChild<QObject *>("copyDialog");
+    wait([&] {
+        auto *path = item("copyDestinationPath");
+        return copyDialog && copyDialog->property("opened").toBool() &&
+               path && path->isVisible() && path->isEnabled() && item("copyStart");
+    }, "open copy dialog");
+    auto *path = item("copyDestinationPath"), *startButton = item("copyStart");
+    auto tabTo = [&](QQuickItem *control, const char *label) {
+        for (int i = 0; i < 48 && !control->hasActiveFocus(); ++i)
+            QTest::keyClick(w, Qt::Key_Tab);
+        if (!control->hasActiveFocus() || !control->isEnabled()) fail(label);
+    };
+    // The initial destination is the source folder. If conflict detection
+    // finishes before onOpened, the dialog starts on Skip, not the editor.
+    std::fprintf(stderr, "Documents copy initial focus=%s defaultSkip=%d\n",
+                 w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-",
+                 int(copyDialog->property("defaultSkip").toBool()));
+    tabTo(path, "destination focus");
     QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
     type(target.toUtf8());
     QFile copy(target + "/a b.txt");
-    wait([&] {
-        return item("copyDestinationPath")->property("text").toString() == target &&
-               item("copyStart") && item("copyStart")->isEnabled();
-    }, "typed private path");
-    for (int i = 0; i < 48 && !item("copyStart")->hasActiveFocus(); ++i)
-        QTest::keyClick(w, Qt::Key_Tab);
-    if (!item("copyStart")->hasActiveFocus() || copy.exists()) qFatal("Missing keyboard consent");
+    auto ready = [&] {
+        const auto conflicts = copyDialog->property("conflictsLeft");
+        return path->property("text").toString() == target && startButton->isEnabled() &&
+               conflicts.isValid() && conflicts.toInt() == 0;
+    };
+    wait(ready, "typed private path and completed conflict scan");
+    tabTo(startButton, "copy button focus");
+    if (!ready() || copy.exists()) fail("keyboard consent");
+    std::fprintf(stderr, "Documents copy confirmed pathMatches=1 conflicts=0 focus=copyStart\n");
     QTest::keyClick(w, Qt::Key_Space);
     auto *job = w->findChild<QObject *>("copyJob");
     wait([&] {
@@ -122,14 +156,14 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *model, QObject 
                report["skipped"].toInt(-1) == 0 && copy.exists();
     }, "single successful copy");
     if (!copy.open(QIODevice::ReadOnly) || copy.readAll() != "portal proof" ||
-        !w->grabWindow().save(root + "/copy.png")) qFatal("Wrong private copy");
+        !w->grabWindow().save(root + "/copy.png")) fail("wrong private copy");
     copy.close();
     QFile request(root + "/revoke");
-    if (!request.open(QIODevice::WriteOnly)) qFatal("Cannot request revocation");
+    if (!request.open(QIODevice::WriteOnly)) fail("request revocation");
     request.close();
     wait([&] { return QFile::exists(root + "/revoked"); }, "Documents revocation");
     if (direct.open(QIODevice::ReadOnly) || nested.open(QIODevice::ReadOnly) || QFile::exists(source))
-        qFatal("Grant survived revocation");
+        fail("grant survived revocation");
     qApp->quit();
 }
 
