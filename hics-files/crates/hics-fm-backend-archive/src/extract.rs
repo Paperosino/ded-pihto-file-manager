@@ -293,11 +293,26 @@ impl Extraction {
         let limit = rustix::process::getrlimit(rustix::process::Resource::Nofile).current;
         let window = usize::try_from(limit.unwrap_or(u64::MAX).min(2048) / 8)?;
         let mut staged = std::collections::VecDeque::new();
+        // §12.2 counts the calling thread as one of the writers. Query the
+        // process CPU allowance at most once, and only for a substantial group.
+        let sync_workers = std::cell::LazyCell::new(|| {
+            std::thread::available_parallelism().map_or(1, |cpus| (cpus.get() / 2).clamp(1, 4))
+        });
         for (i, step) in steps.iter().enumerate() {
             ctx.check()?;
             self.archive.check()?;
             if staged.is_empty() {
                 self.stage_small(root, steps.iter().skip(i).take(window), ctx, &mut staged)?;
+                let workers = if staged.len() >= 16 { *sync_workers } else { 1 };
+                sync_window(staged.make_contiguous(), workers, |entry| {
+                    if let Ok(file) = entry {
+                        ctx.check()?;
+                        file.sync_all()?;
+                    }
+                    Ok(())
+                })?;
+                ctx.check()?;
+                self.archive.check()?;
             }
             let result = if let Some(prepared) = staged.pop_front() {
                 let linked = prepared.and_then(|file| link_anonymous(&file, root, &step.path));
@@ -408,12 +423,7 @@ impl Extraction {
                 }
             }
         }
-        for item in staged.iter().flatten() {
-            ctx.check()?;
-            item.sync_all()?;
-        }
-        ctx.check()?;
-        self.archive.check()
+        Ok(())
     }
 
     fn write_one(
@@ -578,6 +588,50 @@ impl Archive {
         Self::stream(&mut *self.input, r, self.boundary, self.chunk, Some(ctx), file)
     }
 }
+
+// Each anonymous inode needs its own successful fsync. Overlap independent
+// waits, but join the entire window before the first link or progress callback.
+// No worker can mutate the archive, the staging queue or the output directory.
+fn sync_window<T: Sync>(
+    entries: &[T],
+    workers: usize,
+    sync: impl Fn(&T) -> Result<()> + Sync,
+) -> Result<()> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    if workers <= 1 {
+        return entries.iter().try_for_each(sync);
+    }
+    let next = AtomicUsize::new(0);
+    let drain = || {
+        while let Some(entry) = entries.get(next.fetch_add(1, Ordering::Relaxed)) {
+            if let Err(error) = sync(entry) {
+                // Leave only already claimed calls in flight.
+                next.store(entries.len(), Ordering::Relaxed);
+                return Err(error);
+            }
+        }
+        Ok(())
+    };
+    std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(workers - 1);
+        for _ in 1..workers {
+            // Resource exhaustion reduces concurrency, never durability.
+            let Ok(handle) = std::thread::Builder::new().spawn_scoped(scope, drain) else {
+                break;
+            };
+            handles.push(handle);
+        }
+        let mut result = drain();
+        for handle in handles {
+            let joined = handle.join().unwrap_or_else(|_| {
+                Err(std::io::Error::other("archive sync worker failed").into())
+            });
+            result = result.and(joined);
+        }
+        result
+    })
+}
+
 fn join(parent: &[u8], name: &[u8]) -> Vec<u8> {
     let mut path = parent.to_vec();
     if !path.is_empty() {
@@ -636,4 +690,45 @@ fn named_member(parent: &File) -> Result<(File, String)> {
         RESOLVE,
     )?;
     Ok((file, temporary))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn sync_window_visits_each_inode_once_before_returning() -> Result<()> {
+        for workers in 1..=4 {
+            let entries: Vec<_> = (0..256).map(|_| AtomicUsize::new(0)).collect();
+            sync_window(&entries, workers, |count| {
+                count.fetch_add(1, Ordering::Relaxed);
+                Ok(())
+            })?;
+            assert!(
+                entries.iter().all(|count| count.load(Ordering::Relaxed) == 1),
+                "each entry must be synced exactly once"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn sync_failure_stops_admission_and_propagates_io_error() {
+        for workers in 1..=4 {
+            let attempts = AtomicUsize::new(0);
+            let result = sync_window(&[(); 256], workers, |_| {
+                attempts.fetch_add(1, Ordering::Relaxed);
+                Err(std::io::Error::from_raw_os_error(libc::EIO).into())
+            });
+            assert!(
+                matches!(result, Err(Error::Io(e)) if e.raw_os_error() == Some(libc::EIO)),
+                "sync failed without propagating EIO"
+            );
+            assert!(
+                (1..=workers).contains(&attempts.load(Ordering::Relaxed)),
+                "sync attempts exceeded the worker limit after EIO"
+            );
+        }
+    }
 }

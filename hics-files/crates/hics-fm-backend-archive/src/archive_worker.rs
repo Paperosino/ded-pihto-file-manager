@@ -327,7 +327,10 @@ fn collect(
     cx: Option<&super::OpContext>,
 ) -> Result<()> {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
-    let mut buffer = vec![0; 256 * 1024];
+    let mut buffer = vec![0; super::DEFAULT_CHUNK];
+    // A pipe can return a few pages at a time. Keep polling and charging each
+    // read, but pass contiguous batches to the sink and CRC calculation.
+    let mut used = 0;
     let tick = Timespec { tv_sec: 0, tv_nsec: 40_000_000 };
     let start = std::time::Instant::now();
     loop {
@@ -342,15 +345,36 @@ fn collect(
             Err(error) => return Err(error.into()),
             Ok(_) => {},
         }
-        let count = pipe.read(&mut buffer)?;
-        if count == 0 {
-            break;
-        }
+        let tail =
+            buffer.get_mut(used..).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
+        let count = pipe.read(tail)?;
         remaining = remaining
             .checked_sub(count as u64)
             .ok_or_else(|| io::Error::from(io::ErrorKind::FileTooLarge))?;
-        emit(buffer.get(..count).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?)?;
+        used += count;
+        if used == buffer.len() || (count == 0 && used != 0) {
+            let bytes =
+                buffer.get(..used).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
+            emit(bytes)?;
+            used = 0;
+        }
+        if count == 0 {
+            break;
+        }
     }
+    wait_for_decoder(child, failure, cx, start)
+}
+
+fn wait_for_decoder(
+    child: &mut std::process::Child,
+    failure: &'static str,
+    cx: Option<&super::OpContext>,
+    start: std::time::Instant,
+) -> Result<()> {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use rustix::process::{Pid, PidfdFlags, pidfd_open};
+    let tick = Timespec { tv_sec: 0, tv_nsec: 5_000_000 };
+    let exit = pidfd_open(Pid::from_child(child), PidfdFlags::empty()).ok();
     loop {
         if let Some(status) = child.try_wait()? {
             return if status.success() { Ok(()) } else { invalid(failure) };
@@ -361,7 +385,16 @@ fn collect(
         if start.elapsed() >= std::time::Duration::from_secs(120) {
             return invalid("archive worker timeout");
         }
-        std::thread::park_timeout(std::time::Duration::from_millis(5));
+        // EOF can precede bwrap exit. Wake immediately on exit instead of
+        // paying a full sleep per ZIP member. Only try_wait decides success.
+        if let Some(fd) = &exit {
+            match poll(&mut [PollFd::new(fd, PollFlags::IN)], Some(&tick)) {
+                Ok(_) | Err(rustix::io::Errno::INTR) => {},
+                Err(error) => return Err(error.into()),
+            }
+        } else {
+            std::thread::park_timeout(std::time::Duration::from_millis(5));
+        }
     }
 }
 
@@ -704,6 +737,50 @@ mod member_tests {
         input.read_exact(&mut original)?;
         assert_eq!(&original, b"archive");
         assert_eq!(input.write(b"x").err().and_then(|e| e.raw_os_error()), Some(libc::EBADF));
+        Ok(())
+    }
+
+    #[test]
+    fn decoder_batches_pipe_reads_without_losing_tail_or_accepting_overrun() -> Result<()> {
+        let size = 2 * super::super::DEFAULT_CHUNK + 17;
+        let data: Vec<_> = (0_u8..251).cycle().take(size).collect();
+        for budget in [size, size - 1] {
+            let mut input = tempfile::tempfile()?;
+            input.write_all(&data)?;
+            input.rewind()?;
+            let mut child =
+                Command::new("/usr/bin/cat").stdin(input).stdout(Stdio::piped()).spawn()?;
+            let mut lengths = Vec::new();
+            let mut received = Vec::new();
+            let result = run(
+                &mut child,
+                |part| {
+                    received.extend_from_slice(part);
+                    lengths.push(part.len());
+                    Ok(())
+                },
+                budget as u64,
+                None,
+            );
+            if budget == size {
+                result?;
+                assert_eq!(received, data);
+                assert_eq!(lengths, [super::super::DEFAULT_CHUNK, super::super::DEFAULT_CHUNK, 17]);
+            } else {
+                assert!(result.is_err(), "accepted excess decoder output");
+                assert!(
+                    lengths.iter().sum::<usize>() <= budget,
+                    "decoder delivered more than the output budget"
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn decoder_eof_does_not_override_exit_failure() -> Result<()> {
+        let mut child = Command::new("/usr/bin/false").stdout(Stdio::piped()).spawn()?;
+        assert!(run(&mut child, |_| Ok(()), 0, None).is_err(), "decoder exit failure was ignored");
         Ok(())
     }
 

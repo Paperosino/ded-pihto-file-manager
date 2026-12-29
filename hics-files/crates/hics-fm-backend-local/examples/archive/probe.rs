@@ -50,8 +50,19 @@ pub(super) fn probe() -> Result {
         let mut options = ExtractionOptions::default();
         options.max_total_bytes = 1000 * (5 << 20);
         let ctx = OpContext::new(DirGeneration(1));
-        archive.plan(options, &ctx)?.write(&File::open(mode)?, &ctx, |_| Ok(()))?;
-        println!("{}", start.elapsed().as_nanos());
+        let extraction = archive.plan(options, &ctx)?;
+        let planned = start.elapsed();
+        extraction.write(&File::open(mode)?, &ctx, |_| Ok(()))?;
+        let total = start.elapsed();
+        // Keep logging outside the budget and the single-number stdout protocol.
+        eprintln!(
+            "archive-extract open_ns={} plan_ns={} write_ns={} total_ns={}",
+            open.as_nanos(),
+            (planned - open).as_nanos(),
+            (total - planned).as_nanos(),
+            total.as_nanos()
+        );
+        println!("{}", total.as_nanos());
     }
     Ok(())
 }
