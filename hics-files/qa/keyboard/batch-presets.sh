@@ -2,7 +2,8 @@
 # REQ-KBD-001. The coordinator holds qa.lock.
 set -euo pipefail
 umask 077
-[[ $# == 2 ]] || exit 2
+[[ $# == 2 || ( $# == 3 && $3 == manage ) ]] || exit 2
+mode=${3:-apply}
 app=$(realpath -e "$1")
 root=$(realpath -m "$2")
 case "$(findmnt -n -T "$(dirname "$root")" -o FSTYPE)" in
@@ -34,23 +35,44 @@ timeout -k 5 90 bwrap --die-with-parent --unshare-all --new-session --cap-drop A
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state XDG_CACHE_HOME=/work/cache \
     XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
     PATH=/usr/bin LANG=en_US.UTF-8 HICS_FM_UI_LANGUAGE=en QT_QPA_PLATFORM=offscreen \
-    QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app 9>&- \
+    QT_QUICK_BACKEND=software PRESET_CASE="$mode" LD_PRELOAD=/probe.so /app 9>&- \
     > "$root/probe.log" 2>&1 || { tail -30 "$root/probe.log" >&2; exit 1; }
 if grep -E 'hics-fm-qml:|Ambiguous shortcut|ReferenceError:|TypeError:' "$root/probe.log" >&2; then
     exit 1
 fi
-[[ $(grep -Fxc 'PASS batch-presets applied' "$root/probe.log") == 1 ]]
-python3 -B - "$root/home" <<'VERIFY'
+marker="PASS batch-presets applied"
+if [[ $mode == manage ]]; then
+    marker="PASS batch-presets manage cut paste save delete reload focus"
+fi
+[[ $(grep -Fxc "$marker" "$root/probe.log") == 1 ]]
+python3 -B - "$root" "$mode" <<'VERIFY'
 import sys
 from pathlib import Path
 
-home = Path(sys.argv[1])
+root = Path(sys.argv[1])
+home = root / "home"
+manage = sys.argv[2] == "manage"
 expected = {"08.txt": b"cedar", "05.txt": b"maple"}
+if manage:
+    import tomllib
+    expected = {"a.txt": b"cedar", "b.txt": b"maple"}
+    config = tomllib.loads((root / "config/hics-fm/config.toml").read_text())
+    presets = config["ops"]["rename_presets"]
+    if [p["name"] for p in presets] != ["First", "edited"]:
+        raise SystemExit("wrong preset removed")
+    if presets[0]["spec"] != {"mode": "Pattern", "pattern": "other-{nn}", "scope": "Name"}:
+        raise SystemExit("unrelated preset changed")
+    saved = {"mode": "Numbering", "start": 5, "step": 2, "padding": 1, "reverse": False, "scope": "Name"}
+    if not saved.items() <= presets[1]["spec"].items():
+        raise SystemExit("saved numbering changed")
 if {p.name for p in home.iterdir()} != expected.keys():
     raise SystemExit("unexpected directory after Apply")
 for name, data in expected.items():
     path = home / name
     if path.is_symlink() or not path.is_file() or path.read_bytes() != data:
-        raise SystemExit("wrong renamed file: " + name)
-print("PASS keyboard batch-presets sequence start step padding reverse apply")
+        raise SystemExit("wrong file: " + name)
+if manage:
+    print("PASS keyboard batch-presets manage cut paste save delete reload focus and disk")
+else:
+    print("PASS keyboard batch-presets sequence start step padding reverse apply")
 VERIFY

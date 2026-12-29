@@ -10,6 +10,7 @@ chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
 mkdir -p "$base/home"/{left,right}/child
+touch "$base/home/left/child"/left-{1,2,3}.txt "$base/home/right/child"/right-{1,2,3,4}.txt
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/split.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \

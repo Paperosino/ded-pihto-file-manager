@@ -1,5 +1,6 @@
 // REQ-KBD-001. All changes originate in window key events.
 #include <QAbstractItemModel>
+#include <QClipboard>
 #include <QGuiApplication>
 #include <QImage>
 #include <QJsonArray>
@@ -126,6 +127,60 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     };
     increase("batchRenameStart", 4);
     plan("5.txt", "7.txt", "start");
+    if (qgetenv("PRESET_CASE") == "manage") {
+        auto *name = reach("batchRenamePresetName", true);
+        for (char c : QByteArray("edited"))
+            QTest::keyClick(w, c);
+        key(Qt::Key_A, Qt::ControlModifier);
+        key(Qt::Key_X, Qt::ControlModifier);
+        wait([&] {
+            auto *save = item("batchRenameSavePreset");
+            return name->hasActiveFocus() && name->property("text").toString().isEmpty()
+                   && QGuiApplication::clipboard()->text() == "edited" && save && !save->isEnabled();
+        }, "cut disables saving an empty preset name");
+        key(Qt::Key_V, Qt::ControlModifier);
+        wait([&] {
+            return name->hasActiveFocus() && name->property("text").toString() == "edited"
+                   && !name->property("pasteBusy").toBool() && item("batchRenameSavePreset")->isEnabled();
+        }, "paste restores preset name");
+        reach("batchRenameSavePreset");
+        key(Qt::Key_Space);
+        wait([&] { return picker->property("count").toInt() == 3; }, "saved third preset");
+        reach("batchRenamePresets", true);
+        key(Qt::Key_Space);
+        key(Qt::Key_Home);
+        key(Qt::Key_Down);
+        wait([&] { return picker->property("highlightedIndex").toInt() == 1; }, "select original");
+        key(Qt::Key_Return);
+        plan("4.txt", "6.txt", "original preset still available");
+        QQuickItem *remove = nullptr;
+        for (auto *control : w->findChildren<QQuickItem *>()) {
+            if (control->isVisible() && control->activeFocusOnTab()
+                && control->property("text").toString() == "Delete preset") {
+                check(!remove, "ambiguous delete preset");
+                remove = control;
+            }
+        }
+        tabTo(remove, "Delete preset");
+        check(picker->property("currentText").toString() == "Sequence", "delete original only");
+        key(Qt::Key_Space);
+        wait([&] { return picker->property("count").toInt() == 2; }, "removed original");
+        reach("batchRenamePresets", true);
+        key(Qt::Key_Space);
+        key(Qt::Key_End);
+        wait([&] { return picker->property("highlightedIndex").toInt() == 1; }, "select saved preset");
+        key(Qt::Key_Return);
+        wait([&] { return picker->property("currentText").toString() == "edited"; }, "edited preset");
+        plan("5.txt", "7.txt", "saved numbering survived deletion");
+        key(Qt::Key_Escape);
+        wait([&] {
+            return !dialog->property("visible").toBool() && view->hasActiveFocus() &&
+                   same("a.txt", a) && same("b.txt", b);
+        }, "cancel without renaming");
+        fprintf(stderr, "PASS batch-presets manage cut paste save delete reload focus\n");
+        qApp->quit();
+        return;
+    }
     increase("batchRenameStep", 2);
     plan("5.txt", "8.txt", "step");
     increase("batchRenamePadding", 1);

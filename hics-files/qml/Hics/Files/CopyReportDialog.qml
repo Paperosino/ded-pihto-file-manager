@@ -286,8 +286,12 @@ Dialog {
             }
             TextField {
                 id: reportSearch
-                onTextEdited: if (!inputMethodComposing)
-                                  searchDelay.restart()
+                // TextPasteMenu can remove a selection through the editor API.
+                // Keep the result page in sync with all changes to the query.
+                onTextChanged: {
+                    if (dialog.showResults && dialog.visible && !inputMethodComposing)
+                        searchDelay.restart();
+                }
                 onInputMethodComposingChanged: {
                     if (inputMethodComposing)
                         searchDelay.stop();

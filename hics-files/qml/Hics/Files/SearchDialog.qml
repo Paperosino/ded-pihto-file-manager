@@ -149,6 +149,16 @@ Dialog {
         if (visible && input.text.trim().length && !input.inputMethodComposing)
             debounce.restart();
     }
+    function changePage(step) {
+        const source = step > 0 ? nextPage : previousPage;
+        const reverse = step > 0 ? previousPage : nextPage;
+        const focused = source.activeFocus;
+        search.page(report.page + step);
+        // page() publishes synchronously. Keep keyboard navigation on the
+        // pager when the control that just fired becomes disabled.
+        if (focused && opened && !source.enabled && reverse.enabled)
+            reverse.forceActiveFocus(Qt.OtherFocusReason);
+    }
     function pick(hit) {
         if (search.busy || !hit)
             return;
@@ -551,7 +561,8 @@ Dialog {
             visible: !dialog.recentMode && dialog.report.pages > 1
             Layout.fillWidth: true
             ToolbarButton {
-                onClicked: search.page(dialog.report.page - 1)
+                id: previousPage
+                onClicked: dialog.changePage(-1)
                 objectName: "searchPrevPage"
                 text: qsTr("Previous page")
                 compact: true
@@ -566,7 +577,8 @@ Dialog {
                                            dialog.report.pages) : ""
             }
             ToolbarButton {
-                onClicked: search.page(dialog.report.page + 1)
+                id: nextPage
+                onClicked: dialog.changePage(1)
                 objectName: "searchNextPage"
                 text: qsTr("Next page")
                 compact: true

@@ -5,6 +5,7 @@
 #include <QQuickWindow>
 #include <QTest>
 #include <QTimer>
+#include <QUrl>
 #include <cstdlib>
 
 static void run(QQuickWindow *w) {
@@ -108,6 +109,53 @@ static void run(QQuickWindow *w) {
   check(false, a, b);
   openAcross(left, Qt::Key_Return);
   check(false, a, a + "/child");
+  // Keep the single-child Ctrl+A fixtures above. Exercise different row
+  // numbers and identities in their children, with the panes now reversed.
+  const QString first = b + "/child", second = a + "/child";
+  open(first);
+  check(false, first, second);
+  auto cursor = [](QQuickItem *pane, int count) -> QString {
+    auto *model = qobject_cast<QAbstractItemModel *>(
+        pane->property("directoryModel").value<QObject *>());
+    if (!model || model->rowCount() != count)
+      return {};
+    const int role = model->roleNames().key("entryUri", -1);
+    const int row = pane->property("currentIndex").toInt();
+    return role < 0 ? QString()
+                    : model->index(row, 0).data(role).toUrl().toLocalFile();
+  };
+  auto cursors = [&](bool secondaryFocus, int l, int r) {
+    check(secondaryFocus, first, second);
+    const auto expectedLeft = first + QString("/right-%1.txt").arg(l);
+    const auto expectedRight = second + QString("/left-%1.txt").arg(r);
+    if (!QTest::qWaitFor([&] {
+          return left->property("currentIndex").toInt() == l - 1 &&
+                 right->property("currentIndex").toInt() == r - 1 &&
+                 cursor(left, 4) == expectedLeft &&
+                 cursor(right, 3) == expectedRight;
+        }, 3000)) {
+      qCritical() << "FAIL split cursors expected" << expectedLeft << expectedRight
+                  << "actual" << left->property("currentIndex") << cursor(left, 4)
+                  << right->property("currentIndex") << cursor(right, 3);
+      std::exit(1);
+    }
+    qInfo() << "split cursors secondary focus" << secondaryFocus
+            << "left" << l - 1 << cursor(left, 4)
+            << "right" << r - 1 << cursor(right, 3);
+  };
+  key(Qt::Key_End);
+  key(Qt::Key_F6);
+  check(true, first, second);
+  key(Qt::Key_Home);
+  cursors(true, 4, 1);
+  key(Qt::Key_End);
+  cursors(true, 4, 3);
+  key(Qt::Key_F6, Qt::ShiftModifier);
+  cursors(false, 4, 3);
+  key(Qt::Key_Home);
+  cursors(false, 1, 3);
+  key(Qt::Key_F6);
+  cursors(true, 1, 3);
   fprintf(stderr, "PASS split Enter and Return open across with source focus\n");
   fprintf(stderr, "PASS split Ctrl+Alt+E, Shift+F6/F6, independent back and "
                   "forward, retained active pane after reopening\n");

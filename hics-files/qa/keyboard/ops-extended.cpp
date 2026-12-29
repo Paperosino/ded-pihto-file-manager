@@ -3,6 +3,7 @@
 #include <QClipboard>
 #include <QFile>
 #include <QGuiApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
@@ -148,23 +149,49 @@ static void run(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *model) {
       key(Qt::Key_Space);
       key(Qt::Key_F, Qt::ControlModifier);
       expect([&] { return focus() == "copyReportSearch"; }, "report search");
+      auto filtered = [&](const QString &query) {
+        const auto page =
+            QJsonDocument::fromJson(job->property("reportPage").toByteArray())
+                .object();
+        auto *list = w->findChild<QQuickItem *>("copyReportResults");
+        const int rows = query.isEmpty() ? 10 : 1;
+        return focus() == "copyReportSearch" &&
+               w->activeFocusItem()->property("text").toString() == query &&
+               !job->property("reportLoading").toBool() &&
+               !report->property("searchPending").toBool() &&
+               page["query"].toString() == query &&
+               page["count"].toInt() == rows && list && list->isVisible() &&
+               list->property("count").toInt() == rows &&
+               page["rows"].toArray().size() == rows &&
+               (query.isEmpty() ||
+                page["rows"].toArray().at(0).toObject()["uri"].toString() ==
+                    "file:///work/home/05.bin");
+      };
       type("05.bin");
-      expect(
-          [&] {
-            const auto page = QJsonDocument::fromJson(
-                                  job->property("reportPage").toByteArray())
-                                  .object();
-            return !job->property("reportLoading").toBool() &&
-                   page["query"].toString() == "05.bin" &&
-                   page["count"].toInt() == 1;
-          },
-          "only the first error is visible");
+      expect([&] { return filtered("05.bin"); },
+             "only the first error is visible");
       key(Qt::Key_A, Qt::ControlModifier);
       key(Qt::Key_C, Qt::ControlModifier);
       expect([&] { return clipboard->text() == "05.bin"; },
              "copy filter as control");
       key(Qt::Key_C, errorKeys);
       expect(checkErrors, "full error list despite filter");
+      key(Qt::Key_A, Qt::ControlModifier);
+      key(Qt::Key_X, Qt::ControlModifier);
+      expect([&] { return clipboard->text() == "05.bin" && filtered(""); },
+             "cut query restores all ten results");
+      key(Qt::Key_V, Qt::ControlModifier);
+      expect([&] { return filtered("05.bin"); }, "paste filters the report");
+      tabTo("copyReportClearSearch");
+      key(Qt::Key_Space);
+      expect([&] { return filtered(""); },
+             "Clear restores search focus and rows");
+      key(Qt::Key_V, Qt::ControlModifier);
+      expect([&] { return filtered("05.bin"); }, "paste after Clear");
+      fprintf(stderr, "verified report edit cut paste Clear rows=1,10,1,10,1 "
+                      "focus=search\n");
+      key(Qt::Key_C, errorKeys);
+      expect(checkErrors, "full error list after editing");
       key(Qt::Key_Escape);
       expect(
           [&] {
