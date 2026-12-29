@@ -497,6 +497,50 @@ pub fn chord_for(command: Command) -> Option<&'static Binding> {
 mod tests {
     use super::*;
 
+    /// REQ-TEST-073, §13. PortableText spells Delete as Del. In a file view
+    /// Shift+Del must never become Cut, even though a text field may use it.
+    #[test]
+    fn only_shift_delete_requests_permanent_deletion() {
+        for (command, primary, alternative) in [
+            (Command::Trash, "Del", Some("F8")),
+            (Command::DeletePermanently, "Shift+Del", None),
+            (Command::Cut, "Ctrl+X", None),
+        ] {
+            let expected = Binding {
+                command,
+                primary: Chord::new(primary),
+                alternative: alternative.map(Chord::new),
+            };
+            assert_eq!(chord_for(command), Some(&expected), "file-view binding for {command}");
+        }
+    }
+
+    /// REQ-TEST-073, §13. Check the actual command, not just chord uniqueness.
+    /// Ctrl+Alt+V stays an alternative under REQ-KBD-007.
+    #[test]
+    fn file_operations_keep_their_primary_and_alternative_keys() {
+        for (command, primary, alternative) in [
+            (Command::Copy, "Ctrl+C", Some("Ctrl+Insert")),
+            (Command::Paste, "Ctrl+V", Some("Shift+Insert")),
+            (Command::PasteAs, "Ctrl+Shift+V", None),
+            (Command::PasteIntoFolder, "Ctrl+Shift+Insert", Some("Ctrl+Alt+V")),
+            (Command::Undo, "Ctrl+Z", None),
+            (Command::Redo, "Ctrl+Shift+Z", Some("Ctrl+Y")),
+            (Command::Properties, "Alt+Return", Some("Ctrl+I")),
+            (Command::NewFolder, "Ctrl+Shift+N", Some("F7")),
+            (Command::NewFile, "Ctrl+Shift+M", None),
+            (Command::Rename, "F2", None),
+        ] {
+            let binding = chord_for(command);
+            assert_eq!(binding.map(|b| b.primary.text), Some(primary), "primary for {command}");
+            assert_eq!(
+                binding.and_then(|b| b.alternative.as_ref()).map(|key| key.text),
+                alternative,
+                "alternative for {command}"
+            );
+        }
+    }
+
     /// REQ-KBD-006 and REQ-KBD-007: no default binding may use Meta, and no primary may
     /// be Ctrl+Alt. Keep the §7 chord only as an alternative.
     #[test]

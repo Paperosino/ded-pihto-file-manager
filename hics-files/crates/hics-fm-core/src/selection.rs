@@ -20,6 +20,15 @@ pub struct Selection {
 
 impl Selection {
     /// Replace the selection and establish the range anchor.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.select_all(&[EntryId(1), EntryId(2)]);
+    /// s.replace(EntryId(9));
+    /// assert!(s.ids().eq([EntryId(9)]));
+    /// assert_eq!((s.anchor(), s.lead()), (Some(EntryId(9)), Some(EntryId(9))));
+    /// ```
     pub fn replace(&mut self, id: EntryId) {
         self.selected.clear();
         self.selected.insert(id);
@@ -28,6 +37,15 @@ impl Selection {
     }
 
     /// Clear selection and both navigation identities.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.replace(EntryId(7));
+    /// s.clear();
+    /// assert!(s.is_empty());
+    /// assert_eq!((s.anchor(), s.lead()), (None, None));
+    /// ```
     pub fn clear(&mut self) {
         self.selected.clear();
         self.anchor = None;
@@ -35,11 +53,30 @@ impl Selection {
     }
 
     /// Selected identities, independent of projected row order.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.select_all(&[EntryId(7), EntryId(3)]);
+    /// let saved: Vec<_> = s.ids().collect();
+    /// s.clear();
+    /// assert_eq!(saved.len(), 2);
+    /// assert!(saved.contains(&EntryId(7)) && saved.contains(&EntryId(3)));
+    /// ```
     pub fn ids(&self) -> impl Iterator<Item = EntryId> + '_ {
         self.selected.iter().copied()
     }
 
     /// Select all visible identities, with anchor first and lead last.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.select_all(&[EntryId(8), EntryId(2), EntryId(5)]);
+    /// assert_eq!(s.anchor(), Some(EntryId(8)));
+    /// assert_eq!(s.lead(), Some(EntryId(5)));
+    /// assert_eq!(s.len(), 3);
+    /// ```
     pub fn select_all(&mut self, order: &[EntryId]) {
         self.selected = order.iter().copied().collect();
         self.anchor = order.first().copied();
@@ -48,6 +85,16 @@ impl Selection {
 
     /// Replace the selection with its complement in the visible set only.
     /// Keep visible anchor/lead identities, even when now unselected; discard stale ones.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.select_all(&[EntryId(1), EntryId(2)]);
+    /// s.invert(&[EntryId(2), EntryId(3)]);
+    /// assert!(s.ids().eq([EntryId(3)]));
+    /// assert_eq!(s.anchor(), None);
+    /// assert_eq!(s.lead(), Some(EntryId(2)));
+    /// ```
     pub fn invert(&mut self, order: &[EntryId]) {
         let visible: BTreeSet<_> = order.iter().copied().collect();
         self.selected = visible.difference(&self.selected).copied().collect();
@@ -60,6 +107,15 @@ impl Selection {
     }
 
     /// Current lead identity, which can be unselected after a toggle.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.replace(EntryId(5));
+    /// s.toggle(EntryId(5));
+    /// assert!(s.is_empty());
+    /// assert_eq!(s.lead(), Some(EntryId(5)));
+    /// ```
     #[must_use]
     pub fn lead(&self) -> Option<EntryId> {
         self.lead
@@ -69,6 +125,16 @@ impl Selection {
     ///
     /// Exposed for tests and for the UI to decide whether a Shift click starts a range or
     /// behaves as a Replace (REQ-SEL-008).
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.toggle(EntryId(4));
+    /// assert_eq!(s.anchor(), None);
+    /// s.select_range(EntryId(8), &[EntryId(4), EntryId(8)]);
+    /// assert_eq!(s.anchor(), Some(EntryId(8)));
+    /// assert!(s.ids().eq([EntryId(8)]));
+    /// ```
     #[must_use]
     pub fn anchor(&self) -> Option<EntryId> {
         self.anchor
@@ -77,6 +143,16 @@ impl Selection {
     /// Establish an absent keyboard-range anchor without selecting the cursor.
     /// Mouse range selection deliberately does not call this: no-anchor Shift-click
     /// must still select only its target.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.anchor_if_absent(EntryId(3));
+    /// s.anchor_if_absent(EntryId(7));
+    /// assert_eq!(s.anchor(), Some(EntryId(3)));
+    /// assert!(s.is_empty());
+    /// assert_eq!(s.lead(), None);
+    /// ```
     pub fn anchor_if_absent(&mut self, id: EntryId) {
         if self.anchor.is_none() {
             self.anchor = Some(id);
@@ -111,6 +187,18 @@ impl Selection {
     /// s.select_range(b, &order);
     /// assert!(s.contains(a) && s.contains(b) && !s.contains(c));
     /// ```
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// let order = [EntryId(3), EntryId(8), EntryId(6), EntryId(1)];
+    /// s.replace(order[0]);
+    /// s.toggle(order[3]);
+    /// s.add_range(order[1], &order);
+    /// assert_eq!(s.len(), 3);
+    /// assert!(s.contains(order[3]) && !s.contains(order[2]));
+    /// assert_eq!(s.lead(), Some(order[1]));
+    /// ```
     pub fn add_range(&mut self, target: EntryId, order: &[EntryId]) {
         let previous = self.selected.clone();
         self.select_range(target, order);
@@ -118,6 +206,17 @@ impl Selection {
     }
 
     /// Toggle an object, preserving the established range anchor.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.replace(EntryId(2));
+    /// s.toggle(EntryId(9));
+    /// assert!(s.contains(EntryId(9)));
+    /// s.toggle(EntryId(9));
+    /// assert!(!s.contains(EntryId(9)));
+    /// assert_eq!(s.anchor(), Some(EntryId(2)));
+    /// ```
     pub fn toggle(&mut self, id: EntryId) {
         if !self.selected.remove(&id) {
             self.selected.insert(id);
@@ -127,6 +226,19 @@ impl Selection {
 
     /// Replace selection with the inclusive range in the current projected order.
     /// If an anchor disappeared, use the target as the new anchor.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// let order = [EntryId(2), EntryId(9), EntryId(4), EntryId(3)];
+    /// s.replace(order[2]);
+    /// s.select_range(order[0], &order);
+    /// assert_eq!(s.len(), 3);
+    /// assert!(s.contains(EntryId(9)) && !s.contains(EntryId(3)));
+    /// s.select_range(order[3], &order[3..]);
+    /// assert!(s.ids().eq([order[3]]));
+    /// assert_eq!(s.anchor(), Some(order[3]));
+    /// ```
     pub fn select_range(&mut self, target: EntryId, order: &[EntryId]) {
         let Some(end) = order.iter().position(|id| *id == target) else {
             return;
@@ -142,6 +254,16 @@ impl Selection {
     }
 
     /// Remove identities that were confirmed removed; never select a replacement row.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.select_all(&[EntryId(4), EntryId(7)]);
+    /// s.reconcile(&std::collections::BTreeSet::from([EntryId(4), EntryId(8)]));
+    /// assert!(s.ids().eq([EntryId(4)]));
+    /// assert_eq!(s.anchor(), Some(EntryId(4)));
+    /// assert_eq!(s.lead(), None);
+    /// ```
     pub fn reconcile(&mut self, present: &BTreeSet<EntryId>) {
         self.selected.retain(|id| present.contains(id));
         if self.lead.is_some_and(|id| !present.contains(&id)) {
@@ -153,18 +275,42 @@ impl Selection {
     }
 
     /// Whether an object is selected.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.replace(EntryId(10));
+    /// assert!(s.contains(EntryId(10)));
+    /// assert!(!s.contains(EntryId(11)));
+    /// ```
     #[must_use]
     pub fn contains(&self, id: EntryId) -> bool {
         self.selected.contains(&id)
     }
 
     /// Number of selected objects.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.select_all(&[EntryId(4), EntryId(4), EntryId(7)]);
+    /// assert_eq!(s.len(), 2);
+    /// ```
     #[must_use]
     pub fn len(&self) -> usize {
         self.selected.len()
     }
 
     /// Whether no objects are selected.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, Selection};
+    /// let mut s = Selection::default();
+    /// s.replace(EntryId(3));
+    /// s.invert(&[EntryId(3)]);
+    /// assert!(s.is_empty());
+    /// assert_eq!(s.anchor(), Some(EntryId(3)));
+    /// ```
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.selected.is_empty()

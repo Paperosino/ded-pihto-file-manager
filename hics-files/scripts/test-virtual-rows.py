@@ -14,6 +14,8 @@ from urllib.parse import unquote
 import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
+from atspi_coverage import coverage
+from virtual_keys import exact_selection, match_rows
 
 deps = Path('/var/tmp/dpfm/primary-compositor-deps')
 
@@ -253,6 +255,7 @@ def transfer_window(env, frame, table, rect, key, drag, home, rtl, pointer, repo
                 or not re.search(r'wl_data_offer[#@]\d+\.receive\("text/uri-list"', packets)):
             raise RuntimeError("missing Wayland DnD events")
     report("M-06", dict(device=entered[1], drop=entered[1]+".drop(" in packets, received=copy.read_text()))
+    coverage.mark(rtl, 'M-06')
     print("PASS AT-SPI external Wayland drop", rtl, flush=True)
     key(64)
     until(lambda: rect(frame).width == original_width)
@@ -289,6 +292,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     if "home" not in table.get_name():
         raise RuntimeError("initial table lacks directory label")
     report("K-01", dict(role=table.get_role_name(), name=table.get_name(), focused=focused()))
+    coverage.mark(rtl, 'K-01')
     print("PASS AT-SPI startup folder focus", rtl, flush=True)
     application = frame.get_parent()
     from virtual_keys import folder_preview, preview_list
@@ -317,6 +321,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
         raise RuntimeError("folder preview navigated instead of returning focus")
     report("K-12", dict(label=preview_label, folder=folder_name, contents=children,
                         listing=list_name, returned=focused()))
+    coverage.mark(rtl, 'K-12')
     print("PASS AT-SPI folder preview and escape" if listing else "FAIL K-12 missing contents", rtl, flush=True)
 
     def places():
@@ -335,6 +340,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     until(lambda: focused() and places()
           and not recent.get_state_set().contains(Atspi.StateType.FOCUSED))
     report("K-11", dict(destination=destination, returned=focused()))
+    coverage.mark(rtl, 'K-11')
     print("PASS AT-SPI places tab and escape", rtl, flush=True)
     def columns():
         # Read actual headings, including the non-sortable Type label. The narrow
@@ -382,6 +388,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     if narrow_columns["Name"].width >= wide_columns["Name"].width:
         raise RuntimeError("default Name column did not adapt to the window")
     report("M-09", dict(before=narrow, after=wide, count=table.get_child_count(), name_before=narrow_columns["Name"].width, name_after=wide_columns["Name"].width))
+    coverage.mark(rtl, 'M-09')
     print("PASS AT-SPI resize file viewport", rtl, flush=True)
     key(87)  # F11
     until(lambda: rect(frame).height == 720 and geometry(1280))
@@ -441,6 +448,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
               and arrow(down))
         orders.append([table.get_child_at_index(1).get_name(), visible_named(frame, Atspi.Role.PUSH_BUTTON, "Sort: name, " + direction).get_name()])
     report("M-04", dict(orders=orders))
+    coverage.mark(rtl, 'M-04')
     print("PASS AT-SPI sort arrow direction", rtl, flush=True)
 
     move(handle)
@@ -448,6 +456,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     # The size hint reserves twelve glyphs of eight pixels and 32 px for chrome.
     until(lambda: divider() and divider()[0].width == 12 * 8 + 32)
     report("M-13", dict(before=cell.width, after=divider()[0].width))
+    coverage.mark(rtl, 'M-13')
     print("PASS AT-SPI double click auto fit", rtl, flush=True)
     cell, handle = divider()
     move(handle)
@@ -480,11 +489,14 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
                 keyboard(f"key {modifier} 0")
 
     def selection(*indices):
-        def selected():
-            return [i for i in range(7) if table.get_child_at_index(i).get_state_set().contains(
-                Atspi.StateType.SELECTED)]
-        until(lambda: selected() == list(indices))
-        return selected()
+        observed = []
+
+        def matches():
+            observed.clear()
+            return exact_selection(table, indices, observed=observed)
+
+        until(matches)
+        return observed
 
     if hasattr(report, "begin"):
         report.begin()
@@ -492,11 +504,17 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     selection(1)
     click_row(3, 29)  # Ctrl
     report("M-02", dict(selected=selection(1, 3)))
+    click_row(1, 29)
+    selection(3)
+    coverage.mark(rtl, 'M-02')
     print("PASS AT-SPI Ctrl click rows", rtl, flush=True)
     click_row(2)
     selection(2)
     click_row(5, 42)  # Shift
     report("M-03", dict(selected=selection(2, 3, 4, 5)))
+    click_row(1, 42)
+    selection(1, 2)
+    coverage.mark(rtl, 'M-03')
     print("PASS AT-SPI Shift click range", rtl, flush=True)
     click_row(0)
     selection(0)
@@ -513,6 +531,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
         toggles.append(selection(*expected))
         until(lambda: visible_named(frame, Atspi.Role.LABEL, f"Selected: {len(expected)} of 121"))
     report("M-14", dict(selections=toggles, counter=visible_named(frame, Atspi.Role.LABEL, "Selected: 1 of 121").get_name()))
+    coverage.mark(rtl, 'M-14')
     print("PASS AT-SPI details checkbox and count", rtl, flush=True)
     folder = table.get_child_at_index(0)
     move(rect(folder))
@@ -525,6 +544,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
 
     until(opened_folder)
     report("M-01", dict(name=table.get_name(), child=table.get_child_at_index(0).get_name()))
+    coverage.mark(rtl, 'M-01')
     source = home / "folder" / "inside.txt"
     target = home / source.name
     original = source.stat().st_ino
@@ -596,6 +616,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
         if source.stat().st_ino != original or source.read_bytes() != b"AT-SPI file":
             raise RuntimeError("drop undo did not restore the original")
         report("M-05", dict(announcements=events["object:announcement"], restored=source.stat().st_ino == original))
+        coverage.mark(rtl, 'M-05')
         print("PASS AT-SPI undo sidebar drop", rtl, flush=True)
     transfer_window(env, frame, table, rect, key, drag, home, rtl, pointer, report)
     # M-07/08. Use the actual secondary button and Escape, independently
@@ -624,6 +645,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     key(1)
     until(lambda: not field("Location") and opened_folder())
     report("M-07", dict(location=observed_location, closed=not field("Location"), returned=focused()))
+    coverage.mark(rtl, 'M-07')
     print("PASS AT-SPI properties via right click and escape", rtl, flush=True)
     context("Rename")
     editor = until(lambda: field("Object name"))
@@ -636,6 +658,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     if source.stat().st_ino != original or source.with_name("cancelled.txt").exists():
         raise RuntimeError("Escape committed the rename")
     report("M-08", dict(original=source.stat().st_ino == original, closed=not field("Object name"), returned=focused()))
+    coverage.mark(rtl, 'M-08')
     print("PASS AT-SPI rename via right click and escape", rtl, flush=True)
     # M-11. Click the breadcrumb itself, not the toolbar Up or Home button.
     crumb = until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, "home"))
@@ -651,6 +674,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
         raise RuntimeError("failed to restore table focus")
     until(focused)
     report("M-11", dict(name=table.get_name(), rows=table.get_child_count()))
+    coverage.mark(rtl, 'M-11')
     print("PASS AT-SPI double click folder and up", rtl, flush=True)
     # M-15. The compositor only provides window-relative geometry. Stay
     # fullscreen and resolve the handle by its accessible role and name.
@@ -689,6 +713,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     split()
     until(lambda: balance() and abs(rect(table).width - available * .60) <= 2)
     report("M-15", dict(available=available, width=rect(table).width, persisted=persisted()))
+    coverage.mark(rtl, 'M-15')
     activate_named(frame, Atspi.Role.PUSH_BUTTON, "Balance panels")
     until(lambda: abs(rect(table).width * 2 - available) <= 2 and persisted() == 50)
     print("PASS AT-SPI retain and balance panels", rtl, flush=True)
@@ -725,6 +750,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     until(lambda: tab_count(3))
     tabs = json.loads((home.parent / "config/hics-fm/views.json").read_text())["paneSession"]["tabs"]
     report("M-12", dict(count=len(tabs[1]), active=tabs[0]))
+    coverage.mark(rtl, 'M-12')
     for count in (2, 1):
         ctrl(17)
         until(lambda: tab_count(count))
@@ -871,6 +897,7 @@ def scroll_grid(desktop, env, keyboard, pointer, rtl, report):
         raise RuntimeError("grid did not render the cached middle page")
     until(lambda: rendered("last"))
     report("M-10", dict(rows=grid.get_child_count(), bands=bands, last=grid.get_child_at_index(9999).get_name(), rendered=rendered("last")))
+    coverage.mark(rtl, 'M-10')
     print("PASS AT-SPI wheel 10000 thumbnails", rtl, flush=True)
 
 
@@ -1172,7 +1199,7 @@ def run(root, rtl, check_activation=False, scroll=False, keys_only=False, record
             activate_named(desktop, button, name)
 
         def rows(*paths):
-            return table.get_child_count() == len(paths) and all(named_row(path) for path in paths)
+            return match_rows(table, paths)
 
         def parent_rows():
             return rows(destination, renamed)
@@ -1213,12 +1240,7 @@ def run(root, rtl, check_activation=False, scroll=False, keys_only=False, record
             until(lambda: not visible_menu(desktop))
 
         def expect_selection(action, *selected):
-            def matches():
-                if not rows(draft, copied):
-                    return False
-                return all(named_row(path).get_state_set().contains(Atspi.StateType.SELECTED)
-                           == (path in selected) for path in (draft, copied))
-            until(matches)
+            until(lambda: match_rows(table, (draft, copied), selected))
             print("PASS AT-SPI selection", action, rtl, flush=True)
 
         selection_action("Select all")
@@ -1433,6 +1455,7 @@ if sys.argv[2:] == ["--keys"]:
 if len(sys.argv) == 4 and sys.argv[2] == "--keys-direction" and sys.argv[3] in ("0", "1"):
     with tempfile.TemporaryDirectory() as tmp:
         run(Path(tmp), int(sys.argv[3]), keys_only=True)
+    coverage.verify(keys_only=True, directions=(int(sys.argv[3]),))
     sys.exit(0)
 
 for direction in (0,1):
@@ -1444,3 +1467,5 @@ for direction in (0,1):
 
 with tempfile.TemporaryDirectory() as tmp:
     run(Path(tmp),0,check_activation=True)
+
+coverage.verify(keys_only=False)

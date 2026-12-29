@@ -843,6 +843,8 @@ Rectangle {
         return selectionBox.active && selectionBox.contains(point);
     }
     function toggleSelection() {
+        // A checkbox action breaks the sequence of plain name clicks.
+        row.controller.lastPlainClick = "";
         row.controller.cancelPendingOpen();
         row.controller.clearTypeAhead();
         row.controller.forceActiveFocus();
