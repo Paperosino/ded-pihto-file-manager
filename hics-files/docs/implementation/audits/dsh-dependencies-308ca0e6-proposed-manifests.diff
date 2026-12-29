@@ -1,0 +1,117 @@
+diff -ruN deps-proposal/a/Cargo.toml deps-proposal/b/Cargo.toml
+--- deps-proposal/a/Cargo.toml	2026-12-29 00:26:56.326459193 +0300
++++ deps-proposal/b/Cargo.toml	2026-12-29 00:26:56.395070079 +0300
+@@ -8,7 +8,7 @@
+ repository = "https://github.com/Paperosino/ded-pihto-file-manager"
+ version = "0.1.0"
+ edition = "2024"
+-rust-version = "1.85"
++rust-version = "1.89"
+ license = "GPL-3.0-or-later"
+
+ [workspace.dependencies]
+diff -ruN deps-proposal/a/crates/hics-fm-backend-archive/Cargo.toml deps-proposal/b/crates/hics-fm-backend-archive/Cargo.toml
+--- deps-proposal/a/crates/hics-fm-backend-archive/Cargo.toml	2026-12-29 00:26:56.342459721 +0300
++++ deps-proposal/b/crates/hics-fm-backend-archive/Cargo.toml	2026-12-29 00:26:56.395449491 +0300
+@@ -31,7 +31,7 @@
+ hmac = "~0.12.1"
+ pbkdf2 = "~0.12.2"
+ sha1 = "~0.10.7"
+-zip = { version = "~2.4.2", default-features = false, features = ["deflate", "aes-crypto"] }
++zip = { version = "~9.0.5", default-features = false, features = ["deflate", "aes-crypto"] }
+ [dev-dependencies]
+ tokio = { workspace = true, features = ["test-util"] }
+ sevenz-rust = { version = "~0.6.1", default-features = false, features = ["compress"] }
+diff -ruN deps-proposal/a/crates/hics-fm-backend-gvfs/Cargo.toml deps-proposal/b/crates/hics-fm-backend-gvfs/Cargo.toml
+--- deps-proposal/a/crates/hics-fm-backend-gvfs/Cargo.toml	2026-12-29 00:26:56.351460018 +0300
++++ deps-proposal/b/crates/hics-fm-backend-gvfs/Cargo.toml	2026-12-29 00:26:56.395637078 +0300
+@@ -12,7 +12,7 @@
+ hics-fm-vfs.workspace = true
+ tokio.workspace = true
+ futures-util = { version = "~0.3.34", default-features = false }
+-zbus = { version = "~5.5.0", default-features = false, features = ["tokio"] }
++zbus = { version = "~5.19.1", default-features = false, features = ["tokio"] }
+
+ [lints]
+ workspace = true
+diff -ruN deps-proposal/a/crates/hics-fm-cli/Cargo.toml deps-proposal/b/crates/hics-fm-cli/Cargo.toml
+--- deps-proposal/a/crates/hics-fm-cli/Cargo.toml	2026-12-29 00:26:56.355460150 +0300
++++ deps-proposal/b/crates/hics-fm-cli/Cargo.toml	2026-12-29 00:26:56.395740931 +0300
+@@ -28,7 +28,7 @@
+ tokio = { workspace = true, features = ["signal"] }
+ rustix = { version = "~1.1.2", features = ["fs", "rand", "event"] }
+ serde_json.workspace = true
+-zbus = { version = "~5.5.0", default-features = false, features = ["tokio"] }
++zbus = { version = "~5.19.1", default-features = false, features = ["tokio"] }
+ chrono = { version = "~0.4.46", default-features = false, features = ["std"] }
+ [dev-dependencies]
+ hics-fm-test-fs.workspace = true
+diff -ruN deps-proposal/a/crates/hics-fm-meta/Cargo.toml deps-proposal/b/crates/hics-fm-meta/Cargo.toml
+--- deps-proposal/a/crates/hics-fm-meta/Cargo.toml	2026-12-29 00:26:56.362460381 +0300
++++ deps-proposal/b/crates/hics-fm-meta/Cargo.toml	2026-12-29 00:26:56.395910647 +0300
+@@ -11,7 +11,7 @@
+ hics-fm-vfs.workspace = true
+ tracing.workspace = true
+ rustix = { version = "~1.1.2", features = ["fs", "process"] }
+-rusqlite = "~0.32.1"
++rusqlite = "~0.41.0"
+ serde.workspace = true
+ serde_json.workspace = true
+ unicode-normalization = "~0.1.26"
+diff -ruN deps-proposal/a/crates/hics-fm-ops/Cargo.toml deps-proposal/b/crates/hics-fm-ops/Cargo.toml
+--- deps-proposal/a/crates/hics-fm-ops/Cargo.toml	2026-12-29 00:26:56.338459589 +0300
++++ deps-proposal/b/crates/hics-fm-ops/Cargo.toml	2026-12-29 00:26:56.395368839 +0300
+@@ -8,7 +8,7 @@
+ [dependencies]
+ tracing.workspace = true
+ rustix = { version = "~1.1.2", features = ["fs", "process"] }
+-time = { version = "~0.3.44", default-features = false }
++time = { version = "~0.3.47", default-features = false }
+ hics-fm-core.workspace = true
+ hics-fm-vfs.workspace = true
+ tokio.workspace = true
+diff -ruN deps-proposal/a/crates/hics-fm-qt/Cargo.toml deps-proposal/b/crates/hics-fm-qt/Cargo.toml
+--- deps-proposal/a/crates/hics-fm-qt/Cargo.toml	2026-12-29 00:26:56.359460282 +0300
++++ deps-proposal/b/crates/hics-fm-qt/Cargo.toml	2026-12-29 00:26:56.395828664 +0300
+@@ -12,7 +12,7 @@
+ tracing.workspace = true
+ chrono = { version = "~0.4.46", default-features = false, features = ["std"] }
+ rustix = { version = "~1.1.2", features = ["fs", "process", "time"] }
+-zbus = { version = "~5.5.0", default-features = false, features = ["tokio"] }
++zbus = { version = "~5.19.1", default-features = false, features = ["tokio"] }
+ gio = { version = "~0.20.12", features = ["v2_66"] }
+ hics-fm-api = { version = "0.1", path = "../hics-fm-api", features = ["unstable"] }
+ hics-fm-backend-gvfs = { version = "0.1", path = "../hics-fm-backend-gvfs", optional = true }
+diff -ruN deps-proposal/a/crates/hics-fm-search/Cargo.toml deps-proposal/b/crates/hics-fm-search/Cargo.toml
+--- deps-proposal/a/crates/hics-fm-search/Cargo.toml	2026-12-29 00:26:56.347459886 +0300
++++ deps-proposal/b/crates/hics-fm-search/Cargo.toml	2026-12-29 00:26:56.395533204 +0300
+@@ -18,7 +18,7 @@
+ tantivy = { version = "~0.22.1", default-features = false, features = ["mmap", "lz4-compression"] }
+ ignore = "~0.4.23"
+ lopdf = { version = "~0.42.0", default-features = false }
+-zip = { version = "~2.4.2", default-features = false, features = ["deflate"] }
++zip = { version = "~9.0.5", default-features = false, features = ["deflate"] }
+ quick-xml = "~0.41.0"
+ notify = { version = "~8.0.0", default-features = false }
+ toml_edit = "~0.22.27"
+diff -ruN deps-proposal/a/crates/hics-fm-storage/Cargo.toml deps-proposal/b/crates/hics-fm-storage/Cargo.toml
+--- deps-proposal/a/crates/hics-fm-storage/Cargo.toml	2026-12-29 00:26:56.334459457 +0300
++++ deps-proposal/b/crates/hics-fm-storage/Cargo.toml	2026-12-29 00:26:56.395285016 +0300
+@@ -22,7 +22,7 @@
+ rustls = { version = "~0.23.49", default-features = false, features = ["ring","std","tls12"] }
+ reqwest = { version = "~0.13.5", default-features = false, features = ["rustls-no-provider","stream","http2"] }
+ quick-xml = "~0.41.0"
+-russh = { optional = true, version = "~0.60.3", default-features = false, features = ["ring"] }
++russh = { optional = true, version = "~0.65.0", default-features = false, features = ["ring"] }
+ russh-sftp = { version = "~2.1.1", optional = true }
+ zeroize = "~1.9.2"
+ percent-encoding = "~2.3.2"
+diff -ruN deps-proposal/a/rust-toolchain.toml deps-proposal/b/rust-toolchain.toml
+--- deps-proposal/a/rust-toolchain.toml	2026-12-29 00:26:56.330459325 +0300
++++ deps-proposal/b/rust-toolchain.toml	2026-12-29 00:26:56.395199453 +0300
+@@ -1,4 +1,4 @@
+ [toolchain]
+-channel = "1.85.0"
++channel = "1.89.0"
+ components = ["rustfmt", "clippy"]
+ profile = "minimal"

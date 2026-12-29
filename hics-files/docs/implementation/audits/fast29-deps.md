@@ -140,3 +140,48 @@ cargo +1.85.0 test --locked --offline -j1 -p hics-fm-storage --test ftp_control
 и общая приёмка не выполнены. Для ENG-147 нужны успешные четыре секции
 на PR. Для ENG-149 открыты все 28 записей снимка, принятия риска нет.
 Положительные тесты обработки отчётов не изменяют эти выводы.
+
+## REQ-ENG-147 и REQ-ENG-149 • ограничения родительских пакетов на 862b2a6c
+
+Для RUSTSEC-2026-0459 Rust 1.88 достаточен по декларации
+`libsqlite3-sys 0.39.0`, но не для найденного пути через `hics-fm-meta`.
+Это единственный потребитель rusqlite в корневом lock. Его диапазон
+`~0.32.1` исключает обе найденные версии rusqlite с `^0.39.0` для sys.
+Версии 0.41.0 и 0.41.1 требуют **Rust 1.89.0**. Нужно отдельно проверить
+переход API и тесты метаданных. В кэше нет ни этих архивов, ни sys 0.39.0.
+
+Для RUSTSEC-2026-0495 переход с `~0.60.3` на russh 0.65.x тоже требует
+Rust 1.89. Версии 0.65.0 и 0.65.1 закрепляют опциональную rsa на
+`=0.10.0-rc.18`, а 0.65.2–0.65.4 допускают стабильную `^0.10`.
+При проверке RUSTSEC-2023-0071 нужно сверить разрешённый граф через
+`cargo tree --locked --offline --workspace --all-features -i rsa`.
+Само объявление опциональной зависимости не доказывает её активацию.
+Для RUSTSEC-2026-0387 порог crypto-bigint 0.7.6 помечен yanked,
+локальная 0.7.12 требует Rust 1.87 и исключена точной фиксацией в russh 0.60.3.
+
+Проверка по локальному sparse-индексу из hics-files без сети и сборки
+
+```bash
+python3 -B - <<'PY'
+import json
+from pathlib import Path
+for name, prefix in [('rusqlite', '0.41.'), ('russh', '0.65.'), ('crypto-bigint', '0.7.')]:
+    key = f'{name[:2]}/{name[2:4]}/{name}'
+    index = next(Path.home().glob('.cargo/registry/index/*/.cache/' + key))
+    for raw in index.read_bytes().split(b'\0'):
+        if not raw.startswith(b'{'):
+            continue
+        row = json.loads(raw)
+        version = row['vers']
+        if not version.startswith(prefix) or (name == 'crypto-bigint' and version not in ('0.7.6', '0.7.12')):
+            continue
+        cached = any(Path.home().glob(f'.cargo/registry/cache/*/{name}-{version}.crate'))
+        print(name, version, row.get('rust_version'), row['yanked'], cached,
+              [(d['name'], d['req'], d['optional']) for d in row['deps']
+               if d['name'] in ('libsqlite3-sys', 'rsa')])
+PY
+```
+
+1.89.0 — нижняя граница этих кандидатов. Полный граф не разрешался.
+Закреплённый Rust 1.85.0 и lock сохранены. После отдельного обновления MSRV
+и получения архивов нужны проверка API, тесты и оба сканера на итоговом SHA.
