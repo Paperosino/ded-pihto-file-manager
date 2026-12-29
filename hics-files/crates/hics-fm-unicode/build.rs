@@ -29,10 +29,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn check_workspace_graph() -> Result<(), Box<dyn std::error::Error>> {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     println!("cargo:rerun-if-changed=../../scripts/dependency_graph.py");
     let status = std::process::Command::new("python3")
-        .current_dir(root)
+        .current_dir("../..")
         .args(["-B", "scripts/dependency_graph.py", "--cargo"])
         .status()?;
     if !status.success() {
