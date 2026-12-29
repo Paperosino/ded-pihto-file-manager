@@ -107,6 +107,11 @@ pub(crate) fn perform(
         return Err(VfsError::DestinationChanged { uri: to });
     }
     context.check()?;
+    // A pause can outlive the version observed above. Do not refresh the
+    // stored publication from a new path or from a post-link ctime alone.
+    let before = context.copy_publications.as_ref().and_then(|_| {
+        crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh).ok()
+    });
     // Use the descriptor itself when the kernel permits an empty source name.
     // Unprivileged callers on older kernels need the numeric procfs alias.
     // Never retry conflicts, access failures or an uncertain publication.
@@ -136,6 +141,20 @@ pub(crate) fn perform(
             return Err(std::io::Error::other(
                 "hard link target identity changed after publication",
             ));
+        }
+        if let (Some(rows), Some(before)) = (&context.copy_publications, &before) {
+            if let Ok(after) =
+                crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+            {
+                if after.local_identity == actual.local_identity
+                    && after.ctime == actual.ctime
+                    && after.mtime == actual.mtime
+                    && after.size == actual.size
+                    && after.nlink == actual.nlink
+                {
+                    rows.record_link(&from, &to, expected_parent, before, &after);
+                }
+            }
         }
         Ok(identity)
     };
@@ -192,6 +211,41 @@ mod tests {
         assert_eq!(std::fs::read(&source)?, b"replacement victim");
         assert_eq!(std::fs::metadata(&target)?.ino(), std::fs::metadata(&retained)?.ino());
         assert_ne!(std::fs::metadata(&target)?.ino(), std::fs::metadata(&source)?.ino());
+        Ok(())
+    }
+
+    #[test]
+    fn copy_undo_link_does_not_adopt_an_edit_during_admission()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("first");
+        let target = root.path().join("second");
+        std::fs::write(&source, b"copy")?;
+        let from = Uri::from_absolute_bytes(source.as_os_str().as_bytes())?;
+        let to = Uri::from_absolute_bytes(target.as_os_str().as_bytes())?;
+        let stat = |path: &std::path::Path| {
+            crate::sys::stat_at(
+                libc::AT_FDCWD,
+                path.as_os_str().as_bytes(),
+                Follow::NoFollow,
+                StatSync::Refresh,
+            )
+        };
+        let parent = stat(root.path())?.local_identity.ok_or("no parent")?;
+        let first = stat(&source)?;
+        let identity = first.local_identity.ok_or("no file")?;
+        let mut job = OpContext::new(hics_fm_core::DirGeneration(1));
+        let rows = std::sync::Arc::new(hics_fm_vfs::CopyPublications::default());
+        rows.record(&from, parent, &first);
+        job.copy_publications = Some(rows.clone());
+        create_inner(from.clone(), to.clone(), identity, parent, &job, || {
+            std::fs::write(&source, b"edited").map_err(|e| VfsError::from_io(e, &from))
+        })?;
+        let guard = rows.guard(&from, identity).ok_or("lost first observation")?;
+        assert!(guard.matches(&first), "link creation replaced the recorded version");
+        assert!(!guard.matches(&stat(&source)?), "late edit inherited Undo authority");
+        assert!(rows.guard(&to, identity).is_none(), "unverified second name authorized Undo");
+        assert_eq!(std::fs::read(target)?, b"edited", "link bytes changed");
         Ok(())
     }
 

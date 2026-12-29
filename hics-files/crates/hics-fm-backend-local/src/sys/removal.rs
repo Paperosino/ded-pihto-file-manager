@@ -129,7 +129,10 @@ pub(crate) fn perform(
             super::stat_at(file.as_raw_fd(), component, Follow::NoFollow, StatSync::Refresh)
                 .map_err(|e| VfsError::from_io(e, uri))?;
         if context.copy_undo_link.as_ref().is_some_and(|link| {
-            link.before < 2 || current.nlink != Some(link.before) || current.kind != EntryKind::File
+            let minimum = if context.copy_undo.is_some_and(|guard| guard.paired) { 1 } else { 2 };
+            link.before < minimum
+                || current.nlink != Some(link.before)
+                || current.kind != EntryKind::File
         }) || context.copy_undo.is_some_and(|guard| !guard.matches(&current))
         {
             return Err(VfsError::SourceChanged { uri: uri.clone() });

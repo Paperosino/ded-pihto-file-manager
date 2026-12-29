@@ -31,15 +31,23 @@ fn policy() -> CopyFileOptions {
     p.strict_durability = true;
     p
 }
-#[tokio::test]
-async fn hardlink_copy_undo_declines_before_removing_either_name()
--> Result<(), Box<dyn std::error::Error>> {
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PairCase {
+    Ordinary,
+    Edited,
+    SwappedParents,
+    Untracked,
+}
+
+async fn hardlink_pair(case: PairCase) -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let source = root.path().join("source");
     let target = root.path().join("target");
-    std::fs::create_dir(&source)?;
-    std::fs::write(source.join("a"), b"original")?;
-    std::fs::hard_link(source.join("a"), source.join("b"))?;
+    std::fs::create_dir_all(source.join("a"))?;
+    std::fs::create_dir_all(source.join("b"))?;
+    std::fs::write(source.join("a/file"), b"original")?;
+    std::fs::hard_link(source.join("a/file"), source.join("b/file"))?;
     let backend = Arc::new(LocalBackend);
     let plan = plan_tree(
         backend.clone(),
@@ -68,46 +76,98 @@ async fn hardlink_copy_undo_declines_before_removing_either_name()
         }
     }
     assert_eq!(entries.len(), 2, "expected two published regular names");
-    assert_eq!(id(&target.join("a")).await?, id(&target.join("b")).await?, "copy lost alias");
+    assert_eq!(
+        id(&target.join("a/file")).await?,
+        id(&target.join("b/file")).await?,
+        "copy lost alias"
+    );
     let before = std::fs::read(&path)?;
     assert!(
         matches!(
-            engine.remember_copy_batch(entries.clone(), job).await,
+            engine.remember_copy_batch(vec![entries[0].clone()], job.child()).await,
             Err(hics_fm_ops::OperationError::Backend(hics_fm_vfs::VfsError::InvalidInput(_)))
         ),
-        "ordinary copy offered Undo after creating an alias of its own output"
+        "one member of the pair was accepted as an independent copy"
     );
     assert_eq!(std::fs::read(&path)?, before, "declined group appended an Undo offer");
 
-    // A group registered separately by a previous caller may already exist.
-    // Even an unrelated first item must survive rejection of the whole plan.
     let other = target.join("other");
-    std::fs::write(&other, b"keep")?;
-    entries.insert(
-        0,
-        hics_fm_ops::CopyBatchEntry {
-            target: uri(&other)?.to_string(),
-            identity: id(&other).await?.into(),
+    let group = if case == PairCase::Untracked {
+        std::fs::write(&other, b"keep")?;
+        entries.insert(
+            0,
+            hics_fm_ops::CopyBatchEntry {
+                target: uri(&other)?.to_string(),
+                identity: id(&other).await?.into(),
+            },
+        );
+        engine.remember_copy_batch(entries, context()).await?
+    } else {
+        engine.remember_copy_batch(entries, job).await?
+    };
+    match case {
+        PairCase::Edited => std::fs::write(target.join("b/file"), b"edited")?,
+        PairCase::SwappedParents => {
+            let saved = target.join("saved");
+            std::fs::rename(target.join("a"), &saved)?;
+            std::fs::rename(target.join("b"), target.join("a"))?;
+            std::fs::rename(saved, target.join("b"))?;
         },
-    );
-    let group = engine.remember_copy_batch(entries, context()).await?;
+        _ => {},
+    }
     drop(engine);
     let reopened = OperationEngine::open(&path, backend, Limits::default()).await?;
     let recorded = std::fs::read(&path)?;
-    assert!(
-        matches!(
-            reopened.undo_copy_batch(group, context()).await,
-            Err(hics_fm_ops::OperationError::Backend(hics_fm_vfs::VfsError::SourceChanged { .. }))
-        ),
-        "Undo attempted to consume every hardlink"
-    );
-    assert_eq!(std::fs::read(&path)?, recorded, "rejected plan started deleting");
-    assert_eq!(std::fs::read(other)?, b"keep", "Undo ran before checking the whole plan");
-    for name in ["a", "b"] {
-        assert_eq!(std::fs::read(target.join(name))?, b"original", "lost copied name {name}");
+    let result = reopened.undo_copy_batch(group, context()).await;
+    if case == PairCase::Ordinary {
+        assert_eq!(result?.len(), 2, "both verified names must be removed after restart");
+        hics_fm_test_fs::assert_absent!(target.join("a/file"), "first copy survived Undo");
+        hics_fm_test_fs::assert_absent!(target.join("b/file"), "second copy survived Undo");
+    } else {
+        assert!(
+            matches!(
+                result,
+                Err(hics_fm_ops::OperationError::Backend(
+                    hics_fm_vfs::VfsError::SourceChanged { .. }
+                ))
+            ),
+            "Undo accepted a changed or unverified group"
+        );
+        assert_eq!(std::fs::read(&path)?, recorded, "rejected plan started deleting");
+        if case == PairCase::Untracked {
+            assert_eq!(std::fs::read(other)?, b"keep", "Undo ran before checking the whole plan");
+        }
+        let expected: &[u8] = if case == PairCase::Edited { b"edited" } else { b"original" };
+        for name in ["a/file", "b/file"] {
+            assert_eq!(std::fs::read(target.join(name))?, expected, "lost copied name {name}");
+        }
+    }
+    for name in ["a/file", "b/file"] {
         assert_eq!(std::fs::read(source.join(name))?, b"original", "lost source name {name}");
     }
     Ok(())
+}
+
+#[tokio::test]
+async fn hardlink_copy_undo_removes_verified_pair_after_restart()
+-> Result<(), Box<dyn std::error::Error>> {
+    hardlink_pair(PairCase::Ordinary).await
+}
+
+#[tokio::test]
+async fn hardlink_copy_undo_refuses_edited_pair() -> Result<(), Box<dyn std::error::Error>> {
+    hardlink_pair(PairCase::Edited).await
+}
+
+#[tokio::test]
+async fn hardlink_copy_undo_refuses_swapped_parents() -> Result<(), Box<dyn std::error::Error>> {
+    hardlink_pair(PairCase::SwappedParents).await
+}
+
+#[tokio::test]
+async fn hardlink_copy_undo_declines_before_removing_either_name()
+-> Result<(), Box<dyn std::error::Error>> {
+    hardlink_pair(PairCase::Untracked).await
 }
 
 #[tokio::test]

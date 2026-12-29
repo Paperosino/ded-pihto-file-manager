@@ -74,6 +74,9 @@ pub(super) fn serve(operation: &str, input: &io::Stdin, out: &mut impl Write) ->
 
 impl Wire for hics_fm_vfs::CopyUndoGuard {
     fn put(self, out: &mut Vec<u8>) -> io::Result<()> {
+        if self.paired {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
         self.parent.put(out)?;
         self.version.map(|v| v.0).put(out)?;
         if let Some((_, modified, changed)) = self.version {
@@ -89,7 +92,7 @@ impl Wire for hics_fm_vfs::CopyUndoGuard {
             Some(size) => Some((size, Wire::get(input)?, Wire::get(input)?)),
             None => None,
         };
-        Ok(Self { parent, version })
+        Ok(Self { parent, version, paired: false })
     }
 }
 
@@ -109,7 +112,7 @@ mod tests {
         };
         let version = (7, Timestamp { sec: 8, nsec: 9 }, Timestamp { sec: 10, nsec: 11 });
         for guard in [None, Some(version)] {
-            let expected = CopyUndoGuard { parent, version: guard };
+            let expected = CopyUndoGuard { parent, version: guard, paired: false };
             let mut packet = stat_wire::put_identity(None)?;
             expected.put(&mut packet)?;
             assert!(packet.len() <= 128, "guard exceeds the mounted removal packet");

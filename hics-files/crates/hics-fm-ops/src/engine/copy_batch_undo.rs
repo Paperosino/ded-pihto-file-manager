@@ -39,12 +39,7 @@ impl OperationEngine {
         if entries.is_empty() || entries.len() > 10_000 {
             return Err(invalid("copy batch requires 1..10000 entries"));
         }
-        if context.copy_publications.is_some() {
-            let mut seen = HashSet::with_capacity(entries.len());
-            if entries.iter().any(|entry| !seen.insert(inode(entry.identity.local()))) {
-                return Err(invalid("copy Undo requires independent published inodes"));
-            }
-        }
+        let mut pairs = std::collections::HashMap::new();
         let mut targets = HashSet::with_capacity(entries.len());
         for entry in &mut entries {
             context.check()?;
@@ -68,12 +63,23 @@ impl OperationEngine {
                 })
             }
             .ok_or_else(|| VfsError::SourceChanged { uri: target })?;
+            if context.copy_publications.is_some() {
+                let (paired, count) = pairs.entry(expected).or_insert((guard.paired, 0usize));
+                if *paired != guard.paired {
+                    return Err(invalid("inconsistent copy pair"));
+                }
+                *count += 1;
+            }
             entry.identity.copy_undo = Some(Box::new(guard));
             if !targets.insert(entry.target.clone()) {
                 return Err(invalid("duplicate copy batch target"));
             }
         }
+        if pairs.values().any(|&(paired, count)| count != if paired { 2 } else { 1 }) {
+            return Err(invalid("incomplete or unverified copy pair"));
+        }
         drop(targets);
+        drop(pairs);
         context.check()?;
         let op = OpId::new()?;
         self.journal(move |journal| {
@@ -127,8 +133,9 @@ impl OperationEngine {
         let mut counts = BTreeMap::new();
         for entry in &entries {
             let id = entry.identity.local();
-            let (original, count) = counts.entry(inode(id)).or_insert((id, 0u32));
-            if *original != id {
+            let paired = entry.identity.copy_undo.as_ref().is_some_and(|guard| guard.paired);
+            let (original, count, marked) = counts.entry(inode(id)).or_insert((id, 0u32, paired));
+            if *original != id || *marked != paired {
                 return Err(invalid("inconsistent hardlink observations"));
             }
             *count += 1;
@@ -158,9 +165,13 @@ impl OperationEngine {
             }
             let key = inode(expected);
             let aliases = counts.get(&key).ok_or_else(|| invalid("missing copy identity"))?.1;
-            let links = if aliases > 1 {
+            let links = if guard.paired {
+                if aliases != 2 || stat.kind != EntryKind::File || stat.nlink != Some(2) {
+                    return Err(VfsError::SourceChanged { uri: source }.into());
+                }
+                stat.nlink
+            } else if aliases > 1 {
                 // Explicit link creation leaves an original name outside Undo.
-                // A copied group with no surviving name must fail as a whole.
                 if stat.kind != EntryKind::File || stat.nlink.is_none_or(|n| n <= aliases) {
                     return Err(VfsError::SourceChanged { uri: source }.into());
                 }
