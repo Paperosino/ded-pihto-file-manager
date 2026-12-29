@@ -17,6 +17,8 @@
 #include <QTest>
 #include <QTimer>
 #include <unistd.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <QPointer>
 #include "f5-stages.inc"
 #include "inhibitor.inc"
@@ -349,9 +351,23 @@ static void run() {
                         auto *button = visibleItem(w->contentItem(),"undoCopyButton");
                         if (!button || !button->property("text").toString().contains("Подтверд",Qt::CaseInsensitive)) return;
                         if (qEnvironmentVariableIsSet("LARGE_UNDO")) {
-                            if (qEnvironmentVariableIsSet("EXPECT_RECOVERY")) {
+                            if (qEnvironmentVariableIsSet("EXPECT_RECOVERY") || qEnvironmentVariableIsSet("SLOW_DESTINATION")) {
                                 const QString root=QString::fromLocal8Bit(qgetenv("FIXTURE"));
                                 check(QFile::copy(root+"/state/hics-fm/undo.jsonl",root+"/before-undo.jsonl"));
+                                if (qEnvironmentVariableIsSet("SLOW_DESTINATION")) {
+                                    QFile ids(root+"/published.tsv");
+                                    check(ids.open(QIODevice::NewOnly | QIODevice::WriteOnly));
+                                    for (const auto &name : QDir(home+"/B").entryList(QDir::Files)) {
+                                        struct stat info{};
+                                        check(lstat(QFile::encodeName(home+"/B/"+name).constData(), &info)==0 && S_ISREG(info.st_mode));
+                                        const auto line=QString("%1\t%2\t%3\t%4\n").arg(name).arg(major(info.st_dev))
+                                            .arg(minor(info.st_dev)).arg(info.st_ino).toUtf8();
+                                        check(ids.write(line)==line.size());
+                                    }
+                                    check(ids.flush());
+                                }
+                            }
+                            if (qEnvironmentVariableIsSet("EXPECT_RECOVERY")) {
                                 const auto summary=report();
                                 check(summary["copyWindows"].toInt()==6 && summary["windowItems"].toInt()==337);
                                 fprintf(stderr,"PASS recovered 337 files in 6 windows after strict prefix\n");

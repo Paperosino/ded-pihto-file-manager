@@ -337,6 +337,7 @@ pub struct Journal {
     limits: Limits,
     bytes: usize,
     image: Option<Vec<u8>>,
+    receipt_buffer: Vec<u8>,
     events: Vec<Event>,
     states: BTreeMap<OpId, State>,
     last_steps: BTreeMap<OpId, u64>,

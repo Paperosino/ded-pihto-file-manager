@@ -41,6 +41,7 @@ fi
 if [[ ${3:-} == notifications ]];then modes=(open undo replaced move-{open,undo,multi,multi-undo,multi-redo} cut-{open,undo,multi,multi-undo,multi-redo} rename-{open,undo,away-open,away-undo,blocked-open,blocked-undo,expired,closed,retired-open,retired-undo,replay-open,replay-undo});fi
 if [[ ${3:-} == slow ]];then
     modes=(undo)
+    verify_slow=$(realpath qa/folder-state/slow-history.py)
     g++ -shared -fPIC -o "$d/slow.so" qa/folder-state/slow-statfs.cpp -ldl
 fi
 for mode in "${modes[@]}";do
@@ -137,6 +138,7 @@ print("PASS confirmed Undo removed 1024 targets and preserved all originals")
 CHECK1024
         continue
     fi
+    if [[ ${3:-} == slow ]];then python3 -B "$verify_slow" "$base";fi
     if [[ $mode == undo ]];then
         POLICY=$policy python3 - <<'CHECK'
 from pathlib import Path

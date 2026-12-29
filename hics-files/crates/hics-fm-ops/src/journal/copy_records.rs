@@ -17,12 +17,17 @@ impl Journal {
                 return Err(error);
             },
         };
-        let Some(bytes) = self.window_receipt_bytes(&step, &end) else {
+        let Some(mut bytes) = self.window_receipt_bytes(&step, &end) else {
             // Preserve the checked prefix even if the commit is rejected.
             self.append(step)?;
             return self.append_window_commit(end);
         };
         self.write_records(&bytes, false)?;
+        // Keep only the common allocation. Oversized paths must not inflate an idle journal.
+        if bytes.capacity() <= 4096 {
+            bytes.clear();
+            self.receipt_buffer = bytes;
+        }
         #[cfg(test)]
         {
             self.paired_receipts += 1;
@@ -33,7 +38,7 @@ impl Journal {
         Ok(())
     }
 
-    fn window_receipt_bytes(&self, step: &Event, end: &Event) -> Option<Vec<u8>> {
+    fn window_receipt_bytes(&mut self, step: &Event, end: &Event) -> Option<Vec<u8>> {
         let slot = self.reservations.get(&step.op)?;
         if slot.events != 2
             || self.window_begin(step.op).is_none()
@@ -51,7 +56,8 @@ impl Journal {
         }
         self.validate(step).ok()?;
         self.validate(end).ok()?;
-        let mut bytes = Vec::with_capacity(512);
+        let mut bytes = std::mem::take(&mut self.receipt_buffer);
+        bytes.reserve_exact(512);
         for event in [step, end] {
             let start = bytes.len();
             serde_json::to_writer(&mut bytes, event).ok()?;
@@ -158,6 +164,18 @@ mod tests {
             "window did not encode both original JSONL lines together"
         );
         journal.append_window_receipt(done, Ok(end))?;
+        assert!(journal.receipt_buffer.is_empty(), "receipt retained a serialized prefix");
+        let allocation = journal.receipt_buffer.as_ptr();
+        let next = step(second, &requests[1].1)?;
+        let commit = Event::new(second, EventKind::Commit { warnings: None, items: 1, bytes: 1 })?;
+        let encoded = journal.window_receipt_bytes(&next, &commit).ok_or("missing receipt")?;
+        assert_eq!(encoded.as_ptr(), allocation, "second receipt allocated a new buffer");
+        assert_eq!(
+            encoded,
+            format!("{}\n{}\n", serde_json::to_string(&next)?, serde_json::to_string(&commit)?)
+                .as_bytes(),
+            "second receipt contains stale bytes"
+        );
         assert_eq!(std::fs::read(&path)?, bytes, "combined write changed receipt bytes");
         assert!(!journal.reservations.contains_key(&first), "commit retained its reservation");
         let snapshot = root.path().join("snapshot");

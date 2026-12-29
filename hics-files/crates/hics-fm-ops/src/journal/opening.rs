@@ -120,6 +120,7 @@ impl Journal {
             limits,
             bytes: bytes.len(),
             image: None,
+            receipt_buffer: Vec::new(),
             events: Vec::new(),
             states: BTreeMap::new(),
             last_steps: BTreeMap::new(),
