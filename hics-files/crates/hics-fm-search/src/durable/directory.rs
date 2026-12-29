@@ -6,15 +6,15 @@ use std::{
     ffi::CString,
     fs::File,
     io::{self, Read, Write},
-    os::{
-        fd::AsRawFd,
-        unix::{ffi::OsStrExt, fs::MetadataExt},
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{FileExt, MetadataExt},
     },
     path::Path,
     sync::Arc,
 };
 use tantivy::directory::{
-    AntiCallToken, Directory, DirectoryLock, FileHandle, Lock, MmapDirectory, TerminatingWrite,
+    AntiCallToken, Directory, DirectoryLock, FileHandle, Lock, OwnedBytes, TerminatingWrite,
     WatchCallback, WatchCallbackList, WatchHandle, WritePtr,
     error::{DeleteError, LockError, OpenReadError, OpenWriteError},
 };
@@ -25,6 +25,33 @@ pub(super) struct Catalog {
     callbacks: Arc<WatchCallbackList>,
 }
 struct Writer(File);
+
+#[derive(Debug)]
+struct Segment {
+    file: File,
+    len: usize,
+}
+
+impl tantivy::HasLen for Segment {
+    fn len(&self) -> usize {
+        self.len
+    }
+}
+
+impl FileHandle for Segment {
+    fn read_bytes(&self, range: std::ops::Range<usize>) -> io::Result<OwnedBytes> {
+        if range.start > range.end || range.end > self.len {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let offset = u64::try_from(range.start).map_err(io::Error::other)?;
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(range.len()).map_err(io::Error::other)?;
+        bytes.resize(range.len(), 0);
+        self.file.read_exact_at(&mut bytes, offset)?;
+        Ok(OwnedBytes::new(bytes))
+    }
+}
+
 impl std::fmt::Debug for Catalog {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Catalog")
@@ -73,13 +100,13 @@ impl TerminatingWrite for Writer {
 impl Directory for Catalog {
     fn get_file_handle(&self, path: &Path) -> Result<Arc<dyn FileHandle>, OpenReadError> {
         let file = self.read(path)?;
-        // Validate the procfs route and identity before passing the decimal
-        // fd to the path-only mapping adapter. Never cache by recycled fd.
-        let pin = hics_fm_vfs::resolution::read_pin(&file)
+        // Keep the admitted inode even across publication and unlink. Positional
+        // reads share no cursor and never reopen a pathname in a merge thread.
+        let len = file
+            .metadata()
+            .and_then(|m| usize::try_from(m.len()).map_err(io::Error::other))
             .map_err(|e| OpenReadError::wrap_io_error(e, path.to_owned()))?;
-        let mapper = MmapDirectory::open("/proc/thread-self/fd")
-            .map_err(|e| OpenReadError::wrap_io_error(io::Error::other(e), path.to_owned()))?;
-        mapper.get_file_handle(Path::new(&pin.as_raw_fd().to_string()))
+        Ok(Arc::new(Segment { file, len }))
     }
     fn delete(&self, path: &Path) -> Result<(), DeleteError> {
         leaf(path)
@@ -176,14 +203,15 @@ fn catalog_writes_and_mappings_survive_slot_replacement() -> super::Result<()> {
     let catalog = Catalog::new(&pin)?;
     let key = Path::new("one");
     catalog.atomic_write(key, b"before")?;
-    let mapped = catalog.open_read(key).map_err(io::Error::other)?;
+    let segment = catalog.open_read(key).map_err(io::Error::other)?;
     let live = root.path().join("catalog-v3");
     let saved = root.path().join("saved");
     std::fs::rename(&live, &saved)?;
     slot::create(&parent, false)?;
     std::fs::write(live.join(key), b"foreign")?;
     catalog.atomic_write(key, b"after")?;
-    assert_eq!(&*mapped.read_bytes()?, b"before");
+    assert_eq!(&*segment.slice(1..4).read_bytes()?, b"efo");
+    assert_eq!(&*segment.read_bytes()?, b"before");
     assert_eq!(catalog.atomic_read(key).map_err(io::Error::other)?, b"after");
     assert_eq!(std::fs::read(saved.join(key))?, b"after");
     assert!(
@@ -194,4 +222,27 @@ fn catalog_writes_and_mappings_survive_slot_replacement() -> super::Result<()> {
     assert_eq!(std::fs::read(live.join(key))?, b"foreign");
     assert_eq!(std::fs::read(saved.join(key))?, b"after");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn segment_rejects_overrun_and_truncated_reads() -> io::Result<()> {
+        let mut file = tempfile::tempfile()?;
+        file.write_all(b"abc")?;
+        let segment = Segment { file, len: 3 };
+        assert_eq!(&*segment.read_bytes(3..3)?, b"");
+        assert_eq!(
+            segment.read_bytes(1..4).err().map(|e| e.kind()),
+            Some(io::ErrorKind::InvalidInput)
+        );
+        segment.file.set_len(1)?;
+        assert_eq!(
+            segment.read_bytes(0..3).err().map(|e| e.kind()),
+            Some(io::ErrorKind::UnexpectedEof)
+        );
+        Ok(())
+    }
 }

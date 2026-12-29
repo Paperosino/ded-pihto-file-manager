@@ -198,6 +198,9 @@ pub(super) fn run(
     if !full && base.is_some() && negative.is_empty() && bytes.is_none() {
         provider::supplement(root, text, &mut report, &cancel);
     }
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
     Ok(report.to_string())
 }
 
@@ -898,6 +901,33 @@ mod tests {
         let gone = read()?;
         assert_eq!(gone["rootUnavailable"], true);
         assert_eq!(gone["rows"], json!([]));
+        Ok(())
+    }
+
+    #[test]
+    fn cancelled_index_clear_keeps_unvisited_slots_and_releases_lock() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let paths = SearchPaths::new(tmp.path().join("config"), tmp.path().join("cache"))?;
+        let cache = private_cache(&paths)?;
+        for name in [".catalog-one", ".catalog-two"] {
+            fs::create_dir(cache.join(name))?;
+            fs::write(cache.join(name).join(".hics-index"), [])?;
+        }
+        let remaining = || -> std::io::Result<usize> {
+            let mut count = 0;
+            for entry in fs::read_dir(&cache)? {
+                let name = entry?.file_name();
+                if name == ".catalog-one" || name == ".catalog-two" {
+                    count += 1;
+                }
+            }
+            Ok(count)
+        };
+        let result = crate::clear_index_until(&paths, || remaining().is_ok_and(|n| n < 2));
+        assert!(matches!(result, Err(SearchError::Cancelled)), "ignored stop: {result:?}");
+        assert_eq!(remaining()?, 1, "stop must preserve the second staging slot");
+        crate::clear_index(&paths)?;
+        assert_eq!(remaining()?, 0, "retry left a staging entry behind");
         Ok(())
     }
 

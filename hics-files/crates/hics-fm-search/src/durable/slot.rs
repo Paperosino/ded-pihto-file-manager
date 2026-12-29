@@ -44,8 +44,9 @@ pub(super) fn existing(parent: &File, full: bool) -> io::Result<Option<File>> {
     marker(&dir)?;
     Ok(Some(dir))
 }
-pub(super) fn purge_staging(parent: &File) -> Result<()> {
+pub(super) fn purge_staging(parent: &File, cancel: &impl Fn() -> bool) -> Result<()> {
     for entry in fs::Dir::read_from(parent)? {
+        crate::checkpoint(cancel)?;
         let entry = entry?;
         let leaf = entry.file_name();
         if !leaf.to_bytes().starts_with(b".catalog-") {
@@ -64,6 +65,7 @@ pub(super) fn purge_staging(parent: &File) -> Result<()> {
             Err(e) => return Err(e.into()),
         };
         if marker(&dir).is_ok() {
+            crate::checkpoint(cancel)?;
             retire(parent, leaf, &dir)?;
         }
     }
@@ -155,6 +157,60 @@ pub(super) fn make_private(dir: &File, name: &OsStr) -> io::Result<()> {
 mod tests {
     use super::*;
     use hics_fm_vfs::resolution::state_directory;
+    #[test]
+    fn catalog_parent_exchange_never_enters_a_redirected_tree() -> Result<()> {
+        use std::{os::unix::fs::symlink, sync::Barrier, thread};
+        let temp = tempfile::tempdir()?;
+        let root = state_directory(temp.path(), false)?;
+        let live = temp.path().join("live");
+        let parent = state_directory(&live.join("cache"), true)?;
+        let expected = create(&parent, false)?.metadata()?;
+        let foreign = temp.path().join("foreign");
+        create(&state_directory(&foreign.join("cache"), true)?, false)?;
+        symlink(&foreign, temp.path().join("redirect"))?;
+        let exchange =
+            || fs::renameat_with(&root, c"live", &root, c"redirect", RenameFlags::EXCHANGE);
+        let observe = || -> Result<bool> {
+            match state_directory(&live.join("cache"), false) {
+                Ok(pin) => {
+                    let actual = existing(&pin, false)?.ok_or("lost catalog")?.metadata()?;
+                    assert_eq!((actual.dev(), actual.ino()), (expected.dev(), expected.ino()));
+                    Ok(true)
+                },
+                Err(e)
+                    if matches!(
+                        e.raw_os_error(),
+                        Some(libc::ELOOP | libc::ENOTDIR | libc::EAGAIN)
+                    ) =>
+                {
+                    Ok(false)
+                },
+                Err(e) => Err(e.into()),
+            }
+        };
+        exchange()?;
+        assert!(!observe()?, "accepted a symlink ancestor");
+        exchange()?;
+        let start = Barrier::new(2);
+        thread::scope(|scope| -> Result<()> {
+            let mover = scope.spawn(|| -> io::Result<()> {
+                start.wait();
+                for _ in 0..256 {
+                    exchange()?;
+                }
+                Ok(())
+            });
+            start.wait();
+            for _ in 0..256 {
+                observe()?;
+            }
+            mover.join().map_err(|_| io::Error::other("catalog exchange worker failed"))??;
+            Ok(())
+        })?;
+        assert!(observe()?, "original catalog did not return");
+        Ok(())
+    }
+
     #[test]
     fn catalog_retirement_refuses_alias_and_stays_with_locked_parent() -> Result<()> {
         let d = tempfile::tempdir()?;

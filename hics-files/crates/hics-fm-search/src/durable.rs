@@ -378,9 +378,16 @@ fn reopen(
 }
 
 /// # Errors: returns an error when the operation fails.
+#[cfg(test)]
 pub(super) fn purge(guard: &IndexLock) -> Result<()> {
-    slot::purge_staging(&guard.0)?;
+    purge_until(guard, &|| false)
+}
+
+pub(super) fn purge_until(guard: &IndexLock, cancel: &impl Fn() -> bool) -> Result<()> {
+    crate::checkpoint(cancel)?;
+    slot::purge_staging(&guard.0, cancel)?;
     for full in [false, true] {
+        crate::checkpoint(cancel)?;
         recovery::clear_at(&guard.0, full)?;
         if let Some(selected) = slot::existing(&guard.0, full)? {
             slot::retire(&guard.0, slot::name(full), &selected)?;
@@ -849,6 +856,169 @@ fn stored_root(base: &fs::File, full: bool) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod reader_rss {
+        //! Opt-in Linux measurement of Catalog segment reads, independent of file discovery.
+        use super::*;
+        use std::process::Command;
+
+        const GROUPS: u32 = 10;
+        const ROWS: u32 = 10_000;
+        const DOCUMENTS: u32 = GROUPS * ROWS;
+        const MAX_INDEX: u64 = 192 * 1024 * 1024;
+        const CHILD: &str = "HICS_FM_CATALOG_RSS_CHILD";
+        const TEST: &str = "durable::tests::reader_rss::large_catalog";
+        const REPORT: &str = "catalog_reader_rss ";
+
+        fn status_kib(key: &str) -> Result<u64> {
+            let status = fs::read_to_string("/proc/self/status")?;
+            let value =
+                status.lines().find_map(|line| line.strip_prefix(key)).ok_or("missing RSS")?;
+            value
+                .trim()
+                .strip_suffix(" kB")
+                .ok_or("RSS units")?
+                .parse()
+                .map_err(|_| "invalid RSS".into())
+        }
+
+        // Fixed, poorly compressible stored bytes keep the index large without
+        // creating source files. Reconstruct them in the reader to validate each hit.
+        fn payload(id: u32) -> [u8; 1024] {
+            let mut state = u64::from(id) + 1;
+            let mut data = [0; 1024];
+            for chunk in data.chunks_exact_mut(8) {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                chunk.copy_from_slice(&state.to_le_bytes());
+            }
+            data
+        }
+
+        fn build_fixture(parent: &fs::File) -> Result<u64> {
+            let dir = slot::create(parent, false)?;
+            let fields = schema();
+            let group = fields.get_field("parent")?;
+            let key = fields.get_field("file_key")?;
+            let listing = fields.get_field("listing")?;
+            let name = fields.get_field("name_ngram")?;
+            let index = Index::create(Catalog::new(&dir)?, fields, Default::default())?;
+            index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
+            let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
+            // Keep committed segments separate: no transient second copy while merging.
+            writer.set_merge_policy(Box::new(tantivy::merge_policy::NoMergePolicy));
+            for id in 0..DOCUMENTS {
+                let mut doc = TantivyDocument::default();
+                doc.add_bytes(group, (id / ROWS).to_le_bytes().to_vec());
+                doc.add_bytes(key, id.to_le_bytes().to_vec());
+                doc.add_bytes(listing, payload(id).to_vec());
+                doc.add_text(name, format!("item-{id:06}"));
+                writer.add_document(doc)?;
+                if (id + 1) % ROWS == 0 {
+                    writer.commit()?;
+                    if slot::bytes(&dir)? > MAX_INDEX {
+                        return Err("catalog fixture exceeded size limit".into());
+                    }
+                }
+            }
+            writer.wait_merging_threads()?;
+            slot::bytes(&dir).map_err(Into::into)
+        }
+
+        fn measure(parent: &fs::File) -> Result<()> {
+            let dir = slot::existing(parent, false)?.ok_or("missing fixture")?;
+            let bytes = slot::bytes(&dir)?;
+            if bytes == 0 || bytes > MAX_INDEX {
+                return Err("unexpected catalog size".into());
+            }
+            let baseline = status_kib("VmRSS:")?;
+            let peak_before = status_kib("VmHWM:")?;
+            let index = Index::open(Catalog::new(&dir)?)?;
+            let fields = index.schema();
+            let group = fields.get_field("parent")?;
+            let key = fields.get_field("file_key")?;
+            let listing = fields.get_field("listing")?;
+            let reader =
+                index.reader_builder().reload_policy(tantivy::ReloadPolicy::Manual).try_into()?;
+            let searcher = reader.searcher();
+            assert_eq!(searcher.num_docs(), u64::from(DOCUMENTS));
+            let opened = status_kib("VmRSS:")?;
+            let mut seen = vec![false; usize::try_from(DOCUMENTS)?];
+            for bucket in 0..GROUPS {
+                let term = Term::from_field_bytes(group, &bucket.to_le_bytes());
+                let query = TermQuery::new(term, IndexRecordOption::Basic);
+                let rows = usize::try_from(ROWS)?;
+                let hits = searcher.search(&query, &TopDocs::with_limit(rows + 1))?;
+                assert_eq!(hits.len(), rows);
+                for (_, address) in hits {
+                    let doc: TantivyDocument = searcher.doc(address)?;
+                    let raw = doc.get_first(key).and_then(|v| v.as_bytes()).ok_or("missing key")?;
+                    let id = u32::from_le_bytes(raw.try_into().map_err(|_| "invalid key")?);
+                    assert_eq!(id / ROWS, bucket);
+                    assert!(
+                        !std::mem::replace(&mut seen[usize::try_from(id)?], true),
+                        "duplicate hit"
+                    );
+                    let data =
+                        doc.get_first(listing).and_then(|v| v.as_bytes()).ok_or("missing data")?;
+                    if data != payload(id) {
+                        return Err("wrong stored bytes".into());
+                    }
+                }
+            }
+            assert!(seen.iter().all(|hit| *hit), "incomplete result set");
+            let end = status_kib("VmRSS:")?;
+            let peak = status_kib("VmHWM:")?;
+            let segments = searcher.segment_readers().len();
+            assert!(segments >= usize::try_from(GROUPS)?, "missing committed segments");
+            println!(
+                "\n{REPORT}docs={DOCUMENTS} bytes={bytes} segments={segments} baseline_kib={baseline} \
+                 opened_kib={opened} end_kib={end} peak_before_kib={peak_before} peak_kib={peak}"
+            );
+            Ok(())
+        }
+
+        #[test]
+        #[ignore = "explicit disk-backed reader RSS measurement"]
+        fn large_catalog() -> Result<()> {
+            let base = Path::new("/var/tmp/dpfm/tmp");
+            let disk = state_directory(base, false)?;
+            if !matches!(
+                rustix::fs::fstatfs(&disk)?.f_type,
+                libc::BTRFS_SUPER_MAGIC | libc::EXT4_SUPER_MAGIC | libc::XFS_SUPER_MAGIC
+            ) {
+                return Err("catalog measurement requires a local disk".into());
+            }
+            if let Some(path) = env::var_os(CHILD) {
+                let path = PathBuf::from(path);
+                if path.parent() != Some(base) {
+                    return Err("invalid measurement directory".into());
+                }
+                return measure(&state_directory(&path, false)?);
+            }
+            let temp = tempfile::Builder::new()
+                .prefix("catalog-rss-")
+                .permissions(fs::Permissions::from_mode(0o700))
+                .tempdir_in(base)?;
+            let bytes = build_fixture(&state_directory(temp.path(), false)?)?;
+            if bytes == 0 || bytes > MAX_INDEX {
+                return Err("unexpected finished index size".into());
+            }
+            let result = Command::new(env::current_exe()?)
+                .args(["--ignored", "--exact", TEST, "--nocapture"])
+                .env(CHILD, temp.path())
+                .output()?;
+            let stdout = String::from_utf8_lossy(&result.stdout);
+            assert!(result.status.success(), "{result:?}");
+            let marker = format!("{REPORT}docs={DOCUMENTS} bytes={bytes} ");
+            let report =
+                stdout.lines().find(|line| line.starts_with(&marker)).ok_or("no reader report")?;
+            temp.close()?;
+            println!("\n{report}");
+            Ok(())
+        }
+    }
 
     #[test]
     fn quota_recovery_and_purge_stay_with_owner_after_cache_swap() -> Result<()> {

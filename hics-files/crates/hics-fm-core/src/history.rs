@@ -49,6 +49,31 @@ impl NavigationHistory {
         self.cursor = self.visits.len() - 1;
     }
 
+    /// Retained visits in chronological order, oldest first.
+    #[must_use]
+    pub fn visits(&self) -> &[Uri] {
+        &self.visits
+    }
+
+    /// Index of the current visit in [`Self::visits`].
+    #[must_use]
+    pub fn cursor(&self) -> usize {
+        self.cursor
+    }
+
+    /// Seek to a retained visit without discarding the forward branch.
+    ///
+    /// Returns the selected URI, or `None` when `index` is not a retained visit; an invalid
+    /// index leaves the cursor unchanged.
+    #[must_use]
+    pub fn seek(&mut self, index: usize) -> Option<Uri> {
+        if index >= self.visits.len() {
+            return None;
+        }
+        self.cursor = index;
+        self.current().cloned()
+    }
+
     /// Current location, absent before the first visit.
     #[must_use]
     pub fn current(&self) -> Option<&Uri> {

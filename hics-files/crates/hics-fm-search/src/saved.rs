@@ -203,6 +203,9 @@ fn load(dir: &Path) -> Result<DocumentMut> {
     }
 }
 fn rows(doc: &DocumentMut) -> Result<Vec<SavedSearch>> {
+    rows_until(doc, &|| false)
+}
+fn rows_until(doc: &DocumentMut, cancel: &impl Fn() -> bool) -> Result<Vec<SavedSearch>> {
     let Some(item) = doc.get("search") else { return Ok(Vec::new()) };
     let tables = item.as_array_of_tables().ok_or("invalid search list")?;
     if tables.len() > 500 {
@@ -211,6 +214,7 @@ fn rows(doc: &DocumentMut) -> Result<Vec<SavedSearch>> {
     let mut ids = std::collections::BTreeSet::new();
     let mut result = Vec::new();
     for t in tables {
+        crate::checkpoint(cancel)?;
         let row = SavedSearch::parse(t)?;
         if !ids.insert(row.id.clone()) {
             return Err("duplicate saved search ID".into());
@@ -236,6 +240,20 @@ pub fn portable(path: &Path) -> Result<SavedSearch> {
 /// # Errors: returns an error when the operation fails.
 /// Add a validated definition or remove a single ID under a directory lock.
 pub fn update(paths: &super::SearchPaths, id: &str, add: Option<&SavedSearch>) -> Result<()> {
+    update_until(paths, id, add, || false)
+}
+
+/// Stop before publication while keeping any committed update visible.
+///
+/// # Errors
+/// Returns cancellation, invalid definition, lock or persistence errors.
+pub fn update_until(
+    paths: &super::SearchPaths,
+    id: &str,
+    add: Option<&SavedSearch>,
+    cancel: impl Fn() -> bool,
+) -> Result<()> {
+    crate::checkpoint(&cancel)?;
     let dir = paths.config.join("hics-fm");
     if add.is_some() {
         fs::create_dir_all(&dir)?;
@@ -245,8 +263,10 @@ pub fn update(paths: &super::SearchPaths, id: &str, add: Option<&SavedSearch>) -
     }
     let guard = File::open(&dir)?;
     flock(&guard, FlockOperation::NonBlockingLockExclusive)?;
+    crate::checkpoint(&cancel)?;
     let mut doc = load(&dir)?;
-    let existing = rows(&doc)?;
+    crate::checkpoint(&cancel)?;
+    let existing = rows_until(&doc, &cancel)?;
     let pos = existing.iter().position(|row| row.id == id);
     let tables = doc
         .entry("search")
@@ -258,15 +278,59 @@ pub fn update(paths: &super::SearchPaths, id: &str, add: Option<&SavedSearch>) -
         (None, Some(i)) => tables.remove(i),
         _ => return Err("duplicate or unknown saved search ID".into()),
     }
-    rows(&doc)?;
+    rows_until(&doc, &cancel)?;
     let data = doc.to_string();
     if data.len() as u64 > MAX {
         return Err("saved searches exceed size limit".into());
     }
+    crate::checkpoint(&cancel)?;
     let mut tmp = tempfile::NamedTempFile::new_in(&dir)?;
-    tmp.write_all(data.as_bytes())?;
+    for block in data.as_bytes().chunks(64 * 1024) {
+        crate::checkpoint(&cancel)?;
+        tmp.write_all(block)?;
+    }
+    crate::checkpoint(&cancel)?;
     tmp.as_file().sync_all()?;
+    crate::checkpoint(&cancel)?;
     tmp.persist(dir.join("searches.toml"))?;
     guard.sync_all()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cancelled_saved_search_preserves_definition_until_publish() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let paths = crate::SearchPaths::new(root.path().join("config"), root.path().join("cache"))?;
+        let row = SavedSearch {
+            id: "probe".into(),
+            name: "Test".into(),
+            query: "needle".into(),
+            scope: format!("subtree:{}", root.path().display()),
+            icon: "folder-search".into(),
+            show_in_places: false,
+        };
+        update(&paths, "probe", Some(&row))?;
+        let other = SavedSearch { id: "other".into(), ..row };
+        update(&paths, "other", Some(&other))?;
+        let file = paths.config.join("hics-fm/searches.toml");
+        let original = fs::read(&file)?;
+        for stop in 1..=10 {
+            let count = std::cell::Cell::new(0);
+            let result = update_until(&paths, "probe", None, || {
+                count.set(count.get() + 1);
+                count.get() == stop
+            });
+            assert!(matches!(result, Err(crate::SearchError::Cancelled)), "deleted at {stop}");
+            assert_eq!(fs::read(&file)?, original);
+        }
+        update(&paths, "probe", None)?;
+        let rows = list(&paths)?;
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, "other");
+        Ok(())
+    }
 }

@@ -139,28 +139,61 @@ pub fn recent(cancel: impl Fn() -> bool) -> Result<String> {
         return Err("cancelled".into());
     }
     let data = data_root()?;
-    let file = match record::directory(&data, false).and_then(|dir| record::source(&dir)) {
+    let directory = record::directory(&data, false);
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
+    let file = match directory.and_then(|dir| record::source(&dir)) {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return parse(&[], &cancel),
         Err(e) => return Err(e.into()),
     };
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
     if !file.metadata()?.is_file() {
         return Err("invalid XBEL source".into());
     }
+    read_recent(file, &cancel)
+}
+
+fn read_recent(source: impl Read, cancel: &impl Fn() -> bool) -> Result<String> {
+    let mut source = source.take(BYTES);
     let mut buf = Vec::new();
-    file.take(BYTES + 1).read_to_end(&mut buf)?;
-    let n = buf.len().min(usize::try_from(BYTES)?);
-    buf.truncate(n);
-    parse(&buf, &cancel)
+    let mut block = [0; 8192];
+    loop {
+        if cancel() {
+            return Err(SearchError::Cancelled);
+        }
+        match source.read(&mut block) {
+            Ok(0) => return parse(&buf, cancel),
+            Ok(n) => buf.extend_from_slice(&block[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
 }
 
 /// # Errors: returns an error when the operation fails.
 /// Capture a fresh identity for reveal only, never for a mutation.
 pub fn recent_target(address: &str) -> Result<String> {
+    recent_target_until(address, || false)
+}
+
+/// Resolve a recent entry, discarding a late observation after cancellation.
+///
+/// # Errors
+/// Returns cancellation, URI, metadata or presentation errors.
+pub fn recent_target_until(address: &str, cancel: impl Fn() -> bool) -> Result<String> {
+    checkpoint(&cancel)?;
     let uri = Uri::parse(address)?;
     let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
-    let meta = hics_fm_backend_local::linux::recent_metadata(&uri)?;
-    Ok(hit(path, &meta)?.to_string())
+    checkpoint(&cancel)?;
+    let meta = hics_fm_backend_local::linux::recent_metadata(&uri);
+    checkpoint(&cancel)?;
+    let result = hit(path, &meta?)?.to_string();
+    checkpoint(&cancel)?;
+    Ok(result)
 }
 
 fn data_root() -> Result<PathBuf> {
@@ -179,6 +212,53 @@ fn data_root() -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recent_cancellation_stops_before_next_read() {
+        use std::{cell::Cell, io};
+
+        struct ShortRead<'a>(&'a Cell<usize>);
+        impl Read for ShortRead<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                self.0.set(self.0.get() + 1);
+                match self.0.get() {
+                    1 => Err(io::ErrorKind::Interrupted.into()),
+                    2 => b"<xbel/>".as_slice().read(buf),
+                    _ => Ok(0),
+                }
+            }
+        }
+
+        for stop in 0..=2 {
+            let reads = Cell::new(0);
+            let result = read_recent(ShortRead(&reads), &|| reads.get() >= stop);
+            assert_eq!(reads.get(), stop);
+            assert!(matches!(result, Err(SearchError::Cancelled)), "stop={stop}: {result:?}");
+        }
+        let reads = Cell::new(0);
+        let retry = read_recent(ShortRead(&reads), &|| false);
+        assert!(retry.is_ok(), "retry failed: {retry:?}");
+        assert_eq!(reads.get(), 3);
+    }
+
+    #[test]
+    fn cancelled_recent_target_rejects_late_metadata_and_allows_retry() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("entry");
+        fs::write(&path, "data")?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        for stop in 1..=4 {
+            let count = std::cell::Cell::new(0);
+            let result = recent_target_until(uri.as_str(), || {
+                count.set(count.get() + 1);
+                count.get() == stop
+            });
+            assert!(matches!(result, Err(SearchError::Cancelled)), "late hit at {stop}");
+            assert_eq!(count.get(), stop);
+        }
+        assert!(!recent_target(uri.as_str())?.is_empty(), "retry lost target");
+        Ok(())
+    }
+
     #[test]
     fn recent_reveal_checks_pinned_target_but_reports_symlink_identity() -> Result<()> {
         use std::os::unix::fs::symlink;

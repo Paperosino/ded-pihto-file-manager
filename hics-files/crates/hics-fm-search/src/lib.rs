@@ -24,7 +24,7 @@ mod recent;
 pub mod saved;
 pub use backend::SearchBackend;
 pub use recent::history_enabled;
-pub use recent::{recent, recent_target, record_recent};
+pub use recent::{recent, recent_target, recent_target_until, record_recent};
 mod content;
 pub use background::{maintain, on_battery};
 mod documents;
@@ -612,9 +612,26 @@ pub fn follow(
 /// # Errors: returns an error when the operation fails.
 /// Remove only the catalog slots owned by this version, under the writer lock.
 pub fn clear_index(paths: &SearchPaths) -> Result<()> {
+    clear_index_until(paths, || false)
+}
+
+fn checkpoint(cancel: &impl Fn() -> bool) -> Result<()> {
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
+    Ok(())
+}
+
+/// Stop before retiring the next owned slot. Already retired slots stay removed.
+///
+/// # Errors
+/// Returns cancellation or a failure to lock or retire a catalog.
+pub fn clear_index_until(paths: &SearchPaths, cancel: impl Fn() -> bool) -> Result<()> {
+    checkpoint(&cancel)?;
     let cache = private_cache(paths)?;
+    checkpoint(&cancel)?;
     let guard = durable::exclusive(&cache)?;
-    durable::purge(&guard)
+    durable::purge_until(&guard, &cancel)
 }
 /// # Errors: returns an error when the operation fails.
 /// Logical bytes per root across the two published Tantivy catalogs.
