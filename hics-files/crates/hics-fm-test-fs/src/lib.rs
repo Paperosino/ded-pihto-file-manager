@@ -39,6 +39,45 @@ pub enum FixtureError {
     Invalid(&'static str),
 }
 
+/// Use the runner's private TMPDIR when set. Never silently retry a bad
+/// configured path on a different filesystem or default to a RAM-backed /tmp.
+pub fn disk_scratch() -> std::io::Result<std::path::PathBuf> {
+    let path = std::env::var_os("TMPDIR")
+        .map_or_else(|| std::path::PathBuf::from("/var/tmp"), std::path::PathBuf::from);
+    checked_scratch(&path)
+}
+
+fn checked_scratch(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    if !path.is_absolute() || !path.is_dir() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "TMPDIR must be an existing absolute directory",
+        ));
+    }
+    let path = std::fs::canonicalize(path)?;
+    verify_storage(&path).map_err(std::io::Error::other)?;
+    Ok(path)
+}
+
+fn verify_storage(path: &std::path::Path) -> Result<(), FixtureError> {
+    let output = std::process::Command::new("findmnt")
+        .args(["--noheadings", "--output", "FSTYPE", "--target"])
+        .arg(path)
+        .output()?;
+    if !output.status.success() {
+        return Err(FixtureError::Invalid("findmnt could not verify fixture storage"));
+    }
+    let filesystem = std::str::from_utf8(&output.stdout)?.trim();
+    if filesystem.is_empty()
+        || filesystem.split_whitespace().any(|kind| matches!(kind, "tmpfs" | "ramfs"))
+    {
+        return Err(FixtureError::Invalid(
+            "fixtures require verified disk storage, never tmpfs/ramfs",
+        ));
+    }
+    Ok(())
+}
+
 /// Resolve an explicitly configured, distinct disk filesystem without creating files.
 /// Missing optional coverage is recorded; invalid explicit configuration is an error.
 pub fn verified_second_filesystem(
@@ -59,21 +98,7 @@ pub fn verified_second_filesystem(
             "HICS_FM_TEST_SECOND_FS must name an existing directory",
         ));
     }
-    let output = std::process::Command::new("findmnt")
-        .args(["--noheadings", "--output", "FSTYPE", "--target"])
-        .arg(&path)
-        .output()?;
-    if !output.status.success() {
-        return Err(FixtureError::Invalid("findmnt could not verify HICS_FM_TEST_SECOND_FS"));
-    }
-    let filesystem = std::str::from_utf8(&output.stdout)?.trim();
-    if filesystem.is_empty()
-        || filesystem.split_whitespace().any(|kind| matches!(kind, "tmpfs" | "ramfs"))
-    {
-        return Err(FixtureError::Invalid(
-            "HICS_FM_TEST_SECOND_FS must be verified disk storage, never tmpfs/ramfs",
-        ));
-    }
+    verify_storage(&path)?;
     if std::fs::metadata(first)?.dev() == std::fs::metadata(&path)?.dev() {
         return Err(FixtureError::Invalid("HICS_FM_TEST_SECOND_FS must have a distinct st_dev"));
     }
@@ -113,6 +138,28 @@ macro_rules! disk_guard {
 #[cfg(test)]
 mod tests {
     use std::{fs, os::unix::fs::symlink};
+
+    #[test]
+    fn scratch_rejects_misconfiguration_without_fallback() -> std::io::Result<()> {
+        let base = super::disk_scratch()?;
+        let root = tempfile::tempdir_in(&base)?;
+        assert_eq!(super::checked_scratch(root.path())?, root.path());
+        assert!(
+            super::checked_scratch(std::path::Path::new(".")).is_err(),
+            "relative scratch path was accepted"
+        );
+        assert!(
+            super::checked_scratch(&root.path().join("missing")).is_err(),
+            "missing scratch directory was accepted"
+        );
+        let file = root.path().join("file");
+        fs::write(&file, b"data")?;
+        assert!(
+            super::checked_scratch(&file).is_err(),
+            "regular file was accepted as scratch directory"
+        );
+        Ok(())
+    }
 
     #[test]
     fn only_a_missing_entry_counts_as_absent() -> std::io::Result<()> {

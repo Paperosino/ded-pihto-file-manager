@@ -104,7 +104,7 @@ fn capture(path: &Path) -> Result<LocalIdentity, Box<dyn std::error::Error>> {
 #[test]
 fn replacement_is_refused_before_creating_any_trash_entry() -> Result<(), Box<dyn std::error::Error>>
 {
-    let fixture = tempfile::tempdir_in("/var/tmp/dpfm")?;
+    let fixture = tempfile::tempdir_in(hics_fm_test_fs::disk_scratch()?)?;
     let source = fixture.path().join("selected");
     let saved = fixture.path().join("saved");
     fs::write(&source, b"selected")?;
@@ -126,7 +126,7 @@ fn replacement_is_refused_before_creating_any_trash_entry() -> Result<(), Box<dy
 #[test]
 fn missing_leaf_and_parent_report_the_requested_source_changed()
 -> Result<(), Box<dyn std::error::Error>> {
-    let fixture = tempfile::tempdir_in("/var/tmp/dpfm")?;
+    let fixture = tempfile::tempdir_in(hics_fm_test_fs::disk_scratch()?)?;
     let parent = fixture.path().join("parent");
     fs::create_dir(&parent)?;
     let source = parent.join("selected");
@@ -151,7 +151,7 @@ fn missing_leaf_and_parent_report_the_requested_source_changed()
 #[test]
 fn symlink_observation_pins_the_link_and_not_its_referent() -> Result<(), Box<dyn std::error::Error>>
 {
-    let fixture = tempfile::tempdir_in("/var/tmp/dpfm")?;
+    let fixture = tempfile::tempdir_in(hics_fm_test_fs::disk_scratch()?)?;
     let source = fixture.path().join("link");
     let target = fixture.path().join("target");
     fs::write(&target, b"referent")?;
@@ -531,7 +531,7 @@ mod info_bounds {
 
     fn fixture() -> io::Result<tempfile::TempDir> {
         // Never use the host trash or the machine's /tmp tmpfs.
-        tempfile::tempdir_in("/var/tmp/dpfm")
+        tempfile::tempdir_in(hics_fm_test_fs::disk_scratch()?)
     }
 
     fn exact_limit_body() -> Result<Vec<u8>, std::num::TryFromIntError> {

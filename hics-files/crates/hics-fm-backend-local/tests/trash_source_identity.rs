@@ -45,13 +45,13 @@ fn checked_trash_acceptance_in_private_process() -> TestResult {
     // Explicit disk scratch: do not let tempfile fall back to a RAM-backed /tmp.
     let fixture = tempfile::Builder::new()
         .prefix("checked-trash-identity-")
-        .tempdir_in("/var/tmp/dpfm/tmp")?;
+        .tempdir_in(hics_fm_test_fs::disk_scratch()?)?;
     let output = Command::new(std::env::current_exe()?)
         .args(["--exact", "checked_trash_acceptance_in_private_process", "--nocapture"])
         .env("HICS_CHECKED_TRASH_FIXTURE", fixture.path())
         .env("XDG_DATA_HOME", fixture.path().join("data"))
         .env("HOME", fixture.path())
-        .env("TMPDIR", "/var/tmp/dpfm/tmp")
+        .env("TMPDIR", fixture.path())
         .output()?;
     assert!(
         output.status.success(),

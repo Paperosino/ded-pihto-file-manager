@@ -1088,6 +1088,55 @@ mod tests {
             }
         }
 
+        // GIO reads the shared MIME database once per process. Isolate both
+        // equal-weight glob candidates, including on hosts with only Publisher.
+        #[test]
+        fn public_key_and_publisher_magic() -> Result<(), Box<dyn std::error::Error>> {
+            use std::{fs, process::Command};
+            const CHILD: &str = "HICS_TEST_PUB_MIME_CHILD";
+            if let Some(dir) = std::env::var_os(CHILD) {
+                let bytes = fs::read(std::path::Path::new(&dir).join("mime/mime.cache"))?;
+                let db = MimeCache::parse(bytes).map_err(|e| format!("{e:?}"))?;
+                for (data, expected) in [
+                    ("ssh-rsa fixture", "text/x-ssh-public-key"),
+                    ("publisher control", "application/vnd.ms-publisher"),
+                ] {
+                    assert_eq!(
+                        resolve(Some(&db), ObjectKind::File, "key.pub", Some(data.as_bytes())),
+                        expected
+                    );
+                }
+                println!("pub-magic-both-verified");
+                return Ok(());
+            }
+            let root = tempfile::tempdir_in(hics_fm_test_fs::disk_scratch()?)?;
+            let dir = root.path();
+            let mime = dir.join("mime");
+            fs::create_dir_all(mime.join("packages"))?;
+            fs::create_dir(dir.join("empty"))?;
+            fs::write(
+                mime.join("packages/pub.xml"),
+                r#"<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+<mime-type type="application/vnd.ms-publisher"><glob pattern="*.pub"/><magic><match type="string" offset="0" value="publisher "/></magic></mime-type>
+<mime-type type="text/x-ssh-public-key"><glob pattern="*.pub"/><magic><match type="string" offset="0" value="ssh-rsa "/></magic></mime-type>
+</mime-info>"#,
+            )?;
+            let run = |cmd: &mut Command| {
+                cmd.env("XDG_DATA_HOME", dir).env("XDG_DATA_DIRS", dir.join("empty")).output()
+            };
+            let compiled = run(Command::new("update-mime-database").arg(&mime))?;
+            assert!(compiled.status.success(), "{compiled:?}");
+            let output = run(Command::new(std::env::current_exe()?)
+                .args(["public_key_and_publisher_magic", "--nocapture"])
+                .env(CHILD, dir))?;
+            assert!(
+                output.status.success()
+                    && String::from_utf8_lossy(&output.stdout).contains("pub-magic-both-verified"),
+                "{output:?}"
+            );
+            Ok(())
+        }
+
         #[test]
         fn ambiguous_suffixes_use_matching_magic_without_replacing_unique_names() {
             let Some(db) = cache() else { return };
@@ -1104,7 +1153,6 @@ mod tests {
                 ("board.dts", "/dts-v1/;", "text/x-devicetree-source"),
                 ("board.gbr", "G04 test", "application/vnd.gerber"),
                 ("music.m3u8", "#EXTM3U\n#EXT-X-TARGETDURATION:1", "application/vnd.apple.mpegurl"),
-                ("key.pub", "ssh-rsa fixture", "text/x-ssh-public-key"),
                 ("mesh.obj", "mtllib mesh.mtl", "model/obj"),
                 ("vpn.pcf", "[main]\nAuthType=1", "application/x-cisco-vpn-settings"),
             ] {
@@ -1114,6 +1162,17 @@ mod tests {
                     "wrong type for {name}"
                 );
             }
+            // shared-mime-info 2.4 on Mint only registers Publisher.
+            // Keep the installed-database check as well as the fixed pair above.
+            let expected = if db.name_match("key.pub").is_some_and(|(_, tied)| tied) {
+                "text/x-ssh-public-key"
+            } else {
+                "application/vnd.ms-publisher"
+            };
+            assert_eq!(
+                resolve(Some(&db), ObjectKind::File, "key.pub", Some(b"ssh-rsa fixture")),
+                expected
+            );
             assert_eq!(db.by_suffix("Sample.C").as_deref(), Some("text/x-c++src"));
             assert_eq!(db.by_suffix("Sample.c").as_deref(), Some("text/x-csrc"));
             assert_eq!(db.by_suffix("Sample.PnG").as_deref(), Some("image/png"));
