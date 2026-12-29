@@ -11677,6 +11677,9 @@
         "docs/implementation/audits/criteria/REQ-KBD-131.json",
         "docs/implementation/audits/keyboard-693cd117.md",
         "docs/implementation/FILE_ACTIONS.md",
+        "docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md",
+        "qa/keyboard/storage-devices.cpp",
+        "qa/keyboard/storage-devices.py",
         "qa/keyboard/extended.sh",
         "qa/keyboard/all.sh",
         "qa/keyboard/navigation-keys.cpp",
@@ -11685,7 +11688,7 @@
         "qa/keyboard/equivalence.py",
         "docs/implementation/audits/fast29-keyboard-plan.md"
       ],
-      "remaining": "После отдельных успешных проверок 11 сценариев на двух сборках нужен единый прогон с восемью сценами GUI. Для §8.2 остаются эквиваленты перетаскивания, управление прерванной операцией и конфликтами, монтирование и авторизация, полный цикл сохранённых запросов и свойств, порталы и действия расширений. Достижимость запуска из §8.2.7 проверять отдельно от нормативов производительности."
+      "remaining": "После отдельных успешных проверок 11 сценариев на двух сборках нужен единый прогон с восемью сценами GUI. Для §8.2 остаются эквиваленты перетаскивания, управление прерванной операцией и конфликтами, открытие через SFTP FUSE и отмена передачи ста фотографий MTP, полный цикл сохранённых запросов и свойств, порталы и действия расширений. Достижимость запуска из §8.2.7 проверять отдельно от нормативов производительности."
     },
     {
       "id": "REQ-KBD-132",

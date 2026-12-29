@@ -17,7 +17,18 @@ if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
 fi
 rootdir=/var/tmp/dpfm
 [[ -O $rootdir && ! -L $rootdir && $(findmnt -n -o FSTYPE -T "$rootdir") == btrfs ]]
-export CARGO_TARGET_DIR="$rootdir/target-base" TMPDIR="$rootdir/tmp" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+# Optional second pass. Keep the same QA lock, build cache and scratch disk as the caller.
+work_root=$rootdir
+if [[ ${HICS_KBD_MTP:-0} == 1 ]]; then
+    [[ ${HICS_NATIVE_ONLY:-0} == 6 ]]
+    work_root=$(realpath -e "${TMPDIR:?private disk-backed scratch required}")
+    [[ -O $work_root && $(stat -c %a "$work_root") == 700 ]]
+    [[ $(findmnt -no FSTYPE -T "$work_root") =~ ^(ext4|btrfs)$ ]]
+    export TMPDIR=$work_root CARGO_TARGET_DIR="$work_root/target-main"
+else
+    export CARGO_TARGET_DIR="$rootdir/target-base" TMPDIR="$rootdir/tmp"
+fi
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 if [[ $CARGO_BUILD_JOBS != 1 ]]; then export CARGO_BUILD_JOBS=2; fi
 # A batch driver can already own this lock. Reopening its inode would
 # contend with the parent until timeout. Always acquire the exclusive lock,
@@ -48,7 +59,7 @@ if [[ -n $sshfs_package ]];then
     digest=$(pacman -Sp --print-format '%h' extra/sshfs | tail -1)
     [[ $(sha256sum "$sshfs_package" | cut -d' ' -f1) == "$digest" ]]
 fi
-work=$(mktemp -d "$rootdir/mounts.XXXXXXXX")
+work=$(mktemp -d "$work_root/mounts.XXXXXXXX")
 echo "Guest output in $work/boot.log"
 cd "$work"
 trap 'rm -r -- "$work/root" "$work/disk" "$work/data" 2>/dev/null || true' EXIT
@@ -127,6 +138,12 @@ if [[ ${HICS_NATIVE_ONLY:-0} == 6 || ${HICS_NFS_SQUASH:-0} == 1 ]];then
     mapfile -t qtplugins < <(find root/usr/lib/qt6 -name '*.so')
     extra+=("${qtplugins[@]}")
     if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]]; then touch root/native-only root/picker-guest; fi
+    if [[ ${HICS_KBD_MTP:-0} == 1 ]]; then
+        g++ -std=c++20 -shared -fPIC -Wall -Wextra -Werror "$OLDPWD/qa/keyboard/storage-devices.cpp" \
+            -o root/usr/lib/volume-keys.so $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+        extra+=(root/usr/lib/volume-keys.so)
+        python3 -B "$OLDPWD/scripts/view_profile.py" root/var/tmp/dpfm/mtp-keys/config
+    fi
 fi
 for i in root/usr/bin/* "${extra[@]}";do [[ $i == root/usr/bin/loopback ]] || ldd "$i";done|awk '/=> \//{print $3} /^\s*\//{print $1}'|grep -v ld-linux|sort -u|xargs -r cp -L -t root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
@@ -303,6 +320,20 @@ if [[ -f /picker-guest ]];then
     export HICS_FM_EXPECTED_ROWS=3 HICS_FM_SMOKE_OUTPUT="$base/frame" HICS_FM_REDUCED_MOTION=1
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$base/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$base/no-system"
     timeout 40 setpriv --reuid=65534 --regid=65534 --clear-groups hics-fm-app --smoke-test
+    if [[ -f /usr/lib/volume-keys.so ]]; then
+        # The mouse picker proof and its downloaded file stay intact.
+        base=/var/tmp/dpfm/mtp-keys
+        mkdir -p "$base"/{home,run,cache,data,state,scratch}
+        touch "$base"/home/{a,b,c}
+        chmod 700 "$base"/run
+        chown -R 65534:65534 "$base"
+        export HOME="$base/home" XDG_RUNTIME_DIR="$base/run" XDG_CONFIG_HOME="$base/config"
+        export XDG_CACHE_HOME="$base/cache" XDG_STATE_HOME="$base/state" XDG_DATA_HOME="$base/data"
+        export TMPDIR="$base/scratch" HICS_KBD_CAMERA=1
+        unset HICS_FM_SMOKE_BATCH_RENAME HICS_FM_TEST_FLOW HICS_FM_EXPECTED_ROWS HICS_FM_SMOKE_OUTPUT
+        timeout 30 setpriv --reuid=65534 --regid=65534 --clear-groups bash -c \
+            'export LD_PRELOAD=/usr/lib/volume-keys.so; exec hics-fm-app'
+    fi
     echo MOUNTS-PASS > /completed
     sync
     exit 0
@@ -453,7 +484,12 @@ if [[ -n $mtp_package ]]; then
            debugfs -R 'dump /var/tmp/dpfm/mtp-gui/frame.network.png picker.png' disk 2>/dev/null
            debugfs -R 'dump /var/tmp/dpfm/mtp-gui/home/camera.txt picked.txt' disk 2>/dev/null
            cmp data/DCIM/Album/camera.txt picked.txt
-           test -s picker.png ;;
+           test -s picker.png
+           if [[ ${HICS_KBD_MTP:-0} == 1 ]]; then
+               [[ $(grep -c '^PASS: keyboard MTP DCIM/Album/camera.txt' boot.log) == 1 ]]
+               debugfs -R 'dump /var/tmp/dpfm/mtp-keys/home/camera.txt keys.txt' disk 2>/dev/null
+               cmp data/DCIM/Album/camera.txt keys.txt
+           fi ;;
         5) grep -q '^PASS: 100 JPEG fixtures' boot.log ;;
         4) cmp data/large.bin data/HICS-*/large.bin
            echo "PASS: USB round-trip 100 MB"

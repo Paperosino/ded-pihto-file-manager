@@ -1573,9 +1573,7 @@ Dialog {
                 required property int index
                 readonly property int sourceIndex: remoteList.sourceRow(index)
                 readonly property bool revealed: dialog.highlightedRows.includes(sourceIndex)
-                Keys.onReturnPressed: onClicked()
-                Keys.onEnterPressed: onClicked()
-                onClicked: {
+                function activateRemote() {
                     remoteList.currentIndex = index;
                     if (dialog.cameraListing && !modelData.folder) {
                         if (cameraDownload.visible)
@@ -1583,6 +1581,9 @@ Dialog {
                     } else
                         dialog.visitRemote(sourceIndex);
                 }
+                Keys.onReturnPressed: activateRemote()
+                Keys.onEnterPressed: activateRemote()
+                onClicked: activateRemote()
                 width: ListView.view.width
                 height: Math.max(Theme.touchTargetSize, Theme.scaled(48))
                 objectName: "remoteItem-" + sourceIndex

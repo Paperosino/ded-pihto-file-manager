@@ -163,7 +163,7 @@ class Manager(dbus.service.Object):
             for name, system in [('test', False), ('system', True)]}
 
 
-def run_storage(env, binary, case):
+def run_storage(env, binary, case, *, keyboard=None):
     pressure = os.environ.get("HICS_FM_TEST_NETWORK_PRESSURE") == "1"
     if pressure:
         env.update(HICS_FM_TEST_NETWORK_PRESSURE="1", HICS_FM_POOL_BLOCKING="8")
@@ -207,8 +207,10 @@ def run_storage(env, binary, case):
             drive.volume = manager.volume
             loop = GLib.MainLoop()
             deadline = time.monotonic() + 42
+            command = [binary, '--smoke-test'] if keyboard is None else [binary]
+            client = env if keyboard is None else dict(env, LD_PRELOAD=str(keyboard))
             with (case / 'storage.log').open('wb') as log, subprocess.Popen(
-                    [binary, '--smoke-test'], env=env, stdout=log, stderr=log) as app:
+                    command, env=client, stdout=log, stderr=log) as app:
                 def poll():
                     if app.poll() is None and time.monotonic() < deadline:
                         return True
@@ -230,7 +232,13 @@ def run_storage(env, binary, case):
             subprocess.run([scanner, case / 'storage.log', diagnostic], check=True)
             fixture_check(status, '==', 0)
             fixture_check(app.returncode, '==', 0)
-            fixture_check(b'PASS: private storage lifecycle' in data, invariant='storage lifecycle')
+            if keyboard is None:
+                fixture_check(b'PASS: private storage lifecycle' in data, invariant='storage lifecycle')
+            else:
+                marker = b'PASS: keyboard mount denied retry busy unmount eject'
+                fixture_check(data.splitlines().count(marker), '==', 1)
+                for error in (b'hics-fm-qml:', b'Ambiguous shortcut', b'Binding loop'):
+                    fixture_check(error, 'not in', data)
             if pressure:
                 fixture_check(b'PASS cancelled queued server connection' in data,
                               invariant='cancel a queued server request using the toolbar')
