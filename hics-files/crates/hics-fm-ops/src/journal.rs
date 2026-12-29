@@ -1,5 +1,6 @@
 //! journal module for src.
 use crate::journal_clock::format_timestamp;
+use capacity::Reservation;
 use hics_fm_core::Uri;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -336,7 +337,7 @@ pub struct Journal {
     tail_offset: Option<usize>,
     poisoned: bool,
     read_only: bool,
-    reservations: BTreeMap<OpId, (usize, usize)>,
+    reservations: BTreeMap<OpId, Reservation>,
 }
 impl TryFrom<String> for OpId {
     type Error = ulid::DecodeError;
@@ -494,10 +495,11 @@ impl Journal {
     /// or an explicit final barrier. Ordinary append never defers a Commit.
     pub(crate) fn append_window_commit(&mut self, event: Event) -> Result<(), JournalError> {
         if !matches!(event.kind, EventKind::Commit { items: 1, .. })
-            || !self.events.iter().rev().any(|e| {
-                e.op == event.op
-                    && matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
-            })
+            || (self.window_begin(event.op).is_none()
+                && !self.events.iter().rev().any(|e| {
+                    e.op == event.op
+                        && matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+                }))
         {
             return Err(JournalError::Invalid("expected a file copy commit"));
         }
@@ -525,8 +527,8 @@ impl Journal {
         }
         // Reservation admission checked the entire segment, including other
         // writers' slots. Consuming our own bytes cannot increase that sum.
-        if let Some(&(events, size)) = self.reservations.get(&event.op) {
-            if events == 0 || size < bytes.len() {
+        if let Some(slot) = self.reservations.get(&event.op) {
+            if slot.events == 0 || slot.bytes < bytes.len() {
                 return Err(JournalError::Capacity);
             }
         } else {
@@ -542,9 +544,9 @@ impl Journal {
         let boundary = boundary
             && !matches!(event.kind, EventKind::CopyPart { index, count, .. } if index + 1 < count);
         self.write_records(bytes, boundary && !defer)?;
-        if let Some((events, size)) = self.reservations.get_mut(&event.op) {
-            *events -= 1;
-            *size -= bytes.len();
+        if let Some(slot) = self.reservations.get_mut(&event.op) {
+            slot.events -= 1;
+            slot.bytes -= bytes.len();
         }
         if matches!(
             event.kind,

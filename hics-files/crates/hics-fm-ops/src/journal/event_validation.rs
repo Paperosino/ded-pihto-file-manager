@@ -2,7 +2,32 @@
 use super::*;
 
 impl Journal {
-    // A copy window writes all 64 Begins before its first Step. A unique
+    pub(super) fn window_begin(&self, op: OpId) -> Option<&Event> {
+        let index = self.reservations.get(&op)?.window_begin?;
+        self.events.get(index).filter(|e| {
+            e.op == op
+                && e.v == 1
+                && e.retirement.is_none()
+                && matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+        })
+    }
+
+    // Only live CopyFile reservations can supply a unique, checked Begin.
+    // Its fields determine permissions, archive evidence and warning policy.
+    // State and step ordering are still checked against states and last_steps.
+    fn validation_inputs(&self, event: &Event) -> &[Event] {
+        if event.v == 1
+            && event.retirement.is_none()
+            && matches!(event.kind, EventKind::StepDone { .. } | EventKind::Commit { .. })
+        {
+            if let Some(begin) = self.window_begin(event.op) {
+                return std::slice::from_ref(begin);
+            }
+        }
+        self.validation_history(event)
+    }
+
+    // A copy window writes all Begins before its first Step. A unique
     // accepted Begin still starts the complete history of that op, including
     // after replay and rotation. Keep the whole suffix, not just the adjacent
     // step. Retirement and rename batch validation may refer to other ops.
@@ -46,7 +71,7 @@ impl Journal {
         {
             return Err(JournalError::Invalid("rotation requires a copy intent"));
         }
-        let history = self.validation_history(event);
+        let history = self.validation_inputs(event);
         validation::copy_and_archive_event_valid(history, event)?;
         if let Some([root, member]) = event.trash_chain {
             let valid = match &event.kind {
@@ -87,8 +112,7 @@ impl Journal {
                 return Err(JournalError::Invalid("missing permission intent"));
             },
             EventKind::StepDone { observed, created, step, tmp, unsafe_direct } => {
-                let intent = self
-                    .events
+                let intent = history
                     .iter()
                     .rev()
                     .find(|e| e.op == event.op && matches!(e.kind, EventKind::Begin { .. }))

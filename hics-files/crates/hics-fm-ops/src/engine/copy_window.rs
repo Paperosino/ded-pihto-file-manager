@@ -34,8 +34,14 @@ impl WindowLog {
 }
 
 impl OperationEngine {
+    /// Maximum number of files per local access probe and strict copy window.
+    pub const COPY_PROBE_FILES: usize = 64;
+    /// Coalesce up to four probes when rotating a normal copy journal.
+    pub const COPY_ROTATION_FILES: usize = 4 * Self::COPY_PROBE_FILES;
+
     /// # Errors: returns an error when the operation fails.
-    /// Submit up to 64 captured files sharing one pinned destination.
+    /// Submit captured files sharing one pinned destination. Extended windows
+    /// require normal policy, a full history and successful group admission.
     /// Results are an ordered prefix, including the first attempted error.
     /// A short prefix means that the untouched suffix requires fresh per-item
     /// decisions. Never replay a returned result, even on cancellation.
@@ -57,8 +63,11 @@ impl OperationEngine {
             return Ok(declined("missing_directory"));
         };
         let mut bytes = 0u64;
-        let mut targets = std::collections::HashSet::with_capacity(count.min(64));
-        if !(2..=64).contains(&requests.len())
+        let extended = count > Self::COPY_PROBE_FILES;
+        let mut targets =
+            std::collections::HashSet::with_capacity(count.min(Self::COPY_ROTATION_FILES));
+        if !(2..=Self::COPY_ROTATION_FILES).contains(&count)
+            || (extended && requests.iter().any(|r| r.2.strict_durability))
             || !directory.is_local()
             || !requests.iter().all(|(source, target, options, size)| {
                 bytes = bytes.saturating_add(*size);
@@ -163,12 +172,15 @@ impl OperationEngine {
                         } else {
                             VecDeque::new()
                         };
-                        if prepared.is_empty() && !recent.is_empty() {
+                        if !extended && prepared.is_empty() && !recent.is_empty() {
                             journal.prepare_copy_slots(&recent, requests.len())?;
                         }
                         Ok((requests, prepared))
                     })
                     .await?;
+                if extended && remaining.is_empty() {
+                    return Ok(declined("rotation_unavailable"));
+                }
                 pending_commit.grouped = !remaining.is_empty();
                 pending_commit.deferred.reserve(remaining.len());
                 pending_commit.remaining = remaining;
@@ -203,15 +215,7 @@ impl OperationEngine {
             if !remaining.is_empty() || !deferred.is_empty() {
                 let fence = engine
                     .journal(move |journal| {
-                        for (op, _) in remaining {
-                            journal.append(Event::new(
-                                op,
-                                EventKind::Abort {
-                                    reason: "copy window stopped before execution".into(),
-                                },
-                            )?)?;
-                        }
-                        journal.sync_for_recovery()?;
+                        journal.finish_copy_window(remaining.into_iter().map(|(op, _)| op))?;
                         Ok(())
                     })
                     .await;

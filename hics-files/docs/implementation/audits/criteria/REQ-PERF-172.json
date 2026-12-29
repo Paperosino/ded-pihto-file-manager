@@ -227,11 +227,15 @@
       "reason": "F5 normal 1489 мс при бюджете 250 мс, 87 синхронизаций журнала.",
       "observed": "Release F5 normal с прогрессом 1783 мс при бюджете 250 мс, 79 групп, 159 синхронизаций журнала.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-      "check": "Замеры",
+      "check": "scripts/f5_journal_series.py на выделенном стенде, привязка журналов и серии к интеграционному SHA. script:copy-perf проверяет анализатор, script:batch-trace подтверждает способ передачи отдельно от времени.",
       "probes": [
         "script:copy-perf",
-        "script:grouped-copy"
-      ]
+        "script:grouped-copy",
+        "gui:COPY",
+        "script:batch-trace",
+        "script:long-pause"
+      ],
+      "expected": "5000 × 4096 байт через F5 с прогрессом за ≤250 мс на эталоне §3 и §4 docs/spec/19-performance.md."
     },
     {
       "condition": "Ротация журнала групп F5 с проверкой завершённости каждой строки",
@@ -240,10 +244,40 @@
       "expected": "Сохранить точные байты, отказы и барьеры при F5 ≤250 мс.",
       "observed": "926a06ae. Поиск LF 6,38 → 1,61 мс на синтетических данных. Проверены 640 сочетаний длины и смещения с LF и без него.",
       "verdict": "NOT RUN",
-      "probes": [],
+      "probes": [
+        "rust:hics-fm-ops:journal::retention::tests::record_length_requires_a_terminator_at_every_alignment",
+        "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset",
+        "rust:hics-fm-ops:journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf",
+        "script:barriers-normal",
+        "script:copy-perf"
+      ],
       "basis": "",
       "reason": "Ожидаются совместная release-сборка и сквозные замеры на эталонном стенде."
+    },
+    {
+      "condition": "Ротация заполненного журнала normal при совмещении до четырёх групп доступа",
+      "expected": "Сохранить политику каждого ID и порядок шагов. После обрыва восстановить 256 намерений либо точный незавершённый хвост. На серии 5000 × 4096 сверить 500 сохранённых операций с общей отменой и измерить барьеры и время F5.",
+      "observed": "Локально проверен анализатор синтетических данных. Для текущей реализации отсутствуют результаты Rust и замер на интеграционной ревизии.",
+      "route": "docs/implementation/audits/fast29-journal.md",
+      "check": "Тесты ротации и восстановления, scripts/check_copy_durability.py и три запуска profile-normal с прогрессом",
+      "verdict": "NOT RUN",
+      "reason": "Требуются общая сборка и измерения на одной ревизии интегратора.",
+      "probes": [
+        "rust:hics-fm-ops:journal::retention::tests::window_validation_preserves_per_file_policy_across_compaction",
+        "rust:hics-fm-ops:journal::retention::tests::rotated_copy_group_replays_intents_before_receipts",
+        "rust:hics-fm-ops:journal::retention::tests::stopped_copy_window_fences_only_unclaimed_files",
+        "rust:hics-fm-ops:journal::tests::window_barrier_failure_poisoning_blocks_further_copies",
+        "script:copy-perf",
+        "script:batch-trace",
+        "rust:hics-fm-ops:journal::tests::copy_validation_keeps_interleaved_evidence_and_bounds_adjacent_reads",
+        "rust:hics-fm-ops:journal::tests::archive_commit_requires_matching_verified_evidence",
+        "rust:hics-fm-ops:explicit_review_preserves_uncertain_objects_and_resumes_only_after_all_are_reviewed",
+        "rust:hics-fm-ops:recovery_query_rejects_torn_tail_instead_of_claiming_empty",
+        "script:barriers-normal",
+        "script:copy-barriers",
+        "script:grouped-normal"
+      ]
     }
   ],
-  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 926a06ae. Дополнено адресной проверкой. Предыдущие замеры и пороги сохранены."
+  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 926a06ae. Дополнено адресной проверкой. Предыдущие замеры и пороги сохранены. fast29-journal. Добавлены привязки для незакрытых условий 19–21 и отдельная серия Wayland. Исторический FAIL и NOT RUN сохранены."
 }

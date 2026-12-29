@@ -22,11 +22,15 @@ impl Candidates<'_> {
         if self.sources.len() < 2 || context.batch_directory.is_none() {
             return Ok(Vec::new());
         }
-        let mut requests = Vec::with_capacity(self.sources.len().min(64));
+        let probe = OperationEngine::COPY_PROBE_FILES;
+        let mut extend =
+            self.normal_batch && self.recent.len() == hics_fm_ops::Limits::default().operations;
+        let limit = if extend { OperationEngine::COPY_ROTATION_FILES } else { probe };
+        let mut requests = Vec::with_capacity(self.sources.len().min(limit));
         let mut ids = std::collections::BTreeSet::new();
         let rows =
             std::iter::once(Some(self.first)).chain(self.rest.iter().map(|m| m.as_ref().ok()));
-        for (src, row) in self.sources.iter().zip(rows).take(64) {
+        for (src, row) in self.sources.iter().zip(rows).take(limit) {
             let Some(m) = row else { break };
             let (Some(id), Some(size)) = (m.local_identity, m.size) else { break };
             // Large files need their own live speed, ETA and extent progress.
@@ -48,17 +52,41 @@ impl Candidates<'_> {
             if self.normal_batch && !important(name) {
                 options.strict_durability = false;
             }
+            // Keep the old 64 MiB upper bound and never extend a strict group.
+            extend &= !options.strict_durability && size <= 256 * 1024;
+            if !extend && requests.len() >= probe {
+                requests.truncate(probe);
+                break;
+            }
             requests.push((src.uri.clone(), target, options, size));
         }
         if requests.len() < 2 {
             return Ok(Vec::new());
         }
-        let Some(requests) =
-            hics_fm_backend_local::readable_copy_window(requests, context.child()).await
-        else {
-            return Ok(Vec::new());
-        };
-        engine.copy_regular_window(requests, self.recent.iter().copied().collect(), context).await
+        // Each probe retains its own backend deadline and 64-file cap.
+        // Leave a singleton tail for the ordinary path.
+        if requests.len() % probe == 1 {
+            requests.pop();
+        }
+        let mut admitted = Vec::new();
+        loop {
+            let tail = requests.split_off(requests.len().min(probe));
+            let Some(files) =
+                hics_fm_backend_local::readable_copy_window(requests, context.child()).await
+            else {
+                return Ok(Vec::new());
+            };
+            if admitted.is_empty() {
+                admitted = files;
+            } else {
+                admitted.extend(files);
+            }
+            if tail.is_empty() {
+                break;
+            }
+            requests = tail;
+        }
+        engine.copy_regular_window(admitted, self.recent.iter().copied().collect(), context).await
     }
 }
 

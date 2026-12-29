@@ -727,7 +727,8 @@ pub(super) async fn run_batch(
             }
         };
         if submitted > 0 {
-            report.windows += 1;
+            // Count admitted backend windows represented in the returned prefix.
+            report.windows += submitted.div_ceil(OperationEngine::COPY_PROBE_FILES);
             report.window_items += submitted;
         }
         report.changed |= !tree_receipts.is_empty();

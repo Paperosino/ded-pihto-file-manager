@@ -134,21 +134,96 @@ class Gate(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(sample, "cold")
 
+    def test_rotated_normal_history(self):
+        from check_copy_durability import verify_normal_history
+        rows = []
+        for start, stop in ((4500, 4608), (4608, 4864), (4864, 5000)):
+            for op in range(start, stop):
+                rows.append(dict(k="op.begin", op=str(op), kind="copy", target=str(op),
+                                 copy=dict(strict_durability=False)))
+            for op in range(start, stop):
+                rows.append(dict(k="step.done", op=str(op), created=str(op), observed={"inode": op}))
+                rows.append(dict(k="op.commit", op=str(op), items=1, bytes=4096))
+        entries = [dict(target=str(op), identity={"object": {"inode": op}}) for op in range(5000)]
+        rows.extend(dict(k="copy.part", op="undo", index=i, count=10,
+                         entries=entries[i*500:(i+1)*500]) for i in range(10))
+        verify_normal_history(rows)
+        for index, change in ((107, dict(k="step.done")), (324, dict(op="4500")),
+                              (580, dict(unsafe_direct=True)), (581, dict(bytes=4095)),
+                              (1498, dict(observed={"inode": 1})),
+                              (1499, dict(op="wrong")), (-1, dict(index=0))):
+            broken = rows.copy()
+            broken[index] = rows[index] | change
+            with self.assertRaises(ValueError):
+                verify_normal_history(broken)
+        with self.assertRaises(ValueError):
+            verify_normal_history(rows[:-1])
+
+    def test_f5_progress_evidence(self):
+        from check_copy_durability import progress_samples
+        short = "MEASURE progress 0:0:0 0:5000:5000"
+        self.assertEqual(len(progress_samples(short, [0, 90_000_000])), 2)
+        with self.assertRaises(ValueError):
+            progress_samples(short, [0, 200_000_000])
+        line = "MEASURE progress 0:0:0 1:5000:64 2:5000:320 0:5000:5000"
+        times = [0, 100_000_000, 200_000_000, 210_000_000]
+        self.assertEqual(progress_samples(line, times)[2], (2, 5000, 320))
+        for bad in ("", short, line + "\n" + line, line.replace("320", "63"),
+                    line.replace("2:5000", "3:5000"), line.replace("1:5000", "1:60"),
+                    line.replace("5000:5000", "5000:4999"), line + " bad"):
+            with self.assertRaises(ValueError):
+                progress_samples(bad, times)
+
+    def test_wayland_series_evidence(self):
+        from f5_journal_series import display, summarize
+        probe = "MEASURE display wayland opengl qt=6.9.0 dpr_milli=1250 mhz=60000 logical=1536x864"
+        observed = display(probe, "1.25", "6.9.0", "1920x1080")
+        self.assertEqual(observed["logical_size"], [1536, 864])
+        fractional = probe.replace("1250", "1500").replace("1536x864", "1707x960")
+        self.assertEqual(display(fractional, "1.5", "6.9.0", "2560x1440")["dpr_milli"], 1500)
+        with self.assertRaises(ValueError):
+            display(probe, "1.25", "6.9.0", "2560x1440")
+        for bad in ("", probe+"\n"+probe, probe.replace("wayland", "offscreen"),
+                    probe.replace("opengl", "software"), probe.replace("1250", "1500"),
+                    probe.replace("60000", "0"), probe.replace("60000", "120000"),
+                    probe.replace("6.9.0", "6.12.0")):
+            with self.assertRaises(ValueError):
+                display(bad, "1.25", "6.9.0", "1920x1080")
+        env = dict(sha="a"*40, binary_sha256="b"*64)
+        rows = [dict(parse(LOG), display=observed, wall_ms=ms) for ms in (450, 249, 250)]
+        result = summarize(env, env, rows)
+        self.assertEqual((result["median_ms"], result["p95_ms"]), (250, 450))
+        self.assertTrue(result["within_budget"])
+        rows[2]["wall_ms"] = 251
+        self.assertFalse(summarize(env, env, rows)["within_budget"])
+        for bad in (env | {"sha": "c"*40}, env | {"binary_sha256": "d"*64}):
+            with self.assertRaises(ValueError):
+                summarize(env, bad, rows)
+        with self.assertRaises(ValueError):
+            summarize(env, env, rows[:2])
+        rows[2]["display"] = observed | {"refresh_millihertz": 120000}
+        with self.assertRaises(ValueError):
+            summarize(env, env, rows)
+
     def test_durability_profile(self):
         from check_copy_durability import summary, verify
         def log(journal, files):
-            return LOG + "".join(f"SYNC {kind} calls={calls} ns=100 errors=0\n"
+            progress = "MEASURE progress 0:0:0 1:0:0 2:64:0 3:5000:0 4:5000:64 5:5000:320 0:5000:5000\n"
+            return LOG + progress + "".join(f"SYNC {kind} calls={calls} ns=100 errors=0\n"
                                  for kind, calls in (("journal",journal),("other",files),("directory",files)))
         for files in (0,2500,5000):
-            calls = 159 if files == 0 else 5080
-            verify(log(calls, files+85), files)
-            for wrong in (calls-1, calls+1, 5080 if not files else 159):
+            calls = 34 if files == 0 else 5080
+            rotations = 19 if not files else 72
+            verify(log(calls, files+rotations), files)
+            with self.assertRaises(ValueError):
+                verify(log(calls, files+rotations-1), files)
+            for wrong in (calls-1, calls+1, 87, 159, 5080 if not files else 34):
                 with self.assertRaises(ValueError):
                     verify(log(wrong, files+85), files)
             with self.assertRaises(ValueError):
                 verify(log(calls, files+1000), files)
 
-        rows = {"profile-normal": verify(log(159, 85), 0),
+        rows = {"profile-normal": verify(log(34, 85), 0),
                 "profile": verify(log(5080, 5085), 5000)}
         with self.assertRaises(ValueError):
             summary(rows)
@@ -157,7 +232,7 @@ class Gate(unittest.TestCase):
         rows["profile"]["wall_ms"] = 251
         text = summary(rows)
         self.assertIn("5 000 × 4 КиБ, полный пайплайн с прогрессом", text)
-        self.assertIn("| profile-normal | 159 | within budget |", text)
+        self.assertIn("| profile-normal | 34 | within budget |", text)
         self.assertIn("| profile | 5080 | exceeded |", text)
 
     def test_window_fences(self):

@@ -1,6 +1,13 @@
 //! Capacity for journal.
 use super::*;
 
+pub(super) struct Reservation {
+    pub(super) events: usize,
+    pub(super) bytes: usize,
+    // Only the writer that admitted a local copy window knows its Begin offsets.
+    pub(super) window_begin: Option<usize>,
+}
+
 impl Journal {
     pub(crate) fn fits_trash_selection(&self, count: usize) -> bool {
         count > 1 && count <= self.limits.operations / 2 && count <= self.limits.events / 6
@@ -41,7 +48,7 @@ impl Journal {
         }
         self.retain_history(original)?;
         self.space(op, events, bytes, true)?;
-        self.reservations.insert(op, (events, bytes));
+        self.reservations.insert(op, Reservation { events, bytes, window_begin: None });
         Ok(())
     }
     /// Release unused admission only when no operation is pending.
@@ -81,13 +88,12 @@ impl Journal {
     ) -> Result<(), JournalError> {
         let (mut event_total, mut byte_total, mut op_total) =
             (self.events.len(), self.bytes, self.states.len());
-        for (id, (reserved_events, reserved_bytes)) in &self.reservations {
+        for (id, slot) in &self.reservations {
             if *id == own {
                 continue;
             }
-            event_total =
-                event_total.checked_add(*reserved_events).ok_or(JournalError::Capacity)?;
-            byte_total = byte_total.checked_add(*reserved_bytes).ok_or(JournalError::Capacity)?;
+            event_total = event_total.checked_add(slot.events).ok_or(JournalError::Capacity)?;
+            byte_total = byte_total.checked_add(slot.bytes).ok_or(JournalError::Capacity)?;
             if !self.states.contains_key(id) {
                 op_total += 1;
             }

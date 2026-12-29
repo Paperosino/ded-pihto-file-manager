@@ -6,6 +6,8 @@
 #include <QJsonArray>
 #include <QUrl>
 #include <QJsonObject>
+#include <QScreen>
+#include <QSGRendererInterface>
 #include <QSignalSpy>
 #include <QSignalMapper>
 #include <memory>
@@ -130,6 +132,7 @@ static void run() {
                 static std::unique_ptr<QSignalSpy> samples;
                 static std::unique_ptr<QSignalMapper> delivery;
                 static QVector<qint64> times;
+                static QVector<QString> snapshots;
                 const bool sleep = qEnvironmentVariableIsSet("SLEEP_TEST");
                 static std::unique_ptr<QSignalSpy> checkpoint;
                 static LoginPeer *login = nullptr;
@@ -189,14 +192,28 @@ static void run() {
                     if (!find("copyDialog")->property("opened").toBool()) return;
                     frame("copy");
                     if (bench) {
+                        if (qEnvironmentVariableIsSet("HICS_F5_CHECK_DISPLAY")) {
+                            check(QGuiApplication::platformName() == "wayland" && w->isExposed());
+                            check(w->rendererInterface()->graphicsApi() == QSGRendererInterface::OpenGL);
+                            auto *screen = w->screen();
+                            check(screen != nullptr);
+                            fprintf(stderr, "MEASURE display wayland opengl qt=%s dpr_milli=%d mhz=%d logical=%dx%d\n",
+                                    qVersion(), qRound(w->devicePixelRatio()*1000), qRound(screen->refreshRate()*1000),
+                                    screen->size().width(), screen->size().height());
+                        }
                         samples = std::make_unique<QSignalSpy>(job,SIGNAL(snapshotChanged()));
                         check(samples->isValid());
                         times.clear();
+                        snapshots.clear();
                         delivery = std::make_unique<QSignalMapper>();
                         delivery->setMapping(job, 1);
                         check(QObject::connect(job, SIGNAL(snapshotChanged()), delivery.get(), SLOT(map())));
                         QObject::connect(delivery.get(), &QSignalMapper::mappedInt, delivery.get(),
-                                         [](int) { times.append(elapsed.nsecsElapsed()); });
+                                         [job](int) {
+                            times.append(elapsed.nsecsElapsed());
+                            // Keep the implicitly shared string, parse after timing.
+                            snapshots.append(job->property("snapshot").toString());
+                        });
                         elapsed.start();
                     }
                     if (!click("copyStart")) return;
@@ -234,11 +251,19 @@ static void run() {
                             report()["copyWindows"].toInt(-1),report()["windowItems"].toInt(-1));
                         fprintf(stderr,"MEASURE copy 5000 files wall_ms=%lld snapshots=%lld\n",
                             static_cast<long long>(elapsed.elapsed()),static_cast<long long>(samples->size()));
-                        check(times.size() == samples->size());
+                        check(times.size() == samples->size() && snapshots.size() == times.size());
                         delivery.reset();
                         fprintf(stderr, "MEASURE snapshot_ns");
                         for (const auto ns : times) fprintf(stderr, " %lld", static_cast<long long>(ns));
                         fprintf(stderr, "\n");
+                        fprintf(stderr, "MEASURE progress");
+                        for (const auto &snapshot : snapshots) {
+                            const auto row = QJsonDocument::fromJson(snapshot.toUtf8()).object();
+                            fprintf(stderr, " %d:%d:%d", row["presentedAt"].toInt(),
+                                    row["checkedSources"].toInt(-1), row["processed"].toInt(-1));
+                        }
+                        fprintf(stderr, "\n");
+                        snapshots.clear();
                         samples.reset();
                         qApp->quit();
                         break;

@@ -111,7 +111,7 @@ impl Journal {
         self.writable()?;
         let limit = self.limits.operations;
         let len = self.states.len();
-        if !(2..=64).contains(&incoming)
+        if !(2..=crate::OperationEngine::COPY_ROTATION_FILES).contains(&incoming)
             || incoming >= limit
             || recent.len() != len
             || len + incoming <= limit
@@ -233,6 +233,10 @@ impl Journal {
             }
             return Err(error);
         }
+        // Compaction can move a still-pending Begin owned by another job.
+        for slot in self.reservations.values_mut() {
+            slot.window_begin = None;
+        }
         self.file = replacement;
         self.bytes = kept.len();
         self.image = (kept.len() <= IMAGE_LIMIT).then_some(kept);
@@ -261,6 +265,26 @@ impl Journal {
 }
 
 impl Journal {
+    // Only the unclaimed suffix can be aborted. Fence it together with any
+    // unpublished commits, even if validation stops us partway through.
+    pub(crate) fn finish_copy_window(
+        &mut self,
+        mut unclaimed: impl Iterator<Item = OpId>,
+    ) -> Result<(), JournalError> {
+        self.writable()?;
+        let result = unclaimed.try_for_each(|op| {
+            let abort = Event::new(
+                op,
+                EventKind::Abort { reason: "copy window stopped before execution".into() },
+            )?;
+            self.append_record(abort, true)
+        });
+        if !self.poisoned {
+            self.sync_for_recovery()?;
+        }
+        result
+    }
+
     /// Write independent normal-copy intents under one writer lock. An empty
     /// queue declines to ordinary admission before writing anything.
     pub(crate) fn begin_copy_window(
@@ -270,7 +294,9 @@ impl Journal {
     ) -> Result<std::collections::VecDeque<(OpId, ObjectIdentity)>, JournalError> {
         use std::collections::VecDeque;
         let (expired, contiguous) = self.copy_expiry(recent, requests.len())?;
-        if !(2..=64).contains(&requests.len())
+        if (requests.len() > crate::OperationEngine::COPY_PROBE_FILES
+            && (expired.is_empty() || recent.len() != self.limits.operations))
+            || !(2..=crate::OperationEngine::COPY_ROTATION_FILES).contains(&requests.len())
             || self.states.len() - expired.len() + requests.len() > self.limits.operations
             || !self.reservations.is_empty()
         {
@@ -319,7 +345,12 @@ impl Journal {
             let Some(total) = budget.checked_add(bytes + allowance) else {
                 return Ok(VecDeque::new());
             };
-            if total > self.limits.bytes || remaining.insert(op, (2, allowance)).is_some() {
+            let slot = Reservation {
+                events: 2,
+                bytes: allowance,
+                window_begin: Some(self.events.len() - expired.len() * 3 + records.len()),
+            };
+            if total > self.limits.bytes || remaining.insert(op, slot).is_some() {
                 return Ok(VecDeque::new());
             }
             budget = total;
@@ -491,13 +522,7 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn rotation_includes_exact_window_intents_and_refuses_foreign_history()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("undo.jsonl");
-        let limits = Limits { events: 9, operations: 3, ..Limits::default() };
-        let mut journal = Journal::open(&path, limits)?;
+    fn window_options() -> CopyFileOptions {
         let mut options = CopyFileOptions::private_data();
         options.expected_source = Some(LocalIdentity {
             device_major: 1,
@@ -506,6 +531,100 @@ mod tests {
             mount_id: None,
             birth: None,
         });
+        options
+    }
+
+    #[test]
+    fn window_validation_preserves_per_file_policy_across_compaction()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        let mut journal = Journal::open(&path, Limits::default())?;
+        let mut tolerant = window_options();
+        tolerant.preserve_xattrs = true;
+        tolerant.allow_metadata_warnings = true;
+        let source = Uri::parse("file:///source")?;
+        let requests = [
+            (source.clone(), Uri::parse("file:///first")?, window_options(), 1),
+            (source, Uri::parse("file:///second")?, tolerant, 1),
+        ];
+        let ids = journal.begin_copy_window(&[], &requests)?;
+        assert_eq!(ids.len(), 2);
+        let first = ids[0].0;
+        let second = ids[1].0;
+        for ((op, _), (_, target, _, _)) in ids.into_iter().zip(requests) {
+            assert_eq!(journal.window_begin(op).map(|e| e.op), Some(op));
+            let step = Event::new(
+                op,
+                EventKind::StepDone {
+                    observed: None,
+                    step: 0,
+                    created: Some(target.to_string()),
+                    tmp: None,
+                    unsafe_direct: false,
+                },
+            )?;
+            journal.append(step.clone())?;
+            assert!(
+                matches!(journal.append(step), Err(JournalError::Invalid(_))),
+                "accepted repeated step 0 for copy {op}"
+            );
+        }
+        let warnings =
+            Some(crate::MetadataWarnings { xattrs_unsupported: true, ..Default::default() });
+        let commit =
+            |op, warnings| Event::new(op, EventKind::Commit { warnings, items: 1, bytes: 1 });
+        assert!(
+            matches!(
+                journal.append_window_commit(commit(first, warnings)?),
+                Err(JournalError::Invalid(_))
+            ),
+            "copy {first} accepted a warning without permission"
+        );
+        // An offset pointing at the tolerant neighbour cannot grant its policy.
+        journal.reservations.get_mut(&first).ok_or("missing reservation")?.window_begin = Some(1);
+        assert!(
+            journal.window_begin(first).is_none(),
+            "stale offset for {first} resolved to neighbour {second}"
+        );
+        assert!(
+            matches!(
+                journal.append_window_commit(commit(first, warnings)?),
+                Err(JournalError::Invalid(_))
+            ),
+            "fallback borrowed the warning policy of {second}"
+        );
+        journal.append(commit(first, None)?)?;
+        assert!(
+            journal.window_begin(first).is_none(),
+            "commit left a live Begin index for {first}"
+        );
+        assert!(
+            matches!(journal.append(commit(first, None)?), Err(JournalError::Invalid(_))),
+            "accepted a second commit for {first}"
+        );
+        journal.compact(&std::collections::BTreeSet::from([first]), false)?;
+        assert!(
+            journal.window_begin(second).is_none(),
+            "compaction kept the displaced Begin index for {second}"
+        );
+        journal.append_window_commit(commit(second, warnings)?)?;
+        journal.finish_copy_window(std::iter::empty())?;
+        drop(journal);
+        let reopened = Journal::open_existing(&path, Limits::default())?;
+        assert_eq!(reopened.state(first), None);
+        assert_eq!(reopened.state(second), Some(State::Committed));
+        Ok(())
+    }
+
+    #[test]
+    fn rotation_includes_exact_window_intents_and_refuses_foreign_history()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        let limits = Limits { events: 9, operations: 3, ..Limits::default() };
+        let mut journal = Journal::open(&path, limits)?;
+        let options = window_options();
         let source = Uri::parse("file:///source")?;
         let requests = [
             (source.clone(), Uri::parse("file:///first")?, options, 1),
@@ -576,18 +695,201 @@ mod tests {
         Ok(())
     }
 
+    async fn review_rotated_snapshot(
+        path: &Path,
+        expected: &[OpId],
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        use crate::{OperationEngine, OperationError};
+        use hics_fm_backend_local::LocalBackend;
+        use hics_fm_core::DirGeneration;
+        use hics_fm_vfs::OpContext;
+        use std::sync::Arc;
+
+        let limits = Limits::default();
+        let before = std::fs::read(path)?;
+        let engine =
+            OperationEngine::open_for_recovery(path, Arc::new(LocalBackend), limits).await?;
+        engine.checkpoint().await?;
+        assert_eq!(std::fs::read(path)?, before, "checkpoint wrote a terminal event");
+        let pending = engine.recovery_entries().await?;
+        assert_eq!(pending.len(), 256);
+        assert!(
+            pending.iter().map(|entry| entry.op).eq(expected.iter().copied()),
+            "checkpoint changed the order of pending copy IDs"
+        );
+        assert!(
+            pending.iter().all(|entry| entry.completed_steps == 0),
+            "checkpoint credited a step before the first publication"
+        );
+
+        // Review the last item, beyond the 200-row copy summary, then restart.
+        let reviewed = expected[255];
+        engine.acknowledge_reviewed(reviewed, OpContext::new(DirGeneration(1))).await?;
+        drop(engine);
+        assert!(
+            matches!(
+                OperationEngine::open(path, Arc::new(LocalBackend), limits).await,
+                Err(OperationError::RecoveryRequired)
+            ),
+            "reviewing only {reviewed} unlocked the other 255 pending copies"
+        );
+        let report = crate::inspect_recovery_file(path, limits)?;
+        assert!(report.torn_tail_offset.is_none(), "reviewing {reviewed} left a torn journal tail");
+        assert!(
+            report.pending.iter().map(|entry| entry.op).eq(expected[..255].iter().copied()),
+            "restart lost or reordered pending copies after reviewing {reviewed}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rotated_copy_group_replays_intents_before_receipts()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        let snapshot = root.path().join("after-begin.jsonl");
+        let limits = Limits::default();
+        let mut journal = Journal::open(&path, limits)?;
+        let options = window_options();
+        let source = Uri::parse("file:///source")?;
+        let mut recent = Vec::new();
+        let mut offset = 0;
+        for count in [64, 64, 64, 64, 64, 64, 64, 64, 256, 256, 136] {
+            let mut requests = Vec::new();
+            for index in offset..offset + count {
+                let target = Uri::parse(&format!("file:///target-{index}"))?;
+                requests.push((source.clone(), target, options, 1));
+            }
+            offset += count;
+            if count > 64 {
+                let mut mixed = requests.clone();
+                mixed[64].2.strict_durability = true;
+                let before = std::fs::read(&path)?;
+                assert!(
+                    journal.begin_copy_window(&recent, &mixed)?.is_empty(),
+                    "extended window of {count} accepted strict file 65"
+                );
+                assert_eq!(std::fs::read(&path)?, before, "strict suffix caused rotation");
+            }
+            let ids = journal.begin_copy_window(&recent, &requests)?;
+            assert_eq!(ids.len(), count);
+            if count > 64 {
+                std::fs::copy(&path, &snapshot)?;
+                let saved = Journal::open_existing(&snapshot, limits)?;
+                assert_eq!(saved.states.len(), limits.operations);
+                for (id, _) in &ids {
+                    assert_eq!(saved.state(*id), Some(State::Pending));
+                }
+                for id in &recent[..count] {
+                    assert_eq!(saved.state(*id), None);
+                }
+                for id in &recent[count..] {
+                    assert_eq!(saved.state(*id), Some(State::Committed));
+                }
+                drop(saved);
+                if count == 256 {
+                    let expected: Vec<_> = ids.iter().map(|pair| pair.0).collect();
+                    review_rotated_snapshot(&snapshot, &expected).await?;
+                }
+            }
+            for ((op, _), (_, target, _, _)) in ids.iter().copied().zip(requests) {
+                assert_eq!(journal.window_begin(op).map(|e| e.op), Some(op));
+                journal.append(Event::new(
+                    op,
+                    EventKind::StepDone {
+                        observed: None,
+                        step: 0,
+                        created: Some(target.to_string()),
+                        tmp: None,
+                        unsafe_direct: false,
+                    },
+                )?)?;
+                journal.append_window_commit(Event::new(
+                    op,
+                    EventKind::Commit { warnings: None, items: 1, bytes: 1 },
+                )?)?;
+                recent.push(op);
+                if count > 64 && op == ids[63].0 {
+                    // Exercise the sleep barrier on full groups and a surviving
+                    // unfenced prefix on the shorter final group.
+                    if count == 256 {
+                        journal.sync_for_recovery()?;
+                    }
+                    std::fs::copy(&path, &snapshot)?;
+                    let saved = Journal::open_existing(&snapshot, limits)?;
+                    let pending = crate::recovery_entries(&saved);
+                    assert!(
+                        pending.iter().map(|e| e.op).eq(ids.iter().skip(64).map(|p| p.0)),
+                        "recovery lost the pending suffix after 64 of {count} copies"
+                    );
+                    for (i, (id, _)) in ids.iter().enumerate() {
+                        let state = if i < 64 { State::Committed } else { State::Pending };
+                        assert_eq!(saved.state(*id), Some(state));
+                    }
+                }
+            }
+            journal.finish_copy_window(std::iter::empty())?;
+            recent.drain(..recent.len().saturating_sub(limits.operations));
+        }
+        drop(journal);
+        let reopened = Journal::open_existing(&path, limits)?;
+        assert_eq!(reopened.states.len(), limits.operations);
+        for id in recent {
+            assert_eq!(reopened.state(id), Some(State::Committed));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn stopped_copy_window_fences_only_unclaimed_files() -> Result<(), Box<dyn std::error::Error>> {
+        use rustix::pipe::{PipeFlags, pipe_with};
+        for fail in [false, true] {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("undo.jsonl");
+            let mut journal = Journal::open(&path, Limits::default())?;
+            let options = window_options();
+            let source = Uri::parse("file:///source")?;
+            let requests = [
+                (source.clone(), Uri::parse("file:///attempted")?, options, 1),
+                (source.clone(), Uri::parse("file:///first")?, options, 1),
+                (source, Uri::parse("file:///second")?, options, 1),
+            ];
+            let ids = journal.begin_copy_window(&[], &requests)?;
+            assert_eq!(ids.len(), 3);
+            let suffix = ids.iter().skip(1).map(|pair| pair.0);
+            if fail {
+                // Both writes must precede the first sync, which fails on a pipe.
+                let (_reader, writer) = pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK)?;
+                journal.file = File::from(writer);
+                assert!(
+                    matches!(journal.finish_copy_window(suffix), Err(JournalError::Io(_))),
+                    "final barrier on a pipe must report an I/O failure"
+                );
+                assert!(
+                    matches!(journal.writable(), Err(JournalError::Poisoned)),
+                    "writer remained usable after losing the abort barrier"
+                );
+            } else {
+                journal.finish_copy_window(suffix)?;
+            }
+            assert_eq!(journal.state(ids[0].0), Some(State::Pending));
+            assert_eq!(journal.state(ids[2].0), Some(State::Aborted));
+            drop(journal);
+            let reopened = Journal::open_existing(&path, Limits::default())?;
+            assert_eq!(reopened.state(ids[0].0), Some(State::Pending));
+            for (id, _) in ids.into_iter().skip(1) {
+                let expected = if fail { State::Pending } else { State::Aborted };
+                assert_eq!(reopened.state(id), Some(expected));
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn copy_window_reserves_whole_group_before_writing() -> Result<(), Box<dyn std::error::Error>> {
         let root = tempfile::tempdir()?;
         let path = root.path().join("undo.jsonl");
-        let mut options = CopyFileOptions::private_data();
-        options.expected_source = Some(LocalIdentity {
-            device_major: 1,
-            device_minor: 2,
-            inode: 3,
-            mount_id: None,
-            birth: None,
-        });
+        let options = window_options();
         let source = Uri::parse("file:///source")?;
         let requests = [
             (source.clone(), Uri::parse("file:///first")?, options, 1),
@@ -612,8 +914,8 @@ mod tests {
             assert_eq!(event.op, *id, "intent order differs from queue order");
             let allowance = serde_json::to_vec(event)?.len() + 1 + 8192;
             assert_eq!(
-                journal.reservations.get(id),
-                Some(&(2, allowance)),
+                journal.reservations.get(id).map(|slot| (slot.events, slot.bytes)),
+                Some((2, allowance)),
                 "Begin must consume only its own encoded line and one slot"
             );
         }

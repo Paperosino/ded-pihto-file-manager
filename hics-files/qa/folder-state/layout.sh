@@ -7,6 +7,14 @@ mkdir "$d"
 g++ -shared -fPIC -o "$d/probe.so" qa/folder-state/layout.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test Qt6DBus)
 profile_setup=$(realpath scripts/view_profile.py)
 daemon=$(realpath qa/folder-state/notifications.py)
+platform=(QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software)
+if [[ ${3:-} == profile-normal && -n ${HICS_F5_WAYLAND_SOCKET:-} ]]; then
+    [[ $HICS_F5_WAYLAND_SOCKET == /* && -S $HICS_F5_WAYLAND_SOCKET ]] || exit 2
+    case ${HICS_F5_SCALE:-} in 1.25|1.5) ;; *) exit 2 ;; esac
+    platform=(QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl
+              WAYLAND_DISPLAY="$HICS_F5_WAYLAND_SOCKET" QT_SCALE_FACTOR="$HICS_F5_SCALE"
+              HICS_F5_CHECK_DISPLAY=1)
+fi
 policy=strict
 case ${3:-} in
     profile-normal|grouped-normal|barriers-normal) policy=normal; set -- "$1" "$2" "${3%-normal}" ;;
@@ -98,7 +106,7 @@ BENCH
     fi
     timeout "$deadline" env -i HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_CACHE_HOME="$base/cache" \
       XDG_DATA_HOME="$base/data" XDG_STATE_HOME="$base/state" XDG_RUNTIME_DIR="$base/run" TMPDIR="$base/run" \
-      PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+      PATH=/usr/bin LANG=ru_RU.UTF-8 "${platform[@]}" \
       FIXTURE="$base" "${flags[@]}" dbus-run-session -- "${launch[@]}" || rc=$?
     if [[ ${3:-} == barriers ]];then
         expected=86
