@@ -349,4 +349,28 @@ mod tests {
         assert_eq!(body["uris"], serde_json::json!(remote));
         Ok(())
     }
+
+    #[test]
+    fn unknown_scheme_explains_connection_setup_and_enqueues_nothing()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (tx, mut rx) = mpsc::channel(1);
+        let endpoint = Endpoint(tx);
+        let result = endpoint.dispatch(
+            "ShowItems",
+            vec!["mtp://device/path".into(), "unknown-scheme://device/path".into()],
+            String::new(),
+        );
+        let Err(Error::InvalidArgs(message)) = result else {
+            return Err(format!("unknown scheme must return InvalidArgs, got {result:?}").into());
+        };
+        assert!(
+            message.contains("Connect to Server"),
+            "unknown scheme must direct the user to the connection dialog"
+        );
+        assert!(
+            matches!(rx.try_recv(), Err(mpsc::error::TryRecvError::Empty)),
+            "a rejected request must not enqueue even the preceding valid URI"
+        );
+        Ok(())
+    }
 }

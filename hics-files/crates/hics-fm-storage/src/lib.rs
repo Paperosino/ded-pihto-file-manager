@@ -1209,4 +1209,35 @@ mod tests {
         let _released = third.await?;
         Ok(())
     }
+
+    #[test]
+    fn remote_storage_addresses_accept_supported_schemes_and_reject_malformed() {
+        for text in [
+            "mtp://device/DCIM/Camera",
+            "dav://example.invalid/docs",
+            "google-drive://example.invalid/My%20Drive",
+        ] {
+            assert!(address(text).is_ok(), "valid remote storage address rejected: {text}");
+        }
+        for text in [
+            "mtp:///DCIM",
+            "mtp://user@device/DCIM",
+            "mtp://device/%2e%2e",
+            "mtp://device/%0a",
+            "mtp://device:0/DCIM",
+            "dav:///docs",
+            "dav://user@example.invalid/docs",
+            "dav://example.invalid/docs?key=1",
+            "dav://example.invalid/docs#x",
+            "dav://example.invalid/%2f",
+            "google-drive:///docs",
+            "google-drive://user@example.invalid/docs",
+            "google-drive://example.invalid/docs?token=x",
+            "google-drive://example.invalid/docs#fragment",
+            "google-drive://example.invalid/%2e%2e",
+            "google-drive://example.invalid/a\\b",
+        ] {
+            assert!(address(text).is_err(), "malformed remote storage address accepted: {text}");
+        }
+    }
 }

@@ -8,6 +8,7 @@ use std::{
 };
 
 const OPENED: &str = "user.hics.opened";
+const OPENED_AT: &str = "user.hics.opened-at-ns";
 const SENTINEL: &str = "user.hics.sentinel";
 const SENTINEL_VALUE: &[u8] = b"keep-me";
 const CONTENT: &[u8] = b"document bytes that must stay intact\n";
@@ -153,5 +154,102 @@ fn portable_42_with_fresh_cache_becomes_43_and_suppressed_repeat_keeps_state() -
         CONTENT,
         "the suppressed repeat must not change the document contents"
     );
+    Ok(())
+}
+
+#[test]
+fn malformed_portable_timestamp_does_not_stop_counting() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("malformed-timestamp.txt");
+    fs::write(&path, CONTENT)?;
+    let file = File::open(&path)?;
+    rustix::fs::fsetxattr(&file, OPENED_AT, b"garbage", rustix::fs::XattrFlags::CREATE)?;
+    let cache = root.path().join("fresh-cache");
+
+    assert!(
+        opened::record(&cache, &file)?,
+        "a malformed user.hics.opened-at-ns value must not suppress the open increment"
+    );
+    let repaired = attr_text(&file, OPENED_AT)?
+        .ok_or("user.hics.opened-at-ns must exist after opened::record")?;
+    assert!(
+        repaired.parse::<u128>().is_ok(),
+        "opened::record must replace the malformed timestamp with a numeric value, got {repaired:?}"
+    );
+    assert_eq!(
+        attr_text(&file, OPENED)?.as_deref(),
+        Some("1"),
+        "the portable open count must increment to 1 despite the malformed timestamp"
+    );
+    assert_eq!(
+        sqlite_count(&cache, &file)?.as_deref(),
+        Some("1"),
+        "SQLite must record the incremented open count despite the malformed timestamp"
+    );
+    assert_eq!(
+        fs::read(&path)?,
+        CONTENT,
+        "the malformed-timestamp open must not change the document contents"
+    );
+    Ok(())
+}
+
+#[test]
+fn malformed_portable_value_still_increments_once() -> TestResult {
+    // file::read preserves undecodable bytes. Only textual counts can
+    // be replaced with a checked read/compare/write on the held file.
+    let malformed_cases: [(&str, &[u8], &[u8]); 2] = [
+        ("invalid UTF-8", b"\xff\xfe", b"\xff\xfe"),
+        ("non-decimal malformed value", b"not-a-count", b"1"),
+    ];
+    for (case, seeded, expected) in malformed_cases {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("document.txt");
+        fs::write(&path, CONTENT)?;
+        let file = File::open(&path)?;
+        rustix::fs::fsetxattr(&file, OPENED, seeded, rustix::fs::XattrFlags::CREATE)?;
+        let cache = root.path().join("fresh-cache");
+
+        assert!(
+            opened::record(&cache, &file)?,
+            "case={case}: first open with a fresh cache and malformed {OPENED} must increment, seeded={seeded:?}"
+        );
+        assert_eq!(
+            sqlite_count(&cache, &file)?.as_deref(),
+            Some("1"),
+            "case={case}: SQLite open count must become 1 despite malformed {OPENED}, seeded={seeded:?}"
+        );
+        let portable_after = attr(&file, OPENED)?;
+        assert_eq!(
+            portable_after.as_deref(),
+            Some(expected),
+            "case={case}: {OPENED} unexpected bytes after the tolerated increment, seeded={seeded:?}"
+        );
+        assert_eq!(
+            fs::read(&path)?,
+            CONTENT,
+            "case={case}: tolerating a malformed {OPENED} must not change the document contents"
+        );
+
+        assert!(
+            !opened::record(&cache, &file)?,
+            "case={case}: a repeated open inside 60 s must be suppressed after malformed {OPENED}"
+        );
+        assert_eq!(
+            sqlite_count(&cache, &file)?.as_deref(),
+            Some("1"),
+            "case={case}: the suppressed repeat must keep the SQLite count at 1"
+        );
+        assert_eq!(
+            attr(&file, OPENED)?,
+            portable_after,
+            "case={case}: the suppressed repeat must keep {OPENED} unchanged"
+        );
+        assert_eq!(
+            fs::read(&path)?,
+            CONTENT,
+            "case={case}: the suppressed repeat must not change the document contents"
+        );
+    }
     Ok(())
 }

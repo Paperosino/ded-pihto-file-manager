@@ -278,4 +278,33 @@ mod tests {
         assert_eq!(rows, vec![0], "archive member must match its row");
         Ok(())
     }
+
+    #[test]
+    fn archive_member_mismatch_stays_unresolved() -> Result<(), Box<dyn std::error::Error>> {
+        let parent = Uri::parse("archive:///tmp/a.zip!/dir")?;
+        let requested = Uri::parse("archive:///tmp/a.zip!/dir/file.txt")?;
+        let other_member = Uri::parse("archive:///tmp/a.zip!/dir/renamed.txt")?;
+        let target = Uri::parse("archive:///tmp/a.zip!/dir/kept.txt")?;
+        let mut entry = DirEntry::new(
+            hics_fm_core::EntryId(8),
+            hics_fm_core::EntryName::new(b"file.txt".to_vec())?,
+            hics_fm_vfs::EntryKind::File,
+        );
+        entry.uri_override = Some(other_member);
+        let mut matching = DirEntry::new(
+            hics_fm_core::EntryId(9),
+            hics_fm_core::EntryName::new(b"kept.txt".to_vec())?,
+            hics_fm_vfs::EntryKind::File,
+        );
+        matching.uri_override = Some(target.clone());
+        let paths = [requested.to_string(), target.to_string()];
+        let rows = desktop_row_indices(&parent, &[entry, matching], &[0, 1], &paths);
+        assert_eq!(
+            rows,
+            vec![-1, 1],
+            "a resolved archive member that differs from the requested URI must stay -1, \
+             while the matching member maps to its own row"
+        );
+        Ok(())
+    }
 }
