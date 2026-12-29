@@ -4,6 +4,12 @@
 #include <QQuickWindow>
 #include <QTest>
 #include <QTimer>
+#include <cstdlib>
+
+[[noreturn]] static void fail(const char *reason) {
+    fprintf(stderr, "FAIL storage keyboard: %s\n", reason);
+    std::_Exit(91);
+}
 
 static void exercise(QQuickWindow *window, QQuickItem *view) {
     auto key = [window](Qt::Key code, Qt::KeyboardModifiers mods = Qt::NoModifier) {
@@ -11,33 +17,41 @@ static void exercise(QQuickWindow *window, QQuickItem *view) {
         QCoreApplication::processEvents();
     };
     auto item = [window](const char *name) {
-        return window->findChild<QQuickItem *>(QString::fromLatin1(name));
+        for (auto *candidate : window->findChildren<QQuickItem *>(QString::fromLatin1(name)))
+            if (candidate->isVisible()) return candidate;
+        return static_cast<QQuickItem *>(nullptr);
     };
     auto reach = [&](const char *name) {
+        fprintf(stderr, "Seeking %s\n", name);
         for (int step = 0; step < 100; ++step) {
             auto *target = item(name);
             if (target && target->hasActiveFocus() && target->isVisible() && target->isEnabled())
                 return target;
             key(Qt::Key_Tab);
         }
-        qFatal("Tab did not reach %s", name);
+        fprintf(stderr, "Tab target=%s active=%s\n", name,
+                window->activeFocusItem() ? qPrintable(window->activeFocusItem()->objectName()) : "-");
+        fail("unreachable control");
     };
     auto type = [&](const char *text) {
         key(Qt::Key_A, Qt::ControlModifier);
         for (char c : QByteArray(text))
             QTest::keyClick(window, c);
     };
+    reach("placesSearch");
+    key(Qt::Key_Tab);
+    key(Qt::Key_Backtab, Qt::ShiftModifier);
     reach("storageButton");
     key(Qt::Key_Space);
     if (!QTest::qWaitFor([&] {
         auto *field = item("serverAddress");
         return field && field->isVisible() && field->isEnabled();
-    })) qFatal("Network and drives unavailable");
+    })) fail("Network and drives unavailable");
     auto address = [&](const char *url) {
         auto *field = reach("serverAddress");
         type(url);
         if (field->property("text").toString() != QString::fromLatin1(url))
-            qFatal("Unexpected keyboard address");
+            fail("Unexpected keyboard address");
     };
     address("ftp://example.invalid");
     auto *user = reach("remoteUser");
@@ -45,40 +59,46 @@ static void exercise(QQuickWindow *window, QQuickItem *view) {
     key(Qt::Key_Return);
     auto *secret = item("remoteSecret");
     if (!secret || !secret->hasActiveFocus() || !secret->isVisible())
-        qFatal("Username did not transfer focus to secret");
+        fail("Username did not transfer focus to secret");
     type("temporary");
     if (user->property("text").toString() != "fixture" || secret->property("text").toString().size() != 9)
-        qFatal("Input fixture missing");
+        fail("Input fixture missing");
     auto *anonymous = reach("anonymousAccess");
     key(Qt::Key_Space);
     if (!anonymous->property("checked").toBool() || user->isEnabled() || secret->isVisible()
         || !user->property("text").toString().isEmpty() || !secret->property("text").toString().isEmpty())
-        qFatal("Anonymous mode retained credentials");
+        fail("Anonymous mode retained credentials");
     fprintf(stderr, "PASS keyboard FTP anonymous clears credentials\n");
     address("ftps://example.invalid:990");
     auto *implicit = item("implicitMode");
     if (!implicit || !implicit->isVisible() || implicit->isEnabled() || !implicit->property("checked").toBool())
-        qFatal("Port 990 must enforce implicit TLS");
+        fail("Port 990 must enforce implicit TLS");
     address("ftps://example.invalid");
     reach("implicitMode");
     key(Qt::Key_Space);
-    if (!implicit->property("checked").toBool()) qFatal("Cannot select implicit TLS");
+    if (!implicit->property("checked").toBool()) fail("Cannot select implicit TLS");
     fprintf(stderr, "PASS keyboard FTPS automatic and manual mode\n");
     address("sftp://example.invalid");
     auto *agent = reach("sshAgent");
     if (agent->property("checked").toBool()) key(Qt::Key_Space);
     reach("remoteSecret");
     type("temporary");
-    if (secret->property("text").toString().size() != 9) qFatal("Missing SFTP fixture");
+    if (secret->property("text").toString().size() != 9) fail("Missing SFTP fixture");
     reach("sshAgent");
     key(Qt::Key_Space);
     if (!agent->property("checked").toBool() || secret->isVisible()
         || !secret->property("text").toString().isEmpty())
-        qFatal("SSH agent retained password");
+        fail("SSH agent retained password");
     fprintf(stderr, "PASS keyboard SSH agent clears password\n");
+    reach("remoteUser");
+    type("fixture");
+    key(Qt::Key_Return);
+    auto *connect = item("serverConnect");
+    if (!connect || !connect->isEnabled() || !connect->hasActiveFocus()) fail("Agent username should focus Connect");
+    fprintf(stderr, "PASS keyboard SSH agent focus Connect\n");
     key(Qt::Key_Escape);
     if (!QTest::qWaitFor([&] { return view->hasActiveFocus() && !user->isVisible(); }))
-        qFatal("Escape did not restore file focus");
+        fail("Escape did not restore file focus");
     fprintf(stderr, "PASS keyboard storage focus restored\n");
     qApp->quit();
 }

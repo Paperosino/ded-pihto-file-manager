@@ -454,6 +454,7 @@ Dialog {
                 symbol: checked ? "bookmark" : "bookmark_add"
             }
             ToolbarButton {
+                id: connectButton
                 onClicked: if (service.busy)
                                service.cancel()
                            else
@@ -509,8 +510,10 @@ Dialog {
                 onTextChanged: dialog.needsLogin = false
                 onAccepted: if (dialog.mountChallenge && !dialog.mountSecret)
                                 dialog.answerMount()
-                            else
+                            else if (password.visible && password.enabled)
                                 password.forceActiveFocus()
+                            else if (!service.busy && connectButton.enabled)
+                                connectButton.forceActiveFocus()
                 ContextMenu.menu: TextPasteMenu {
                     editor: loginName
                     policy: loginNamePaste

@@ -21,6 +21,6 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/storage-auth.log" >&2; then
     exit 1
 fi
-for marker in 'FTP anonymous clears credentials' 'FTPS automatic and manual mode' 'SSH agent clears password' 'storage focus restored'; do
+for marker in 'FTP anonymous clears credentials' 'FTPS automatic and manual mode' 'SSH agent clears password' 'SSH agent focus Connect' 'storage focus restored'; do
     grep -Fx "PASS keyboard $marker" "$base/storage-auth.log"
 done
