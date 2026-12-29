@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -33,6 +34,16 @@ def sources():
             if p.is_file() and (p.suffix in (".qml", ".js", ".qrc") or p.name == "qmldir")}
 
 
+def read_evidence(path):
+    def unique(pairs):
+        obj = dict(pairs)
+        require(len(obj) == len(pairs), "duplicate direction field")
+        return obj
+
+    require(not path.is_symlink() and path.is_file(), "invalid evidence file")
+    return json.loads(path.read_text(), object_pairs_hook=unique)
+
+
 def inventory(rows):
     items = {}
     for row in rows:
@@ -49,6 +60,13 @@ def single(items, key):
 def check(rows, rtl, copying, image):
     items = inventory(rows)
     columns = [single(items, key)["box"] for key in HEADERS]
+    for key in (*HEADERS, *CELLS):
+        for item in items.get(key, ()):
+            box = item["box"]
+            require(len(box) == 4 and all(type(n) in (float, int) and math.isfinite(n) for n in box)
+                    and min(box[2:]) > 0, f"invalid column geometry {key}")
+    require(max(y for _,y,_,_ in columns) - min(y for _,y,_,_ in columns) <= 1,
+            "headers on different lines")
     ordered = columns[::-1] if rtl else columns
     require(all(a[0]+a[2] <= b[0]+.5 for a,b in zip(ordered, ordered[1:])), "column order")
     centers = None
@@ -130,7 +148,7 @@ def capture(binary, output, locale):
                 print("PASS Arabic Qt locale", name, "native" if rtl else "control")
             for copying, scene in [(False,"list"), (True,"copy")]:
                 for path in reversed(paths):
-                    rows = json.loads(path.read_text())
+                    rows = read_evidence(path)
                     items = inventory(rows)
                     if len(items.get("rowNameSlot",[])) != 3:
                         continue
@@ -179,7 +197,7 @@ def approved_comparison(output, locale, *, root=ROOT, selected=None):
 
 
 def verify(output, binary, locale):
-    manifest = json.loads((output/"manifest.json").read_text())
+    manifest = read_evidence(output/"manifest.json")
     require(manifest["qml"] == sources() and manifest["binary"] == sha(binary)
             and manifest["locale"] == locale, "stale direction evidence")
     for name in ("ltr","rtl"):
@@ -193,8 +211,34 @@ def verify(output, binary, locale):
                 path = output/(stem+suffix)
                 require(not path.is_symlink() and manifest["files"][path.name] == sha(path), "frame changed")
             with Image.open(output/(stem+".png")) as im:
-                check(json.loads((output/(stem+".json")).read_text()),name=="rtl",scene=="copy",im.convert("RGB"))
+                require(im.size == (1100, 760), "unexpected direction frame size")
+                check(read_evidence(output/(stem+".json")),name=="rtl",scene=="copy",im.convert("RGB"))
     print("PASS mirrored headers, cells, controls and both progress tracks",locale)
+
+
+def verify_approved_series(output, binary):
+    """Recheck saved geometry and compare fresh crops, ignoring prior verdicts."""
+    before = sources(), sha(binary)
+    for locale in ("ru", "en", "ar"):
+        folder = output / locale
+        require(not folder.is_symlink() and folder.is_dir(), "invalid locale directory")
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = Path(tmp)
+            names = ["manifest.json"]
+            for side in ("ltr", "rtl"):
+                if locale == "ar":
+                    names.append(side + ".locale")
+                names.extend(f"{side}-{scene}.{ext}" for scene in ("list", "copy")
+                             for ext in ("json", "png"))
+            for name in names:
+                path = folder / name
+                require(not path.is_symlink() and path.is_file(), f"missing evidence {locale}/{name}")
+                shutil.copyfile(path, snapshot / name)
+            verify(snapshot, binary, locale)
+            result = approved_comparison(snapshot, locale, selected="release")
+            require(result["reference"] == "MATCH", f"{locale}: approved RTL comparison required")
+    require(before == (sources(), sha(binary)), "inputs changed during RTL verification")
+    print("PASS approved RTL geometry and screenshots ru en ar")
 
 
 if __name__ == "__main__":
@@ -202,9 +246,14 @@ if __name__ == "__main__":
     parser.add_argument("binary",type=Path)
     parser.add_argument("output",type=Path)
     parser.add_argument("--locale",choices=("ru","en","ar"),default="ru")
-    parser.add_argument("--verify",action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--verify",action="store_true")
+    modes.add_argument("--verify-approved-series", action="store_true",
+                       help="Verify saved ru/en/ar evidence against trusted baselines without launching the app")
     args = parser.parse_args()
-    if args.verify:
+    if args.verify_approved_series:
+        verify_approved_series(args.output.resolve(), args.binary.resolve(strict=True))
+    elif args.verify:
         verify(args.output.resolve(),args.binary.resolve(strict=True),args.locale)
     else:
         capture(args.binary.resolve(strict=True),args.output.resolve(),args.locale)

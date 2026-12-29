@@ -10,17 +10,29 @@ import tempfile
 
 from view_budgets import COPY, F5, SPEC, inventory
 from perf_gate import ROOT, environment
+from window_samples import unique_object
 
 CASE = "F5/5000x4096/debug/offscreen/software/v1"
 
 
 def delivery_gap(row):
     times = row["snapshot_ns"]
-    if (type(times) is not list or len(times) != row["snapshots"] or len(times) < 2
-            or any(type(t) is not int or not 0 <= t < (row["wall_ms"]+1)*1_000_000 for t in times)
-            or times != sorted(times)):
+    if type(times) is not list or len(times) != row["snapshots"] or len(times) < 2:
         raise ValueError("invalid Qt snapshot delivery trace")
-    return max(b-a for a,b in zip(times, times[1:]))
+    limit = (row["wall_ms"] + 1) * 1_000_000
+    previous = None
+    largest = 0
+    for stamp in times:
+        if type(stamp) is not int or not 0 <= stamp < limit:
+            raise ValueError("invalid Qt snapshot delivery trace")
+        if previous is not None:
+            gap = stamp - previous
+            if gap < 0:
+                raise ValueError("invalid Qt snapshot delivery trace")
+            if gap > largest:
+                largest = gap
+        previous = stamp
+    return largest
 
 
 def parse(log, *, legacy=False):
@@ -62,11 +74,15 @@ def checked_samples(samples):
     return median(row["wall_ms"] for row in samples)
 
 
-def compare(old, new):
-    before, after = checked(old), checked(new)
+def check_runner(old, new):
     for key in ("cpu", "disk", "fs", "kernel", "qt", "rust"):
         if not old["environment"][key] or old["environment"][key] != new["environment"][key]:
             raise ValueError(f"incomparable runner: {key}")
+
+
+def compare(old, new):
+    before, after = checked(old), checked(new)
+    check_runner(old, new)
     return after * 10 > before * 11
 
 
@@ -107,10 +123,16 @@ def main():
     args = parser.parse_args()
     if args.reference and args.baseline:
         parser.error("reference collection cannot compare itself")
-    if environment(tempfile.gettempdir())["fs"] in {"tmpfs","ramfs"}:
+    if args.baseline:
+        baseline = json.loads(args.baseline.read_text(), object_pairs_hook=unique_object)
+        checked(baseline)
+    runner = environment(tempfile.gettempdir())
+    if runner["fs"] in {"tmpfs","ramfs"}:
         parser.error("disk-backed TMPDIR required")
+    report = {"case": CASE, "environment": runner, "samples": []}
+    if args.baseline:
+        check_runner(baseline, report)
     args.output.mkdir(parents=True, exist_ok=False)
-    report = {"case": CASE, "environment": environment(tempfile.gettempdir()), "samples": []}
     if args.reference:
         env = report["environment"]
         env["sha"] = subprocess.check_output(["git","rev-parse","HEAD"], cwd=args.reference, text=True).strip()
@@ -120,7 +142,7 @@ def main():
     (args.output / "f01.json").write_text(json.dumps(report, indent=2) + "\n")
     reports = [report]
     if args.baseline:
-        reports.insert(0, json.loads(args.baseline.read_text()))
+        reports.insert(0, baseline)
     (args.output / "f01.md").write_text(table(reports))
     if args.baseline and compare(*reports):
         raise SystemExit("F5 median regression >10%")

@@ -70,6 +70,14 @@ class Compatibility(unittest.TestCase):
             self.assertEqual(SPEC_ROWS[number - 1].split(),
                              [profiles[number - 1], row[3].strip(), row[5].strip(), row[6].strip()])
 
+    def test_invalid_identifiers(self):
+        for agent in (True, 1.0, False):
+            with self.assertRaises(ValueError):
+                shard(agent)
+        for number in (True, 1.0, 0, 25, -1):
+            with self.assertRaises(ValueError):
+                validate_receipt(number, receipt(1))
+
     def test_distribution(self):
         calls = []
         for agent in range(1, 5):
@@ -144,6 +152,13 @@ class Compatibility(unittest.TestCase):
 
         reports = [self.suite_for(agent, f"runner-{agent}") for agent in range(1, 5)]
         check(reports)
+        for change in ({"errors": "1"}, {"hostname": "  "}, {"hostname": " 2 "}):
+            with patch.dict(reports[0].attrib, change), self.assertRaises(ValueError):
+                check(reports)
+        first = reports[0][0]
+        ambiguous = '{"platform":"xcb",' + first.get("receipt")[1:]
+        with patch.dict(first.attrib, receipt=ambiguous), self.assertRaisesRegex(ValueError, "duplicate"):
+            check(reports)
         # Bind all six requests to the actual spelling before testing uniqueness.
         for alias in ("runner-2", " RUNNER-2 ", "RUNNER-2", " runner-2 "):
             duplicate = self.suite_for(1, alias)
@@ -233,7 +248,7 @@ class Compatibility(unittest.TestCase):
                 run_guest(4)
             self.assertIs(ssh.call_args.kwargs["stdin"], process.stdout)
             self.assertEqual(ssh.call_args.kwargs["stdout"], subprocess.PIPE)
-            for raw in (b"", b"{", b"login banner\n{}", b'{"revision":"old","revision":"new"}'):
+            for raw in (b"", b"{", b"login banner\n{}", b'{"revision":"old","revision":"new"}', b'{"system":{"a":1,"a":2}}'):
                 ssh.return_value.stdout = raw
                 with self.assertRaises(ValueError):
                     run_guest(4)

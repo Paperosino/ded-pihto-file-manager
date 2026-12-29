@@ -84,7 +84,7 @@ def check_profile(profile, kernel, release, machine, distro, desktop, root_fs):
 
 
 def shard(agent):
-    if agent not in range(1, 5) or len(ROWS) != 24:
+    if type(agent) is not int or agent not in range(1, 5) or len(ROWS) != 24:
         raise ValueError("expected four agents and 24 systems")
     return range(agent, 25, 4)
 
@@ -171,6 +171,8 @@ def expected_checks(number, language):
 
 
 def validate_receipt(number, receipt, context=None, runner=None):
+    if type(number) is not int or not 1 <= number <= len(ROWS):
+        raise ValueError("invalid receipt number")
     if context is None:
         context = current_context()
     # Recheck the guest observations against the runner's copy of the matrix.
@@ -242,6 +244,7 @@ def verify(reports, *, github_context=False, revision=None, scheduled=None):
                 raise ValueError(f"unexpected nightly artifact: {artifact}")
         expected = [f"{n:02} {ROWS[n - 1]}" for n in shard(agent)]
         if (suite.tag != "testsuite" or suite.get("name") != f"compatibility-{agent}"
+                or suite.get("errors", "0") != "0"
                 or agent in agents or [case.get("name") for case in suite] != expected
                 or any(case.tag != "testcase" or len(case) for case in suite)
                 or [suite.get(k) for k in ("tests", "failures", "skipped")] != ["6", "0", "0"]):

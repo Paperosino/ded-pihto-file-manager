@@ -716,9 +716,20 @@ def parse_registry(text: str):
     return actions, window_vars, {"block": block}
 
 
+SHORTCUT_BLOCK = re.compile(r"\bShortcut\s*\{")
+
+
+def shortcut_matches(text: str):
+    # Skip the prefix without slicing: both the word boundary and the
+    # diagnostic offsets must refer to the original QML source.
+    start = text.find("Shortcut")
+    if start >= 0:
+        yield from SHORTCUT_BLOCK.finditer(text, start)
+
+
 def parse_shortcuts(text: str, window_vars: dict[str, list[str]]):
     entries: list[dict] = []
-    for match in re.finditer(r"\bShortcut\s*\{", text):
+    for match in shortcut_matches(text):
         close = find_matching_brace(text, match.end() - 1)
         if close < 0:
             continue
@@ -731,7 +742,6 @@ def parse_shortcuts(text: str, window_vars: dict[str, list[str]]):
         list_match = re.search(r"\[[^\]]*\]", raw)
         if raw.startswith("window.keysFor(") or raw.startswith("window."):
             if raw.startswith("window.keysFor("):
-                list_match = re.search(r"\[[^\]]*\]", raw)
                 if list_match:
                     chords = parse_string_list(list_match.group(0))
             else:
@@ -1628,7 +1638,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     for name, text in sources.items():
         if name.endswith("Dialog.qml") or name in ("CommandPalette.qml", "TrashPanel.qml"):
             continue  # modal-local shortcuts do not run while the field lives outside
-        for match in re.finditer(r"\bShortcut\s*\{", text):
+        for match in shortcut_matches(text):
             close = find_matching_brace(text, match.end() - 1)
             block = text[match.end() - 1:close + 1] if close > 0 else ""
             seq_match = re.search(r"\bsequences?\s*:\s*([^\n]+)", block)
@@ -2214,15 +2224,13 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     model_rs, _, tree_tests = tree_source.partition("#[cfg(test)]")
     successor_source = read_text(root / "crates/hics-fm-qt/src/model.rs")
     visible_tests = read_text(root / "crates/hics-fm-qt/src/model/selection.rs").partition("#[cfg(test)]")[2]
-    focus_ok = "(observed == Some(candidate.1)).then_some(candidate)" in successor_source and all(token in model_rs for token in (
+    focus_ok = "(observed == Some(candidate.1)).then_some(candidate)" in successor_source and all(token in " ".join(model_rs.split()) for token in (
         "fn candidates(&self, targets: &BTreeSet<String>)",
         ".skip(index + 1)",
         ".chain(self.order.iter().take(index).rev())",
         "!targets.contains(uri)",
         "let lead_removed =",
-        "if !cancelled {",
-        "if let Some(successor) = successor {",
-        "context.select(&successor, 0, &[])",
+        "if !cancelled && let Some(successor) = successor { context.select(&successor, 0, &[]); }",
     )) and bool(
         re.search(r"self\s*\.\s*candidates\(&targets\)\s*\.\s*into_iter\(\)\s*\.\s*find\(", model_rs)
     ) and bool(
@@ -3086,6 +3094,16 @@ def self_tests(report: Report) -> None:
         len(missing) >= 3 and not present,
         "F2, F11/Ctrl+Shift+F11, Shift+F4 and F6 without a non-F chord are rejected; F5+Ctrl+R, F9+Ctrl+Alt+P and F1+Ctrl+? pass",
         f"missing={missing} present={present}",
+    )
+
+    prefix = 'MyShortcut { sequence: "F1" }\n'
+    actual = parse_shortcuts(prefix + 'Shortcut { sequences: window.keysFor("copy", ["Ctrl+C"]) }', {})
+    report.check(
+        "SELF-TEST", "shortcut-boundary",
+        not parse_shortcuts("Item {}", {}) and len(actual) == 1
+        and actual[0]["line"] == len(prefix) and actual[0]["chords"] == ["Ctrl+C"],
+        "shortcut parsing preserves word boundaries, offsets and fallback chords",
+        f"entries={actual}",
     )
 
     # A direct raw Shortcut handler that performs the same action as a

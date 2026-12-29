@@ -86,6 +86,31 @@ class Gate(unittest.TestCase):
             self.assertIn("111 | PASS", (out / "f01.md").read_text())
             self.assertEqual(json.loads((out / "f01.json").read_text())["samples"][2]["wall_ms"], 111)
 
+    def test_baseline_preflight_skips_expensive_samples(self):
+        with TemporaryDirectory() as tmp:
+            baseline = Path(tmp) / "base.json"
+            out = Path(tmp) / "current"
+            argv = ["copy_perf.py", "test-binary", str(out), "--baseline", str(baseline)]
+            for raw in ('{"environment":{"dirty":true,"dirty":false}}',
+                        json.dumps(dict(self.old, samples=[])), json.dumps(self.old)):
+                baseline.write_text(raw)
+                runner = dict(self.new["environment"], cpu="different-cpu")
+                with (patch("sys.argv", argv), patch.object(copy_perf, "environment", return_value=runner),
+                      patch.object(copy_perf, "measure_samples") as measure, self.assertRaises(ValueError)):
+                    copy_perf.main()
+                measure.assert_not_called()
+                self.assertFalse(out.exists())
+
+    def test_delivery_gap_boundaries(self):
+        def gap(*times):
+            return copy_perf.delivery_gap(dict(snapshot_ns=list(times), snapshots=len(times), wall_ms=1))
+
+        self.assertEqual(gap(0, 0), 0)
+        self.assertEqual(gap(0, 1, 1_999_998, 1_999_999), 1_999_997)
+        for times in ((0, 1, 9, 8), (0, True), (False, 1), (-1, 0), (0, 2_000_000)):
+            with self.subTest(times=times), self.assertRaises(ValueError):
+                gap(*times)
+
     def test_trace_and_batch(self):
         from view_budgets import batch_result
         self.assertEqual(copy_perf.delivery_gap(parse(LOG)), 98999994)

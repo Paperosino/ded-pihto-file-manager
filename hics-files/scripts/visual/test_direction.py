@@ -35,6 +35,69 @@ class Checks(unittest.TestCase):
             ImageDraw.Draw(self.image).rectangle((450-w,y,449,y+3),fill="black")
         direction.check(self.rows, True, True, self.image)
 
+    def test_direction_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manifest.json"
+            path.write_text('{"files":{"rtl-list.png":"a","rtl-list.png":"b"}}')
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                direction.read_evidence(path)
+            path.write_text('{"files":{}}')
+            link = path.with_name("link")
+            link.symlink_to(path)
+            with self.assertRaisesRegex(ValueError, "invalid evidence"):
+                direction.read_evidence(link)
+
+    def test_control_and_reversed_columns(self):
+        def mirror(box):
+            x, y, w, h = box
+            return [self.image.width - x - w, y, w, h]
+
+        rows = [r | dict(box=mirror(r["box"]), visible=mirror(r["visible"]))
+                for r in self.rows if r["probe"] in (*direction.HEADERS, *direction.CELLS, "placesButton")]
+        direction.check(rows, False, False, self.image)
+        with self.assertRaisesRegex(ValueError, "column order"):
+            direction.check(rows, True, False, self.image)
+        for box in ([200, 30, 50, 44], [200, 0, 50, -1], [200, 0, 50, float("nan")]):
+            changed = [r | dict(box=box) if r["probe"] == "headerNameSlot" else r for r in rows]
+            with self.subTest(box=box), self.assertRaises(ValueError):
+                direction.check(changed, False, False, self.image)
+
+    def test_series_rechecks_all_locales_and_does_not_trust_old_policy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            binary = root / "app"
+            binary.write_bytes(b"fixture")
+            for locale in ("ru", "en", "ar"):
+                folder = root / locale
+                (folder / "rtl-review").mkdir(parents=True)
+                (folder / "rtl-review/policy.json").write_text('{"reference":"MATCH"}')
+                (folder / "manifest.json").touch()
+                for side in ("ltr", "rtl"):
+                    for scene in ("list", "copy"):
+                        for ext in ("json", "png"):
+                            (folder / f"{side}-{scene}.{ext}").touch()
+                    if locale == "ar":
+                        (folder / (side + ".locale")).touch()
+
+            with (patch("builtins.print"), patch.object(direction, "sources", return_value={}),
+                  patch.object(direction, "verify") as geometry,
+                  patch.object(direction, "approved_comparison") as compare):
+                compare.return_value = {"reference": "MATCH"}
+                direction.verify_approved_series(root, binary)
+                self.assertEqual([c.args[2] for c in geometry.call_args_list], ["ru", "en", "ar"])
+                self.assertEqual([c.args[1] for c in compare.call_args_list], ["ru", "en", "ar"])
+                for c in compare.call_args_list:
+                    self.assertEqual(c.kwargs, {"selected": "release"})
+                    self.assertFalse(c.args[0].exists())
+                for verdict in ("DIFF", "UNREVIEWED"):
+                    compare.return_value = {"reference": verdict}
+                    with self.assertRaisesRegex(ValueError, "approved RTL"):
+                        direction.verify_approved_series(root, binary)
+                compare.return_value = {"reference": "MATCH"}
+                (root/"ar/rtl.locale").unlink()
+                with self.assertRaisesRegex(ValueError, "ar/rtl.locale"):
+                    direction.verify_approved_series(root, binary)
+
     def test_replay_checkout(self):
         revision = "a"*40
         with tempfile.TemporaryDirectory() as tmp:
