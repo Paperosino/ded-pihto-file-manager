@@ -19,11 +19,18 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --cap-drop ALL --
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
-    PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app \
+    PATH=/usr/bin LANG=en_US.UTF-8 HICS_FM_TTL_SPACE=3600 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app \
     >"$base/hard-reload.log" 2>&1 || { echo "hard-reload exited $?" >&2; tail -30 "$base/hard-reload.log" >&2; exit 1; }
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/hard-reload.log" >&2; then
     exit 1
 fi
+for selected in 0 1; do
+    [[ $(grep -Fxc "view_cache space selected=$selected hit-miss-hit" "$base/hard-reload.log") == 1 ]]
+    [[ $(grep -Exc "hard-reload selected=$selected samples=[1-9][0-9]* bytes=[0-9]+" "$base/hard-reload.log") == 1 ]]
+done
+for stage in preview dismissed; do
+    [[ $(grep -c "^batch $stage samples=1 " "$base/hard-reload.log") == 1 ]]
+done
 for mark in control empty single batch; do
     [[ $(grep -Fxc "verified hard-reload $mark" "$base/hard-reload.log") == 1 ]]
     test -s "$base/$mark.png"

@@ -9,14 +9,14 @@
 #include <QTimer>
 #include <cstring>
 #include <sys/stat.h>
+#include <time.h>
 
 namespace {
 bool samples(QQuickItem *root, const QImage &frame, const QColor &first,
              QSet<QString> &seen) {
   if (!root->isVisible())
     return true;
-  if (root->objectName() == "listCachedThumbnail" ||
-      root->objectName() == "gridCachedThumbnail") {
+  if (root->objectName() == "gridCachedThumbnail") {
     const auto path = root->property("entryId").toUrl().toLocalFile();
     if (path != qEnvironmentVariable("HOME") + "/a.png" &&
         path != qEnvironmentVariable("HOME") + "/b.png")
@@ -55,7 +55,15 @@ int exercise(QQuickWindow *window, QQuickItem *view) {
     return !image.isNull() && samples(view, image, QColor(color), seen) &&
            seen.size() == 2 && image.save(base + "/" + name + ".png");
   };
-  if (!QTest::qWaitFor([&] { return frame(Qt::red, "before"); }, 12000))
+  // List selection replaces the icon with a checkbox. Keep both thumbnails
+  // visible and the rename action eligible throughout all three captures.
+  QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
+  if (!QTest::qWaitFor(
+          [&] {
+            return view->property("iconsActive").toBool() &&
+                   view->hasActiveFocus() && frame(Qt::red, "grid");
+          },
+          12000))
     return smokeResult(11);
   QTest::keyClick(window, Qt::Key_Home);
   // Keep the old rename shortcut eligible so a conflict cannot be masked by an
@@ -69,7 +77,12 @@ int exercise(QQuickWindow *window, QQuickItem *view) {
            !view->property("newFolderEditing").toBool() &&
            view->hasActiveFocus() && window->isActive();
   };
-  if (!clean() || view->property("selectionCount").toInt() < 1)
+  if (!QTest::qWaitFor(
+          [&] {
+            return clean() && view->property("selectionCount").toInt() > 0 &&
+                   frame(Qt::red, "before");
+          },
+          8000))
     return smokeResult(12);
   QSignalSpy rename(view, SIGNAL(renamingEntryChanged()));
   QSignalSpy opened(batch, SIGNAL(opened()));
@@ -104,17 +117,35 @@ int exercise(QQuickWindow *window, QQuickItem *view) {
            now.st_mtim.tv_nsec == before.st_mtim.tv_nsec && source.seek(0) &&
            source.readAll() == bytes;
   };
-  if (!intact() || !frame(Qt::red, "stale") || !clean() ||
-      view->property("selectionCount").toInt() < 1)
+  if (!intact())
     return smokeResult(18);
+  if (!frame(Qt::red, "stale"))
+    return smokeResult(23);
+  if (!clean() || view->property("selectionCount").toInt() < 1)
+    return smokeResult(24);
   QSignalSpy refresh(view, SIGNAL(refreshVisibleThumbnails()));
   if (!refresh.isValid())
     return smokeResult(19);
+  // strace -ttt uses realtime. A non-dumpable parent can hide write buffers.
+  timespec key{};
+  if (clock_gettime(CLOCK_REALTIME, &key))
+    return smokeResult(21);
   QTest::keyClick(window, Qt::Key_R, Qt::ControlModifier | Qt::AltModifier);
+  QFile sent(base + "/key-sent");
+  if (!sent.open(QIODevice::NewOnly | QIODevice::WriteOnly))
+    return smokeResult(22);
+  const auto timestamp =
+      QByteArray::number(static_cast<qlonglong>(key.tv_sec)) + "." +
+      QByteArray::number(static_cast<qlonglong>(key.tv_nsec))
+          .rightJustified(9, '0');
+  if (sent.write(timestamp) != timestamp.size() || !sent.flush())
+    return smokeResult(22);
+  sent.close();
   const bool result = QTest::qWaitFor(
       [&] {
         return !rename.isEmpty() || !opened.isEmpty() ||
-               (!refresh.isEmpty() && frame(Qt::green, "after"));
+               (!refresh.isEmpty() && QFile::exists(base + "/decoded") &&
+                frame(Qt::green, "after"));
       },
       12000);
   fprintf(stderr, "refresh=%lld rename=%lld batch=%lld bytes=%lld\n",
@@ -142,7 +173,9 @@ void setup() {
       if (!window || !window->isVisible())
         continue;
       auto *view = window->findChild<QQuickItem *>("folderView");
-      if (!view || !view->hasActiveFocus())
+      if (!view || !view->hasActiveFocus() ||
+          view->property("entryCount").toInt() != 2 ||
+          !window->property("viewModeKeysEnabled").toBool())
         continue;
       timer->stop();
       finishSmoke(exercise(window, view));

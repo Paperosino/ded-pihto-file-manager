@@ -22,9 +22,23 @@ g++ -std=c++23 -Wall -Wextra -Werror -fPIC -shared qa/keyboard/refresh-thumbnail
 export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RENDER_LOOP=basic QSG_RHI_BACKEND=opengl
 export LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGGING=1 DBUS_SESSION_BUS_ADDRESS="unix:path=$base/no-bus"
 ulimit -c 0
+observer="$PWD/qa/keyboard/refresh-thumbnails.py"
+stat -c '%d %i %s %y %z' "$HOME/b.png" >"$base/control.stat"
 cd "$HOME"
 trap 'tail -30 "$base/app.log" >&2' ERR
-timeout -k 3 55 env HICS_REFRESH_PROBE=1 LD_PRELOAD="$base/probe.so" "$app" >"$base/app.log" 2>&1
+timeout -k 3 55 strace -ff -ttt -xx -s 256 -o "$base/decode" \
+    -e trace=execve,read,pread64,write -E HICS_REFRESH_PROBE=1 -E LD_PRELOAD="$base/probe.so" \
+    "$app" >"$base/app.log" 2>&1 &
+pid=$!
+status=0
+python3 -B "$observer" --wait "$base" &
+observer_pid=$!
+wait "$pid" || status=1
+touch "$base/finished"
+wait "$observer_pid" || status=1
+test "$status" = 0
+python3 -B "$observer" "$base"
+stat -c '%d %i %s %y %z' b.png | cmp "$base/control.stat" -
 if grep -E 'hics-fm-qml:|Ambiguous shortcut|QSignalSpy:' "$base/app.log" >&2; then exit 1; fi
 test "$(grep -Fxc 'PASS Ctrl+Alt+R pixels=18 same-inode-size-mtime no-rename' "$base/app.log")" = 1
 for image in before stale after; do test -s "$base/$image.png"; done

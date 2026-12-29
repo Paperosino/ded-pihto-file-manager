@@ -53,6 +53,8 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
     };
     auto capture = [&](const char *name) {
         check(w->grabWindow().save(QString("/work/%1.png").arg(name)), name);
+    };
+    auto verified = [](const char *name) {
         std::fprintf(stderr, "verified hard-reload %s\n", name);
     };
     const int role = folder->roleNames().key("entryUri", -1);
@@ -84,7 +86,8 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
     };
     const auto chord = Qt::ControlModifier | Qt::ShiftModifier;
     auto clear = [&] {
-        QTest::keyClick(w, Qt::Key_A, chord);
+        if (!selected(0))
+            QTest::keyClick(w, Qt::Key_Space, chord);
         wait([&] { return selected(0) && ready(); }, "clear selection");
     };
     QSignalSpy space(folder, signal(folder, "volumeFreeBytes"));
@@ -103,6 +106,21 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
         busy.clear();
         samples.store(0);
     };
+    // A hit returns asynchronously through the same property but does not
+    // enter fstatvfs. Probe only the cache, never dispatch a reload by API.
+    auto cached = [&] {
+        const auto previous = volume();
+        reset();
+        check(!previous.isEmpty() && QMetaObject::invokeMethod(folder, "refreshVolumeSpace"),
+              "volume control invocation");
+        check(volume().isEmpty(), "volume probe did not clear old result");
+        wait([&] { return space.size() == 2 && volume() == previous && ready(); },
+             "cached space did not return");
+        check(samples.load() == 0 && applied.isEmpty() && manual.isEmpty() &&
+              listings.isEmpty() && busy.isEmpty(), "expected a cache hit without folder refresh");
+    };
+    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+    wait([&] { return ready() && selected(2); }, "select before clearing");
     clear();
     const auto initial = volume();
     reset();
@@ -112,6 +130,13 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
           space.isEmpty() && samples.load() == 0 && volume() == initial,
           "ordinary refresh unexpectedly measured volume space");
     capture("control");
+    verified("control");
+
+    // F5 invalidated the initial space entry without querying it. Populate it
+    // so the first hard reload cannot pass just because the cache was cold.
+    reset();
+    check(QMetaObject::invokeMethod(folder, "refreshVolumeSpace"), "prime space");
+    wait([&] { return space.size() == 2 && measured() && ready(); }, "prime after F5");
 
     // requestHardRefresh keeps the projection but invalidates display_space.
     // The value must be cleared and republished even if free bytes did not change.
@@ -119,9 +144,12 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
         clear();
         if (n) {
             QTest::keyClick(w, Qt::Key_Home);
+            clear();
             QTest::keyClick(w, Qt::Key_Space, Qt::ControlModifier);
         }
         wait([&] { return ready() && selected(n); }, "selection before reload");
+        cached();
+        check(selected(n), "cache control changed selection");
         reset();
         QTest::keyClick(w, Qt::Key_R, chord);
         wait([&] {
@@ -132,11 +160,16 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
         check(dialogs.isEmpty(), "batch dialog during hard reload");
         std::fprintf(stderr, "hard-reload selected=%d samples=%u bytes=%s\n",
                      n, samples.load(), qPrintable(volume()));
+        cached();
+        std::fprintf(stderr, "view_cache space selected=%d hit-miss-hit\n", n);
         capture(n ? "single" : "empty");
+        verified(n ? "single" : "empty");
     }
 
     QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
     wait([&] { return ready() && selected(2); }, "select both");
+    cached();
+    const auto previous = volume();
     reset();
     QTest::keyClick(w, Qt::Key_R, chord);
     wait([&] {
@@ -150,12 +183,37 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
         sources << row.toObject().value("old").toString();
     sources.sort();
     check(sources == QStringList{"a.txt", "b.txt"}, "incorrect batch sources");
+    // batch_rename::prepare reads max_name_bytes once per distinct parent.
+    // This direct backend call must not touch the FolderModel space cache.
+    auto batchState = [&](const char *stage, int transitions) {
+        const auto count = samples.load();
+        const auto undo = batch->property("canUndo");
+        std::fprintf(stderr,
+                     "batch %s samples=%u volumeSignals=%lld busy=%lld listing=%lld "
+                     "manual=%lld applied=%lld visibility=%lld undo=%d selected=%d\n",
+                     stage, count, static_cast<long long>(space.size()),
+                     static_cast<long long>(busy.size()), static_cast<long long>(listings.size()),
+                     static_cast<long long>(manual.size()), static_cast<long long>(applied.size()),
+                     static_cast<long long>(dialogs.size()), int(undo.toBool()),
+                     folder->property("selectedCount").toInt());
+        check(space.isEmpty(), "batch signalled volumeFreeBytes");
+        check(volume() == previous, "batch changed displayed free space");
+        check(busy.isEmpty(), "batch changed folder busy");
+        check(listings.isEmpty(), "batch started listing");
+        check(manual.isEmpty(), "batch started manual refresh");
+        check(applied.isEmpty(), "batch applied refresh");
+        check(dialogs.size() == transitions, "unexpected batch visibility transitions");
+        check(undo.isValid(), "missing batch canUndo");
+        check(!undo.toBool(), "batch produced undo receipt");
+        check(count == 1, "expected exactly one parent name-limit query");
+    };
+    batchState("preview", 1);
     capture("batch");
     QTest::keyClick(w, Qt::Key_Escape);
     wait(ready, "dismiss batch");
-    check(space.isEmpty() && samples.load() == 0 && busy.isEmpty() &&
-          listings.isEmpty() && manual.isEmpty() && applied.isEmpty() &&
-          !dialogs.isEmpty() && !batch->property("canUndo").toBool(), "batch also reloaded or wrote");
+    batchState("dismissed", 2);
+    cached();
+    verified("batch");
     qApp->quit();
 }
 
