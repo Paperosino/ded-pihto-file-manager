@@ -103,7 +103,16 @@ fn parse_local(
 
 // Resolve hard links in the worker. Never trust extraction paths from the wire.
 pub(super) fn encode(input: &mut dyn Input, len: u64, out: &mut impl std::io::Write) -> Result<()> {
-    let (rows, end) = parse_local(input, len, None)?;
+    // A valid TAR end is block-aligned. Use an impossible offset to return
+    // a bounded member number without accepting arbitrary worker text.
+    let (rows, end) = match parse_local(input, len, None) {
+        Err(Error::Member { index, .. }) => {
+            out.write_all(&u64::MAX.to_le_bytes())?;
+            out.write_all(&u32::try_from(index)?.to_le_bytes())?;
+            return Ok(());
+        },
+        other => other?,
+    };
     out.write_all(&end.to_le_bytes())?;
     out.write_all(&u32::try_from(rows.len())?.to_le_bytes())?;
     for row in rows {
@@ -145,6 +154,18 @@ fn decode(mut bytes: &[u8], len: u64, ctx: Option<&OpContext>) -> Result<(Vec<Re
     }
     let end = u64::from_le_bytes(take(&mut bytes)?);
     let count = usize::try_from(u32::from_le_bytes(take(&mut bytes)?))?;
+    if end == u64::MAX {
+        if !bytes.is_empty()
+            || !(1..=MAX_TAR_ENTRIES).contains(&count)
+            || u64::try_from(count)? > len / 512
+        {
+            return invalid("malformed TAR rejection");
+        }
+        return Err(Error::Member {
+            index: count,
+            source: Box::new(Error::Invalid("invalid or unsupported TAR entry")),
+        });
+    }
     if end % 512 != 0
         || end.checked_add(1024).is_none_or(|n| n > len)
         || count > MAX_TAR_ENTRIES
@@ -210,6 +231,27 @@ fn decode(mut bytes: &[u8], len: u64, ctx: Option<&OpContext>) -> Result<(Vec<Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tar_rejection_frame_only_carries_a_bounded_member_number() {
+        let frame = |index: u32| {
+            let mut bytes = u64::MAX.to_le_bytes().to_vec();
+            bytes.extend_from_slice(&index.to_le_bytes());
+            bytes
+        };
+        assert!(
+            matches!(decode(&frame(2), 1024, None), Err(Error::Member { index: 2, .. })),
+            "lost the rejected TAR member"
+        );
+        let mut trailing = frame(2);
+        trailing.push(1);
+        for bytes in [frame(0), frame(3), frame(u32::MAX), trailing] {
+            assert!(
+                matches!(decode(&bytes, 1024, None), Err(Error::Invalid(_))),
+                "accepted invalid TAR rejection"
+            );
+        }
+    }
+
     #[test]
     fn rejects_forged_tar_index() -> Result<()> {
         let mut builder = tar::Builder::new(Vec::new());
