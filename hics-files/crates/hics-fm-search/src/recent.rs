@@ -115,21 +115,47 @@ fn parse(data: &[u8], cancel: &impl Fn() -> bool) -> Result<String> {
         )
         .ok();
     }
-    let mut ordered: Vec<_> = records.into_iter().collect();
-    ordered.sort_by_key(|r| std::cmp::Reverse(r.1));
-    let mut rows = Vec::new();
-    for (path, modified) in ordered.into_iter().take(MAX_ROWS) {
+    project(records, partial, limited, omitted, cancel)
+}
+
+fn project(
+    records: BTreeMap<PathBuf, Option<i64>>,
+    partial: bool,
+    limited: bool,
+    omitted: usize,
+    cancel: &impl Fn() -> bool,
+) -> Result<String> {
+    // Preserve the stable path order for equal timestamps. Each insertion
+    // and each encoded row is a separate cancellation boundary.
+    let mut ordered = std::collections::BTreeSet::new();
+    for (path, modified) in records {
         if cancel() {
-            return Err("cancelled".into());
+            return Err(SearchError::Cancelled);
+        }
+        ordered.insert((std::cmp::Reverse(modified), path));
+    }
+    let mut output =
+        format!(r#"{{"corrupt":{partial},"limited":{limited},"omitted":{omitted},"rows":["#);
+    for (index, (std::cmp::Reverse(modified), path)) in
+        ordered.into_iter().take(MAX_ROWS).enumerate()
+    {
+        if cancel() {
+            return Err(SearchError::Cancelled);
         }
         let parent = path.parent().ok_or("missing parent")?;
         let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
-        rows.push(
-            json!({"uri":uri.as_str(),"name":display(&path)?,"folder":parent.to_string_lossy(),
-            "modified":modified.map(|us|us.div_euclid(1000))}),
-        );
+        let row = json!({"uri":uri.as_str(),"name":display(&path)?,"folder":parent.to_string_lossy(),
+            "modified":modified.map(|us|us.div_euclid(1000))});
+        if index != 0 {
+            output.push(',');
+        }
+        output.push_str(&row.to_string());
     }
-    Ok(json!({"rows":rows,"corrupt":partial,"limited":limited,"omitted":omitted}).to_string())
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
+    output.push_str("]}");
+    Ok(output)
 }
 
 /// # Errors: returns an error when the operation fails.
@@ -238,6 +264,35 @@ mod tests {
         let retry = read_recent(ShortRead(&reads), &|| false);
         assert!(retry.is_ok(), "retry failed: {retry:?}");
         assert_eq!(reads.get(), 3);
+        let records = BTreeMap::from([
+            (PathBuf::from("/z"), None),
+            (PathBuf::from("/b"), Some(1234)),
+            (PathBuf::from("/a"), Some(1234)),
+        ]);
+        // All three ordering steps, three emissions, and the final handoff.
+        for stop in 1..=7 {
+            let checks = Cell::new(0);
+            let result = project(records.clone(), false, true, 2, &|| {
+                checks.set(checks.get() + 1);
+                checks.get() == stop
+            });
+            assert!(matches!(result, Err(SearchError::Cancelled)), "projection stop={stop}");
+            assert_eq!(checks.get(), stop, "continued after cancellation");
+        }
+        let output = project(records, false, true, 2, &|| false);
+        let value = output.as_deref().ok().and_then(|s| serde_json::from_str::<Json>(s).ok());
+        assert_eq!(
+            value,
+            Some(json!({
+                "corrupt": false, "limited": true, "omitted": 2,
+                "rows": [
+                    {"uri":"file:///a","name":"a","folder":"/","modified":1},
+                    {"uri":"file:///b","name":"b","folder":"/","modified":1},
+                    {"uri":"file:///z","name":"z","folder":"/","modified":null}
+                ]
+            })),
+            "projection after retry: {output:?}"
+        );
     }
 
     #[test]
