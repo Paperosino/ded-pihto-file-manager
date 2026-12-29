@@ -145,6 +145,15 @@ static bool verifyUiCache() {
 #endif
 
 namespace hics {
+QQmlComponent* ShellBridge::terminalPanel() {
+    // Defer the optional import until first use. Only the packaged panel is loadable.
+    auto* engine = qobject_cast<QQmlEngine*>(parent());
+    if (!engine) return nullptr;
+    if (!m_terminalPanel)
+        m_terminalPanel = new QQmlComponent(engine, QUrl(QStringLiteral("qrc:/hics/files/TerminalPanel.qml")), this);
+    return m_terminalPanel.data();
+}
+
 bool ShellBridge::showInTerminal(const QString& directory) {
     const QUrl url(directory);
     const QString path = url.isLocalFile() ? url.toLocalFile() : directory;

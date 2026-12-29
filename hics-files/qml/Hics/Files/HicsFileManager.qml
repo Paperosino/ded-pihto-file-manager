@@ -5562,8 +5562,8 @@ ApplicationWindow {
                     return;
                 }
                 if (!plugin)
-                    plugin = Qt.createComponent(Qt.resolvedUrl("TerminalPanel.qml"));
-                if (plugin.status !== Component.Ready) {
+                    plugin = shellBridge.terminalPanel();
+                if (!plugin || plugin.status !== Component.Ready) {
                     trashErrorBanner.show(qsTr("The terminal panel requires QMLTermWidget 2.0 for Qt 6."));
                     return;
                 }
