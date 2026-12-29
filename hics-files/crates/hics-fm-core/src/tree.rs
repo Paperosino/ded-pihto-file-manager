@@ -11,6 +11,20 @@ use std::collections::BTreeMap;
 use crate::{EntryId, EntryName, Uri};
 
 /// One row of the flattened tree.
+///
+/// ```
+/// use hics_fm_core::{EntryId, TreeState, Uri};
+/// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+/// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+/// let src = root.join(b"src").unwrap();
+/// assert!(tree.begin_expand(&src));
+/// tree.set_children(&src, vec![(EntryId(2), "main.rs".into(), false)]);
+/// let rows = tree.rows(&root);
+/// let file: &hics_fm_core::TreeRow<'_> = &rows[1];
+/// assert_eq!(file.parent, src);
+/// assert_eq!(file.depth, 1);
+/// assert!(!file.directory);
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TreeRow<'a> {
     /// The entry this row shows.
@@ -90,6 +104,15 @@ pub struct TreeState {
 
 impl TreeState {
     /// A tree with `root`'s children known and everything collapsed.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let rows = tree.rows(&root);
+    /// assert_eq!(rows.len(), 1);
+    /// assert!(rows[0].directory && !rows[0].expanded);
+    /// ```
     #[must_use]
     pub fn new(root: Uri, children: Vec<(EntryId, String, bool)>) -> Self {
         Self::new_raw(
@@ -104,6 +127,14 @@ impl TreeState {
     }
 
     /// Create a tree from exact directory-entry bytes, never display text.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let name = hics_fm_core::EntryName::new(b"raw-\xff".to_vec()).unwrap();
+    /// let tree = TreeState::new_raw(root.clone(), vec![(EntryId(7), name, false)]);
+    /// assert_eq!(tree.rows(&root)[0].uri, root.join(b"raw-\xff").unwrap());
+    /// ```
     #[must_use]
     pub fn new_raw(root: Uri, children: Vec<(EntryId, EntryName, bool)>) -> Self {
         let mut state = Self::default();
@@ -115,12 +146,34 @@ impl TreeState {
     }
 
     /// Entries retained across all loaded directories, including collapsed ones.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// tree.set_children(&src, vec![(EntryId(2), "main.rs".into(), false)]);
+    /// tree.collapse(&src);
+    /// assert_eq!(tree.rows(&root).len(), 1);
+    /// assert_eq!(tree.loaded_entry_count(), 2);
+    /// ```
     #[must_use]
     pub fn loaded_entry_count(&self) -> usize {
         self.nodes.values().map(|node| node.children.len()).sum()
     }
 
     /// Whether `uri` is open.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(!tree.is_expanded(&src));
+    /// assert!(tree.begin_expand(&src));
+    /// assert!(tree.is_expanded(&src));
+    /// ```
     #[must_use]
     pub fn is_expanded(&self, uri: &Uri) -> bool {
         self.expanded.contains(uri.as_str())
@@ -131,6 +184,16 @@ impl TreeState {
     /// Opening a node asks for its children only once: a second open while the first
     /// request is in flight must not queue another, or a slow filesystem would produce a
     /// request storm.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// assert!(!tree.begin_expand(&src));
+    /// assert!(tree.rows(&root)[0].loading);
+    /// ```
     pub fn begin_expand(&mut self, uri: &Uri) -> bool {
         let key = uri.to_string();
         self.expanded.insert(key.clone());
@@ -144,11 +207,35 @@ impl TreeState {
     }
 
     /// Collapse `uri`; its loaded children stay cached.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// tree.set_children(&src, vec![(EntryId(2), "main.rs".into(), false)]);
+    /// tree.collapse(&src);
+    /// assert!(!tree.is_expanded(&src));
+    /// assert!(!tree.begin_expand(&src));
+    /// assert_eq!(tree.rows(&root)[1].id, EntryId(2));
+    /// ```
     pub fn collapse(&mut self, uri: &Uri) {
         self.expanded.remove(uri.as_str());
     }
 
     /// Deliver a node's children (REQ-VIEW-040: arriving later, not blocking).
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// tree.set_children(&src, vec![]);
+    /// let rows = tree.rows(&root);
+    /// assert!(rows[0].empty && !rows[0].loading && !rows[0].failed);
+    /// ```
     pub fn set_children(&mut self, uri: &Uri, children: Vec<(EntryId, String, bool)>) {
         self.set_children_raw(
             uri,
@@ -162,6 +249,19 @@ impl TreeState {
     }
 
     /// Deliver real listing identities, raw names and type flags at any depth.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// let name = hics_fm_core::EntryName::new(b"data-\xfe".to_vec()).unwrap();
+    /// tree.set_children_raw(&src, vec![(EntryId(8), name, false)]);
+    /// let rows = tree.rows(&root);
+    /// assert_eq!(rows[1].id, EntryId(8));
+    /// assert_eq!(rows[1].uri, src.join(b"data-\xfe").unwrap());
+    /// ```
     pub fn set_children_raw(&mut self, uri: &Uri, children: Vec<(EntryId, EntryName, bool)>) {
         let node = self.nodes.entry(uri.to_string()).or_default();
         node.loaded_empty = children.is_empty();
@@ -171,6 +271,19 @@ impl TreeState {
     }
 
     /// Record that loading `uri` failed; the row stops showing a spinner.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// tree.set_failed(&src);
+    /// assert!(tree.rows(&root)[0].failed);
+    /// assert!(!tree.is_expanded(&src));
+    /// assert!(tree.begin_expand(&src));
+    /// assert!(!tree.rows(&root)[0].failed);
+    /// ```
     pub fn set_failed(&mut self, uri: &Uri) {
         self.expanded.remove(uri.as_str());
         let node = self.nodes.entry(uri.to_string()).or_default();
@@ -182,6 +295,19 @@ impl TreeState {
     ///
     /// Order follows the loaded children lists; a collapsed node stops the walk, so the
     /// cost is proportional to what is visible, not to the size of the tree.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// tree.set_children(&src, vec![(EntryId(2), "main.rs".into(), false)]);
+    /// let rows = tree.rows(&root);
+    /// assert_eq!(rows.iter().map(|r| r.depth).collect::<Vec<_>>(), [0, 1]);
+    /// tree.collapse(&src);
+    /// assert_eq!(tree.rows(&root).len(), 1);
+    /// ```
     #[must_use]
     pub fn rows(&self, root: &Uri) -> Vec<TreeRow<'_>> {
         let mut rows = Vec::new();
@@ -227,6 +353,17 @@ impl TreeState {
     }
 
     /// Every open folder, so it can be restored on the next visit (REQ-VIEW-041).
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// assert_eq!(tree.expanded_uris(), vec![src.clone()]);
+    /// tree.collapse(&src);
+    /// assert!(tree.expanded_uris().is_empty());
+    /// ```
     #[must_use]
     pub fn expanded_uris(&self) -> Vec<Uri> {
         // The keys are the URI's text form (`file://…`), so they parse back with `parse`,
@@ -235,6 +372,20 @@ impl TreeState {
     }
 
     /// Re-open folders recorded by [`TreeState::expanded_uris`].
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// tree.set_children(&src, vec![(EntryId(2), "main.rs".into(), false)]);
+    /// let saved = tree.expanded_uris();
+    /// tree.collapse(&src);
+    /// tree.restore_expanded(&saved);
+    /// assert!(tree.is_expanded(&src));
+    /// assert_eq!(tree.rows(&root).len(), 2);
+    /// ```
     pub fn restore_expanded(&mut self, uris: &[Uri]) {
         self.expanded = uris.iter().map(Uri::to_string).collect();
     }
@@ -243,6 +394,16 @@ impl TreeState {
     ///
     /// The caller stores paths rather than identities: a row identity is valid only for one
     /// listing, so remembering it across sessions would restore nothing.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, TreeState, Uri};
+    /// let root = Uri::from_absolute_bytes(b"/work").unwrap();
+    /// let mut tree = TreeState::new(root.clone(), vec![(EntryId(1), "src".into(), true)]);
+    /// let src = root.join(b"src").unwrap();
+    /// assert!(tree.begin_expand(&src));
+    /// assert!(tree.begin_expand(&src.join(b"bin").unwrap()));
+    /// assert_eq!(tree.expanded_paths(&root), ["src", "src/bin"]);
+    /// ```
     #[must_use]
     pub fn expanded_paths(&self, root: &Uri) -> Vec<String> {
         let root_text = root.as_str();

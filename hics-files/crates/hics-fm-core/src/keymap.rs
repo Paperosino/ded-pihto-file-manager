@@ -19,6 +19,12 @@ use std::fmt;
 ///
 /// Only the rows whose chords the spec states exactly are listed; the table grows as more
 /// commands are wired, and each addition is checked by the invariants below.
+///
+/// ```
+/// use hics_fm_core::{DEFAULT_BINDINGS, validate_keymap};
+/// assert!(!DEFAULT_BINDINGS.is_empty());
+/// assert!(validate_keymap(DEFAULT_BINDINGS).is_empty());
+/// ```
 pub const DEFAULT_BINDINGS: &[Binding] = &[
     Binding {
         command: Command::Copy,
@@ -101,6 +107,12 @@ pub const DEFAULT_BINDINGS: &[Binding] = &[
 ];
 
 /// One command the application exposes.
+///
+/// ```
+/// use hics_fm_core::Command;
+/// assert_eq!(Command::Trash.to_string(), "trash");
+/// assert_eq!(Command::DeletePermanently.to_string(), "delete-permanently");
+/// ```
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum Command {
@@ -159,6 +171,13 @@ pub enum Command {
 }
 
 /// One key chord, kept in portable text plus the modifiers that matter for the rules.
+///
+/// ```
+/// use hics_fm_core::Chord;
+/// let remove = Chord::new("Shift+Del");
+/// assert!(remove.shift);
+/// assert_ne!(remove, Chord::new("Del"));
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Chord {
     /// `QKeySequence::PortableText` spelling, e.g. `Ctrl+Shift+V`.
@@ -174,6 +193,16 @@ pub struct Chord {
 }
 
 /// A command with its primary chord and an optional alternative.
+///
+/// ```
+/// use hics_fm_core::{Binding, Chord, Command, validate_keymap};
+/// let paste = Binding {
+///     command: Command::PasteIntoFolder,
+///     primary: Chord::new("Ctrl+Shift+Insert"),
+///     alternative: Some(Chord::new("Ctrl+Alt+V")),
+/// };
+/// assert!(validate_keymap(&[paste]).is_empty());
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Binding {
     /// The command.
@@ -185,6 +214,16 @@ pub struct Binding {
 }
 
 /// A rule violation found by [`validate`].
+///
+/// ```
+/// use hics_fm_core::{Binding, Chord, Command, Violation, validate_keymap};
+/// let binding = Binding {
+///     command: Command::Copy,
+///     primary: Chord::new("Meta+C"),
+///     alternative: None,
+/// };
+/// assert_eq!(validate_keymap(&[binding]), [Violation::MetaUsed(Command::Copy, "Meta+C")]);
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum Violation {
@@ -215,6 +254,13 @@ pub enum Violation {
 /// Escape never closes the window and never cancels a running operation: a user pressing
 /// Escape while a copy is in progress is dismissing the panel they were looking at, not
 /// abandoning their data transfer.
+///
+/// ```
+/// use hics_fm_core::{EscapeLayer, EscapeState};
+/// let state = EscapeState { menu: true, ..Default::default() };
+/// assert_eq!(state.next_layer(), EscapeLayer::Menu);
+/// assert_eq!(state.dismiss().next_layer(), EscapeLayer::Nothing);
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum EscapeLayer {
@@ -273,6 +319,13 @@ pub struct EscapeState {
 
 impl Chord {
     /// Build a chord and derive its modifier flags from the portable text.
+    ///
+    /// ```
+    /// use hics_fm_core::Chord;
+    /// const REDO: Chord = Chord::new("Ctrl+Shift+Z");
+    /// assert_eq!(REDO.text, "Ctrl+Shift+Z");
+    /// assert!(REDO.ctrl && REDO.shift && !REDO.meta && !REDO.alt);
+    /// ```
     #[must_use]
     pub const fn new(text: &'static str) -> Self {
         Self {
@@ -285,6 +338,12 @@ impl Chord {
     }
 
     /// Whether this chord is `Ctrl+Alt+…`, which the spec forbids as a primary binding.
+    ///
+    /// ```
+    /// use hics_fm_core::Chord;
+    /// assert!(Chord::new("Ctrl+Alt+V").is_ctrl_alt());
+    /// assert!(!Chord::new("Ctrl+Shift+V").is_ctrl_alt());
+    /// ```
     #[must_use]
     pub fn is_ctrl_alt(&self) -> bool {
         self.ctrl && self.alt
@@ -331,6 +390,13 @@ impl EscapeState {
     /// Ordered by how recently each is likely to have been opened: a dialog sits above the
     /// view, a menu above the dialog, and a field above the menu that opened it. Type-ahead
     /// comes before the selection because it is what the user typed most recently.
+    ///
+    /// ```
+    /// use hics_fm_core::{EscapeLayer, EscapeState};
+    /// let state = EscapeState { selection: true, type_ahead: true, ..Default::default() };
+    /// assert_eq!(state.next_layer(), EscapeLayer::TypeAhead);
+    /// assert_eq!(state.dismiss().next_layer(), EscapeLayer::Selection);
+    /// ```
     #[must_use]
     pub fn next_layer(self) -> EscapeLayer {
         if self.filter {
@@ -355,6 +421,14 @@ impl EscapeState {
     }
 
     /// The state after dismissing that layer.
+    ///
+    /// ```
+    /// use hics_fm_core::EscapeState;
+    /// let state = EscapeState { filter: true, quick_view: true, ..Default::default() };
+    /// let next = state.dismiss();
+    /// assert!(!next.filter && next.quick_view);
+    /// assert_eq!(next.dismiss(), EscapeState::default());
+    /// ```
     #[must_use]
     pub fn dismiss(self) -> Self {
         match self.next_layer() {
@@ -371,6 +445,13 @@ impl EscapeState {
     }
 
     /// How many Escape presses it takes to reach the empty state.
+    ///
+    /// ```
+    /// use hics_fm_core::EscapeState;
+    /// let state = EscapeState { dialog: true, rename: true, selection: true, ..Default::default() };
+    /// assert_eq!(state.depth(), 3);
+    /// assert_eq!(state.dismiss().depth(), 2);
+    /// ```
     #[must_use]
     pub fn depth(self) -> u32 {
         let mut state = self;
@@ -488,6 +569,13 @@ pub(crate) fn is_portable(text: &str) -> bool {
 }
 
 /// The chord bound to `command`, if any.
+///
+/// ```
+/// use hics_fm_core::{Chord, Command, chord_for};
+/// let copy = chord_for(Command::Copy).unwrap();
+/// assert_eq!(copy.primary.text, "Ctrl+C");
+/// assert_eq!(copy.alternative, Some(Chord::new("Ctrl+Insert")));
+/// ```
 #[must_use]
 pub fn chord_for(command: Command) -> Option<&'static Binding> {
     DEFAULT_BINDINGS.iter().find(|binding| binding.command == command)

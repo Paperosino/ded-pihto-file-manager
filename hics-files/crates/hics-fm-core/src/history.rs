@@ -32,9 +32,33 @@ pub struct NavigationHistory {
 }
 impl NavigationHistory {
     /// Maximum retained visits per view.
+    ///
+    /// ```
+    /// use hics_fm_core::{NavigationHistory, Uri};
+    /// let mut history = NavigationHistory::default();
+    /// for i in 0..=NavigationHistory::LIMIT {
+    ///     history.visit(Uri::from_absolute_bytes(format!("/visit/{i}").as_bytes()).unwrap());
+    /// }
+    /// while history.back().is_some() {}
+    /// assert_eq!(history.current(), Some(&Uri::from_absolute_bytes(b"/visit/1").unwrap()));
+    /// ```
     pub const LIMIT: usize = 256;
 
     /// Record an explicit navigation, discarding a forward branch only for a new URI.
+    ///
+    /// ```
+    /// use hics_fm_core::{NavigationHistory, Uri};
+    /// let mut history = NavigationHistory::default();
+    /// let home = Uri::from_absolute_bytes(b"/home").unwrap();
+    /// history.visit(home.clone());
+    /// let docs = home.join(b"docs").unwrap();
+    /// history.visit(docs.clone());
+    /// assert_eq!(history.back(), Some(home.clone()));
+    /// history.visit(home.clone());
+    /// assert!(history.can_forward());
+    /// history.visit(home.join(b"music").unwrap());
+    /// assert!(!history.can_forward());
+    /// ```
     pub fn visit(&mut self, uri: Uri) {
         if self.current() == Some(&uri) {
             return;
@@ -75,24 +99,68 @@ impl NavigationHistory {
     }
 
     /// Current location, absent before the first visit.
+    ///
+    /// ```
+    /// use hics_fm_core::{NavigationHistory, Uri};
+    /// let mut history = NavigationHistory::default();
+    /// assert_eq!(history.current(), None);
+    /// let path = Uri::from_absolute_bytes(b"/archive/\xff").unwrap();
+    /// history.visit(path.clone());
+    /// assert_eq!(history.current(), Some(&path));
+    /// ```
     #[must_use]
     pub fn current(&self) -> Option<&Uri> {
         self.visits.get(self.cursor)
     }
 
     /// Whether a preceding visit exists.
+    ///
+    /// ```
+    /// use hics_fm_core::{NavigationHistory, Uri};
+    /// let mut history = NavigationHistory::default();
+    /// let home = Uri::from_absolute_bytes(b"/home").unwrap();
+    /// history.visit(home.clone());
+    /// history.visit(home.clone());
+    /// assert!(!history.can_back());
+    /// history.visit(home.join(b"docs").unwrap());
+    /// assert!(history.can_back());
+    /// ```
     #[must_use]
     pub fn can_back(&self) -> bool {
         !self.visits.is_empty() && self.cursor > 0
     }
 
     /// Whether a following visit exists.
+    ///
+    /// ```
+    /// use hics_fm_core::{NavigationHistory, Uri};
+    /// let mut history = NavigationHistory::default();
+    /// let home = Uri::from_absolute_bytes(b"/home").unwrap();
+    /// history.visit(home.clone());
+    /// let docs = home.join(b"docs").unwrap();
+    /// history.visit(docs.clone());
+    /// assert!(!history.can_forward());
+    /// assert_eq!(history.back(), Some(home));
+    /// assert!(history.can_forward());
+    /// ```
     #[must_use]
     pub fn can_forward(&self) -> bool {
         self.cursor + 1 < self.visits.len()
     }
 
     /// Move to the preceding visit. An exhausted history is unchanged.
+    ///
+    /// ```
+    /// use hics_fm_core::{NavigationHistory, Uri};
+    /// let mut history = NavigationHistory::default();
+    /// let home = Uri::from_absolute_bytes(b"/home").unwrap();
+    /// history.visit(home.clone());
+    /// let docs = home.join(b"docs").unwrap();
+    /// history.visit(docs.clone());
+    /// assert_eq!(history.back(), Some(home.clone()));
+    /// assert_eq!(history.back(), None);
+    /// assert_eq!(history.current(), Some(&home));
+    /// ```
     pub fn back(&mut self) -> Option<Uri> {
         if !self.can_back() {
             return None;
@@ -102,6 +170,19 @@ impl NavigationHistory {
     }
 
     /// Move to the following visit. An exhausted history is unchanged.
+    ///
+    /// ```
+    /// use hics_fm_core::{NavigationHistory, Uri};
+    /// let mut history = NavigationHistory::default();
+    /// let home = Uri::from_absolute_bytes(b"/home").unwrap();
+    /// history.visit(home.clone());
+    /// let docs = home.join(b"docs").unwrap();
+    /// history.visit(docs.clone());
+    /// assert_eq!(history.back(), Some(home));
+    /// assert_eq!(history.forward(), Some(docs.clone()));
+    /// assert_eq!(history.forward(), None);
+    /// assert_eq!(history.current(), Some(&docs));
+    /// ```
     pub fn forward(&mut self) -> Option<Uri> {
         if !self.can_forward() {
             return None;

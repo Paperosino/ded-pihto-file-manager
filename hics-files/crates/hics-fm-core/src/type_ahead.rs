@@ -4,6 +4,14 @@ use std::cmp::Ordering;
 /// Search text prepared by the Unicode adapter. Both strings must be NFC-normalized;
 /// `folded` must use full Unicode case folding, not ASCII lowercase. These are search
 /// keys only: filesystem operations must retain the original entry's raw bytes.
+///
+/// ```
+/// use hics_fm_core::{MatchKind, MatchText, type_ahead_rank};
+/// let name = MatchText { original: "Straße", folded: "strasse" };
+/// let query = MatchText { original: "SS", folded: "ss" };
+/// assert_eq!(type_ahead_rank(name, query).unwrap().kind, MatchKind::Substring);
+/// assert_eq!(name.original, "Straße");
+/// ```
 #[derive(Clone, Copy, Debug)]
 pub struct MatchText<'a> {
     /// Case-preserving normalized text.
@@ -13,6 +21,13 @@ pub struct MatchText<'a> {
 }
 
 /// Match class in increasing relevance order. No glob or regex syntax is interpreted.
+///
+/// ```
+/// use hics_fm_core::MatchKind;
+/// assert!(MatchKind::Prefix > MatchKind::WordPrefix);
+/// assert!(MatchKind::WordPrefix > MatchKind::Substring);
+/// assert!(MatchKind::Substring > MatchKind::Subsequence);
+/// ```
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
 pub enum MatchKind {
@@ -28,6 +43,14 @@ pub enum MatchKind {
 
 /// Ranking within a tier. Higher values compare as better matches.
 /// Tier always takes precedence, so a case bonus cannot invert the strategy order.
+///
+/// ```
+/// use hics_fm_core::{MatchKind, MatchRank};
+/// let prefix = MatchRank { kind: MatchKind::Prefix, score: 100 };
+/// let exact = MatchRank { score: 105, ..prefix };
+/// let word = MatchRank { kind: MatchKind::WordPrefix, score: 85 };
+/// assert!(exact > prefix && prefix > word);
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MatchRank {
     /// First successful strategy.
@@ -49,6 +72,14 @@ impl PartialOrd for MatchRank {
 
 /// Rank a name for an already normalized query. Empty queries never match.
 /// Unicode normalization/folding belongs to the adapter represented by [`MatchText`].
+///
+/// ```
+/// use hics_fm_core::{MatchKind, MatchRank, MatchText, type_ahead_rank};
+/// let name = MatchText { original: "q-file", folded: "q-file" };
+/// let query = MatchText { original: "fi", folded: "fi" };
+/// assert_eq!(type_ahead_rank(name, query), Some(MatchRank { kind: MatchKind::WordPrefix, score: 85 }));
+/// assert_eq!(type_ahead_rank(name, MatchText { original: "", folded: "" }), None);
+/// ```
 #[must_use]
 pub fn type_ahead_rank(name: MatchText<'_>, query: MatchText<'_>) -> Option<MatchRank> {
     let (kind, skipped) = classify(name.folded, query.folded)?;
@@ -145,6 +176,13 @@ pub fn type_ahead_find(
 /// Traverse a bounded snapshot in cyclic display order, without allocating a row table.
 /// Invalid cursors start from the first (or last, for reverse) row. Empty snapshots
 /// produce no rows; include-current is used when editing an existing query.
+///
+/// ```
+/// use hics_fm_core::type_ahead_rows;
+/// assert_eq!(type_ahead_rows(3, Some(1), false, false).collect::<Vec<_>>(), [2, 0, 1]);
+/// assert_eq!(type_ahead_rows(3, Some(8), true, false).collect::<Vec<_>>(), [2, 1, 0]);
+/// assert_eq!(type_ahead_rows(0, None, false, false).next(), None);
+/// ```
 pub fn type_ahead_rows(
     count: usize,
     current: Option<usize>,

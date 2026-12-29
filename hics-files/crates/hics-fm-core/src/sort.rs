@@ -2,6 +2,13 @@
 use std::cmp::Ordering;
 
 /// Natural name ordering policy, independent of filesystem access and view rows.
+///
+/// ```
+/// use hics_fm_core::NameSort;
+/// let order = NameSort::default();
+/// assert!(order.compare(b"z", true, b"a", false).is_lt());
+/// assert!(order.compare(b"item2", false, b"item10", false).is_lt());
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct NameSort {
@@ -12,6 +19,14 @@ pub struct NameSort {
 }
 
 /// A primary field for directory ordering. Unknown metadata is always last.
+///
+/// ```
+/// use hics_fm_core::{EntrySort, SortField};
+/// let mut order = EntrySort::default();
+/// assert_eq!(order.field, SortField::Name);
+/// order.field = SortField::Allocated;
+/// assert_ne!(order.field, SortField::Size);
+/// ```
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum SortField {
@@ -27,6 +42,16 @@ pub enum SortField {
 }
 
 /// Borrowed sort key; does not perform metadata I/O.
+///
+/// ```
+/// use hics_fm_core::{EntryId, EntrySort, SortEntry};
+/// let raw = [0xff, b'2'];
+/// let entry = SortEntry {
+///     name: &raw, directory: false, size: None, allocated: None, modified: None, id: EntryId(1),
+/// };
+/// let other = SortEntry { name: b"\xff10", id: EntryId(2), ..entry };
+/// assert!(EntrySort::default().compare(entry, other).is_lt());
+/// ```
 #[derive(Clone, Copy, Debug)]
 pub struct SortEntry<'a> {
     /// Raw name bytes.
@@ -84,6 +109,16 @@ impl Default for NameSort {
 }
 impl NameSort {
     /// Compare raw names. Equal names remain equal; callers use EntryId as a final tie-break.
+    ///
+    /// ```
+    /// use hics_fm_core::NameSort;
+    /// let mut order = NameSort::default();
+    /// order.descending = true;
+    /// assert!(order.compare(b"item2", false, b"item10", false).is_gt());
+    /// assert!(order.compare(b"a", true, b"z", false).is_lt());
+    /// order.directories_first = false;
+    /// assert!(order.compare(b"a", true, b"z", false).is_gt());
+    /// ```
     #[must_use]
     pub fn compare(
         self,
@@ -110,12 +145,37 @@ impl Default for EntrySort {
 }
 impl EntrySort {
     /// Keep directories first and equal field values ordered by EntryId.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, EntrySort, SortEntry, SortField};
+    /// let mut order = EntrySort::default();
+    /// order.field = SortField::Modified;
+    /// order.descending = true;
+    /// let known = SortEntry {
+    ///     name: b"x", directory: false, size: None, allocated: None,
+    ///     modified: Some((100, 1)), id: EntryId(2),
+    /// };
+    /// let unknown = SortEntry { modified: None, id: EntryId(1), ..known };
+    /// assert!(order.compare(known, unknown).is_lt());
+    /// assert!(order.compare(known, SortEntry { id: EntryId(3), ..known }).is_lt());
+    /// ```
     #[must_use]
     pub fn compare(self, left: SortEntry<'_>, right: SortEntry<'_>) -> Ordering {
         self.compare_with(left, right, natural_compare)
     }
 
     /// Apply a platform collation policy to both primary and secondary name keys.
+    ///
+    /// ```
+    /// use hics_fm_core::{EntryId, EntrySort, SortEntry};
+    /// let left = SortEntry {
+    ///     name: b"file2", directory: false, size: None, allocated: None, modified: None, id: EntryId(1),
+    /// };
+    /// let right = SortEntry { name: b"file10", id: EntryId(2), ..left };
+    /// let order = EntrySort::default();
+    /// assert!(order.compare(left, right).is_lt());
+    /// assert!(order.compare_with(left, right, |a, b| a.cmp(b)).is_gt());
+    /// ```
     #[must_use]
     pub fn compare_with(
         self,
