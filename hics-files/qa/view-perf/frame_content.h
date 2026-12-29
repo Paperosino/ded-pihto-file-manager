@@ -42,6 +42,7 @@ inline QJsonObject output(QQuickWindow *window) {
     auto *screen = window->screen();
     if (!screen) return {};
     return {{"width", screen->size().width()}, {"height", screen->size().height()},
+            {"window_dpr", window->devicePixelRatio()},
             {"scale", screen->devicePixelRatio()}, {"hz", screen->refreshRate()},
             {"qt", QString::fromLatin1(qVersion())}};
 }

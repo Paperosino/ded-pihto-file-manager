@@ -36,7 +36,7 @@ class WindowBudget(unittest.TestCase):
 
 class CombinedBudget(unittest.TestCase):
     def setUp(self):
-        output = dict(width=1920, height=1080, scale=1, hz=60, qt="6.9.0")
+        output = dict(width=1920, height=1080, scale=1, window_dpr=1.0, hz=60, qt="6.9.0")
         profile = dict(profile="wayland-opengl", reference=False)
         self.windows = [
             dict(**profile, entries=n, output=output, gl_renderer="fixture", exceeded=False,
@@ -121,6 +121,21 @@ class CombinedBudget(unittest.TestCase):
             return verify(rows, env["sha"], env["binary_sha256"])
         result = audit(reports)
         self.assertEqual(result["ext4-1920x1080"]["window_0"]["over_120"], 1)
+        with self.assertRaisesRegex(ValueError, "DPR"):
+            verify(reports, env["sha"], env["binary_sha256"], 1.25)
+        fractional = deepcopy(reports)
+        for report in fractional:
+            report["output"]["window_dpr"] = 1.25
+            for sample in report["tabs"]["samples"]:
+                sample["window_dpr"] = 1.25
+        self.assertEqual(verify(fractional, env["sha"], env["binary_sha256"], 1.25), result)
+        with self.assertRaisesRegex(ValueError, "DPR"):
+            audit(reports[:2] + fractional[2:])
+        mismatch = deepcopy(reports)
+        for sample in mismatch[0]["tabs"]["samples"]:
+            sample["window_dpr"] = 1.25
+        with self.assertRaisesRegex(ValueError, "DPR"):
+            audit(mismatch)
         for incomplete in (reports[:-1], reports[:3] + reports[:1]):
             with self.assertRaises(ValueError):
                 audit(incomplete)

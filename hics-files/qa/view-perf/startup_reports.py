@@ -19,14 +19,26 @@ def unique(pairs):
     return data
 
 
-def audit(directory, digest):
+def audit(directory, digest, *, perf177_revision=None):
+    combined = {dpr: [] for _, _, dpr in SERIES}
     seen = set()
     result = {}
     for fs, display, dpr in SERIES:
         name = f"{fs}-{display}-{dpr}.json"
-        data = (directory / name).read_bytes()
+        with (directory / name).open("rb") as stream:
+            data = stream.read(2_000_001)
+        if len(data) > 2_000_000:
+            raise ValueError(f"{name}: oversized timing report")
         try:
             report = json.loads(data, object_pairs_hook=unique)
+            if perf177_revision is not None:
+                # Bind each result to its own case before checking the entire quartet.
+                output = report["output"]
+                size = tuple(round(output[k] * output["scale"]) for k in ("width", "height"))
+                if report["environment"]["fs"] != fs or display != "%dx%d" % size:
+                    raise ValueError("filename does not match measured filesystem/display")
+                combined[dpr].append(report)
+                report = report["tabs"]
             validate_warm(report)
             if (report["quick"] or report["binary_sha256"] != digest
                     or report["profile"] != "wayland-opengl"):
@@ -43,6 +55,12 @@ def audit(directory, digest):
             result[name] = {key: report["values"][key] for key in ("startup_ms", "interactive_ms")}
         except (ValueError, KeyError, TypeError) as error:
             raise ValueError(f"{name}: {error}") from error
+    if perf177_revision is not None:
+        from verify_perf177 import verify
+
+        for dpr, reports in combined.items():
+            # A missed window budget does not invalidate the startup timestamps.
+            verify(reports, perf177_revision, digest, dpr)
     return result
 
 
@@ -54,7 +72,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("binary_sha256")
+    parser.add_argument("--perf177-revision", help="read combined PERF-177 reports from this full Git SHA")
     args = parser.parse_args()
-    values = audit(args.directory, args.binary_sha256)
+    values = audit(args.directory, args.binary_sha256, perf177_revision=args.perf177_revision)
     print(json.dumps({"reference_verified": False, "medians_ms": values}, indent=2))
     sys.exit(int(over_budget(values)))

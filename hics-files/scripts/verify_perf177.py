@@ -8,7 +8,7 @@ from perf177 import compare
 from view_perf_oracle import positive
 
 
-def verify(reports, revision, binary_sha256):
+def verify(reports, revision, binary_sha256, expected_dpr=None):
     if not re.fullmatch("[0-9a-f]{40}", revision) or not re.fullmatch("[0-9a-f]{64}", binary_sha256):
         raise ValueError("expected full Git revision and executable SHA-256")
     missing = {(fs, width, height) for fs in ("ext4", "btrfs")
@@ -33,6 +33,10 @@ def verify(reports, revision, binary_sha256):
                 or not positive(output["scale"])
                 or not all(type(output[k]) is int and output[k] > 0 for k in ("width", "height"))):
             raise ValueError("wrong Qt version or screen mode")
+        if expected_dpr is None:
+            expected_dpr = output.get("window_dpr")
+        if not positive(expected_dpr) or output.get("window_dpr") != expected_dpr:
+            raise ValueError("unexpected or inconsistent window DPR")
         width, height = (round(output[k] * output["scale"]) for k in ("width", "height"))
         key = env["fs"], width, height
         if key not in missing:
@@ -70,6 +74,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--binary-sha256", required=True)
+    parser.add_argument("--window-dpr", type=float, help="require this surface scale in all four cases")
     parser.add_argument("reports", type=Path, nargs=4)
     args = parser.parse_args()
     reports = []
@@ -79,8 +84,8 @@ def main():
         if len(raw) > 2_000_000:
             parser.error("oversized timing report")
         reports.append(json.loads(raw))
-    result = verify(reports, args.revision, args.binary_sha256)
-    print(json.dumps(dict(reference=False, cases=result)))
+    result = verify(reports, args.revision, args.binary_sha256, args.window_dpr)
+    print(json.dumps(dict(reference=False, window_dpr=reports[0]["output"]["window_dpr"], cases=result)))
     if any(row["over_120"] for case in result.values() for row in case.values()):
         raise SystemExit(1)
 

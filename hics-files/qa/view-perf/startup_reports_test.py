@@ -59,6 +59,45 @@ class Reports(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             audit(self.directory, "a"*64)
 
+    def test_reuse_combined_window_series(self):
+        from perf177 import compare
+
+        digest, revision = "a"*64, "b"*40
+        for i, (fs, screen, dpr) in enumerate(SERIES):
+            width, height = map(int, screen.split("x"))
+            output = dict(width=width, height=height, hz=60, scale=1, window_dpr=dpr, qt="6.9.3")
+            tabs = report(i, dpr)
+            for row in tabs["samples"]:
+                row["output"] = output
+                if row["rows"] and not row["navigation"]:
+                    row.update(input_ns=row["exec_ns"] + 320_000_000, input_ms=320,
+                               response_ns=row["exec_ns"] + 500_000_000, response_ms=500)
+            windows = [dict(entries=n, reference=False, output=output, profile=tabs["profile"],
+                            gl_renderer=tabs["samples"][0]["gl_renderer"], exceeded=True,
+                            medians=dict(first_ms=50, ready_ms=140),
+                            samples=[dict(first_ms=50, ready_ms=140) for _ in range(30)])
+                       for n in (0, 10000)]
+            env = dict(dirty=False, sha=revision, binary_sha256=digest, fs=fs, qt="6.9.3",
+                       kernel="fixture", rust="fixture", cpu="fixture", disk="fixture")
+            combined = dict(requirement="REQ-PERF-177", reference=False, environment=env,
+                            windows=windows, tabs=tabs, **compare(windows, tabs))
+            self.paths[i].write_text(json.dumps(combined))
+
+        def run():
+            return audit(self.directory, digest, perf177_revision=revision)
+
+        self.assertTrue(combined["exceeded"])
+        self.assertFalse(over_budget(run()))
+        with self.assertRaisesRegex(ValueError, "revision"):
+            audit(self.directory, digest, perf177_revision="d"*40)
+        self.paths[-1].write_bytes(self.paths[2].read_bytes())
+        with self.assertRaisesRegex(ValueError, "filename"):
+            run()
+        combined["results"]["window_0"]["median_ms"] = 1
+        self.paths[-1].write_text(json.dumps(combined))
+        with self.assertRaisesRegex(ValueError, "summary"):
+            run()
+
     def test_reuse(self):
         self.paths[3].write_bytes(self.paths[0].read_bytes())
         with self.assertRaisesRegex(ValueError, "reused"):

@@ -29,6 +29,10 @@ def compare(windows, tabs):
     output = tabs["samples"][0]["output"]
     if not output or any(row["output"] != output for row in tabs["samples"]):
         raise ValueError("output changed within the tab series")
+    # Fractional Wayland scaling can differ between a surface and its screen.
+    if not positive(output.get("window_dpr")) or any(
+            row["window_dpr"] != output["window_dpr"] for row in tabs["samples"]):
+        raise ValueError("window DPR differs from the output report")
     # Both fields originate from qVersion() in the same process.
     if any(row["qt_version"] != output.get("qt") for row in tabs["samples"]):
         raise ValueError("Qt runtime differs from the output report")
