@@ -122,8 +122,13 @@ static void run(QQuickWindow *w, QObject *model) {
     expect([&] { return dialog && dialog->property("opened").toBool(); }, "confirmation");
     if (aes) {
         expect([&] { return dialog->property("encrypted").toBool(); }, "encrypted dialog");
+        auto *menu = w->findChild<QObject *>("selectionMenu");
+        expect([&] { return menu && !menu->property("visible").toBool(); }, "menu dismissal");
         const QByteArray input("syntheticfixture");
         for (auto name : {"aesPassword", "aesConfirmPassword"}) {
+            QSignalSpy rendered(w, &QQuickWindow::frameSwapped);
+            w->update();
+            expect([&] { return !rendered.isEmpty(); }, "field layout frame");
             // An empty TextInput's painted text bounds are not its clickable field.
             // Hit-test the entire laid-out TextField, including its padding.
             QRectF rect;
@@ -140,8 +145,12 @@ static void run(QQuickWindow *w, QObject *model) {
             const auto center = rect.center().toPoint();
             QTest::mouseMove(w, center);
             QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, center);
-            expect([&] { return w->activeFocusItem() == field && field->hasActiveFocus(); },
-                   "AES field focus");
+            if (!QTest::qWaitFor([&] { return w->activeFocusItem() == field && field->hasActiveFocus(); }, 1500)) {
+                const auto *focus = w->activeFocusItem();
+                w->grabWindow().save("/work/field-failure.png");
+                qFatal("archive %s at (%d,%d) focus=%s", name, center.x(), center.y(),
+                       focus ? qPrintable(focus->objectName()) : "none");
+            }
             for (char key : input) {
                 if (w->activeFocusItem() != field)
                     qFatal("archive %s lost focus during input", name);

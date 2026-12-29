@@ -9196,7 +9196,24 @@ void SmokeProbe::check() {
                 if (!QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, uri), Q_ARG(QString, QStringLiteral("hdr")))) {
                     finishSmoke(699); return;
                 }
-                m_detectStage = 1;
+                m_detectStage = -1;
+                return;
+            }
+            // busyChanged can enter check() synchronously while the overview layout
+            // is still hidden. Wait for the newly inspected file's rendered geometry
+            // before starting the pointer-to-progress clock.
+            if (m_detectStage == -1) {
+                if (metadata->property("busy").toBool()) return;
+                m_detectClock.start();
+                m_detectStage = -2;
+                connect(window, &QQuickWindow::frameSwapped, this, [this] {
+                    if (m_detectStage == -2) m_detectStage = 1;
+                }, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
+                window->update();
+                return;
+            }
+            if (m_detectStage == -2) {
+                if (m_detectClock.elapsed() > 2000) { finishSmoke(701); }
                 return;
             }
             auto* start = root->findChild<QQuickItem*>("detectTypeButton");
@@ -9204,14 +9221,25 @@ void SmokeProbe::check() {
             auto* progress = root->findChild<QQuickItem*>("mimeDetectionProgress");
             auto* field = root->findChild<QQuickItem*>("propertiesTypeField");
             if (!start || !stop || !progress || !field) { finishSmoke(701); return; }
+            auto* scroll = root->findChild<QObject*>("propertiesScroll");
+            auto* viewport = scroll ? scroll->property("contentItem").value<QQuickItem*>() : nullptr;
             auto clickMime = [&](QQuickItem* item) {
-                if (!item->isVisible() || !item->isEnabled() || item->window() != window) return false;
                 const auto point = item->mapToScene(item->boundingRect().center());
-                QMouseEvent down(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-                QMouseEvent up(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                if (!viewport || !viewport->isAncestorOf(item) || !item->isVisible()
+                    || !item->isEnabled() || item->window() != window || item->boundingRect().isEmpty()
+                    || !viewport->contains(viewport->mapFromScene(point))) {
+                    qWarning() << "MIME target not reachable" << item->objectName() << point
+                               << item->size() << item->isVisible() << item->isEnabled();
+                    return false;
+                }
+                const auto global = window->mapToGlobal(point.toPoint());
+                QMouseEvent down(QEvent::MouseButtonPress, point, global, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent up(QEvent::MouseButtonRelease, point, global, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
                 QCoreApplication::sendEvent(window, &down);
+                const bool pressed = item->property("pressed").toBool();
                 QCoreApplication::sendEvent(window, &up);
-                return true;
+                if (!pressed) qWarning() << "MIME press missed" << item->objectName() << point;
+                return pressed;
             };
             const auto detecting = [&] { return metadata->property("typeDetecting").toBool(); };
             if (m_detectStage == 1) {
@@ -9220,6 +9248,22 @@ void SmokeProbe::check() {
                 m_detectOriginalIcon = metadata->property("iconSymbol").toString();
                 if (metadata->property("displayName").toString() != QStringLiteral("hdr")
                     || m_detectOriginalType == rowType || stop->isVisible()) { finishSmoke(700); return; }
+                if (viewport && viewport->isAncestorOf(start)) {
+                    const auto rect = start->mapRectToItem(viewport, start->boundingRect());
+                    if (!viewport->boundingRect().contains(rect)) {
+                        if (m_detectClock.elapsed() > 2000) {
+                            qWarning() << "MIME start clipped" << rect << viewport->boundingRect();
+                            finishSmoke(701);
+                            return;
+                        }
+                        const auto origin = viewport->property("originY").toReal();
+                        const auto extent = viewport->property("contentHeight").toReal() - viewport->height();
+                        const auto desired = viewport->property("contentY").toReal()
+                            + rect.center().y() - viewport->height() / 2;
+                        viewport->setProperty("contentY", qBound(origin, desired, origin + qMax(0., extent)));
+                        return;
+                    }
+                }
                 m_detectIdleText = start->property("text").toString();
                 m_detectClock.start();
                 if (!clickMime(start) || !detecting()) { finishSmoke(701); return; }
