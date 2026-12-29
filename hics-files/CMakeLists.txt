@@ -92,7 +92,8 @@ set(HICS_LICENSE_INPUTS
     vendor/lopdf/LICENSE
     vendor/qt-build-utils/LICENSE-Apache-2.0 vendor/qt-build-utils/LICENSE-MIT
     vendor/suppaftp/LICENSE-APACHE vendor/suppaftp/LICENSE-MIT
-    vendor/webpki-root-certs/LICENSE)
+    vendor/webpki-root-certs/LICENSE
+    vendor/xxhash-rust/LICENSE)
 add_custom_command(
     OUTPUT "${HICS_NOTICE_FILE}"
     COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/scripts/collect-notices.py"
@@ -117,6 +118,8 @@ install(FILES vendor/suppaftp/LICENSE-APACHE vendor/suppaftp/LICENSE-MIT
     DESTINATION "${HICS_INSTALL_LICENSEDIR}/vendor/suppaftp" COMPONENT Licenses)
 install(FILES vendor/webpki-root-certs/LICENSE
     DESTINATION "${HICS_INSTALL_LICENSEDIR}/vendor/webpki-root-certs" COMPONENT Licenses)
+install(FILES vendor/xxhash-rust/LICENSE
+    DESTINATION "${HICS_INSTALL_LICENSEDIR}/vendor/xxhash-rust" COMPONENT Licenses)
 install(FILES "${HICS_NOTICE_FILE}" DESTINATION "${HICS_INSTALL_LICENSEDIR}" COMPONENT Licenses)
 add_test(NAME license-install
     COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/scripts/test-license-install.py"

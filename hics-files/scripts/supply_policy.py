@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tomllib
 
+from supply_scan import policy as scan_policy
 from review_policy import ROOT, check_branch, git, require
 
 FILES = ROOT/"hics-files"
@@ -75,7 +76,7 @@ def contracts():
         require(manifest["lints"]["workspace"] is True,"ENG-063",member)
     policy = tomllib.loads((FILES/"deny.toml").read_text())
     duplicates(tomllib.loads((FILES/"Cargo.lock").read_text()),policy["bans"])
-    require(policy["advisories"]["ignore"]==[],"ENG-149","no unreviewed exclusions")
+    scan_policy(policy, FILES)
     require(policy["licenses"]["allow"] and policy["sources"]["unknown-git"]=="deny"
             and policy["sources"]["unknown-registry"]=="deny","SEC-120","incomplete deny policy")
 

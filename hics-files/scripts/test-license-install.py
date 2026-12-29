@@ -15,6 +15,7 @@ EXPECTED = (
     "vendor/suppaftp/LICENSE-APACHE",
     "vendor/suppaftp/LICENSE-MIT",
     "vendor/webpki-root-certs/LICENSE",
+    "vendor/xxhash-rust/LICENSE",
     "THIRD_PARTY_NOTICES.md",
 )
 
@@ -39,11 +40,17 @@ def main(cmake, build, source, datadir):
         for relative, original in (
             ("fonts/GoogleSansFlex-LICENSE", "data/fonts/GoogleSansFlex-LICENSE"),
             ("vendor/suppaftp/LICENSE-APACHE", "vendor/suppaftp/LICENSE-APACHE"),
+            ("vendor/xxhash-rust/LICENSE", "vendor/xxhash-rust/LICENSE"),
         ):
             if (base / relative).read_bytes() != (source / original).read_bytes():
                 raise SystemExit(f"installed {relative} differs from {original}")
         text = (base / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
-        for marker in ("GPL-3.0-or-later", "GoogleSansFlex-LICENSE",
+        fresh = Path(root) / "expected-notices.md"
+        subprocess.run([sys.executable, "-B", str(source / "scripts/collect-notices.py"),
+                        "--root", str(source), "--output", str(fresh)], check=True)
+        if fresh.read_bytes() != (base / notices.name).read_bytes():
+            raise SystemExit("installed notices differ from the current dependency graph")
+        for marker in ("xxhash-rust", "BSL-1.0", "GPL-3.0-or-later", "GoogleSansFlex-LICENSE",
                        "hics-fm-app", "Rust packages"):
             if marker not in text:
                 raise SystemExit(f"third-party notices do not mention {marker}")

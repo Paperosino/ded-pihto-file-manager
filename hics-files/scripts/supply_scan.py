@@ -1,5 +1,6 @@
 """Fail closed on missing dependency checks, scanner errors or hidden advisories."""
 import argparse
+import datetime as dt
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +12,7 @@ SECTIONS = ("advisories", "bans", "licenses", "sources")
 GPL = "GPL-3.0-or-later"
 ALLOWED = {GPL, "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause",
            "BSD-3-Clause", "Unicode-3.0", "Zlib", "ISC", "CC0-1.0", "bzip2-1.0.6"}
+XXHASH = {"name": "xxhash-rust", "version": "=0.8.21", "allow": ["BSL-1.0"]}
 CERTS = {"name": "webpki-root-certs", "version": "=1.0.12", "allow": ["CDLA-Permissive-2.0"]}
 
 
@@ -29,16 +31,42 @@ def read_toml(path):
     return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
-def policy(config):
+CHRONO_ID = "RUSTSEC-2026-0543"
+CHRONO_REASON = ("chrono 0.4.46 unmaintained only, reviewed 2026-12-29 through 2027-01-29. "
+                 "Recheck object_store on lock change.")
+REVIEWED_LOCK = "78464dc135dd985db453f43304f7bcf9bfce68eb3667d31df259b0b63a7baf36"
+
+
+def advisory_review(advisories, lock, today=None):
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    require(advisories.get("ignore") == [{"id": CHRONO_ID, "reason": CHRONO_REASON}]
+            and dt.date(2026, 12, 29) <= today <= dt.date(2027, 1, 29)
+            and hashlib.sha256(lock).hexdigest() == REVIEWED_LOCK,
+            "ENG-149: chrono risk review missing, expired or changed graph")
+
+
+def graph_inputs(root):
+    manifest = read_toml(root / "Cargo.toml")
+    items = {"workspace": manifest}
+    for path in manifest["workspace"]["members"]:
+        items[path] = read_toml(root / path / "Cargo.toml")
+    raw = json.dumps(items, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
+def policy(config, root=FILES):
     require(set(config) == set(SECTIONS), "unexpected deny sections or graph filtering")
     advisories = config["advisories"]
-    require(advisories.get("ignore") == [] and all(
+    advisory_review(advisories, (root / "Cargo.lock").read_bytes())
+    require(graph_inputs(root) == "da6403352a27358f1f44c01ffeb97160461ae3f7048942d47caaf13bf8e8f596",
+            "ENG-149: manifests changed, review chrono features and dependency edges")
+    require(all(
         key == "ignore" or (key in ("unmaintained", "unsound") and value == "all")
         or (key == "yanked" and value == "deny") for key, value in advisories.items()
     ), "advisory exclusion needs independent review")
     licenses = config["licenses"]
     require(set(licenses) == {"allow", "exceptions"} and set(licenses["allow"]) == ALLOWED
-            and licenses["exceptions"] == [CERTS], "license policy or exception changed")
+            and licenses["exceptions"] == [CERTS, XXHASH], "license policy or exception changed")
     require(config["sources"] == {"unknown-git": "deny", "unknown-registry": "deny",
             "allow-git": [], "allow-registry": ["https://github.com/rust-lang/crates.io-index"]},
             "source policy changed")
@@ -49,7 +77,7 @@ def policy(config):
 
 
 def licenses(root=FILES):
-    policy(read_toml(root / "deny.toml"))
+    policy(read_toml(root / "deny.toml"), root)
     workspace = read_toml(root / "Cargo.toml")["workspace"]
     require(workspace["package"]["license"] == GPL, "workspace SPDX mismatch")
     require(hashlib.sha256((root / "LICENSE").read_bytes()).hexdigest()
@@ -73,6 +101,13 @@ def licenses(root=FILES):
             and hashlib.sha256((root / "vendor/webpki-root-certs/LICENSE").read_bytes()).hexdigest()
             == "e271993808fec50ab29350b39539cdec611a9103f827e0aa26d61da70e2d33f8",
             "review changed CDLA exception")
+    hashes = [p for p in packages if p["name"] == XXHASH["name"]]
+    require(len(hashes) == 1 and "=" + hashes[0]["version"] == XXHASH["version"]
+            and hashes[0].get("source") == "registry+https://github.com/rust-lang/crates.io-index"
+            and hashes[0].get("checksum") == "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
+            and hashlib.sha256((root / "vendor/xxhash-rust/LICENSE").read_bytes()).hexdigest()
+            == "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+            "review changed BSL exception")
     require(len(names) == len(members), "duplicate workspace member")
     return names
 
@@ -131,12 +166,26 @@ def audit(data, size):
     vulns = data["vulnerabilities"]
     require(vulns["found"] is False and type(vulns["count"]) is int and vulns["count"] == 0
             and vulns["list"] == [], "unresolved audit vulnerabilities")
-    for warnings in data["warnings"].values():
-        require(warnings == [],
-                "unresolved advisory warning")
+    accepted = False
+    for kind, warnings in data["warnings"].items():
+        require(isinstance(warnings, list), "invalid warning list")
+        for item in warnings:
+            require(not accepted and kind == "unmaintained" and isinstance(item, dict)
+                    and item.get("kind") == kind, "unresolved advisory warning")
+            advisory, package = item["advisory"], item["package"]
+            require(advisory["id"] == CHRONO_ID and advisory["informational"] == kind
+                    and package["name"] == advisory["package"] == "chrono"
+                    and package["version"] == "0.4.46"
+                    and package["source"] == "registry+https://github.com/rust-lang/crates.io-index"
+                    and package["checksum"] == "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
+                    and item["versions"]["patched"] == [], "unresolved advisory warning")
+            accepted = True
+            print("Owner review:", CHRONO_ID, CHRONO_REASON)
+    return accepted
 
 
 def gate(tool, status, text):
+    policy(read_toml(FILES / "deny.toml"))
     if tool == "deny":
         summary, findings = deny(text)
         for key in SECTIONS:
@@ -146,7 +195,9 @@ def gate(tool, status, text):
         require(not findings and not summary["advisories"]["warnings"]
                 and not any(s["errors"] for s in summary.values()), "deny findings")
     else:
-        audit(json.loads(text, object_pairs_hook=unique), len(read_toml(FILES / "Cargo.lock")["package"]))
+        accepted = audit(json.loads(text, object_pairs_hook=unique),
+                         len(read_toml(FILES / "Cargo.lock")["package"]))
+        require(accepted, "reviewed chrono notice absent, recheck database and exception")
     require(status == 0, "scanner failed")
 
 

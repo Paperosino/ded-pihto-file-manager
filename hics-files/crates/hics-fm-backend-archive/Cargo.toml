@@ -26,7 +26,7 @@ tar = { version = "~0.4.47", default-features = false }
 zstd = { version = "~0.14.6", default-features = false }
 bzip2 = "~0.6.1"
 lzma-rust2 = { version = "~0.27.0", default-features = false, features = ["std","xz","encoder"] }
-sevenz-rust = { version = "~0.6.1", default-features = false }
+sevenz-rust2 = { version = "~0.30.0", default-features = false }
 
 zeroize = "~1.9.2"
 hmac = "~0.13.0"
@@ -35,7 +35,7 @@ sha1 = "~0.11.0"
 zip = { version = "~9.10.1", default-features = false, features = ["deflate", "aes-crypto"] }
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
-sevenz-rust = { version = "~0.6.1", default-features = false, features = ["compress"] }
+sevenz-rust2 = { version = "~0.30.0", default-features = false, features = ["compress"] }
 rustix = { version = "~1.1.7", features = ["mount"] }
 hics-fm-ops.workspace = true
 hics-fm-backend-local.workspace = true

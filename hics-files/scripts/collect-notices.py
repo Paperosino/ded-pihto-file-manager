@@ -31,6 +31,7 @@ BUNDLED = (
         "vendor/suppaftp/LICENSE-APACHE",
         "vendor/suppaftp/LICENSE-MIT",
         "vendor/webpki-root-certs/LICENSE",
+        "vendor/xxhash-rust/LICENSE",
     )),
 )
 

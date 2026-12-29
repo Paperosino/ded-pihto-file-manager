@@ -1,9 +1,9 @@
-"""Check workspace declarations, graph coverage and the exact scope of the data exception."""
+"""Check workspace declarations, graph coverage and the exact scope of license exceptions."""
 import json
 from pathlib import Path
 import sys
 
-from supply_scan import CERTS, FILES, GPL, licenses, read_toml, require, unique
+from supply_scan import CERTS, FILES, GPL, XXHASH, licenses, read_toml, require, unique
 
 
 def inventory(data, lock, expected_members):
@@ -58,6 +58,16 @@ def inventory(data, lock, expected_members):
             "CDLA data outside reviewed target")
     require(Path(certs["manifest_path"]).with_name("LICENSE").read_bytes()
             == (FILES / "vendor/webpki-root-certs/LICENSE").read_bytes(), "CDLA notice mismatch")
+    hashes = [p for p in packages.values() if p["license"] in XXHASH["allow"]]
+    require(len(hashes) == 1 and hashes[0]["name"] == XXHASH["name"]
+            and "=" + hashes[0]["version"] == XXHASH["version"]
+            and hashes[0]["license"] in XXHASH["allow"], "BSL exception mismatch")
+    hashed = hashes[0]
+    parents = [packages[node["id"]]["name"] for node in nodes for dep in node["deps"]
+               if dep["pkg"] == hashed["id"]]
+    require(parents == ["notify"], "BSL outside reviewed dependency")
+    require(Path(hashed["manifest_path"]).with_name("LICENSE").read_bytes()
+            == (FILES / "vendor/xxhash-rust/LICENSE").read_bytes(), "BSL notice mismatch")
     return len(packages), len(omitted)
 
 

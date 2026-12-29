@@ -257,14 +257,14 @@ pub(super) fn decode_7z(
     len: u64,
     out: &mut impl Write,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
-    let mut reader = sevenz_rust::SevenZReader::new(source, len, sevenz_rust::Password::empty())?;
+    let mut reader = sevenz_rust2::ArchiveReader::new_with_memory_limit(
+        source,
+        sevenz_rust2::Password::empty(),
+        512 * 1024, // KiB, matching the worker's address space ceiling.
+    )?;
+    reader.set_thread_count(1);
     // The control reply is shorter than any possible TAR (at least two blocks).
-    if reader
-        .archive()
-        .folders
-        .iter()
-        .any(|f| f.num_unpack_sub_streams > 1 && f.get_unpack_size() > 1 << 30)
-    {
+    if oversized_solid_block(reader.archive(), 1 << 30)? {
         out.write_all(b"solid-over-limit")?;
         return Ok(());
     }
@@ -273,9 +273,9 @@ pub(super) fn decode_7z(
     }
     let mut remaining = MAX.min(len.saturating_mul(super::MAX_STREAM_COMPRESSION_RATIO));
     reader.for_each_entries(|entry, input| {
-        use sevenz_rust::Error;
+        use sevenz_rust2::Error;
         let name = entry.name.as_bytes();
-        super::address::sanitize(name).map_err(|_| Error::other("unsafe name"))?;
+        super::address::sanitize(name).map_err(|_| Error::Other("unsafe name".into()))?;
         let kind = (entry.windows_attributes >> 16) & 0o170000;
         if entry.is_anti_item
             || (entry.has_windows_attributes
@@ -284,7 +284,7 @@ pub(super) fn decode_7z(
             || (entry.is_directory && entry.size != 0)
             || entry.size > remaining
         {
-            return Err(Error::other("unsupported entry"));
+            return Err(Error::Other("unsupported entry".into()));
         }
         remaining -= entry.size;
         let mut header = tar::Header::new_ustar();
@@ -299,13 +299,33 @@ pub(super) fn decode_7z(
         let mut member = Member { out, left: entry.size, crc: crc32fast::Hasher::new() };
         io::copy(input, &mut member)?;
         if member.left != 0 || (entry.has_crc && u64::from(member.crc.finalize()) != entry.crc) {
-            return Err(Error::other("invalid member data"));
+            return Err(Error::Other("invalid member data".into()));
         }
         pad(out, entry.size)?;
         Ok(true)
     })?;
     out.write_all(&[0; 1024])?;
     Ok(())
+}
+
+// Blocks are contiguous. Only entries with data count as substreams, even
+// when the stream map associates an intervening empty entry with the block.
+fn oversized_solid_block(archive: &sevenz_rust2::Archive, limit: u64) -> io::Result<bool> {
+    let mut oversized = None;
+    for (i, entry) in archive.files.iter().enumerate() {
+        if !entry.has_stream {
+            continue;
+        }
+        let Some(&Some(index)) = archive.stream_map.file_block_index.get(i) else {
+            return Err(io::ErrorKind::InvalidData.into());
+        };
+        if oversized == Some(index) {
+            return Ok(true);
+        }
+        let block = archive.blocks.get(index).ok_or(io::ErrorKind::InvalidData)?;
+        oversized = (block.get_unpack_size() > limit).then_some(index);
+    }
+    Ok(false)
 }
 
 fn pad(out: &mut impl Write, size: u64) -> io::Result<()> {
@@ -701,6 +721,24 @@ fn decode_rar(
 #[cfg(test)]
 mod member_tests {
     use super::*;
+
+    #[test]
+    fn seven_zip_limit_applies_only_to_multi_stream_blocks()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        use sevenz_rust2::{ArchiveEntry, ArchiveReader, ArchiveWriter, Password, SourceReader};
+        let mut writer = ArchiveWriter::new(io::Cursor::new(Vec::new()))?;
+        writer.push_archive_entry(ArchiveEntry::new_file("alone"), Some(b"12345".as_slice()))?;
+        writer.push_archive_entries(
+            vec![ArchiveEntry::new_file("a"), ArchiveEntry::new_file("b")],
+            vec![SourceReader::new(b"ab".as_slice()), SourceReader::new(b"cd".as_slice())],
+        )?;
+        let mut data = writer.finish()?;
+        data.rewind()?;
+        let reader = ArchiveReader::new(data, Password::empty())?;
+        assert!(!oversized_solid_block(reader.archive(), 4)?, "rejected independent file");
+        assert!(oversized_solid_block(reader.archive(), 3)?, "missed oversized solid block");
+        Ok(())
+    }
 
     #[test]
     fn sandbox_launches_pinned_elf_with_host_interpreter() -> io::Result<()> {

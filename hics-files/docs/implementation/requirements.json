@@ -6631,9 +6631,10 @@
         "docs/qa/deny-20261226.json",
         "docs/qa/deny-network-20261226.json",
         "docs/qa/deny-20261228.json",
-        "docs/qa/audit-20261228.json"
+        "docs/qa/audit-20261228.json",
+        "docs/qa/supply-20261229-reviewed.json"
       ],
-      "remaining": "Повторная CI-эквивалентная проверка cargo-deny (--workspace --all-features) на 5167a9b9 даёт 19 RustSec-ошибок в advisories (bans/licenses/sources проходят), включая новую RUSTSEC-2026-0724 zbus. Исправления требуют Rust 1.87–1.89, замены sevenz-rust и решения по chrono/MRV; подъём MSRV — отдельный PR владельца (см. SUPPLY_CHAIN.md 28.12, deny-20261228.json)."
+      "remaining": "Локальная проверка deny прошла. Нет результата scan/deny на реальном PR для этого графа. Публикация исключена из текущего задания."
     },
     {
       "id": "REQ-ENG-148",
@@ -6674,9 +6675,10 @@
         "docs/qa/deny-20261226.json",
         "docs/qa/deny-network-20261226.json",
         "docs/qa/deny-20261228.json",
-        "docs/qa/audit-20261228.json"
+        "docs/qa/audit-20261228.json",
+        "docs/qa/supply-20261229-reviewed.json"
       ],
-      "remaining": "19 активных RustSec в deny (18 vulnerabilities/unmaintained без zbus при неполном графе; 18 vulnerabilities + 10 warnings в cargo-audit на обновлённом локальном снимке 9cf119a0). Ни один advisory не исправлен и не принят в deny.toml (ignore пуст). Безопасное исправление требует MSRV ≥1.87–1.89, замены sevenz-rust/chrono или продуктового решения; план и ограничения — SUPPLY_CHAIN.md и audit-20261228.json."
+      "remaining": "Локальная проверка audit прошла. Нет результата scan/audit на реальном PR для этого графа. Публикация исключена из текущего задания."
     },
     {
       "id": "REQ-ENG-150",

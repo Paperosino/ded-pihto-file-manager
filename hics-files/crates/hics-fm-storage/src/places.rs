@@ -149,8 +149,8 @@ impl Store {
     }
     fn persist(&self, p: &Profile, mut dirs: Vec<Snapshot>) -> Result<()> {
         loop {
-            let mut data = HEADER.to_vec();
-            data.extend(postcard::to_allocvec(&dirs).map_err(|_| crate::StorageError::Profile)?);
+            let data = postcard::to_extend(&dirs, HEADER.to_vec())
+                .map_err(|_| crate::StorageError::Profile)?;
             if data.len() <= BUDGET {
                 return atomic(&self.cache, &format!("{}.bin", p.id), &data);
             }

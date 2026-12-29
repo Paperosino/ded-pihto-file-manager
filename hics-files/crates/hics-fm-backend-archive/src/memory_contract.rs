@@ -183,11 +183,10 @@ mod tests {
     fn seven_zip_refusal_preserves_entire_namespace() -> Test {
         // Synthetic entries; the fixture writer is independent of the worker's TAR adapter.
         let fixture = |name: &str| -> TestBytes {
-            let mut writer = sevenz_rust::SevenZWriter::new(Cursor::new(Vec::new()))?;
+            let mut writer = sevenz_rust2::ArchiveWriter::new(Cursor::new(Vec::new()))?;
             writer.set_encrypt_header(false);
             for (path, data) in [("one", b"first".as_slice()), (name, b"second".as_slice())] {
-                let mut entry = sevenz_rust::SevenZArchiveEntry::new();
-                entry.name = path.to_owned();
+                let entry = sevenz_rust2::ArchiveEntry::new_file(path);
                 writer.push_archive_entry(entry, Some(Cursor::new(data)))?;
             }
             Ok(writer.finish()?.into_inner())

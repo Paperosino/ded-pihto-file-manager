@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-147",
   "spec": "| REQ-ENG-147 | `cargo deny check` MUST проходить на каждый PR и MUST проверять все четыре секции. | MUST | [20](20-security.md) REQ-SEC-120 | job `deny` |",
-  "build": "5167a9b9 + правки DSH; cargo-deny 0.22.3 на Rust 1.99.0, локальный снимок RustSec 9cf119a0",
-  "review": "Локальная самопроверка DSH 28.12.2026: workflow files-supply.yml проверяет pull_request и запускает все четыре секции; повторён CI-эквивалентный cargo-deny (--workspace --all-features) и независимый cargo-audit. Реальный PR/push недоступен по ограничению ветки.",
+  "build": "Rust 1.99.0, Cargo.lock 78464dc1, cargo-deny 0.22.3, cargo-audit 0.23.0, RustSec b3752ed4",
+  "review": "29.12.2026. Сохранены сырые результаты до и после принятия chrono владельцем. Независимая сверка выявила изменение features без смены lock. Добавлена проверка манифестов и отрицательный тест.",
   "criteria": [
     {
       "condition": "CI запускает cargo-deny на каждый PR и проверяет все четыре секции (advisories, bans, licenses, sources)",
@@ -20,12 +20,12 @@
     },
     {
       "condition": "Все четыре секции cargo-deny проходят на зафиксированном графе",
-      "route": "cargo +1.99.0 deny --locked --offline --workspace --all-features --format json check advisories bans licenses sources",
-      "check": "Запуск на Cargo.lock 1336fc32… (docs/qa/deny-20261228.json)",
+      "route": "cargo deny --locked --workspace --all-features --format json check advisories bans licenses sources",
+      "check": "docs/qa/supply-20261229-reviewed.json",
       "expected": "errors=0 во всех четырёх секциях",
-      "observed": "advisories errors=19 (18 прежних + RUSTSEC-2026-0724 zbus 5.5.0 на обновлённом снимке RustSec); bans=0 (2 unmatched-skip warnings), licenses=0, sources=0. Полный список в docs/qa/deny-20261228.json",
-      "verdict": "FAIL",
-      "reason": "Исправленные версии требуют Rust 1.87–1.89 (ctutils/crypto-bigint/zbus/time/zip/libsqlite3-sys/rusqlite/russh 0495), замены sevenz-rust и решения по chrono; Cargo.lock-обновления на Rust 1.85 недоступны. Подъём MSRV — отдельный PR владельца (REQ-ENG-152).",
+      "observed": "Во всех четырёх секциях ноль ошибок и предупреждений. Код возврата сканера и проверки отчёта 0.",
+      "verdict": "PASS",
+      "reason": "",
       "basis": "",
       "probes": []
     },
@@ -34,9 +34,9 @@
       "route": "Удалённый CI на PR",
       "check": "gh/CI после публикации ветки",
       "expected": "Зелёный job scan/deny на PR",
-      "observed": "Ветка локальная, push запрещён; удалённый статус недоступен",
+      "observed": "Локальная проверка deny прошла. Нет результата scan/deny на реальном PR для этого графа. Публикация исключена из текущего задания.",
       "verdict": "BLOCKED",
-      "reason": "Нет доступа к реальному PR/push по условиям задания; вдобавок локальный CI-эквивалент красный по advisories (19 ошибок).",
+      "reason": "Проверена только локальная сборка без публикации.",
       "basis": "",
       "probes": []
     }

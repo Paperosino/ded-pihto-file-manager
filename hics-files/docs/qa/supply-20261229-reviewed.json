@@ -1,0 +1,126 @@
+{
+  "date": "2026-12-29",
+  "scope": "local only",
+  "rust": "1.99.0",
+  "cargo_deny": "0.22.3",
+  "cargo_audit": "0.23.0",
+  "rustsec": "b3752ed40fbeff8482591506039d04cd8fdb8a5a",
+  "lock": "78464dc135dd985db453f43304f7bcf9bfce68eb3667d31df259b0b63a7baf36",
+  "policy": "74726f1b74a8c86e7715b269098e04e01255b14c445b6f9e35a329c32c76f244",
+  "manifest_graph": "da6403352a27358f1f44c01ffeb97160461ae3f7048942d47caaf13bf8e8f596",
+  "before_review": {
+    "sha256": {
+      "deny": "0d68933adcb0791103a3cf09544ee2dcd1ea987878c545db437e62ffeb388c90",
+      "audit": "8e3b9ade8f2a11f08cf5f9550085afd25244fb982baeb36cfa31a22025f51259"
+    },
+    "deny": {
+      "advisories": {
+        "errors": 1,
+        "helps": 0,
+        "notes": 0,
+        "warnings": 0
+      },
+      "bans": {
+        "errors": 0,
+        "helps": 0,
+        "notes": 37,
+        "warnings": 0
+      },
+      "licenses": {
+        "errors": 0,
+        "helps": 520,
+        "notes": 0,
+        "warnings": 0
+      },
+      "sources": {
+        "errors": 0,
+        "helps": 0,
+        "notes": 0,
+        "warnings": 0
+      }
+    },
+    "findings": [
+      [
+        "chrono",
+        "0.4.46",
+        "RUSTSEC-2026-0543",
+        "unmaintained"
+      ]
+    ],
+    "audit_vulnerabilities": 0,
+    "audit_warnings": [
+      [
+        "unmaintained",
+        "chrono",
+        "0.4.46",
+        "RUSTSEC-2026-0543"
+      ]
+    ],
+    "status": [
+      "deny 1",
+      "deny-check 1",
+      "audit 0",
+      "audit-check 1",
+      "licenses 0"
+    ]
+  },
+  "after_review": {
+    "sha256": {
+      "deny": "d2488dcd45b436150e907439df02156e7e70f442086a7b21e9caa3ea2f4e9a8c",
+      "audit": "8e3b9ade8f2a11f08cf5f9550085afd25244fb982baeb36cfa31a22025f51259"
+    },
+    "deny": {
+      "advisories": {
+        "errors": 0,
+        "helps": 0,
+        "notes": 2,
+        "warnings": 0
+      },
+      "bans": {
+        "errors": 0,
+        "helps": 0,
+        "notes": 37,
+        "warnings": 0
+      },
+      "licenses": {
+        "errors": 0,
+        "helps": 520,
+        "notes": 0,
+        "warnings": 0
+      },
+      "sources": {
+        "errors": 0,
+        "helps": 0,
+        "notes": 0,
+        "warnings": 0
+      }
+    },
+    "findings": [],
+    "audit_vulnerabilities": 0,
+    "audit_warnings": [
+      [
+        "unmaintained",
+        "chrono",
+        "0.4.46",
+        "RUSTSEC-2026-0543"
+      ]
+    ],
+    "status": [
+      "deny 0",
+      "deny-check 0",
+      "audit 0",
+      "audit-check 0",
+      "licenses 0"
+    ]
+  },
+  "license_checks": [
+    "bans 0",
+    "test-license-inventory 0",
+    "test-supply-scan 0",
+    "test-supply 0",
+    "check-licenses 0",
+    "policy 0",
+    "config 0",
+    "package 0"
+  ]
+}

@@ -29,6 +29,7 @@ ALLOWED = frozenset({
     "BSD-2-Clause", "BSD-3-Clause", "Unicode-3.0", "Zlib", "ISC", "CC0-1.0",
     "bzip2-1.0.6",
 })
+HASH_EXCEPTION = ("xxhash-rust", "0.8.21", "BSL-1.0")
 DATA_EXCEPTION = ("webpki-root-certs", "1.0.12", "CDLA-Permissive-2.0")
 FONTS = (
     ("data/fonts/GoogleSansFlex-LICENSE", "SIL Open Font License, Version 1.1"),
@@ -41,6 +42,7 @@ VENDOR = (
     "vendor/suppaftp/LICENSE-APACHE",
     "vendor/suppaftp/LICENSE-MIT",
     "vendor/webpki-root-certs/LICENSE",
+    "vendor/xxhash-rust/LICENSE",
 )
 INSTALLED = (
     "LICENSE",
@@ -52,6 +54,7 @@ INSTALLED = (
     "vendor/suppaftp/LICENSE-APACHE",
     "vendor/suppaftp/LICENSE-MIT",
     "vendor/webpki-root-certs/LICENSE",
+    "vendor/xxhash-rust/LICENSE",
     "THIRD_PARTY_NOTICES.md",
 )
 
@@ -80,6 +83,8 @@ def tokenize(expression: str) -> list[str]:
 
 def compatible(expression: str, name: str = "", version: str = "") -> bool:
     """Evaluate an SPDX expression for a GPL-3.0-or-later compatible choice."""
+    if (name, version, expression) == HASH_EXCEPTION:
+        return True
     tokens = tokenize(expression)
     position = 0
 

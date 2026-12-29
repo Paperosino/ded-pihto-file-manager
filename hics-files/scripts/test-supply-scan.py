@@ -85,12 +85,65 @@ class ScanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "severity"):
             scan.deny(json.dumps(warning) + "\n" + json.dumps(end))
 
+    def test_chrono_review_window(self):
+        lock = (scan.FILES / "Cargo.lock").read_bytes()
+        rules = scan.read_toml(scan.FILES / "deny.toml")["advisories"]
+        deadline = scan.dt.date(2027, 1, 29)
+        scan.advisory_review(rules, lock, deadline)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Cargo.lock").write_bytes(lock)
+            manifest = scan.read_toml(scan.FILES / "Cargo.toml")
+            for name in ["", *manifest["workspace"]["members"]]:
+                target = root / name / "Cargo.toml"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((scan.FILES / name / "Cargo.toml").read_bytes())
+            policy = scan.read_toml(scan.FILES / "deny.toml")
+            scan.policy(policy, root)
+            qt = root / "crates/hics-fm-qt/Cargo.toml"
+            qt.write_text(qt.read_text().replace('features = ["std"]', 'features = ["clock"]'))
+            with self.assertRaisesRegex(ValueError, "manifests changed"):
+                scan.policy(policy, root)
+        for date, data in ((deadline + scan.dt.timedelta(days=1), lock),
+                           (scan.dt.date(2026, 12, 28), lock), (deadline, lock + b" ")):
+            with self.assertRaisesRegex(ValueError, "ENG-149"):
+                scan.advisory_review(rules, data, date)
+
     def test_audit(self):
         clean = {"database": {"advisory-count": 1}, "lockfile": {"dependency-count": 3},
                  "settings": {"ignore": [], "target_arch": [], "target_os": [], "severity": None,
                               "informational_warnings": ["unmaintained", "unsound", "notice"]},
                  "vulnerabilities": {"found": False, "count": 0, "list": []}, "warnings": {}}
-        scan.audit(clean, 3)
+        self.assertFalse(scan.audit(clean, 3))
+        missing = copy.deepcopy(clean)
+        missing["lockfile"]["dependency-count"] = len(scan.read_toml(scan.FILES / "Cargo.lock")["package"])
+        with self.assertRaisesRegex(ValueError, "notice absent"):
+            scan.gate("audit", 0, json.dumps(missing))
+        reviewed = copy.deepcopy(clean)
+        notice = {
+            "kind": "unmaintained",
+            "package": {"name": "chrono", "version": "0.4.46",
+                        "source": "registry+https://github.com/rust-lang/crates.io-index",
+                        "checksum": "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"},
+            "advisory": {"package": "chrono", "id": "RUSTSEC-2026-0543",
+                         "informational": "unmaintained"},
+            "versions": {"patched": []},
+        }
+        reviewed["warnings"]["unmaintained"] = [notice]
+        with redirect_stdout(io.StringIO()):
+            self.assertTrue(scan.audit(reviewed, 3))
+        for key, field, value in (("advisory", "id", "RUSTSEC-2026-0001"),
+                                  ("advisory", "informational", "unsound"),
+                                  ("package", "version", "0.4.47"),
+                                  ("package", "source", "git+example"),
+                                  ("package", "checksum", "00"), ("versions", "patched", ["1"])):
+            altered = copy.deepcopy(reviewed)
+            altered["warnings"]["unmaintained"][0][key][field] = value
+            with self.assertRaisesRegex(ValueError, "unresolved"):
+                scan.audit(altered, 3)
+        reviewed["warnings"]["unmaintained"].append(notice)
+        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "unresolved"):
+            scan.audit(reviewed, 3)
         for key, field, value in (("settings", "ignore", ["RUSTSEC-2000-0001"]),
                                   ("settings", "informational_warnings", []),
                                   ("settings", "target_os", ["linux"]), ("settings", "severity", "high"),
@@ -153,18 +206,31 @@ class ScanTests(unittest.TestCase):
     def test_exception_scope(self):
         packages = [
             dict(id="app", name="app", source=None, version="1", license=scan.GPL),
-            dict(id="parent", name="rustls-platform-verifier", source="registry", version="1", license="MIT"),
+            dict(id="parent", name="rustls-platform-verifier", source="registry", version="1", license="Apache-2.0 OR BSL-1.0"),
             dict(id="cert", name="webpki-root-certs", source="registry", version="1.0.12",
                  license="CDLA-Permissive-2.0",
                  manifest_path=str(scan.FILES / "vendor/webpki-root-certs/Cargo.toml")),
+            dict(id="notify", name="notify", source="registry", version="9.0.1", license="MIT"),
+            dict(id="hash", name="xxhash-rust", source="registry", version="0.8.21", license="BSL-1.0",
+                 manifest_path=str(scan.FILES / "vendor/xxhash-rust/Cargo.toml")),
         ]
         nodes = [dict(id=p["id"], deps=[], dependencies=[]) for p in packages]
         nodes[0]["dependencies"].append("parent")
         nodes[0]["deps"].append(dict(pkg="parent"))
         nodes[1]["dependencies"].append("cert")
         nodes[1]["deps"].append(dict(pkg="cert", dep_kinds=[dict(kind=None, target='cfg(target_arch = "wasm32")')]))
+        for idx, child in ((0, "notify"), (3, "hash")):
+            nodes[idx]["dependencies"].append(child)
+            nodes[idx]["deps"].append(dict(pkg=child))
         data = dict(workspace_members=["app"], packages=packages, resolve=dict(nodes=nodes))
-        self.assertEqual(inventory(data, packages, {"app"}), (3, 0))
+        self.assertEqual(inventory(data, packages, {"app"}), (5, 0))
+        for idx, field, value in ((4, "name", "other"), (4, "version", "0.8.22"),
+                                  (4, "license", "BSL-1.0 OR MIT"), (3, "name", "other"),
+                                  (4, "manifest_path", packages[2]["manifest_path"])):
+            altered = copy.deepcopy(data)
+            altered["packages"][idx][field] = value
+            with self.assertRaisesRegex(ValueError, "BSL"):
+                inventory(altered, altered["packages"], {"app"})
         with self.assertRaisesRegex(ValueError, "workspace member mismatch"):
             inventory(data, packages, {"other"})
         detached = copy.deepcopy(data)
@@ -199,6 +265,7 @@ class ScanTests(unittest.TestCase):
     def test_policy(self):
         self.assertIn("hics-fm-app", scan.licenses())
         policy = scan.read_toml(scan.FILES / "deny.toml")
+        scan.policy(policy)
         for value in (None, False):
             altered = copy.deepcopy(policy)
             if value is None:
@@ -209,6 +276,7 @@ class ScanTests(unittest.TestCase):
                 scan.policy(altered)
         for key, field, value in (("licenses", "allow", [*scan.ALLOWED, "GPL-2.0-only"]),
                                   ("licenses", "exceptions", [{**scan.CERTS, "version": "*"}]),
+                                  ("licenses", "exceptions", [scan.CERTS, {**scan.XXHASH, "version": "*"}]),
                                   ("licenses", "private", {"ignore": True}),
                                   ("advisories", "ignore", ["RUSTSEC-2000-0001"]),
                                   ("sources", "unknown-git", "allow"), ("bans", "wildcards", "warn")):

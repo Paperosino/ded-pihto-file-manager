@@ -21,11 +21,11 @@
 ## Rust-зависимости
 
 `cargo metadata --locked --offline --all-features` на базе прохода даёт
-588 пакетов, у каждого есть непустое поле `license` (SPDX). `deny.toml`
+граф, в котором у каждого пакета есть непустое поле `license` (SPDX). `deny.toml`
 разрешает MIT, Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause,
 BSD-3-Clause, ISC, Zlib, Unicode-3.0, CC0-1.0, bzip2-1.0.6 и
 GPL-3.0-or-later; `scripts/supply_licenses.py` проверяет граф и
-исключение CDLA. `scripts/check-licenses.py` дополнительно разбирает
+точечные исключения CDLA и BSL-1.0. `scripts/check-licenses.py` дополнительно разбирает
 SPDX-выражения (OR/AND/WITH, включая устаревшую запись через `/`) и
 требует, чтобы в каждом выражении была допустимая альтернатива.
 
@@ -36,10 +36,11 @@ SPDX-выражения (OR/AND/WITH, включая устаревшую зап
 | Unicode/CC0 | `Unicode-3.0`, `CC0-1.0` | FSF: свободные, совместимые/публичное достояние |
 | Двойные с Unlicense/MPL/0BSD | `Unlicense OR MIT`, `Unlicense/MIT`, `0BSD OR MIT OR Apache-2.0`, `Apache-2.0 / MIT / MPL-2.0` | выбирается совместимая альтернатива; Unlicense и MPL-2.0 сами по себе также совместимы с GPLv3 (MPL-2.0 — secondary license) |
 | bzip2-1.0.6 | `bzip2-1.0.6` | разрешён политикой `deny.toml` |
+| BSL-1.0 | только `xxhash-rust 0.8.21` через `notify` | Boost Software License 1.0, согласована владельцем проекта. Исходный текст сохранён в `vendor/xxhash-rust/LICENSE` и устанавливается компонентом Licenses. При смене версии нужна новая сверка. |
 | CDLA-Permissive-2.0 | только `webpki-root-certs 1.0.12` | исключение данных: пакет подключён только как `cfg(target_arch = "wasm32")`-зависимость `rustls-platform-verifier`; текст в `vendor/webpki-root-certs/LICENSE`, на x86_64-сборку не входит |
 
-Вендорные патчи (path-зависимости, не заменяют registry-крейты в графе
-за пределами приложения):
+Архивные патчи lopdf, qt-build-utils и suppaftp сохранены с лицензиями.
+Основной граф на Rust 1.99 получает эти три пакета из реестра.
 
 | Каталог | Версия | Лицензия | Тексты | Изменение HICS |
 |---|---|---|---|---|
