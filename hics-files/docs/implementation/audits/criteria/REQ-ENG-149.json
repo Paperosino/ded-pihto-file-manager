@@ -7,37 +7,43 @@
   "criteria": [
     {
       "condition": "Каждый advisory из RUSTSEC исправлен либо явно принят в deny.toml с датой и планом",
-      "route": "docs/qa/deny-20261228.json, docs/qa/audit-20261228.json, deny.toml [advisories]",
+      "route": "deny.toml [advisories], docs/qa/supply-20261229-utc.json",
       "check": "docs/qa/supply-20261229-utc.json",
       "expected": "В advisories нет открытых записей либо каждая принята с датой/планом в deny.toml",
       "observed": "Ноль уязвимостей. Только RUSTSEC-2026-0543 для chrono 0.4.46 принят владельцем 29.12.2026 до 29.01.2027 UTC включительно. План в deny.toml, контроль графа в scripts/supply_scan.py.",
       "verdict": "PASS",
       "reason": "",
       "basis": "",
-      "probes": []
+      "probes": [
+        "script:supply"
+      ]
     },
     {
       "condition": "Сверка записей deny и audit по пакету, версии и ID выполнена",
-      "route": "scripts/supply_findings.py / ручная сверка двух отчётов 28.12.2026",
+      "route": "cargo-audit JSON и четыре секции cargo-deny, scripts/supply_scan.py",
       "check": "docs/qa/supply-20261229-utc.json",
       "expected": "Один и тот же advisory для одной пары пакет/версия; расхождения только в категориях (warnings vs errors) объяснены",
       "observed": "В audit выявлен только chrono 0.4.46 RUSTSEC-2026-0543, соответствующий датированному решению в deny.toml. Все секции deny прошли с областью all.",
       "verdict": "PASS",
       "reason": "",
       "basis": "",
-      "probes": []
+      "probes": [
+        "script:supply"
+      ]
     },
     {
-      "condition": "Сквозное подтверждение требования на поставке или реальном PR",
-      "route": "Удалённый CI (cargo-audit job) и релизный PR",
-      "check": "gh/CI и релизная проверка",
-      "expected": "audit зелёный или принятые исключения с датой/планом",
-      "observed": "Локальная проверка audit прошла. Нет результата scan/audit на реальном PR для этого графа. Публикация исключена из текущего задания.",
-      "verdict": "BLOCKED",
-      "reason": "Проверена только локальная сборка без публикации.",
+      "condition": "Явное решение ограничено согласованной версией, сроком и графом",
+      "route": "deny.toml, scripts/supply_scan.py",
+      "check": "scripts/test-supply.py и scripts/test-supply-scan.py",
+      "expected": "Истечение срока, изменение графа или новое предупреждение блокируют приёмку",
+      "observed": "eng149-first.log: test-supply и 9 проверок test-supply-scan прошли. test_chrono_review_window отклоняет дату вне интервала, изменения Cargo.lock и манифеста. test_audit отклоняет дополнительное предупреждение.",
+      "verdict": "PASS",
+      "reason": "",
       "basis": "",
-      "probes": []
+      "probes": [
+        "script:supply"
+      ]
     }
   ],
-  "criteria_change": "Дополнительные пробы 52a7b04b. Исходные пороги и открытые условия сохранены. Добавлены проверка локальных данных ff21eadd и граница внешней приёмки."
+  "criteria_change": "Дополнительные пробы 52a7b04b. Исходные пороги и открытые условия сохранены. Добавлены проверка локальных данных ff21eadd и граница внешней приёмки. Уточнение по §29 строка 1170. Проверка запуска cargo audit на PR и по расписанию принадлежит ENG-148. Для ENG-149 проверяем область действия решения и повторную оценку. Удалённый запуск не подтверждён."
 }

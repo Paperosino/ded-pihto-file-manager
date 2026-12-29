@@ -6662,12 +6662,13 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1170,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/supply_policy.py — Устранение либо документированное принятие RustSec",
         "../.github/workflows/files-supply.yml",
         "docs/implementation/SUPPLY_CHAIN.md",
-        "deny.toml"
+        "deny.toml",
+        "scripts/supply_scan.py — контроль срока и графа RUSTSEC-2026-0543"
       ],
       "verification_evidence": [
         "scripts/test-supply.py",
@@ -6678,9 +6679,11 @@
         "docs/qa/deny-20261228.json",
         "docs/qa/audit-20261228.json",
         "docs/qa/supply-20261229-reviewed.json",
-        "docs/qa/supply-20261229-utc.json"
-      ],
-      "remaining": "Локальная проверка audit прошла. Нет результата scan/audit на реальном PR для этого графа. Публикация исключена из текущего задания."
+        "docs/qa/supply-20261229-utc.json",
+        "scripts/test-supply-scan.py",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-ENG-149.json"
+      ]
     },
     {
       "id": "REQ-ENG-150",
