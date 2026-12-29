@@ -1,6 +1,7 @@
 //! Single-container transactions. Only plain files and explicit empty directories are accepted.
 mod aes;
 mod compact;
+mod parallel;
 use crate::Result;
 use crate::{index, stamp, tar_index};
 pub use aes::create_aes_zip;
@@ -151,7 +152,15 @@ fn add_zip(
     ctx: &OpContext,
     replace: bool,
 ) -> Result<()> {
-    let mut src = Source::new(path, ctx)?;
+    write_member(out, name, &mut Source::new(path, ctx)?, replace)
+}
+
+fn write_member<W: Write + Seek>(
+    out: &mut ZipWriter<W>,
+    name: &str,
+    src: &mut Source<'_>,
+    replace: bool,
+) -> Result<()> {
     let options = SimpleFileOptions::default().large_file(src.initial.len() >= u64::from(u32::MAX));
     if src.initial.is_dir() {
         if replace {
@@ -160,7 +169,7 @@ fn add_zip(
         out.add_directory(name, options)?;
     } else {
         out.start_file(name, options)?;
-        let n = io::copy(&mut src, out)?;
+        let n = io::copy(src, out)?;
         if n != src.initial.len() {
             return Err("short input".into());
         }
@@ -184,13 +193,8 @@ fn zip_edit(
         return compact::rewrite(input, output.0, edit, ctx);
     }
     let mut out = ZipWriter::new(io::BufWriter::with_capacity(crate::DEFAULT_CHUNK, output));
-    let mut names = BTreeSet::new();
-    for path in additions(edit) {
-        ctx.check()?;
-        let name = add_name(path)?;
-        reserve(&mut names, name)?;
-        add_zip(&mut out, name, path, ctx, false)?;
-    }
+    let Edit::Create(paths) = edit else { return Err("missing original ZIP".into()) };
+    parallel::write(&mut out, paths, ctx)?;
     out.finish()?.flush()?;
     Ok(())
 }
