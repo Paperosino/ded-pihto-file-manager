@@ -1,5 +1,7 @@
 #include "../cancel-routes/progress_frame.h"
 #include <QGuiApplication>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <atomic>
 #include <cerrno>
 #include <dlfcn.h>
@@ -46,6 +48,28 @@ static void click(QQuickItem *button) {
     auto pos = button->mapToScene(button->boundingRect().center()).toPoint();
     QTest::mouseMove(button->window(), pos);
     QTest::mouseClick(button->window(), Qt::LeftButton, Qt::NoModifier, pos);
+}
+
+// Do not pump the event queue between delivery and observing the acknowledgement.
+// The cancellable receipt lookup can finish while its blocking read is still held.
+static void requestStop(QQuickWindow *window, QQuickItem *button, bool escape) {
+    if (escape) {
+        for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+            QKeyEvent event(type, Qt::Key_Escape, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &event);
+        }
+        return;
+    }
+    const auto point = button->mapToScene(button->boundingRect().center());
+    for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+        QMouseEvent event(type, point, window->mapToGlobal(point),
+                          type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                          type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,
+                          Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &event);
+        if (type == QEvent::MouseButtonPress && !button->property("pressed").toBool())
+            qFatal("restore stop missed press at %g,%g", double(point.x()), double(point.y()));
+    }
 }
 
 static void run() {
@@ -109,19 +133,30 @@ static void run() {
                 if (!progress || !stop) qFatal("progress disappeared");
                 if (!stop->isEnabled() || text != QStringLiteral("Restoring from Trash…")
                     || !w->grabWindow().save("/work/progress.png")) qFatal("progress");
-                if (qEnvironmentVariable("MODE") == "escape") QTest::keyClick(w, Qt::Key_Escape);
-                else click(stop);
-                break;
-            case 3:
-                if (!pending || !flag("restoreStopping") || !stop || stop->isEnabled()
-                    || text != QStringLiteral("Stopping… The item may still be restored.")
-                    || !w->grabWindow().save("/work/stopping.png")) qFatal("stop acknowledgement");
+                requestStop(w, stop, qEnvironmentVariable("MODE") == "escape");
+                {
+                    auto *status = item("trashRestoreProgress");
+                    auto *button = item("trashRestoreStop");
+                    const auto message = status ? status->property("text").toString() : QString();
+                    if (phase != Reading || !panel->property("opened").toBool() || !flag("busy")
+                        || !flag("restoreActive") || flag("restoreCancelled") || !flag("restoreStopping")
+                        || !button || button->isEnabled()
+                        || message != QStringLiteral("Stopping… The item may still be restored."))
+                        qFatal("stop acknowledgement: phase=%d open=%d busy=%d active=%d cancelled=%d "
+                               "stopping=%d enabled=%d text=%s", int(phase.load()),
+                               int(panel->property("opened").toBool()), int(flag("busy")),
+                               int(flag("restoreActive")), int(flag("restoreCancelled")),
+                               int(flag("restoreStopping")), button ? int(button->isEnabled()) : -1,
+                               qPrintable(message));
+                    if (!w->grabWindow().save("/work/stopping.png")) qFatal("stop capture");
+                }
                 if (phase != Reading) qFatal("missing pending read");
+                std::fprintf(stderr, "ACK restore stop while reading\n");
                 phase = Released;
                 phase.notify_all();
                 break;
-            case 4:
-                if (flag("busy")) return;
+            case 3:
+                if (flag("busy") || phase == Released) return;
                 if (phase != Returned || !opened
                     || !flag("restoreCancelled") || flag("restoreActive") || stop
                     || text != QStringLiteral("Restore cancelled.") || !restore || !restore->isEnabled()
