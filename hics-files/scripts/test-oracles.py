@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 import acceptance as cli
+import diagnostic_rust as rust
 import view_budgets
 import view_actions
 import acceptance_contract as rules
@@ -131,6 +132,68 @@ class Oracles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.audit_script(stage, bad)
 
+
+    def test_diagnostic_batch_boundaries(self):
+        names = [f"rust:hics-fm-qt:tests::case_{i}" for i in range(25)]
+        groups = rust.groups([*names, "build", names[-1], "rust:hics-fm-vfs:test"])
+        self.assertEqual(len(groups), 24)
+        self.assertEqual(groups[names[0]], names[:24])
+        self.assertEqual(rust.groups(["rust:hics-fm-api:actions::a", "rust:hics-fm-api:b"]), {})
+        self.assertEqual(rust.groups(["rust:hics-fm-qt:a", "rust:hics-fm-qt:--help"]), {})
+        self.assertEqual(rust.command(["rust:hics-fm-core:mime::a",
+                                       "rust:hics-fm-backend-local:mime::b"]),
+                         ["cargo", "test", "--locked", "--offline", "-p",
+                          "hics-fm-backend-local", "--", "--exact", "--test-threads=1",
+                          "mime::a", "mime::b"])
+        self.assertIn("unstable", rust.command(["rust:hics-fm-api:actions::a"]))
+        with self.assertRaises(ValueError):
+            rust.groups(["rust:hics-fm-core:mime::a", "rust:hics-fm-backend-local:mime::a"])
+
+    def test_diagnostic_batch_exact_witnesses(self):
+        group = ["rust:hics-fm-qt:a", "rust:hics-fm-qt:a_more"]
+        good = "test a_more ... ok\ntest a ... ok\n"
+        rust.validate(group, good)
+        for text in ("", good.splitlines()[0], good + good, good + "test x ... ok",
+                     good + "test x ... FAILED", good + "test y ... ignored",
+                     good.replace("a_more", "a_mores"), good.replace("a ...", "a...")):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                rust.validate(group, text)
+
+    def test_diagnostic_batch_records_each_stage_and_rejects_nonzero(self):
+        from io import StringIO
+        from unittest.mock import patch
+        group = ["rust:hics-fm-qt:one", "rust:hics-fm-qt:two"]
+        plans = {"REQ-KBD-001": {"cases": [], "stages": group}}
+        text = "test one ... ok\ntest two ... ok\n"
+
+        def run(argv, log, env):
+            log.write_text("" if argv == ["build"] else text)
+            return 0 if argv == ["build"] else exit_code
+
+        for exit_code in (0, 1):
+            with tempfile.TemporaryDirectory() as tmp, patch.multiple(
+                cli, commands=lambda *args: {"build": ["build"]},
+                stages_for=lambda _: ["build", *group], run_stage=run,
+                binaries=lambda _: ["app", "cli"]
+            ), patch.object(cli.cachelib, "environment", return_value={}), patch(
+                "sys.stdout", new_callable=StringIO
+            ), patch("sys.stderr", new_callable=StringIO):
+                out = Path(tmp)
+                if exit_code:
+                    with self.assertRaises(ValueError):
+                        cli.execute(out, plans, "development", "HEAD", batch_rust=True)
+                    steps = json.loads((out / "steps.json").read_text())
+                    self.assertEqual(steps[group[0]]["status"], "FAIL")
+                    self.assertNotIn(group[1], steps)
+                else:
+                    steps = cli.execute(out, plans, "development", "HEAD", batch_rust=True)["steps"]
+                    for stage in group:
+                        log = out / (stage.replace(":", "_") + ".log")
+                        self.assertEqual(log.read_text(), text)
+                        self.assertEqual(steps[stage]["log"], cli.sha(log))
+                        self.assertEqual(steps[stage]["status"], "PASS")
+        with self.assertRaises(ValueError):
+            cli.execute(None, plans, "development", "HEAD", cache=object(), batch_rust=True)
 
     def test_keymap_requires_both_routes_and_isolated_keys(self):
         previous = ("PASS §13 application routes 4 14 15 28 29 67 104 112\n"

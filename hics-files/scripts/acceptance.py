@@ -2,6 +2,7 @@
 """One acceptance entry point. Plans are data. Only reviewed commands run."""
 import argparse
 import acceptance_cache as cachelib
+import diagnostic_rust
 import grid_draw_oracle
 import cancel_admission
 import json
@@ -1904,7 +1905,8 @@ def binaries(binary):
     return [sha(p) if p.is_file() else None for p in (binary,cli)]
 
 
-def execute(out,plans,selected,base,cache=None):
+def execute(out,plans,selected,base,cache=None,*,batch_rust=False):
+    require(not (batch_rust and cache), "diagnostic batches cannot use the receipt cache")
     if "REQ-TEST-114" in plans:
         require(os.geteuid()!=0,"security acceptance requires an ordinary user")
     cases=sorted(set(c for p in plans.values() for c in p["cases"]))
@@ -1916,7 +1918,9 @@ def execute(out,plans,selected,base,cache=None):
     context=cachelib.environment(env,out)
     if cache:
         cache.context=context
-    for stage in stages_for(plans):
+    sequence=stages_for(plans)
+    groups=diagnostic_rust.groups(sequence) if batch_rust else {}
+    for stage in sequence:
         log=out/(stage.replace(":","_")+".log")
         hit=key=None
         try:
@@ -1928,12 +1932,9 @@ def execute(out,plans,selected,base,cache=None):
             else:
                 cmd=table.get(stage)
                 if stage.startswith("rust:"):
-                    _,package,test=stage.split(":",2)
-                    # Historical matrices retain their original probe IDs.
-                    if package=="hics-fm-core" and test.startswith(("mime::","thumbnails::","thumbnail_io::","diagnostic_audit_negative_fixtures_pass")):
-                        package="hics-fm-backend-local"
+                    package,unstable,test=diagnostic_rust.target(stage)
                     cmd=["cargo","test","--locked","--offline","-p",package,test,"--","--exact"]
-                    if package=="hics-fm-api" and test.startswith("actions::"):
+                    if unstable:
                         cmd[2:2]=["--features","unstable"]
                 require(cmd, f"unknown stage: {stage}")
                 # Cheap live registry check, policy, comparisons and physical pointer
@@ -1953,6 +1954,18 @@ def execute(out,plans,selected,base,cache=None):
                 if hit:
                     shutil.copyfile(hit/"log",log)
                     code=0
+                elif stage in groups:
+                    group=groups[stage]
+                    if stage==group[0]:
+                        print("DIAGNOSTIC",len(group),"exact tests",flush=True)
+                        code=run_stage(diagnostic_rust.command(group),log,env)
+                        require(code==0,f"batch exit {code}, see {log}")
+                        diagnostic_rust.validate(group,log.read_text(errors="replace"))
+                    else:
+                        source=out/(group[0].replace(":","_")+".log")
+                        require(results[group[0]]["log"]==sha(source),"changed diagnostic log")
+                        shutil.copyfile(source,log)
+                        code=0
                 elif cache and stage=="capture":
                     code=cache.capture(out,cases,pair,"en" if "OWNER" in cases else "ru",
                                        cmd,log,env,run_stage)
@@ -2113,6 +2126,7 @@ def partition(current,base,ids,selected,allow_history=False):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--batch-rust",action="store_true",help="group exact Rust tests in diagnostics only")
     parser.add_argument("--fresh",action="store_true",help="bypass receipts and stage cache")
     parser.add_argument("--cache-dir",type=Path,help="private disk cache outside sources")
     parser.add_argument("--base",default="HEAD")
@@ -2157,6 +2171,8 @@ def main():
     requested=sorted(set(ids))
     ids=requested
     diagnostic=any(current.rows.get(k,{}).get("status")!="met" for k in ids)
+    require(not args.batch_rust or (diagnostic and not args.ci),
+            "--batch-rust is for diagnostics only")
     incremental=not diagnostic and not args.fresh and selected=="development"
     track=selected=="development" and not args.ci and not args.fresh
     if track:
@@ -2210,7 +2226,7 @@ def main():
                 not in ("tmpfs","ramfs"),"cache requires disk storage")
         cache=cachelib.Cache(folder,contract.inputs(current,ROOT),None,"ci" if args.ci else "local")
     try:
-        result=execute(out,info["plans"],selected,base.ref,cache)
+        result=execute(out,info["plans"],selected,base.ref,cache,batch_rust=args.batch_rust)
     except (ValueError,OSError,subprocess.SubprocessError):
         # Keep independent successes on a later failure. Never cache a failed
         # visual batch: a new capture must be possible on the next attempt.
