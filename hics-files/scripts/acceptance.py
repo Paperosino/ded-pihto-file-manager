@@ -573,6 +573,21 @@ def audit_script(stage,text):
                           "PASS ten unsafe ZIP refusals and intact sentinel"])
     elif stage=="script:startup-orphans":
         exact_lines(text,["PASS GUI startup moved only expired journal-owned stage to trash"])
+    elif stage=="script:keyboard-jpeg":
+        lines = text.splitlines()
+        require(len(lines) == 3 and lines[2] == "PASS extended jpeg" and all(
+            re.fullmatch(f"JPEG 4000x3000 {surface} frame_ms=[0-9]+", line)
+            for surface, line in zip(("panel", "modal"), lines[:2], strict=True)
+        ), "missing JPEG panel or overlay timing")
+    elif stage=="script:keyboard-dav":
+        require(text.splitlines() == ["PASS keyboard DAV interrupted download waiting and manual retry"],
+                "missing DAV interrupted download and manual retry")
+    elif stage=="script:keyboard-archive-write":
+        require(text.splitlines() == [
+            f"PASS keyboard {action} and independent disk evidence" for action in (
+                "read-only guard add", "read-only guard replace", "addition zip",
+                "addition tar", "addition cancel", "addition duplicate")
+        ], "incomplete keyboard archive edit and refusal evidence")
     elif stage=="script:keyboard-controls":
         require(text.splitlines() == ["PASS keyboard controls 5 suites"],
                 "incomplete or duplicated keyboard control summary")
@@ -1693,6 +1708,9 @@ def commands(out,binary,cases,selected,base):
         "script:startup-orphans":["bash","qa/archive-undo/startup.sh",binary,binary.with_name("hics-fm-cli"),out/"startup-orphans"],
         "script:keyboard-workflows":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-workflows","workflows"],
         "script:keyboard-functional":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-functional"],
+        "script:keyboard-jpeg":["bash","qa/keyboard/search-extended.sh",binary,out/"keyboard-jpeg","jpeg"],
+        "script:keyboard-dav":["bash","qa/keyboard/retry-network.sh",binary,out/"keyboard-dav"],
+        "script:keyboard-archive-write":PY+["qa/keyboard/archive-write.py",binary,out/"keyboard-archive-write"],
         "script:keyboard-controls":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-controls","controls"],
         "script:keyboard-terminal":["bash","qa/keyboard/terminal-panel.sh",binary,out/"keyboard-terminal","panel"],
         "script:keyboard-extended":["bash","qa/keyboard/extended.sh",binary,out/"keyboard-extended"],

@@ -37,6 +37,34 @@ class Oracles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.audit_script(stage, bad)
 
+    def test_keyboard_scenarios_require_both_surfaces_manual_retry_and_gui_archive(self):
+        plan = rules.plan("REQ-KBD-131", {"criteria": []}, [])["stages"]
+        self.assertIn("script:keyboard-controls", plan)
+        cases = {
+            "script:keyboard-jpeg": ["JPEG 4000x3000 panel frame_ms=121",
+                                     "JPEG 4000x3000 modal frame_ms=150", "PASS extended jpeg"],
+            "script:keyboard-dav": ["PASS keyboard DAV interrupted download waiting and manual retry"],
+            "script:keyboard-archive-write": [
+                "PASS keyboard read-only guard add and independent disk evidence",
+                "PASS keyboard read-only guard replace and independent disk evidence",
+                "PASS keyboard addition zip and independent disk evidence",
+                "PASS keyboard addition tar and independent disk evidence",
+                "PASS keyboard addition cancel and independent disk evidence",
+                "PASS keyboard addition duplicate and independent disk evidence"],
+        }
+        for stage, lines in cases.items():
+            self.assertIn(stage, plan)
+            log = "\n".join(lines)
+            cli.audit_script(stage, log)
+            for i in range(len(lines)):
+                with self.assertRaises(ValueError):
+                    cli.audit_script(stage, "\n".join(lines[:i] + lines[i+1:]))
+            for wrong in (log + "\n" + lines[0], log.replace("modal", "panel"),
+                          log.replace("keyboard", "CLI edit"), log.replace("121", "-1")):
+                if wrong != log:
+                    with self.assertRaises(ValueError):
+                        cli.audit_script(stage, wrong)
+
     def test_controls_cannot_be_substituted_by_other_keyboard_profiles(self):
         stage = "script:keyboard-controls"
         self.assertIn(stage, rules.plan("REQ-KBD-001", {"criteria": []}, [])["stages"])
