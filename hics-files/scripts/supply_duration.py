@@ -90,7 +90,11 @@ def check_major(jobs, require_bench):
     check_step(admission, "Reject missing or failed measurements")
     last = datetime.fromisoformat(changes["completed_at"])
     if bench["conclusion"] == "success":
-        check_step(bench, "Validate workspace and enforce chapter, T7 and archive budgets")
+        if (not positive(bench.get("runner_id")) or bench.get("runner_group_name") != "hics-pr-isolated"
+                or not isinstance(bench.get("labels"), list) or "hics-chapter-pr-ephemeral" not in bench["labels"]):
+            raise ValueError("missing isolated benchmark runner")
+        check_sequence(bench, "Validate workspace and enforce chapter, T7 and archive budgets",
+                       "Check reports before upload", "Publish untrusted candidate diagnostics")
         if datetime.fromisoformat(bench["started_at"]) < last:
             raise ValueError("benchmark before change detection")
         last = datetime.fromisoformat(bench["completed_at"])

@@ -136,3 +136,27 @@ python3 -B scripts/nightly_schedule.py "$REPOSITORY" "$(git rev-parse HEAD)" "$R
 * python3 -B scripts/test_nightly.py — 16 тестов прошли. Новая синтетическая выгрузка проверяет совместно четыре XML и пять заданий, включая отказы при событии push, повторном runner_id, несовпадении имени, SHA или попытки, пропущенной публикации и отсутствии шага сводки.
 * Локальный python3 -B с импортом scripts/acceptance_contract.py и вызовом plan(key, matrix, []) для каждого ID разобрал три матрицы. Сверены spec по source и line, все ссылки на файлы, сохранение прежних полей JSON, имена probes в проекте. Пока строки NOT RUN открыты, план 010 не включает script:supply, план 122 не включает script:nightly-receipts. В плане 120 есть script:nightly-receipts и script:ci-reports. Ни одна из этих проб сама не получает живой экспорт.
 * git show HEAD:.github/workflows/files-nightly.yml — расписание 17 1 * * * UTC. Следующий плановый старт 29 декабря в 04:17 МСК после границы 04:00. В дереве нет выгрузок нужной попытки и тёплого PR. git ls-files 'visual-baselines/**' не вернул файлов. Доступ к внешним эталонам не подтверждён. Удалённые задания, GUI, сборку, полную приёмку и утверждение эталонов не выполнял.
+
+## 29 декабря, после 04:00 МСК · REQ-TEST-120 и REQ-ENG-152
+
+Срез GitHub только через GET. Оба workflow активны. Репозиторий Paperosino/ded-pihto-file-manager видит 0 исполнителей через actions/runners. В [единственном запуске расписания](https://github.com/Paperosino/ded-pihto-file-manager/actions/runs/52253519077) от 28 декабря 08:06:33 UTC на f637b7eee81c9e00b428feed971168a1eafc9145 четыре задания compatibility (1) … (4) остались queued с runner_id=0. Набор меток каждого задания соответствует агенту. Это другая ревизия, результатов нет.
+
+У major-updates нет запусков. В actions/variables репозитория 0 переменных. Workflow main требует HICS_CHAPTER_PR_ENABLED=true, группу hics-pr-isolated и метку hics-chapter-pr-ephemeral. Для main API показывает protected=false, пустые обязательные статусы и пустой список применяемых правил. Нет подтверждения блокировки слияния при нарушении бюджета. Для приёмки нужны фактический major PR на выделенном исполнителе, полные измерения, проверка обязательности dependency-admission и доказательство отклонения регрессии. Статус публикации сам по себе не подтверждает содержание измерений или откат.
+
+Команды повторной диагностики без изменения репозитория:
+
+```bash
+repo=Paperosino/ded-pihto-file-manager
+gh api --method GET "repos/$repo/actions/runners?per_page=100" --jq .total_count
+gh api --method GET "repos/$repo/actions/variables?per_page=100" --jq .total_count
+for w in files-nightly major-updates; do
+    gh api --method GET "repos/$repo/actions/workflows/$w.yml/runs?per_page=3" --jq '[.total_count,(.workflow_runs[]|[.id,.status,.event,.head_sha])]'
+done
+gh api --method GET "repos/$repo/actions/runs/52253519077/attempts/1/jobs?per_page=100" --jq '.jobs[]|[.name,.status,.runner_id,.labels]'
+gh api --method GET "repos/$repo/branches/main" --jq '[.protected,.protection.required_status_checks.contexts]'
+gh api --method GET "repos/$repo/rules/branches/main" --jq '[.[]|.type]'
+```
+
+Отрицательные тесты до правки воспроизвели ложный успех при несогласованных имени задания и метке агента, отсутствии назначенного runner, другой группе или метке, отсутствии проверки отчётов или публикации, нарушении порядка шагов. Теперь nightly_schedule.py сверяет имя с агентом. Для успешного bench в supply_duration.py обязательны ID исполнителя, группа, метка и три успешных шага по порядку. В проверке major PR обязательно передавать --require-major-bench к строгой команде PR выше, иначе штатный пропуск для PR без изменения зависимостей допустим.
+
+После исправления python3 -B scripts/test_nightly.py — 16 тестов, python3 -B scripts/test-supply-duration.py — 12 тестов, git diff --check прошёл. Изменений на GitHub, сборок, GUI, запуска стендов и решения met не было.

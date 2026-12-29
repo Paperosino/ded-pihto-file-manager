@@ -37,6 +37,7 @@ def check(repository, revision, run, page, reports):
             labels = set(job["labels"])
             agents = [i for i in range(1, 5) if f"agent-{i}" in labels]
             if (not {"linux", "self-hosted", "files-nightly"} <= labels or len(agents) != 1
+                    or job["name"] != f"compatibility ({agents[0]})"
                     or not positive(job["runner_id"]) or job["runner_id"] in runners):
                 raise ValueError("invalid agent labels or repeated runner ID")
             runners.add(job["runner_id"])

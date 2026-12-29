@@ -66,7 +66,11 @@ class Sample(unittest.TestCase):
                 self.major = jobs
                 jobs[1].update(started_at=jobs[0]["completed_at"], completed_at="2026-01-01T10:02:00Z")
                 jobs[2].update(started_at=jobs[1]["completed_at"], completed_at="2026-01-01T10:03:00Z")
-                jobs[1]["steps"] = [self.step(jobs[1], "Validate workspace and enforce chapter, T7 and archive budgets")]
+                jobs[1].update(runner_id=17, runner_group_name="hics-pr-isolated",
+                               labels=["hics-chapter-pr-ephemeral"])
+                jobs[1]["steps"] = self.sequence(
+                    jobs[1], "Validate workspace and enforce chapter, T7 and archive budgets",
+                    "Check reports before upload", "Publish untrusted candidate diagnostics")
                 jobs[2]["steps"] = [self.step(jobs[2], "Reject missing or failed measurements")]
 
     @staticmethod
@@ -153,6 +157,16 @@ checksum = "{digest}"
                                  ("completed_at", None)):
                 with self.subTest(job=job["name"], field=field), patch.dict(step, {field: stamp}):
                     self.assertEqual(self.cli(), 2)
+
+    def test_major_runner_and_publication(self):
+        bench = self.major[1]
+        for change in (dict(runner_id=0), dict(runner_group_name="Default"), dict(labels=["linux"]),
+                       dict(labels="hics-chapter-pr-ephemeral"),
+                       dict(steps=bench["steps"][:1]), dict(steps=bench["steps"][:-1])):
+            with self.subTest(change=change), patch.dict(bench, change):
+                self.assertEqual(self.cli(major=True), 2)
+        with patch.dict(bench["steps"][2], number=1):
+            self.assertEqual(self.cli(major=True), 2)
 
     def test_major_steps(self):
         changes, bench, admission = self.major

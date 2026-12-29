@@ -130,6 +130,8 @@ class Compatibility(unittest.TestCase):
                                (jobs[3]["steps"][1], dict(conclusion="skipped")), (jobs[4], dict(steps=[]))]:
             with self.subTest(change=change), patch.dict(target, change), self.assertRaises(ValueError):
                 check()
+        with patch.dict(jobs[0], name="compatibility (2)"), self.assertRaises(ValueError):
+            check()
         with patch.dict(jobs[0], runner_name="other"), self.assertRaisesRegex(ValueError, "scheduled job"):
             check()
 
