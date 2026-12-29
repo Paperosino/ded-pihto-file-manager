@@ -233,9 +233,8 @@ fn execute(
         .map_err(|_| VfsError::InvalidInput("file exceeds signed offset range".into()))?;
     checkpoint(Checkpoint::SourcePinned);
     context.blocking_copy_step()?;
-    let (source, fresh) =
-        reopen::source(&pinned, &initial, observation, same_local_mount, slot.as_ref())
-            .map_err(|e| VfsError::from_io(e, from))?;
+    let (source, fresh) = reopen::source(&pinned, &initial, observation, same_local_mount, slot)
+        .map_err(|e| VfsError::from_io(e, from))?;
     checkpoint(Checkpoint::SourceOpened);
     context.check()?;
     // REQ-META-042: never reuse the pin or a cached observation. Only a

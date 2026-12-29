@@ -17670,6 +17670,7 @@
         "crates/hics-fm-backend-local/tests/batch_access.rs"
       ],
       "verification_evidence": [
+        "docs/implementation/RECOVERY.md",
         "docs/implementation/audits/criteria/REQ-OPS-132.json",
         "script:slow-copy",
         "gui:COPY",
@@ -17704,7 +17705,7 @@
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
         "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
       ],
-      "remaining": "VFS 245,21 мс, cp 136,24 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены."
+      "remaining": "После восстановления окна verify на ext4 подтвердил 5000 файлов без fallback. Требуется новый замер без трассировки. Предыдущий профиль: VFS 245,21 мс, cp 136,24 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены."
     },
     {
       "id": "REQ-OPS-133",
@@ -18733,6 +18734,7 @@
         "scripts/view_budgets.py"
       ],
       "verification_evidence": [
+        "docs/implementation/RECOVERY.md",
         "docs/implementation/audits/criteria/REQ-PERF-171.json",
         "script:operation-inventory",
         "script:copy-perf",
@@ -18754,7 +18756,7 @@
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
         "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
       ],
-      "remaining": "VFS 245,21 мс, cp 136,24 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "После восстановления окна verify на ext4 подтвердил 5000 файлов без fallback. Требуется новый замер без трассировки. Предыдущий профиль: VFS 245,21 мс, cp 136,24 мс. Превышены 120 мс и 1,5× cp."
     },
     {
       "id": "REQ-PERF-172",
@@ -32310,6 +32312,7 @@
         "docs/implementation/ANCESTRY_RECHECK.md"
       ],
       "verification_evidence": [
+        "docs/implementation/RECOVERY.md",
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
         "rust:hics-fm-backend-local:namespace::tests::shared_opener_refuses_implicit_cwd_and_parent_escape",
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
@@ -32393,7 +32396,7 @@
         "rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link",
         "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects"
       ],
-      "remaining": "Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
+      "remaining": "KVM local/window на 7.4 PASS, на 6.18 числовое открытие resolve=0 не прошло строгую проверку. Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
     {
       "id": "REQ-VFS-033",
@@ -32436,6 +32439,7 @@
         "docs/implementation/ANCESTRY_RECHECK.md"
       ],
       "verification_evidence": [
+        "docs/implementation/RECOVERY.md",
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
         "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
@@ -32515,7 +32519,7 @@
         "rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link",
         "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects"
       ],
-      "remaining": "Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
+      "remaining": "KVM local/window на 7.4 PASS, на 6.18 числовое открытие resolve=0 не прошло строгую проверку. Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
     },
     {
       "id": "REQ-VFS-034",

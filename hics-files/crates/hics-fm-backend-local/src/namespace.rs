@@ -87,16 +87,19 @@ impl<'a> CopyObservation<'a> {
 
     pub(crate) fn reopen(
         self,
-        directory: &ProcDirectory,
+        slot: &mut Option<ProcDirectory>,
         same_local_mount: bool,
     ) -> io::Result<(File, Option<hics_fm_vfs::StatxLike>)> {
         use hics_fm_vfs::{EntryKind, Follow, StatSync};
         use std::os::fd::AsRawFd;
         // Never compare a legacy mount ID with STATX_MNT_ID_UNIQUE.
-        if !self.regular || self.identity.and_then(|id| id.mount_id).is_none() {
-            return directory.reopen_regular(self.pin, false).map(|file| (file, None));
+        if !self.regular {
+            return Err(io::ErrorKind::InvalidInput.into());
         }
-        let file = directory.open_numeric(self.pin, false)?;
+        if self.identity.and_then(|id| id.mount_id).is_none() {
+            return reopen_with_slot(self.pin, false, slot).map(|file| (file, None));
+        }
+        let file = open_in_window(self.pin, false, slot)?;
         // Only a window admitted on this same local mount can combine the
         // new handle's identity check with the mandatory pre-read refresh.
         let sync = if same_local_mount { StatSync::Refresh } else { StatSync::Cached };
@@ -169,7 +172,7 @@ impl ProcDirectory {
     fn open_numeric(&self, pin: &File, writable: bool) -> io::Result<File> {
         // Even a direct reopen must reject a table inherited after fork.
         self.descriptors()?;
-        open_admitted(pin, writable, Some(self))
+        open_admitted(pin, writable, || Ok(self))
     }
 }
 
@@ -180,21 +183,18 @@ fn verify_reopened(file: File, original: &PinIdentity) -> io::Result<File> {
     Ok(file)
 }
 
-fn open_admitted(pin: &File, writable: bool, table: Option<&ProcDirectory>) -> io::Result<File> {
+fn open_admitted<'a>(
+    pin: &File,
+    writable: bool,
+    legacy: impl FnOnce() -> io::Result<&'a ProcDirectory>,
+) -> io::Result<File> {
     use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
     if let Some(file) = hics_fm_vfs::resolution::try_open_empty_path(pin, writable)? {
         return Ok(file);
     }
 
     // Only kernels without empty-path reopen need the numeric procfs lookup.
-    let owned;
-    let table = if let Some(table) = table {
-        table
-    } else {
-        owned = ProcDirectory::open()?;
-        &owned
-    };
-    let descriptors = table.descriptors()?;
+    let descriptors = legacy()?.descriptors()?;
     let (name, _link) = hics_fm_vfs::resolution::descriptor_link(descriptors, pin)?;
     let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
     Ok(File::from(retry_resolution(|| {
@@ -472,6 +472,16 @@ pub(crate) fn nonce() -> io::Result<[u8; 16]> {
 /// Obtain a fresh file description without resolving the caller's pathname twice.
 /// Directory pins use dot. Regular pins need procfs only on older kernels.
 pub(crate) fn reopen_pin(pin: &File, writable: bool) -> io::Result<File> {
+    reopen_with_slot(pin, writable, &mut None)
+}
+
+/// The slot belongs to a single synchronous copy window. Even with a
+/// populated slot every source tries the kernel-native operation first.
+pub(crate) fn reopen_with_slot(
+    pin: &File,
+    writable: bool,
+    slot: &mut Option<ProcDirectory>,
+) -> io::Result<File> {
     let original = PinIdentity::read(pin)?;
     if original.kind == rustix::fs::FileType::Directory && !writable {
         return opened(pin, c".", libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW, 0);
@@ -479,7 +489,20 @@ pub(crate) fn reopen_pin(pin: &File, writable: bool) -> io::Result<File> {
     if original.kind != rustix::fs::FileType::RegularFile {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    verify_reopened(open_admitted(pin, writable, None)?, &original)
+    verify_reopened(open_in_window(pin, writable, slot)?, &original)
+}
+
+// Only PinIdentity and CopyObservation may consume this unverified result.
+// Check an existing table's owner even if the empty-path attempt succeeds.
+fn open_in_window(
+    pin: &File,
+    writable: bool,
+    slot: &mut Option<ProcDirectory>,
+) -> io::Result<File> {
+    if let Some(table) = slot {
+        return table.open_numeric(pin, writable);
+    }
+    open_admitted(pin, writable, move || Ok(&*slot.insert(ProcDirectory::open()?)))
 }
 
 #[cfg(test)]
@@ -568,25 +591,25 @@ mod tests {
         use hics_fm_vfs::StatSync;
         use std::os::unix::fs::MetadataExt;
         let file = tempfile::tempfile()?;
-        let directory = ProcDirectory::open()?;
+        let mut slot = Some(ProcDirectory::open()?);
         let mut observed = CopyObservation::read(&file, StatSync::Cached)?;
         let Some(identity) = observed.identity.as_mut() else {
             return Err(io::Error::other("missing file identity"));
         };
         identity.mount_id = Some(identity.mount_id.unwrap_or_default() ^ 1);
         assert_eq!(
-            observed.reopen(&directory, true).err().and_then(|e| e.raw_os_error()),
+            observed.reopen(&mut slot, true).err().and_then(|e| e.raw_os_error()),
             Some(libc::ESTALE)
         );
         let mut partial = CopyObservation::read(&file, StatSync::Refresh)?;
         partial.identity = None;
-        let (fallback, snapshot) = partial.reopen(&directory, true)?;
+        let (fallback, snapshot) = partial.reopen(&mut slot, true)?;
         assert!(snapshot.is_none(), "reopening without file identity must omit the snapshot");
         assert_eq!(fallback.metadata()?.ino(), file.metadata()?.ino());
         let root = File::open("/")?;
         let dir = CopyObservation::read(&root, StatSync::Cached)?;
         assert_eq!(
-            dir.reopen(&directory, false).err().map(|e| e.kind()),
+            dir.reopen(&mut slot, false).err().map(|e| e.kind()),
             Some(io::ErrorKind::InvalidInput)
         );
         Ok(())
@@ -596,16 +619,16 @@ mod tests {
     fn only_local_copy_returns_fresh_reopened_snapshot() -> io::Result<()> {
         use hics_fm_vfs::StatSync;
         let file = tempfile::tempfile()?;
-        let directory = ProcDirectory::open()?;
+        let mut slot = Some(ProcDirectory::open()?);
         let remote = CopyObservation::read(&file, StatSync::Cached)?;
         assert!(
-            remote.reopen(&directory, false)?.1.is_none(),
+            remote.reopen(&mut slot, false)?.1.is_none(),
             "remote copies must omit the reopened snapshot"
         );
         let local = CopyObservation::read(&file, StatSync::Cached)?;
         let identity = local.identity();
         file.set_len(4096)?;
-        let (handle, snapshot) = local.reopen(&directory, true)?;
+        let (handle, snapshot) = local.reopen(&mut slot, true)?;
         assert_eq!(handle.metadata()?.len(), 4096);
         if identity.and_then(|id| id.mount_id).is_some() {
             let fresh = snapshot.ok_or_else(|| io::Error::other("missing refresh"))?;

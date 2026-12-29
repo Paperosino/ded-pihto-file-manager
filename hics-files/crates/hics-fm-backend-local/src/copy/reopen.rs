@@ -15,32 +15,29 @@ pub(super) fn source(
     initial: &Metadata,
     observation: Option<CopyObservation<'_>>,
     same_local_mount: bool,
-    directory: Option<&ProcDirectory>,
+    slot: &mut Option<ProcDirectory>,
 ) -> io::Result<(File, Option<StatxLike>)> {
     if !initial.is_file() {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    // namespace owns the single empty-path attempt and its EINVAL fallback.
-    // Reuse a table already pinned for publication, but never require procfs
-    // just to reopen a source on a kernel with empty-path support.
-    if let Some(directory) = directory {
-        return match observation {
-            Some(checked) => checked.reopen(directory, same_local_mount),
-            None => directory.reopen_regular(pin, false).map(|file| (file, None)),
-        };
+    // A verified local mount can pair the live pin's unique identity with
+    // the mandatory forced baseline. No separate legacy mount IDs are needed.
+    let Some(checked) = observation else {
+        return crate::namespace::reopen_with_slot(pin, false, slot).map(|file| (file, None));
+    };
+    if same_local_mount || slot.is_some() {
+        let expected = checked.identity();
+        let (file, fresh) = checked.reopen(slot, same_local_mount)?;
+        if let Some(ref current) = fresh {
+            verify(initial, expected, current)?;
+        }
+        return Ok((file, fresh));
     }
-    let file = crate::namespace::reopen_pin(pin, false)?;
-    // Without an earlier identity observation, reopen_pin already compared
-    // both handles' type, device, inode and mount. As with reopen_regular
-    // above, leave the mandatory forced baseline to execute after SourceOpened.
-    if observation.is_none() {
-        return Ok((file, None));
-    }
-    let expected = observation.as_ref().and_then(CopyObservation::identity);
-    let sync = if same_local_mount { StatSync::Refresh } else { StatSync::Cached };
-    let current = crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, sync)?;
+    let file = crate::namespace::reopen_with_slot(pin, false, slot)?;
+    let expected = checked.identity();
+    let current = crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, StatSync::Cached)?;
     verify(initial, expected, &current)?;
-    Ok((file, same_local_mount.then_some(current)))
+    Ok((file, None))
 }
 
 fn verify(
@@ -51,7 +48,7 @@ fn verify(
     if current.kind != EntryKind::File || !source_check::same_inode(initial, current) {
         return Err(io::Error::from_raw_os_error(libc::ESTALE));
     }
-    // reopen_pin already compared STATX_MNT_ID on both live descriptors
+    // reopen_with_slot already compared STATX_MNT_ID on both live descriptors
     // together with device, inode and type. Only a separate unique mount
     // observation needs another comparison, never against a legacy ID.
     if expected.is_some_and(|id| id.mount_id.is_some()) && current.local_identity != expected {
@@ -78,7 +75,13 @@ mod tests {
             Mode::empty(),
             ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
         );
-        let opened = source(&pin, &initial, None, false, None);
+        let mut slot = None;
+        let opened = source(&pin, &initial, None, false, &mut slot);
+        assert_eq!(
+            slot.is_some(),
+            matches!(strict, Err(Errno::INVAL)),
+            "only a legacy kernel should populate the window slot"
+        );
         match strict {
             Ok(_) | Err(Errno::INVAL) => drop(opened?),
             Err(error) => {
@@ -100,6 +103,21 @@ mod tests {
     }
 
     #[test]
+    fn window_slot_never_reuses_the_previous_source_or_cursor() -> io::Result<()> {
+        let mut slot = None;
+        for data in [b"first".as_slice(), b"second", b"third"] {
+            let mut pin = tempfile::tempfile()?;
+            pin.write_all(data)?;
+            let (mut input, _) = source(&pin, &pin.metadata()?, None, false, &mut slot)?;
+            let mut actual = Vec::new();
+            input.read_to_end(&mut actual)?;
+            assert_eq!(actual, data, "window reused an earlier file description");
+            assert_eq!(pin.stream_position()?, data.len() as u64, "shared pin cursor");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn detached_pin_keeps_read_only_cursor_and_rejects_replacement_link() -> io::Result<()> {
         use std::{fs, os::unix::fs::symlink};
         let root = tempfile::tempdir()?;
@@ -114,21 +132,57 @@ mod tests {
         fs::remove_file(&path)?;
         fs::write(root.path().join("other"), b"foreign")?;
         symlink("other", &path)?;
-        let (mut reader, _) = source(&original, &original.metadata()?, None, false, None)?;
+        let (mut reader, _) = source(&original, &original.metadata()?, None, false, &mut None)?;
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes)?;
         assert_eq!(bytes, b"pinned");
         let link = pin()?;
         assert_eq!(
-            source(&link, &link.metadata()?, None, false, None).err().map(|e| e.kind()),
+            source(&link, &link.metadata()?, None, false, &mut None).err().map(|e| e.kind()),
             Some(io::ErrorKind::InvalidInput)
         );
         let mut grant = tempfile::tempfile()?;
         grant.write_all(b"grant")?;
-        let (mut input, _) = source(&grant, &grant.metadata()?, None, false, None)?;
+        let (mut input, _) = source(&grant, &grant.metadata()?, None, false, &mut None)?;
         assert_eq!(input.stream_position()?, 0);
         assert_eq!(grant.stream_position()?, 5);
         assert_eq!(input.write(b"x").err().and_then(|e| e.raw_os_error()), Some(libc::EBADF));
+        Ok(())
+    }
+
+    #[test]
+    fn small_window_refreshes_each_detached_pin_with_one_table_slot() -> io::Result<()> {
+        use std::{fs, os::unix::fs::symlink};
+        let root = tempfile::tempdir()?;
+        let dir = File::open(root.path())?;
+        let path = root.path().join("input");
+        let mut slot = None;
+        for value in [7u8, 19, 53] {
+            let bytes = [value; 4096];
+            fs::write(&path, bytes)?;
+            let flags = OFlags::PATH | OFlags::NOFOLLOW;
+            let pin = File::from(crate::namespace::beneath(&dir, c"input", flags, Mode::empty())?);
+            let observed = CopyObservation::read(&pin, StatSync::Cached)?;
+            let expected = observed.identity();
+            let local = expected.is_some_and(|id| id.mount_id.is_some());
+            let initial = pin.metadata()?;
+            fs::remove_file(&path)?;
+            symlink("missing", &path)?;
+            let (mut reader, fresh) = source(&pin, &initial, Some(observed), local, &mut slot)?;
+            if local {
+                let info = fresh.ok_or_else(|| io::Error::other("missing forced baseline"))?;
+                assert_eq!(info.local_identity, expected);
+                assert_eq!(info.size, Some(4096));
+                assert_eq!(info.kind, EntryKind::File);
+            } else {
+                assert!(fresh.is_none(), "partial identity authorized a baseline");
+            }
+            let mut actual = Vec::new();
+            reader.read_to_end(&mut actual)?;
+            assert_eq!(actual, bytes);
+            assert_eq!(reader.write(b"x").err().and_then(|e| e.raw_os_error()), Some(libc::EBADF));
+            fs::remove_file(&path)?;
+        }
         Ok(())
     }
 

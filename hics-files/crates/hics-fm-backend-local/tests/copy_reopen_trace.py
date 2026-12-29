@@ -47,14 +47,26 @@ def check_identity(lines):
     require(before is None and after is None, "missing or extra identity checks")
 
 
-def check(lines):
+def check(lines, *, window=False):
     table = None
     pending = None
     checked = False
     retries = 0
     retry_key = None
     methods = []
+    owner = link = None
     for line in lines:
+        if window:
+            if "openat2(" in line:
+                tid = re.match(r"\s*(\d+)\s+openat2\(", line)
+                require(tid and owner in (None, tid[1]), "unexpected window thread")
+                owner = tid[1]
+            if link is not None:
+                require(not re.search(rf"close\({link}\)|dup[23]\(\d+, {link}[,)]", line),
+                        "numeric guard closed or replaced")
+            if table is not None and len(methods) < 3:
+                require(not re.search(rf"close\({table}\)|close_range\(|dup[23]\(\d+, {table}[,)]", line),
+                        "window table closed or replaced")
         require(not re.search(r'open(?:at2?)?\([^\n]*"/proc/(?:thread-)?self/fd', line),
                 "absolute descriptor lookup")
         if "openat2(" not in line:
@@ -74,6 +86,7 @@ def check(lines):
             require(retries <= 3, "more than three retries")
             retry_key = key
             continue
+        retried = retries > 0
         retry_key, retries = None, 0
         if name == "" or (name.isdecimal() and "O_PATH" not in flags):
             require(not flags & {"O_PATH", "O_RDWR", "O_WRONLY", "O_CREAT", "O_TRUNC"},
@@ -82,8 +95,10 @@ def check(lines):
             require(pending is None and ACCESS <= flags and flags & EMPTY and STRICT <= resolve,
                     "invalid direct reopen")
             if result == "-1":
-                require(error == "EINVAL", "fallback after non-capability error")
-                pending, checked, table = base, False, None
+                require(not retried and error == "EINVAL", "fallback after non-capability error")
+                pending, checked = base, False
+                if not window:
+                    table = None
             else:
                 methods.append("direct")
         elif name == "thread-self/fd":
@@ -98,13 +113,17 @@ def check(lines):
                 require(not checked and {"O_NOFOLLOW", "O_CLOEXEC"} <= flags and STRICT <= resolve,
                         "unchecked numeric link")
                 checked = True
+                link = result
             else:
                 require(checked and ACCESS <= flags and resolve == {"0"}, "unguarded legacy read")
+                link = None
                 methods.append("legacy")
                 pending = None
         else:
             require("0" not in resolve, "unrestricted lookup")
-    require(not pending and retry_key is None and len(methods) == 2, "incomplete source reads")
+    require(not pending and retry_key is None and len(methods) == (3 if window else 2), "incomplete source reads")
+    if window:
+        require(len(set(methods)) == 1, "window changed capability route")
     return methods
 
 
@@ -123,6 +142,17 @@ def controls():
     require(check([retry] * 3 + [direct, direct.replace("O_EMPTYPATH", "0x4000000 /* O_??? */")])
             == ["direct", "direct"], "direct control")
     require(check(legacy * 2) == ["legacy", "legacy"], "legacy control")
+    shared = legacy + [legacy[0], *legacy[2:]] * 2
+    require(check(["7 " + line for line in shared], window=True) == ["legacy"] * 3, "shared table")
+    require(check(["7 " + direct] * 3, window=True) == ["direct"] * 3, "direct window")
+    for case in (legacy * 3, shared[:4] + ["close(4) = 0"] + shared[4:],
+                 shared[:3] + ["close(5) = 0"] + shared[3:],
+                 shared[:5] + shared[6:], [retry] + shared, shared[:-1], [direct] * 2):
+        try:
+            check(["7 " + line for line in case], window=True)
+        except ValueError:
+            continue
+        raise AssertionError("accepted invalid window")
     mount = 'statx(9, "", AT_EMPTY_PATH|AT_STATX_DONT_SYNC, STATX_MNT_ID, {}) = 0'
     identity = mount.replace("STATX_MNT_ID", "STATX_TYPE|STATX_INO|STATX_MNT_ID")
     after = identity.replace("statx(9", "statx(12")

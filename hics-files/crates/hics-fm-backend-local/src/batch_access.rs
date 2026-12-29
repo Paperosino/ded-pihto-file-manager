@@ -4,7 +4,7 @@ use hics_fm_vfs::{
     CopyFileOptions, OpContext,
     mounts::{self, MountPlan},
 };
-use rustix::fs::{Access, AtFlags, Mode, OFlags, ResolveFlags, accessat};
+use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags, StatxFlags, statx};
 use std::{
     ffi::OsStr,
     fs::File,
@@ -90,6 +90,19 @@ pub(crate) async fn destination(target: Uri, context: OpContext) -> Option<Arc<F
     .await
 }
 
+// Type and effective access must describe the same confined leaf. A
+// second pathname walk could cross a replacement mount after NO_XDEV.
+fn readable_pin(file: &File) -> Option<()> {
+    let flags = AtFlags::EMPTY_PATH | AtFlags::SYMLINK_NOFOLLOW;
+    let info = statx(file, c"", flags, StatxFlags::TYPE).ok()?;
+    if info.stx_mask & StatxFlags::TYPE.bits() == 0
+        || FileType::from_raw_mode(u32::from(info.stx_mode)) != FileType::RegularFile
+    {
+        return None;
+    }
+    crate::linux::check_readable(file, false).ok()
+}
+
 fn readable<'a>(
     mut sources: impl Iterator<Item = &'a Uri>,
     context: &OpContext,
@@ -114,10 +127,7 @@ fn readable<'a>(
             ResolveFlags::NO_XDEV,
         )
         .ok()?;
-        if !File::from(fd).metadata().ok()?.is_file() {
-            return None;
-        }
-        accessat(dir, name, Access::READ_OK, AtFlags::EACCESS | AtFlags::SYMLINK_NOFOLLOW).ok()?;
+        readable_pin(&File::from(fd))?;
     }
     Some(())
 }
@@ -184,6 +194,37 @@ pub async fn readable_copy_window(
 mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
+
+    #[test]
+    fn admission_checks_the_pinned_leaf_after_name_replacement() -> std::io::Result<()> {
+        use std::{fs, os::unix::fs::symlink};
+        let root = tempfile::tempdir()?;
+        let dir = File::open(root.path())?;
+        let leaf = root.path().join("input");
+        let pin = || {
+            crate::namespace::confined(
+                &dir,
+                c"input",
+                OFlags::PATH | OFlags::NOFOLLOW,
+                Mode::empty(),
+                ResolveFlags::NO_XDEV,
+            )
+            .map(File::from)
+        };
+        fs::write(&leaf, b"selected")?;
+        let original = pin()?;
+        fs::remove_file(&leaf)?;
+        assert_eq!(readable_pin(&original), Some(()), "lost readable detached inode");
+        symlink("missing", &leaf)?;
+        let link = pin()?;
+        fs::remove_file(&leaf)?;
+        fs::write(&leaf, b"replacement")?;
+        assert_eq!(readable_pin(&link), None, "replacement authorized a pinned symlink");
+        assert_eq!(readable_pin(&dir), None, "directory admitted as regular file");
+        assert_eq!(readable_pin(&pin()?), Some(()), "fresh regular file was refused");
+        assert_eq!(fs::read(&leaf)?, b"replacement");
+        Ok(())
+    }
 
     #[tokio::test]
     async fn stalled_admission_retains_its_slot_and_leaves_the_copy_alive()
