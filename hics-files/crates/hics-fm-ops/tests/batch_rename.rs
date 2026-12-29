@@ -333,6 +333,18 @@ fn incomplete_plan_is_visible_and_cannot_be_ready_or_committed() -> TestResult {
             .is_err(),
         "unexpected batch Abort accepted"
     );
+    let mut step = Event::new(
+        op,
+        EventKind::StepDone {
+            observed: None,
+            step: 0,
+            created: Some("file:///target".into()),
+            tmp: None,
+            unsafe_direct: false,
+        },
+    )?;
+    step.v = 3;
+    assert!(log.append(step).is_err(), "unready batch accepted StepDone");
     let mut commit = Event::new(op, EventKind::Commit { items: 2, bytes: 0, warnings: None })?;
     commit.v = 3;
     assert!(log.append(commit).is_err(), "incomplete batch accepted Commit");

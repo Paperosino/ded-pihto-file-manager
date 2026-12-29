@@ -218,14 +218,14 @@ impl Journal {
             .iter()
             .find(|e| e.op == event.op && matches!(e.kind, EventKind::BatchBegin { .. }));
         let ready =
-            history.iter().any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady));
+            || history.iter().any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady));
         if batch.is_some() && matches!(event.kind, EventKind::Abort { .. }) {
             return Err(JournalError::Invalid("batch requires typed verified rollback or review"));
         }
         if (event.v == 3 && !matches!(event.kind, EventKind::BatchBegin { .. }) && batch.is_none())
             || (batch.is_some()
                 && matches!(event.kind, EventKind::StepDone { .. } | EventKind::Commit { .. })
-                && (event.v != 3 || !ready))
+                && (event.v != 3 || !ready()))
         {
             return Err(JournalError::Invalid("batch not ready or wrong version"));
         }
@@ -352,7 +352,7 @@ impl Journal {
                 }
             },
             EventKind::BatchRolledBack => {
-                if !ready
+                if !ready()
                     || self.state(event.op) != Some(State::Pending)
                     || !self
                         .events

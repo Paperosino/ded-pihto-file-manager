@@ -1349,6 +1349,9 @@ mod tests {
         log.append(begin)?;
         let other = OpId::new()?;
         log.append(copy_begin(other)?)?;
+        let mut misplaced = step(op, false)?;
+        misplaced.archive_verified = Some(archive_evidence(&declared));
+        assert!(log.append(misplaced).is_err(), "accepted archive verification on a step");
         let applied = step(op, false)?;
         assert_eq!(log.validation_history(&applied).len(), 2, "step scanned the prior job");
         log.append(applied)?;

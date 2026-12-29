@@ -25,6 +25,14 @@ pub(super) fn copy_and_archive_event_valid(
     {
         return Err(JournalError::Invalid("archive declaration outside file copy begin"));
     }
+    // A copy window interleaves many operations. Only commits need an archive lookup.
+    if !matches!(event.kind, EventKind::Commit { .. }) {
+        return if event.archive_verified.is_some() {
+            Err(JournalError::Invalid("archive verification outside matching commit"))
+        } else {
+            Ok(())
+        };
+    }
     let declared = events.iter().rev().find_map(|prior| {
         if prior.op == event.op && matches!(prior.kind, EventKind::Begin { .. }) {
             prior.archive_declared.as_ref()
@@ -32,20 +40,15 @@ pub(super) fn copy_and_archive_event_valid(
             None
         }
     });
-    if matches!(event.kind, EventKind::Commit { .. })
-        && declared.is_some_and(|declared| {
-            event.archive_verified.as_ref().is_none_or(|verified| !verified.confirms(declared))
-        })
-    {
-        return Err(JournalError::Invalid("archive commit without matching verified evidence"));
-    }
-    if event.archive_verified.is_some()
-        && (!matches!(event.kind, EventKind::Commit { .. })
-            || !declared.is_some_and(|declared| {
-                event.archive_verified.as_ref().is_some_and(|verified| verified.confirms(declared))
-            }))
-    {
-        return Err(JournalError::Invalid("archive verification outside matching commit"));
+    match (declared, &event.archive_verified) {
+        (Some(expected), Some(actual)) if actual.confirms(expected) => {},
+        (Some(_), _) => {
+            return Err(JournalError::Invalid("archive commit without matching verified evidence"));
+        },
+        (None, Some(_)) => {
+            return Err(JournalError::Invalid("archive verification outside matching commit"));
+        },
+        (None, None) => {},
     }
     Ok(())
 }

@@ -58,18 +58,20 @@ pub(super) fn retirement_event_valid(events: &[Event], event: &Event) -> bool {
     } else {
         event.restore_of.is_none() && event.restore_claim.is_none()
     };
-    let restore_begin_event = events.iter().find(|e| {
-        e.op == event.op
-            && matches!(
-                e.retirement,
-                Some(RetirementIntent::RestoreSource | RetirementIntent::PurgeSource)
-            )
-    });
+    let restore_begin_event = || {
+        events.iter().find(|e| {
+            e.op == event.op
+                && matches!(
+                    e.retirement,
+                    Some(RetirementIntent::RestoreSource | RetirementIntent::PurgeSource)
+                )
+        })
+    };
     let result_valid = event.restore_result.as_ref().is_none_or(|result| {
         event.v == 2
             && matches!(event.kind, EventKind::StepDone { .. })
             && result.valid()
-            && restore_begin_event.is_some_and(|begin| {
+            && restore_begin_event().is_some_and(|begin| {
                 if let crate::RetainedSourceRestore::Purged { payload, observed } = result {
                     return begin.retirement == Some(RetirementIntent::PurgeSource)
                         && matches!(
@@ -104,7 +106,7 @@ pub(super) fn retirement_event_valid(events: &[Event], event: &Event) -> bool {
             })
     });
     let commit_valid = !matches!(event.kind, EventKind::Commit { .. })
-        || restore_begin_event.is_none()
+        || restore_begin_event().is_none()
         || events
             .iter()
             .rev()
