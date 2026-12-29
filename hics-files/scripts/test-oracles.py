@@ -204,7 +204,7 @@ class Oracles(unittest.TestCase):
         cli.audit_keymap("script:keyboard-extended", "PASS §13 application routes " +
                          " ".join(map(str, routes)) + "\n" + keymap["qt_marker"](cases))
         markers = cli.EXTENDED_KEYBOARD_MARKERS
-        self.assertEqual(len(markers), 10)
+        self.assertEqual(len(markers), 14)
         text = "\n".join(markers)
         cli.audit_extended_controls(text)
         for marker in markers:
@@ -220,8 +220,8 @@ class Oracles(unittest.TestCase):
         plan = rules.plan("REQ-TEST-073", {"criteria": []}, [])
         for stage, markers in (
             ("script:keyboard-routes", ["PASS §13 application routes 105 106"]),
-            ("script:keyboard-extended", ["PASS §13 application routes 4 14 15 28 29 39 60 67 70 86 87 103 104 112 97 107 113 114 116 117 122",
-             "PASS §13 isolated Qt rows=95, keys=103, separate application rows=23, exceptions=8"]),
+            ("script:keyboard-extended", ["PASS §13 application routes 4 14 15 28 29 39 60 67 70 86 87 103 104 112 97 107 113 114 116 117 122 76 96 98 99 102",
+             "PASS §13 isolated Qt rows=95, keys=103, separate application rows=28, exceptions=3"]),
         ):
             self.assertIn(stage, plan["stages"])
             log = "\n".join(markers)

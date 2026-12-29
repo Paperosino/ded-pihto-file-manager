@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 mkdir "$2"
-for suite in grouping projections tabs search picker split preview template regex vim-ex danger-confirm tree-walk; do
+for suite in grouping projections tabs search picker split preview template regex vim-ex danger-confirm tree-walk create-link vim-keys vim-dot; do
     bash "qa/keyboard/$suite.sh" "$1" "$2/$suite"
 done
 bash qa/keyboard/side-preview.sh "$1" "$2/side-preview" | tee "$2/side-preview.log"
@@ -16,5 +16,6 @@ bash qa/keyboard/surfaces.sh "$1" "$2/bookmarks" bookmarks
 bash qa/keyboard/routes.sh "$1" "$2/ancestors" ancestors
 bash qa/keyboard/routes.sh "$1" "$2/transfers" transfers
 bash qa/keyboard/ops-extended.sh "$1" "$2/ops-extended" errors
+bash qa/keyboard/create-link.sh "$1" "$2/hard-link" hard
 TMPDIR=$(realpath "$2") QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QSG_RENDER_LOOP=basic QML_DISABLE_DISK_CACHE=1 \
     timeout 20 python3 -B qa/keyboard/keymap.py --extended "$2" --qt

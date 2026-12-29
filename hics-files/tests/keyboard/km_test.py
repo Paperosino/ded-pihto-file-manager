@@ -116,6 +116,9 @@ class Results(unittest.TestCase):
                         file.write_text("\n".join([*existing, marker]) + "\n")
                     lines.append(marker)
             if suite == "keyboard-extended":
+                (run / suite / "hard-link").mkdir()
+                (run / suite / "hard-link/create-link.log").write_text(
+                    "PASS keyboard copyTo hard link and inode\n")
                 for mode in ("return", "swap", "cancel"):
                     (run / suite / "danger-confirm" / (mode + ".log")).write_text(
                         f"PASS danger-confirm {mode}\n")

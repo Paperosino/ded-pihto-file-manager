@@ -43,7 +43,7 @@ def manifest():
             raise ValueError(f"Changed §13 row {i}: {row}")
     # Moving coverage into EXCEPTIONS requires a deliberate review. A count
     # alone would accept a swap between a tested row and an unrelated gap.
-    approved = {45, 71, 76, 96, 98, 99, 102, 118}
+    approved = {45, 71, 118}
     gaps = {i: reason for i, (_, kind, reason) in cases.items() if kind == "gap"}
     if set(gaps) != approved or len(set(gaps.values())) != len(gaps):
         raise ValueError("Review changed §13 exceptions or repeated reasons")
@@ -236,6 +236,11 @@ ROUTES = {
     116: ("projections/4", "projections/4.log", "PASS tree Ctrl+Alt+Space a/b expanded collapsed focus a"),
     117: ("projections/117", "projections/117.log", "PASS 117 Ctrl+Alt+S allocated bytes visible Escape focus"),
     122: ("ops-extended/errors", "ops-extended/errors.log", "PASS keyboard ops errors"),
+    76: ("create-link", "create-link/create-link.log", "PASS keyboard Ctrl+Alt+L four literal link targets"),
+    96: ("vim-keys/block", "vim-keys/vim-keys.log", "PASS vim-keys rectangle shrink mark local return"),
+    98: ("vim-keys/mark", "vim-keys/vim-keys.log", "PASS vim-keys rectangle shrink mark local return"),
+    99: ("vim-keys/jump", "vim-keys/vim-keys.log", "PASS vim-keys rectangle shrink mark local return"),
+    102: ("vim-dot", "vim-dot/vim-dot.log", "PASS vim-dot copy rename trash autorepeat undo"),
 }
 
 
@@ -288,6 +293,10 @@ def check_routes(cases, directory, basic):
                 raise ValueError(f"{i}: missing template copy")
         elif file.read_text().splitlines().count(marker) != 1:
             raise ValueError(f"{i}: expected one {marker}")
+        if i == 76:
+            hard = directory / "hard-link/create-link.log"
+            if hard.read_text().splitlines().count("PASS keyboard copyTo hard link and inode") != 1:
+                raise ValueError("Missing or repeated hard link proof")
         if i == 39:
             columns = directory / "history-columns/preview.log"
             if columns.read_text().splitlines().count("PASS history columns cancel seek forward back focus") != 1:

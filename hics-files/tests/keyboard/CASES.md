@@ -106,6 +106,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 73 | Свойства | `Alt+Enter` | `Ctrl+I` | вид | 2 | window | properties |
 | 74 | Новая папка | `Ctrl+Shift+N` | `F7` | вид | 2 | window | view.new_folder/newFolder |
 | 75 | Новый файл | `Ctrl+Shift+M` | — | вид | 2 | window | view.new_file/newFile |
+| 76 | Создать ссылку | `Ctrl+Alt+L` | — | вид | 2 | route | create-link |
 | 77 | Создать архив | `Ctrl+Alt+A` | — | вид | 2 | window | createTar |
 | 78 | Извлечь архив | `Ctrl+Shift+E` | — | архив | 2 | window | extractHere |
 | 79 | Открыть с помощью | `Ctrl+Shift+O` | — | вид | 2 | window | openWith |
@@ -125,9 +126,13 @@ Qt offscreen software выполняется автоматически из qa/
 | 93 | Следующее совпадение | `F3` | `Ctrl+G` | вид | 2 | view | next |
 | 94 | Предыдущее совпадение | `Shift+F3` | `Ctrl+Shift+G` | вид | 2 | view | previous |
 | 95 | Визуальный режим | — | `v` | vim | 5 | vim | True |
+| 96 | Блочный выбор | — | `Ctrl+V` | vim | 5 | route | vim-keys/block |
 | 97 | Командная строка | — | `:` | vim | 5 | route | vim-ex |
+| 98 | Метка | — | `m`+буква | vim | 5 | route | vim-keys/mark |
+| 99 | К метке | — | `` ` ``+буква | vim | 5 | route | vim-keys/jump |
 | 100 | Jumplist назад | — | `Ctrl+O` | vim | 5 | vim | jump:-1 |
 | 101 | Jumplist вперёд | — | `Ctrl+I` | vim | 5 | vim | jump:1 |
+| 102 | Повторить действие | — | `.` | vim | 5 | route | vim-dot |
 | 103 | Превью вкл/выкл | — | `zi` | vim | 5 | route | side-preview/vim |
 | 104 | Диалог: ОК | `Enter` | — | диалог | 4 | route | template/1 |
 | 105 | Диалог: отмена | `Escape` | — | диалог | 4 | route | surfaces/12 |
