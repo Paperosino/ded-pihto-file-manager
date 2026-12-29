@@ -8,7 +8,7 @@ use hics_fm_vfs::{
 use std::{
     future::Future,
     pin::Pin,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -31,6 +31,7 @@ struct PollSubscription {
     stamp: Stamp,
     policy: PollPolicy,
     next_due: Instant,
+    reconcile_at: Option<Instant>,
 }
 impl From<StatxLike> for Stamp {
     fn from(stat: StatxLike) -> Self {
@@ -46,6 +47,26 @@ impl From<StatxLike> for Stamp {
         }
     }
 }
+// ext4 can coalesce a namespace mutation with the preceding directory
+// change in one timestamp tick. A fresh stamp is not yet a stable baseline.
+// Reconcile it once on a later scheduled poll. Never enumerate children here.
+fn reconcile_after(
+    stamp: &Stamp,
+    policy: &PollPolicy,
+    wall: SystemTime,
+    now: Instant,
+) -> Option<Instant> {
+    let Stamp::Present { kind: EntryKind::Directory, ctime: Some(change), .. } = stamp else {
+        return None;
+    };
+    if policy.is_network() || change.nsec >= 1_000_000_000 {
+        return None;
+    }
+    let timestamp = Duration::new(u64::try_from(change.sec).ok()?, change.nsec);
+    let age = wall.duration_since(SystemTime::UNIX_EPOCH).ok()?.abs_diff(timestamp);
+    (age < Duration::from_secs(1)).then(|| now + Duration::from_secs(1))
+}
+
 impl WatchSubscription for PollSubscription {
     fn mechanism(&self) -> WatchMechanism {
         WatchMechanism::Polling
@@ -92,11 +113,18 @@ impl WatchSubscription for PollSubscription {
                 };
                 let stamp = probe(&self.target, &self.context).await?;
                 // Skip missed ticks. No catch-up storm after a blocked filesystem or resume.
-                self.next_due = Instant::now() + interval;
+                let sampled = Instant::now();
+                self.next_due = sampled + interval;
                 if stamp != self.stamp {
+                    self.reconcile_at =
+                        reconcile_after(&stamp, &self.policy, SystemTime::now(), sampled);
                     self.stamp = stamp;
-                    return Ok(Some(WatchEvent::Rescan { reason: RescanReason::Changed }));
+                } else if self.reconcile_at.is_some_and(|due| sampled >= due) {
+                    self.reconcile_at = None;
+                } else {
+                    continue;
                 }
+                return Ok(Some(WatchEvent::Rescan { reason: RescanReason::Changed }));
             }
         })
     }
@@ -116,7 +144,15 @@ pub(crate) async fn open_with_policy(
     let stamp = probe(&target, &context).await?;
     let now = Instant::now();
     let delay = policy.interval(now).unwrap_or(Duration::ZERO);
-    Ok(Box::new(PollSubscription { target, context, stamp, policy, next_due: now + delay }))
+    let reconcile_at = reconcile_after(&stamp, &policy, SystemTime::now(), now);
+    Ok(Box::new(PollSubscription {
+        target,
+        context,
+        stamp,
+        policy,
+        next_due: now + delay,
+        reconcile_at,
+    }))
 }
 async fn probe(target: &Uri, context: &OpContext) -> Result<Stamp, VfsError> {
     let mut request = context.child();
@@ -140,6 +176,60 @@ mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
     use std::os::unix::ffi::OsStrExt;
+    #[tokio::test]
+    async fn fresh_directory_observes_first_insertion_without_touching_timestamps()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let uri = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
+        let context = OpContext::new(DirGeneration(1));
+        let mut stream = open(uri, context).await?;
+        std::fs::write(temp.path().join("created"), b"new")?;
+        stream.set_poll_state(PollState::Active);
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(3), stream.next_event()).await??,
+            Some(WatchEvent::Rescan { reason: RescanReason::Changed })
+        );
+        assert_eq!(std::fs::read(temp.path().join("created"))?, b"new");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn fresh_stamp_reconciles_once_even_if_first_tick_matches()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let uri = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
+        let context = OpContext::new(DirGeneration(1));
+        let stamp = probe(&uri, &context).await?;
+        let Stamp::Present { ctime: Some(change), .. } = &stamp else {
+            return Err("missing directory ctime".into());
+        };
+        let wall = SystemTime::UNIX_EPOCH + Duration::new(u64::try_from(change.sec)?, change.nsec);
+        let now = Instant::now();
+        let policy = PollPolicy::new(now);
+        let deadline = reconcile_after(&stamp, &policy, wall, now);
+        assert_eq!(deadline, Some(now + Duration::from_secs(1)));
+        assert_eq!(reconcile_after(&stamp, &policy, wall + Duration::from_secs(1), now), None);
+        assert_eq!(reconcile_after(&stamp, &PollPolicy::network(now), wall, now), None);
+        let mut stream = PollSubscription {
+            target: uri,
+            context,
+            stamp: stamp.clone(),
+            policy,
+            next_due: now,
+            reconcile_at: Some(now),
+        };
+        let event = tokio::time::timeout(Duration::from_secs(3), stream.next_event()).await??;
+        assert_eq!(event, Some(WatchEvent::Rescan { reason: RescanReason::Changed }));
+        assert_eq!(stream.stamp, stamp);
+        assert_eq!(stream.reconcile_at, None);
+        stream.set_poll_state(PollState::Active);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), stream.next_event()).await.is_err(),
+            "unchanged fresh stamp produced a second rescan"
+        );
+        Ok(())
+    }
+
     // Real stat workers can queue behind a different runtime. Auto-advancing
     // virtual time while awaiting a shared permit can expire the I/O deadline.
     #[tokio::test]
@@ -150,6 +240,7 @@ mod tests {
         std::fs::create_dir(&path)?;
         let target = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
         let context = OpContext::new(DirGeneration(1));
+        std::fs::File::open(&path)?.set_modified(SystemTime::UNIX_EPOCH)?;
         let stamp = probe(&target, &context).await?;
         let now = Instant::now();
         let mut stream = PollSubscription {
@@ -158,24 +249,25 @@ mod tests {
             stamp,
             policy: PollPolicy::new(now),
             next_due: now,
+            reconcile_at: None,
         };
         std::fs::write(path.join("created"), b"data")?;
         assert_eq!(
-            stream.next_event().await?,
+            tokio::time::timeout(Duration::from_secs(3), stream.next_event()).await??,
             Some(WatchEvent::Rescan { reason: RescanReason::Changed })
         );
         let moved = temp.path().join("moved");
         std::fs::rename(&path, &moved)?;
         stream.set_poll_state(PollState::Active);
         assert_eq!(
-            stream.next_event().await?,
+            tokio::time::timeout(Duration::from_secs(3), stream.next_event()).await??,
             Some(WatchEvent::Rescan { reason: RescanReason::Changed })
         );
         assert_eq!(stream.stamp, Stamp::Missing);
         std::fs::rename(&moved, &path)?;
         stream.set_poll_state(PollState::Active);
         assert_eq!(
-            stream.next_event().await?,
+            tokio::time::timeout(Duration::from_secs(3), stream.next_event()).await??,
             Some(WatchEvent::Rescan { reason: RescanReason::Changed })
         );
         assert_ne!(stream.stamp, Stamp::Missing);

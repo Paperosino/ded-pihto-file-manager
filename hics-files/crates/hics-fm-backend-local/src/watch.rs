@@ -529,6 +529,9 @@ mod tests {
         use std::os::unix::ffi::OsStrExt;
         let temp = tempfile::tempdir()?;
         let uri = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
+        // A fresh ext4 directory may keep the same timestamp on first insertion.
+        // This case specifically exercises the changed-stamp fast path.
+        std::fs::File::open(temp.path())?.set_modified(std::time::SystemTime::UNIX_EPOCH)?;
         let pool = read_limits(|_| Some("1024".into())).instances;
         let held = pool.clone().try_acquire_many_owned(64)?;
         assert_eq!(pool.available_permits(), 0);
