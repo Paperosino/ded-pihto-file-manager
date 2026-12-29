@@ -61,6 +61,21 @@ def render(path, text):
     return "".join(parts), count
 
 
+def performance_queue(path, text):
+    """Do not let unrelated budget reports replace one another while pending."""
+    if "runs-on: [self-hosted, linux, x64, hics-performance]" not in text:
+        return
+    # The network workflow shares the runner only for its dedicated job.
+    indent = "    " if path.stem == "network-acceptance" else ""
+    section = text.split("\njobs:\n", 1)[0]
+    if indent:
+        jobs = re.split(r"^  [\w-]+:$", text.partition("\njobs:\n")[2], flags=re.M)
+        section, = [job for job in jobs if "runs-on: [self-hosted, linux, x64, hics-performance]" in job]
+    required = f"{indent}concurrency:\n{indent}  group: hics-performance\n{indent}  queue: max\n"
+    if "\n" + required not in section + "\n" or "cancel-in-progress: true" in section:
+        raise ValueError(f"performance reports need the shared max queue: {path}")
+
+
 def workflows(write=False):
     paths = sorted([*FOLDER.glob("*.yml"),*FOLDER.glob("*.yaml")])
     if not paths:
@@ -68,6 +83,7 @@ def workflows(write=False):
     total = 0
     for path in paths:
         original = path.read_text()
+        performance_queue(path, original)
         expected, count = render(path, original)
         total += count
         if expected != original:

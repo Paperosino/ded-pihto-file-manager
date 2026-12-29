@@ -6,7 +6,7 @@ import tempfile
 import textwrap
 import xml.etree.ElementTree as ET
 
-from ci_reports import FOLDER, JOB, MARKER, render, workflows
+from ci_reports import FOLDER, JOB, MARKER, performance_queue, render, workflows
 
 
 def require(value, message):
@@ -140,7 +140,22 @@ def test_controls():
     print("PASS PR controls")
 
 
+def test_performance_queue():
+    for name in ("chapter-budgets", "copy-performance", "files-archive-budgets",
+                 "files-vfs-budgets", "network-acceptance", "performance"):
+        path = FOLDER / (name + ".yml")
+        text = path.read_text()
+        performance_queue(path, text)
+        for replacement in ("queue: single", "cancel-in-progress: true", ""):
+            try:
+                performance_queue(path, text.replace("queue: max", replacement))
+            except ValueError:
+                continue
+            raise AssertionError(f"accepted pending job replacement in {name}")
+
+
 def check():
+    test_performance_queue()
     test_controls()
     subprocess.run(["python3", "-B", str(Path(__file__).with_name("test-chapter-pr.py"))], check=True)
     subprocess.run(["python3", "-B", str(Path(__file__).with_name("test-major-gate.py"))], check=True)
