@@ -1,5 +1,6 @@
 """Exercise Qt and GIO against a private bus without any activatable services."""
 from fixture_checks import fixture_check
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import stat
@@ -182,18 +183,27 @@ def run_storage(env, binary, case):
     DBusGMainLoop(set_as_default=True)
     with subprocess.Popen(['dbus-daemon', '--nofork', '--config-file=' + str(config),
                            '--print-address=1'], stdout=subprocess.PIPE, env=env) as daemon:
-        try:
+        # Close both private connections before terminating their bus. BusName
+        # finalizers can otherwise try ReleaseName after daemon shutdown.
+        with ExitStack() as cleanup:
+            cleanup.callback(daemon.terminate)
+
+            def service(name):
+                connection = dbus.bus.BusConnection(address)
+                cleanup.callback(connection.close)
+                fixture_check(connection.request_name(name, dbus.bus.NAME_FLAG_DO_NOT_QUEUE),
+                              '==', dbus.bus.REQUEST_NAME_REPLY_PRIMARY_OWNER)
+                return connection
+
             fixture_check(daemon.stdout.readline().startswith(address.encode()))
-            bus = dbus.bus.BusConnection(address)
-            owner = dbus.service.BusName('org.freedesktop.UDisks2', bus=bus)
-            manager = Manager(owner, ROOT)
+            bus = service('org.freedesktop.UDisks2')
+            manager = Manager(bus, ROOT)
             manager.volume = Volume(case / 'home/Volume')
             manager.volume.add_to_connection(bus, ROOT + '/block_devices/test')
-            policy_bus = dbus.bus.BusConnection(address)
-            policy_owner = dbus.service.BusName(POLKIT, bus=policy_bus, do_not_queue=True)
+            policy_bus = service(POLKIT)
             authority = Authority(bus.get_unique_name(), manager.volume)
-            authority.add_to_connection(policy_owner.get_bus(), AUTH_PATH)
-            drive = Drive(owner, DRIVE_PATH)
+            authority.add_to_connection(policy_bus, AUTH_PATH)
+            drive = Drive(bus, DRIVE_PATH)
             drive.volume = manager.volume
             loop = GLib.MainLoop()
             deadline = time.monotonic() + 42
@@ -232,5 +242,3 @@ def run_storage(env, binary, case):
             fixture_check(manager.volume.pending is None)
             manager.volume.check_unmounted()
             fixture_check(manager.volume.calls, '==', ['denied', 'bus-denied', 'mount', 'unmount', 'unmount', 'eject'])
-        finally:
-            daemon.terminate()
