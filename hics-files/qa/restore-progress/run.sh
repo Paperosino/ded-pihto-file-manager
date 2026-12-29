@@ -6,6 +6,7 @@ base=$(realpath -m "$2")
 case "$(findmnt -no FSTYPE -T "$(dirname "$base")")" in tmpfs|ramfs|"") exit 1 ;; esac
 cd "$(dirname "$0")/../.."
 mkdir "$base"
+sha256sum -- "$app" > "$base/app.sha256"
 export TMPDIR="$base"
 g++ -std=c++20 -shared -fPIC qa/restore-progress/probe.cpp -o "$base/probe.so" \
     $(pkg-config --cflags --libs Qt6Quick Qt6Test) -ldl
@@ -40,3 +41,4 @@ for mode in button escape; do
     test ! -e "$d/home/probe" && test ! -L "$d/home/probe" || exit 1
     echo "PASS restore cancellation $mode"
 done
+sha256sum --check --status "$base/app.sha256"

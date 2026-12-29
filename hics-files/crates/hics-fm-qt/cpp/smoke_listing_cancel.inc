@@ -8,9 +8,11 @@ const auto observeCancelFrame = [window](QObject* scope, const char* statusName,
                      [window, scope, statusName, stopName, dialog = QPointer<QObject>(dialog), clock] {
         if (scope->property("_cancelFrameArmed").toBool()
             || (dialog && dialog->property("visible").toBool())) return;
-        const auto visible = [scope](const char* name) -> QQuickItem* {
+        const auto visible = [scope, window](const char* name) -> QQuickItem* {
             for (auto* item : scope->findChildren<QQuickItem*>(QString::fromLatin1(name)))
-                if (item->isVisible() && item->width() > 0 && item->height() > 0)
+                if (item->isVisible() && item->window() == window && item->opacity() > 0
+                    && item->width() > 0 && item->height() > 0
+                    && window->contentItem()->boundingRect().contains(item->mapToScene(item->boundingRect().center())))
                     return item;
             return nullptr;
         };
@@ -28,10 +30,78 @@ const auto observeCancelFrame = [window](QObject* scope, const char* statusName,
     return clock;
 };
 // REQ-UX-003: wait for the intercepted worker, never synthesize model state.
-if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL")) {
-    auto* view = root->findChild<QQuickItem*>("folderView");
-    auto* rows = qobject_cast<QAbstractItemModel*>(model);
+if (const int scenario = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL")) {
+    // 1..5 keep the single-pane contract. 11..14 and 21..24 repeat it on
+    // opposite sides, dispatching F5 before an actual async sort completes.
+    const int side = scenario / 10;
+    const int mode = scenario % 10;
     const auto next = [this] { QTimer::singleShot(16, this, &SmokeProbe::check); };
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    const auto key = [window](int code, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+        for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+            QKeyEvent event(type, code, mods);
+            QCoreApplication::sendEvent(window, &event);
+        }
+    };
+    if (side) {
+        if (side > 2 || side < 1 || mode < 1 || mode > 4) { finishSmoke(937); return; }
+        if (!root->property("_splitRequested").toBool()) {
+            if (!view || !view->hasActiveFocus() || !window->isExposed()
+                || model->property("busy").toBool() || model->property("count").toInt() != 3) {
+                next(); return;
+            }
+            root->setProperty("_splitRequested", true);
+            key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier);
+            next(); return;
+        }
+        auto* right = root->findChild<QQuickItem*>("folderViewSecondary");
+        if (!view || !right || !view->isVisible() || !right->isVisible()
+            || !root->property("splitOpen").toBool()) {
+            if (m_listingStage) { finishSmoke(937); return; }
+            next(); return;
+        }
+        auto* peer = side == 1 ? right : view;
+        if (side == 2) view = right;
+        model = view->property("activeDirectoryModel").value<QObject*>();
+        auto* other = qobject_cast<QAbstractItemModel*>(peer->property("activeDirectoryModel").value<QObject*>());
+        if (!model || !other || model == other) { finishSmoke(937); return; }
+        if (!m_listingStage && !root->property("_splitObserved").toBool()) {
+            if (other->rowCount() != 3 || other->property("busy").toBool()
+                || other->property("refreshing").toBool() || other->property("sorting").toBool()
+                || model->property("busy").toBool() || model->property("refreshing").toBool()) {
+                next(); return;
+            }
+            if (side == 1 && right->hasActiveFocus() && !root->property("_switchRequested").toBool()) {
+                root->setProperty("_switchRequested", true);
+                key(Qt::Key_F6, Qt::ShiftModifier);
+                next(); return;
+            }
+            if (!view->hasActiveFocus()) { next(); return; }
+            root->setProperty("_splitObserved", true);
+            peer->setProperty("_peerCursor", peer->property("currentIndex"));
+            peer->setProperty("_peerSelection", peer->property("selectionCount"));
+            other->setProperty("_peerObserved", true);
+            const auto changed = [peer] { peer->setProperty("_peerChanged", true); };
+            connect(other, &QAbstractItemModel::modelReset, peer, changed);
+            connect(other, &QAbstractItemModel::rowsRemoved, peer, changed);
+            connect(other, &QAbstractItemModel::rowsInserted, peer, changed);
+        }
+        QStringList names;
+        for (int i = 0; i < other->rowCount(); ++i)
+            names << other->data(other->index(i, 0), other->roleNames().key("entryUri", -1)).toString();
+        if (!peer->property("_peerNames").isValid()) peer->setProperty("_peerNames", names);
+        if (!other->property("_peerObserved").toBool() || peer->property("_peerChanged").toBool()
+            || peer->property("_peerCursor") != peer->property("currentIndex")
+            || peer->property("_peerSelection") != peer->property("selectionCount")
+            || peer->property("_peerNames").toStringList() != names || names.size() != 3
+            || other->property("location").toString() != "/work/home"
+            || other->property("busy").toBool() || other->property("refreshing").toBool()
+            || root->property("secondaryActive").toBool() != (side == 2)) {
+            qWarning() << "cancel changed adjacent pane" << side << m_listingStage;
+            finishSmoke(937); return;
+        }
+    }
+    auto* rows = qobject_cast<QAbstractItemModel*>(model);
     const auto failure = model->property("listingFailure").toString();
     const auto location = model->property("location").toString();
     const bool active = model->property("listingActive").toBool();
@@ -59,12 +129,6 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             QCoreApplication::sendEvent(window, &event);
             if (type == QEvent::MouseButtonPress && !button->property("pressed").toBool())
                 qWarning() << "missed press" << button << point << window->mouseGrabberItem();
-        }
-    };
-    const auto key = [&](int code) {
-        for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
-            QKeyEvent event(type, code, Qt::NoModifier);
-            QCoreApplication::sendEvent(window, &event);
         }
     };
     const auto uriAt = [&](int row) {
@@ -112,9 +176,20 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             QFile armed("/work/armed");
             if (!armed.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("arm F5"); return; }
         }
+        if (side && manual) {
+            // Reapply the same order so any later change to the snapshot is a failure.
+            if (!QMetaObject::invokeMethod(model, "sortBy", Q_ARG(int, model->property("sortField").toInt()),
+                                           Q_ARG(bool, model->property("sortDescending").toBool()))
+                || !model->property("sorting").toBool()) { fail("missing sort barrier"); return; }
+        }
         m_listingClock = observeCancelFrame(view, "listingProgressText", "cancelListingButton");
         ++m_listingStage;
         key(manual ? Qt::Key_F5 : Qt::Key_Return);
+        if (side && manual) {
+            if (!model->property("sorting").toBool() || model->property("refreshing").toBool()
+                || model->property("manualRefreshActive").toBool()) { fail("F5 not deferred"); return; }
+            std::fprintf(stderr, "DEFERRED F5 during sort pane=%d\n", side);
+        }
         break;
     }
     case 1: {
@@ -231,6 +306,7 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             fail("retry did not publish the fixture"); return;
         }
         std::fprintf(stderr, "%s\n", automatic ? "PASS listing timeout and retry" : "PASS listing cancel and retry");
+        if (side) std::fprintf(stderr, "PASS isolated pane=%d mode=%d\n", side, mode);
         finishSmoke(0);
         return;
     case 6: {
@@ -249,6 +325,7 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
         if (refreshing || updating || panel || model->property("sorting").toBool()) break;
         if (!QFileInfo::exists("/work/retry-released")) { fail("premature F5 completion"); return; }
         std::fprintf(stderr, "PASS F5 retry read after cancellation\n");
+        if (side) std::fprintf(stderr, "PASS isolated pane=%d mode=%d\n", side, mode);
         finishSmoke(0);
         return;
     default:

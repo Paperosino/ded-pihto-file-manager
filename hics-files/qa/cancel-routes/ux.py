@@ -36,6 +36,22 @@ def action_evidence(work, name, mode, log):
         require(log.splitlines().count("PASS F5 retry read after cancellation") == 1, work)
 
 
+def split_evidence(work, log):
+    side, mode = divmod(int(work.name), 10)
+    require(side in (1, 2) and mode in (1, 2, 3, 4), work)
+    ready, frame = timing(log, listing=True)
+    action_evidence(work, "listing-cancel", mode, log)
+    records = [line for line in log.splitlines() if line.startswith(
+        ("DEFERRED ", "CANCEL_ACTION ", "PASS isolated pane=", "UX003 "))]
+    action = "button" if mode in (1, 3) else "escape"
+    operation = "refresh" if mode >= 3 else "listing"
+    expected = [f"DEFERRED F5 during sort pane={side}"] if mode >= 3 else []
+    expected += [f"UX003 ready_ns={ready} frame_ns={frame}", f"CANCEL_ACTION {operation} {action}",
+                 f"PASS isolated pane={side} mode={mode}"]
+    require(records == expected, f"{work}: unexpected pane or event order {records}")
+    return ready, frame
+
+
 def png(path):
     from PIL import Image
     with Image.open(path) as image:
@@ -102,6 +118,12 @@ def verify(app, root, alternate=None, selected=None):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--listing-log":
         print("listing ready and frame (ns)", *timing(Path(sys.argv[2]).read_text(), listing=True))
+    elif len(sys.argv) == 3 and sys.argv[1] == "--split-log":
+        path = Path(sys.argv[2])
+        result = split_evidence(path.parent, path.read_text())
+        for suffix in ("", ".loading.png", ".cancelled.png"):
+            png(path.parent / ("output.png" + suffix))
+        print("split ready and frame (ns)", path.parent.name, *result)
     else:
         parser = argparse.ArgumentParser()
         parser.add_argument("app", type=Path)

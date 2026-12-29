@@ -7,6 +7,7 @@ profile="$PWD/scripts/view_profile.py"
 out=$(realpath -m "$2")
 case "$(findmnt -no FSTYPE -T "$(dirname "$out")")" in tmpfs|ramfs|"") exit 1 ;; esac
 mkdir "$out"
+sha256sum -- "$app" > "$out/app.sha256"
 export TMPDIR="$out"
 g++ -std=c++20 -shared -fPIC -Wall -Wextra -Werror -o "$out/probe.so" \
     qa/permissions-progress/probe.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test) -ldl
@@ -33,3 +34,4 @@ for kind in mode acl acl-escape; do
     test -s "$work/pending.png"
     test -s "$work/stopping.png"
 done
+sha256sum --check --status "$out/app.sha256"

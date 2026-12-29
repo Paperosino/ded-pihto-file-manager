@@ -3,10 +3,34 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from ux import action_evidence
+from ux import action_evidence, split_evidence
 
 
 class Actions(unittest.TestCase):
+    def test_split_capture_rejects_mixed_panes_and_late_frames(self):
+        with tempfile.TemporaryDirectory() as root:
+            for side in (1, 2):
+                for mode in (1, 2, 3, 4):
+                    work = Path(root) / str(10 * side + mode)
+                    work.mkdir()
+                    deferred = f"DEFERRED F5 during sort pane={side}\n"
+                    frame = "UX003 ready_ns=175000000 frame_ns=200000000\n"
+                    event = "refresh" if mode >= 3 else "listing"
+                    action = "button" if mode in (1, 3) else "escape"
+                    log = frame + f"CANCEL_ACTION {event} {action}\n"
+                    if mode >= 3:
+                        for marker in ("armed", "blocked", "release", "released"):
+                            (work / ("retry-" + marker)).touch()
+                        log = deferred + log + "PASS F5 retry read after cancellation\n"
+                    log += f"PASS isolated pane={side} mode={mode}\n"
+                    self.assertEqual(split_evidence(work, log), (175000000, 200000000))
+                    for bad in (log.replace("200000000", "200000001"), log.replace("175000000", "174999999"),
+                                log.replace(f"pane={side}", f"pane={3-side}"), log + frame,
+                                log.removeprefix(deferred) if mode >= 3 else deferred + log,
+                                log.replace(frame, "") + frame):
+                        with self.subTest(side=side, mode=mode, bad=bad), self.assertRaises(ValueError):
+                            split_evidence(work, bad)
+
     def test_action_identity(self):
         for name, mode, action in (
             ("listing-cancel", 1, "listing button"), ("listing-cancel", 2, "listing escape"),
