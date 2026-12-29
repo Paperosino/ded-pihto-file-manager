@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-UX-003",
   "spec": "| REQ-UX-003 | Любая операция длительностью > 200 мс MUST показывать прогресс и MUST быть отменяемой. | MUST |",
-  "build": "aa5e1298 · Linux x86_64 · Qt offscreen software · диагностика cf432",
-  "review": "Доказательства cf432 относятся к версии до расширения плана. Новые условия требуют отдельной проверки на объединённой сборке.",
+  "build": "aa5e1298 · Linux x86_64 · Qt offscreen software · диагностика cf432; cf434 7b25cddc APP f21ef2bb; cf438 APP 52441b7d",
+  "review": "Раздельная диагностика. Сохранены результаты cf432 на прежнем снимке. Проверены 11 журналов через audit_script. Общий протокол не выпускался.",
   "criteria": [
     {
       "condition": "Отмена очистки",
@@ -66,7 +66,7 @@
       "condition": "Повтор запроса и закрытие диалога",
       "route": "Недавние и выделение по шаблону при ожидающем ответе",
       "expected": "Проверить порог 200 мс на настоящем запросе, затем отмену, отсутствие позднего выбора и повтор. Синтетическая занятость проверяет только переходы состояний.",
-      "observed": "",
+      "observed": "cf436 recent-progress 14,24–24,50 мс и model-contracts pattern button/Escape 3,56/4,18 мс. Подтверждение отмены до повтора, выбраны два файла.",
       "check": "script:recent-progress и script:model-contracts. Удержать чтение XBEL либо доставку готовых совпадений, измерить кадр от команды, прервать кнопкой и Escape, проверить новый ответ. Сохранить gui:RECENT, gui:PATTERN и script:cancel-recent.",
       "probes": [
         "gui:RECENT",
@@ -75,14 +75,14 @@
         "script:cancel-recent",
         "script:recent-progress"
       ],
-      "verdict": "NOT RUN",
-      "reason": "В плане cf432 отсутствовала полная проверка. Недавние и шаблон после реальной отправки."
+      "verdict": "PASS",
+      "reason": ""
     },
     {
       "condition": "Возврат, поиск и сохранение отчёта",
       "route": "Во время поиска, смены страницы или экспорта отменить запрос, затем повторить.",
       "expected": "Прогресс и отмена к 200 мс, без поздней смены страницы или частичной публикации файла. Повтор успешен.",
-      "observed": "",
+      "observed": "cf436 report-operations 1,62–12,66 мс. Поиск, страница, экспорт, повтор и проверка диска.",
       "check": "script:report-cancel, gui:REPORT и gui:RECOVERY. Для поиска, диапазона страниц и экспорта нужны отдельные прерывания.",
       "probes": [
         "gui:REPORT",
@@ -91,14 +91,14 @@
         "script:review-cancel",
         "script:report-operations"
       ],
-      "verdict": "NOT RUN",
-      "reason": "В плане cf432 отсутствовала полная проверка. Поиск, смена страницы и экспорт отчёта."
+      "verdict": "PASS",
+      "reason": ""
     },
     {
       "condition": "Корзина, права, ACL и определение MIME",
       "route": "Открыть корзину, запросить MIME, отменить каждый запрос отдельно. Для прав проверить остановку до записи и после неё, включая ACL.",
       "expected": "Видимая отмена и прогресс к 200 мс, подтверждение реального результата, соседнее чтение продолжается.",
-      "observed": "",
+      "observed": "cf436 код 701. После изменения пробы cf439 mime-normal и mime-reduced достигли кадра за 13,45 и 10,50 мс, затем оба вернули 712.",
       "check": "gui:TRASH, gui:MIME, gui:PERMISSIONS, gui:ACL и script:permissions-progress. Поздняя отмена не доказывает остановку до записи.",
       "probes": [
         "gui:TRASH",
@@ -112,8 +112,8 @@
         "script:mime-reduced",
         "rust:hics-fm-qt:properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work"
       ],
-      "verdict": "NOT RUN",
-      "reason": "В плане cf432 отсутствовала полная проверка. MIME и продолжение соседней проверки CRC32C."
+      "verdict": "FAIL",
+      "reason": "application.cpp:9317, не выполнено составное условие после отмены MIME. Конкретный член условия не установлен."
     },
     {
       "condition": "Восстановление из корзины до возврата чтения",
@@ -146,7 +146,7 @@
       "condition": "Прерывание записи пользовательских данных",
       "route": "Закладки GTK и XBEL, настройки, пресеты и сравнение конфликтов на медленном носителе",
       "expected": "Видимый прогресс и доступная отмена при превышении 200 мс. После остановки возможен повтор без потери прежнего состояния.",
-      "observed": "",
+      "observed": "lead434 places-progress 8 вариантов 2,99–14,53 мс. settings-stop сохранение, удаление и сравнение 12,60–17,87 мс. cf437 шесть профильных тестов.",
       "check": "gui:PLACES, gui:PREFERENCES и gui:CONFLICT_DECISIONS. Сопоставить результаты с исходным состоянием на диске после остановки.",
       "probes": [
         "gui:PLACES",
@@ -160,8 +160,8 @@
         "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
         "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects"
       ],
-      "verdict": "NOT RUN",
-      "reason": "В плане cf432 отсутствовала полная проверка. Места, настройки, пресеты и сравнение."
+      "verdict": "PASS",
+      "reason": ""
     },
     {
       "condition": "Принудительное обновление",
@@ -195,14 +195,14 @@
       "condition": "Обзор восстановления",
       "route": "Закрытие при удержании чтения",
       "expected": "Показать прогресс, остановить чтение, исключить поздние строки.",
-      "observed": "",
+      "observed": "lead437 review-cancel 149,33 мс, поздний результат подавлен.",
       "probes": [
         "gui:RECOVERY",
         "script:review-cancel"
       ],
       "check": "script:review-cancel и отдельный замер первого кадра.",
-      "reason": "В плане cf432 отсутствовала полная проверка. Отдельный замер кадра при открытии восстановления.",
-      "verdict": "NOT RUN"
+      "reason": "",
+      "verdict": "PASS"
     },
     {
       "condition": "Смонтированный каталог",
@@ -223,7 +223,7 @@
       "condition": "Копирование и архивы",
       "route": "Длительная передача, открытие архива и прерывание обработки",
       "expected": "Измерить первый кадр каждого действия, остановить через UI, проверить отсутствие незавершённой публикации.",
-      "observed": "",
+      "observed": "cf436 long-cancel 6,66 мс, 336/514. lead434 и lead437 остановились на AES, lead438 после 1b28e439 прошёл 8/8 создания и добавления.",
       "probes": [
         "script:long-cancel",
         "script:archive-interrupt",
@@ -232,14 +232,14 @@
         "script:archive-progress"
       ],
       "check": "Для каждого пути дополнить проверку остановки работника измерением интерфейса.",
-      "reason": "В плане cf432 отсутствовала полная проверка. Отмена копирования через диалог и восемь проверок архивов.",
+      "reason": "Нет полного замера открытия и распаковки с отменой через UI.",
       "verdict": "NOT RUN"
     },
     {
       "condition": "Удалённые ресурсы и поиск",
       "route": "Долгий запрос, прерывание, повторное открытие",
       "expected": "Доступная отмена в пределах 200 мс, исключить устаревшие ответы.",
-      "observed": "",
+      "observed": "cf436 network-connect-button и network-connect-escape DAVS с повтором, search-cancel-frame 12,91/12,84 мс без поздней выдачи.",
       "probes": [
         "gui:STORAGE",
         "script:mount-probe-app",
@@ -255,7 +255,7 @@
         "script:search-cancel-frame"
       ],
       "check": "Сопоставить script:cancel-mtp, script:cancel-sftp, script:cancel-peers, script:cancel-nfs, script:cancel-s3, script:cancel-search, script:cancel-pressure с действиями UI.",
-      "reason": "В плане cf432 отсутствовала полная проверка. Время подключения, повтор DAVS и поиск с поздним ответом.",
+      "reason": "Проверки DAVS не подтверждают время первого кадра монтирования и всех удалённых операций.",
       "verdict": "NOT RUN"
     },
     {
@@ -302,9 +302,9 @@
       "condition": "Полное покрытие требования",
       "route": "Все применимые маршруты",
       "expected": "Сквозное подтверждение каждой операции",
-      "observed": "",
-      "verdict": "NOT RUN",
-      "reason": "В плане cf432 отсутствовала полная проверка. Все дополнительные пробы и общая приёмка.",
+      "observed": "На fcd6fc10 NewFolderEditor.qml:400,588 блокирует Escape и отмену при creatingDirectory. Вызов creation_cancellation.cancel() найден только при уничтожении модели.",
+      "verdict": "FAIL",
+      "reason": "namespace_edits.rs:197–230 допускает длительное ожидание. Для ExtractionPanel и BatchRenameDialog нет замера кадра с отменой во время исполнения.",
       "probes": [
         "script:listing-cancel",
         "script:trash-cancel",
