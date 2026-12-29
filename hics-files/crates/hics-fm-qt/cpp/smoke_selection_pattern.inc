@@ -18,7 +18,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PATTERN") == 1) {
     if (deadline.elapsed() > 9000) { fail("timeout"); return; }
     QTimer::singleShot(35, this, &SmokeProbe::check);
     if (!dialog || !rows || rows->rowCount()!=3 || !root->property("fontsReady").toBool()
-        || model->property("busy").toBool() || dialog->property("pending").toBool()) return;
+        || model->property("busy").toBool() || (dialog->property("pending").toBool() && stage != 31)) return;
     auto key = [&](int code, Qt::KeyboardModifiers mods = Qt::NoModifier) {
         QKeyEvent press(QEvent::KeyPress, code, mods), release(QEvent::KeyRelease, code, mods);
         QCoreApplication::sendEvent(window, &press);
@@ -62,6 +62,69 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PATTERN") == 1) {
         return field->property("text").toString()==text;
     };
     auto shortcut = [&] { key(Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier); };
+    if (qEnvironmentVariableIsSet("HICS_FM_TEST_PATTERN_PROGRESS")) {
+        static QElapsedTimer latency;
+        static QImage frame;
+        static qint64 frameNs = 0;
+        static bool acknowledged = false;
+        if (stage == 0) { stage = 30; shortcut(); return; }
+        if (stage == 30) {
+            if (!open || model->property("refreshing").toBool()
+                || model->property("sorting").toBool() || !type("*")) return;
+            stage = 31;
+            latency.start();
+            key(Qt::Key_Return);
+            return;
+        }
+        if (stage == 31) {
+            auto *note = root->findChild<QQuickItem*>("patternStatus");
+            auto *stop = root->findChild<QQuickItem*>("patternCancel");
+            if (!open || !dialog->property("pending").toBool() || !selected(0)) {
+                fail("premature publication"); return;
+            }
+            if (!note || !stop || !note->isVisible() || !stop->isVisible() || !stop->isEnabled()
+                || note->property("text").toString() != QCoreApplication::translate("PropertiesDialog", "Working…"))
+                return;
+            if (!frameNs) {
+                frame = window->grabWindow();
+                frameNs = latency.nsecsElapsed();
+                if (frame.isNull() || frameNs > 200000000) { fail("late pattern progress"); return; }
+            }
+            if (latency.elapsed() <= 250) return;
+            auto *projection = qobject_cast<FolderModelShim*>(rows);
+            if (!projection) { fail("missing cancellation observer"); return; }
+            projection->publicationObserver = [](uint64_t) {
+                acknowledged = true;
+                qInfo() << "ACK pattern stop before delivery";
+            };
+            stage = 32;
+            if (qEnvironmentVariable("HICS_FM_TEST_PATTERN_PROGRESS") == "escape")
+                key(Qt::Key_Escape);
+            else if (!click("patternCancel")) fail("pattern stop");
+            return;
+        }
+        if (stage == 32) {
+            // A retry also cancels the previous token. Never let it mask a lost click.
+            if (!acknowledged) return;
+            if (open || dialog->property("source").value<QObject*>()) return;
+            if (!selected(0)) { fail("cancelled selection"); return; }
+            stage = 33;
+            shortcut();
+            return;
+        }
+        if (stage == 33) {
+            if (!open || !type("*.txt")) return;
+            stage = 34;
+            key(Qt::Key_Return);
+            return;
+        }
+        if (open || dialog->property("source").value<QObject*>()) return;
+        if (!selected(6) || !frame.save(m_output)) { fail("selection retry"); return; }
+        qInfo() << "PASS pattern progress frame_ns" << frameNs;
+        stage = -1;
+        finishSmoke(0);
+        return;
+    }
     if (qEnvironmentVariableIsSet("HICS_FM_TEST_CANCEL_PUBLICATION")) {
         static QMetaObject::Connection observed;
         static int changes = 0;

@@ -1,5 +1,6 @@
 """Probe the real Qt model in a private smoke fixture, including its calling thread."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -49,6 +50,13 @@ def probe(binary, output):
     require("PASS cancelled publication silent, live control emitted dataChanged" in log,
             "missing positive control")
     print("PASS no dataChanged after cancellation")
+    for mode in ("button", "escape"):
+        log = run("pattern-" + mode, dict(HICS_FM_SMOKE_PATTERN="1",
+                                         HICS_FM_TEST_PATTERN_PROGRESS=mode))
+        frames = re.findall(r"PASS pattern progress frame_ns (\d+)", log)
+        require(len(frames) == 1 and 0 < int(frames[0]) <= 200_000_000
+                and log.count("ACK pattern stop before delivery") == 1, mode+" pattern progress")
+        print("PASS pattern progress "+mode)
     print("PASS fatal Qt model tester")
 
 

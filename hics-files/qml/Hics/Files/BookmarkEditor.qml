@@ -62,7 +62,7 @@ Dialog {
 
     padding: Theme.spaceL
     modal: true
-    closePolicy: places.busy ? Popup.CloseOnEscape : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: submitted && places.busy ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusLarge
@@ -163,16 +163,29 @@ Dialog {
             color: Theme.error
             Accessible.role: Accessible.AlertMessage
         }
+        Label {
+            objectName: "editorWriteStatus"
+            Layout.fillWidth: true
+            visible: dialog.submitted && dialog.places.busy
+            text: dialog.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…")
+                                             : qsTranslate("PlacesSidebar", "Updating places…")
+            color: Theme.mOnSurfaceVariant
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+        }
         RowLayout {
             Layout.fillWidth: true
             Item {
                 Layout.fillWidth: true
             }
             ToolbarButton {
-                onClicked: dialog.close()
+                onClicked: dialog.submitted && dialog.places.busy
+                           ? dialog.places.cancelBookmarkEdit() : dialog.close()
+                objectName: "cancelEditorWrite"
                 text: qsTr("Cancel")
                 symbol: "close"
-                enabled: !dialog.places.busy
+                enabled: !dialog.places.busy || (dialog.submitted && dialog.places.editingBookmarks
+                                                 && !dialog.places.editStopping)
             }
             ToolbarButton {
                 onClicked: dialog.submit()
@@ -182,6 +195,12 @@ Dialog {
                 enabled: !dialog.places.busy && name.text.trim().length > 0 && path.text.length > 0
             }
         }
+    }
+    Shortcut {
+        onActivated: dialog.places.cancelBookmarkEdit()
+        sequence: "Escape"
+        autoRepeat: false
+        enabled: dialog.visible && dialog.submitted && dialog.places.editingBookmarks
     }
     // REQ-UX-023: bookmark name and location fields use the product-owned
     // bounded async clipboard policy.
@@ -196,6 +215,15 @@ Dialog {
         plainText: true
     }
     Connections {
+        function onBookmarkEditCancelled() {
+            if (dialog.submitted) {
+                dialog.submitted = false;
+                Qt.callLater(() => {
+                    if (dialog.visible && !dialog.places.busy)
+                        name.forceActiveFocus();
+                });
+            }
+        }
         function onBusyChanged() {
             if (dialog.submitted && !dialog.places.busy) {
                 dialog.submitted = false;

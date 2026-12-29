@@ -62,6 +62,7 @@ mod qobject {
         #[qproperty(QString, item_count, cxx_name = "itemCount")]
         #[qproperty(QString, file_type, cxx_name = "fileType")]
         #[qproperty(QString, icon_symbol, cxx_name = "iconSymbol")]
+        #[qproperty(i32, mime_probe_phase, cxx_name = "mimeProbePhase")]
         #[qproperty(bool, type_detecting, cxx_name = "typeDetecting")]
         #[qproperty(bool, type_detection_available, cxx_name = "typeDetectionAvailable")]
         #[qproperty(QString, type_detection_error, cxx_name = "typeDetectionError")]
@@ -193,6 +194,7 @@ pub struct PropertiesModelRust {
     item_count: QString,
     file_type: QString,
     icon_symbol: QString,
+    mime_probe_phase: i32,
     type_detecting: bool,
     type_token: CancellationToken,
     type_detection_available: bool,
@@ -332,10 +334,16 @@ impl qobject::PropertiesModel {
         let cancellation = context.cancellation.clone();
         self.as_mut().set_type_detecting(true);
         self.as_mut().set_type_detection_error(QString::default());
+        let probe = *self.mime_probe_phase() == 0
+            && std::env::var("HICS_FM_TEST_DETECT_TYPE").as_deref() == Ok("1");
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(move || {
-                crate::row::sniff_entry(&parent, &entry, &context).map(|mime| describe_mime(&mime))
+                let mime = crate::row::sniff_entry(&parent, &entry, &context)?;
+                if probe && mime != "image/png" {
+                    return Err(VfsError::InvalidInput("expected PNG smoke fixture".into()));
+                }
+                Ok(describe_mime(&mime))
             })
             .await;
             let result = match result {
@@ -343,9 +351,23 @@ impl qobject::PropertiesModel {
                 Ok(Err(error)) => Err(error),
                 Err(error) => Err(VfsError::worker_failure("qt.properties.join", error)),
             };
+            // Smoke only: hold the first real successful reply until Stop. No delay in
+            // the GUI thread or in the content reader, and no fabricated MIME value.
+            let held = probe && result.is_ok();
+            if held {
+                crate::delivery(qt.queue(move |mut model| {
+                    model.as_mut().set_mime_probe_phase(1);
+                }));
+                let _ =
+                    tokio::time::timeout(Duration::from_secs(5), cancellation.cancelled()).await;
+            }
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
+                    if held && cancellation.is_cancelled() && model.rust().generation == generation
+                    {
+                        model.as_mut().set_mime_probe_phase(2);
+                    }
                     return;
                 }
                 match result {

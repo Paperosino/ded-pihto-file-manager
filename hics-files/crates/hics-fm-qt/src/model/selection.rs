@@ -405,6 +405,27 @@ impl qobject::FolderModel {
                 pattern_matches(&order, &pattern, sensitive, || cancel.is_cancelled())
             })
             .unwrap_or(Err(2));
+            // A debug smoke fixture holds a real completed match before delivery.
+            // Only the first expression is delayed; the retry exercises normal delivery.
+            #[cfg(debug_assertions)]
+            if pattern == "*"
+                && std::env::var_os("HICS_FM_SMOKE_PATTERN").is_some()
+                && std::env::var_os("HICS_FM_TEST_PATTERN_PROGRESS").is_some()
+            {
+                let stopped = tokio::runtime::Handle::current().block_on(async {
+                    tokio::time::timeout(std::time::Duration::from_secs(3), cancel.cancelled())
+                        .await
+                        .is_ok()
+                });
+                if stopped {
+                    crate::delivery(qt.queue(move |mut model| {
+                        crate::require_gui_thread();
+                        model.as_mut().pattern_checkpoint(generation);
+                    }));
+                }
+                // Timeout must never reach the normal publication observer as an ACK.
+                return;
+            }
             if cancel.is_cancelled() {
                 return;
             }

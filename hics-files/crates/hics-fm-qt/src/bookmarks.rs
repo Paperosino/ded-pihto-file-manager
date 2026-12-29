@@ -78,9 +78,9 @@ impl<'a> Edit<'a> {
     pub(crate) fn read(&self) -> io::Result<Option<Vec<u8>>> {
         self.doc.read()
     }
-    pub(crate) fn publish(self, data: &[u8]) -> io::Result<()> {
+    pub(crate) fn publish(self, data: &[u8], check: &dyn Fn() -> io::Result<()>) -> io::Result<()> {
         self.check_lock()?;
-        self.doc.publish(data)
+        self.doc.publish_checked(data, check)
     }
 }
 fn invalid(message: &str) -> io::Error {
@@ -344,7 +344,7 @@ pub(crate) fn change_until(
         return Err(invalid("bookmark byte limit exceeded"));
     }
     check()?;
-    edit.publish(encoded.as_bytes())?;
+    edit.publish(encoded.as_bytes(), check)?;
     Ok(notice)
 }
 
@@ -358,13 +358,13 @@ fn edit_keeps_directory_and_refuses_a_replaced_lock() -> io::Result<()> {
     fs::rename(&live, &moved)?;
     fs::create_dir(&live)?;
     fs::write(&path, b"foreign")?;
-    edit.publish(b"version=1")?;
+    edit.publish(b"version=1", &|| Ok(()))?;
     assert_eq!(fs::read(moved.join("bookmarks.toml"))?, b"version=1");
     assert_eq!(fs::read(&path)?, b"foreign");
     let edit = Edit::begin(&path, 128)?;
     fs::rename(live.join("bookmarks.lock"), live.join("old.lock"))?;
     fs::write(live.join("bookmarks.lock"), b"")?;
-    assert!(edit.publish(b"bad").is_err(), "replaced lock accepted");
+    assert!(edit.publish(b"bad", &|| Ok(())).is_err(), "replaced lock accepted");
     assert_eq!(fs::read(&path)?, b"foreign");
     Ok(())
 }
@@ -406,6 +406,49 @@ mod tests {
             [("file:///two".to_owned(), "First".to_owned())],
             "retry lost first label or kept duplicate bookmarks"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn cancelled_synced_bookmark_stage_preserves_old_or_absent_target() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("bookmarks.toml");
+        let add = || Change::Add { uri: "file:///new".into(), label: "New".into() };
+        let staged = || -> io::Result<bool> {
+            for entry in fs::read_dir(root.path())? {
+                if entry?.file_name().as_encoded_bytes().starts_with(b".hics-pending-") {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        };
+        for existing in [false, true] {
+            if existing {
+                fs::write(&path, b"version=1\n# retained\n")?;
+            }
+            let result = change_until(&path, add(), &|| {
+                if staged()? {
+                    return Err(io::ErrorKind::Interrupted.into());
+                }
+                Ok(())
+            });
+            assert!(
+                matches!(result, Err(e) if e.kind() == io::ErrorKind::Interrupted),
+                "synced stage escaped cancellation, existing={existing}"
+            );
+            assert!(!staged()?, "cancelled private bookmark stage leaked");
+            if existing {
+                assert_eq!(
+                    fs::read(&path)?,
+                    b"version=1\n# retained\n",
+                    "old bookmark document changed"
+                );
+            } else {
+                hics_fm_test_fs::assert_absent!(&path, "cancel created a bookmark document");
+            }
+        }
+        change(&path, add())?;
+        assert_eq!(load(&path)?.len(), 1, "retry after stage cancellation");
         Ok(())
     }
 

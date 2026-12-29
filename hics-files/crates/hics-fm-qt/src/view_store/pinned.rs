@@ -57,14 +57,28 @@ impl<'a> Document<'a> {
         Ok(Some(bytes))
     }
     pub(crate) fn publish(self, data: &[u8]) -> io::Result<()> {
+        self.publish_checked(data, || Ok(()))
+    }
+
+    pub(crate) fn publish_checked(
+        self,
+        data: &[u8],
+        check: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<()> {
         hics_fm_vfs::publication::publish(&self.parent, self.leaf, data, || -> io::Result<_> {
-            let Some((_, before)) = &self.original else { return Ok(RenameFlags::NOREPLACE) };
-            let current = source(&self.parent, self.leaf)?
-                .ok_or_else(|| invalid("state document disappeared"))?;
-            if stamp(before) != stamp(&current.metadata()?) {
-                return Err(invalid("state document replaced"));
-            }
-            Ok(RenameFlags::empty())
+            let mode = if let Some((_, before)) = &self.original {
+                let current = source(&self.parent, self.leaf)?
+                    .ok_or_else(|| invalid("state document disappeared"))?;
+                if stamp(before) != stamp(&current.metadata()?) {
+                    return Err(invalid("state document replaced"));
+                }
+                RenameFlags::empty()
+            } else {
+                RenameFlags::NOREPLACE
+            };
+            // The private stage is synced. Cancellation here still leaves the target untouched.
+            check()?;
+            Ok(mode)
         })?;
         self.parent.sync_all()
     }

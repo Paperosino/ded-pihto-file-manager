@@ -43,6 +43,60 @@ class Admission(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     acceptance.audit_script(stage, "\n".join(lines[:i] + replacement + lines[i+1:]))
 
+    def test_progress_transcripts(self):
+        def check(stage, lines):
+            text = "\n".join(lines)
+            acceptance.audit_script(stage, text)
+            for i, line in enumerate(lines):
+                for replacement in ([], [line, line], [line+"!"]):
+                    with self.subTest(stage=stage, line=line), self.assertRaises(ValueError):
+                        acceptance.audit_script(stage, "\n".join(lines[:i]+replacement+lines[i+1:]))
+            for invalid in ("0", "200000001"):
+                with self.assertRaises(ValueError):
+                    acceptance.audit_script(stage, text.replace("frame_ns=200000000", "frame_ns="+invalid))
+
+        stamp = " ready_ns=1 frame_ns=200000000"
+        for mode, outcome in (("button", "disconnected"), ("escape", "late-attempt")):
+            check("script:network-connect-"+mode, ["UX003 davs "+mode+stamp, "UX003 davs retry"+stamp,
+                                                  f"PASS UX003 network davs {mode} {outcome} retry"])
+        check("script:report-operations", [f"PASS report cancellation {mode}"+stamp+" held_ns=200000001 retry=1"
+                                           for mode in ("search", "page", "export")])
+        for variant in ("normal", "reduced"):
+            key = "script:mime-"+variant
+            event = "PASS UX-003 MIME progress_ns=200000000 cancel stale-rejected sibling-crc32c retry-png"
+            control = "PASS: properties Detect type used content magic for extensionless hdr"
+            acceptance.audit_script(key, event+"\n"+control)
+            for bad in (event, control, event+"\n"+event+"\n"+control,
+                        event.replace("200000000", "200000001")+"\n"+control):
+                with self.assertRaises(ValueError):
+                    acceptance.audit_script(key, bad)
+        search = []
+        for mode in ("button", "escape"):
+            search.extend([f"HELD search {mode} pid=123 held_ns=200000001", f"UX003 search {mode}"+stamp,
+                           f"CANCEL search {mode} eof reaped cleared", f"RETRY search {mode} oldhit.txt",
+                           f"REPLACE search {mode} freshhit.txt publications=1",
+                           f"PASS search-cancel {mode} worker-eof retry stale-reply"])
+        check("script:search-cancel-frame", search+["PASS UX003 search button escape frame retry stale-reply"])
+        places = []
+        for op in ("import", "pin", "editor", "section"):
+            for route in ("button", "escape"):
+                places.extend([f"UX003 places-{op} {route}"+stamp,
+                               f"PASS places {op} {route} held_ns=200000001 stages=2 cancel and retry"])
+        check("script:places-progress", places+["PASS UX003 places-progress 8/8"])
+        settings = []
+        for mode in ("setting", "save", "remove", "compare"):
+            settings.extend([f"HELD settings {mode} duration_ns=200000001", "UX003 settings "+mode+stamp,
+                             f"PASS settings {mode} cancel and retry"])
+        check("script:settings-stop", settings)
+        archive = []
+        for mode in ("tar", "aes", "add-tar", "add-zip"):
+            for flag, variant in enumerate(("normal", "reduced")):
+                prefix = mode+"-"+variant
+                archive.extend([f"{prefix} UX003 archive {mode}"+stamp,
+                                f"{prefix} HOLD archive {mode} after_sync_ns=200000001 reduced={flag}",
+                                f"{prefix} PASS archive {mode} sync-held UI-stop status=3 unpublished part-removed"])
+        check("script:archive-progress", archive+["PASS archive-progress 8/8 real-sync cancelled before publication"])
+
     def test_driver_and_stages(self):
         out = Path("out")
         app = Path("debug/hics-fm-app")
@@ -136,9 +190,11 @@ class Admission(unittest.TestCase):
         for stage, markers in profile.MARKERS.items():
             if stage in ("script:cancel-nfs", "script:cancel-sftp", "script:cancel-search"):
                 continue
+            if stage == "script:review-cancel":
+                markers = ("UX003 review escape ready_ns=1 frame_ns=200000000", *markers)
             if stage.endswith("-progress"):
                 route = stage.split(":")[1].removesuffix("-progress")
-                actions = (("button", "escape") if route == "templates"
+                actions = (("button", "escape") if route in ("templates", "recent")
                            else tuple(marker.split()[-1] for marker in markers))
                 traces = tuple(f"UX003 {route} {action} ready_ns=120000000 frame_ns=200000000"
                                for action in actions)
@@ -155,6 +211,7 @@ class Admission(unittest.TestCase):
         self.assertIn(stage, contract.plan(UX, {"criteria": []}, [])["stages"])
         self.assertNotIn(stage, contract.plan(ENG, {"criteria": []}, [])["stages"])
         for route, actions in (("templates", ("button", "escape")),
+                               ("recent", ("button", "escape")),
                                ("restore", ("button", "escape")),
                                ("permissions", ("mode", "acl", "acl-escape"))):
             stage = f"script:{route}-progress"

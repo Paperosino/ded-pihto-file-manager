@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-UX-003",
   "spec": "| REQ-UX-003 | Любая операция длительностью > 200 мс MUST показывать прогресс и MUST быть отменяемой. | MUST |",
-  "build": "bbcf4b21 + рабочие правки, Linux x86_64, Qt offscreen software · прежние результаты, план расширен на 6030a8fa",
-  "review": "Девять прежних условий сохранены, добавлены отдельные маршруты. Ранее подтверждённые результаты относятся к указанным в них сборкам. Привязка сценария сама по себе не доказывает измерение времени отображения.",
+  "build": "aa5e1298 · Linux x86_64 · Qt offscreen software · диагностика cf432",
+  "review": "Доказательства cf432 относятся к версии до расширения плана. Новые условия требуют отдельной проверки на объединённой сборке.",
   "criteria": [
     {
       "condition": "Отмена очистки",
       "route": "Приостановка первого unlinkat, кнопка либо Escape",
       "expected": "Дождаться результата начатой операции и остановить очередь",
-      "observed": "Предыдущий подтверждённый прогон. Обе проверки сохранили две пары из трёх побайтово, счётчик обновился после подтверждения. cf335 (14f5c774) — script:trash-cancel проверил отмену, дополнительный сценарий TRASH прошёл в ru и en.",
+      "observed": "cf432 (aa5e1298). Два режима остановки очистки, кадры 162389492–166906267 нс. Следующий элемент не удалён.",
       "probes": [
         "script:trash-cancel",
         "gui:TRASH",
@@ -17,25 +17,25 @@
       ],
       "check": "script:trash-cancel",
       "verdict": "PASS",
-      "reason": "run419 завершился на workspace до профильных стадий."
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен."
     },
     {
       "condition": "Остановка при ожидании",
       "route": "Отмена дочернего токена в очереди",
       "expected": "Не начать следующую мутацию",
-      "observed": "Предыдущий подтверждённый прогон. Тест очереди Qt прошёл",
+      "observed": "cf432 (aa5e1298). Именованный purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup прошёл. Подтверждена изоляция дочернего токена.",
       "probes": [
         "rust:hics-fm-qt:trash_model::tests::purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup"
       ],
       "check": "rust:hics-fm-qt:trash_model::tests::purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup",
       "verdict": "PASS",
-      "reason": "run419 завершился на workspace до профильных стадий."
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен."
     },
     {
       "condition": "Первичное чтение и ручной повтор",
       "route": "Кнопка либо Escape при задержке statx с последующим возвратом ответа",
       "expected": "Сброс при первичной отмене, сохранение снимка при F5",
-      "observed": "Предыдущий подтверждённый прогон. Четыре сценария прошли. Retry показал child.txt, отменённый F5 сохранил три строки. cf335 (14f5c774) — script:listing-cancel проверил отмену, дополнительный сценарий VIEWS прошёл в ru и en.",
+      "observed": "cf432 (aa5e1298). Первичное открытие и F5, кнопка и Escape, сохранение снимка при обновлении и повтор. Кадры 178882450–184010743 нс.",
       "probes": [
         "script:listing-cancel",
         "gui:VIEWS",
@@ -43,13 +43,13 @@
       ],
       "check": "script:listing-cancel",
       "verdict": "PASS",
-      "reason": "run419 завершился на workspace до профильных стадий."
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен."
     },
     {
       "condition": "Время до появления прогресса в двух панелях",
       "route": "Открыть каталог или вызвать F5 в каждой панели. Удержать statx, отменить кнопкой или Escape. Режимы 11–14 и 21–24.",
       "expected": "175000000 ≤ ready_ns ≤ frame_ns ≤ 200000000. Соседняя модель, URI, курсор и выделение сохранены. Отменённый F5 не теряет снимок, повтор дочитывает каталог. Первичное открытие допускает повтор после позднего ответа.",
-      "observed": "",
+      "observed": "cf432 (aa5e1298). Обе панели, 11–14 и 21–24, изоляция соседнего выделения и повтор после остановки. Кадры 179758557–183630232 нс.",
       "check": "script:listing-cancel и script:ux-cancel-frames, отдельные метки LISTING_ARMED, CANCEL_ACTION и PASS isolated для каждой панели, gui:SPLIT и gui:VIEWS.",
       "probes": [
         "script:listing-cancel",
@@ -59,23 +59,24 @@
         "rust:hics-fm-qt:model::refresh::tests::navigation_revokes_the_previous_refresh_timer_even_with_the_same_serial",
         "script:ux-cancel-frames"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке."
+      "verdict": "PASS",
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен."
     },
     {
       "condition": "Повтор запроса и закрытие диалога",
       "route": "Недавние и выделение по шаблону при ожидающем ответе",
       "expected": "Проверить порог 200 мс на настоящем запросе, затем отмену, отсутствие позднего выбора и повтор. Синтетическая занятость проверяет только переходы состояний.",
       "observed": "",
-      "check": "script:cancel-recent, script:model-contracts, gui:RECENT и gui:PATTERN. Для каждого реального запроса отдельно снять ready_ns и frame_ns.",
+      "check": "script:recent-progress и script:model-contracts. Удержать чтение XBEL либо доставку готовых совпадений, измерить кадр от команды, прервать кнопкой и Escape, проверить новый ответ. Сохранить gui:RECENT, gui:PATTERN и script:cancel-recent.",
       "probes": [
         "gui:RECENT",
         "gui:PATTERN",
         "script:model-contracts",
-        "script:cancel-recent"
+        "script:cancel-recent",
+        "script:recent-progress"
       ],
       "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке."
+      "reason": "В плане cf432 отсутствовала полная проверка. Недавние и шаблон после реальной отправки."
     },
     {
       "condition": "Возврат, поиск и сохранение отчёта",
@@ -87,10 +88,11 @@
         "gui:REPORT",
         "gui:RECOVERY",
         "script:report-cancel",
-        "script:review-cancel"
+        "script:review-cancel",
+        "script:report-operations"
       ],
       "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке."
+      "reason": "В плане cf432 отсутствовала полная проверка. Поиск, смена страницы и экспорт отчёта."
     },
     {
       "condition": "Корзина, права, ACL и определение MIME",
@@ -105,37 +107,40 @@
         "gui:PERMISSIONS",
         "gui:ACL",
         "script:portal-trash",
-        "script:permissions-progress"
+        "script:permissions-progress",
+        "script:mime-normal",
+        "script:mime-reduced",
+        "rust:hics-fm-qt:properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work"
       ],
       "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке."
+      "reason": "В плане cf432 отсутствовала полная проверка. MIME и продолжение соседней проверки CRC32C."
     },
     {
       "condition": "Восстановление из корзины до возврата чтения",
       "route": "qa/restore-progress/run.sh, button и escape",
       "expected": "0 < ready_ns ≤ frame_ns ≤ 200000000. Подтверждение остановки пока чтение удержано, сохранность данных и метаданных, отсутствие восстановленной цели.",
-      "observed": "",
+      "observed": "cf432 (aa5e1298). Кнопка и Escape во время чтения. Отменённое восстановление не создало цель, объект и описание сохранены. Кадры 132022667–134427529 нс.",
       "check": "Обязательная script:restore-progress из cancel_admission.mandatory, gui:TRASH. Проверить progress.png, stopping.png и одну ACK restore stop while reading в каждом режиме.",
       "probes": [
         "gui:TRASH",
         "script:restore-progress"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке."
+      "verdict": "PASS",
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен."
     },
     {
       "condition": "Права и ACL после состоявшейся записи",
       "route": "qa/permissions-progress/run.sh, mode, acl и acl-escape",
       "expected": "0 < ready_ns ≤ frame_ns ≤ 200000000. Видна остановка, кнопка недоступна после команды. Итоговый режим 0700, содержимое неизменно, нет ложного отката.",
-      "observed": "",
+      "observed": "cf432 (aa5e1298). Режим, ACL и ACL через Escape. Поздняя отмена не откатывает записанный режим 0700. Кадры 131401817–132600383 нс.",
       "check": "Обязательная script:permissions-progress из cancel_admission.mandatory, gui:PERMISSIONS и gui:ACL. Проверить три журнала, pending.png и stopping.png.",
       "probes": [
         "gui:PERMISSIONS",
         "gui:ACL",
         "script:permissions-progress"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке."
+      "verdict": "PASS",
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен."
     },
     {
       "condition": "Прерывание записи пользовательских данных",
@@ -146,16 +151,23 @@
       "probes": [
         "gui:PLACES",
         "gui:PREFERENCES",
-        "gui:CONFLICT_DECISIONS"
+        "gui:CONFLICT_DECISIONS",
+        "script:settings-stop",
+        "rust:hics-fm-qt:preferences::tests::cancelled_preferences_and_presets_keep_committed_policy",
+        "script:places-progress",
+        "rust:hics-fm-qt:bookmarks::tests::cancelled_synced_bookmark_stage_preserves_old_or_absent_target",
+        "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock",
+        "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
+        "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects"
       ],
       "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке."
+      "reason": "В плане cf432 отсутствовала полная проверка. Места, настройки, пресеты и сравнение."
     },
     {
       "condition": "Принудительное обновление",
       "route": "Ctrl+Shift+R, 0 или 1 выделенный объект, кнопка и Escape",
       "expected": "Сохранить снимок и выбор, при повторе применить результат ровно один раз.",
-      "observed": "",
+      "observed": "cf432 (aa5e1298). Ctrl+Shift+R, режимы 6–9, снимок и выбор сохранены, результат повтора применён один раз. Кадры 183706894–184589301 нс.",
       "probes": [
         "script:listing-cancel",
         "gui:VIEWS",
@@ -163,21 +175,21 @@
         "script:ux-cancel-frames"
       ],
       "check": "script:listing-cancel и script:ux-cancel-frames, отдельная метка hard-refresh и selected для каждого режима.",
-      "reason": "Ожидает проверки на общей сборке.",
-      "verdict": "NOT RUN"
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен.",
+      "verdict": "PASS"
     },
     {
       "condition": "Чтение отчёта",
       "route": "Кнопка и Escape при чтении",
       "expected": "Видимая отмена, без поздней публикации, успешный повтор.",
-      "observed": "",
+      "observed": "cf432 (aa5e1298). Первичное чтение отчёта, кнопка и Escape. Старый результат не заменил повтор. Кадры 9301238–9680818 нс.",
       "probes": [
         "gui:REPORT",
         "script:report-cancel"
       ],
       "check": "script:report-cancel, button и escape.",
-      "reason": "Ожидает проверки на общей сборке.",
-      "verdict": "NOT RUN"
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен.",
+      "verdict": "PASS"
     },
     {
       "condition": "Обзор восстановления",
@@ -189,14 +201,14 @@
         "script:review-cancel"
       ],
       "check": "script:review-cancel и отдельный замер первого кадра.",
-      "reason": "Ожидает проверки на общей сборке.",
+      "reason": "В плане cf432 отсутствовала полная проверка. Отдельный замер кадра при открытии восстановления.",
       "verdict": "NOT RUN"
     },
     {
       "condition": "Смонтированный каталог",
       "route": "Режимы 1, 2 и 5",
       "expected": "Отмена кнопкой и Escape, повтор после отмены и отдельно после таймаута.",
-      "observed": "",
+      "observed": "cf432 (aa5e1298). Прерывание чтения смонтированного каталога через кнопку, Escape и таймаут с повтором. Кадры 183203110–184529260 нс.",
       "probes": [
         "script:mounted-cancel",
         "gui:STORAGE",
@@ -204,8 +216,8 @@
         "script:cancel-nfs"
       ],
       "check": "script:ux-cancel-frames и script:mounted-cancel, проверить retried.",
-      "reason": "Ожидает проверки на общей сборке.",
-      "verdict": "NOT RUN"
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен.",
+      "verdict": "PASS"
     },
     {
       "condition": "Копирование и архивы",
@@ -216,10 +228,11 @@
         "script:long-cancel",
         "script:archive-interrupt",
         "script:archive-mount",
-        "gui:STORAGE"
+        "gui:STORAGE",
+        "script:archive-progress"
       ],
       "check": "Для каждого пути дополнить проверку остановки работника измерением интерфейса.",
-      "reason": "Ожидает проверки на общей сборке.",
+      "reason": "В плане cf432 отсутствовала полная проверка. Отмена копирования через диалог и восемь проверок архивов.",
       "verdict": "NOT RUN"
     },
     {
@@ -236,10 +249,13 @@
         "script:cancel-search",
         "script:cancel-pressure",
         "script:cancel-sftp",
-        "script:cancel-s3"
+        "script:cancel-s3",
+        "script:network-connect-button",
+        "script:network-connect-escape",
+        "script:search-cancel-frame"
       ],
       "check": "Сопоставить script:cancel-mtp, script:cancel-sftp, script:cancel-peers, script:cancel-nfs, script:cancel-s3, script:cancel-search, script:cancel-pressure с действиями UI.",
-      "reason": "Ожидает проверки на общей сборке.",
+      "reason": "В плане cf432 отсутствовала полная проверка. Время подключения, повтор DAVS и поиск с поздним ответом.",
       "verdict": "NOT RUN"
     },
     {
@@ -251,9 +267,9 @@
         "gui:VIEWS",
         "script:templates-progress"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке.",
-      "observed": ""
+      "verdict": "PASS",
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен.",
+      "observed": "cf432 (aa5e1298). Отменённый ответ шаблонов не опубликован. Повтор с изменённой фикстурой успешен. Кадры 17426720–24783380 нс."
     },
     {
       "condition": "Отмена ожидания авторизации владельца",
@@ -265,9 +281,9 @@
         "script:ownership-kvm-policy",
         "script:ownership-kvm-cancel"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке.",
-      "observed": ""
+      "verdict": "PASS",
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен.",
+      "observed": "cf432 (aa5e1298). KVM, остановка во время авторизации. Владелец, группа и содержимое не изменились. Кадр 13928939 нс."
     },
     {
       "condition": "Долгое декодирование предпросмотра",
@@ -278,9 +294,9 @@
         "gui:VIEWS",
         "script:quickview-progress"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке.",
-      "observed": ""
+      "verdict": "PASS",
+      "reason": "Подтверждено на диагностической сборке. Итоговый протокол требования ещё не выпущен.",
+      "observed": "cf432 (aa5e1298). Контроль, Escape и мышь. Декодер завершился, новый предпросмотр не заменён предыдущим. Кадры 14082690–25193052 нс."
     },
     {
       "condition": "Полное покрытие требования",
@@ -288,7 +304,7 @@
       "expected": "Сквозное подтверждение каждой операции",
       "observed": "",
       "verdict": "NOT RUN",
-      "reason": "Ожидает проверки на общей сборке.",
+      "reason": "В плане cf432 отсутствовала полная проверка. Все дополнительные пробы и общая приёмка.",
       "probes": [
         "script:listing-cancel",
         "script:trash-cancel",

@@ -1001,6 +1001,42 @@ QQuickItem* quickViewItem(QObject* popup) {
     if (type.id() == qMetaTypeId<QQuickItem*>()) return *static_cast<QQuickItem* const*>(value.constData());
     return nullptr;
 }
+// Start immediately before dispatching copyStart. Only the GUI thread inspects items.
+// Fence the next swap with synchronization so a previous frame cannot satisfy the probe.
+void observeCopyProgress(QQuickWindow* window, QObject* dialog, QObject* job) {
+    QElapsedTimer clock;
+    clock.start();
+    QObject::connect(window, &QQuickWindow::afterAnimating, dialog,
+                     [window, dialog, job = QPointer<QObject>(job), clock, armed = false]() mutable {
+        if (armed || !job || !dialog->property("opened").toBool() || !job->property("busy").toBool()
+            || dialog->property("cancelling").toBool() || job->property("pauseRequested").toBool()) return;
+        const auto visible = [window](QQuickItem* item) {
+            if (!item || item->window() != window || !item->isVisible() || !item->isEnabled()
+                || item->width() <= 0 || item->height() <= 0) return false;
+            const auto center = item->mapToScene(item->boundingRect().center());
+            for (auto* p = item; p; p = p->parentItem())
+                if (p->opacity() <= 0 || (p->clip() && !p->contains(p->mapFromScene(center)))) return false;
+            return window->contentItem()->contains(center);
+        };
+        auto* phase = dialog->findChild<QQuickItem*>("copyPhaseLabel");
+        auto* stop = dialog->findChild<QQuickItem*>("copyCancel");
+        auto* fill = dialog->findChild<QQuickItem*>("copyBatchFill");
+        const int state = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8())
+                              .object()["phase"].toInt();
+        if ((state != 1 && state != 2) || !visible(phase) || phase->property("text").toString().isEmpty()
+            || !visible(stop) || stop->property("text").toString() != QStringLiteral("Cancel")
+            || !fill || !visible(fill->parentItem())) return;
+        armed = true;
+        const auto ready = clock.nsecsElapsed();
+        const auto once = Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection);
+        QObject::connect(window, &QQuickWindow::beforeSynchronizing, window, [window, clock, ready, once] {
+            QObject::connect(window, &QQuickWindow::frameSwapped, window, [clock, ready] {
+                std::fprintf(stderr, "UX003 copy button ready_ns=%lld frame_ns=%lld\n",
+                             static_cast<long long>(ready), static_cast<long long>(clock.nsecsElapsed()));
+            }, once);
+        }, once);
+    });
+}
 /// Everything AT was told since the window was created, in order.
 QPair<QStringList, QList<bool>> spokenSoFar(const QPointer<QObject>& bridge) {
     const auto* recorder = qobject_cast<AnnounceBridge*>(bridge.data());
@@ -7500,11 +7536,22 @@ void SmokeProbe::check() {
             const int processed = report["processed"].toInt();
             const QString status = report["pauseStatus"].toString();
             if (m_copyJobStage == 24) {
+                // Both snapshotChanged and busyChanged queue checks for the same final state.
+                static bool terminalChecked = false;
+                if (terminalChecked) return;
                 if (job->property("busy").toBool() || report["phase"].toInt() != 4 || total <= 0
                     || processed <= 0 || processed >= total) {
                     if (!job->property("busy").toBool()) { finishSmoke(968); return; }
                     return;
                 }
+                terminalChecked = true;
+                // A retry must not rescue a broken click. Only repeat after its terminal report.
+                auto* copy = qobject_cast<hics::CopyJob*>(job);
+                if (!copy) { finishSmoke(965); return; }
+                copy->cancel();
+                const auto after = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8());
+                if (job->property("busy").toBool() || after.object() != report) { finishSmoke(965); return; }
+                std::fprintf(stderr, "PASS copyCancel terminal retry copied=%d\n", report["copied"].toInt(-1));
                 std::fprintf(stderr, "PASS: long copy pause/cancel: paused at %d/%d, held 2000 ms, resumed, cancelled at %d/%d; phase 4 partial report\n",
                              pausedAt, total, processed, total);
                 finishSmoke(0); return;
@@ -7522,24 +7569,38 @@ void SmokeProbe::check() {
                     pausedAt = processed;
                     pauseStage = 2;
                     pauseHold.restart();
+                    if (cancelProbe) {
+                        // Reuse the background capture and restore path while the worker is held.
+                        m_copyJobStage = 15;
+                        QTimer::singleShot(2000, Qt::PreciseTimer, this, &SmokeProbe::check);
+                        for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+                            QKeyEvent key(type, Qt::Key_Escape, Qt::NoModifier);
+                            QCoreApplication::sendEvent(window, &key);
+                        }
+                    }
                     std::fprintf(stderr, "PASS: long copy paused at %d/%d\n", processed, total);
                 }
                 return;
             } else if (pauseStage == 2) {
                 if (!job->property("busy").toBool() || processed != pausedAt) { finishSmoke(962); return; }
-                if (pauseHold.elapsed() < 2000) return;
-                if (!QMetaObject::invokeMethod(job, "requestPause", Q_ARG(bool, false))) { finishSmoke(963); return; }
-                pauseStage = 3;
-                std::fprintf(stderr, "PASS: long copy resumed after %lld ms pause\n",
-                             static_cast<long long>(pauseHold.elapsed()));
-                return;
+                if (!cancelProbe || m_copyJobStage == 3) {
+                    if (pauseHold.elapsed() < 2000) return;
+                    if (!QMetaObject::invokeMethod(job, "requestPause", Q_ARG(bool, false))) { finishSmoke(963); return; }
+                    pauseStage = 3;
+                    std::fprintf(stderr, "PASS: long copy resumed after %lld ms pause\n",
+                                 static_cast<long long>(pauseHold.elapsed()));
+                    return;
+                }
             } else if (pauseStage == 3 && cancelProbe) {
                 if (!job->property("busy").toBool()) { finishSmoke(964); return; }
                 if (status == "running" && processed > pausedAt) {
-                    if (!QMetaObject::invokeMethod(job, "cancel")) { finishSmoke(965); return; }
-                    // A second cancel must be harmless.
-                    QMetaObject::invokeMethod(job, "cancel");
+                    auto* stop = dialog->findChild<QQuickItem*>("copyCancel");
                     m_copyJobStage = 24;
+                    if (!dialog->property("opened").toBool() || dialog->property("cancelling").toBool()
+                        || !click(stop) || !dialog->property("cancelling").toBool() || stop->isEnabled()) {
+                        finishSmoke(965); return;
+                    }
+                    std::fprintf(stderr, "PASS copyCancel pressed after resume processed=%d\n", processed);
                     return;
                 }
                 return;
@@ -7563,13 +7624,11 @@ void SmokeProbe::check() {
         }
         if (m_copyJobStage == 15) {
             if (dialog->property("visible").toBool()) return;
-            if (longCopy && !backgroundTime.isValid()) {
+            if (longCopy && !cancelProbe && !backgroundTime.isValid()) {
                 backgroundTime.start();
                 if (qEnvironmentVariableIntValue("HICS_FM_TEST_COPY_PROGRESS_ONLY") == 1
-                    || qEnvironmentVariableIntValue("HICS_FM_TEST_COPY_PAUSE") == 1
-                    || qEnvironmentVariableIntValue("HICS_FM_TEST_COPY_CANCEL") == 1) {
-                    // Measure the transfer itself; the pause/cancel probe owns its
-                    // assertions and does not need background navigation.
+                    || pauseProbe) {
+                    // Measure the transfer itself without background navigation.
                     m_copyJobStage = 3;
                     return;
                 }
@@ -7602,6 +7661,7 @@ void SmokeProbe::check() {
             if (longCopy && !job->property("busy").toBool()) { finishSmoke(921); return; }
             m_copyJobStage = 3;
             std::fprintf(stderr, "PASS: reopened background copy\n");
+            if (cancelProbe) { QTimer::singleShot(0, this, &SmokeProbe::check); return; }
         }
         if (destination->property("busy").toBool() || destination->property("sorting").toBool()
             || destination->property("refreshing").toBool() || destination->property("creatingDirectory").toBool()
@@ -7684,11 +7744,14 @@ void SmokeProbe::check() {
                 m_copyJobStage=8;
                 QCoreApplication::sendEvent(window,&enter);return;
             }
-            const bool hide = qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_BACKGROUND") == 1;
+            // The cancellation probe minimizes during the pause, after the first progress frame.
+            const bool observe = longCopy && cancelProbe;
+            const bool hide = !observe && qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_BACKGROUND") == 1;
             m_copyJobStage = hide ? 15 : 3;
+            if (observe) observeCopyProgress(window, dialog, job);
             if (!click(root->findChild<QQuickItem*>("copyStart"))) { finishSmoke(254); return; }
+            if ((hide || observe) && !job->property("busy").toBool()) { finishSmoke(917); return; }
             if (hide) {
-                if (!job->property("busy").toBool()) { finishSmoke(917); return; }
                 QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
                 QKeyEvent release(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier);
                 QCoreApplication::sendEvent(window, &press);
@@ -9136,22 +9199,86 @@ void SmokeProbe::check() {
                 m_detectStage = 1;
                 return;
             }
+            auto* start = root->findChild<QQuickItem*>("detectTypeButton");
+            auto* stop = root->findChild<QQuickItem*>("cancelTypeDetection");
+            auto* progress = root->findChild<QQuickItem*>("mimeDetectionProgress");
+            auto* field = root->findChild<QQuickItem*>("propertiesTypeField");
+            if (!start || !stop || !progress || !field) { finishSmoke(701); return; }
+            auto clickMime = [&](QQuickItem* item) {
+                if (!item->isVisible() || !item->isEnabled() || item->window() != window) return false;
+                const auto point = item->mapToScene(item->boundingRect().center());
+                QMouseEvent down(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent up(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &down);
+                QCoreApplication::sendEvent(window, &up);
+                return true;
+            };
+            const auto detecting = [&] { return metadata->property("typeDetecting").toBool(); };
             if (m_detectStage == 1) {
                 if (metadata->property("busy").toBool()) return;
+                m_detectOriginalType = metadata->property("fileType").toString();
+                m_detectOriginalIcon = metadata->property("iconSymbol").toString();
                 if (metadata->property("displayName").toString() != QStringLiteral("hdr")
-                    || metadata->property("fileType").toString() == rowType) {
-                    qWarning() << "detect-type initial state wrong" << metadata->property("fileType") << rowType;
-                    finishSmoke(700); return;
-                }
-                auto* button = root->findChild<QQuickItem*>("detectTypeButton");
-                if (!button || !button->isVisible() || !button->isEnabled()
-                    || !QMetaObject::invokeMethod(button, "clicked")) {
-                    finishSmoke(701); return;
-                }
+                    || m_detectOriginalType == rowType || stop->isVisible()) { finishSmoke(700); return; }
+                m_detectIdleText = start->property("text").toString();
+                m_detectClock.start();
+                if (!clickMime(start) || !detecting()) { finishSmoke(701); return; }
                 m_detectStage = 2;
                 return;
             }
-            if (metadata->property("typeDetecting").toBool()) return;
+            if (m_detectClock.elapsed() > 6000) { finishSmoke(704); return; }
+            if (m_detectStage == 2) {
+                const bool motion = qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") != 1;
+                if (!detecting() || start->isEnabled() || !stop->isVisible() || !stop->isEnabled()
+                    || start->property("text").toString().isEmpty()
+                    || start->property("text").toString() == m_detectIdleText
+                    || progress->property("running").toBool() != motion) { finishSmoke(705); return; }
+                const auto image = window->grabWindow();
+                const auto ns = m_detectClock.nsecsElapsed();
+                if (image.isNull() || ns > 200000000 || window->width() <= 0) { finishSmoke(706); return; }
+                const auto scale = double(image.width()) / window->width();
+                for (auto* item : {start, stop}) {
+                    const auto rect = item->mapRectToScene(item->boundingRect());
+                    const QRect pixels = QRectF(rect.topLeft() * scale, rect.size() * scale).toAlignedRect();
+                    if (pixels.isEmpty() || !image.rect().contains(pixels)) { finishSmoke(707); return; }
+                    bool painted = false;
+                    for (int y = pixels.top(); !painted && y <= pixels.bottom(); ++y)
+                        for (int x = pixels.left(); x <= pixels.right(); ++x)
+                            if (image.pixel(x, y) != image.pixel(pixels.center())) { painted = true; break; }
+                    if (!painted) { finishSmoke(708); return; }
+                }
+                if (!image.save(m_output + ".mime-progress.png")) { finishSmoke(709); return; }
+                std::fprintf(stderr, "MIME progress frame ns=%lld\n", static_cast<long long>(ns));
+                m_detectStage = 3;
+                return;
+            }
+            if (m_detectStage == 3) {
+                if (!detecting()) { finishSmoke(710); return; }
+                if (m_detectClock.elapsed() <= 200 || metadata->property("mimeProbePhase").toInt() != 1) return;
+                if (!QMetaObject::invokeMethod(metadata, "calculateChecksum")
+                    || !metadata->property("checking").toBool() || !clickMime(stop)
+                    || detecting() || stop->isVisible() || progress->isVisible()
+                    || !metadata->property("checking").toBool()) { finishSmoke(711); return; }
+                m_detectStage = 4;
+                return;
+            }
+            if (m_detectStage == 4) {
+                if (metadata->property("mimeProbePhase").toInt() != 2 || metadata->property("checking").toBool()) return;
+                if (detecting() || metadata->property("fileType").toString() != m_detectOriginalType
+                    || start->property("text").toString() != m_detectIdleText
+                    || field->property("value").toString() != m_detectOriginalType
+                    || metadata->property("iconSymbol").toString() != m_detectOriginalIcon
+                    || !metadata->property("typeDetectionError").toString().isEmpty()
+                    || metadata->property("checksum").toString() != qEnvironmentVariable("HICS_FM_TEST_HDR_CRC")
+                    || metadata->property("checksum").toString().isEmpty()) { finishSmoke(712); return; }
+                if (!clickMime(start) || !detecting()) { finishSmoke(713); return; }
+                m_detectStage = 5;
+                return;
+            }
+            if (detecting()) return;
+            if (stop->isVisible() || progress->isVisible() || field->property("value").toString() != rowType) {
+                finishSmoke(714); return;
+            }
             if (metadata->property("fileType").toString() != rowType
                 || metadata->property("iconSymbol").toString() != rowIcon
                 || !metadata->property("typeDetectionError").toString().isEmpty()) {
@@ -9165,8 +9292,9 @@ void SmokeProbe::check() {
                 finishSmoke(703); return;
             }
             std::fprintf(stderr, "PASS detect type: hdr content type %s\n", qPrintable(rowType));
+            std::fprintf(stderr, "PASS MIME cancel: stale reply rejected, sibling CRC32C intact, PNG retry applied\n");
             m_detectChecked = true;
-            m_detectStage = 3;
+            m_detectStage = 6;
             return;
         }
         if (m_propertiesStage == 1 && m_propertiesMetaChecked && !m_propertiesToggleChecked) {

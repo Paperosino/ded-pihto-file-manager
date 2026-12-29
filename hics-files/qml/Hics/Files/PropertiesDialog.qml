@@ -293,6 +293,15 @@ Dialog {
                                      !metadata.typeDetecting && !metadata.saving &&
                                      !metadata.aclSaving
                         }
+                        BusyIndicator {
+                            objectName: "mimeDetectionProgress"
+                            Layout.preferredWidth: Theme.space2XL
+                            Layout.preferredHeight: Theme.space2XL
+                            Layout.alignment: Qt.AlignVCenter
+                            visible: metadata.typeDetecting && !Theme.reducedMotion
+                            running: visible
+                            Accessible.ignored: true
+                        }
                         ToolbarButton {
                             onClicked: metadata.cancelTypeDetection()
                             objectName: "cancelTypeDetection"

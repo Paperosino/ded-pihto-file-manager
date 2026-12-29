@@ -664,6 +664,8 @@ with ExitStack() as link_stack, tempfile.TemporaryDirectory(prefix="hics-fm-smok
         environment["HICS_FM_TEST_ACL_DEFAULT"] = "1"
     if detect_type_probe:
         environment["HICS_FM_TEST_DETECT_TYPE"] = "1"
+        import mime_progress
+        environment["HICS_FM_TEST_HDR_CRC"] = mime_progress.crc32c((home / "hdr").read_bytes())
     if capability_probe:
         environment["HICS_FM_TEST_REAL_CAPABILITY"] = "1"
         environment["HICS_FM_TEST_CAPABILITY_PERMITTED"] = "cap_setuid,cap_net_bind_service"
@@ -1110,13 +1112,9 @@ argv=[{literal="60"}]
         if "PICKER verified" not in result.stderr or dict(history) != {"images": home.as_uri(), "documents": (home / "folder").as_uri()}:
             raise SystemExit(f"picker history mismatch: {history!r}, {result.stderr}")
     if copy_cancel_probe:
-        fixture_check("PASS: long copy pause/cancel" in result.stderr,
-                      invariant="long cancel probe did not report phase-4 partial result")
-        copied = list((home / "folder").glob("payload-*.bin"))
-        fixture_check(0 < len(copied) < payload_count,
-                      invariant=f"cancel left {len(copied)} of {payload_count} payload files")
-        fixture_check(not list((home / "folder").glob(".hics-copy-*")),
-                      invariant="cancelled copy left a staging directory")
+        import copy_cancel_fixture
+        for marker in copy_cancel_fixture.verify(home, payload_count, result.stderr):
+            print(marker)
         print("PASS: long real copy paused at half, held 2000 ms, resumed, cancelled twice; partial target")
         raise SystemExit(0)
     if copy_pause_probe:
@@ -1812,7 +1810,8 @@ argv=[{literal="60"}]
             raise SystemExit("ACL default apply did not produce user:nobody:rw- and mask::rw-\n" + listing.stdout)
         print("PASS: default ACL editor applied user:nobody:rw- and mask::rw- on the folder")
     if detect_type_probe:
-        fixture_check(Path(str(output) + ".detect-type.png").exists(), invariant="Detect type frame missing")
+        ns = mime_progress.verify(output, result.stderr)
+        print(f"PASS UX-003 MIME progress_ns={ns} cancel stale-rejected sibling-crc32c retry-png")
         print("PASS: properties Detect type used content magic for extensionless hdr")
     if capability_probe:
         raw = os.getxattr(home / "file2.txt", "security.capability")

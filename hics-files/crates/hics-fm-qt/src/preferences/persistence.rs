@@ -175,6 +175,28 @@ pub(super) fn save_setting(path: &Path, change: Change) -> Result<Policies, Fail
     save_setting_until(path, change, &|| false)
 }
 
+// A cancellation during stage sync still precedes publication. Never turn a
+// successful rename or a directory sync error into a reported cancellation.
+fn publish_config(
+    transaction: Document<'_>,
+    data: &[u8],
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), Failure> {
+    checkpoint(cancelled)?;
+    let mut stopped = None;
+    let result = transaction.publish_checked(data, || {
+        stopped = checkpoint(cancelled).err();
+        if stopped.is_some() {
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
+        Ok(())
+    });
+    result.map_err(|error| match stopped {
+        Some(reason) if error.kind() == std::io::ErrorKind::Interrupted => reason,
+        _ => Failure::new("write", error),
+    })
+}
+
 fn checkpoint(cancelled: &dyn Fn() -> bool) -> Result<(), Failure> {
     if cancelled() {
         return Err(Failure::new("cancelled", "preferences write cancelled"));
@@ -239,8 +261,7 @@ pub(super) fn save_setting_until(
     if encoded.len() as u64 > MAX_CONFIG_BYTES {
         return Err(Failure::new("write", "updated config.toml would exceed 1 MiB"));
     }
-    checkpoint(cancelled)?;
-    transaction.publish(encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
+    publish_config(transaction, encoded.as_bytes(), cancelled)?;
     Ok(policies(&document))
 }
 
@@ -349,11 +370,9 @@ pub(super) fn rename_presets_until(
         if encoded.len() as u64 > MAX_CONFIG_BYTES {
             return Err(Failure::new("write", "updated configuration exceeds 1 MiB"));
         }
-        checkpoint(cancelled)?;
-        transaction
-            .ok_or_else(|| Failure::new("write", "missing preset transaction"))?
-            .publish(encoded.as_bytes())
-            .map_err(|error| Failure::new("write", error))?;
+        let transaction =
+            transaction.ok_or_else(|| Failure::new("write", "missing preset transaction"))?;
+        publish_config(transaction, encoded.as_bytes(), cancelled)?;
     }
     let mut output = Vec::new();
     for preset in presets.iter().take(64) {

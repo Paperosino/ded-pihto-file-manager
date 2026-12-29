@@ -1,4 +1,5 @@
 // Delay the return of a real read on the disposable report inode only.
+#include "../../crates/hics-fm-qt/cpp/smoke_result.h"
 #include <QClipboard>
 #include <QElapsedTimer>
 #include <QGuiApplication>
@@ -26,7 +27,7 @@ static std::atomic<qint64> frameAt{-1};
 static void require(bool ok, const char *what) {
     if (!ok) {
         fprintf(stderr, "FAIL report stage=%d gate=%d %s\n", stage, gate.load(), what);
-        std::_Exit(91);
+        std::_Exit(smokeResult(91));
     }
 }
 
@@ -53,6 +54,17 @@ extern "C" ssize_t read(int fd, void *data, size_t count) {
     errno = saved;
     return n;
 }
+
+static bool oldReaderOpen() {
+    struct stat st{}, fixture{};
+    require(!stat(std::getenv("REPORT_FIXTURE"), &fixture), "fixture disappeared");
+    if (!fstat(oldFd.load(), &st))
+        return st.st_dev == fixture.st_dev && st.st_ino == fixture.st_ino;
+    require(errno == EBADF, "unexpected old descriptor failure");
+    return false;
+}
+
+#include "operations.h"
 
 static void start() {
     auto timer = new QTimer(qApp);
@@ -87,7 +99,13 @@ static void start() {
                 }
                 if (model->property("busy").toBool() || !w->isExposed()) return;
             }
+            if (action == "search" || action == "page" || action == "export") {
+                timer->stop();
+                reportOperation(w, dialog, job, action, click);
+                return;
+            }
             if (action == "review") {
+                static ProgressFrame progress;
                 auto review = w->findChild<QObject *>("recoveryModel");
                 if (!review) return;
                 const auto entries = review->property("entries").toString();
@@ -97,6 +115,16 @@ static void start() {
                     if (model->property("busy").toBool() || busy) return;
                     require(entries.isEmpty(), "expected an unopened review");
                     gate = -1;
+                    progress.start(w, [w](const char *name) -> QQuickItem * {
+                        auto *item = w->findChild<QQuickItem *>(name);
+                        if (!item || (!std::strcmp(name, "reviewJournalClose")
+                            && (!item->hasActiveFocus() || item->property("text").toString() != "Close")))
+                            return nullptr;
+                        for (auto *node = item; node; node = node->parentItem())
+                            if (node->opacity() <= 0) return nullptr;
+                        return item;
+                    }, "reviewJournalProgress", "reviewJournalClose",
+                       QStringLiteral("Reading and writing the journal…"));
                     click(w->findChild<QQuickItem *>("recoveryButton"));
                     break;
                 case 1:
@@ -104,19 +132,25 @@ static void start() {
                     require(busy && entries.isEmpty(), "review not held before delivery");
                     elapsed.start();
                     break;
-                case 2:
-                    if (elapsed.elapsed() < 200) return;
+                case 2: {
+                    if (elapsed.elapsed() < 230) return;
+                    require(progress.heldPastDeadline(), "missing journal progress frame");
+                    auto *exit = w->findChild<QQuickItem *>("reviewJournalClose");
+                    require(exit && exit->hasActiveFocus() && exit->isEnabled()
+                            && exit->isVisible(), "unavailable journal exit");
                     require(busy && w->grabWindow().save("../pending.png"), "review capture");
                     QTest::keyClick(w, Qt::Key_Escape);
                     break;
+                }
                 case 3:
                     if (dialog->property("visible").toBool()) return;
+                    require(!busy && entries.isEmpty(), "Escape did not detach journal read");
                     gate = 0;
                     released = 1;
                     released.notify_all();
                     break;
                 case 4:
-                    if (busy) return;
+                    if (busy || oldReaderOpen()) return;
                     require(entries.isEmpty(), "closed review published late journal rows");
                     click(w->findChild<QQuickItem *>("recoveryButton"));
                     break;
@@ -125,6 +159,7 @@ static void start() {
                     require(entries.contains(QStringLiteral("01D39ZY06FGSCTVN4T2V9PKHFZ")),
                             "fresh review did not show pending fixture");
                     timer->stop();
+                    progress.report("review", "escape");
                     fprintf(stderr, "PASS report cancellation review late delivery suppressed\n");
                     qApp->quit();
                     return;
@@ -191,13 +226,7 @@ static void start() {
                 if (gate != 2) return;
                 released = 1;
                 released.notify_all();
-                struct stat st{}, fixture{};
-                require(!stat(std::getenv("REPORT_FIXTURE"), &fixture), "report disappeared");
-                if (!fstat(oldFd.load(), &st)) {
-                    if (st.st_dev == fixture.st_dev && st.st_ino == fixture.st_ino) return;
-                } else {
-                    require(errno == EBADF, "unexpected old descriptor failure");
-                }
+                if (oldReaderOpen()) return;
                 require(oldReads == 1, "cancelled reader consumed another block");
                 break;
             }

@@ -9,6 +9,8 @@ from cancellation_contract import OPERATIONS
 
 TRANSCRIPTS = {
     "script:long-cancel": (
+        "UX003 copy button ready_ns=1 frame_ns=200000000",
+        "PASS copyCancel button phase=4 sources=514 copied=3 verified bytes and cleanup",
         "PASS: long real copy paused at half, held 2000 ms, resumed, cancelled twice; partial target",
     ),
     "script:gvfs-deadline": (
@@ -66,6 +68,10 @@ class CancellationContract(unittest.TestCase):
             for i, marker in enumerate(markers):
                 others = markers[:i] + markers[i + 1:]
                 for replacement in ("", "noise", "FAIL " + marker, marker + "0", *others[:1]):
+                    if stage == "script:long-cancel" and i < 2:
+                        with self.assertRaises(ValueError):
+                            audit_script(stage, "\n".join((*others, replacement)))
+                        continue
                     with self.subTest(stage=stage, missing=marker, replacement=replacement):
                         with self.assertRaisesRegex(ValueError, "missing exact marker") as error:
                             audit_script(stage, "\n".join((*others, replacement)))

@@ -53,15 +53,6 @@ Dialog {
             reasons.push(qsTr("Could not save file capabilities: insufficient permissions."));
         return reasons.join("\n");
     }
-    objectName: "recoveryDialog"
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(700, parent ? parent.width - 32 : 700)
-    height: Math.min(640, parent ? parent.height - 32 : 640)
-    padding: Theme.dialogInset
-    modal: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    font.family: Theme.fontFamily
     property string requestedOperation: ""
     property bool locatingReview: false
     function openReview(op) {
@@ -90,13 +81,17 @@ Dialog {
             return;
         }
     }
-    onOpened: {
+    // Start the read with the popup, without spending its progress budget
+    // waiting for the opening transition. Focus still requires an open dialog.
+    onAboutToShow: {
         confirmId = "";
         locatingReview = !!requestedOperation;
         if (requestedOperation)
             recovery.loadRetainedPage(0);
         else
             recovery.refresh();
+    }
+    onOpened: {
         closeButton.forceActiveFocus();
         Qt.callLater(revealRequested);
     }
@@ -107,6 +102,15 @@ Dialog {
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
     }
+    objectName: "recoveryDialog"
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(700, parent ? parent.width - 32 : 700)
+    height: Math.min(640, parent ? parent.height - 32 : 640)
+    padding: Theme.dialogInset
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    font.family: Theme.fontFamily
     Connections {
         function onBusyChanged() {
             if (!recovery.busy && dialog.requestedOperation)
@@ -200,6 +204,7 @@ Dialog {
             }
         }
         Label {
+            objectName: "reviewJournalProgress"
             visible: recovery.busy
             text: qsTr("Reading and writing the journal…")
             color: Theme.mOnSurface
@@ -598,6 +603,7 @@ Dialog {
             ToolbarButton {
                 id: closeButton
                 onClicked: dialog.close()
+                objectName: "reviewJournalClose"
                 text: qsTr("Close")
             }
         }

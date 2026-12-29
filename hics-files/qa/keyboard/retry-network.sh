@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+mode=${3:-download}
+case "$mode" in download|button|escape) ;; *) exit 2 ;; esac
 app=$(realpath -e "$1")
 mkdir -- "$2"
 out=$(realpath -e "$2")
@@ -20,6 +22,12 @@ timeout -k 3 90 bwrap --die-with-parent --unshare-all --new-session --cap-drop A
     --bind "$work/storage" /var/tmp --bind "$work/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state XDG_CACHE_HOME=/work/cache \
     XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run \
-    TMPDIR=/work/run PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen \
+    DAV_MODE="$mode" TMPDIR=/work/run PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen \
     QT_QUICK_BACKEND=software PYTHONPATH=/scripts python3 -B /fixture.py
-echo 'PASS keyboard DAV interrupted download waiting and manual retry'
+if [[ $mode == download ]]; then
+    echo 'PASS keyboard DAV interrupted download waiting and manual retry'
+elif [[ $mode == button ]]; then
+    echo 'PASS UX003 network davs button disconnected retry'
+else
+    echo 'PASS UX003 network davs escape late-attempt retry'
+fi

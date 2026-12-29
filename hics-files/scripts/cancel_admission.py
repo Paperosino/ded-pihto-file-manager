@@ -103,6 +103,7 @@ WORKERS = {
         "model::navigation::tests::late_volume_reply_cannot_reenable_mutations",
         "batch_rename::tests::cancelled_batch_undo_keeps_receipt_until_worker_finishes",
         "bookmarks::import::tests::cancelled_xbel_import_stops_between_records",
+        "bookmarks::tests::cancelled_synced_bookmark_stage_preserves_old_or_absent_target",
         "bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock",
         "copy_job::conflicts::tests::comparison_previews_without_mutations_and_preserves_links",
         "copy_job::conflicts::tests::duplicate_raw_names_and_dangling_link_are_conflicts",
@@ -207,8 +208,19 @@ ENGINE = (
     "script:cancel-mkdir", "script:cancel-copy-window",
 )
 PRODUCT = (
+    "script:places-progress",
+    "rust:hics-fm-qt:bookmarks::tests::cancelled_synced_bookmark_stage_preserves_old_or_absent_target",
+    "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock",
+    "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
+    "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
+    "script:report-operations", "script:mime-normal", "script:mime-reduced",
+    "rust:hics-fm-qt:properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work",
+    "script:search-cancel-frame",
+    "script:settings-stop",
+    "rust:hics-fm-qt:preferences::tests::cancelled_preferences_and_presets_keep_committed_policy",
+    "script:archive-progress", "script:network-connect-button", "script:network-connect-escape",
     "script:quickview-progress",
-    "script:templates-progress", "script:ownership-kvm-cancel",
+    "script:recent-progress", "script:templates-progress", "script:ownership-kvm-cancel",
     "gui:VIEWS", "gui:TRASH", "gui:REPORT", "gui:RECOVERY", "gui:RECENT", "gui:PATTERN",
     "gui:PLACES", "gui:PREFERENCES", "gui:PERMISSIONS", "gui:ACL", "gui:MIME",
     "gui:CONFLICT_DECISIONS", "gui:STORAGE", "gui:SPLIT", "script:ux-cancel-frames",
@@ -238,8 +250,19 @@ def commands(out, binary, cases, selected):
     alternate = "ru" if "OWNER" in cases else "en"
     return {
         "script:report-cancel": ["bash", "qa/report-cancel/run.sh", binary, out/"report-cancel"],
+        "script:places-progress": ["bash", "qa/places-progress/run.sh", binary, out/"places-progress"],
+        "script:report-operations": ["bash", "qa/report-cancel/run.sh", binary, out/"report-operations", "operations"],
+        **{f"script:mime-{name}": ["env", f"HICS_FM_REDUCED_MOTION={flag}", "HICS_FM_SMOKE_PROPERTIES=1",
+                                 "HICS_FM_SMOKE_DETECT_TYPE=1", *py, "scripts/gui-smoke.py", "--binary", binary,
+                                 "--output", out/f"mime-{name}.png"] for flag, name in enumerate(("normal", "reduced"))},
         "script:review-cancel": ["bash", "qa/report-cancel/run.sh", binary, out/"review-cancel", "review"],
         "script:quickview-progress": ["bash", "qa/ux-preview/run.sh", binary, out/"quickview-progress"],
+        "script:search-cancel-frame": ["bash", "qa/search-cancel/run.sh", binary, out/"search-cancel-frame"],
+        "script:settings-stop": ["bash", "qa/ux-settings/run.sh", binary, out/"settings-stop"],
+        "script:archive-progress": [*py, "qa/archive-progress/run.py", binary, out/"archive-progress"],
+        **{f"script:network-connect-{mode}": ["bash", "qa/keyboard/retry-network.sh", binary,
+                                           out/f"network-connect-{mode}", mode] for mode in ("button", "escape")},
+        "script:recent-progress": ["bash", "qa/recent-progress/run.sh", binary, out/"recent-progress"],
         "script:templates-progress": ["bash", "qa/template-cancel/run.sh", binary, out/"templates-progress"],
         "script:restore-progress": ["bash", "qa/restore-progress/run.sh", binary, out/"restore-progress"],
         "script:permissions-progress": ["bash", "qa/permissions-progress/run.sh", binary, out/"permissions-progress"],
@@ -271,6 +294,7 @@ def commands(out, binary, cases, selected):
 
 MARKERS = {
     "script:review-cancel": ("PASS report cancellation review late delivery suppressed",),
+    "script:recent-progress": ("PASS recent button cancel and retry", "PASS recent escape cancel and retry"),
     "script:templates-progress": ("PASS template button cancel and retry", "PASS template escape cancel and retry"),
     "script:restore-progress": ("PASS restore cancellation button", "PASS restore cancellation escape"),
     "script:permissions-progress": tuple("PASS permissions late cancel " + kind
@@ -300,7 +324,8 @@ SPECIAL_TESTS = {
     "script:cancel-create-file": (PUBLICATION,),
     "script:cancel-mkdir": (PUBLICATION,),
 }
-STAGES = {"script:quickview-progress", *MARKERS, *SPECIAL_TESTS, "script:report-cancel", "script:ux-cancel-frames"}
+STAGES = {"script:places-progress", "script:report-operations", "script:mime-normal", "script:mime-reduced",
+          "script:search-cancel-frame", "script:settings-stop", "script:archive-progress", "script:network-connect-button", "script:network-connect-escape", "script:quickview-progress", *MARKERS, *SPECIAL_TESTS, "script:report-cancel", "script:ux-cancel-frames"}
 
 
 def require(value, message):
@@ -385,7 +410,54 @@ def audit(stage, text):
 
     for marker in MARKERS.get(stage, ()):
         require(lines.count(marker) == 1, f"{stage}: missing or duplicate {marker}")
-    if stage == "script:quickview-progress":
+    if stage == "script:places-progress":
+        require(lines, "no places evidence")
+        check = runpy.run_path(str(Path(__file__).resolve().parents[1] / "qa/places-progress/check.py"))
+        check["verify_summary"](lines)
+    elif stage in ("script:mime-normal", "script:mime-reduced"):
+        event, = values("PASS UX-003 MIME progress_ns=")
+        stamp = re.fullmatch(r"([0-9]+) cancel stale-rejected sibling-crc32c retry-png", event)
+        require(stamp and 0 < int(stamp[1]) <= 200_000_000, "invalid MIME cancellation proof")
+        require(lines.count("PASS: properties Detect type used content magic for extensionless hdr") == 1,
+                "missing MIME positive control")
+    elif stage in ("script:report-operations", "script:review-cancel"):
+        records = [line for line in lines if line.startswith(("UX003 review", "PASS report cancellation"))]
+        review = stage == "script:review-cancel"
+        require(len(records) == (2 if review else 3), "missing or duplicate report evidence")
+        verify = runpy.run_path(str(Path(__file__).resolve().parents[1] / "qa/report-cancel/check.py"))["verify"]
+        if review:
+            verify("review", text)
+        else:
+            for mode, line in zip(("search", "page", "export"), records, strict=True):
+                verify(mode, line)
+    elif stage == "script:search-cancel-frame":
+        trace = runpy.run_path(str(Path(__file__).resolve().parents[1] / "qa/search-cancel/verify.py"))["trace"]
+        records = [line for line in lines if line.startswith(("HELD ", "UX003 ", "CANCEL ", "RETRY ", "REPLACE ", "PASS "))]
+        require(len(records) == 13 and records[-1] == "PASS UX003 search button escape frame retry stale-reply",
+                "missing search cancellation events")
+        for mode, group in (("button", records[:6]), ("escape", records[6:12])):
+            pid = re.search(r" pid=([0-9]+) ", group[0])
+            require(pid, "missing held worker")
+            trace("\n".join(group), mode, pid[1])
+    elif stage == "script:settings-stop":
+        records = [line for line in lines if line.startswith(("HELD settings ", "UX003 ", "PASS settings "))]
+        require(len(records) == 12, "incomplete settings proof")
+        for mode in ("setting", "save", "remove", "compare"):
+            hold = re.fullmatch(rf"HELD settings {mode} duration_ns=([0-9]+)", records.pop(0))
+            require(hold and int(hold[1]) > 200_000_000, f"invalid settings hold {mode}")
+            frame_deadline(records.pop(0), f"UX003 settings {mode}")
+            require(records.pop(0) == f"PASS settings {mode} cancel and retry", f"missing settings retry {mode}")
+    elif stage == "script:archive-progress":
+        archive_progress(lines)
+    elif stage.startswith("script:network-connect-"):
+        mode = stage.rsplit("-", 1)[1]
+        records = [line for line in lines if line.startswith(("UX003 ", "PASS UX003 "))]
+        outcome = "disconnected" if mode == "button" else "late-attempt"
+        require(len(records) == 3 and records[-1] == f"PASS UX003 network davs {mode} {outcome} retry",
+                "missing or duplicate connection progress")
+        frame_deadline(records[0], f"UX003 davs {mode}")
+        frame_deadline(records[1], "UX003 davs retry")
+    elif stage == "script:quickview-progress":
         verify = runpy.run_path(str(Path(__file__).resolve().parents[1] / "qa/ux-preview/check.py"))["verify"]
         summary = "PASS UX003 QuickView control escape mouse worker-exit next-frame"
         require(lines.count(summary) == 1 and lines[-1] == summary, "missing or duplicate preview summary")
@@ -402,7 +474,7 @@ def audit(stage, text):
             require(lines.count(f"test {test} ... ok") == 1, f"{stage}: missing or duplicate test {test}")
         summary, = values("test result: ")
         require(summary.startswith(f"ok. {len(expected)} passed; 0 failed; 0 ignored;"), summary)
-    elif stage in ("script:report-cancel", "script:permissions-progress", "script:restore-progress", "script:templates-progress"):
+    elif stage in ("script:report-cancel", "script:permissions-progress", "script:restore-progress", "script:templates-progress", "script:recent-progress"):
         if stage == "script:report-cancel":
             prefix, actions = "PASS report cancellation", ("button", "escape")
         else:
@@ -456,3 +528,32 @@ def audit(stage, text):
                 ready, frame = map(int, stamp.split())
                 minimum = 1 if group == "trash-cancel" else 175_000_000
                 require(minimum <= ready <= frame <= 200_000_000, f"{group}/{mode}: {stamp}")
+
+
+def frame_deadline(line, name):
+    stamp = re.fullmatch(re.escape(name) + r" ready_ns=([0-9]+) frame_ns=([0-9]+)", line)
+    require(stamp and 0 < int(stamp[1]) <= int(stamp[2]) <= 200_000_000,
+            f"missing or late frame for {name}: {line}")
+
+
+def copy_progress(text, summary):
+    rows = [s for s in text.splitlines() if s.startswith(("UX003 ", "PASS copyCancel", "PASS: long real copy"))]
+    require(len(rows) == 3 and rows[-1] == summary, "missing or duplicate copy evidence")
+    frame_deadline(rows[0], "UX003 copy button")
+    counts = re.fullmatch(r"PASS copyCancel button phase=4 sources=([0-9]+) copied=([0-9]+) verified bytes and cleanup", rows[1])
+    require(counts and 514 <= int(counts[1]) <= 1026 and 0 < int(counts[2]) < int(counts[1]),
+            "invalid partial copy result")
+
+
+def archive_progress(lines):
+    rows = [s for s in lines if "UX003 archive" in s or "HOLD archive" in s or "PASS archive" in s]
+    require(len(rows) == 25 and rows[-1] == "PASS archive-progress 8/8 real-sync cancelled before publication",
+            "expected complete archive proof")
+    for mode in ("tar", "aes", "add-tar", "add-zip"):
+        for reduced, motion in enumerate(("normal", "reduced")):
+            prefix = f"{mode}-{motion}"
+            frame_deadline(rows.pop(0), f"{prefix} UX003 archive {mode}")
+            hold = re.fullmatch(rf"{prefix} HOLD archive {mode} after_sync_ns=([0-9]+) reduced={reduced}", rows.pop(0))
+            require(hold and int(hold[1]) > 200_000_000, f"invalid sync hold {prefix}")
+            require(rows.pop(0) == f"{prefix} PASS archive {mode} sync-held UI-stop status=3 unpublished part-removed",
+                    f"incomplete archive stop {prefix}")

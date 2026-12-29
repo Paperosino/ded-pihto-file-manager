@@ -412,8 +412,9 @@ Dialog {
                     compact: dialog.width < 560
                     visible: dialog.canCompare && dialog.conflictsLeft > 0
                     objectName: "copyCompare"
-                    text: dialog.comparing ? qsTr("Hide comparison") : qsTr("Compare")
-                    symbol: "compare_arrows"
+                    text: !dialog.comparing ? qsTr("Compare") : job.conflictDetail.length ?
+                                              qsTr("Hide comparison") : qsTranslate("PropertiesDialog", "Cancel")
+                    symbol: dialog.comparing && !job.conflictDetail.length ? "close" : "compare_arrows"
                 }
                 ToolbarButton {
                     onClicked: dialog.showComparison(dialog.pairIndex - 1)
@@ -459,6 +460,7 @@ Dialog {
                 visible: dialog.comparing
                 Label {
                     Layout.fillWidth: true
+                    objectName: "copyComparisonProgress"
                     visible: !dialog.pair
                     text: job.conflictDetail.length ? qsTr(
                                                           "Comparison unavailable. Refresh the folder.") :

@@ -2,9 +2,12 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 from pathlib import Path
+import re
 import select
+import ssl
 import subprocess
 import threading
+import time
 
 BODY = bytes(range(251)) * 131
 LISTING = b'''<?xml version="1.0"?>
@@ -12,6 +15,33 @@ LISTING = b'''<?xml version="1.0"?>
 <d:propstat><d:prop><d:resourcetype/><d:getetag>"v1"</d:getetag></d:prop>
 <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>'''
 EXPECTED = ["list", "drop-after-7", "gui-event", "resume-503", "keyboard", "restart"]
+
+
+MODE = os.environ.get("DAV_MODE", "download")
+
+
+def verify_connect(work, trace):
+    outcome = "disconnected" if MODE == "button" else "late-attempt"
+    if trace != ["held", "cancel", outcome, "retry", "published"]:
+        raise ValueError(f"unexpected connection trace {trace}")
+    log = (work / "app.log").read_text(errors="replace")
+    if ("hics-fm-qml:" in log or "Ambiguous shortcut" in log or
+            log.splitlines().count("DAV connection retry complete") != 1):
+        raise ValueError("invalid connection log")
+    frames = [line for line in log.splitlines() if line.startswith("UX003 ")]
+    if len(frames) != 2:
+        raise ValueError("missing or duplicate progress frame")
+    for action, line in zip((MODE, "retry"), frames):
+        timing = re.fullmatch(rf"UX003 davs {action} ready_ns=(\d+) frame_ns=(\d+)", line)
+        if not timing or not 0 < int(timing[1]) <= int(timing[2]) <= 200_000_000:
+            raise ValueError(f"invalid progress timing {line}")
+        print(line)
+    home = work / "home"
+    if list(home.iterdir()) != [home / "neighbor"] or (home / "neighbor").read_bytes() != b"untouched\n":
+        raise ValueError("unexpected local change")
+    for name in (MODE, "retry", "listed"):
+        if not (work / (name + ".png")).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("missing network frame")
 
 
 def verify(work, trace):
@@ -59,10 +89,47 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PROPFIND(self):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        if self.path != "/docs/" or self.headers.get("Depth") != "1" or self.server.trace:
+        if self.path != "/docs/" or self.headers.get("Depth") != "1":
+            return self.reject()
+        if MODE != "download":
+            return self.connect_probe()
+        if self.server.trace:
             return self.reject()
         self.server.trace.append("list")
         self.reply(207, LISTING)
+
+    def connect_probe(self):
+        trace = self.server.trace
+        first = not trace
+        outcome = "disconnected" if MODE == "button" else "late-attempt"
+        if not first and trace != ["held", "cancel", outcome]:
+            return self.reject()
+        label = "held" if first else "retry"
+        trace.append(label)
+        start = time.monotonic_ns()
+        Path("/work", label).touch(exist_ok=False)
+        if not self.event(b"C" if first else b"R", 15) or time.monotonic_ns() - start <= 200_000_000:
+            return self.reject()
+        if first:
+            trace.append("cancel")
+            if MODE == "button":
+                self.connection.settimeout(3)
+                try:
+                    if self.connection.recv(1):
+                        return self.reject()
+                except (ConnectionResetError, ssl.SSLEOFError):
+                    pass
+                trace.append("disconnected")
+                Path("/work/disconnected").touch(exist_ok=False)
+                return
+            try:
+                self.reply(207, LISTING.replace(b"remote.txt", b"stale.txt"))
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, ssl.SSLEOFError):
+                pass
+            trace.append("late-attempt")
+        else:
+            self.reply(207, LISTING)
+            trace.append("published")
 
     def do_GET(self):
         trace = self.server.trace
@@ -109,7 +176,7 @@ def main():
             thread.join()
             os.close(server.events)
             (work / "trace.log").write_text("\n".join(server.trace) + "\n")
-        verify(work, server.trace)
+        (verify if MODE == "download" else verify_connect)(work, server.trace)
 
 
 if __name__ == "__main__":

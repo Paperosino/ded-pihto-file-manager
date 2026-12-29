@@ -549,14 +549,18 @@ Rectangle {
         }
         Label {
             Layout.fillWidth: true
-            visible: sidebar.places.busy
-            text: qsTr("Updating places…")
+            objectName: "placesWriteStatus"
+            visible: sidebar.places.busy && !editor.visible
+            text: sidebar.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…")
+                                              : qsTr("Updating places…")
+            Accessible.role: Accessible.AlertMessage
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }
         ToolbarButton {
             objectName: "cancelBookmarkEdit"
-            visible: sidebar.places.editingBookmarks
+            visible: sidebar.places.editingBookmarks && !editor.visible
+            enabled: !sidebar.places.editStopping
             text: qsTranslate("PropertiesDialog", "Cancel")
             symbol: "close"
             onClicked: sidebar.places.cancelBookmarkEdit()

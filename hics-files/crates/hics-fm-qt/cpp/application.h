@@ -378,6 +378,10 @@ private:
     bool m_aclEditorDone = false;
     int m_aclDefaultStage = 0;
     bool m_aclDefaultDone = false;
+    QElapsedTimer m_detectClock;
+    QString m_detectIdleText;
+    QString m_detectOriginalType;
+    QString m_detectOriginalIcon;
     int m_detectStage = 0;
     bool m_detectChecked = false;
     bool m_ownerDetailScrolled = false;

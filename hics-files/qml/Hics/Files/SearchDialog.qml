@@ -31,6 +31,8 @@ Dialog {
     property string portableTitle: ""
     property bool loadingDefinition: false
     property bool systemSleeping: false
+    readonly property bool queryPending: search.busy && !recentMode && !branchMode &&
+                                         !loadingDefinition && input.text.trim().length > 0
     signal reveal(var item, var hit)
     signal placesChanged
     property bool savingHere: false
@@ -106,9 +108,10 @@ Dialog {
         walk = false;
         unavailable = false;
         input.clear();
-        if (opened)
-            search.recent();
-        else
+        // Start XBEL during entry. Waiting for the transition and then the
+        // normal search delay would miss the first progress frame.
+        search.recent();
+        if (!opened)
             open();
     }
     function showFor(view, query) {
@@ -187,9 +190,7 @@ Dialog {
         input.selectAll();
         if (loadingDefinition)
             search.loadPortable(portableUri);
-        else if (recentMode)
-            search.recent();
-        else
+        else if (!recentMode)
             restart();
     }
     onAboutToHide: {
@@ -287,9 +288,10 @@ Dialog {
             }
             ToolbarButton {
                 onClicked: dialog.close()
-                text: qsTr("Close")
+                objectName: "closeSearchDialog"
+                text: dialog.queryPending ? qsTranslate("PropertiesDialog", "Cancel") : qsTr("Close")
                 symbol: "close"
-                compact: true
+                compact: !dialog.queryPending || dialog.width < 560
             }
         }
         Rectangle {
@@ -600,6 +602,15 @@ Dialog {
                 onTriggered: elapsed = true
             }
         }
+        // The first frame needs a status before the 200 ms activity timer.
+        // Keep the delayed indicator and its timing independent (REQ-SEARCH-062).
+        Label {
+            objectName: "searchPendingStatus"
+            visible: dialog.queryPending && !progress.visible
+            text: progress.text
+            color: Theme.onSurfaceVariant
+            Accessible.role: Accessible.AlertMessage
+        }
         Label {
             id: progress
             objectName: "searchActivity"
@@ -892,6 +903,14 @@ Dialog {
                     }
                 }
             }
+            LoadingSkeleton {
+                id: recentLoading
+                objectName: "recentLoading"
+                anchors.fill: parent
+                loading: dialog.recentMode && search.busy && !search.snapshot.length
+                label: progress.text
+                Accessible.role: Accessible.ProgressBar
+            }
             EmptyState {
                 onPrimaryRequested: {
                     if (dialog.branchMode) {
@@ -1031,7 +1050,7 @@ Dialog {
     }
     Timer {
         id: spinnerDelay
-        onTriggered: if (search.busy)
+        onTriggered: if (search.busy && !recentLoading.loading)
                          progress.visible = true
         objectName: "searchDelay"
         interval: 200

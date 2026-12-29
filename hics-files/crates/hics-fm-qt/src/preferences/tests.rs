@@ -10,6 +10,25 @@ fn cancelled_preferences_and_presets_keep_committed_policy() -> TestResult {
     fs::write(&path, original)?;
     let preset = || Some(("P".into(), Some(r#"{"pattern":"y"}"#.into())));
     for editing_preset in [false, true] {
+        let staged = || {
+            fs::read_dir(temp.path()).is_ok_and(|entries| {
+                entries.flatten().any(|entry| {
+                    entry.file_name().as_encoded_bytes().starts_with(b".hics-pending-")
+                        && fs::read(entry.path()).is_ok_and(|bytes| bytes.len() > original.len())
+                })
+            })
+        };
+        let result = if editing_preset {
+            rename_presets_until(&path, preset(), &staged).map(|_| ())
+        } else {
+            save_setting_until(&path, Change::SingleClick(true), &staged).map(|_| ())
+        };
+        assert!(
+            matches!(result, Err(error) if error.code == "cancelled"),
+            "staged publication ignored cancellation, preset={editing_preset}"
+        );
+        assert_eq!(fs::read(&path)?, original, "published despite stop, preset={editing_preset}");
+        assert_eq!(fs::read_dir(temp.path())?.count(), 1, "leaked stage, preset={editing_preset}");
         for stop in 1..=5 {
             let count = std::cell::Cell::new(0);
             let cancelled = || {

@@ -31541,7 +31541,11 @@
         "crates/hics-fm-qt/src/refresh.rs",
         "crates/hics-fm-qt/src/trash_model.rs",
         "qml/Hics/Files/TrashPanel.qml",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/SearchDialog.qml",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/src/model/selection.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-003.json",
@@ -31549,9 +31553,17 @@
         "qa/listing-cancel/run.sh",
         "qa/trash-cancel/run.sh",
         "crates/hics-fm-qt/cpp/smoke_listing_cancel.inc",
-        "crates/hics-fm-qt/cpp/smoke_purge_cancel.inc"
+        "crates/hics-fm-qt/cpp/smoke_purge_cancel.inc",
+        "docs/implementation/audits/fast29-progress-gates.md",
+        "docs/implementation/audits/fast29-pattern-progress.md",
+        "scripts/cancel_admission.py",
+        "scripts/model_contracts.py",
+        "qa/cancel-routes/ux.py",
+        "qa/ux-preview/check.py",
+        "qa/ux-owner/check.py",
+        "qa/template-cancel/run.sh"
       ],
-      "remaining": "Подтвердить отмену и порог 200 мс во всех длительных операциях, включая восстановление и смену прав, разные панели и отложенные обновления."
+      "remaining": "Проверить на общей сборке остановку запроса недавних файлов и выделения по шаблону до повтора, чтение обзора восстановления, поиск, страницы и экспорт отчёта, определение MIME с соседним CRC32C, запись мест, настроек и пресетов, сравнение конфликтов, копирование через диалог, запись архивов, подключение DAVS и поиск с поздним ответом. Затем провести полную приёмку по матрице UX-003."
     },
     {
       "id": "REQ-UX-004",

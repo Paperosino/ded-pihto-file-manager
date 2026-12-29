@@ -1,8 +1,13 @@
-// REQ-KBD-131 / REQ-NET-163. No programmatic focus, dispatch or pointer events.
+// REQ-KBD-131 / REQ-NET-163: keyboard-only download. UX-003 also exercises pointer cancel.
+#include "../cancel-routes/progress_frame.h"
 #include <QFile>
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 #include <cstdio>
@@ -70,15 +75,112 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
     auto flag = [&](const char *name) { return model->property(name).toBool(); };
     wait([&] { return dialog->property("opened").toBool() && !flag("busy") && item("serverAddress"); },
          "open storage");
-    reach("serverAddress");
-    key(Qt::Key_A, Qt::ControlModifier);
-    const auto url = qEnvironmentVariable("DAV_URL");
-    for (char c : url.toLatin1()) QTest::keyClick(w, c);
-    if (!focused("serverAddress") || item("serverAddress")->property("text").toString() != url)
-        fail("DAV address input");
-    reach("anonymousAccess");
-    if (!item("anonymousAccess")->property("checked").toBool()) key(Qt::Key_Space);
-    reach("serverConnect");
+    auto prepare = [&] {
+        reach("serverAddress");
+        key(Qt::Key_A, Qt::ControlModifier);
+        const auto url = qEnvironmentVariable("DAV_URL");
+        for (char c : url.toLatin1()) QTest::keyClick(w, c);
+        if (!focused("serverAddress") || item("serverAddress")->property("text").toString() != url)
+            fail("DAV address input");
+        reach("anonymousAccess");
+        if (!item("anonymousAccess")->property("checked").toBool()) key(Qt::Key_Space);
+        reach("serverConnect");
+    };
+    prepare();
+    const auto mode = qgetenv("DAV_MODE");
+    if (mode == "button" || mode == "escape") {
+        const auto *meta = model->metaObject();
+        QSignalSpy published(model, meta->property(meta->indexOfProperty("remote")).notifySignal());
+        if (!published.isValid()) fail("Missing remote notification");
+        auto click = [&](const char *name) {
+            auto *target = item(name);
+            if (!target) fail("Missing button %s", name);
+            QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier,
+                              target->mapToScene(target->boundingRect().center()).toPoint());
+        };
+        auto clean = [&] {
+            for (const char *field : {"remote", "preliminary", "failure"})
+                if (!model->property(field).toString().isEmpty()) fail("Premature %s", field);
+            if (!published.isEmpty()) fail("Early remote publication");
+            if (flag("waiting") || item("remoteRowName")) fail("Unexpected listing or pending transfer");
+        };
+        auto capture = [&](const char *name) {
+            if (!w->grabWindow().save(QString("/work/%1.png").arg(name))) fail("Missing %s frame", name);
+        };
+        QFile events("/work/events");
+        if (!events.open(QIODevice::WriteOnly | QIODevice::Unbuffered)) fail("Connection channel");
+        // ProgressFrame keeps its signal handlers until the window is destroyed.
+        static ProgressFrame frames[2];
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            const char *action = attempt ? "retry" : mode.constData();
+            clean();
+            if (flag("busy") || !focused("serverConnect")) fail("Unexpected start state");
+            auto &frame = frames[attempt];
+            frame.start(w, [w](const char *name) -> QQuickItem * {
+                auto *found = visibleItem(w->contentItem(), name);
+                if (found && found->objectName() == "serverConnect" &&
+                    found->property("text").toString() != "Cancel") return nullptr;
+                return found;
+            }, "serverStatus", "serverConnect", QStringLiteral("Connecting…"));
+            key(Qt::Key_Space);
+            if (!flag("busy")) fail("Connection did not start");
+            // Release the obsolete request only after the new generation is busy.
+            if (attempt && mode == "escape" && events.write("C", 1) != 1) fail("Missing cancel acknowledgement");
+            wait([&] {
+                clean();
+                if (!flag("busy")) fail("Connection ended before server response");
+                return QFile::exists(attempt ? "/work/retry" : "/work/held");
+            }, "held PROPFIND");
+            QElapsedTimer hold;
+            hold.start();
+            wait([&] {
+                clean();
+                if (!flag("busy")) fail("Lost busy state");
+                return frame.heldPastDeadline() && hold.elapsed() > 200;
+            }, "progress deadline");
+            auto *stop = item("serverConnect");
+            auto *status = item("serverStatus");
+            if (!stop || stop->property("text").toString() != "Cancel" || !status ||
+                status->property("text").toString() != QStringLiteral("Connecting…"))
+                fail("Lost cancellation control");
+            frame.report("davs", action);
+            capture(action);
+            if (attempt) break;
+            if (mode == "button") click("serverConnect");
+            else key(Qt::Key_Escape);
+            wait([&] {
+                return !flag("busy") && (mode == "button" ? dialog->property("opened").toBool()
+                    : !dialog->property("visible").toBool() && view->hasActiveFocus());
+            }, "cancel connection");
+            clean();
+            if (mode == "escape") {
+                click("storageButton");
+                wait([&] { return dialog->property("opened").toBool() && !flag("busy") &&
+                                   item("serverAddress"); }, "reopen storage");
+                prepare();
+            } else {
+                if (events.write("C", 1) != 1) fail("Missing stop acknowledgement");
+                wait([&] { clean(); return QFile::exists("/work/disconnected"); }, "socket shutdown");
+                if (!item("serverConnect") || item("serverConnect")->property("text").toString() != "Connect")
+                    fail("Missing reconnect button");
+                reach("serverConnect");
+            }
+        }
+        if (events.write("R", 1) != 1) fail("Missing retry acknowledgement");
+        wait([&] { return !flag("busy") && item("remoteRowName"); }, "retried listing");
+        const auto listing = QJsonDocument::fromJson(model->property("remote").toString().toUtf8());
+        const auto rows = listing.object().value("items").toArray();
+        if (published.size() != 1 || rows.size() != 1 ||
+            rows.first().toObject().value("label").toString() != "remote.txt" ||
+            item("remoteRowName")->property("text").toString() != "remote.txt" ||
+            item("remoteItem-1") || model->property("remote").toString().contains("stale.txt") ||
+            !model->property("failure").toString().isEmpty() || flag("waiting"))
+            fail("Incorrect retry result");
+        capture("listed");
+        std::fprintf(stderr, "DAV connection retry complete\n");
+        qApp->quit();
+        return;
+    }
     key(Qt::Key_Space);
     wait([&] { return !flag("busy") && item("downloadRemote-0"); }, "DAV listing");
     reach("downloadRemote-0");

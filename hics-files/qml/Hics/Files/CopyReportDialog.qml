@@ -475,7 +475,8 @@ Dialog {
             Label {
                 objectName: "copyReportPagination"
                 Layout.fillWidth: true
-                text: dialog.searchPending ? qsTr("Search…") :
+                text: dialog.searchPending ? (reportSearch.text.length ? qsTr("Search…") :
+                                              qsTranslate("RecoveryDialog", "Reading report…")) :
                                              //: %1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.
                                              qsTr("Page %1 of %2 · Total: %Ln", "", Number(
                                                       dialog.pageData.count) || 0).arg(Format.number(
@@ -605,7 +606,9 @@ Dialog {
                     }
                 }
                 objectName: "viewCopyReportResults"
-                text: dialog.showResults ? qsTr("Summary") : qsTr("Results")
+                text: dialog.searchPending ? qsTranslate("PropertiesDialog", "Cancel") :
+                                             dialog.showResults ? qsTr("Summary") : qsTr("Results")
+                enabled: !dialog.copyJob.savingReport
             }
             ToolbarButton {
                 onClicked: dialog.showDirectory(dialog.copyJob.reportUri.slice(0,

@@ -1141,8 +1141,20 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             visible: !dialog.listing && !dialog.showNfs
+            BusyIndicator {
+                objectName: "serverProgress"
+                Layout.preferredWidth: Theme.space2XL
+                Layout.preferredHeight: Theme.space2XL
+                visible: service.busy && !dialog.mountChallenge && !Theme.reducedMotion
+                running: visible
+                Accessible.ignored: true
+            }
             Label {
+                objectName: "serverStatus"
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.StaticText
                 text: dialog.mountChallenge ? qsTr("Sign in to the server") : service.busy
                                               && dialog.useNative ? qsTr("Connecting…") :
                                                                     service.busy ? qsTr(

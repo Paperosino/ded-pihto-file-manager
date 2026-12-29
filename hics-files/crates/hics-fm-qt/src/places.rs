@@ -18,6 +18,7 @@ mod qobject {
         #[qproperty(i32, collapsed, READ, NOTIFY)]
         #[qproperty(bool, section_error, cxx_name = "sectionError", READ, NOTIFY)]
         #[qproperty(bool, editing_bookmarks, cxx_name = "editingBookmarks", READ, NOTIFY)]
+        #[qproperty(bool, edit_stopping, cxx_name = "editStopping", READ, NOTIFY)]
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(bool, ready, READ, NOTIFY)]
         type PlacesModel = super::PlacesModelRust;
@@ -31,6 +32,9 @@ mod qobject {
         fn initialize(self: Pin<&mut PlacesModel>);
         #[qinvokable]
         fn refresh(self: Pin<&mut PlacesModel>);
+        #[qsignal]
+        #[cxx_name = "bookmarkEditCancelled"]
+        fn bookmark_edit_cancelled(self: Pin<&mut PlacesModel>);
         #[qinvokable]
         #[cxx_name = "cancelBookmarkEdit"]
         fn cancel_bookmark_edit(self: Pin<&mut PlacesModel>);
@@ -82,6 +86,7 @@ pub struct PlacesModelRust {
     section_error: bool,
     busy: bool,
     editing_bookmarks: bool,
+    edit_stopping: bool,
     edit_token: CancellationToken,
     ready: bool,
     dirty: bool,
@@ -233,9 +238,11 @@ impl qobject::PlacesModel {
     fn start(self: Pin<&mut Self>, change: Option<Change>) {
         self.request(change, None);
     }
-    pub fn cancel_bookmark_edit(self: Pin<&mut Self>) {
-        if self.rust().editing_bookmarks {
+    pub fn cancel_bookmark_edit(mut self: Pin<&mut Self>) {
+        if self.rust().editing_bookmarks && !self.rust().edit_stopping {
             self.rust().edit_token.cancel();
+            self.as_mut().rust_mut().edit_stopping = true;
+            self.as_mut().edit_stopping_changed();
         }
     }
 
@@ -250,6 +257,7 @@ impl qobject::PlacesModel {
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
         let mutating = change.is_some();
+        let writing = mutating || toggle.is_some();
         let importing = matches!(change, Some(Change::Import));
         if mutating {
             self.as_mut().rust_mut().import_result = QString::default();
@@ -261,7 +269,7 @@ impl qobject::PlacesModel {
             .as_ref()
             .map(CancellationToken::child_token)
             .unwrap_or_default();
-        if mutating {
+        if writing {
             self.as_mut().rust_mut().edit_token = token.clone();
             self.as_mut().rust_mut().editing_bookmarks = true;
             self.as_mut().editing_bookmarks_changed();
@@ -277,8 +285,11 @@ impl qobject::PlacesModel {
                 check()?;
                 let profile = profile()?;
                 let [.., marks] = &paths_for(profile);
-                let mask = section_state(marks, toggle);
+                let mask = section_state(marks, toggle, &check);
                 if toggle.is_some() {
+                    if mask.as_ref().is_err_and(|e| e.kind() == io::ErrorKind::Interrupted) {
+                        check()?;
+                    }
                     return Ok((None, None, mask));
                 }
                 let notice = match change {
@@ -292,13 +303,19 @@ impl qobject::PlacesModel {
             .and_then(|result| result);
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
-                if mutating {
+                if writing {
                     model.as_mut().rust_mut().editing_bookmarks = false;
+                    if model.rust().edit_stopping {
+                        model.as_mut().rust_mut().edit_stopping = false;
+                        model.as_mut().edit_stopping_changed();
+                    }
                     model.as_mut().editing_bookmarks_changed();
                 }
                 match result {
                     Err(error) if error.kind() == io::ErrorKind::Interrupted
-                        && mutating && model.rust().edit_token.is_cancelled() => {},
+                        && writing && model.rust().edit_token.is_cancelled() => {
+                            model.as_mut().bookmark_edit_cancelled();
+                        },
                     Ok((entries, notice, mask)) => {
                         if model.rust().section_error != mask.is_err() {
                             model.as_mut().rust_mut().section_error = mask.is_err();
@@ -353,7 +370,11 @@ impl qobject::PlacesModel {
 }
 // One version byte and a bit per section. Reject unknown versions rather
 // than overwriting newer preferences when downgrading.
-fn section_state(parent: &std::path::Path, toggle: Option<i32>) -> io::Result<i32> {
+fn section_state(
+    parent: &std::path::Path,
+    toggle: Option<i32>,
+    check: &dyn Fn() -> io::Result<()>,
+) -> io::Result<i32> {
     let path = parent.with_file_name("places-sections");
     if toggle.is_some_and(|bit| !matches!(bit, 1 | 2 | 4 | 8)) {
         return Err(io::ErrorKind::InvalidInput.into());
@@ -374,7 +395,7 @@ fn section_state(parent: &std::path::Path, toggle: Option<i32>) -> io::Result<i3
     };
     if let (Some(bit), Some(doc)) = (toggle, edit) {
         bits ^= bit;
-        doc.publish(&[1, u8::try_from(bits).map_err(io::Error::other)?])?;
+        doc.publish(&[1, u8::try_from(bits).map_err(io::Error::other)?], check)?;
     }
     Ok(bits)
 }
@@ -621,17 +642,24 @@ fn section_state_is_bounded_and_never_redirects() -> io::Result<()> {
     let temp = tempfile::tempdir()?;
     let path = temp.path().join("bookmarks.toml");
     let data = temp.path().join("places-sections");
-    assert_eq!(section_state(&path, None)?, 0);
+    let update = |bit| section_state(&path, bit, &|| Ok(()));
+    assert_eq!(update(None)?, 0);
     assert_eq!(fs::read_dir(temp.path())?.count(), 0);
-    assert_eq!(section_state(&path, Some(8))?, 8);
-    assert_eq!(section_state(&path, Some(2))?, 10);
+    assert_eq!(update(Some(8))?, 8);
+    let cancelled = section_state(&path, Some(2), &|| Err(io::ErrorKind::Interrupted.into()));
+    assert!(
+        matches!(cancelled, Err(e) if e.kind() == io::ErrorKind::Interrupted),
+        "cancelled section update did not return Interrupted"
+    );
+    assert_eq!(fs::read(&data)?, [1, 8]);
+    assert_eq!(update(Some(2))?, 10);
     assert_eq!(fs::read(&data)?, [1, 10]);
     fs::write(&data, [1, 10, 0])?;
-    assert!(section_state(&path, Some(4)).is_err(), "oversized state accepted");
+    assert!(update(Some(4)).is_err(), "oversized state accepted");
     fs::rename(&data, &path)?;
     symlink(&path, &data)?;
-    assert!(section_state(&path, None).is_err(), "redirected section read");
-    assert!(section_state(&path, Some(2)).is_err(), "redirected section write");
+    assert!(update(None).is_err(), "redirected section read");
+    assert!(update(Some(2)).is_err(), "redirected section write");
     assert_eq!(fs::read(&path)?, [1, 10, 0]);
     Ok(())
 }

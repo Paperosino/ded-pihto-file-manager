@@ -186,6 +186,7 @@ def audit_script(stage,text):
                 "missing navigation timing or fallback trace")
     elif stage=="script:model-contracts":
         exact_lines(text,["PASS model syscall guard with injected read","PASS model data 100 reads without I/O","PASS no dataChanged after cancellation",
+                          "PASS pattern progress button", "PASS pattern progress escape",
                           "PASS fatal Qt model tester"])
     elif stage=="script:quality-routes":
         exact_lines(text,["PASS "+key for key in ("ENG-094","ENG-095","ENG-101","ENG-182",
@@ -521,7 +522,9 @@ def audit_script(stage,text):
     elif stage=="script:long-pause":
         require(all(re.search("^PASS: long copy "+phase+" .+$",text,re.M) for phase in ("paused at","resumed after","finished")), "missing pause or resume proof")
     elif stage=="script:long-cancel":
-        exact_lines(text,["PASS: long real copy paused at half, held 2000 ms, resumed, cancelled twice; partial target"])
+        summary = "PASS: long real copy paused at half, held 2000 ms, resumed, cancelled twice; partial target"
+        exact_lines(text, [summary])
+        cancel_admission.copy_progress(text, summary)
     elif stage=="script:wayland":
         exact_lines(text,["PASS wayland x11-refused",
                           "PASS wayland no-session-refused",

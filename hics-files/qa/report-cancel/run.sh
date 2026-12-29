@@ -12,6 +12,7 @@ g++ -std=c++20 -shared -fPIC -Wall -Wextra -Werror -o "$out/probe.so" \
     qa/report-cancel/probe.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test) -ldl
 actions=(button escape)
 if [[ ${3:-} == review ]]; then actions=(review); fi
+if [[ ${3:-} == operations ]]; then actions=(search page export); fi
 for action in "${actions[@]}"; do
     work="$out/$action"
     mkdir -p "$work"/{home,run,config,data,cache,state/hics-fm/reports}
@@ -31,6 +32,13 @@ report = dict(format="hics-copy-report", version=1, resultsComplete=True,
               summary=dict(phase=4, total=3, processed=2, copied=0, failed=2,
                            warnings=0, unprocessed=1, error="cancelled"))
 path = Path(sys.argv[1])
+if sys.argv[2] in ("search", "page", "export"):
+    names = [f"row-{i:02}.txt" for i in range(25)] + ["zulu.txt"]
+    report.update(requestedSources=["file:///" + name for name in names],
+                  results=[dict(uri="file:///" + name, name=name, status="ok", detail="")
+                           for name in names],
+                  summary=dict(phase=3, total=26, processed=26, copied=26, failed=0,
+                               warnings=0, unprocessed=0, error=""))
 if sys.argv[2] == "review":
     # As in gui-smoke.py --journal-fixture pending, only in a new disposable profile.
     report = dict(v=1, op="01D39ZY06FGSCTVN4T2V9PKHFZ", ts="2026-11-27T00:00:00.000Z",
@@ -47,7 +55,27 @@ PY
             PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
             dbus-run-session -- env LD_PRELOAD="$out/probe.so" REPORT_ACTION="$action" REPORT_FIXTURE="$report" "$app"
     ) >"$work/probe.log" 2>&1 || { tail -40 "$work/probe.log" >&2; exit 1; }
-    grep -F "PASS report cancellation $action " "$work/probe.log"
-    cmp "$report" "$work/before"
+    if [[ $action == review || ${3:-} == operations ]]; then
+        if grep -E 'hics-fm-qml:|QQmlApplicationEngine failed|ReferenceError:|TypeError:|Binding loop' "$work/probe.log" >&2; then exit 1; fi
+        python3 -B qa/report-cancel/check.py "$action" "$work/probe.log"
+    else
+        grep -F "PASS report cancellation $action " "$work/probe.log"
+    fi
+    if [[ $action == export ]]; then
+        PYTHONPATH=scripts python3 -B - "$report" "$work/before" <<'PY'
+import json
+from pathlib import Path
+import sys
+from fixture_checks import expect_equal
+saved, original = map(Path, sys.argv[1:])
+expect_equal(json.loads(saved.read_bytes()), json.loads(original.read_bytes()), case="full export")
+expect_equal(list(saved.parent.iterdir()), [saved], case="no unpublished temporary")
+PY
+    else
+        cmp "$report" "$work/before"
+    fi
+    if [[ ${3:-} == operations ]]; then
+        test -s "$work/retry.png"
+    fi
     test -s "$work/pending.png"
 done

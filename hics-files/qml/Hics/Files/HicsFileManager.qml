@@ -3333,8 +3333,8 @@ ApplicationWindow {
         modal: true
         interactive: window.narrowPlaces && !window.activeFileView.newFolderEditing &&
                      !narrowPlacesSidebar.bookmarkPointerDown && !narrowPlacesSidebar.reorderActive
-        closePolicy: narrowPlacesSidebar.reorderActive ? Popup.NoAutoClose : Popup.CloseOnEscape
-                                                         | Popup.CloseOnPressOutside
+        closePolicy: narrowPlacesSidebar.reorderActive || placesModel.editingBookmarks
+                     ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             color: Theme.surfaceContainerLow
             radius: Theme.radiusLarge
@@ -3386,6 +3386,13 @@ ApplicationWindow {
             currentUri: window.activeFolder.canonicalLocation(window.activeFileView.activeLocation)
             currentLocation: window.activeFileView.activeLocation
             returnFocusItem: window.activeFileView
+            Shortcut {
+                onActivated: placesModel.cancelBookmarkEdit()
+                sequence: "Escape"
+                autoRepeat: false
+                enabled: placesDrawer.visible && !window.otherModalOpen && placesModel.editingBookmarks
+                         && !narrowPlacesSidebar.menuOpen && !narrowPlacesSidebar.searchComposing
+            }
             // Scope the shortcut to the popup. A focused delegate may be recycled
             // during model changes, so key bubbling alone cannot own dismissal.
             Shortcut {
@@ -3956,6 +3963,7 @@ ApplicationWindow {
     }
     Dialog {
         id: tarDialog
+        property bool stopping: false
         property var owner: null
         property string sources: ""
         property string filename: ""
@@ -4114,6 +4122,7 @@ ApplicationWindow {
         Connections {
             function onTarFinished(status, folder) {
                 tarDialog.running = false;
+                tarDialog.stopping = false;
                 if (tarDialog.adding) {
                     if (status === 0)
                         tarDialog.notice = qsTr("File added to archive.");
@@ -4916,22 +4925,35 @@ ApplicationWindow {
         RowLayout {
             Layout.fillWidth: true
             visible: tarDialog.notice.length > 0
+            spacing: Theme.spaceS
+            BusyIndicator {
+                objectName: "tarActivity"
+                Layout.preferredWidth: Theme.iconStandard
+                Layout.preferredHeight: Theme.iconStandard
+                visible: tarDialog.running && !Motion.reduced
+                running: visible
+                Accessible.ignored: true
+            }
             Label {
                 objectName: "tarNotice"
                 Layout.fillWidth: true
-                text: tarDialog.notice
+                text: tarDialog.stopping ? qsTranslate("CopyDialog", "Cancelling…") : tarDialog.notice
                 color: Theme.onSurfaceVariant
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
             }
             ToolbarButton {
                 onClicked: {
-                    if (tarDialog.running && tarDialog.owner)
-                        tarDialog.owner.stopArchive();
-                    else
+                    if (!tarDialog.running) {
                         tarDialog.dismissNotice();
+                    } else if (tarDialog.owner && !tarDialog.stopping) {
+                        // Only tarFinished can confirm cancellation or a racing publication.
+                        tarDialog.stopping = true;
+                        tarDialog.owner.stopArchive();
+                    }
                 }
                 objectName: "tarNoticeClose"
+                enabled: !tarDialog.stopping
                 text: tarDialog.running ? qsTr("Cancel") : qsTr("Close")
             }
         }
@@ -5594,6 +5616,35 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(Theme.scaled(220), window.height / 3)
             sourceComponent: sidePreviewComponent
+        }
+        Shortcut {
+            onActivated: placesModel.cancelBookmarkEdit()
+            sequence: "Escape"
+            autoRepeat: false
+            enabled: !window.anyModalOpen && placesModel.editingBookmarks
+                     && !widePlaces.menuOpen && !widePlaces.searchComposing
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: placesModel.editingBookmarks && !widePlaces.visible && !placesDrawer.visible
+                     && !widePlaces.editorOpen && !narrowPlacesSidebar.editorOpen
+            spacing: Theme.spaceS
+            Label {
+                objectName: "hiddenPlacesWriteStatus"
+                Layout.fillWidth: true
+                text: placesModel.editStopping ? qsTranslate("CopyDialog", "Cancelling…")
+                                               : qsTranslate("PlacesSidebar", "Updating places…")
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+            }
+            ToolbarButton {
+                onClicked: placesModel.cancelBookmarkEdit()
+                objectName: "cancelHiddenPlacesWrite"
+                enabled: !placesModel.editStopping
+                text: qsTranslate("PropertiesDialog", "Cancel")
+                symbol: "close"
+            }
         }
         ColumnLayout {
             objectName: "preferencesStatus"

@@ -263,6 +263,7 @@ Dialog {
                     ActionButton {
                         onClicked: hicsPreferences.removeRenamePreset(
                                        dialog.presets[presetPicker.currentIndex].name)
+                        objectName: "batchRenameDeletePreset"
                         symbol: "delete"
                         text: qsTr("Delete preset")
                         enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy
@@ -632,6 +633,21 @@ Dialog {
         spacing: Theme.spaceS
         padding: Theme.padXL
         layoutDirection: Qt.RightToLeft
+        ActionButton {
+            onClicked: hicsPreferences.cancelPreferenceSave()
+            objectName: "batchPresetCancel"
+            visible: hicsPreferences.canCancelSave
+            text: qsTr("Cancel operation")
+            symbol: "close"
+        }
+        Label {
+            objectName: "batchPresetProgress"
+            visible: hicsPreferences.canCancelSave
+            text: qsTranslate("HicsFileManager", "Saving preferences…")
+            color: Theme.mOnSurfaceVariant
+            height: Theme.rowHeights[3]
+            verticalAlignment: Text.AlignVCenter
+        }
         ActionButton {
             onClicked: dialog.close()
             objectName: "batchRenameClose"
