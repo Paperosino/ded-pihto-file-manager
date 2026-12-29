@@ -64,6 +64,8 @@ class Volume(dbus.service.Object):
         self.pending = None
         self.mounted = False
         self.original = self.snapshot()
+        self.cancel_case = None
+        self.late_error = None
 
     def snapshot(self):
         item = self.path / 'test.txt'
@@ -87,6 +89,18 @@ class Volume(dbus.service.Object):
         check_mount_request(message)
         fixture_check(not options and self.pending is None)
         self.check_unmounted()
+        if self.cancel_case and not self.calls:
+            marker = self.cancel_case / 'mount-pending'
+            if self.late_error is None:
+                self.late_error = fail
+                marker.touch(exist_ok=False)
+                return
+            # The retry is a bus-level barrier. Deliver the stale error only now.
+            self.late_error(dbus.exceptions.DBusException(
+                'stale mount', name='org.freedesktop.UDisks2.Error.DeviceBusy'))
+            self.late_error = None
+            self.cancel_case = None
+            marker.unlink()
         # Inject the exact remote error before a second policy consultation.
         if self.calls == ['denied']:
             self.calls.append('bus-denied')
@@ -199,6 +213,8 @@ def run_storage(env, binary, case, *, keyboard=None):
             bus = service('org.freedesktop.UDisks2')
             manager = Manager(bus, ROOT)
             manager.volume = Volume(case / 'home/Volume')
+            if keyboard is not None:
+                manager.volume.cancel_case = case
             manager.volume.add_to_connection(bus, ROOT + '/block_devices/test')
             policy_bus = service(POLKIT)
             authority = Authority(bus.get_unique_name(), manager.volume)
@@ -235,6 +251,8 @@ def run_storage(env, binary, case, *, keyboard=None):
             if keyboard is None:
                 fixture_check(b'PASS: private storage lifecycle' in data, invariant='storage lifecycle')
             else:
+                fixture_check(manager.volume.cancel_case is None and manager.volume.late_error is None)
+                fixture_check(data.count(b'UX003 mount keyboard ready_ns='), '==', 1)
                 marker = b'PASS: keyboard mount denied retry busy unmount eject'
                 fixture_check(data.splitlines().count(marker), '==', 1)
                 for error in (b'hics-fm-qml:', b'Ambiguous shortcut', b'Binding loop'):

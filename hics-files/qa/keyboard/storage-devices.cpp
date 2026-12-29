@@ -1,4 +1,5 @@
 // REQ-KBD-131 §8.2.4. No programmatic focus, model writes or pointer events.
+#include "../cancel-routes/progress_frame.h"
 #include <QAbstractItemModel>
 #include <QFile>
 #include <QFileInfo>
@@ -39,6 +40,7 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
         QTest::keyClick(w, code, mods);
         QCoreApplication::processEvents();
     };
+    static ProgressFrame frame;
     auto press = [&](const QString &name, Qt::Key code = Qt::Key_Space) {
         wait([&] { return item(name) && item(name)->isEnabled(); }, name);
         if (name == "storageButton") {
@@ -52,6 +54,9 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
         }
         for (int i = 0; i < 128; ++i) {
             if (item(name) && item(name)->isEnabled() && item(name) == w->activeFocusItem()) {
+                if (name == "openVolume-0" && !frame.clock.isValid())
+                    frame.start(w, [w](const char *id) { return visible(w->contentItem(), id); },
+                                "serverStatus", "serverConnect", QStringLiteral("Waiting for the system…"));
                 key(code);
                 return;
             }
@@ -121,6 +126,13 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
             return idle() && service()->property("failure").toString() == expected;
         };
         wait([&] { return fixture(false); }, "private volume");
+        press("openVolume-0");
+        const auto marker = QFileInfo(home).absolutePath() + "/mount-pending";
+        wait([&] { return !idle() && QFile::exists(marker) && frame.heldPastDeadline(); }, "mount held");
+        if (!item("serverConnect") || item("serverConnect")->property("text").toString() != "Cancel") fail("cancel label");
+        press("serverConnect");
+        wait([&] { return problem("") && location(home) && fixture(false); }, "cancel mount");
+        frame.report("mount", "keyboard");
         for (int attempt = 0; attempt < 3; ++attempt) {
             press("openVolume-0");
             if (attempt < 2)

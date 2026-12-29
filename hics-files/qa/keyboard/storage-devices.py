@@ -32,6 +32,9 @@ def main(app, out):
     volume.mkdir()
     (volume / "test.txt").write_bytes(b"fixture")
     run_storage(env, app, case, keyboard=probe)
+    for line in (case / "storage.log").read_bytes().splitlines():
+        if line.startswith(b"UX003 mount keyboard "):
+            print(line.decode("ascii"))
     print("PASS keyboard mount denied retry busy unmount eject and private bus trace")
 
 

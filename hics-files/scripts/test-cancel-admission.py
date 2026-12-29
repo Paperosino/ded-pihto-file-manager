@@ -34,7 +34,10 @@ class Admission(unittest.TestCase):
         extract.append("PASS extract-progress 2/2 real-sync cancelled before publication")
         batch = ["UX003 batch-apply button ready_ns=1 frame_ns=200000000",
                  "PASS batch apply button staged=1 restored=1 published=0"]
-        for stage, lines in (("script:extract-progress", extract), ("script:batch-cancel", batch)):
+        mount = ["UX003 mount keyboard ready_ns=1 frame_ns=200000000",
+                 "PASS keyboard mount denied retry busy unmount eject and private bus trace"]
+        for stage, lines in (("script:extract-progress", extract), ("script:batch-cancel", batch),
+                             ("script:mount-keyboard", mount)):
             self.assertIn(stage, contract.plan(UX, {"criteria": []}, [])["stages"])
             text = "\n".join(lines)
             acceptance.audit_script(stage, text)

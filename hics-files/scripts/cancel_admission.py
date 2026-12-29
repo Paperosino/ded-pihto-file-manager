@@ -213,7 +213,7 @@ PRODUCT = (
     "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock",
     "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
     "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
-    "script:batch-cancel", "script:extract-progress", "script:namespace-cancel", "script:report-operations", "script:mime-normal", "script:mime-reduced",
+    "script:batch-cancel", "script:extract-progress", "script:namespace-cancel", "script:mount-keyboard", "script:report-operations", "script:mime-normal", "script:mime-reduced",
     "rust:hics-fm-qt:properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work",
     "script:search-cancel-frame",
     "script:settings-stop",
@@ -267,6 +267,7 @@ def commands(out, binary, cases, selected):
         "script:restore-progress": ["bash", "qa/restore-progress/run.sh", binary, out/"restore-progress"],
         "script:batch-cancel": ["bash", "qa/batch-cancel/run.sh", binary, out/"batch-cancel"],
         "script:extract-progress": [*py, "qa/extract-progress/run.py", binary, out/"extract-progress"],
+        "script:mount-keyboard": [*py, "qa/keyboard/storage-devices.py", binary, out/"mount-keyboard"],
         "script:namespace-cancel": ["bash", "qa/namespace-cancel/run.sh", binary, out/"namespace-cancel"],
         "script:permissions-progress": ["bash", "qa/permissions-progress/run.sh", binary, out/"permissions-progress"],
         "script:cancel-connect": [*cargo, "hics-fm-storage", "--features", "network-acceptance", "--lib",
@@ -327,7 +328,7 @@ SPECIAL_TESTS = {
     "script:cancel-create-file": (PUBLICATION,),
     "script:cancel-mkdir": (PUBLICATION,),
 }
-STAGES = {"script:places-progress", "script:batch-cancel", "script:extract-progress", "script:namespace-cancel", "script:report-operations", "script:mime-normal", "script:mime-reduced",
+STAGES = {"script:places-progress", "script:batch-cancel", "script:extract-progress", "script:namespace-cancel", "script:mount-keyboard", "script:report-operations", "script:mime-normal", "script:mime-reduced",
           "script:search-cancel-frame", "script:settings-stop", "script:archive-progress", "script:network-connect-button", "script:network-connect-escape", "script:quickview-progress", *MARKERS, *SPECIAL_TESTS, "script:report-cancel", "script:ux-cancel-frames"}
 
 
@@ -433,6 +434,11 @@ def audit(stage, text):
             require(hold and int(hold[1]) > 200_000_000, f"invalid sync hold {prefix}")
             require(rows.pop(0) == f"{prefix} PASS archive extract sync-held UI-stop unpublished undo-bytes",
                     f"incomplete extract stop {prefix}")
+    elif stage == "script:mount-keyboard":
+        rows = [line for line in lines if line.startswith(("UX003 ", "PASS keyboard mount"))]
+        require(len(rows) == 2 and rows[-1] == "PASS keyboard mount denied retry busy unmount eject and private bus trace",
+                "missing or duplicate UDisks cancel and retry proof")
+        frame_deadline(rows[0], "UX003 mount keyboard")
     elif stage == "script:namespace-cancel":
         events = [line for line in lines if line.startswith(("UX003 ", "PASS namespace "))]
         require(len(events) == 12, "expected six namespace frame/result pairs")
