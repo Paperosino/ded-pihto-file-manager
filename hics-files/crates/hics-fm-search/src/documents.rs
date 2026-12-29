@@ -35,11 +35,7 @@ fn xml(data: &[u8], odf: bool, out: &mut String, stop: &impl Fn() -> bool) -> Op
                 }
                 let name = e.local_name();
                 if capture.is_none()
-                    && (if odf {
-                        matches!(name.as_ref(), b"p" | b"h")
-                    } else {
-                        name.as_ref() == b"t"
-                    })
+                    && (if odf { matches!(name.as_ref(), "p" | "h") } else { name.as_ref() == "t" })
                 {
                     capture = Some(depth);
                 }
@@ -48,24 +44,22 @@ fn xml(data: &[u8], odf: bool, out: &mut String, stop: &impl Fn() -> bool) -> Op
                 if capture == Some(depth) {
                     capture = None;
                 }
-                if matches!(e.local_name().as_ref(), b"p" | b"h" | b"si" | b"c" | b"row") {
+                if matches!(e.local_name().as_ref(), "p" | "h" | "si" | "c" | "row") {
                     append(out, " ");
                 }
                 depth = depth.checked_sub(1)?;
             },
             Event::Empty(e)
-                if matches!(e.local_name().as_ref(), b"s" | b"tab" | b"br" | b"line-break") =>
+                if matches!(e.local_name().as_ref(), "s" | "tab" | "br" | "line-break") =>
             {
                 append(out, " ")
             },
-            Event::Text(t) if capture.is_some() => append(out, &t.decode().ok()?),
+            Event::Text(t) if capture.is_some() => append(out, &t),
             Event::GeneralRef(reference) if capture.is_some() => {
-                let name = reference.decode().ok()?;
+                let name = reference.as_ref();
                 append(out, &quick_xml::escape::unescape(&format!("&{name};")).ok()?);
             },
-            Event::CData(t) if capture.is_some() => {
-                append(out, std::str::from_utf8(t.as_ref()).ok()?)
-            },
+            Event::CData(t) if capture.is_some() => append(out, &t),
             Event::Eof => return (depth == 0).then_some(()),
             _ => {},
         }
@@ -91,7 +85,8 @@ fn office(ext: &str, data: &[u8], stop: &impl Fn() -> bool) -> Option<String> {
             return None;
         }
         let entry = archive.by_index(i).ok()?;
-        let name = entry.name();
+        let name = entry.name().ok()?;
+        let name = name.as_ref();
         let selected = match ext {
             "docx" => {
                 name == "word/document.xml"

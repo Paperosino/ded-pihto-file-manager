@@ -138,10 +138,10 @@ mod tests {
             let mut file = paired.by_index(i)?;
             if path.is_dir() {
                 assert!(file.is_dir(), "directory member lost its type");
-                assert_eq!(file.name(), format!("{name}/"));
+                assert_eq!(file.name()?, format!("{name}/"));
                 continue;
             }
-            assert_eq!(file.name(), name);
+            assert_eq!(file.name()?, name);
             assert_eq!(file.compression(), zip::CompressionMethod::Deflated);
             let expected = fs::read(path)?;
             assert_eq!(file.crc32(), crc32fast::hash(&expected));

@@ -27,7 +27,9 @@ pub(super) fn parse(line: &str, mlsd: bool) -> Option<(String, bool)> {
             });
         }
     }
-    let file = line.parse::<suppaftp::list::File>().ok()?;
+    // A name-only NLST fallback must not turn a malformed LIST line into a file.
+    use suppaftp::list::ListParser;
+    let file = ListParser::parse_posix(line).or_else(|_| ListParser::parse_dos(line)).ok()?;
     (!file.is_symlink()).then(|| (file.name().to_owned(), file.is_directory()))
 }
 

@@ -78,7 +78,7 @@ pub(super) fn write(
     Ok(())
 }
 
-// zip 2.4 chooses AE-1 from 20 bytes onward. AE-2 uses the same authenticated
+// zip 9 chooses AE-1 from 20 bytes onward. AE-2 uses the same authenticated
 // payload but suppresses the plaintext CRC in BOTH headers. Refuse an unfamiliar
 // writer layout instead of publishing mixed metadata or touching member data.
 fn normalize(file: &File, offset: u64, central: bool) -> Result<()> {
@@ -164,7 +164,7 @@ mod tests {
             {
                 let base = usize::try_from(offset)?;
                 assert_eq!(&bytes[base + crc..base + crc + 4], &[0; 4]);
-                let extra = base + fixed + item.name().len();
+                let extra = base + fixed + item.name_raw().len();
                 assert_eq!(&bytes[extra..extra + 11], b"\x01\x99\x07\0\x02\0AE\x03\0\0");
             }
             let mut plain = Vec::new();

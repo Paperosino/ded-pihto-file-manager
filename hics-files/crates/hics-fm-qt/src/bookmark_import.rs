@@ -76,9 +76,9 @@ impl Import {
                         return Err(malformed());
                     }
                     match (depth, node.name().as_ref()) {
-                        (1, b"xbel") if !root => root = true,
+                        (1, "xbel") if !root => root = true,
                         (1, _) => return Err(malformed()),
-                        (2, b"bookmark") => {
+                        (2, "bookmark") => {
                             let href = node
                                 .try_get_attribute("href")
                                 .map_err(|_| malformed())?
@@ -90,7 +90,7 @@ impl Import {
                             );
                             title.clear();
                         },
-                        (3, b"title") if pending.is_some() => in_title = true,
+                        (3, "title") if pending.is_some() => in_title = true,
                         _ => {},
                     }
                 },
@@ -105,11 +105,9 @@ impl Import {
                     }
                     depth = depth.checked_sub(1).ok_or_else(malformed)?;
                 },
-                Event::Text(text) if in_title => {
-                    title.push_str(&text.decode().map_err(|_| malformed())?)
-                },
+                Event::Text(text) if in_title => title.push_str(&text),
                 Event::GeneralRef(reference) if in_title => {
-                    let name = reference.decode().map_err(|_| malformed())?;
+                    let name = &*reference;
                     title.push_str(
                         &quick_xml::escape::unescape(&format!("&{name};"))
                             .map_err(|_| malformed())?,
@@ -118,13 +116,13 @@ impl Import {
                 Event::GeneralRef(_) if depth == 0 => {
                     return Err(malformed());
                 },
-                Event::CData(text) if in_title => {
-                    title.push_str(std::str::from_utf8(&text).map_err(|_| malformed())?)
-                },
-                Event::Text(text) if depth == 0 && !text.iter().all(u8::is_ascii_whitespace) => {
+                Event::CData(text) if in_title => title.push_str(&text),
+                Event::Text(text)
+                    if depth == 0 && !text.as_bytes().iter().all(u8::is_ascii_whitespace) =>
+                {
                     return Err(malformed());
                 },
-                Event::DocType(text) if !root && &*text == b"xbel" => {},
+                Event::DocType(text) if !root && &*text == "xbel" => {},
                 Event::DocType(_) => return Err(malformed()),
                 Event::Eof if root && depth == 0 => return Ok(()),
                 Event::Eof => return Err(malformed()),

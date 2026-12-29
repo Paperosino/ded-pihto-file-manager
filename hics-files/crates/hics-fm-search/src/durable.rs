@@ -321,11 +321,10 @@ fn reopen(
     if directory.metadata()?.mode() & 0o777 != 0o700 {
         directory.set_permissions(fs::Permissions::from_mode(0o700))?;
     }
-    // Tantivy 0.22 reads the final eight bytes before checking the footer.
     // Reject truncated segments before any mmap or checksum inspection.
     let index = Index::open(Catalog::new(directory)?)?;
-    let active: std::collections::HashSet<_> =
-        index.searchable_segment_metas()?.iter().flat_map(|m| m.list_files()).collect();
+    let meta = index.load_metas()?;
+    let active = meta.list_segment_files();
     let mut files = Vec::new();
     for (name, meta) in slot::files(directory)? {
         if meta.mode() & 0o777 != 0o600 {
@@ -343,7 +342,6 @@ fn reopen(
     if index.schema() != schema() {
         return Err("schema changed".into());
     }
-    let meta = index.load_metas()?;
     let payload = meta.payload.ok_or("uncommitted index")?;
     let record: Record = serde_json::from_str(&payload)?;
     if !record.valid(params) || cancel() {
@@ -614,13 +612,13 @@ fn document(
     let mut doc = TantivyDocument::default();
     doc.add_text(raw, hex(filename(p)?));
     doc.add_text(name, name_key(p)?);
-    doc.add_bytes(schema.get_field("file_key")?, file_key(m.dev(), m.ino()));
+    doc.add_bytes(schema.get_field("file_key")?, &file_key(m.dev(), m.ino()));
     doc.add_bytes(path, p.as_os_str().as_bytes());
     doc.add_u64(version, VERSION);
     if full {
-        doc.add_bytes(identity, serde_json::to_vec(&stamp(m))?);
+        doc.add_bytes(identity, &serde_json::to_vec(&stamp(m))?);
     } else {
-        doc.add_bytes(schema.get_field("listing")?, serde_json::to_vec(&Listing::from(m))?);
+        doc.add_bytes(schema.get_field("listing")?, &serde_json::to_vec(&Listing::from(m))?);
     }
     if let Some(cache) = scratch.filter(|_| m.is_file()) {
         if let Some(text) = content::text(cache, root_fd, p.strip_prefix(root)?, m, cancel)? {
@@ -915,9 +913,9 @@ mod tests {
             writer.set_merge_policy(Box::new(tantivy::merge_policy::NoMergePolicy));
             for id in 0..fixture.groups * fixture.rows {
                 let mut doc = TantivyDocument::default();
-                doc.add_bytes(group, (id / fixture.rows).to_le_bytes().to_vec());
-                doc.add_bytes(key, id.to_le_bytes().to_vec());
-                doc.add_bytes(listing, payload(id).to_vec());
+                doc.add_bytes(group, &(id / fixture.rows).to_le_bytes());
+                doc.add_bytes(key, &id.to_le_bytes());
+                doc.add_bytes(listing, &payload(id));
                 doc.add_text(name, format!("item-{id:06}"));
                 writer.add_document(doc)?;
                 if (id + 1) % fixture.rows == 0 {
@@ -955,7 +953,8 @@ mod tests {
                 let term = Term::from_field_bytes(group, &bucket.to_le_bytes());
                 let query = TermQuery::new(term, IndexRecordOption::Basic);
                 let rows = usize::try_from(fixture.rows)?;
-                let hits = searcher.search(&query, &TopDocs::with_limit(rows + 1))?;
+                let hits =
+                    searcher.search(&query, &TopDocs::with_limit(rows + 1).order_by_score())?;
                 assert_eq!(hits.len(), rows);
                 for (_, address) in hits {
                     let doc: TantivyDocument = searcher.doc(address)?;

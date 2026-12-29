@@ -17,9 +17,9 @@ hics-fm-vfs.workspace = true
 hics-fm-search = { version = "0.1", path = "../hics-fm-search" }
 tokio = { workspace = true, features = ["process", "io-util"] }
 serde.workspace = true
-toml = "~0.9.5"
+toml = "~1.2.3"
 zeroize = "~1.9.2"
-rustix = { version = "~1.1.2", features = ["fs", "process"] }
+rustix = { version = "~1.1.7", features = ["fs", "process"] }
 tokio-util.workspace = true
 
 [dev-dependencies]

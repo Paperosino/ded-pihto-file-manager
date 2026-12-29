@@ -11,7 +11,7 @@ cargo-fuzz = true
 
 [dependencies]
 hics-fm-backend-archive = { path = "../../crates/hics-fm-backend-archive", features = ["archive-fuzz"] }
-libfuzzer-sys = "=0.4.10"
+libfuzzer-sys = "=0.4.13"
 
 [workspace]
 

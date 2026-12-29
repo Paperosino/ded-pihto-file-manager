@@ -163,6 +163,7 @@ mod tests {
         let key = |n| keys::PublicKey::new(KeyData::Ed25519(Ed25519PublicKey([n; 32])), "");
         let original = key(1);
         let replacement = key(2);
+        let presented = keys::PublicKeyOrCertificate::from(replacement.clone());
         let fingerprint = replacement.fingerprint(keys::HashAlg::Sha256).to_string();
         let lease = crate::admission::HostLease::reserve(&Url::parse("sftp://identity.test/")?)?;
         let mut handler = KnownHost {
@@ -173,14 +174,14 @@ mod tests {
             seen: Arc::default(),
         };
         assert!(
-            !handler.check_server_key(&replacement).await?,
+            !handler.check_server_key(&presented).await?,
             "explicit first-use approval overrode a known different SSH key"
         );
         assert!(handler.seen.get().is_none(), "rejected key was pinned");
-        assert!(handler.check_server_key(&original).await?, "known SSH key rejected");
+        assert!(handler.check_server_key(&original.into()).await?, "known SSH key rejected");
         handler.known.push(replacement.clone());
         assert!(
-            !handler.check_server_key(&replacement).await?,
+            !handler.check_server_key(&presented).await?,
             "reconnect silently changed a key within an established session"
         );
         handler.known.clear();
@@ -188,13 +189,13 @@ mod tests {
         let prompt = CertificateChoice::default();
         handler.choice = Some(prompt.clone());
         assert!(
-            !handler.check_server_key(&replacement).await?,
+            !handler.check_server_key(&presented).await?,
             "first contact accepted an SSH key without confirmation"
         );
         assert_eq!(prompt.fingerprint(), Some(fingerprint.as_str()), "first contact fingerprint");
         handler.choice = Some(CertificateChoice::new(&fingerprint, false));
         assert!(
-            handler.check_server_key(&replacement).await?,
+            handler.check_server_key(&presented).await?,
             "the explicitly confirmed first-use fingerprint was rejected"
         );
         Ok(())

@@ -150,10 +150,16 @@ impl Login {
                 ftp.retr_as_stream(&name).map_err(|e| reply(e, crate::StorageError::Connection))?;
             let mut reader = (&mut data).take(if preview { MAX_PREVIEW as u64 } else { u64::MAX });
             let n = copy_progress(link, &mut reader, &mut out, meter, size.map(|n| n as u64))
-                .map_err(|_| crate::StorageError::Transfer)?;
-            if !preview {
-                ftp.finalize_retr_stream(data)
-                    .map_err(|e| reply(e, crate::StorageError::Transfer))?;
+                .map_err(|_| {
+                    drop(ftp.get_ref().shutdown(Shutdown::Both));
+                    crate::StorageError::Transfer
+                })?;
+            if preview {
+                // A preview can stop mid-transfer. Drop now waits for a final
+                // reply, so close this one-operation control socket first.
+                drop(ftp.get_ref().shutdown(Shutdown::Both));
+            } else {
+                data.finish().map_err(|e| reply(e, crate::StorageError::Transfer))?;
                 if size.is_some_and(|v| v as u64 != n) {
                     return Err(crate::StorageError::Changed);
                 }
@@ -180,15 +186,18 @@ impl Login {
                 .put_with_stream(&name)
                 .map_err(|e| reply(e, crate::StorageError::FtpInterrupted))?;
             let n = copy_progress(link, &mut src.take(size), &mut data, meter, Some(size))
-                .map_err(|_| crate::StorageError::FtpInterrupted)?;
+                .map_err(|_| {
+                    drop(ftp.get_ref().shutdown(Shutdown::Both));
+                    crate::StorageError::FtpInterrupted
+                })?;
             // TLS must emit close_notify before the underlying TCP half-close.
             if !encrypted {
                 data.get_ref()
+                    .get_ref()
                     .shutdown(Shutdown::Write)
                     .map_err(|_| crate::StorageError::FtpInterrupted)?;
             }
-            ftp.finalize_put_stream(data)
-                .map_err(|e| reply(e, crate::StorageError::FtpInterrupted))?;
+            data.finish().map_err(|e| reply(e, crate::StorageError::FtpInterrupted))?;
             if n != size {
                 return Err(crate::StorageError::FtpInterrupted);
             }

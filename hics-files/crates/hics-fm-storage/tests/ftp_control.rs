@@ -1,4 +1,4 @@
-//! Check the bytes actually sent through the vendored control-channel writer.
+//! Check the bytes actually sent through the suppaftp control-channel writer.
 use std::{
     io::{ErrorKind, Read, Write},
     net::{TcpListener, TcpStream},

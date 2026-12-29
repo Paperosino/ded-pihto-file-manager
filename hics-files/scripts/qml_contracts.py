@@ -33,7 +33,7 @@ def module_surface():
         names.append(f"Hics.Files {version} {name} {'singleton' if singleton else 'qml'}")
     problems.extend(f"{file} missing from qmldir" for file in sorted(files))
     build = (QT / "build.rs").read_text()
-    if build.count('.qml_module(') != 1 or 'uri: "Hics.Files"' not in build:
+    if build.count('::new_qml_module(') != 1 or 'QmlModule::new("Hics.Files")' not in build:
         problems.append("expected one Hics.Files registration in build.rs")
     for path in sorted((QT / "src").rglob("*.rs")):
         source = path.read_text()

@@ -68,7 +68,7 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
         if matches!(ns, ResolveResult::Unknown(_)) {
             return Err(crate::StorageError::Connection);
         }
-        let dav = matches!(ns,ResolveResult::Bound(namespace) if namespace.as_ref()==b"DAV:");
+        let dav = matches!(ns,ResolveResult::Bound(namespace) if namespace.as_ref()=="DAV:");
         match evt {
             Event::Start(e) => {
                 if path.len() >= 64 {
@@ -76,17 +76,17 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                 }
                 let tag = if dav {
                     match e.local_name().as_ref() {
-                        b"multistatus" => "multi",
-                        b"href" => "href",
-                        b"getetag" => "etag",
-                        b"quota-used-bytes" => "used",
-                        b"quota-available-bytes" => "available",
-                        b"status" => "status",
-                        b"response" => "response",
-                        b"collection" => "collection",
-                        b"propstat" => "propstat",
-                        b"prop" => "prop",
-                        b"resourcetype" => "type",
+                        "multistatus" => "multi",
+                        "href" => "href",
+                        "getetag" => "etag",
+                        "quota-used-bytes" => "used",
+                        "quota-available-bytes" => "available",
+                        "status" => "status",
+                        "response" => "response",
+                        "collection" => "collection",
+                        "propstat" => "propstat",
+                        "prop" => "prop",
+                        "resourcetype" => "type",
                         _ => "other",
                     }
                 } else {
@@ -121,7 +121,7 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                 }
             },
             Event::Text(_) | Event::GeneralRef(_) | Event::CData(_) => {
-                // A reference is a separate event in quick-xml 0.41. Parse the
+                // A reference is a separate event in quick-xml. Parse the
                 // complete scalar at End, including split status codes and ETags.
                 let target = match path.as_slice() {
                     ["multi", "response", "href"] => &mut href,
@@ -132,15 +132,10 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                     _ => continue,
                 };
                 let value = match evt {
-                    Event::Text(t) => {
-                        t.decode().map_err(|_| crate::StorageError::Connection)?.into_owned()
-                    },
-                    Event::CData(t) => {
-                        t.decode().map_err(|_| crate::StorageError::Connection)?.into_owned()
-                    },
+                    Event::Text(t) => t.into_inner().into_owned(),
+                    Event::CData(t) => t.into_inner().into_owned(),
                     Event::GeneralRef(reference) => {
-                        let name =
-                            reference.decode().map_err(|_| crate::StorageError::Connection)?;
+                        let name = reference.into_inner();
                         quick_xml::escape::unescape(&format!("&{name};"))
                             .map_err(|_| crate::StorageError::Connection)?
                             .into_owned()

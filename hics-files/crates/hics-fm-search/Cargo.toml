@@ -10,28 +10,28 @@ license.workspace = true
 tracing-core = { version = "~0.1.37", default-features = false, features = ["std"] }
 thiserror.workspace = true
 cxx.workspace = true
-gio = {version="~0.20.12", features=["v2_66"]}
+gio = {version="~0.22.11", features=["v2_66"]}
 hics-fm-core.workspace = true
 hics-fm-backend-local.workspace = true
 hics-fm-vfs.workspace = true
 hics-fm-unicode = { version = "0.1", path = "../hics-fm-unicode" }
-tantivy = { version = "~0.22.1", default-features = false, features = ["mmap", "lz4-compression"] }
-ignore = "~0.4.23"
-lopdf = { version = "~0.42.0", default-features = false }
-zip = { version = "~2.4.2", default-features = false, features = ["deflate"] }
-quick-xml = "~0.41.0"
-notify = { version = "~8.0.0", default-features = false }
-toml_edit = "~0.22.27"
+tantivy = { version = "~0.27.0", default-features = false, features = ["mmap", "lz4-compression"] }
+ignore = "~0.4.35"
+lopdf = { version = "~0.48.0", default-features = false }
+zip = { version = "~9.10.1", default-features = false, features = ["deflate"] }
+quick-xml = "~0.43.0"
+notify = { version = "~9.0.1", default-features = false }
+toml_edit = "~0.25.22"
 libc.workspace = true
 serde_json.workspace = true
 serde.workspace = true
-rustix = { version = "~1.1.2", features = ["fs", "process"] }
+rustix = { version = "~1.1.7", features = ["fs", "process"] }
 tempfile.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 hics-fm-test-fs.workspace = true
-tracing-subscriber = { version = "~0.3.23", default-features = false, features = ["fmt"] }
+tracing-subscriber = { version = "~0.3.24", default-features = false, features = ["fmt"] }
 
 [lints]
 workspace = true

@@ -11,9 +11,9 @@ license.workspace = true
 cxx.workspace = true
 
 [build-dependencies]
-cxx-gen = "~0.7.198"
-cc = "~1.11.3"
-pkg-config = "~0.3.32"
+cxx-gen = "~0.7.206"
+cc = "~1.16.0"
+pkg-config = "~0.3.34"
 
 [lints]
 workspace = true

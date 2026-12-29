@@ -50,7 +50,7 @@ pub(super) async fn rename(
         connection.channel_open_session().await.map_err(|_| crate::StorageError::Connection)?;
     channel.request_subsystem(true, "sftp").await.map_err(|_| crate::StorageError::Connection)?;
     let raw = RawSftpSession::new(channel.into_stream());
-    raw.set_timeout(login.read_flow.link().seconds(10)).await;
+    raw.set_timeout(login.read_flow.link().seconds(10));
     let extensions = raw.init().await.map_err(|_| crate::StorageError::Connection)?.extensions;
     let advertised = |key: &str| extensions.get(key).is_some_and(|v| v == "1");
     if checked(session, target).await? != new {

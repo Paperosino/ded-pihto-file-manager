@@ -7,7 +7,7 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
-tracing-subscriber = { version = "~0.3.23", default-features = false, features = ["fmt"] }
+tracing-subscriber = { version = "~0.3.24", default-features = false, features = ["fmt"] }
 tracing.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -15,7 +15,7 @@ hics-fm-vfs.workspace = true
 hics-fm-qt = { version = "0.1", default-features = false, path = "../hics-fm-qt" }
 cxx-qt-lib.workspace = true
 tokio = { workspace = true, features = ["signal"] }
-rustix = { version = "~1.1.2", features = ["process", "fs"] }
+rustix = { version = "~1.1.7", features = ["process", "fs"] }
 [build-dependencies]
 cxx-qt-build.workspace = true
 [lints]

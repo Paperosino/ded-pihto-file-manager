@@ -74,7 +74,7 @@ pub(super) fn receive_transfer(factory: crate::RuntimeFactory) -> Result<(), Box
 async fn paths(key: &str) -> Result<Vec<String>, zbus::Error> {
     use std::collections::HashMap;
     let bus = zbus::Connection::session().await?;
-    let options = HashMap::<&str, zbus::zvariant::Value<'_>>::new();
+    let options = HashMap::<&str, zbus::Variant<'_>>::new();
     let reply = bus
         .call_method(
             Some("org.freedesktop.portal.Documents"),
@@ -106,7 +106,7 @@ pub(super) fn trash_fd(factory: crate::RuntimeFactory) -> Result<u32, Box<dyn Er
                 "/org/freedesktop/portal/desktop",
                 Some("org.freedesktop.portal.Trash"),
                 "TrashFile",
-                &(zbus::zvariant::Fd::from(&file),),
+                &(zbus::Fd::from(&file),),
             )
             .await?;
         Ok(reply.body().deserialize::<u32>()?)

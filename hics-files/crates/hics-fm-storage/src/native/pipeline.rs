@@ -4,14 +4,14 @@ use super::*;
 use futures::{StreamExt, TryStreamExt, stream};
 use russh_sftp::{
     client::{RawSftpSession, error::Error},
-    protocol::{FileAttributes, OpenFlags},
+    protocol::{FileAttributes, OpenFlags, SftpHandle},
 };
 
 pub(super) struct Reader {
     flow: Arc<flow::Flow>,
     raw: RawSftpSession,
     chunk: usize,
-    handle: String,
+    handle: SftpHandle,
     pub(super) size: u64,
     pub(super) mtime: Option<u32>,
 }
@@ -19,7 +19,7 @@ pub(super) struct Reader {
 pub(super) struct Writer {
     flow: Arc<flow::Flow>,
     raw: RawSftpSession,
-    handle: String,
+    handle: SftpHandle,
     pub(super) chunk: usize,
 }
 impl Writer {
@@ -165,7 +165,7 @@ async fn channel(
     };
     channel.request_subsystem(true, "sftp").await.map_err(|_| crate::StorageError::Connection)?;
     let raw = RawSftpSession::new(channel.into_stream());
-    raw.set_timeout(link.seconds(8)).await;
+    raw.set_timeout(link.seconds(8));
     let start = raw.init().await.map_err(failure)?;
 
     let limits = if start.extensions.get("limits@openssh.com").is_some_and(|v| v == "1") {
@@ -192,7 +192,7 @@ pub(super) async fn listing(
     };
     channel.request_subsystem(true, "sftp").await.map_err(|_| crate::StorageError::Connection)?;
     let raw = RawSftpSession::new(channel.into_stream());
-    raw.set_timeout(link.seconds(10)).await;
+    raw.set_timeout(link.seconds(10));
     raw.init().await.map_err(failure)?;
     let handle = raw
         .opendir(path)
@@ -219,8 +219,9 @@ pub(super) async fn listing(
         }
         for item in page {
             let kind = item.attrs.file_type();
-            if valid_name(&item.filename) && (kind.is_dir() || kind.is_file()) {
-                rows.push((item.filename, kind.is_dir(), item.attrs));
+            let Ok(label) = item.filename.into_string() else { continue };
+            if valid_name(&label) && (kind.is_dir() || kind.is_file()) {
+                rows.push((label, kind.is_dir(), item.attrs));
             }
         }
         if rows.len() > MAX_ROWS {
@@ -322,13 +323,13 @@ mod tests {
             };
             let client = async {
                 let raw = RawSftpSession::new(stream);
-                raw.set_timeout(2).await;
+                raw.set_timeout(2);
                 raw.init().await.map_err(std::io::Error::other)?;
                 let reader = Reader {
                     flow: Arc::new(flow::Flow::new(8, 8)),
                     raw,
                     chunk: 1,
-                    handle: "h".to_owned(),
+                    handle: "h".into(),
                     size: 16,
                     mtime: None,
                 };

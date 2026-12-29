@@ -60,8 +60,8 @@ def inspect(data):
     compare(resources, {(a, "Hics/Files/" + a) for a in aliases}, "ui.qrc")
 
     build = re.sub(r"//[^\n]*", "", data[QT / "build.rs"])
-    module = re.search(r'\.qml_module\([^{}]*\{\s*uri:\s*"Hics\.Files",\s*'
-                       r'rust_files:\s*&\[(.*?)\]', build, re.S)
+    module = re.search(r'::new_qml_module\(\s*cxx_qt_build::QmlModule::new\("Hics\.Files"\)'
+                       r'.*?\.files\(\[(.*?)\]\)', build, re.S)
     require(module and '.qrc("../../qml/ui.qrc")' in build, "build.rs: module or qrc")
     rust_files = re.findall(r'"([^"]+\.rs)"', module[1])
     rust, macros = [], []
@@ -135,6 +135,16 @@ def self_test(data):
         except ValueError:
             continue
         raise ValueError("invalid CXX-Qt element survived")
+    named = [f'class {n} : public QObject {{ QML_NAMED_ELEMENT({n}) }};' for n in sorted(RUST)]
+    classinfo_exports(named)
+    for broken in (named[1:], named + named[:1],
+                   [re.sub(r'QML_NAMED_ELEMENT\(\w+\)', 'QML_NAMED_ELEMENT(Wrong)', named[0])] + named[1:]):
+        try:
+            classinfo_exports(broken)
+        except ValueError:
+            continue
+        raise ValueError("invalid named CXX-Qt element survived")
+    print("3 negative QML_NAMED_ELEMENT checks passed")
     print("3 negative classinfo checks passed")
 
 
@@ -170,7 +180,9 @@ def classinfo_exports(headers):
     for header in headers:
         clean = re.sub(r"//[^\n]*|/\*.*?\*/", "", header, flags=re.S)
         for name, body in re.findall(r"class\s+(\w+)\s*:[^{;]+\{([^}]*)", clean):
-            for value in re.findall(r'Q_CLASSINFO\s*\(\s*"QML\.Element"\s*,\s*"(\w+)"\s*\)', body):
+            elements = re.findall(r'Q_CLASSINFO\s*\(\s*"QML\.Element"\s*,\s*"(\w+)"\s*\)', body)
+            elements += re.findall(r'QML_NAMED_ELEMENT\s*\(\s*(\w+)\s*\)', body)
+            for value in elements:
                 require(value == name, f"QML.Element: {name} exports {value}")
                 names.append(name)
     compare(names, RUST, "generated QML.Element")

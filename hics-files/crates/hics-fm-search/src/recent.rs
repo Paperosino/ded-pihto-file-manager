@@ -21,10 +21,10 @@ fn bookmark(start: &BytesStart<'_>) -> Result<Option<Candidate>> {
     for attr in start.attributes() {
         let attr = attr?;
         match attr.key.as_ref() {
-            b"href" => {
+            "href" => {
                 href = Some(attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)?.into_owned())
             },
-            b"modified" => {
+            "modified" => {
                 let time = gio::glib::DateTime::from_iso8601(
                     &attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)?,
                     None,
@@ -63,25 +63,25 @@ fn parse(data: &[u8], cancel: &impl Fn() -> bool) -> Result<String> {
         match reader.read_event() {
             Ok(Event::Start(tag)) => {
                 depth += 1;
-                if depth > 64 || (depth == 1 && (seen_root || tag.name().as_ref() != b"xbel")) {
+                if depth > 64 || (depth == 1 && (seen_root || tag.name().as_ref() != "xbel")) {
                     partial = true;
                     break;
                 }
                 if depth == 1 {
                     seen_root = true;
                 }
-                if depth == 2 && tag.name().as_ref() == b"bookmark" {
+                if depth == 2 && tag.name().as_ref() == "bookmark" {
                     match bookmark(&tag) {
                         Ok(Some(entry)) => candidate = Some(entry),
                         Ok(None) => omitted += 1,
                         Err(_) => partial = true,
                     }
-                } else if depth > 2 && tag.local_name().as_ref() == b"private" {
+                } else if depth > 2 && tag.local_name().as_ref() == "private" {
                     candidate = None;
                 }
             },
             Ok(Event::End(tag)) => {
-                if depth == 2 && tag.name().as_ref() == b"bookmark" {
+                if depth == 2 && tag.name().as_ref() == "bookmark" {
                     if let Some((uri, time)) = candidate.take() {
                         let path = PathBuf::from(std::ffi::OsStr::from_bytes(uri.local_bytes()));
                         if path.file_name().is_some() {

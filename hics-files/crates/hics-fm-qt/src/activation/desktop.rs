@@ -1,5 +1,6 @@
 //! Desktop discovery and argument preparation. Run only on the blocking pool.
-use gio::{AppInfo, DesktopAppInfo, glib, prelude::*};
+use gio::{AppInfo, glib, prelude::*};
+use gio_unix::DesktopAppInfo;
 use hics_fm_backend_local::PreparedFile;
 use launch_environment::environment;
 use std::{
@@ -166,7 +167,7 @@ impl Choices {
         {
             return None;
         }
-        let mime = gio::content_type_guess(Some(&path), &[]).0.to_string();
+        let mime = gio::content_type_guess(Some(&path), None).0.to_string();
         let mut apps = AppInfo::all_for_type(&mime)
             .into_iter()
             .filter_map(|a| Application::read(a.downcast_ref::<DesktopAppInfo>()?, &mime))

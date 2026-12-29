@@ -2,9 +2,9 @@
 use hics_fm_core::VolumeId;
 use hics_fm_vfs::{EntryKind, StatxLike, Timestamp, VfsError};
 use std::collections::HashMap;
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 
-pub(crate) type Attributes = Vec<(String, u32, OwnedValue)>;
+pub(crate) type Attributes = Vec<(String, u32, OwnedVariant)>;
 
 /// A remote observation. The name is a single byte component, not display text.
 pub struct Info {
@@ -122,7 +122,7 @@ impl Volumes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use zbus::zvariant::Str;
+    use zbus::Str;
     #[test]
     fn omitted_and_zero_fields_are_distinct() -> Result<(), VfsError> {
         let mut ids = Volumes::default();
@@ -164,8 +164,9 @@ mod tests {
     #[test]
     fn volume_identity_uses_only_filesystem_attribute() -> Result<(), VfsError> {
         let mut ids = Volumes::default();
-        let row =
-            |id: &'static str| vec![("id::filesystem".into(), 0, OwnedValue::from(Str::from(id)))];
+        let row = |id: &'static str| {
+            vec![("id::filesystem".into(), 0, OwnedVariant::from(Str::from(id)))]
+        };
         let a = ids.decode(row("alpha"))?.volume;
         assert!(a.is_some(), "filesystem alpha decoded without a volume ID");
         assert_ne!(a, ids.decode(row("beta"))?.volume);

@@ -14,7 +14,7 @@ pub(super) fn dav_snapshot(dir: &File) -> std::io::Result<File> {
         Err(e) => return Err(e.into()),
     }
     // A named fallback must be unlinked before any file body is written.
-    let name = format!(".dav-{}", ulid::Ulid::new());
+    let name = format!(".dav-{}", ulid::Ulid::generate());
     let file = File::from(retry(|| {
         openat2(dir, name.as_str(), flags | OFlags::CREATE | OFlags::NOFOLLOW, mode, walk)
     })?);

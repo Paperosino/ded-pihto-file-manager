@@ -26,7 +26,7 @@ impl ConnectionId {
             _ => "gvfs",
         };
         let this = Self {
-            id: Ulid::new(),
+            id: Ulid::generate(),
             scheme,
             start: Instant::now(),
             trace: std::env::var_os("HICS_FM_NET_TRACE").as_deref()

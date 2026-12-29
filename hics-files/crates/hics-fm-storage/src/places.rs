@@ -173,7 +173,7 @@ impl Store {
                         .ok_or(crate::StorageError::Invalid)
                 };
                 let mut p = Profile {
-                    id: ulid::Ulid::new().to_string(),
+                    id: ulid::Ulid::generate().to_string(),
                     address: field("address")?,
                     user: field("user")?,
                     auth: field("auth")?,
@@ -292,7 +292,7 @@ fn atomic(dir: &fs::File, name: &str, bytes: &[u8]) -> Result<()> {
     if name.contains('/') || matches!(name, "" | "." | "..") {
         return Err(InvalidProfile);
     }
-    let stage = format!(".pending-{}", ulid::Ulid::new());
+    let stage = format!(".pending-{}", ulid::Ulid::generate());
     let mut tmp =
         leaf(dir, &stage, OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL, Mode::RUSR | Mode::WUSR)
             .map_err(|_| InvalidProfile)?;
@@ -418,7 +418,7 @@ mod tests {
         let cache = root.join("cache");
         let store = Store::new(config.clone(), cache.clone())?;
         let p = Profile {
-            id: ulid::Ulid::new().to_string(),
+            id: ulid::Ulid::generate().to_string(),
             address: "sftp://host/".into(),
             user: "reader".into(),
             auth: "agent".into(),
@@ -498,7 +498,7 @@ mod tests {
         let temp = tempfile::tempdir().map_err(|_| crate::StorageError::Invalid)?;
         let store = Store::new(temp.path().join("config"), temp.path().join("cache"))?;
         let p = Profile {
-            id: ulid::Ulid::new().to_string(),
+            id: ulid::Ulid::generate().to_string(),
             address: "sftp://host/".into(),
             user: "x".into(),
             auth: "agent".into(),

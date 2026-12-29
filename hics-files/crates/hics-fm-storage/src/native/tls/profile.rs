@@ -49,7 +49,7 @@ impl ServerCertVerifier for Pinned {
     ) -> std::result::Result<ServerCertVerified, Error> {
         let verified = self.standard.verify_server_cert(leaf, chain, name, ocsp, now)?;
         let spki = ParsedCertificate::try_from(leaf)?.subject_public_key_info();
-        if format!("{:x}", Sha256::digest(spki.as_ref())) != self.digest {
+        if hex::encode(Sha256::digest(spki.as_ref())) != self.digest {
             return Err(Error::InvalidCertificate(
                 rustls::CertificateError::ApplicationVerificationFailure,
             ));

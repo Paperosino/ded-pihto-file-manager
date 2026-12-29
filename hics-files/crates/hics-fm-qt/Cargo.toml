@@ -11,9 +11,10 @@ build = "build.rs"
 [dependencies]
 tracing.workspace = true
 chrono = { version = "~0.4.46", default-features = false, features = ["std"] }
-rustix = { version = "~1.1.2", features = ["fs", "process", "time"] }
-zbus = { version = "~5.5.0", default-features = false, features = ["tokio"] }
-gio = { version = "~0.20.12", features = ["v2_66"] }
+rustix = { version = "~1.1.7", features = ["fs", "process", "time"] }
+zbus = { version = "~6.9.0", default-features = false, features = ["tokio", "proxy", "service"] }
+gio = { version = "~0.22.11", features = ["v2_66"] }
+gio-unix = { version = "~0.22.11", features = ["v2_66"] }
 hics-fm-api = { version = "0.1", path = "../hics-fm-api", features = ["unstable"] }
 hics-fm-backend-gvfs = { version = "0.1", path = "../hics-fm-backend-gvfs", optional = true }
 hics-fm-search = { version = "0.1", path = "../hics-fm-search" }
@@ -34,19 +35,20 @@ tokio = { workspace = true, features = ["process", "io-util"] }
 tokio-util.workspace = true
 serde_json.workspace = true
 serde.workspace = true
-toml_edit = "~0.22.27"
-quick-xml = "~0.41.0"
+toml_edit = "~0.25.22"
+quick-xml = "~0.43.0"
 tempfile.workspace = true
 libc.workspace = true
-nix = { version = "~0.31.1", features = ["user"] }
+nix = { version = "~0.32.0", features = ["user"] }
 zeroize = "~1.9.2"
 [dev-dependencies]
-tracing-subscriber = { version = "~0.3.23", default-features = false, features = ["fmt"] }
+tracing-subscriber = { version = "~0.3.24", default-features = false, features = ["fmt"] }
 tokio = { workspace = true, features = ["test-util"] }
 hics-fm-test-fs.workspace = true
 
 [build-dependencies]
-pkg-config = "~0.3.32"
+qt-build-utils = "~0.10.0"
+pkg-config = "~0.3.34"
 cxx-qt-build.workspace = true
 [lints]
 workspace = true

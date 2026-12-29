@@ -33,7 +33,7 @@ def generate(out, destination, registrar, version):
             inputs = []
             for stem in stems:
                 name = f"moc_{stem}.h.cpp.json"
-                inputs.append(qt / "moc" / name)
+                inputs.append(out / "moc" / name)
             subprocess.run([registrar, "--generate-qmltypes", folder / "plugin.qmltypes",
                             "--import-name", uri, "--major-version", str(major),
                             "--minor-version", str(minor), "-o", Path(tmp) / "unused.cpp",

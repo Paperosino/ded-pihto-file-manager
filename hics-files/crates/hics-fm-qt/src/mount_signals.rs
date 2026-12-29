@@ -6,8 +6,8 @@ use std::{
     time::Duration,
 };
 use tokio::sync::{mpsc, watch};
-use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 use zbus::{Connection, MatchRule, MessageStream, export::futures_core::Stream, message::Type};
+use zbus::{OwnedObjectPath, OwnedVariant};
 static POLICY: LazyLock<watch::Sender<Option<FailureNotice>>> =
     LazyLock::new(|| watch::channel(None).0);
 type FailureNotice = Arc<dyn Fn() + Send + Sync>;
@@ -33,7 +33,7 @@ fn arrival(message: &zbus::Message) -> Option<Arrival> {
     {
         return None;
     }
-    type Interfaces = HashMap<String, HashMap<String, OwnedValue>>;
+    type Interfaces = HashMap<String, HashMap<String, OwnedVariant>>;
     let (path, interfaces) = message.body().deserialize::<(OwnedObjectPath, Interfaces)>().ok()?;
     interfaces.get("org.freedesktop.UDisks2.Filesystem")?;
     let block = interfaces.get("org.freedesktop.UDisks2.Block");
@@ -76,10 +76,10 @@ async fn serve(mut requests: mpsc::Receiver<Request>) {
 async fn listen(bus: &Connection) -> zbus::Result<MessageStream> {
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
-        .sender("org.freedesktop.UDisks2")?
-        .path_namespace("/org/freedesktop/UDisks2")?
-        .build();
-    MessageStream::for_match_rule(rule, bus, Some(64)).await
+        .sender("org.freedesktop.UDisks2")
+        .path_namespace("/org/freedesktop/UDisks2")
+        .build()?;
+    MessageStream::for_match_rule(rule, bus, std::num::NonZeroUsize::new(64)).await
 }
 async fn receive(stream: &mut MessageStream) -> Option<zbus::Message> {
     while let Some(result) =
@@ -237,9 +237,9 @@ mod tests {
         if !address.starts_with("unix:") {
             return Err("unexpected private bus".into());
         }
-        let service = zbus::connection::Builder::address(address.trim())?.build().await?;
+        let service = zbus::connection::Builder::address(address.trim()).build().await?;
         service.request_name("org.freedesktop.UDisks2").await?;
-        let client = zbus::connection::Builder::address(address.trim())?.build().await?;
+        let client = zbus::connection::Builder::address(address.trim()).build().await?;
         let mut stream = listen(&client).await?;
         for name in ["InterfacesAdded", "PropertiesChanged", "InterfacesRemoved"] {
             service
@@ -266,7 +266,7 @@ mod tests {
             ("org.freedesktop.UDisks2.Filesystem", HashMap::new()),
             (
                 "org.freedesktop.UDisks2.Block",
-                HashMap::from([("DeviceNumber", OwnedValue::from(42u64))]),
+                HashMap::from([("DeviceNumber", OwnedVariant::from(42u64))]),
             ),
         ]);
         for name in ["InterfacesAdded", "PropertiesChanged"] {

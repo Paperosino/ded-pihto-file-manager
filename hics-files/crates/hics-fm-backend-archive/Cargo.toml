@@ -8,7 +8,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-ulid = "~1.2.1"
+ulid = "~3.0.0"
 tempfile.workspace = true
 hics-fm-core.workspace = true
 hics-fm-vfs.workspace = true
@@ -16,27 +16,27 @@ tracing.workspace = true
 tokio = { workspace = true, features = ["io-util", "process"] }
 serde_json.workspace = true
 libc.workspace = true
-rustix = { version = "~1.1.2", features = ["fs", "rand", "process", "event"] }
+rustix = { version = "~1.1.7", features = ["fs", "rand", "process", "event"] }
 thiserror.workspace = true
 crc32fast = "~1.5.6"
-flate2 = { version = "~1.1.11", default-features = false, features = ["rust_backend"] }
-encoding_rs = "~0.8.35"
+flate2 = { version = "~1.2.0", default-features = false, features = ["rust_backend"] }
+encoding_rs = "~0.8.44"
 chrono = { version = "~0.4.46", default-features = false, features = ["clock"] }
-tar = { version = "~0.4.46", default-features = false }
-zstd = { version = "~0.13.6", default-features = false }
+tar = { version = "~0.4.47", default-features = false }
+zstd = { version = "~0.14.6", default-features = false }
 bzip2 = "~0.6.1"
-lzma-rust2 = { version = "~0.13.0", default-features = false, features = ["std","xz","encoder"] }
+lzma-rust2 = { version = "~0.27.0", default-features = false, features = ["std","xz","encoder"] }
 sevenz-rust = { version = "~0.6.1", default-features = false }
 
 zeroize = "~1.9.2"
-hmac = "~0.12.1"
-pbkdf2 = "~0.12.2"
-sha1 = "~0.10.7"
-zip = { version = "~2.4.2", default-features = false, features = ["deflate", "aes-crypto"] }
+hmac = "~0.13.0"
+pbkdf2 = "~0.13.0"
+sha1 = "~0.11.0"
+zip = { version = "~9.10.1", default-features = false, features = ["deflate", "aes-crypto"] }
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 sevenz-rust = { version = "~0.6.1", default-features = false, features = ["compress"] }
-rustix = { version = "~1.1.2", features = ["mount"] }
+rustix = { version = "~1.1.7", features = ["mount"] }
 hics-fm-ops.workspace = true
 hics-fm-backend-local.workspace = true
 

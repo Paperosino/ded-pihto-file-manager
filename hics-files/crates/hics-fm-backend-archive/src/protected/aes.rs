@@ -1,7 +1,7 @@
 //! Strict WinZip header agreement and full-range verification before inflation.
 use super::{Error, FAILED, Result, invalid};
 use crate::{Input, Record, read_at, word};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha1::Sha1;
 use std::io::{Read, SeekFrom};
 use zeroize::Zeroizing;
@@ -61,9 +61,8 @@ impl Aes {
         Ok(Some(aes))
     }
 
-    // zip 2.4.2 checks the tag only when its reader consumes the last ciphertext
-    // byte. Empty stored files never trigger that path. An inflater can also
-    // finish early. Authenticate the exact bounded range, including empty input.
+    // Authenticate the entire bounded range before inflation, including empty
+    // input, independently of how much ciphertext the decoder consumes.
     pub fn authenticate(
         self,
         source: &mut dyn Input,

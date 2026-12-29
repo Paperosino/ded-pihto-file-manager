@@ -157,7 +157,7 @@ async fn register(start: &Startup, tx: mpsc::Sender<String>) -> zbus::Result<Des
     bus.object_server().at(OWN_PATH, Endpoint(tx.clone())).await?;
     bus.object_server().at(OWN_PATH, Manager(Endpoint(tx.clone()))).await?;
     bus.object_server().at(PATH, Endpoint(tx)).await?;
-    let flags = RequestNameFlags::DoNotQueue.into();
+    let flags = RequestNameFlags::DO_NOT_QUEUE;
     match bus.request_name_with_flags(OWN, flags).await {
         Err(zbus::Error::NameTaken) => {
             let token = std::env::var("XDG_ACTIVATION_TOKEN").unwrap_or_default();

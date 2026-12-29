@@ -107,6 +107,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(fs::read(&source)?, b"keep", "{case} lost source bytes");
     println!("PASS guest {case} retained source");
     // Guest disk is discarded, including the mountpoint and the immutable file.
-    let _path = root.into_path();
+    let _path = root.keep();
     Ok(())
 }

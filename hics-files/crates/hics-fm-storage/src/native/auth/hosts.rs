@@ -41,8 +41,7 @@ impl Source {
     }
 
     fn matches(&self, host: &str, port: u16) -> Result<Vec<PublicKey>> {
-        // russh 0.60's path lookup treats failed opens as an empty database.
-        // Read exactly the bounded snapshot through the open file instead.
+        // Verify the same bounded snapshot without reopening a possibly replaced path.
         let verify = || {
             let current = self.file.metadata().map_err(|_| HostKey)?;
             if stamp(&current) != stamp(&self.before) {

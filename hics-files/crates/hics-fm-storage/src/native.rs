@@ -97,8 +97,12 @@ impl client::Handler for KnownHost {
     type Error = russh::Error;
     async fn check_server_key(
         &mut self,
-        key: &keys::PublicKey,
+        identity: &keys::PublicKeyOrCertificate,
     ) -> std::result::Result<bool, Self::Error> {
+        // This store pins bare keys and does not validate certificate authorities.
+        let keys::PublicKeyOrCertificate::PublicKey { key, .. } = identity else {
+            return Ok(false);
+        };
         let accepted = if self.known.is_empty() {
             self.choice
                 .as_ref()
@@ -593,7 +597,7 @@ impl Browser {
                     tokio::task::spawn_blocking(move || {
                         let buffered =
                             fallback.into_iter().flatten().filter_map(|file| {
-                                let label = file.file_name();
+                                let label = file.file_name().into_string().ok()?;
                                 let kind = file.file_type();
                                 (valid_name(&label) && (kind.is_dir() || kind.is_file()))
                                     .then_some((label, kind.is_dir(), file.metadata()))
@@ -773,16 +777,14 @@ impl SftpLogin {
         if first && choice.is_none() {
             return Err(crate::StorageError::HostKey);
         }
-        let config = client::Config {
-            // Small READ requests and window updates must not wait for a delayed TCP ACK.
-            nodelay: true,
-            // Allow 32 concurrent 96 KiB reads plus headroom for SSH framing.
-            window_size: 4 * 1024 * 1024,
-            preferred: auth::ssh_preferences(),
-            keepalive_interval: Some(Duration::from_secs(15)),
-            keepalive_max: 3,
-            ..Default::default()
-        };
+        let mut config = client::Config::default();
+        // Small READ requests and window updates must not wait for a delayed TCP ACK.
+        config.nodelay = true;
+        // Allow 32 concurrent 96 KiB reads plus headroom for SSH framing.
+        config.window_size = 4 * 1024 * 1024;
+        config.preferred = auth::ssh_preferences();
+        config.keepalive_interval = Some(Duration::from_secs(15));
+        config.keepalive_max = 3;
         let reservation = self.lease.ssh()?;
         let config = Arc::new(config);
         let (socket, link, parent) = jump::route(&self.hops, &host, port, config.clone()).await?;
@@ -834,11 +836,20 @@ impl SftpLogin {
             .request_subsystem(true, "sftp")
             .await
             .map_err(|_| crate::StorageError::Connection)?;
-        let session = SftpSession::new(channel.into_stream())
+        // The v4 reader sizes its requests from the packet limit, independently
+        // of the caller's buffer. DATA framing costs 13 bytes. Only the raw
+        // transfer pipeline manages a window of concurrent requests.
+        let config = russh_sftp::client::Config {
+            max_packet_len: if link.slow() { 16384 + 13 } else { 32768 + 13 },
+            max_concurrent_reads: 1,
+            max_concurrent_writes: 1,
+            request_timeout_secs: link.seconds(10),
+            ..Default::default()
+        };
+        let session = SftpSession::new_with_config(channel.into_stream(), config)
             .await
             .map_err(|_| crate::StorageError::Connection)?;
 
-        session.set_timeout(link.seconds(10)).await;
         Ok((handle, Arc::new(session)))
     }
 }

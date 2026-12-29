@@ -1,8 +1,9 @@
 //! Private foreground mounts. Backing files have no directory entry and die
 //! with their last descriptor, including after SIGKILL.
 use fuser::{
-    FileAttr, FileType, Filesystem, MountOption, ReplyAttr, ReplyData, ReplyDirectory, ReplyEmpty,
-    ReplyEntry, ReplyOpen, Request,
+    Config, Errno, FileAttr, FileHandle, FileType, Filesystem, FopenFlags, Generation, INodeNo,
+    LockOwner, MountOption, OpenFlags, ReplyAttr, ReplyData, ReplyDirectory, ReplyEmpty,
+    ReplyEntry, ReplyOpen, Request, SessionACL,
 };
 use hics_fm_backend_archive::{Address, Archive};
 
@@ -13,6 +14,7 @@ use std::{
     io::{self, Write},
     os::unix::{ffi::OsStrExt, fs::FileExt},
     path::PathBuf,
+    sync::Mutex,
     time::{Duration, UNIX_EPOCH},
 };
 
@@ -30,8 +32,11 @@ struct Backing {
     pins: u64,
 }
 struct View {
-    archive: Archive,
     nodes: HashMap<u64, Node>,
+    state: Mutex<MountState>,
+}
+struct MountState {
+    archive: Archive,
     cache: HashMap<u64, Backing>,
     bytes: u64,
     clock: u64,
@@ -49,7 +54,7 @@ impl Node {
     }
     fn attr(&self, ino: u64) -> FileAttr {
         FileAttr {
-            ino,
+            ino: INodeNo(ino),
             size: self.size,
             blocks: self.size.div_ceil(512),
             atime: UNIX_EPOCH,
@@ -107,130 +112,142 @@ impl View {
                 node.size = size;
             }
         }
-        Ok(Self { archive, nodes, cache: HashMap::new(), bytes: 0, clock: 0, root })
+        let state = MountState { archive, cache: HashMap::new(), bytes: 0, clock: 0, root };
+        Ok(Self { nodes, state: Mutex::new(state) })
     }
-    fn evict(&mut self, incoming: u64) -> Result<(), i32> {
+}
+impl MountState {
+    fn evict(&mut self, incoming: u64, nodes: &HashMap<u64, Node>) -> Result<(), Errno> {
         while self.bytes + incoming > BUDGET || self.cache.len() >= 256 {
             let Some((&ino, _)) =
                 self.cache.iter().filter(|(_, b)| b.pins == 0).min_by_key(|(_, b)| b.used)
             else {
                 break;
             };
-            let bytes = self.nodes.get(&ino).ok_or(libc::EIO)?.size;
-            self.bytes = self.bytes.checked_sub(bytes).ok_or(libc::EIO)?;
+            let bytes = nodes.get(&ino).ok_or(Errno::EIO)?.size;
+            self.bytes = self.bytes.checked_sub(bytes).ok_or(Errno::EIO)?;
             self.cache.remove(&ino);
         }
         Ok(())
     }
-    fn pin(&mut self, ino: u64) -> Result<(), i32> {
+    fn pin(&mut self, ino: u64, nodes: &HashMap<u64, Node>) -> Result<(), Errno> {
         self.clock += 1;
         if let Some(b) = self.cache.get_mut(&ino) {
             b.used = self.clock;
             b.pins += 1;
             return Ok(());
         }
-        let node = self.nodes.get(&ino).ok_or(libc::ENOENT)?;
-        let index = node.member.ok_or(libc::EISDIR)?;
+        let node = nodes.get(&ino).ok_or(Errno::ENOENT)?;
+        let index = node.member.ok_or(Errno::EISDIR)?;
         let size = node.size;
         if size > BUDGET {
-            return Err(libc::EFBIG);
+            return Err(Errno::EFBIG);
         }
-        self.evict(size)?;
+        self.evict(size, nodes)?;
         if self.bytes + size > BUDGET || self.cache.len() >= 256 {
-            return Err(libc::ENOSPC);
+            return Err(Errno::ENOSPC);
         }
-        let mut file =
-            tempfile::tempfile_in(&self.root).map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))?;
-        self.archive.materialize_member(index, &mut file).map_err(|_| libc::EIO)?;
+        let mut file = tempfile::tempfile_in(&self.root)?;
+        self.archive.materialize_member(index, &mut file).map_err(|_| Errno::EIO)?;
         self.cache.insert(ino, Backing { file, used: self.clock, pins: 1 });
         self.bytes += size;
         Ok(())
     }
 }
 impl Filesystem for View {
-    fn lookup(&mut self, _: &Request<'_>, parent: u64, name: &OsStr, reply: ReplyEntry) {
+    fn lookup(&self, _: &Request, INodeNo(parent): INodeNo, name: &OsStr, reply: ReplyEntry) {
         if let Some(&ino) = self.nodes.get(&parent).and_then(|n| n.children.get(name)) {
-            let Some(child) = self.nodes.get(&ino) else { return reply.error(libc::EIO) };
-            reply.entry(&child.ttl(), &child.attr(ino), 0);
+            let Some(child) = self.nodes.get(&ino) else { return reply.error(Errno::EIO) };
+            reply.entry(&child.ttl(), &child.attr(ino), Generation(0));
         } else {
-            reply.error(libc::ENOENT);
+            reply.error(Errno::ENOENT);
         }
     }
-    fn getattr(&mut self, _: &Request<'_>, ino: u64, _: Option<u64>, reply: ReplyAttr) {
+    fn getattr(&self, _: &Request, INodeNo(ino): INodeNo, _: Option<FileHandle>, reply: ReplyAttr) {
         if let Some(node) = self.nodes.get(&ino) {
             reply.attr(&node.ttl(), &node.attr(ino));
         } else {
-            reply.error(libc::ENOENT);
+            reply.error(Errno::ENOENT);
         }
     }
     fn readdir(
-        &mut self,
-        _: &Request<'_>,
-        ino: u64,
-        _: u64,
-        offset: i64,
+        &self,
+        _: &Request,
+        INodeNo(ino): INodeNo,
+        _: FileHandle,
+        offset: u64,
         mut reply: ReplyDirectory,
     ) {
-        let Some(node) = self.nodes.get(&ino) else { return reply.error(libc::ENOENT) };
+        let Some(node) = self.nodes.get(&ino) else { return reply.error(Errno::ENOENT) };
         if node.member.is_some() {
-            return reply.error(libc::ENOTDIR);
+            return reply.error(Errno::ENOTDIR);
         }
-        let Ok(start) = usize::try_from(offset) else { return reply.error(libc::EINVAL) };
+        let Ok(start) = usize::try_from(offset) else { return reply.error(Errno::EINVAL) };
         let entries = [(ino, OsStr::new(".")), (node.parent, OsStr::new(".."))]
             .into_iter()
             .chain(node.children.iter().map(|(name, id)| (*id, name.as_os_str())));
         for (i, (id, name)) in entries.enumerate().skip(start) {
-            let Some(child) = self.nodes.get(&id) else { return reply.error(libc::EIO) };
-            if reply.add(id, i64::try_from(i + 1).unwrap_or(i64::MAX), child.kind(), name) {
+            let Some(child) = self.nodes.get(&id) else { return reply.error(Errno::EIO) };
+            if reply.add(INodeNo(id), (i + 1) as u64, child.kind(), name) {
                 break;
             }
         }
         reply.ok();
     }
-    fn open(&mut self, _: &Request<'_>, ino: u64, flags: i32, reply: ReplyOpen) {
-        if flags & (libc::O_ACCMODE | libc::O_TRUNC) != 0 {
-            return reply.error(libc::EROFS);
+    fn open(
+        &self,
+        _: &Request,
+        INodeNo(ino): INodeNo,
+        flags: OpenFlags,
+        _: bool,
+        reply: ReplyOpen,
+    ) {
+        if flags.0 & (libc::O_ACCMODE | libc::O_TRUNC) != 0 {
+            return reply.error(Errno::EROFS);
         }
-        match self.pin(ino) {
-            Ok(()) => reply.opened(ino, 0),
+        let Ok(mut state) = self.state.lock() else { return reply.error(Errno::EIO) };
+        match state.pin(ino, &self.nodes) {
+            Ok(()) => reply.opened(FileHandle(ino), FopenFlags::empty()),
             Err(e) => reply.error(e),
         }
     }
     fn read(
-        &mut self,
-        _: &Request<'_>,
-        ino: u64,
-        _: u64,
-        offset: i64,
+        &self,
+        _: &Request,
+        INodeNo(ino): INodeNo,
+        _: FileHandle,
+        offset: u64,
         size: u32,
-        _: i32,
-        _: Option<u64>,
+        _: OpenFlags,
+        _: Option<LockOwner>,
         reply: ReplyData,
     ) {
-        let Some(b) = self.cache.get_mut(&ino) else { return reply.error(libc::EBADF) };
-        let Ok(at) = u64::try_from(offset) else { return reply.error(libc::EINVAL) };
-        self.clock += 1;
-        b.used = self.clock;
+        let Ok(mut state) = self.state.lock() else { return reply.error(Errno::EIO) };
+        let MountState { clock, cache, .. } = &mut *state;
+        let Some(b) = cache.get_mut(&ino) else { return reply.error(Errno::EBADF) };
+        *clock += 1;
+        b.used = *clock;
         let mut data = vec![0; size.min(1 << 20) as usize];
-        match b.file.read_at(&mut data, at) {
+        match b.file.read_at(&mut data, offset) {
             Ok(n) => match data.get(..n) {
                 Some(bytes) => reply.data(bytes),
-                None => reply.error(libc::EIO),
+                None => reply.error(Errno::EIO),
             },
-            Err(_) => reply.error(libc::EIO),
+            Err(_) => reply.error(Errno::EIO),
         }
     }
     fn release(
-        &mut self,
-        _: &Request<'_>,
-        ino: u64,
-        _: u64,
-        _: i32,
-        _: Option<u64>,
+        &self,
+        _: &Request,
+        INodeNo(ino): INodeNo,
+        _: FileHandle,
+        _: OpenFlags,
+        _: Option<LockOwner>,
         _: bool,
         reply: ReplyEmpty,
     ) {
-        if let Some(b) = self.cache.get_mut(&ino) {
+        let Ok(mut state) = self.state.lock() else { return reply.error(Errno::EIO) };
+        if let Some(b) = state.cache.get_mut(&ino) {
             b.pins = b.pins.saturating_sub(1);
         }
         reply.ok();
@@ -282,9 +299,9 @@ pub(super) fn run(args: Vec<OsString>) -> Result<(), Box<dyn std::error::Error>>
     let path = lease.path();
     let view = View::new(Archive::open(addr)?, lease.backing_root().to_owned())?;
     use MountOption as M;
-    // fuser 0.16 adds allow_other for M::AutoUnmount. Use the libfuse3
-    // spelling directly so both kernel and userspace retain owner-only ACLs.
-    let mut opts = vec![
+    let mut opts = Config::default();
+    opts.acl = if share { SessionACL::All } else { SessionACL::Owner };
+    opts.mount_options = vec![
         M::RO,
         M::NoDev,
         M::NoSuid,
@@ -292,12 +309,9 @@ pub(super) fn run(args: Vec<OsString>) -> Result<(), Box<dyn std::error::Error>>
         M::DefaultPermissions,
         M::Subtype("hics-archive".into()),
         M::FSName("hics-archive".into()),
-        M::CUSTOM("auto_unmount".into()),
+        M::AutoUnmount,
     ];
-    if share {
-        opts.push(M::AllowOther);
-    }
-    let mut session = fuser::Session::new(view, path, &opts)?;
+    let session = fuser::Session::new(view, path, &opts)?;
     writeln!(io::stdout().lock(), "{}", serde_json::to_string(path)?)?;
     session.run()?;
     Ok(())

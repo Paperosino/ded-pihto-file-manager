@@ -41,7 +41,7 @@ impl Lease {
             return None;
         }
         counter
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
                 if n <= LIMIT - slots { Some(n + slots) } else { None }
             })
             .ok()?;

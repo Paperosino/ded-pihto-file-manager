@@ -328,69 +328,71 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     compile_blob_shaders()?;
     let ui_cache = qml_cache::generate()?;
     let mut preview_build = Ok(());
-    let builder = cxx_qt_build::CxxQtBuilder::library(cxx_qt_build::Interface::default())
-        .qt_module("Quick")
-        .qt_module("WaylandClient")
-        .qt_module("QuickTemplates2")
-        .qt_module("Concurrent")
-        .qt_module("DBus");
+    let builder =
+        cxx_qt_build::CxxQtBuilder::new_qml_module(cxx_qt_build::QmlModule::new("Hics.Files"))
+            .qt_module("Quick")
+            .qt_module("WaylandClient")
+            .qt_module("QuickTemplates2")
+            .qt_module("Concurrent")
+            .qt_module("DBus");
     let test_models = std::env::var("PROFILE").as_deref() == Ok("debug");
     let builder = if test_models { builder.qt_module("Test") } else { builder };
     let builder = builder
         .file("src/clipboard.rs")
-        .qml_module(cxx_qt_build::QmlModule {
-            uri: "Hics.Files",
-            rust_files: &[
-                "src/model.rs",
-                "src/preferences.rs",
-                "src/batch_rename.rs",
-                "src/index_search.rs",
-                "src/storage.rs",
-                "src/places.rs",
-                "src/properties.rs",
-                "src/preview.rs",
-                "src/activation.rs",
-                "src/recovery.rs",
-                "src/trash_model.rs",
-                "src/copy_job.rs",
-                "src/paste_job.rs",
-                // Format.relativeTime: the bridge lives beside the tested thresholds.
-                "src/relative_time.rs",
-            ],
-            qml_files: &[] as &[&str],
-            ..Default::default()
-        })
+        .files([
+            "src/model.rs",
+            "src/preferences.rs",
+            "src/batch_rename.rs",
+            "src/index_search.rs",
+            "src/storage.rs",
+            "src/places.rs",
+            "src/properties.rs",
+            "src/preview.rs",
+            "src/activation.rs",
+            "src/recovery.rs",
+            "src/trash_model.rs",
+            "src/copy_job.rs",
+            "src/paste_job.rs",
+            // Format.relativeTime: the bridge lives beside the tested thresholds.
+            "src/relative_time.rs",
+        ])
         .qrc("../../qml/ui.qrc")
-        .qobject_header("cpp/folder_model_shim.h")
-        .qobject_header("cpp/application.h")
-        .qobject_header("cpp/thumbnail_item.h")
-        .qobject_header(cxx_qt_build::QObjectHeaderOpts::from("cpp/menu_control.h").moc_arguments(
-            cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone()),
-        ))
-        .qobject_header(
-            cxx_qt_build::QObjectHeaderOpts::from("cpp/passive_tap_observer.h").moc_arguments(
-                cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone()),
-            ),
-        )
-        .qobject_header(
-            cxx_qt_build::QObjectHeaderOpts::from("cpp/filename_paste_policy.h").moc_arguments(
-                cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone()),
-            ),
-        )
-        .qobject_header("cpp/palette.h")
-        .qobject_header("cpp/ownership_client.h")
-        .qobject_header("cpp/desktop_progress.h")
-        .qobject_header("cpp/portal_client.h")
-        .qobject_header("cpp/portal_provider.h")
-        .qobject_header("cpp/clipboard_reader.h")
-        .qobject_header("cpp/clipboard_barrier.h")
-        .qobject_header("cpp/clipboard_intent.h")
-        .qobject_header("cpp/blobs/blobgroup.h")
-        .qobject_header("cpp/blobs/blobshape.h")
-        .qobject_header("cpp/blobs/blobinvertedrect.h")
-        .qobject_header("cpp/blob_raster.h")
-        .qobject_header("cpp/format.h")
-        .cc_builder(|cc| {
+        .cpp_file("cpp/folder_model_shim.h")
+        .cpp_file("cpp/application.h")
+        .cpp_file("cpp/palette.h")
+        .cpp_file("cpp/desktop_progress.h")
+        .cpp_file("cpp/portal_client.h")
+        .cpp_file("cpp/portal_provider.h")
+        .cpp_file("cpp/clipboard_reader.h")
+        .cpp_file("cpp/clipboard_barrier.h")
+        .cpp_file("cpp/clipboard_intent.h")
+        .cpp_file("cpp/blob_raster.h")
+        .cpp_file("cpp/format.h");
+    // Hics.Native and Hics.Blobs are registered by application.cpp. CXX-Qt
+    // 0.10 also exports every cpp_file with QML_ELEMENT under Hics.Files 1.0,
+    // shadowing the versioned native MenuControl and its inherited palette.
+    let mut native_qt =
+        qt_build_utils::QtBuild::new(vec!["Quick".into(), "QuickTemplates2".into()])?;
+    let mut native_moc = Vec::new();
+    for header in [
+        "cpp/thumbnail_item.h",
+        "cpp/menu_control.h",
+        "cpp/passive_tap_observer.h",
+        "cpp/filename_paste_policy.h",
+        "cpp/ownership_client.h",
+        "cpp/blobs/blobgroup.h",
+        "cpp/blobs/blobshape.h",
+        "cpp/blobs/blobinvertedrect.h",
+    ] {
+        println!("cargo:rerun-if-changed={header}");
+        let args = cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone());
+        native_moc.push(native_qt.moc().compile(Path::new(header), args).cpp);
+    }
+    // SAFETY: add this crate's C++ inputs and flags before build(), without
+    // compiling or replacing the builder owned by CXX-Qt.
+    let builder = unsafe {
+        builder.cc_builder(|cc| {
+            cc.files(&native_moc);
             if let Some(unit) = &ui_cache {
                 cc.define("HICS_UI_CACHE", None).file(unit);
             }
@@ -437,7 +439,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/blobs/blobinvertedrect.cpp")
                 .file("cpp/blob_raster.cpp");
             preview_build = compile_preview_helper(cc.get_compiler().to_command());
-        });
+        })
+    };
     preview_build?;
     builder.build();
     println!("cargo:rerun-if-env-changed=HICS_FM_QML_TOOLING");

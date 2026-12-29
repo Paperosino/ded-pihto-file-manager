@@ -172,7 +172,7 @@ pub(super) fn decode_legacy(
         }
         if let Some(info) = aes {
             let raw = zip.by_index_raw(index).map_err(|_| Error::Invalid(FAILED))?;
-            if Aes::parse(raw.extra_data().ok_or(Error::Invalid(FAILED))?)? != info {
+            if Aes::parse(&raw.extra_data().ok_or(Error::Invalid(FAILED))?)? != info {
                 return invalid("inconsistent AES headers");
             }
         }
@@ -181,7 +181,7 @@ pub(super) fn decode_legacy(
                 .map_err(|_| Error::Invalid(FAILED))?;
         if input.name_raw() != r.raw
             || input.header_start() != r.offset
-            || input.data_start() != start
+            || input.data_start() != Some(start)
             || input.size() != r.size
             || input.compressed_size() != r.compressed
             || input.encrypted() != encrypted

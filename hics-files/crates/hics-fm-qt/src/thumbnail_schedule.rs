@@ -169,7 +169,7 @@ pub(super) async fn acquire(
     }
 }
 fn reserve(used: &AtomicUsize, limit: usize) -> bool {
-    used.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    used.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
         (n + COST <= limit).then_some(n + COST)
     })
     .is_ok()

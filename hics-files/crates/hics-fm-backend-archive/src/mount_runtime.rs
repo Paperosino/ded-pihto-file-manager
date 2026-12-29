@@ -14,7 +14,7 @@ impl Lease {
     pub fn acquire() -> io::Result<Self> {
         let base = root(true)?;
         base.sweep(usize::MAX, marker_id)?;
-        let id = ulid::Ulid::new().to_string();
+        let id = ulid::Ulid::generate().to_string();
         Ok(Self(base.reserve(&id, &format!(".archive-{id}"))?))
     }
     /// The mount directory. Never use as an output directory.
@@ -67,7 +67,7 @@ mod tests {
         let dir = tmp.path().join("hics-fm");
         let guard = File::open(&dir)?;
         flock(&guard, FlockOperation::NonBlockingLockExclusive)?;
-        let id = ulid::Ulid::new().to_string();
+        let id = ulid::Ulid::generate().to_string();
         let marker = dir.join(format!(".archive-{id}"));
         let mount = dir.join(&id);
         fs::create_dir(&mount)?;

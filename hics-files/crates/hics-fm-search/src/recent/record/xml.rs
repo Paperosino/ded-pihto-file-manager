@@ -15,11 +15,11 @@ pub(super) fn update(bytes: &[u8], uri: &Uri, now: &str) -> Result<Option<Vec<u8
         match event {
             Event::Start(mut tag) => {
                 depth += 1;
-                if depth > 64 || depth == 1 && (seen || tag.name().as_ref() != b"xbel") {
+                if depth > 64 || depth == 1 && (seen || tag.name().as_ref() != "xbel") {
                     return Err("invalid XBEL".into());
                 }
                 seen = true;
-                if depth == 2 && tag.name().as_ref() == b"bookmark" {
+                if depth == 2 && tag.name().as_ref() == "bookmark" {
                     let href = tag.try_get_attribute("href")?.ok_or("missing href")?;
                     target = href.normalized_value(quick_xml::XmlVersion::Implicit1_0)?.as_ref()
                         == uri.as_str();
@@ -32,7 +32,7 @@ pub(super) fn update(bytes: &[u8], uri: &Uri, now: &str) -> Result<Option<Vec<u8
                         tag.clear_attributes();
                         for attr in old.attributes() {
                             let attr = attr?;
-                            if !matches!(attr.key.as_ref(), b"modified" | b"visited") {
+                            if !matches!(attr.key.as_ref(), "modified" | "visited") {
                                 tag.push_attribute(attr)
                             }
                         }
@@ -40,7 +40,7 @@ pub(super) fn update(bytes: &[u8], uri: &Uri, now: &str) -> Result<Option<Vec<u8
                         tag.push_attribute(("visited", now));
                     }
                 }
-                if target && tag.local_name().as_ref() == b"private" {
+                if target && tag.local_name().as_ref() == "private" {
                     return Ok(None);
                 }
                 writer.write_event(Event::Start(tag))?;
@@ -61,7 +61,9 @@ pub(super) fn update(bytes: &[u8], uri: &Uri, now: &str) -> Result<Option<Vec<u8
             },
             Event::Eof => break,
             Event::DocType(_) => return Err("unsupported XBEL declaration".into()),
-            Event::Text(ref t) if depth == 0 && !t.iter().all(u8::is_ascii_whitespace) => {
+            Event::Text(ref t)
+                if depth == 0 && !t.as_bytes().iter().all(u8::is_ascii_whitespace) =>
+            {
                 return Err("trailing XML data".into());
             },
             other => writer.write_event(other)?,

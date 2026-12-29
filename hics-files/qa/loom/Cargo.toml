@@ -9,4 +9,4 @@ license = "GPL-3.0-or-later"
 [workspace]
 
 [dev-dependencies]
-loom = "=0.7.2"
+loom = "=0.7.3"

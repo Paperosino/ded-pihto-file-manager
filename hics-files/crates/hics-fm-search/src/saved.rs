@@ -275,7 +275,9 @@ pub fn update_until(
         .ok_or("invalid search table")?;
     match (add, pos) {
         (Some(row), None) if row.id == id => tables.push(row.table()),
-        (None, Some(i)) => tables.remove(i),
+        (None, Some(i)) => {
+            tables.remove(i);
+        },
         _ => return Err("duplicate or unknown saved search ID".into()),
     }
     rows_until(&doc, &cancel)?;

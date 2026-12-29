@@ -41,8 +41,8 @@ def inventory(data, lock, expected_members):
     omitted = locked - resolved
     if omitted:
         registry = "registry+https://github.com/rust-lang/crates.io-index"
-        require(omitted == {("cxxbridge-cmd", "1.0.198", registry)}
-                and any(p["name"] == "cxx" and p["version"] == "1.0.198" and p["source"] == registry
+        require(omitted == {("cxxbridge-cmd", "1.0.206", registry)}
+                and any(p["name"] == "cxx" and p["version"] == "1.0.206" and p["source"] == registry
                         and any(d["name"] == "cxxbridge-cmd" and d["target"] == "cfg(any())"
                                 for d in p["dependencies"]) for p in packages.values()),
                 "unreviewed lock-only packages")

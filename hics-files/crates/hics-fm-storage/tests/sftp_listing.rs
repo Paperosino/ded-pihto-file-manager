@@ -27,10 +27,10 @@ async fn one_outstanding_readdir_per_handle() -> Result<()> {
     let init = receive(&mut peer, 1).await?;
     reply(&mut peer, 2, &init, &[]).await?;
     let open = receive(&mut peer, 11).await?;
-    reply(&mut peer, 102, &open, b"\0\0\0\x01h").await?;
+    reply(&mut peer, 102, &open, b"\0\0\0\x01\xff").await?;
     for page in 0..=2 {
         let request = receive(&mut peer, 12).await?;
-        assert_eq!(&request[5..], b"\0\0\0\x01h");
+        assert_eq!(&request[5..], b"\0\0\0\x01\xff");
         for _ in 0..4 {
             tokio::select! {
                 biased;

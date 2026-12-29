@@ -10,9 +10,8 @@ use info::{Attributes, Volumes};
 use std::{collections::HashMap, future::Future, time::Duration};
 pub use tracker::monitor;
 use zbus::{
-    Connection,
+    Connection, OwnedObjectPath, OwnedVariant,
     message::{Flags, Type},
-    zvariant::{OwnedObjectPath, OwnedValue},
 };
 const CALLBACK: &str = "/org/hics/Files/Enumerator";
 const CHEAP: &str = "standard::name,standard::type,id::filesystem,standard::size,time::modified,access::can-read,access::can-write,id::file";
@@ -32,7 +31,7 @@ type Record = (
     String,
     bool,
     Vec<u8>,
-    (Vec<u8>, HashMap<String, OwnedValue>),
+    (Vec<u8>, HashMap<String, OwnedVariant>),
     Vec<u8>,
 );
 
@@ -182,7 +181,7 @@ impl Client {
                         Some("Done") => true,
                         _ => return Err(invalid()),
                     };
-                    if !h.primary().flags().contains(Flags::NoReplyExpected) {
+                    if !h.primary().flags().contains(Flags::NO_REPLY_EXPECTED) {
                         bus.reply(&h, &()).await.map_err(unavailable)?;
                     }
                     if done {
@@ -280,7 +279,7 @@ pub async fn mounts(cx: &OpContext) -> Result<Vec<Mount>, VfsError> {
     .await
 }
 
-fn spec_text(value: OwnedValue) -> Option<String> {
+fn spec_text(value: OwnedVariant) -> Option<String> {
     let mut bytes = Vec::<u8>::try_from(value).ok()?;
     if bytes.pop()? != 0 {
         return None;
@@ -385,7 +384,7 @@ fn wire(path: &[u8]) -> Result<Vec<u8>, VfsError> {
 mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
-    use zbus::zvariant::Value;
+    use zbus::Variant;
     #[test]
     fn picker_origin_rejects_credentials_and_invalid_authorities() {
         assert_eq!(
@@ -427,11 +426,15 @@ mod tests {
         }
     }
 
-    fn rows() -> Result<Vec<Attributes>, zbus::zvariant::Error> {
+    fn rows() -> Result<Vec<Attributes>, zbus::Error> {
         (0..451)
             .map(|n| {
                 let bytes = format!("file-{n}\0").into_bytes();
-                Ok(vec![("standard::name".into(), 0, OwnedValue::try_from(Value::from(bytes))?)])
+                Ok(vec![(
+                    "standard::name".into(),
+                    0,
+                    OwnedVariant::try_from(Variant::from(bytes))?,
+                )])
             })
             .collect()
     }

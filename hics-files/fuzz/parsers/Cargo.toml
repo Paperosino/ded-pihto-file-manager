@@ -13,7 +13,7 @@ cargo-fuzz = true
 hics-fm-core = { path = "../../crates/hics-fm-core" }
 hics-fm-backend-local = { path = "../../crates/hics-fm-backend-local" }
 hics-fm-qt = { path = "../../crates/hics-fm-qt", default-features = false, features = ["fuzz", "native-sftp"] }
-libfuzzer-sys = "=0.4.10"
+libfuzzer-sys = "=0.4.13"
 
 [workspace]
 
@@ -79,8 +79,3 @@ path = "fuzz_targets/session_json.rs"
 test = false
 doc = false
 bench = false
-
-[patch.crates-io]
-lopdf = { path = "../../vendor/lopdf" }
-suppaftp = { path = "../../vendor/suppaftp" }
-qt-build-utils = { path = "../../vendor/qt-build-utils" }

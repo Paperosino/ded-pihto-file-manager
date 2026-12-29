@@ -94,8 +94,10 @@ pub(super) fn run(
                 })
                 .collect()
         };
-        let docs =
-            searcher.search(&BooleanQuery::new(terms), &TopDocs::with_limit(MAX_ROWS + 1))?;
+        let docs = searcher.search(
+            &BooleanQuery::new(terms),
+            &TopDocs::with_limit(MAX_ROWS + 1).order_by_score(),
+        )?;
         scan = snap.scan;
         scan.limited |= docs.len() > MAX_ROWS;
         let mut ranked = Vec::new();

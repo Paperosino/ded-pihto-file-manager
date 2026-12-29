@@ -42,7 +42,7 @@ impl Offer {
     fn create(root: &Path) -> Result<Self> {
         let parent = private_dir(root)?;
         // Keep the 16-character on-disk format used by the existing sweeper.
-        let id = ulid::Ulid::new().to_string();
+        let id = ulid::Ulid::generate().to_string();
         let name = format!("offer-{}", id.get(10..).ok_or("invalid offer id")?);
         fs::mkdirat(&parent, name.as_str(), Mode::RWXU)?;
         // If locking fails we have no verified inode to remove. A later

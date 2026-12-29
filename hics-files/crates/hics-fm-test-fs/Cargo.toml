@@ -8,7 +8,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-rustix = { version = "~1.1.2", features = ["event", "process"] }
+rustix = { version = "~1.1.7", features = ["event", "process"] }
 hics-fm-core.workspace = true
 thiserror.workspace = true
 

@@ -6,7 +6,8 @@ use russh::{
     server::{self, Auth, Msg, Session},
 };
 use russh_sftp::protocol::{
-    Attrs, Data, File, FileAttributes, Handle, Name, OpenFlags, Status, StatusCode,
+    Attrs, Data, File, FileAttributes, Handle, Name, OpenFlags, SftpHandle, SftpString, Status,
+    StatusCode,
 };
 use std::{sync::Arc, time::Duration};
 use zeroize::Zeroizing;
@@ -64,17 +65,23 @@ impl server::Handler for TestPeer {
     async fn auth_publickey(
         &mut self,
         user: &str,
-        key: &keys::PublicKey,
+        key: server::VerifiedPublicKey<'_>,
     ) -> std::result::Result<Auth, Self::Error> {
-        Ok(if user == "agent-fixture" && key == &self.1 { Auth::Accept } else { Auth::reject() })
+        Ok(if user == "agent-fixture" && key.public_key == &self.1 {
+            Auth::Accept
+        } else {
+            Auth::reject()
+        })
     }
     async fn channel_open_session(
         &mut self,
         channel: Channel<Msg>,
+        reply: server::ChannelOpenHandle,
         _: &mut Session,
-    ) -> std::result::Result<bool, Self::Error> {
+    ) -> std::result::Result<(), Self::Error> {
         self.0 = Some(channel);
-        Ok(true)
+        reply.accept().await;
+        Ok(())
     }
     async fn subsystem_request(
         &mut self,
@@ -203,17 +210,17 @@ impl russh_sftp::server::Handler for Listing {
             data,
         }))
     }
-    async fn opendir(&mut self, id: u32, path: String) -> Reply<Handle> {
+    async fn opendir(&mut self, id: u32, path: SftpString) -> Reply<Handle> {
         if path != "/docs/"
             && !(std::env::var_os("HICS_GVFS_GUI_CASE").is_some()
-                && matches!(path.as_str(), "/" | "/docs"))
+                && matches!(path.to_str().map_err(|_| StatusCode::Failure)?, "/" | "/docs"))
         {
             return Err(StatusCode::NoSuchFile);
         }
         self.done = false;
-        Ok(Handle { id, handle: path })
+        Ok(Handle { id, handle: path.into() })
     }
-    async fn readdir(&mut self, id: u32, handle: String) -> Reply<Name> {
+    async fn readdir(&mut self, id: u32, handle: SftpHandle) -> Reply<Name> {
         if MODE.load(SeqCst) == 93 {
             LIST_INFLIGHT.fetch_add(1, SeqCst);
             LIST_STARTED.notify_one();
@@ -225,7 +232,7 @@ impl russh_sftp::server::Handler for Listing {
             return Err(StatusCode::Eof);
         }
         self.done = true;
-        if handle == "/" && std::env::var_os("HICS_GVFS_GUI_CASE").is_some() {
+        if handle.as_bytes() == b"/" && std::env::var_os("HICS_GVFS_GUI_CASE").is_some() {
             let mut attrs = FileAttributes::default();
             attrs.set_dir(true);
             return Ok(Name { id, files: vec![File::new("docs", attrs)] });
@@ -245,15 +252,16 @@ impl russh_sftp::server::Handler for Listing {
     async fn open(
         &mut self,
         id: u32,
-        filename: String,
+        filename: SftpString,
         flags: OpenFlags,
         _: FileAttributes,
     ) -> Reply<Handle> {
+        let filename = filename.into_string().map_err(|_| StatusCode::Failure)?;
         let mut files = self.files.lock().await;
         if flags.bits() == (OpenFlags::READ | OpenFlags::WRITE).bits()
             && files.contains_key(&filename)
         {
-            return Ok(Handle { id, handle: filename });
+            return Ok(Handle { id, handle: filename.into() });
         }
         if flags.contains(OpenFlags::WRITE) {
             if !flags.contains(OpenFlags::EXCLUDE | OpenFlags::CREATE)
@@ -267,25 +275,26 @@ impl russh_sftp::server::Handler for Listing {
         if !files.contains_key(&filename) {
             return Err(StatusCode::NoSuchFile);
         }
-        Ok(Handle { id, handle: filename })
+        Ok(Handle { id, handle: filename.into() })
     }
-    async fn stat(&mut self, id: u32, path: String) -> Reply<Attrs> {
+    async fn stat(&mut self, id: u32, path: SftpString) -> Reply<Attrs> {
         if std::env::var_os("HICS_GVFS_GUI_CASE").is_none() {
             return Err(StatusCode::OpUnsupported);
         }
         self.lstat(id, path).await
     }
-    async fn lstat(&mut self, id: u32, path: String) -> Reply<Attrs> {
+    async fn lstat(&mut self, id: u32, path: SftpString) -> Reply<Attrs> {
         if std::env::var_os("HICS_GVFS_GUI_CASE").is_some()
-            && matches!(path.as_str(), "/" | "/docs" | "/docs/")
+            && matches!(path.to_str().map_err(|_| StatusCode::Failure)?, "/" | "/docs" | "/docs/")
         {
             let mut attrs = FileAttributes::default();
             attrs.set_dir(true);
             return Ok(Attrs { id, attrs });
         }
-        self.fstat(id, path).await
+        self.fstat(id, path.into()).await
     }
-    async fn remove(&mut self, id: u32, path: String) -> Reply<Status> {
+    async fn remove(&mut self, id: u32, path: SftpString) -> Reply<Status> {
+        let path = path.into_string().map_err(|_| StatusCode::Failure)?;
         if matches!(self.read_case, 81 | 83) && path == "/docs/target.txt" {
             let mut files = self.files.lock().await;
             assert!(files.keys().any(|k| k.starts_with("/docs/HICS-backup-")));
@@ -302,7 +311,8 @@ impl russh_sftp::server::Handler for Listing {
         }
         Ok(success(id))
     }
-    async fn fstat(&mut self, id: u32, h: String) -> Reply<Attrs> {
+    async fn fstat(&mut self, id: u32, h: SftpHandle) -> Reply<Attrs> {
+        let h = String::from_utf8(h.into_bytes()).map_err(|_| StatusCode::Failure)?;
         if MODE.load(SeqCst) == 91 {
             std::future::pending::<()>().await;
         }
@@ -311,7 +321,8 @@ impl russh_sftp::server::Handler for Listing {
             attrs: Self::attrs(self.files.lock().await.get(&h).ok_or(StatusCode::NoSuchFile)?),
         })
     }
-    async fn read(&mut self, id: u32, h: String, offset: u64, len: u32) -> Reply<Data> {
+    async fn read(&mut self, id: u32, h: SftpHandle, offset: u64, len: u32) -> Reply<Data> {
+        let h = String::from_utf8(h.into_bytes()).map_err(|_| StatusCode::Failure)?;
         if MODE.load(SeqCst) == 92 {
             std::future::pending::<()>().await;
         }
@@ -354,7 +365,8 @@ impl russh_sftp::server::Handler for Listing {
         }
         Ok(Data { id, data: bytes[start..bytes.len().min(start + len as usize)].to_vec() })
     }
-    async fn write(&mut self, id: u32, h: String, offset: u64, data: Vec<u8>) -> Reply<Status> {
+    async fn write(&mut self, id: u32, h: SftpHandle, offset: u64, data: Vec<u8>) -> Reply<Status> {
+        let h = String::from_utf8(h.into_bytes()).map_err(|_| StatusCode::Failure)?;
         let mut files = self.files.lock().await;
         let file = files.get_mut(&h).ok_or(StatusCode::NoSuchFile)?;
         if file.len() as u64 != offset || data.len() > 32768 {
@@ -385,7 +397,9 @@ impl russh_sftp::server::Handler for Listing {
         }
         Ok(success(id))
     }
-    async fn rename(&mut self, id: u32, old: String, new: String) -> Reply<Status> {
+    async fn rename(&mut self, id: u32, old: SftpString, new: SftpString) -> Reply<Status> {
+        let old = old.into_string().map_err(|_| StatusCode::Failure)?;
+        let new = new.into_string().map_err(|_| StatusCode::Failure)?;
         let mut files = self.files.lock().await;
         if self.read_case == 83 {
             return Err(StatusCode::Failure);
@@ -397,14 +411,14 @@ impl russh_sftp::server::Handler for Listing {
         files.insert(new, bytes);
         Ok(success(id))
     }
-    async fn mkdir(&mut self, id: u32, path: String, _: FileAttributes) -> Reply<Status> {
+    async fn mkdir(&mut self, id: u32, path: SftpString, _: FileAttributes) -> Reply<Status> {
         if self.folder || path != "/docs/new folder" {
             return Err(StatusCode::Failure);
         }
         self.folder = true;
         Ok(success(id))
     }
-    async fn close(&mut self, id: u32, _: String) -> Reply<Status> {
+    async fn close(&mut self, id: u32, _: SftpHandle) -> Reply<Status> {
         Ok(success(id))
     }
 }
@@ -463,15 +477,16 @@ async fn exercise() -> TestResult {
         std::fs::write(path, format!("[127.0.0.1]:{port} {}\n", k.public_key().to_openssh()?))?;
         Ok(())
     };
-    let config = Arc::new(server::Config {
-        keys: vec![key.clone()],
-        auth_rejection_time: Duration::from_millis(10),
-        ..Default::default()
-    });
+    let mut config = server::Config::default();
+    config.keys.push(key.clone());
+    config.auth_rejection_time = Duration::from_millis(10);
+    let config = Arc::new(config);
     let identity = keys::PrivateKey::random(&mut rand::rng(), keys::Algorithm::Ed25519)?;
     let approved = identity.public_key().clone();
     let home = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?);
-    let rotated = Arc::new(server::Config { keys: vec![other.clone()], ..Default::default() });
+    let mut rotated = server::Config::default();
+    rotated.keys.push(other.clone());
+    let rotated = Arc::new(rotated);
     let rotate = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let switch = rotate.clone();
     let server = tokio::spawn(async move {

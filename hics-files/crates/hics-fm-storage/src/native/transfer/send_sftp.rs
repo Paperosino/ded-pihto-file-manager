@@ -106,14 +106,17 @@ impl Pending {
             let block = buf.get_mut(..n).ok_or(crate::StorageError::Limit)?;
             self.source.read_exact(block).await.map_err(|_| crate::StorageError::Changed)?;
             self.sent = self.confirmed + n as u64;
-            tokio::time::timeout(Duration::from_secs(self.link.seconds(8)), file.write_all(block))
-                .await
-                .map_err(|_| crate::StorageError::Timeout)?
-                .map_err(|_| crate::StorageError::Transfer)?;
+            // v4 write_all queues requests. Only a drained queue confirms this prefix.
+            tokio::time::timeout(Duration::from_secs(self.link.seconds(8)), async {
+                file.write_all(block).await?;
+                file.flush().await
+            })
+            .await
+            .map_err(|_| crate::StorageError::Timeout)?
+            .map_err(|_| crate::StorageError::Transfer)?;
             self.confirmed = self.sent;
             crate::progress::record(self.confirmed, Some(self.stamp.2));
         }
-        file.flush().await.map_err(|_| crate::StorageError::Transfer)?;
         if file.metadata().await.map_err(|_| crate::StorageError::Connection)?.size
             != Some(self.stamp.2)
             || identity(&self.source.metadata().await.map_err(|_| crate::StorageError::Local)?)

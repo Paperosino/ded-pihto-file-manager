@@ -158,7 +158,7 @@ fn small_zip(
         // Locate the payload independently of the extractor and leave both headers intact.
         use std::os::unix::fs::FileExt;
         let mut reader = zip::ZipArchive::new(File::open(&path)?)?;
-        let offset = reader.by_index(i)?.data_start();
+        let offset = reader.by_index(i)?.data_start().ok_or("missing ZIP data offset")?;
         File::options().write(true).open(&path)?.write_all_at(&[0xff], offset)?;
     }
     Ok(Archive::open(Address::parse(&format!("archive://{}!/", path.display()), 2)?)?)

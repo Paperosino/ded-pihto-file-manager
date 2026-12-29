@@ -52,7 +52,7 @@ impl ServerCertVerifier for Check {
         ocsp: &[u8],
         now: UnixTime,
     ) -> Result<ServerCertVerified, Error> {
-        let digest = format!("{:X}", Sha256::digest(leaf.as_ref()));
+        let digest = hex::encode_upper(Sha256::digest(leaf.as_ref()));
         if !self.choice.accepted.is_empty() && self.choice.accepted != digest {
             return Err(Error::InvalidCertificate(
                 CertificateError::ApplicationVerificationFailure,

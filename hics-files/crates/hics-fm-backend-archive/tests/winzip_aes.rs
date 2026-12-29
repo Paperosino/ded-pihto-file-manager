@@ -45,6 +45,17 @@ fn aes_ae1_ae2_verify_all_strengths_crc_and_empty_tag() -> Test {
         }
         let central = bytes.windows(4).position(|x| x == b"PK\x01\x02").ok_or("directory")?;
         let field = bytes.windows(4).position(|x| x == [1, 0x99, 7, 0]).ok_or("AES")?;
+        // An empty member has CRC zero under both versions. Change only the
+        // central AE-2 version to AE-1 and require agreement with the local header.
+        let mut mismatch = bytes.clone();
+        let version = mismatch
+            .windows(8)
+            .rposition(|x| x == [1, 0x99, 7, 0, 2, 0, b'A', b'E'])
+            .filter(|&offset| offset >= central)
+            .ok_or("missing central AE-2 field")?;
+        mismatch[version + 4] = 1;
+        fs::write(&input, mismatch)?;
+        assert!(verify(b"example").is_err(), "inconsistent AES versions accepted");
         for index in [central - 1, central + 16, field + 8, field + 4, field + 6] {
             let mut bad = bytes.clone();
             bad[index] ^= 1;
