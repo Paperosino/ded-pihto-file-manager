@@ -147,6 +147,17 @@ Dialog {
                 text: qsTr("Cancel")
             }
             ToolbarButton {
+                id: deleteButton
+                // §13 #107: deliberate activation of this focused button only.
+                // Keep the click path and its captured sources for all inputs.
+                Shortcut {
+                    sequences: ["Ctrl+Return", "Ctrl+Enter"]
+                    autoRepeat: false
+                    enabled: dialog.opened && dialog.count > 0 && deleteButton.activeFocus
+                             && deleteButton.visible && deleteButton.enabled
+                    onActivated: if (enabled)
+                                     deleteButton.click()
+                }
                 onClicked: {
                     const sources = dialog.sourcesJson;
                     dialog.confirmed(sources);

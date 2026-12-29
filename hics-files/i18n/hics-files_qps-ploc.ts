@@ -1478,6 +1478,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Preview panel</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ ṕáńéĺ····</translation>
+        </message>
+        <message>
             <source>External documents can only be copied.</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţéŕńáĺ đóĉúméńţš ĉáń óńĺý ƀé ĉóṕíéđ.·············</translation>
         </message>
@@ -2773,6 +2777,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>No accessible description</source>
             <translation>Ĥíĉš Fíĺéš: Ńó áĉĉéššíƀĺé đéšĉŕíṕţíóń········</translation>
+        </message>
+        <message>
+            <source>Create symbolic link here</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé šýmƀóĺíĉ ĺíńķ ĥéŕé········</translation>
         </message>
     </context>
     <context>

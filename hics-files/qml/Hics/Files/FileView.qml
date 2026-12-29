@@ -700,6 +700,7 @@ FocusScope {
     /// Escape during a band: restore the selection as it stood when the drag began and
     /// drop the marker, without waiting for the button release (REQ-SEL-037).
     function cancelBand() {
+        vimBlockStart = -1;
         if (!band) {
             bandCancelled = false;
             return;
@@ -757,6 +758,7 @@ FocusScope {
     readonly property real headerOffset: mode === "list" && listHeader ? listHeader.height
                                                                          + groupStrip.height : 0
     function beginBand(startX, startY, modifiers) {
+        vimBlockStart = -1;
         const viewport = loader.item;
         if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy)
             return false;
@@ -2120,6 +2122,7 @@ FocusScope {
     }
     /// One place that performs the switch, whatever the target mode.
     onModeChanged: {
+        resetVim();
         cancelPendingOpen(false);
         clearTypeAhead();
         const generation = ++viewGeneration;
@@ -2150,6 +2153,14 @@ FocusScope {
     // Preserve a Ctrl+Space set while navigating until a new selection replaces it.
     property var keyboardSetRevision: null
     function moveCursor(target, modifiers) {
+        if (vimBlockStart >= 0) {
+            if (modifiers === Qt.NoModifier && root.Window.window?.vimMode
+                    && vimBlockRevision === activeDirectoryModel.selectionRevision) {
+                selectVimBlock(target);
+                return;
+            }
+            vimBlockStart = -1;
+        }
         if (keyboardSetRevision !== null) {
             if (modifiers === Qt.NoModifier && keyboardSetRevision
                     === activeDirectoryModel.selectionRevision)
@@ -3074,9 +3085,82 @@ FocusScope {
     // Qt Wayland reports XKB positions (evdev + 8). Do not fall back
     // to translated letters: a layout switch must never turn text into dd.
     property int vimCount: 0
+    property bool vimCommandRequested: false
+    function submitVimName(code, name) {
+        if (!newFolderEditing || entryEditOwner !== activeDirectoryModel
+                || creationEditor.inputMethodComposing || !creationEditor.nameOwnsFocus
+                || renamingEntry !== (code === "rename") || newFileMode !== (code === "newFile"))
+            return;
+        creationEditor.text = name;
+        if (creationEditor.text === name)
+            creationEditor.submit();
+    }
     property int vimPrefix: 0
     property string vimSelection: ""
     property bool vimRange: false
+    property int vimBlockStart: -1
+    property string vimBlockRevision: ""
+    onColumnsChanged: vimBlockStart = -1
+    // Session-local receipts, never row numbers. Keep the opaque snapshot intact.
+    property var vimMarks: ({})
+    function setMark(letter) {
+        const model = activeDirectoryModel;
+        const snapshot = model.rowSourceSnapshot(cursorRow);
+        if (snapshot && model.rowForSourceSnapshot(snapshot) === cursorRow)
+            vimMarks[letter] = {
+                parentUri: model.canonicalLocation(model.location),
+                snapshot: snapshot
+            };
+    }
+    function gotoMark(letter) {
+        const mark = vimMarks[letter];
+        const model = activeDirectoryModel;
+        if (!mark || model.busy || switching)
+            return;
+        vimBlockStart = -1;
+        vimRange = false;
+        keyboardSetRevision = null;
+        if (model.canonicalLocation(model.location) === mark.parentUri) {
+            const row = model.rowForSourceSnapshot(mark.snapshot);
+            if (row >= 0) {
+                if (currentIndex < 0)
+                    currentIndex = row;
+                moveCursor(row, Qt.NoModifier);
+            }
+        } else {
+            revealSearchHit(mark);
+        }
+    }
+    function selectVimBlock(target) {
+        const model = activeDirectoryModel;
+        const anchor = vimBlockStart;
+        if (anchor < 0 || anchor >= model.count || model.busy || model.refreshing
+                || model.sorting || switching || !bandAvailable) {
+            vimBlockStart = -1;
+            return;
+        }
+        const end = Math.max(0, Math.min(model.count - 1, target));
+        const first = Math.floor(Math.min(anchor, end) / columns);
+        const last = Math.floor(Math.max(anchor, end) / columns);
+        const left = Math.min(anchor % columns, end % columns);
+        const right = Math.max(anchor % columns, end % columns);
+        const rows = [];
+        for (let y = first; y <= last; ++y) {
+            for (let x = left; x <= right && y * columns + x < model.count; ++x)
+                rows.push(y * columns + x);
+        }
+        if (!model.beginSelectionPreview(false)) {
+            vimBlockStart = -1;
+            return;
+        }
+        model.previewRows(JSON.stringify(rows));
+        model.finishSelectionPreview(true);
+        currentIndex = end;
+        model.moveSelectionCursor(end);
+        vimBlockRevision = model.selectionRevision;
+        if (loader.item)
+            loader.item.positionViewAtIndex(end, ListView.Contain);
+    }
     Timer {
         id: vimTimeout
         onTriggered: root.resetVimPrefix()
@@ -3091,12 +3175,29 @@ FocusScope {
     function resetVim() {
         resetVimPrefix();
         vimRange = false;
+        vimBlockStart = -1;
     }
     function vimKey(event) {
         const owner = root.Window.window;
         if (!owner || !owner.vimMode || externalModalOpen || contextMenuShowing || band
                 || newFolderEditing)
             return false;
+        // Consume Ctrl+V even when this projection cannot start a block.
+        // Never fall through to a file paste while Vim owns the view.
+        if (event.modifiers === Qt.ControlModifier && (event.nativeScanCode === 55
+                                                        || event.key === Qt.Key_V)) {
+            if (!event.isAutoRepeat && !typeInput.inputMethodComposing) {
+                const starting = vimBlockStart < 0;
+                resetVim();
+                clearTypeAhead();
+                if (starting && bandAvailable && cursorRow >= 0) {
+                    keyboardSetRevision = null;
+                    vimBlockStart = cursorRow;
+                    selectVimBlock(cursorRow);
+                }
+            }
+            return true;
+        }
         if (event.modifiers === Qt.ControlModifier && (event.key === Qt.Key_O || event.key
                                                        === Qt.Key_I) &&
                 !typeInput.inputMethodComposing && !typeInput.text.length &&
@@ -3117,25 +3218,57 @@ FocusScope {
         if (!bandAvailable || typeInput.text.length || typeInput.inputMethodComposing)
             return false;
         // Virtual keyboards may lack a scan code. Keep physical layout authoritative.
-        const scan = event.nativeScanCode || ({
-                                                  [Qt.Key_H]: 43,
-                                                  [Qt.Key_J]: 44,
-                                                  [Qt.Key_K]: 45,
-                                                  [Qt.Key_L]: 46,
-                                                  [Qt.Key_G]: 42,
-                                                  [Qt.Key_R]: 27,
-                                                  [Qt.Key_D]: 40,
-                                                  [Qt.Key_Y]: 29,
-                                                  [Qt.Key_Z]: 52,
-                                                  [Qt.Key_U]: 32,
-                                                  [Qt.Key_P]: 33,
-                                                  [Qt.Key_V]: 55,
-                                                  [Qt.Key_N]: 49,
-                                                  [Qt.Key_Slash]: 61
-                                              })[event.key];
+        const letters = "qwertyuiop" + "asdfghjkl" + "zxcvbnm";
+        const positions = [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 38, 39, 40, 41, 42,
+                           43, 44, 45, 46, 52, 53, 54, 55, 56, 57, 58];
+        let scan = event.nativeScanCode;
+        if (!scan) {
+            if (event.key >= Qt.Key_A && event.key <= Qt.Key_Z)
+                scan = positions[letters.indexOf(String.fromCharCode(event.key).toLowerCase())];
+            else if (event.key === Qt.Key_QuoteLeft || event.key === Qt.Key_AsciiTilde)
+                scan = 49;
+            else if (event.key === Qt.Key_Slash)
+                scan = 61;
+        }
         if (event.key === Qt.Key_Shift)
             return false;
         const shift = !!(event.modifiers & Qt.ShiftModifier);
+        if (event.key === Qt.Key_Colon || (shift && (scan === 47 || event.key === Qt.Key_Semicolon))) {
+            if (!typeInput.activeFocus)
+                return false;
+            if (!event.isAutoRepeat && !switching) {
+                resetVim();
+                vimCommandRequested = true;
+                try {
+                    owner.dispatchRowAction(root, "palette");
+                } finally {
+                    vimCommandRequested = false;
+                }
+            }
+            return true;
+        }
+        if (vimPrefix === 58 || vimPrefix === 49) {
+            const setting = vimPrefix === 58;
+            const letter = letters[positions.indexOf(scan)];
+            if (!event.isAutoRepeat) {
+                resetVimPrefix();
+                if (letter) {
+                    if (setting)
+                        setMark(letter);
+                    else
+                        gotoMark(letter);
+                }
+            }
+            return !!letter;
+        }
+        if (!shift && (scan === 58 || scan === 49)) {
+            if (!event.isAutoRepeat) {
+                resetVimPrefix();
+                vimPrefix = scan;
+                vimTimeout.restart();
+            }
+            return true;
+        }
         if (!shift && scan >= 10 && scan <= 19) {
             vimCount = Math.min(1000000, vimCount * 10 + (scan - 9) % 10);
             vimTimeout.restart();
@@ -3169,6 +3302,11 @@ FocusScope {
             navigateHome();
             return true;
         }
+        if (!shift && prefix === 52 && scan === 31) {
+            if (!event.isAutoRepeat)
+                owner.dispatchRowAction(root, "sidePreview");
+            return true;
+        }
         if (!shift && prefix === 52 && scan === 32) {
             changeZoom(1);
             return true;
@@ -3188,8 +3326,12 @@ FocusScope {
             return true;
         }
         if (scan === 55 && !shift) {
-            if (!event.isAutoRepeat)
-                vimRange = !vimRange;
+            if (!event.isAutoRepeat) {
+                if (root.vimBlockStart >= 0)
+                    root.vimBlockStart = -1;
+                else
+                    vimRange = !vimRange;
+            }
             return true;
         }
         if (!shift && !icons && (scan === 43 || scan === 46)) {
@@ -4271,7 +4413,8 @@ FocusScope {
             return;
         pendingSearchHit = {
             owner: activeDirectoryModel,
-            hit: hit
+            hit: hit,
+            input: externalInputRevision
         };
         Qt.callLater(finishSearchHit);
     }
@@ -4280,17 +4423,16 @@ FocusScope {
         if (!pending || switching)
             return;
         const owner = activeDirectoryModel;
-        if (owner !== pending.owner || owner.canonicalLocation(owner.location)
-                !== pending.hit.parentUri) {
+        if (owner !== pending.owner || (pending.hit.snapshot && pending.input !== externalInputRevision)
+                || owner.canonicalLocation(owner.location) !== pending.hit.parentUri) {
             pendingSearchHit = null;
             return;
         }
-        const row = owner.rowForSourceSnapshot(JSON.stringify([
-                                                                  {
-                                                                      uri: pending.hit.uri,
-                                                                      identity: pending.hit.identity
-                                                                  }
-                                                              ]));
+        const snapshot = pending.hit.snapshot || JSON.stringify([{
+            uri: pending.hit.uri,
+            identity: pending.hit.identity
+        }]);
+        const row = owner.rowForSourceSnapshot(snapshot);
         if (row === -1)
             return;
         pendingSearchHit = null;

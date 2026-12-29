@@ -116,15 +116,25 @@ ListView {
         } catch (error) {
             rows = [];
         }
-        let requested = false;
-        for (const row of rows) {
-            if (row.directory && row.expanded && !row.loading && !row.empty && !row.failed
+        // Rehydrate saved branches without exhausting treeList's eight permits.
+        // A loaded non-empty node already has its first child in this projection.
+        let slots = 4;
+        for (const row of rows)
+            if (row.loading)
+                --slots;
+        const requests = [];
+        for (let i = 0; slots > 0 && i < rows.length; ++i) {
+            const row = rows[i];
+            if (row.directory && row.expanded && !row.loading && !row.empty && !row.failed && (!rows[i
+                                                                                                     + 1] || rows[i
+                                                                                                                  + 1].depth
+                                                                                               <= row.depth)
                     && directoryModel.treeHover(row.uri, true)) {
-                requested = true;
-                listingNeeded(row.uri);
+                requests.push(row.uri);
+                --slots;
             }
         }
-        if (requested)
+        if (requests.length)
             rows = JSON.parse(directoryModel.treeRowsJson());
         // treeReset also reaches refresh directly, without a treeRowsChanged signal.
         ++treeProjectionRevision;
@@ -144,6 +154,14 @@ ListView {
             }
         currentIndex = indexOfUri(currentUri);
         restoring = false;
+        if (requests.length) {
+            publish.submitting = true;
+            for (const uri of requests)
+                listingNeeded(uri);
+            publish.submitting = false;
+        }
+        if (walk.plan && !rows.some(row => row.loading))
+            walk.restart();
     }
     function clearSelection() {
         directoryModel.treeClearSelection();
@@ -176,6 +194,7 @@ ListView {
         const row = rows[index];
         if (!row || !row.directory)
             return;
+        walk.stopPlan();
         notice = "";
         if (row.expanded) {
             const prefix = row.uri + "/";
@@ -201,7 +220,136 @@ ListView {
         if (row)
             previewRequested(row.uri, row.name, row.directory);
     }
+    // Keep traversal state private to this loaded view. Each turn opens at
+    // most one directory. A pending listing resumes via treeRowsChanged.
+    Timer {
+        id: walk
+        objectName: "treeExpansion"
+        interval: 0
+        property var plan: null
+
+        function stopPlan() {
+            stop();
+            plan = null;
+        }
+        function cancelWalk() {
+            const pending = plan?.pending;
+            stopPlan();
+            if (pending && treeView.rows.some(row => row.uri === pending && row.loading)) {
+                // Invalidate the worker epoch before another request can reopen
+                // this URI. The reset restores only previously completed branches.
+                treeView.directoryModel.treeCollapse(pending);
+                treeView.directoryModel.treeReset();
+                treeView.refresh();
+            }
+        }
+        function expandAllTree(branch) {
+            if (plan || treeView.directoryModel.busy || treeView.directoryModel.refreshing
+                    || treeView.directoryModel.sorting || treeView.transientBranches.length)
+                return;
+            treeView.notice = "";
+            plan = {
+                root: treeView.directoryModel.location,
+                branch: branch,
+                pending: "",
+                visited: new Set(),
+                bytes: 0
+            };
+            restart();
+            treeView.interacted();
+        }
+        function collapseAllTree() {
+            stopPlan();
+            const model = treeView.directoryModel;
+            const root = model.canonicalLocation(model.location);
+            if (!root || model.busy)
+                return;
+            let index = treeView.indexOfUri(treeView.currentUri);
+            while (index > 0 && treeView.rows[index].depth > 0)
+                --index;
+            const parent = treeView.rows[index]?.uri;
+            treeView.notice = "";
+            treeView.transientBranches = [];
+            treeView.waitingUri = "";
+            model.treeCollapse(root);
+            if (treeView.rows.some(row => row.loading))
+                model.treeReset();
+            if (parent) {
+                treeView.currentUri = parent;
+                model.treeMoveSelectionCursor(parent);
+            }
+            treeView.refresh();
+            if (treeView.currentIndex >= 0)
+                treeView.positionViewAtIndex(treeView.currentIndex, ListView.Contain);
+            treeView.interacted();
+        }
+        function limited() {
+            stopPlan();
+            treeView.notice = qsTranslate("OwnershipDialog",
+                                          "The traversal limit was reached. Some items were skipped.");
+        }
+        function advance() {
+            const job = plan;
+            const model = treeView.directoryModel;
+            if (!job || model.location !== job.root || model.busy || model.refreshing
+                    || model.sorting || !treeView.visible || !treeView.interactionEnabled) {
+                stopPlan();
+                return;
+            }
+            const rows = treeView.rows;
+            if (rows.some(row => row.loading))
+                return;
+            job.pending = "";
+            for (const row of rows) {
+                if (!row.directory || row.failed || (job.branch && row.uri !== job.branch &&
+                                                     !row.uri.startsWith(job.branch + "/")))
+                    continue;
+                if (job.visited.has(row.uri))
+                    continue;
+                // The view store retains 256 URIs and 128 KiB per root. Encoded
+                // file URIs are ASCII. Never recurse into an unbounded mount.
+                if (rows.length >= 100000 || row.depth >= 64 || job.visited.size >= 256
+                        || job.bytes + row.uri.length > 128 * 1024) {
+                    limited();
+                    return;
+                }
+                job.visited.add(row.uri);
+                job.bytes += row.uri.length;
+                if (row.expanded)
+                    continue;
+                if (model.treeExpand(row.uri)) {
+                    job.pending = row.uri;
+                    treeView.listingNeeded(row.uri);
+                }
+                treeView.refresh();
+                return;
+            }
+            stopPlan();
+        }
+        onTriggered: advance()
+    }
     function handleKey(event) {
+        if (interactionEnabled && !renameEditingUri) {
+            const ctrl = event.modifiers === Qt.ControlModifier;
+            const all = event.modifiers === (Qt.ControlModifier | Qt.AltModifier);
+            const star = event.key === Qt.Key_Asterisk && treeView.Window.window?.vimMode && !(
+                      event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
+            if ((ctrl || all) && event.key === Qt.Key_Left) {
+                if (!event.isAutoRepeat)
+                    walk.collapseAllTree();
+                return true;
+            }
+            if (((ctrl || all) && event.key === Qt.Key_Right) || star) {
+                if (!event.isAutoRepeat && (!ctrl || currentDirectory))
+                    walk.expandAllTree(ctrl ? currentUri : "");
+                return true;
+            }
+            if (event.key === Qt.Key_Escape && walk.plan && event.modifiers === Qt.NoModifier) {
+                if (!event.isAutoRepeat)
+                    walk.cancelWalk();
+                return true;
+            }
+        }
         if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier))
             return false;
         if (arrowRepeat.consume(event))
@@ -329,6 +477,7 @@ ListView {
     // Use the published tree projection only. Indexing the directory model here
     // would also hit hidden descendants or root rows with unrelated identities.
     acceptedButtons: Qt.NoButton
+    headerPositioning: ListView.OverlayHeader
     header: Label {
         width: treeView.width
         visible: treeView.notice.length > 0
@@ -619,9 +768,36 @@ ListView {
         border.width: 1
         z: 5
     }
+    // treeList can reject a request synchronously (for example if another
+    // generation still owns the permits). Never restore recursively on failure.
+    Timer {
+        id: publish
+        interval: 0
+        property bool submitting: false
+        onTriggered: treeView.refresh()
+    }
     Connections {
+        function onLocationChanged() {
+            publish.stop();
+            walk.stopPlan();
+            treeView.notice = "";
+        }
+        function onCountChanged() {
+            walk.stopPlan();
+        }
+        function onBusyChanged() {
+            if (treeView.directoryModel.busy)
+                walk.stopPlan();
+        }
+        function onRefreshingChanged() {
+            if (treeView.directoryModel.refreshing)
+                walk.stopPlan();
+        }
         function onTreeRowsChanged() {
-            treeView.refresh();
+            if (publish.submitting)
+                publish.restart();
+            else
+                treeView.refresh();
         }
         function onSelectionLeadUriChanged() {
             const lead = treeView.directoryModel.treeSelectionLeadUri();

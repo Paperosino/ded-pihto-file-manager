@@ -1465,6 +1465,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Preview panel</source>
+            <translation>Preview panel</translation>
+        </message>
+        <message>
             <source>External documents can only be copied.</source>
             <translation>External documents can only be copied.</translation>
         </message>
@@ -2748,6 +2752,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>No accessible description</source>
             <translation>No accessible description</translation>
+        </message>
+        <message>
+            <source>Create symbolic link here</source>
+            <translation>Create symbolic link here</translation>
         </message>
     </context>
     <context>

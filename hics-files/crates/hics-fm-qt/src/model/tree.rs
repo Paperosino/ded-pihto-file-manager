@@ -296,14 +296,19 @@ impl qobject::FolderModel {
         }
     }
 
-    /// Close a directory row in the tree.
+    /// Closing the implicit root also clears hidden descendants. Closing an
+    /// individual row retains their open state for ordinary Left/Right.
     pub fn tree_collapse(&self, path: &QString) {
         if let Ok(uri) = Uri::parse(&path.to_string()) {
             if crate::model::local_uri_bytes(&uri).is_err() {
                 return;
             }
             let mut tree = tree_state(self.rust());
-            tree.collapse(&uri);
+            if self.rust().uri.as_ref() == Some(&uri) {
+                tree.restore_expanded(&[]);
+            } else {
+                tree.collapse(&uri);
+            }
             if let Some(root) = self.rust().uri.as_ref() {
                 crate::view_store::remember_tree(root, &tree.expanded_uris());
             }

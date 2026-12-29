@@ -1628,6 +1628,9 @@ ApplicationWindow {
                                 actionId: "address"
                             }
                             ApplicationCommand {
+                                actionId: "sidePreview"
+                            }
+                            ApplicationCommand {
                                 actionId: "places"
                             }
                             ApplicationCommand {
@@ -1938,7 +1941,7 @@ ApplicationWindow {
                         id: selectionMenu
                         property string pendingPanel: ""
                         function showPanel(panel) {
-                            if (panel === "createTar" || panel === "addToArchive" || panel
+                            if (panel === "createLink" || panel === "createTar" || panel === "addToArchive" || panel
                                     === "createAesZip" || panel === "crashReports")
                                 registry.dispatch(panel);
                             else if (panel === "keyboardEdit")
@@ -2012,6 +2015,13 @@ ApplicationWindow {
                             enabled: !tarDialog.running && !extraction.running && !!window.folder
                                      && !window.folder.volumeReadOnly && !window.folder.busy
                                      && window.activeFileView.selectionCount === 2
+                        }
+                        HicsMenuItem {
+                            onTriggered: selectionMenu.launch("createLink")
+                            objectName: "createLinkAction"
+                            text: qsTr("Create symbolic link here")
+                            symbol: "link"
+                            enabled: linkHere.available
                         }
                         HicsMenuItem {
                             onTriggered: selectionMenu.launch("createTar")
@@ -3106,6 +3116,174 @@ ApplicationWindow {
                                 Qt.callLater(refreshTags)
         objectName: "placesModel"
     }
+    QtObject {
+        id: sidePreview
+        property bool shown: false
+        readonly property bool below: window.width < Theme.scaled(window.splitOpen ? 1250 : 980)
+        function focusPanel() {
+            const panel = below ? previewBelow.item : previewRight.item;
+            if (panel)
+                panel.forceActiveFocus(Qt.ShortcutFocusReason);
+        }
+        function toggle() {
+            shown = !shown;
+            window.activeFileView.focusContent();
+        }
+    }
+    Component {
+        id: sidePreviewComponent
+        FocusScope {
+            id: side
+            readonly property var pane: window.activeFileView
+            readonly property var model: window.activeFolder
+            readonly property int row: window.speechIndex
+            readonly property var node: pane?.readyTreeItem?.rows[row] ?? null
+            property string name: ""
+            property string uri: ""
+            property string identity: ""
+            property bool directory: false
+            property bool scheduled: false
+
+            function invalidate() {
+                if (scheduled)
+                    return;
+                scheduled = true;
+                Qt.callLater(updateEntry);
+            }
+            function updateEntry() {
+                scheduled = false;
+                const valid = pane && model && !pane.switching && !model.busy && row >= 0
+                              && (pane.treeActive ? !!node : row < model.count);
+                const next = !valid ? "" : pane.treeActive ? node.uri : model.rowUri(row);
+                const stamp = !valid ? "" : pane.treeActive ? node.sourceSnapshot
+                                                              : model.rowSourceSnapshot(row);
+                if (next === uri && identity === stamp)
+                    return;
+                decoder.cancel();
+                scroll.contentItem.contentY = 0;
+                identity = stamp;
+                uri = next;
+                name = !valid ? "" : pane.treeActive ? node.name : model.rowName(row);
+                directory = valid && (pane.treeActive ? node.directory : model.isDirectoryRow(row));
+                if (uri.length && !directory && identity.length)
+                    decoder.inspect(uri);
+            }
+
+            onPaneChanged: invalidate()
+            onModelChanged: invalidate()
+            onRowChanged: invalidate()
+            onNodeChanged: invalidate()
+            Component.onCompleted: invalidate()
+            Component.onDestruction: decoder.cancel()
+            Keys.onEscapePressed: event => {
+                if (!event.modifiers) {
+                    event.accepted = true;
+                    window.activeFileView.focusContent();
+                }
+            }
+            objectName: "sidePreviewPanel"
+            Connections {
+                function onDataChanged() { side.invalidate(); }
+                function onModelReset() { side.invalidate(); }
+                function onRowsInserted() { side.invalidate(); }
+                function onRowsRemoved() { side.invalidate(); }
+                function onLayoutChanged() { side.invalidate(); }
+                function onBusyChanged() { side.invalidate(); }
+                function onRefreshingChanged() { side.invalidate(); }
+                function onSortingChanged() { side.invalidate(); }
+                function onFilterStateChanged() { side.invalidate(); }
+                function onLocationChanged() { side.invalidate(); }
+                target: side.model
+            }
+            Connections {
+                function onSwitchingChanged() { side.invalidate(); }
+                target: side.pane
+            }
+            PreviewModel {
+                id: decoder
+                objectName: "sidePreviewModel"
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: Theme.spaceS
+                radius: Theme.radiusLarge
+                color: Theme.mSurfaceContainer
+                border.width: side.activeFocus ? 2 : 1
+                border.color: side.activeFocus ? Theme.focusRingColor : Theme.mOutlineVariant
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Theme.spaceM
+                    spacing: Theme.spaceS
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            objectName: "sidePreviewName"
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: side.name || qsTr("Preview panel")
+                            textFormat: Text.PlainText
+                            elide: Text.ElideMiddle
+                            color: Theme.mOnSurface
+                        }
+                        ToolbarButton {
+                            onClicked: registry.dispatch("sidePreview")
+                            objectName: "closeSidePreview"
+                            compact: true
+                            text: qsTranslate("QuickView", "Close")
+                            symbol: "close"
+                        }
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 0
+                        clip: true
+                        Image {
+                            id: picture
+                            anchors.fill: parent
+                            visible: !side.scheduled && !decoder.busy && decoder.kind === "image"
+                            source: visible ? decoder.imageSource : ""
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            cache: false
+                            Accessible.role: Accessible.Graphic
+                            Accessible.name: side.name
+                        }
+                        ScrollView {
+                            id: scroll
+                            anchors.fill: parent
+                            visible: !side.scheduled && !decoder.busy && decoder.kind === "text"
+                            contentWidth: availableWidth
+                            clip: true
+                            Label {
+                                objectName: "sidePreviewText"
+                                width: scroll.availableWidth
+                                text: scroll.visible ? decoder.text : ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: Theme.mOnSurface
+                            }
+                        }
+                        Label {
+                            anchors.centerIn: parent
+                            width: parent.width
+                            visible: !scroll.visible && (!picture.visible || picture.status !== Image.Ready)
+                            text: !side.uri ? qsTranslate("GalleryView", "Choose a file to preview.")
+                                : side.directory ? qsTranslate("FileDelegate", "Folder")
+                                : side.scheduled || decoder.busy || picture.status === Image.Loading
+                                  ? qsTranslate("GalleryView", "Preparing preview…")
+                                : decoder.kind === "error" || picture.status === Image.Error
+                                  ? qsTranslate("GalleryView", "The preview could not be prepared.")
+                                  : qsTranslate("GalleryView", "No preview is available for this type. Open the file to view it.")
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                            color: Theme.mOnSurfaceVariant
+                        }
+                    }
+                }
+            }
+        }
+    }
     Drawer {
         id: placesDrawer
         property var pendingPlacePaste: null
@@ -3999,6 +4177,55 @@ ApplicationWindow {
         }
         onClosed: window.openPendingCopyReport()
         returnFocusItem: window.activeFileView
+    }
+    // A link beside its original intentionally shares the parent. It is not
+    // a drop onto the same folder and must not consume clipboard or drag state.
+    PasteJob {
+        id: linkHere
+        property Item owner: null
+        readonly property bool available: !owner && !!window.folder && window.pasteJobsIdle &&
+                                          !window.pasteView && !pasteJob.prepared &&
+                                          !window.dropQueue.length && !copyDialog.visible
+                                          && copyDialog.choosingTarget
+                                          && activeFileView.writableLocation
+                                          && activeFileView.localTemplateTarget
+                                          && activeFileView.selectionCount > 0 &&
+                                          !activeFileView.switching &&
+                                          !activeFileView.newFolderEditing &&
+                                          !folder.creatingDirectory && !folder.trashing &&
+                                          !folder.refreshing && !folder.busy
+        function create() {
+            if (!available || window.anyModalOpen)
+                return;
+            const uri = folder.canonicalLocation(activeFileView.activeLocation);
+            const pinned = activeFileView.selectionSourcesJson();
+            const items = JSON.parse(pinned || "[]");
+            if (!uri || items.length !== activeFileView.selectionCount || !items.every(item
+                                                                                       => item.identity
+                                                                                          && item.uri)) {
+                trashErrorBanner.show(qsTr(
+                                          "The selection could not be captured. Select the files again."));
+                return;
+            }
+            owner = activeFileView;
+            inspectDrop(uri, items.map(item => item.uri).join("\r\n") + "\r\n", pinned);
+        }
+        onDropChecked: (uri, capture, readOnly, sources, same) => {
+            const view = owner;
+            owner = null;
+            if (!view || view !== activeFileView || !available || window.anyModalOpen || readOnly ||
+                    !capture || !sources || folder.canonicalLocation(view.activeLocation) !== uri) {
+                trashErrorBanner.show(qsTr("The destination is unavailable."));
+                return;
+            }
+            // The original already occupies its name. Reserve a free sibling
+            // through the normal guarded link batch, including report and Undo.
+            copyDialog.returnFocusItem = view;
+            copyDialog.showFor(sources, uri, true);
+            copyDialog.frozenTarget = capture;
+            copyDialog.linkMode = true;
+            copyDialog.reportJob.startFrozen(sources, uri, capture, "link", false, true);
+        }
     }
     // A drag hover cancels the last pointer probe. Keep the keyboard probe independent
     // and reserve its FIFO slot before observing the destination asynchronously.
@@ -5271,6 +5498,22 @@ ApplicationWindow {
                     }
                 }
             }
+            Loader {
+                id: previewRight
+                active: sidePreview.shown && !sidePreview.below
+                visible: active
+                Layout.preferredWidth: Math.min(Theme.scaled(340), panelRow.width / 4)
+                Layout.fillHeight: true
+                sourceComponent: sidePreviewComponent
+            }
+        }
+        Loader {
+            id: previewBelow
+            active: sidePreview.shown && sidePreview.below
+            visible: active
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(Theme.scaled(220), window.height / 3)
+            sourceComponent: sidePreviewComponent
         }
         ColumnLayout {
             objectName: "preferencesStatus"
@@ -5909,10 +6152,9 @@ ApplicationWindow {
                  !window.anyModalOpen
     }
     Shortcut {
-        onActivated: registry.dispatch("tree")
+        onActivated: activeFileView.activeFocus ? registry.dispatch("tree") : sidePreview.focusPanel()
         sequences: window.keysFor("tree", ["Ctrl+4"])
-        enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus &&
-                 !window.anyModalOpen
+        enabled: window.viewModeKeysEnabled || (window.regionKeysEnabled && sidePreview.shown)
     }
     Shortcut {
         onActivated: activeFileView.activeFocus ? registry.dispatch("list") : window.focusSecondary(
@@ -6687,6 +6929,8 @@ ApplicationWindow {
                                                                                          ?.directory
                                                                                          ? "" : selection),
                                                             () => tree.toggle(tree.currentIndex)),
+            action("sidePreview", qsTr("Preview panel"), "visibility", ["Ctrl+Alt+O"], "",
+                   () => sidePreview.toggle()),
             action("folderUsage", qsTranslate("PropertiesDialog", "Calculate space used"),
                    "calculate", ["Ctrl+Alt+S"], usageAvailable ? "" : busy || selection, () => {
                        const row = usageRow;
@@ -6892,8 +7136,13 @@ ApplicationWindow {
                 => window.openSelectedInNewTab()), action("newTab", qsTr("Open in new tab"), "add",
                                                           ["Ctrl+T"], busy, () => window.openNewTab(
                                                                                       activeFileView.activeLocation)),
-            action("queueCopyOther", qsTr("Queue copy to other panel"), "file_copy", [],
-                   panelDrop.available ? "" : unavailable, () => panelDrop.enqueue("copy")), action(
+            action("createLink", qsTr("Create symbolic link here"), "link", ["Ctrl+Alt+L"],
+                   needsSelection || (linkHere.available ? "" : qsTr(
+                                                               "The destination is unavailable.")), (
+                       ) => linkHere.create()), action("queueCopyOther", qsTr(
+                                                           "Queue copy to other panel"), "file_copy",
+                                                       [], panelDrop.available ? "" : unavailable, (
+                                                           ) => panelDrop.enqueue("copy")), action(
                 "queueMoveOther", qsTr("Queue move to other panel"), "drive_file_move", [],
                 panelDrop.available && !panelDrop.copyOnly ? "" : unavailable, () => panelDrop.enqueue(
                                                                                          "move")), action(
@@ -7154,7 +7403,7 @@ ApplicationWindow {
                                                                        false))].concat(
             groupingActions, providerActions, numberedTabs)
         function action(code, title, symbol, keys, reason, run) {
-            if (folder.volumeReadOnly && ["createTar", "createAesZip", "addToArchive", "extractHere",
+            if (folder.volumeReadOnly && ["createLink", "createTar", "createAesZip", "addToArchive", "extractHere",
                                           "newFolder", "newFile", "createTemplate", "groupSelection",
                                           "rename", "batchRename", "cut", "paste", "pasteAs",
                                           "pasteInto", "moveTo", "trash",
@@ -7246,6 +7495,13 @@ ApplicationWindow {
         sequences: window.keysFor("appMenu", ["Ctrl+M", "F10"])
         autoRepeat: false
         enabled: window.focusNavigationAllowed
+    }
+    Shortcut {
+        onActivated: registry.dispatch("sidePreview")
+        sequences: window.keysFor("sidePreview", ["Ctrl+Alt+O"])
+        autoRepeat: false
+        enabled: window.fileShortcutScope || (window.focusNavigationAllowed
+                 && sidePreview.shown && (previewRight.activeFocus || previewBelow.activeFocus))
     }
     Shortcut {
         onActivated: registry.dispatch("toggleTreeNode")
@@ -7513,6 +7769,12 @@ ApplicationWindow {
         sequences: window.keysFor("clearTrash", ["Ctrl+Shift+Delete"])
         autoRepeat: false
         enabled: !trashPanel.visible && window.focusNavigationAllowed
+    }
+    Shortcut {
+        onActivated: registry.dispatch("createLink")
+        sequences: window.keysFor("createLink", ["Ctrl+Alt+L"])
+        autoRepeat: false
+        enabled: window.fileShortcutScope && linkHere.available
     }
     Shortcut {
         onActivated: registry.dispatch("createTar")
