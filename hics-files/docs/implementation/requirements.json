@@ -33711,7 +33711,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1092,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/gvfs.rs",
         "crates/hics-fm-backend-gvfs/src/tracker.rs",
@@ -33754,7 +33754,18 @@
         "crates/hics-fm-backend-local/src/trash_sizes.rs",
         "crates/hics-fm-qt/src/trash_model.rs",
         "crates/hics-fm-backend-local/src/mounted_read/deposit.rs",
-        "crates/hics-fm-backend-local/src/trash/publish.rs"
+        "crates/hics-fm-backend-local/src/trash/publish.rs",
+        "crates/hics-fm-backend-archive/src/backend/mounted.rs",
+        "crates/hics-fm-backend-archive/src/backend/mounted/worker.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/locality.rs",
+        "crates/hics-fm-ops/src/engine/annotations/worker.rs",
+        "crates/hics-fm-qt/src/properties/annotations.rs",
+        "crates/hics-fm-search/src/scope/admission.rs",
+        "crates/hics-fm-search/src/saved.rs",
+        "crates/hics-fm-search/src/backend.rs",
+        "crates/hics-fm-vfs/src/blocking.rs",
+        "crates/hics-fm-storage/src/gio_worker.rs",
+        "crates/hics-fm-storage/src/goa/transport.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-105.json",
@@ -33776,9 +33787,18 @@
         "crates/hics-fm-backend-local/tests/ancestry.rs",
         "crates/hics-fm-backend-local/src/trash/tests.rs",
         "crates/hics-fm-backend-local/tests/trash_no_clobber.rs",
-        "crates/hics-fm-ops/examples/mounted_mkdir/direct.rs"
-      ],
-      "remaining": "ArchiveBackend::list/stat/open_read/open_stream_source на сетевом контейнере и SearchBackend::list при открытии .hicsquery и Scope::select на зависшем томе требуют проверки срока и отмены до первого чтения. У GOA bus_get_sync нет подтверждённого срока."
+        "crates/hics-fm-ops/examples/mounted_mkdir/direct.rs",
+        "docs/implementation/VFS_ROUTE_MATRIX.md",
+        "crates/hics-fm-backend-local/examples/local_routes.rs",
+        "crates/hics-fm-backend-archive/examples/mounted_container.rs",
+        "crates/hics-fm-search/examples/mounted_query.rs",
+        "crates/hics-fm-storage/examples/gio_mount_acceptance.rs",
+        "crates/hics-fm-ops/examples/mounted_annotation.rs",
+        "qa/mounted-mkdir/annotation.py",
+        "scripts/test-goa.py",
+        "tests/network/leave.rs",
+        "tests/network/ftp_cancel.rs"
+      ]
     },
     {
       "id": "REQ-VFS-106",
@@ -33798,7 +33818,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1094,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-storage/src/shares/isolated.rs",
         "crates/hics-fm-storage/src/shares.rs",
@@ -33842,7 +33862,18 @@
         "crates/hics-fm-backend-local/src/trash_sizes.rs",
         "crates/hics-fm-qt/src/trash_model.rs",
         "crates/hics-fm-backend-local/src/mounted_read/deposit.rs",
-        "crates/hics-fm-backend-local/src/trash/publish.rs"
+        "crates/hics-fm-backend-local/src/trash/publish.rs",
+        "crates/hics-fm-backend-archive/src/backend/mounted.rs",
+        "crates/hics-fm-backend-archive/src/backend/mounted/worker.rs",
+        "crates/hics-fm-backend-local/src/mounted_read/locality.rs",
+        "crates/hics-fm-ops/src/engine/annotations/worker.rs",
+        "crates/hics-fm-qt/src/properties/annotations.rs",
+        "crates/hics-fm-search/src/scope/admission.rs",
+        "crates/hics-fm-search/src/saved.rs",
+        "crates/hics-fm-search/src/backend.rs",
+        "crates/hics-fm-vfs/src/blocking.rs",
+        "crates/hics-fm-storage/src/gio_worker.rs",
+        "crates/hics-fm-storage/src/goa/transport.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-107.json",
@@ -33862,9 +33893,18 @@
         "crates/hics-fm-backend-local/tests/ancestry.rs",
         "crates/hics-fm-backend-local/src/trash/tests.rs",
         "crates/hics-fm-backend-local/tests/trash_no_clobber.rs",
-        "crates/hics-fm-ops/examples/mounted_mkdir/direct.rs"
-      ],
-      "remaining": "Нужна остановка зависших open внешнего контейнера ArchiveBackend, чтения saved.rs и открытия корня scope.rs, GIO loop_.run/query_info при игнорировании GCancellable и discovery camera.rs. Проверить возврат слотов GIO. Локальный trash_checked проверен на 100 объектах без дочерних exec."
+        "crates/hics-fm-ops/examples/mounted_mkdir/direct.rs",
+        "docs/implementation/VFS_ROUTE_MATRIX.md",
+        "crates/hics-fm-backend-local/examples/local_routes.rs",
+        "crates/hics-fm-backend-archive/examples/mounted_container.rs",
+        "crates/hics-fm-search/examples/mounted_query.rs",
+        "crates/hics-fm-storage/examples/gio_mount_acceptance.rs",
+        "crates/hics-fm-ops/examples/mounted_annotation.rs",
+        "qa/mounted-mkdir/annotation.py",
+        "scripts/test-goa.py",
+        "tests/network/leave.rs",
+        "tests/network/ftp_cancel.rs"
+      ]
     },
     {
       "id": "REQ-VFS-201",

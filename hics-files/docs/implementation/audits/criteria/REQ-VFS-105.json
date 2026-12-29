@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VFS-105",
   "spec": "| REQ-VFS-105 | У каждой сетевой операции есть таймаут и отмена; бесконечного ожидания нет | MUST | §3.2, G-09 | подменить бэкенд на «спящий», проверить таймаут |",
-  "build": "b4d6206c + изоляция передачи, run150. Активация в run145.",
-  "review": "Проверен маршрут GVfs в StorageModel на изолированной шине. Контрольная старая сборка потратила 36,09 с. Остальные протоколы требуют самостоятельных испытаний.",
+  "build": "1c1a4565, профильные измерения cf248–270 и привязка исходников через протокол.",
+  "review": "Проверка гибридного исполнения по F-08, строки 1092 и 1094. Полный перечень операций и границы прежних проверок указаны в docs/implementation/VFS_ROUTE_MATRIX.md. Локальное помещение измерено отдельно от журнала и интерфейса.",
   "criteria": [
     {
       "condition": "Общий дедлайн и отмена GVfs",
@@ -31,13 +31,15 @@
     },
     {
       "condition": "Покрытие остальных сетевых операций",
-      "route": "VFS_ROUTE_MATRIX.md — ArchiveBackend, SearchBackend, GIO, GOA, MTP",
+      "route": "VFS_ROUTE_MATRIX.md, PropertiesModel.edit_annotation → edit_mounted_metadata",
       "expected": "Таймаут и отмена на каждом маршруте",
-      "observed": "run248, 88 строк PASS, включая трассу local_routes. Сетевые границы перечислены в VFS_ROUTE_MATRIX.md.",
-      "verdict": "NOT RUN",
-      "reason": "ArchiveBackend::list/stat/open_read/open_stream_source на сетевом контейнере и SearchBackend::list при открытии .hicsquery и Scope::select на зависшем томе требуют проверки срока и отмены до первого чтения. У GOA bus_get_sync нет подтверждённого срока.",
-      "probes": [],
-      "check": "Матрица сетевых операций"
+      "observed": "cf267, шесть случаев. До допуска прерывание не создаёт намерение. При потере подтверждения после допуска результат Uncertain, запись приостановлена. cf268, обработчик приложения на xattr: success, deny, stale, swap. cf269, 4 теста leave. cf270, проверка типов fuse и fuseblk с подтипами и локальным вложенным томом.",
+      "verdict": "PASS",
+      "probes": [
+        "script:mounted-mkdir",
+        "rust:hics-fm-ops:engine::annotations::tests::uncertain_annotation_pauses_new_edits_but_known_refusal_does_not"
+      ],
+      "check": "qa/mounted-mkdir/annotation.py и qa/mounted-mkdir/run.sh"
     },
     {
       "condition": "Предел ожидания открытия и позиционного чтения file URI при зависании",
@@ -463,7 +465,54 @@
         "rust:hics-fm-backend-local:mounted_read::properties::tests::snapshot_preserves_bytes_and_rejects_bad_frames",
         "rust:hics-fm-backend-local:mounted_read::properties::tests::capabilities_are_typed_and_unknown_bits_fail"
       ]
+    },
+    {
+      "condition": "Внешний архивный контейнер на непроверенном томе",
+      "route": "ArchiveBackend.list, stat, open_read, open_stream_source",
+      "check": "qa/mounted-mkdir/run.sh и перечисленные профильные тесты, отдельный каталог на диске",
+      "expected": "Читается настоящий ZIP. Прерванный stat заканчивается по токену и по сроку с фактическим закрытием контрольного сокета.",
+      "observed": "cf261. Синтетическая запись NFS, реальное исполнение дочернего процесса. Чтение и отклонение устаревшего finish прошли, при обоих способах прерывания получен EOF.",
+      "probes": [
+        "script:mounted-mkdir",
+        "rust:hics-fm-backend-archive:backend::mounted::tests::native_refusals_survive_archive_ipc",
+        "rust:hics-fm-backend-archive:backend::mounted::tests::archive_refusal_preserves_original_operation"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Загрузка переносимого определения и выбор корня поиска",
+      "route": "SearchBackend.list и Qt load_portable → saved::definition, Scope::select",
+      "check": "qa/mounted-mkdir/run.sh и перечисленные профильные тесты, отдельный каталог на диске",
+      "expected": "Зависшее открытие завершается до освобождения исполнителя FUSE. Локальная загрузка доступна. Нет обращения к удалённому корню ни напрямую, ни через ссылку.",
+      "observed": "cf263. Получены Cancelled и Timeout. Лимит 1 МиБ принят, ещё один байт и конечная ссылка отклонены. Маркер доступа появился только при положительном контроле.",
+      "probes": [
+        "script:mounted-mkdir"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ограничение сетевого монтирования GIO",
+      "route": "gio_worker::run, приватный сокет и shares::isolated::supervise",
+      "check": "qa/mounted-mkdir/run.sh и перечисленные профильные тесты, отдельный каталог на диске",
+      "expected": "Остановка зависания с возвратом обоих слотов. Доставка интерактивного ответа, отмена и повторная операция.",
+      "observed": "cf257. Все четыре случая local, answer, cancel, stall прошли. Сценарий зависания и диалог имитированы, процесс и диспетчер настоящие.",
+      "probes": [
+        "script:mounted-mkdir"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Подключение и авторизация шины GOA",
+      "route": "goa::transport::call → bus_get_future и call_future",
+      "check": "qa/mounted-mkdir/run.sh и перечисленные профильные тесты, отдельный каталог на диске",
+      "expected": "Истечение срока и отмена при остановленном AUTH освобождают сокет и места. Две вкладки не дублируют обновление.",
+      "observed": "cf251 и cf257. EOF при остановленном AUTH и возврат четырёх мест. На частной шине одно обновление для двух вкладок через 1,000 с.",
+      "probes": [
+        "script:mounted-mkdir",
+        "rust:hics-fm-storage:goa::transport::tests::stalled_bus_authentication_releases_socket_and_slots"
+      ],
+      "verdict": "PASS"
     }
   ],
-  "criteria_change": "Проверены передача с FUSE и смешанный пакет, отмена, пауза, таймаут, конфликт и подмена каталога. Остались другие маршруты. Добавлено адресное чтение записи корзины в run187. Добавлены две проверяемые операции над существующей записью корзины. Проверены список и размер панели корзины и подготовка подтверждённого набора. Проверены помещение в корзину и прямая запись на FUSE. Добавлены три маршрута чтения свойств на 49891620."
+  "criteria_change": "Проверены передача с FUSE и смешанный пакет, отмена, пауза, таймаут, конфликт и подмена каталога. Остались другие маршруты. Добавлено адресное чтение записи корзины в run187. Добавлены две проверяемые операции над существующей записью корзины. Проверены список и размер панели корзины и подготовка подтверждённого набора. Проверены помещение в корзину и прямая запись на FUSE. Добавлены три маршрута чтения свойств на 49891620. В 090bbff9 и рабочем продолжении общее условие сохранено. Выделены независимые пробы для локального пути, сохранённых запросов, архивов, GIO и GOA."
 }
