@@ -6,22 +6,20 @@ fn ranges(name: &str, needle: &str) -> Result<Vec<[usize; 2]>> {
         return Ok(Vec::new());
     }
     let normalized = folded(name)?;
-    let ascii = name.is_ascii();
+    // Default folding and NFC preserve ASCII byte and UTF-16 offsets.
+    // Test the original name because a non-ASCII character can fold to ASCII.
+    if name.is_ascii() {
+        return Ok(normalized.match_indices(needle).map(|(i, part)| [i, i + part.len()]).collect());
+    }
     let mut bounds = vec![(0, 0)];
     let mut utf16 = 0;
     for (byte, c) in name.char_indices() {
         utf16 += c.len_utf16();
         let end = byte + c.len_utf8();
-        let length = if ascii {
-            end
-        } else {
-            let prefix = folded(name.get(..end).ok_or("invalid name boundary")?)?;
-            if !normalized.starts_with(&prefix) {
-                continue;
-            }
-            prefix.len()
-        };
-        bounds.push((length, utf16));
+        let prefix = folded(name.get(..end).ok_or("invalid name boundary")?)?;
+        if normalized.starts_with(&prefix) {
+            bounds.push((prefix.len(), utf16));
+        }
     }
     let mut out = Vec::new();
     for (start, part) in normalized.match_indices(needle) {
@@ -56,6 +54,15 @@ pub(super) fn explain(row: &mut Json, needle: &str, content: Option<f32>) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ascii_offsets_and_expanding_folds() -> Result<()> {
+        assert_eq!(ranges("xAaAaA", "aa")?, [[1, 3], [3, 5]]);
+        assert_eq!(ranges("xAaAaA", "é")?, Vec::<[usize; 2]>::new());
+        assert_eq!(ranges("ß", "s")?, [[0, 1]]);
+        assert!(ranges(&"a".repeat(16 * 1024 + 1), "a").is_err(), "oversized name accepted");
+        Ok(())
+    }
+
     #[test]
     fn unicode_ranges_and_score() -> Result<()> {
         assert_eq!(ranges("😀Straße<SS>", "ss")?, [[6, 7], [9, 11]]);
