@@ -23,6 +23,26 @@ def frame_log():
 
 
 class Admission(unittest.TestCase):
+    def test_preview_requires_control_and_both_interruption_routes(self):
+        stage = "script:quickview-progress"
+        self.assertIn(stage, contract.plan(UX, {"criteria": []}, [])["stages"])
+        lines = []
+        for mode in ("control", "escape", "mouse"):
+            control = mode == "control"
+            eof = 1350000000 if control else 350000000
+            lines += [f"UX003 QuickView {mode} ready_ns=100 frame_ns=200",
+                      f"REAPED /proc/12 elapsed_ns={eof+1}"]
+            if not control:
+                lines.append("SUCCESSOR blue_ns=360000000 final_ns=1500000000")
+            lines += [f"WORKER held_ns=100000000 action_ns=320000000 eof_ns={eof} released={int(control)}",
+                      f"PASS QuickView {mode}"]
+        lines.append("PASS UX003 QuickView control escape mouse worker-exit next-frame")
+        acceptance.audit_script(stage, "\n".join(lines))
+        for i, line in enumerate(lines):
+            for replacement in ([], [line, line]):
+                with self.assertRaises(ValueError):
+                    acceptance.audit_script(stage, "\n".join(lines[:i] + replacement + lines[i+1:]))
+
     def test_driver_and_stages(self):
         out = Path("out")
         app = Path("debug/hics-fm-app")

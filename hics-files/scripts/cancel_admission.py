@@ -1,6 +1,8 @@
 """Additional mandatory probes for REQ-ENG-065 and REQ-UX-003 only."""
 import ast
+from pathlib import Path
 import re
+import runpy
 import sys
 
 
@@ -205,6 +207,7 @@ ENGINE = (
     "script:cancel-mkdir", "script:cancel-copy-window",
 )
 PRODUCT = (
+    "script:quickview-progress",
     "script:templates-progress", "script:ownership-kvm-cancel",
     "gui:VIEWS", "gui:TRASH", "gui:REPORT", "gui:RECOVERY", "gui:RECENT", "gui:PATTERN",
     "gui:PLACES", "gui:PREFERENCES", "gui:PERMISSIONS", "gui:ACL", "gui:MIME",
@@ -236,6 +239,7 @@ def commands(out, binary, cases, selected):
     return {
         "script:report-cancel": ["bash", "qa/report-cancel/run.sh", binary, out/"report-cancel"],
         "script:review-cancel": ["bash", "qa/report-cancel/run.sh", binary, out/"review-cancel", "review"],
+        "script:quickview-progress": ["bash", "qa/ux-preview/run.sh", binary, out/"quickview-progress"],
         "script:templates-progress": ["bash", "qa/template-cancel/run.sh", binary, out/"templates-progress"],
         "script:restore-progress": ["bash", "qa/restore-progress/run.sh", binary, out/"restore-progress"],
         "script:permissions-progress": ["bash", "qa/permissions-progress/run.sh", binary, out/"permissions-progress"],
@@ -296,7 +300,7 @@ SPECIAL_TESTS = {
     "script:cancel-create-file": (PUBLICATION,),
     "script:cancel-mkdir": (PUBLICATION,),
 }
-STAGES = {*MARKERS, *SPECIAL_TESTS, "script:report-cancel", "script:ux-cancel-frames"}
+STAGES = {"script:quickview-progress", *MARKERS, *SPECIAL_TESTS, "script:report-cancel", "script:ux-cancel-frames"}
 
 
 def require(value, message):
@@ -381,7 +385,16 @@ def audit(stage, text):
 
     for marker in MARKERS.get(stage, ()):
         require(lines.count(marker) == 1, f"{stage}: missing or duplicate {marker}")
-    if stage == "script:cancel-connect":
+    if stage == "script:quickview-progress":
+        verify = runpy.run_path(str(Path(__file__).resolve().parents[1] / "qa/ux-preview/check.py"))["verify"]
+        summary = "PASS UX003 QuickView control escape mouse worker-exit next-frame"
+        require(lines.count(summary) == 1 and lines[-1] == summary, "missing or duplicate preview summary")
+        records = [line for line in lines if line.startswith(
+            ("UX003 ", "REAPED ", "SUCCESSOR ", "WORKER ", "PASS QuickView "))]
+        require(len(records) == 14, "missing or duplicate preview evidence")
+        for mode, group in (("control", records[:4]), ("escape", records[4:9]), ("mouse", records[9:])):
+            verify(mode, "\n".join(group))
+    elif stage == "script:cancel-connect":
         audit_connect(lines)
     elif stage in SPECIAL_TESTS:
         expected = SPECIAL_TESTS[stage]
