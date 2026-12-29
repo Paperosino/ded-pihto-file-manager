@@ -2,6 +2,7 @@
 #include <QAbstractItemModel>
 #include <QColor>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QImage>
 #include <QJsonArray>
@@ -65,7 +66,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         return view && view->hasActiveFocus() && !model->property("busy").toBool()
             && model->property("location").toString() == "/work/home"
             && model->rowCount() == (mode == "range" ? 2 : 1)
-            && path() == (mode == "image" ? "/work/home/a.png" : "/work/home/a.txt")
+            && path() == (mode == "image" ? "/work/home/a.png" :
+                          mode == "jpeg" ? "/work/home/a.jpg" : "/work/home/a.txt")
             && view->property("currentIndex").toInt() == 0;
     };
     expect(inFolder, "initial folder");
@@ -169,6 +171,63 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
             return !opened("annotationEditor") && rating && rating->isVisible()
                 && rating->property("value").toString().startsWith("4"); }, "rating readback");
         key(Qt::Key_Escape);
+    } else if (mode == "jpeg") {
+        for (bool panel : {true, false}) {
+            const char *surface = panel ? "panel" : "modal";
+            auto toggle = [&] {
+                if (panel)
+                    key(Qt::Key_O, Qt::ControlModifier | Qt::AltModifier);
+                else
+                    key(Qt::Key_Space);
+            };
+            QElapsedTimer clock;
+            clock.start();
+            toggle();
+            expect([&] {
+                QQuickItem *image = nullptr;
+                if (panel) {
+                    auto *side = item("sidePreviewPanel");
+                    if (!side || !side->isVisible() || !inFolder() || opened("quickView")
+                        || side->property("name").toString() != "a.jpg")
+                        return false;
+                    for (auto *child : side->findChildren<QQuickItem *>())
+                        if (child->isVisible() && child->property("paintedWidth").toReal() > 0
+                            && child->property("source").toUrl().isValid())
+                            image = child;
+                } else {
+                    auto *dialog = w->findChild<QObject *>("quickView");
+                    if (!opened("quickView") || !dialog->property("modal").toBool()
+                        || dialog->property("entryUri").toUrl().toLocalFile() != path())
+                        return false;
+                    image = item("quickViewImage");
+                }
+                if (!image || !image->isVisible() || image->property("status").toInt() != 1
+                    || image->property("paintedWidth").toReal() < 32)
+                    return false;
+                const auto frame = w->grabWindow();
+                const auto elapsed = clock.elapsed();
+                for (int sign : {-1, 1}) {
+                    auto point = image->boundingRect().center();
+                    point.rx() += sign * image->property("paintedWidth").toReal() / 4;
+                    const auto pixel = (image->mapToScene(point) * frame.devicePixelRatio()).toPoint();
+                    if (!frame.valid(pixel))
+                        return false;
+                    const auto rgb = frame.pixelColor(pixel);
+                    if (rgb.blue() > 70 || (sign < 0 ? rgb.red() < 190 || rgb.green() > 70
+                                                     : rgb.green() < 190 || rgb.red() > 70))
+                        return false;
+                }
+                if (!frame.save(QString("/work/%1.png").arg(surface)))
+                    fail("cannot save JPEG evidence");
+                fprintf(stderr, "JPEG 4000x3000 %s frame_ms=%lld\n", surface, elapsed);
+                return true;
+            }, surface);
+            toggle();
+            expect([&] {
+                auto *side = item("sidePreviewPanel");
+                return (!side || !side->isVisible()) && !opened("quickView") && inFolder();
+            }, "repeat closes JPEG and restores list focus");
+        }
     } else if (mode == "image") {
         key(Qt::Key_Space);
         expect([&] {

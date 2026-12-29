@@ -15,7 +15,7 @@ g++ -std=c++17 -shared -fPIC -o "$base/probe.so" qa/keyboard/search-extended.cpp
 modes=(empty range rating image content)
 if [[ $# == 3 ]]; then
     case "$3" in
-        empty|range|rating|image|content) modes=("$3") ;;
+        empty|range|rating|image|jpeg|content) modes=("$3") ;;
         *) echo "unknown case" >&2; exit 2 ;;
     esac
 fi
@@ -26,7 +26,16 @@ for mode in "${modes[@]}"; do
     if [[ $mode == content ]]; then
         printf '\n[search.index]\nenabled = false\n' >> "$root/config/hics-fm/config.toml"
     fi
-    if [[ $mode == image ]]; then
+    if [[ $mode == jpeg ]]; then
+        python3 -B - "$root/home/a.jpg" <<'PY'
+import sys
+from PIL import Image
+
+photo = Image.new("RGB", (4000, 3000), (12, 234, 25))
+photo.paste((233, 18, 19), (0, 0, 2000, 3000))
+photo.save(sys.argv[1], quality=90)
+PY
+    elif [[ $mode == image ]]; then
         python3 -B - "$root/home/a.png" <<'PY'
 import struct
 import sys
@@ -68,6 +77,12 @@ import sys
 if os.getxattr(sys.argv[1], "user.hics.rating") != b"4":
     raise SystemExit("rating did not persist")
 PY
+    fi
+    if [[ $mode == jpeg ]]; then
+        for surface in panel modal; do
+            test -s "$root/$surface.png"
+            grep -Ex "JPEG 4000x3000 $surface frame_ms=[0-9]+" "$root/probe.log"
+        done
     fi
     grep -Fx "PASS extended $mode" "$root/probe.log"
 done
