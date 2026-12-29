@@ -3948,6 +3948,8 @@ ApplicationWindow {
         property string filename: ""
         property bool running: false
         property string notice: ""
+        property bool adding: false
+        property string estimate: ""
         function dismissNotice() {
             notice = "";
             if (window.completionTarget?.tar) {
@@ -3960,8 +3962,6 @@ ApplicationWindow {
                                                            === aesConfirm.text &&
                                                            !aesPassword.blocked &&
                                                            !aesConfirm.blocked)
-        property bool adding: false
-        property string estimate: ""
         function prepare(useAes = false, add = false) {
             if (running || !window.folder)
                 return;

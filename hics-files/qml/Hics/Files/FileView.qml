@@ -364,6 +364,11 @@ FocusScope {
     property int previousPrefixLength: 0
     property bool typeAheadReverse: false
     property bool typeAheadIncludeCurrent: false
+    property bool vimCommandRequested: false
+    property int vimBlockStart: -1
+    property string vimBlockRevision: ""
+    // Session-local receipts, never row numbers. Keep the opaque snapshot intact.
+    property var vimMarks: ({})
     function clearTypeAhead() {
         prefixTimer.stop();
         typeInput.text = "";
@@ -384,6 +389,74 @@ FocusScope {
         typeAheadIncludeCurrent = includeCurrent;
         activeDirectoryModel.findTypeAhead(typeInput.text, currentIndex, reverse, includeCurrent);
     }
+    function submitVimName(code, name) {
+        if (!newFolderEditing || entryEditOwner !== activeDirectoryModel
+                || creationEditor.inputMethodComposing || !creationEditor.nameOwnsFocus
+                || renamingEntry !== (code === "rename") || newFileMode !== (code === "newFile"))
+            return;
+        creationEditor.text = name;
+        if (creationEditor.text === name)
+            creationEditor.submit();
+    }
+    function setMark(letter) {
+        const model = activeDirectoryModel;
+        const snapshot = model.rowSourceSnapshot(cursorRow);
+        if (snapshot && model.rowForSourceSnapshot(snapshot) === cursorRow)
+            vimMarks[letter] = {
+                parentUri: model.canonicalLocation(model.location),
+                snapshot: snapshot
+            };
+    }
+    function gotoMark(letter) {
+        const mark = vimMarks[letter];
+        const model = activeDirectoryModel;
+        if (!mark || model.busy || switching)
+            return;
+        vimBlockStart = -1;
+        vimRange = false;
+        keyboardSetRevision = null;
+        if (model.canonicalLocation(model.location) === mark.parentUri) {
+            const row = model.rowForSourceSnapshot(mark.snapshot);
+            if (row >= 0) {
+                if (currentIndex < 0)
+                    currentIndex = row;
+                moveCursor(row, Qt.NoModifier);
+            }
+        } else {
+            revealSearchHit(mark);
+        }
+    }
+    function selectVimBlock(target) {
+        const model = activeDirectoryModel;
+        const anchor = vimBlockStart;
+        if (anchor < 0 || anchor >= model.count || model.busy || model.refreshing
+                || model.sorting || switching || !bandAvailable) {
+            vimBlockStart = -1;
+            return;
+        }
+        const end = Math.max(0, Math.min(model.count - 1, target));
+        const first = Math.floor(Math.min(anchor, end) / columns);
+        const last = Math.floor(Math.max(anchor, end) / columns);
+        const left = Math.min(anchor % columns, end % columns);
+        const right = Math.max(anchor % columns, end % columns);
+        const rows = [];
+        for (let y = first; y <= last; ++y) {
+            for (let x = left; x <= right && y * columns + x < model.count; ++x)
+                rows.push(y * columns + x);
+        }
+        if (!model.beginSelectionPreview(false)) {
+            vimBlockStart = -1;
+            return;
+        }
+        model.previewRows(JSON.stringify(rows));
+        model.finishSelectionPreview(true);
+        currentIndex = end;
+        model.moveSelectionCursor(end);
+        vimBlockRevision = model.selectionRevision;
+        if (loader.item)
+            loader.item.positionViewAtIndex(end, ListView.Contain);
+    }
+    onColumnsChanged: vimBlockStart = -1
     Timer {
         id: prefixTimer
         onTriggered: root.clearTypeAhead()
@@ -3085,82 +3158,9 @@ FocusScope {
     // Qt Wayland reports XKB positions (evdev + 8). Do not fall back
     // to translated letters: a layout switch must never turn text into dd.
     property int vimCount: 0
-    property bool vimCommandRequested: false
-    function submitVimName(code, name) {
-        if (!newFolderEditing || entryEditOwner !== activeDirectoryModel
-                || creationEditor.inputMethodComposing || !creationEditor.nameOwnsFocus
-                || renamingEntry !== (code === "rename") || newFileMode !== (code === "newFile"))
-            return;
-        creationEditor.text = name;
-        if (creationEditor.text === name)
-            creationEditor.submit();
-    }
     property int vimPrefix: 0
     property string vimSelection: ""
     property bool vimRange: false
-    property int vimBlockStart: -1
-    property string vimBlockRevision: ""
-    onColumnsChanged: vimBlockStart = -1
-    // Session-local receipts, never row numbers. Keep the opaque snapshot intact.
-    property var vimMarks: ({})
-    function setMark(letter) {
-        const model = activeDirectoryModel;
-        const snapshot = model.rowSourceSnapshot(cursorRow);
-        if (snapshot && model.rowForSourceSnapshot(snapshot) === cursorRow)
-            vimMarks[letter] = {
-                parentUri: model.canonicalLocation(model.location),
-                snapshot: snapshot
-            };
-    }
-    function gotoMark(letter) {
-        const mark = vimMarks[letter];
-        const model = activeDirectoryModel;
-        if (!mark || model.busy || switching)
-            return;
-        vimBlockStart = -1;
-        vimRange = false;
-        keyboardSetRevision = null;
-        if (model.canonicalLocation(model.location) === mark.parentUri) {
-            const row = model.rowForSourceSnapshot(mark.snapshot);
-            if (row >= 0) {
-                if (currentIndex < 0)
-                    currentIndex = row;
-                moveCursor(row, Qt.NoModifier);
-            }
-        } else {
-            revealSearchHit(mark);
-        }
-    }
-    function selectVimBlock(target) {
-        const model = activeDirectoryModel;
-        const anchor = vimBlockStart;
-        if (anchor < 0 || anchor >= model.count || model.busy || model.refreshing
-                || model.sorting || switching || !bandAvailable) {
-            vimBlockStart = -1;
-            return;
-        }
-        const end = Math.max(0, Math.min(model.count - 1, target));
-        const first = Math.floor(Math.min(anchor, end) / columns);
-        const last = Math.floor(Math.max(anchor, end) / columns);
-        const left = Math.min(anchor % columns, end % columns);
-        const right = Math.max(anchor % columns, end % columns);
-        const rows = [];
-        for (let y = first; y <= last; ++y) {
-            for (let x = left; x <= right && y * columns + x < model.count; ++x)
-                rows.push(y * columns + x);
-        }
-        if (!model.beginSelectionPreview(false)) {
-            vimBlockStart = -1;
-            return;
-        }
-        model.previewRows(JSON.stringify(rows));
-        model.finishSelectionPreview(true);
-        currentIndex = end;
-        model.moveSelectionCursor(end);
-        vimBlockRevision = model.selectionRevision;
-        if (loader.item)
-            loader.item.positionViewAtIndex(end, ListView.Contain);
-    }
     Timer {
         id: vimTimeout
         onTriggered: root.resetVimPrefix()

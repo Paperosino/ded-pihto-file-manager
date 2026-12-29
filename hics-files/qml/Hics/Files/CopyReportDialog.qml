@@ -655,10 +655,10 @@ Dialog {
     }
     // REQ-KBD-001 §13 №122. The worker prepares all errors, independently of page and filter.
     Shortcut {
+        onActivated: dialog.copyErrorList()
         sequence: "Ctrl+Alt+Shift+C"
         autoRepeat: false
         enabled: dialog.opened && dialog.activeFocus && dialog.copyJob.reportErrors.length > 0
-        onActivated: dialog.copyErrorList()
     }
     Shortcut {
         onActivated: {

@@ -220,114 +220,6 @@ ListView {
         if (row)
             previewRequested(row.uri, row.name, row.directory);
     }
-    // Keep traversal state private to this loaded view. Each turn opens at
-    // most one directory. A pending listing resumes via treeRowsChanged.
-    Timer {
-        id: walk
-        objectName: "treeExpansion"
-        interval: 0
-        property var plan: null
-
-        function stopPlan() {
-            stop();
-            plan = null;
-        }
-        function cancelWalk() {
-            const pending = plan?.pending;
-            stopPlan();
-            if (pending && treeView.rows.some(row => row.uri === pending && row.loading)) {
-                // Invalidate the worker epoch before another request can reopen
-                // this URI. The reset restores only previously completed branches.
-                treeView.directoryModel.treeCollapse(pending);
-                treeView.directoryModel.treeReset();
-                treeView.refresh();
-            }
-        }
-        function expandAllTree(branch) {
-            if (plan || treeView.directoryModel.busy || treeView.directoryModel.refreshing
-                    || treeView.directoryModel.sorting || treeView.transientBranches.length)
-                return;
-            treeView.notice = "";
-            plan = {
-                root: treeView.directoryModel.location,
-                branch: branch,
-                pending: "",
-                visited: new Set(),
-                bytes: 0
-            };
-            restart();
-            treeView.interacted();
-        }
-        function collapseAllTree() {
-            stopPlan();
-            const model = treeView.directoryModel;
-            const root = model.canonicalLocation(model.location);
-            if (!root || model.busy)
-                return;
-            let index = treeView.indexOfUri(treeView.currentUri);
-            while (index > 0 && treeView.rows[index].depth > 0)
-                --index;
-            const parent = treeView.rows[index]?.uri;
-            treeView.notice = "";
-            treeView.transientBranches = [];
-            treeView.waitingUri = "";
-            model.treeCollapse(root);
-            if (treeView.rows.some(row => row.loading))
-                model.treeReset();
-            if (parent) {
-                treeView.currentUri = parent;
-                model.treeMoveSelectionCursor(parent);
-            }
-            treeView.refresh();
-            if (treeView.currentIndex >= 0)
-                treeView.positionViewAtIndex(treeView.currentIndex, ListView.Contain);
-            treeView.interacted();
-        }
-        function limited() {
-            stopPlan();
-            treeView.notice = qsTranslate("OwnershipDialog",
-                                          "The traversal limit was reached. Some items were skipped.");
-        }
-        function advance() {
-            const job = plan;
-            const model = treeView.directoryModel;
-            if (!job || model.location !== job.root || model.busy || model.refreshing
-                    || model.sorting || !treeView.visible || !treeView.interactionEnabled) {
-                stopPlan();
-                return;
-            }
-            const rows = treeView.rows;
-            if (rows.some(row => row.loading))
-                return;
-            job.pending = "";
-            for (const row of rows) {
-                if (!row.directory || row.failed || (job.branch && row.uri !== job.branch &&
-                                                     !row.uri.startsWith(job.branch + "/")))
-                    continue;
-                if (job.visited.has(row.uri))
-                    continue;
-                // The view store retains 256 URIs and 128 KiB per root. Encoded
-                // file URIs are ASCII. Never recurse into an unbounded mount.
-                if (rows.length >= 100000 || row.depth >= 64 || job.visited.size >= 256
-                        || job.bytes + row.uri.length > 128 * 1024) {
-                    limited();
-                    return;
-                }
-                job.visited.add(row.uri);
-                job.bytes += row.uri.length;
-                if (row.expanded)
-                    continue;
-                if (model.treeExpand(row.uri)) {
-                    job.pending = row.uri;
-                    treeView.listingNeeded(row.uri);
-                }
-                treeView.refresh();
-                return;
-            }
-            stopPlan();
-        }
-        onTriggered: advance()
-    }
     function handleKey(event) {
         if (interactionEnabled && !renameEditingUri) {
             const ctrl = event.modifiers === Qt.ControlModifier;
@@ -698,6 +590,114 @@ ListView {
             id: rowHover
         }
     }
+    // Keep traversal state private to this loaded view. Each turn opens at
+    // most one directory. A pending listing resumes via treeRowsChanged.
+    Timer {
+        id: walk
+        property var plan: null
+
+        function stopPlan() {
+            stop();
+            plan = null;
+        }
+        function cancelWalk() {
+            const pending = plan?.pending;
+            stopPlan();
+            if (pending && treeView.rows.some(row => row.uri === pending && row.loading)) {
+                // Invalidate the worker epoch before another request can reopen
+                // this URI. The reset restores only previously completed branches.
+                treeView.directoryModel.treeCollapse(pending);
+                treeView.directoryModel.treeReset();
+                treeView.refresh();
+            }
+        }
+        function expandAllTree(branch) {
+            if (plan || treeView.directoryModel.busy || treeView.directoryModel.refreshing
+                    || treeView.directoryModel.sorting || treeView.transientBranches.length)
+                return;
+            treeView.notice = "";
+            plan = {
+                root: treeView.directoryModel.location,
+                branch: branch,
+                pending: "",
+                visited: new Set(),
+                bytes: 0
+            };
+            restart();
+            treeView.interacted();
+        }
+        function collapseAllTree() {
+            stopPlan();
+            const model = treeView.directoryModel;
+            const root = model.canonicalLocation(model.location);
+            if (!root || model.busy)
+                return;
+            let index = treeView.indexOfUri(treeView.currentUri);
+            while (index > 0 && treeView.rows[index].depth > 0)
+                --index;
+            const parent = treeView.rows[index]?.uri;
+            treeView.notice = "";
+            treeView.transientBranches = [];
+            treeView.waitingUri = "";
+            model.treeCollapse(root);
+            if (treeView.rows.some(row => row.loading))
+                model.treeReset();
+            if (parent) {
+                treeView.currentUri = parent;
+                model.treeMoveSelectionCursor(parent);
+            }
+            treeView.refresh();
+            if (treeView.currentIndex >= 0)
+                treeView.positionViewAtIndex(treeView.currentIndex, ListView.Contain);
+            treeView.interacted();
+        }
+        function limited() {
+            stopPlan();
+            treeView.notice = qsTranslate("OwnershipDialog",
+                                          "The traversal limit was reached. Some items were skipped.");
+        }
+        function advance() {
+            const job = plan;
+            const model = treeView.directoryModel;
+            if (!job || model.location !== job.root || model.busy || model.refreshing
+                    || model.sorting || !treeView.visible || !treeView.interactionEnabled) {
+                stopPlan();
+                return;
+            }
+            const rows = treeView.rows;
+            if (rows.some(row => row.loading))
+                return;
+            job.pending = "";
+            for (const row of rows) {
+                if (!row.directory || row.failed || (job.branch && row.uri !== job.branch &&
+                                                     !row.uri.startsWith(job.branch + "/")))
+                    continue;
+                if (job.visited.has(row.uri))
+                    continue;
+                // The view store retains 256 URIs and 128 KiB per root. Encoded
+                // file URIs are ASCII. Never recurse into an unbounded mount.
+                if (rows.length >= 100000 || row.depth >= 64 || job.visited.size >= 256
+                        || job.bytes + row.uri.length > 128 * 1024) {
+                    limited();
+                    return;
+                }
+                job.visited.add(row.uri);
+                job.bytes += row.uri.length;
+                if (row.expanded)
+                    continue;
+                if (model.treeExpand(row.uri)) {
+                    job.pending = row.uri;
+                    treeView.listingNeeded(row.uri);
+                }
+                treeView.refresh();
+                return;
+            }
+            stopPlan();
+        }
+        onTriggered: advance()
+        objectName: "treeExpansion"
+        interval: 0
+    }
     ArrowRepeat {
         id: arrowRepeat
     }
@@ -772,9 +772,9 @@ ListView {
     // generation still owns the permits). Never restore recursively on failure.
     Timer {
         id: publish
-        interval: 0
         property bool submitting: false
         onTriggered: treeView.refresh()
+        interval: 0
     }
     Connections {
         function onLocationChanged() {

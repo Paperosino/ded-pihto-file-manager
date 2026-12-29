@@ -18,63 +18,6 @@ Dialog {
     property var exContext: null
     property var pendingEx: null
 
-    // Only literal arguments. Never pass an Ex token to the general action lookup.
-    function parseEx(text) {
-        const match = /^:(mkdir|touch|rename|cd|rm)(?: +(.+))?$/.exec(text.trim());
-        if (!match || /[\x00-\x1f]/.test(text))
-            return null;
-        const argument = match[2] || "";
-        const code = {mkdir: "newFolder", touch: "newFile", rename: "rename",
-                      cd: "address", rm: "trash"}[match[1]];
-        if (code === "trash" && text !== ":rm")
-            return null;
-        if (code !== "address" && (argument.includes("/") || argument === "." || argument === ".."))
-            return null;
-        return {code, argument};
-    }
-    function exPath(arg) {
-        const base = exContext.location;
-        const path = arg === "~" || arg.startsWith("~/") ? exContext.model.homeChild(arg)
-                   : arg.startsWith("/") || arg.startsWith("file://") ? arg
-                   : base.startsWith("/") ? base.replace(/\/$/, "") + "/" + arg : "";
-        return path && exContext.model.canonicalLocation(path) ? path : "";
-    }
-    function exCurrent(command) {
-        const saved = exContext;
-        if (!command || !saved || !host || !saved.view || !saved.model
-                || saved.view !== host.activeFileView || saved.model !== saved.view.activeDirectoryModel
-                || saved.location !== saved.view.activeLocation || !saved.view.bandAvailable
-                || saved.view.switching || saved.view.newFolderEditing || saved.model.busy
-                || saved.model.refreshing || saved.model.sorting)
-            return false;
-        if (command.code === "address" && command.argument)
-            return command.argument === ".." || !!exPath(command.argument);
-        if (command.code === "trash" || command.code === "rename")
-            return saved.revision === saved.model.selectionRevision && saved.view.selectionCount > 0
-                    && (command.code === "trash" || saved.view.selectionCount === 1);
-        return true;
-    }
-    function runEx(command) {
-        if (!exCurrent(command) || host.anyModalOpen)
-            return;
-        const view = exContext.view;
-        view.focusContent();
-        if (!exCurrent(command) || host.anyModalOpen)
-            return;
-        const code = command.code;
-        const arg = command.argument;
-        if (!arg) {
-            registryModel.dispatch(code);
-        } else if (code === "address") {
-            if (arg === "..") {
-                view.navigateUp();
-                return;
-            }
-            view.navigateTo(exPath(arg));
-        } else if (registryModel.dispatch(code)) {
-            view.submitVimName(code, arg);
-        }
-    }
     // Logical tab / backtab key values; kept as data so the field does
     // not hard-code platform key names while still letting traversal escape.
     readonly property int tabKeyCode: 0x01000001
@@ -150,6 +93,63 @@ Dialog {
         < displayed.length ? displayed[list.currentIndex].item.code : ""
         signal running(string code, string text)
 
+    // Only literal arguments. Never pass an Ex token to the general action lookup.
+    function parseEx(text) {
+        const match = /^:(mkdir|touch|rename|cd|rm)(?: +(.+))?$/.exec(text.trim());
+        if (!match || /[\x00-\x1f]/.test(text))
+            return null;
+        const argument = match[2] || "";
+        const code = {mkdir: "newFolder", touch: "newFile", rename: "rename",
+                      cd: "address", rm: "trash"}[match[1]];
+        if (code === "trash" && text !== ":rm")
+            return null;
+        if (code !== "address" && (argument.includes("/") || argument === "." || argument === ".."))
+            return null;
+        return {code, argument};
+    }
+    function exPath(arg) {
+        const base = exContext.location;
+        const path = arg === "~" || arg.startsWith("~/") ? exContext.model.homeChild(arg)
+                   : arg.startsWith("/") || arg.startsWith("file://") ? arg
+                   : base.startsWith("/") ? base.replace(/\/$/, "") + "/" + arg : "";
+        return path && exContext.model.canonicalLocation(path) ? path : "";
+    }
+    function exCurrent(command) {
+        const saved = exContext;
+        if (!command || !saved || !host || !saved.view || !saved.model
+                || saved.view !== host.activeFileView || saved.model !== saved.view.activeDirectoryModel
+                || saved.location !== saved.view.activeLocation || !saved.view.bandAvailable
+                || saved.view.switching || saved.view.newFolderEditing || saved.model.busy
+                || saved.model.refreshing || saved.model.sorting)
+            return false;
+        if (command.code === "address" && command.argument)
+            return command.argument === ".." || !!exPath(command.argument);
+        if (command.code === "trash" || command.code === "rename")
+            return saved.revision === saved.model.selectionRevision && saved.view.selectionCount > 0
+                    && (command.code === "trash" || saved.view.selectionCount === 1);
+        return true;
+    }
+    function runEx(command) {
+        if (!exCurrent(command) || host.anyModalOpen)
+            return;
+        const view = exContext.view;
+        view.focusContent();
+        if (!exCurrent(command) || host.anyModalOpen)
+            return;
+        const code = command.code;
+        const arg = command.argument;
+        if (!arg) {
+            registryModel.dispatch(code);
+        } else if (code === "address") {
+            if (arg === "..") {
+                view.navigateUp();
+                return;
+            }
+            view.navigateTo(exPath(arg));
+        } else if (registryModel.dispatch(code)) {
+            view.submitVimName(code, arg);
+        }
+    }
         function showFor(item, help) {
         if (visible)
         return;
