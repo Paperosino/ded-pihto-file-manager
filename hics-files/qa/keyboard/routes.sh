@@ -8,8 +8,12 @@ mkdir "$base"
 export TMPDIR="$base"
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/routes.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 failed=0
-cases=(7 20 17 18 19 8)
-if [[ ${3:-} == ancestors ]]; then
+cases=(7 20 17 18 19 8 25 26 27)
+if [[ ${3:-} == publication ]]; then
+    cases=(25 26 17 27)
+elif [[ ${3:-} == bytes ]]; then
+    cases=(27)
+elif [[ ${3:-} == ancestors ]]; then
     cases=(21 22)
 elif [[ ${3:-} == transfers ]]; then
     cases=(23 24)
@@ -31,6 +35,8 @@ import pathlib, sys
 for index in range(512):
     (pathlib.Path(sys.argv[1]) / f"payload-{index:04}.bin").write_bytes(index.to_bytes(2, "big") * 8192)
 PYTHON
+    elif (( mode == 27 )); then
+        printf 'source' >"$fixture/home/"$'\xff\xfe'
     elif (( mode == 24 )); then
         for n in {00..99}; do
             printf 'new%s' "$n" >"$fixture/home/$n.txt"
@@ -41,6 +47,19 @@ PYTHON
         printf 'source' >"$fixture/home/p/q/a"
     else
         printf 'source' >"$fixture/home/a"
+    fi
+    marker="PASS keyboard $mode"
+    if (( mode == 27 )); then
+        marker="PASS byte publication copy"
+    fi
+    if (( mode == 25 || mode == 26 )); then
+        target=dest
+        action=copy
+        if (( mode == 26 )); then target=move; action=move; fi
+        marker="PASS batch publication $action"
+        printf 'second' >"$fixture/home/z"
+        printf 'untouched' >"$fixture/$target/m"
+        stat -c '%i' "$fixture/home/a" "$fixture/home/z" "$fixture/$target/m" >"$base/$mode.before"
     fi
     if (( mode >= 17 && mode <= 19 )); then
         printf 'second' >"$fixture/home/b"
@@ -80,7 +99,38 @@ for folder, expected in (("home", source), ("dest", target)):
         sys.exit(f"unexpected files in {folder}")
 PYTHON
     fi
-    grep -x "PASS keyboard $mode" "$base/$mode.log"
-    if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$mode.log" >&2; then failed=1; fi
+    if (( mode == 25 || mode == 26 )); then
+        python3 -B qa/keyboard/publication.py "$fixture" "$action"
+    fi
+    if (( mode == 27 )); then
+        python3 -B - "$fixture" <<'PYTHON'
+import os, stat, sys
+identities = set()
+for folder in (b"home", b"dest"):
+    directory = os.path.join(os.fsencode(sys.argv[1]), folder)
+    if os.listdir(directory) != [b"\xff\xfe"]:
+        sys.exit("raw basename was changed")
+    path = os.path.join(directory, b"\xff\xfe")
+    info = os.lstat(path)
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        sys.exit("invalid file type or link count")
+    identities.add((info.st_dev, info.st_ino))
+    with open(path, "rb") as stream:
+        if stream.read(7) != b"source":
+            sys.exit("raw-name copy contents changed")
+if len(identities) != 2:
+    sys.exit("copy aliases source")
+PYTHON
+    fi
+    if [[ $(grep -Fxc "$marker" "$base/$mode.log") != 1 ]]; then
+        echo "Expected exactly one $marker" >&2
+        failed=1
+        continue
+    fi
+    if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$mode.log" >&2; then
+        failed=1
+        continue
+    fi
+    printf '%s\n' "$marker"
 done
 exit "$failed"

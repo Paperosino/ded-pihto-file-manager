@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QJSValue>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
@@ -16,6 +17,22 @@
 static QByteArray readFile(const QString &path) {
   QFile f(path);
   return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+static bool rawLabel(QQuickItem *item) {
+  if (!item->isVisible() || item->opacity() <= 0)
+    return false;
+  if (item->objectName() == "cutVisualName") {
+    auto text = item->property("text").toString();
+    if (text.startsWith(QChar(0x2068)) && text.endsWith(QChar(0x2069)))
+      text = text.mid(1, text.size() - 2);
+    return text == QStringLiteral("\uFFFD[FF]\uFFFD[FE]") && item->width() > 0 &&
+           item->height() > 0 && !item->property("truncated").toBool();
+  }
+  for (auto *child : item->childItems())
+    if (rawLabel(child))
+      return true;
+  return false;
 }
 
 static void probe() {
@@ -54,7 +71,9 @@ static void probe() {
             cursor(), qPrintable(model->property("location").toString()));     \
     exit(1);                                                                   \
   }
-    const int rows = id == 23                 ? 512
+    const bool batch = id == 25 || id == 26;
+    const int rows = batch                    ? 2
+                     : id == 23               ? 512
                      : id == 24               ? 100
                      : (id >= 17 && id <= 19) ? 3
                                               : 1;
@@ -162,14 +181,25 @@ static void probe() {
       EXPECT(QDir(child).exists() && !QFile::exists(parent + "/a") &&
              (move ? !QFile::exists(source) : readFile(source) == "source"))
     } else if (id == 17) {
+      const int role = model->roleNames().key("entryUri", -1);
+      EXPECT(role >= 0)
+      auto visible = [&] {
+        QStringList result;
+        for (int row = 0; row < model->rowCount(); ++row)
+          result << model->index(row, 0).data(role).toUrl().toLocalFile();
+        return result;
+      };
+      const auto original = visible();
+      const QStringList match{QStringLiteral("/work/home/отчёт")};
+      EXPECT(original.contains(match.first()))
       ctrl(Qt::Key_F);
       EXPECT(focus() == "filterNeedle")
       QInputMethodEvent ime;
       ime.setCommitString(QStringLiteral("отч"));
       QCoreApplication::sendEvent(w->activeFocusItem(), &ime);
-      EXPECT(model->rowCount() == 1)
+      EXPECT(ready() && visible() == match)
       key(Qt::Key_Escape);
-      EXPECT(model->rowCount() == 3 && view->hasActiveFocus())
+      EXPECT(ready() && visible() == original && view->hasActiveFocus())
     } else if (id == 18) {
       key(Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
       EXPECT(!view->hasActiveFocus())
@@ -202,13 +232,35 @@ static void probe() {
       ctrl(Qt::Key_W);
       EXPECT(tabs() == 1 && tab() == 0)
     } else {
-      EXPECT(count() == 1)
-      const QByteArray target = id == 7   ? "/work/dest"
-                                : id == 8 ? "/work/move"
-                                          : "/work/occupied";
-      ctrl(id == 8 ? Qt::Key_X : Qt::Key_C);
+      const bool moving = id == 8 || id == 26;
+      if (batch)
+        ctrl(Qt::Key_A);
+      EXPECT(count() == rows)
+      const QByteArray target = id == 7 || id == 25 || id == 27 ? "/work/dest"
+                                : moving            ? "/work/move"
+                                                    : "/work/occupied";
+      if (id == 27) {
+        EXPECT(rawLabel(view))
+      }
+      ctrl(moving ? Qt::Key_X : Qt::Key_C);
       EXPECT(QGuiApplication::clipboard()->mimeData() &&
              QGuiApplication::clipboard()->mimeData()->hasUrls())
+      if (batch) {
+        auto copiedPair = [] {
+          auto *data = QGuiApplication::clipboard()->mimeData();
+          if (!data)
+            return false;
+          const auto urls = data->urls();
+          return urls.size() == 2 &&
+                 urls.contains(QUrl::fromLocalFile("/work/home/a")) &&
+                 urls.contains(QUrl::fromLocalFile("/work/home/z"));
+        };
+        EXPECT(copiedPair())
+      }
+      if (id == 27) {
+        const auto urls = QGuiApplication::clipboard()->mimeData()->urls();
+        EXPECT(urls.size() == 1 && urls.first().toEncoded() == "file:///work/home/%FF%FE")
+      }
       ctrl(Qt::Key_L);
       EXPECT(focus() == "addressField")
       type(target);
@@ -239,6 +291,31 @@ static void probe() {
         EXPECT(dialog->property("visible").toBool())
         EXPECT(readFile(target + "/a") == "old" &&
                readFile("/work/home/a") == "source")
+      } else if (id == 27) {
+        EXPECT(w->property("transferJobsIdle").toBool() && ready() &&
+               model->rowCount() == 1 && rawLabel(view))
+      } else if (batch) {
+        EXPECT(w->property("transferJobsIdle").toBool() && ready() &&
+               model->rowCount() == 3 && readFile(target + "/a") == "source" &&
+               readFile(target + "/z") == "second" &&
+               readFile(target + "/m") == "untouched")
+        if (moving) {
+          EXPECT(QDir("/work/home").isEmpty())
+        } else {
+          // A pre-existing middle row makes automatic first-row selection and
+          // an accidental Select All both distinguishable from publication.
+          auto selectedPair = [&] {
+            QString json;
+            if (!QMetaObject::invokeMethod(model, "selectedUrisJson",
+                                           Q_RETURN_ARG(QString, json)))
+              return false;
+            const auto uris = QJsonDocument::fromJson(json.toUtf8()).array();
+            return count() == 2 && uris.size() == 2 &&
+                   uris.contains(QStringLiteral("file:///work/dest/a")) &&
+                   uris.contains(QStringLiteral("file:///work/dest/z"));
+          };
+          EXPECT(ready() && selectedPair())
+        }
       } else {
         EXPECT(readFile(target + "/a") == "source" && ready() &&
                model->rowCount() == 1)
@@ -246,7 +323,13 @@ static void probe() {
                        : count() == 1 && readFile("/work/home/a") == "source")
       }
     }
-    fprintf(stderr, "PASS keyboard %d\n", id);
+    if (id == 27)
+      fprintf(stderr, "PASS byte publication copy\n");
+    else if (batch)
+      fprintf(stderr, "PASS batch publication %s\n",
+              id == 25 ? "copy" : "move");
+    else
+      fprintf(stderr, "PASS keyboard %d\n", id);
     qApp->quit();
     return;
   }
