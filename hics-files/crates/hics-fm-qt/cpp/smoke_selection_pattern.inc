@@ -34,9 +34,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PATTERN") == 1) {
         auto *item=locate(window->contentItem(),locate);
         if (!item || !item->isVisible() || !item->isEnabled() || !item->window()) return false;
         const auto p=item->mapToScene(item->boundingRect().center());
+        const QPointF global = window->mapToGlobal(p);
+        static quint64 timestamp = 0;
+        timestamp = std::max(timestamp, quint64(deadline.elapsed())) + 1;
         for (auto type : {QEvent::MouseMove,QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
-            QMouseEvent event(type,p,p,type==QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+            QMouseEvent event(type,p,global,type==QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
                 type==QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,Qt::NoModifier);
+            event.setTimestamp(timestamp++);
             QCoreApplication::sendEvent(window,&event);
         }
         return true;
