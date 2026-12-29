@@ -96,7 +96,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PATTERN") == 1) {
     }
     switch(stage) {
     case 0: if(click("selectionButton")) ++stage; break;
-    case 1: if(click("selectPatternAction")) ++stage; break;
+    case 1: {
+        // A visible delegate still moves during the menu entrance transition.
+        auto *menu = root->findChild<QObject*>("selectionMenu");
+        if (menu && menu->property("opened").toBool() && click("selectPatternAction"))
+            ++stage;
+        break;
+    }
     case 2: if(open && type("file{2,10}.txt")) { ++stage; key(Qt::Key_Return); } break;
     case 3:
         if(open || dialog->property("source").value<QObject*>()) break;

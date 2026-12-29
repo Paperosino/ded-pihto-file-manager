@@ -8419,7 +8419,15 @@ void SmokeProbe::check() {
             return;
         }
         if (m_propertiesStage == 6) {
-            if (dialog->property("opened").toBool()) return;
+            // opened becomes false at exit start. The overlay still owns input
+            // until closed, and its handler can still reset the selected item.
+            if (dialog->property("visible").toBool()) return;
+            m_propertiesStage = 61;
+            QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
+            return;
+        }
+        if (m_propertiesStage == 61) {
+            if (dialog->property("visible").toBool()) { finishSmoke(544); return; }
             // REQ-META-047: a symbolic link offers no editor, says why, and a change asked
             // through the controller is refused without reaching the link or its target.
             m_propertiesStage = 7;
