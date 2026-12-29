@@ -444,3 +444,114 @@ startup_undo_repeated_lookup_shares_locked_replay. Во втором тесте
 завершённого результата. Отдельно проверяется освобождение привязки Qt.
 Локально git diff --check и REQ-TEST-006 прошли. Rust и GUI не запускались.
 Достижимость установлена по коду, естественное воспроизведение не заявлено.
+
+## REQ-PERF-172 · две строки квитанции одним буфером
+
+База ветки перед дельтой 456a017ce63ea496733304fb815181eef74645b5.
+Код 9068684b762a45f81862ef490c4095fdcf2a145e. Сверка с
+cb5005ac64f4925482f8a304c84f5ad8fb5ca362 выполнена без переключения деревьев.
+Python с git diff и git show нашёл по одному точному исходному фрагменту
+для каждого из четырёх фрагментов дельты. Новые фрагменты отсутствовали.
+После применения в памяти сохранены изменения directory_gates. Передавать
+только дельту поверх 456a017c, без переноса истории ветки.
+
+В cb5005ac copy_dispatch.rs собирает запросы и передаёт их в
+copy_regular_window. Для normal при успешном допуске begin_copy_window
+резервирует две оставшиеся записи на файл. После копирования и проверки
+результата engine.rs передавал StepDone в append, затем Commit в
+append_window_commit под одной блокировкой. Обе записи шли через write_all
+без синхронизации между ними. При 5000 таких квитанций это 10000 вызовов
+write_all для этих двух типов событий. Теперь их 5000. Это расчёт по коду.
+Короткие записи могут увеличить число системных вызовов. Остальные записи,
+включая Begin, ротации и итоговый Undo, в расчёт не входят.
+
+Новый путь ограничен индексированным Begin обычного CopyFile с резервом
+на две строки. У обеих записей один ID, версия 1, нет retirement.
+Проверяются правила событий, индивидуальный лимит каждой строки и общая
+ёмкость резерва. StepDone в этой группе меняет last_steps, сохраняет Pending,
+а проверка Commit использует тот же Begin и политику предупреждений.
+Ошибки подготовки возвращают к последовательной записи с сохранением
+допустимого префикса. После ошибки самой записи повторов нет, write_records
+блокирует дальнейшую запись. Сохраняются обе LF, порядок и границы
+восстановления. При частичной записи точный префикс восстанавливается
+при повторном открытии. Барьеры окна, ротации, контрольной точки и Undo
+не менялись. Strict, неопределённый результат и прямые записи не получают
+нового способа группировки.
+
+Локально прошли git diff --cached --check, REQ-TEST-006 с 0 bare assertions
+и штатный pre-commit с известным предупреждением REQ-OPS-130. Компиляция,
+запуск тестов, трассировка и GUI в этой ветке не выполнялись.
+
+### Проверки на интеграционном SHA
+
+Из hics-files с дисковым TMPDIR и окружением из fast29-journal-admission.md
+запустить следующие фильтры, каждый должен выбрать один тест.
+
+```bash
+set -euo pipefail
+export TMPDIR=/var/tmp/dpfm/tmp CARGO_TARGET_DIR=/var/tmp/dpfm/target-base CARGO_INCREMENTAL=0
+for name in window_receipt_keeps_replay_boundaries window_barrier_failure_poisoning_blocks_further_copies rotated_copy_group_replays_intents_before_receipts; do
+    cargo test --offline --locked -p hics-fm-ops --lib "$name"
+done
+```
+
+Первый тест сверяет байты с двумя самостоятельными сериализациями, пять
+границ обрыва, состояние второго намерения и отказ при запрещённом
+предупреждении с сохранением шага. Остальные проверяют ошибку барьера
+и восстановление после ротации.
+
+В отдельном диагностическом запуске на исходном и новом release
+сопоставить строки write по undo.jsonl и барьеры, сохранив полные трассы.
+Путь app относится к проверяемому бинарнику. Не включать время strace
+в серию для порога 250 мс.
+
+```bash
+set -euo pipefail
+app="$CARGO_TARGET_DIR/release/hics-fm-app"
+out=$(mktemp -d "$TMPDIR/f5-receipt-XXXXXXXX")
+git rev-parse HEAD > "$out/revision"
+sha256sum "$app" > "$out/binary.sha256"
+strace -f -qq -yy -e trace=write,writev,fsync,fdatasync,syncfs -o "$out/trace" bash qa/folder-state/layout.sh "$app" "$out/profile" profile-normal
+rg -c 'write(v)?\([0-9]+<[^>]+/undo\.jsonl>' "$out/trace"
+for mode in grouped-normal barriers barriers-normal; do
+    bash qa/folder-state/layout.sh "$app" "$out/$mode" "$mode"
+done
+```
+
+Для допуска выполнить полную серию из fast29-journal-admission.md через
+scripts/f5_journal_series.py без strace. На каждом из двух режимов экрана
+проверить ext4 и Btrfs, масштабы 1.25 и 1.5. В каждом сочетании один прогрев
+и три замера, медиана ≤250 мс, сохранить также p95. Обязательны все 5000
+копий по 4096 байт, наблюдаемый прогресс, доступность Undo и история normal.
+В cb5005ac check_copy_durability.verify требует 34 fsync журнала normal
+и отдельно проверяет синхронизации каталога и заменяемого сегмента при
+19 ротациях. Снижение числа write_all не подтверждает время UI. Без
+реальных серий на эталоне статус met не обоснован.
+
+### REQ-PERF-172 · ротация парных записей и групповая отмена
+
+Дельта поверх 7bdb5d493c9bdaba97eb1a48361cd0d05d3e2fe8. Прежний
+rotated_copy_group_replays_intents_before_receipts по-прежнему проверяет
+отдельную запись событий и остановку между намерениями и квитанциями.
+
+Новый paired_window_rotation_restores_group_undo_after_restart вызывает
+copy_regular_window с LocalBackend дважды по два файла. Лимит истории
+в три операции заставляет второе окно заменить сегмент. Счётчик конкретного
+журнала только под cfg(test) проверяет успешный объединённый write_records для
+обеих пар каждого окна. Отдельно проверяются смена inode сегмента, вытеснение
+первого ID и сохранность остальных трёх Commit. Движок сохраняет групповую
+отмену, завершает работу и освобождает журнал. Новый экземпляр движка должен
+прочитать с диска тот же ID и все четыре цели с идентичностями, отменить
+все копии, включая самую раннюю, сохранить источники и отклонить повтор.
+Это перезапуск движка в одном процессе, без запуска второго GUI или имитации
+отключения питания. В release счётчика нет.
+
+На интеграционном SHA в hics-files с дисковым TMPDIR выполнить
+
+```bash
+export TMPDIR=/var/tmp/dpfm/tmp CARGO_TARGET_DIR=/var/tmp/dpfm/target-base CARGO_INCREMENTAL=0
+cargo test --locked --offline -p hics-fm-ops --lib engine::copy_batch_undo::tests::paired_window_rotation_restores_group_undo_after_restart -- --exact
+```
+
+Ожидается один пройденный тест. Локально git diff --check и проверка
+REQ-TEST-006 прошли. Rust и GUI не запускались, порог 250 мс тест не измеряет.

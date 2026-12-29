@@ -1333,11 +1333,16 @@ impl OperationEngine {
                     step.permission_modes = applied_modes;
                     step.trash_anchors = trash_anchors;
                 }
-                journal.append(step)?;
+                let deferred_step = if defer_commit && !needs_recovery {
+                    Some(step)
+                } else {
+                    journal.append(step)?;
+                    None
+                };
                 if needs_recovery {
                     journal.sync_for_recovery()?;
                 } else {
-                    let mut commit = Event::new(
+                    let commit = Event::new(
                         op,
                         EventKind::Commit {
                             warnings: copied
@@ -1356,13 +1361,16 @@ impl OperationEngine {
                             items: 1,
                             bytes: copied.map_or(0, |copy| copy.logical_bytes),
                         },
-                    )?;
-                    commit.copy_method = copied.map(|copy| copy.method);
-                    commit.archive_verified = verified_source;
-                    if defer_commit {
-                        journal.append_window_commit(commit)?;
+                    )
+                    .map(|mut commit| {
+                        commit.copy_method = copied.map(|copy| copy.method);
+                        commit.archive_verified = verified_source;
+                        commit
+                    });
+                    if let Some(step) = deferred_step {
+                        journal.append_window_receipt(step, commit)?;
                     } else {
-                        journal.append(commit)?;
+                        journal.append(commit?)?;
                     }
                 }
                 Ok(())

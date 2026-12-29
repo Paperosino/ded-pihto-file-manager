@@ -111,6 +111,8 @@ impl Journal {
             return Err(JournalError::Capacity);
         }
         let mut journal = Self {
+            #[cfg(test)]
+            paired_receipts: 0,
             owner_pid: std::process::id(),
             directory,
             name,

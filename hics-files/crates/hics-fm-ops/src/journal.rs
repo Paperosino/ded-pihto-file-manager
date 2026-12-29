@@ -322,6 +322,8 @@ pub enum JournalError {
 /// A torn final line remains byte-for-byte intact. Append is blocked until a future
 /// recovery/segment-rotation layer reconciles it. Drop releases the flock.
 pub struct Journal {
+    #[cfg(test)]
+    pub(crate) paired_receipts: usize,
     owner_pid: u32,
     directory: File,
     name: CString,

@@ -118,6 +118,92 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn paired_window_rotation_restores_group_undo_after_restart() -> TestResult {
+        use std::os::unix::fs::MetadataExt;
+
+        let root = tempfile::tempdir()?;
+        let dst = root.path().join("out");
+        fs::create_dir(&dst)?;
+        let log = root.path().join("state/undo.jsonl");
+        let backend = Arc::new(LocalBackend);
+        // Keep one receipt from the first window alongside the second.
+        let limits = Limits { operations: 3, ..Limits::default() };
+        let engine = OperationEngine::open(&log, backend.clone(), limits).await?;
+        let original_inode = fs::metadata(&log)?.ino();
+        let parent = backend
+            .stat(&uri(&dst)?, Follow::NoFollow, StatSync::Refresh, context())
+            .await?
+            .local_identity
+            .ok_or("missing destination identity")?;
+        let mut entries = Vec::new();
+        let mut ids = Vec::new();
+        for names in [["a", "b"], ["c", "d"]] {
+            let mut ctx = context();
+            ctx.batch_directory = Some((uri(&dst)?, Arc::new(fs::File::open(&dst)?)));
+            let mut requests = Vec::new();
+            for name in names {
+                let source = root.path().join(name);
+                fs::write(&source, name)?;
+                let from = uri(&source)?;
+                let mut options = CopyFileOptions::private_data();
+                options.expected_source = backend
+                    .stat(&from, Follow::NoFollow, StatSync::Refresh, context())
+                    .await?
+                    .local_identity;
+                options.expected_target_parent = Some(parent);
+                requests.push((from, uri(&dst.join(name))?, options, 1));
+            }
+            let results = engine.copy_regular_window(requests, ids.clone(), ctx).await?;
+            assert_eq!(results.len(), 2, "declined normal window {names:?}");
+            for result in results {
+                let receipt = result?;
+                ids.push(receipt.op);
+                let identity = backend
+                    .stat(&receipt.target, Follow::NoFollow, StatSync::Refresh, context())
+                    .await?
+                    .local_identity
+                    .ok_or("published copy lacks identity")?;
+                assert_eq!(
+                    receipt.observed,
+                    ObjectIdentity::from(identity),
+                    "copy receipt identity changed"
+                );
+                entries.push(CopyBatchEntry {
+                    target: receipt.target.to_string(),
+                    identity: identity.into(),
+                });
+            }
+            let paired = engine.journal(|journal| Ok(journal.paired_receipts)).await?;
+            assert_eq!(paired, ids.len(), "window {names:?} fell back to separate writes");
+        }
+        assert_ne!(fs::metadata(&log)?.ino(), original_inode, "second window did not rotate");
+        let group = engine.remember_copy_batch(entries.clone(), context()).await?;
+        assert!(engine.drain(Duration::from_secs(2)).await, "copy writer did not drain");
+        drop(engine);
+
+        let replay = Journal::open_existing(&log, limits)?;
+        assert_eq!(replay.state(ids[0]), None, "rotation retained the oldest operation");
+        for id in &ids[1..] {
+            assert_eq!(replay.state(*id), Some(crate::State::Committed), "lost commit {id}");
+        }
+        drop(replay);
+        let reopened = OperationEngine::open(&log, backend, limits).await?;
+        assert_eq!(
+            reopened.latest_copy_batch().await?,
+            Some((group, entries)),
+            "restart lost the group or the target whose individual receipt expired"
+        );
+        let undone = reopened.undo_copy_batch(group, context()).await?;
+        assert_eq!(undone.len(), 4, "Undo skipped a rotated copy");
+        for name in ["a", "b", "c", "d"] {
+            hics_fm_test_fs::assert_absent!(dst.join(name), "Undo left a copy behind");
+            assert_eq!(fs::read(root.path().join(name))?, name.as_bytes(), "source changed");
+        }
+        assert!(reopened.undo_copy_batch(group, context()).await.is_err(), "Undo ran twice");
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn copy_batch_undo_deletes_only_observed_targets() -> TestResult {
         let root = tempfile::tempdir()?;
         let created = root.path().join("created");
