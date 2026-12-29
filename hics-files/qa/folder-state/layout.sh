@@ -58,6 +58,9 @@ for mode in "${modes[@]}";do
     if [[ $mode == bench ]];then
         deadline=310
         flags+=(COPY_BENCH=1)
+        if [[ $policy == normal && ${3:-} == profile && ${HICS_F5_STAGES:-} == 1 ]]; then
+            flags+=(HICS_F5_STAGES=1)
+        fi
         POLICY=$policy python3 - <<'BENCH'
 from pathlib import Path
 import os

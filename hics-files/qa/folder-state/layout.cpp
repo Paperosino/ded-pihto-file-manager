@@ -17,6 +17,8 @@
 #include <QTest>
 #include <QTimer>
 #include <unistd.h>
+#include <QPointer>
+#include "f5-stages.inc"
 #include "inhibitor.inc"
 
 static QQuickItem *visibleItem(QQuickItem *root, const char *name) {
@@ -129,6 +131,7 @@ static void run() {
                 auto *editor = find("keyEditor");
                 const bool bench = qEnvironmentVariableIsSet("COPY_BENCH");
                 static QElapsedTimer elapsed;
+                static std::unique_ptr<F5Stages> stages;
                 static std::unique_ptr<QSignalSpy> samples;
                 static std::unique_ptr<QSignalMapper> delivery;
                 static QVector<qint64> times;
@@ -201,6 +204,8 @@ static void run() {
                                     qVersion(), qRound(w->devicePixelRatio()*1000), qRound(screen->refreshRate()*1000),
                                     screen->size().width(), screen->size().height());
                         }
+                        const bool trace = qEnvironmentVariableIsSet("HICS_F5_STAGES");
+                        if (trace && s->property("refreshing").toBool()) return;
                         samples = std::make_unique<QSignalSpy>(job,SIGNAL(snapshotChanged()));
                         check(samples->isValid());
                         times.clear();
@@ -214,6 +219,10 @@ static void run() {
                             // Keep the implicitly shared string, parse after timing.
                             snapshots.append(job->property("snapshot").toString());
                         });
+                        if (trace) {
+                            check(s->property("totalCount").toInt() == 1);
+                            stages = std::make_unique<F5Stages>(elapsed, job, s);
+                        }
                         elapsed.start();
                     }
                     if (!click("copyStart")) return;
@@ -247,10 +256,13 @@ static void run() {
                         if (job->property("busy").toBool()) return;
                         check(report()["copied"].toInt()==5000 && job->property("canUndo").toBool());
                         check(samples->size()>=2);
+                        if (stages && !stages->observe(home+"/B")) return;
                         fprintf(stderr,"MEASURE copy windows=%d items=%d\n",
                             report()["copyWindows"].toInt(-1),report()["windowItems"].toInt(-1));
+                        const auto wallMs = stages ? stages->pollNs / 1000000 : elapsed.elapsed();
+                        stages.reset();
                         fprintf(stderr,"MEASURE copy 5000 files wall_ms=%lld snapshots=%lld\n",
-                            static_cast<long long>(elapsed.elapsed()),static_cast<long long>(samples->size()));
+                            static_cast<long long>(wallMs),static_cast<long long>(samples->size()));
                         check(times.size() == samples->size() && snapshots.size() == times.size());
                         delivery.reset();
                         fprintf(stderr, "MEASURE snapshot_ns");
