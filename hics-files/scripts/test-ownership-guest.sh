@@ -6,10 +6,18 @@ cd "$(dirname "$0")/.."
 source scripts/network-guest-release.sh
 release=$(network_guest_release)
 base=${HICS_OWNERSHIP_BUILD:?set private ownership build directory}
-[[ $base =~ ^/var/tmp/dpfm/ownership-[a-zA-Z0-9_-]+$ && -O $base && $(realpath "$base") == "$base" ]]
+root=/var/tmp/dpfm
+fs=btrfs
+if [[ -n ${HICS_KVM_SCRATCH:-} ]]; then
+    root=$HICS_KVM_SCRATCH
+    fs=ext4
+    [[ $root == /* && -d $root && -O $root && $(realpath -e "$root") == "$root" &&
+       $(stat -c %a "$root") == 700 ]] || exit 2
+fi
+[[ $base =~ ^"$root"/ownership-[a-zA-Z0-9_-]+$ && -O $base && $(realpath "$base") == "$base" ]]
 [[ $EUID != 0 && $TMPDIR == "$base/tmp" && $(realpath "$TMPDIR") == "$TMPDIR" && -O $TMPDIR ]]
-[[ $(findmnt -T "$base" -no FSTYPE) == btrfs && -r /dev/kvm && -w /dev/kvm ]]
-[[ $# == 0 || ( $# == 1 && $1 =~ ^--(gui|gui-partial|gui-cancel|revoke|accounts|system-copy)$ ) ]] || exit 2
+[[ $(findmnt -T "$base" -no FSTYPE) == "$fs" && -r /dev/kvm && -w /dev/kvm ]]
+[[ $# == 0 || ( $# == 1 && $1 =~ ^--(gui|gui-partial|gui-cancel|revoke|accounts|system-copy|devices)$ ) ]] || exit 2
 out=${OWNERSHIP_OUTPUT:-$base}
 [[ $out == "$base" || ( $out =~ ^"$base"/tmp/ci-[[:alnum:]_]{8}$ &&
      -d $out && -O $out && $(realpath "$out") == "$out" && $(stat -c %a "$out") == 700 ) ]]
@@ -38,6 +46,38 @@ result=$out/guest.log
 size=768M
 memory=384
 plugins=()
+extra_disk=()
+if [[ ${1:-} == --devices ]]; then
+    result=$out/guest-devices.log
+    [[ ! -e $result && ! -L $result ]]
+    size=1536M
+    mkdir -p "$r"/{etc/udev/rules.d,usr/lib/udisks2,var/lib/udisks2} "$work/volume"
+    ln -s /proc/self/mounts "$r/etc/mtab"
+    touch "$r/etc/fstab" "$r/etc/crypttab"
+    cp "$base/debug/examples/ownership_device" "$r/usr/bin/"
+    cp -L /usr/bin/{udevadm,umount} "$r/usr/bin/"
+    cp -L /usr/lib/systemd/systemd-udevd "$r/usr/lib/systemd/"
+    cp /usr/lib/systemd/system/systemd-udevd{.service,-kernel.socket,-varlink.socket} "$r/etc/systemd/system/"
+    cp scripts/ownership-guest/guest-disks.service "$r/etc/systemd/system/"
+    cp /usr/lib/udisks2/udisksd "$r/usr/lib/udisks2/"
+    cp -L /usr/lib/libblkid.so.1 /usr/lib/libbd_*.so.3 "$r/usr/lib/"
+    plugins=("$r/usr/lib/udisks2/udisksd" "$r"/usr/lib/libbd_*.so.3)
+    cp /usr/share/dbus-1/system.d/org.freedesktop.UDisks2.conf "$r/usr/share/dbus-1/system.d/"
+    cp /usr/share/polkit-1/actions/org.freedesktop.UDisks2.policy "$r/usr/share/polkit-1/actions/"
+    cp scripts/ownership-guest/device.rules "$r/etc/polkit-1/rules.d/00-device.rules"
+    cat >"$r/etc/udev/rules.d/60-guest.rules" <<'GUEST'
+SUBSYSTEM=="block", KERNEL=="vdb", IMPORT{builtin}="blkid"
+SUBSYSTEM=="block", KERNEL=="vdb", ENV{ID_FS_LABEL}=="HICS_TEST", ENV{UDISKS_SYSTEM}="0"
+GUEST
+    printf 'guest-only\n' >"$work/volume/proof"
+    chmod 755 "$work/volume"
+    chmod 644 "$work/volume/proof"
+    mkfs.ext4 -q -F -O ^has_journal -d "$work/volume" -L HICS_TEST \
+        -U 3870ef46-4242-4123-a222-000000000061 "$work/medium" 32M
+    extra_disk=(-drive "file=$work/medium,if=virtio,format=raw,readonly=on")
+    sha256sum "$work/medium" >"$work/before"
+    sha256sum "$r/usr/bin/ownership_device" "$r/usr/lib/udisks2/udisksd" "$r/usr/lib/polkit-1/polkitd"
+fi
 if [[ ${1:-} == --system-copy ]]; then
     result=$out/guest-system-copy.log
     for suffix in .log -denied.jsonl -allowed.jsonl -revoked.jsonl -payload; do
@@ -132,6 +172,10 @@ fi
 if [[ ${1:-} == --system-copy ]]; then
     cp scripts/ownership-guest/system-copy "$r/exercise"
 fi
+if [[ ${1:-} == --devices ]]; then
+    cp scripts/ownership-guest/devices "$r/exercise"
+    install -m755 scripts/ownership-guest/device-decision "$r/usr/bin/"
+fi
 chmod -R a+rX "$r"
 chmod 755 "$r"/{init,exercise,session}
 mkfs.ext4 -q -F -N 225000 -d "$r" "$work/disk" "$size"
@@ -139,7 +183,7 @@ log=$work/boot.log
 status=0
 timeout 150 qemu-system-x86_64 -no-user-config -nodefaults -accel kvm -cpu host -smp 1 -m "$memory" \
   -kernel "/lib/modules/$release/vmlinuz" -drive "file=$work/disk,if=virtio,format=raw" \
-  -nic none -display none -serial stdio -no-reboot \
+  "${extra_disk[@]}" -nic none -display none -serial stdio -no-reboot \
   -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1 hics_ownership_test=1 systemd.log_color=no systemd.log_target=console systemd.show_status=no' >"$log" 2>&1 || status=$?
 tr -d '\r' <"$log" >"$result"
 if [[ $status != 0 ]]; then
@@ -162,6 +206,9 @@ if [[ ${1:-} == --gui* ]]; then
     fi
     python3 -B scripts/ownership-guest/test_gui_verify.py "$result" "${checks[@]}"
     python3 -B scripts/ownership-guest/gui_verify.py "$result" "${checks[@]}"
+elif [[ ${1:-} == --devices ]]; then
+    sha256sum -c "$work/before"
+    python3 -B scripts/ownership-guest/devices_verify.py "$result"
 elif [[ ${1:-} == --system-copy ]]; then
     for name in denied allowed revoked; do
         debugfs -R "dump /root/$name.jsonl $work/$name.jsonl" "$work/disk"

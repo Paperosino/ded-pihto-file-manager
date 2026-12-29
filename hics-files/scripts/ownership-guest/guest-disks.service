@@ -1,0 +1,11 @@
+[Unit]
+DefaultDependencies=no
+Requires=polkit.service systemd-udevd.service
+After=polkit.service systemd-udevd.service
+[Service]
+Type=dbus
+BusName=org.freedesktop.UDisks2
+ExecStart=/usr/lib/udisks2/udisksd
+StandardError=tty
+TTYPath=/dev/ttyS0
+TimeoutStartSec=12

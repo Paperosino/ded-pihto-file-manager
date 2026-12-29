@@ -1,0 +1,12 @@
+// Installed only in the disposable VM. Reject unexpected mount requests.
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.udisks2.filesystem-mount") !== 0)
+        return polkit.Result.NOT_HANDLED;
+    if ((action.id !== "org.freedesktop.udisks2.filesystem-mount" &&
+         action.id !== "org.freedesktop.udisks2.filesystem-mount-other-seat") ||
+        action.lookup("device") !== "/dev/vdb" || subject.user !== "caller")
+        return polkit.Result.NO;
+    var phase = polkit.spawn(["/usr/bin/device-decision", action.id,
+                             action.lookup("device"), subject.user]);
+    return phase === "allow" ? polkit.Result.YES : polkit.Result.NO;
+});

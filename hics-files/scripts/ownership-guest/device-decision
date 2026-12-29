@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+[[ $EUID == 102 ]] && grep -qw hics_ownership_test=1 /proc/cmdline || exit 1
+read -r phase </run/device-phase
+printf 'POLKIT %s %s %s %s\n' "$phase" "$1" "$2" "$3" >>/var/lib/polkit-1/decisions
+printf %s "$phase"

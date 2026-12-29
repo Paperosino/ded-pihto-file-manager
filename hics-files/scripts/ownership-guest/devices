@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+[[ $EUID == 0 ]] && grep -qw hics_ownership_test=1 /proc/cmdline || exit 1
+grep -q 'QEMU' /sys/class/dmi/id/sys_vendor
+grep -q " $(cat /sys/class/block/vda/dev) / / .* - ext4 " /proc/self/mountinfo
+[[ -b /dev/vdb && $(cat /sys/class/block/vdb/ro) == 1 ]]
+trap 'echo b >/proc/sysrq-trigger' EXIT
+trap 'echo "DEVICE_ERROR line=$LINENO"' ERR
+export HOME=/var/tmp/ownership-fixture
+mkdir "$HOME"
+chown caller:caller "$HOME"
+systemctl start systemd-udevd-kernel.socket systemd-udevd-varlink.socket systemd-udevd.service
+udevadm trigger --action=add --settle /sys/class/block/vdb
+if ! udevadm info -q property /dev/vdb | grep -Fx 'UDISKS_SYSTEM=0'; then
+    udevadm info -q property /dev/vdb
+    udevadm test /sys/class/block/vdb 2>&1
+    exit 1
+fi
+systemctl start guest-disks.service
+number=$(cat /sys/class/block/vdb/dev)
+echo "DISK $number"
+absent() {
+    local entries
+    entries=$(grep -c " $number " /proc/self/mountinfo) || [[ $? == 1 ]]
+    [[ $entries == 0 && ! -e /run/media/caller/HICS_TEST ]]
+}
+absent
+for phase in deny allow unmount revoke; do
+    echo "$phase" >/run/device-phase
+    chmod 644 /run/device-phase
+    timeout 32 setpriv --reuid=2101 --regid=2101 --clear-groups --no-new-privs ownership_device
+    if [[ $phase == allow ]]; then
+        grep -E "^[0-9]+ [0-9]+ $number / /run/media/caller/HICS_TEST ro,.* - ext4 /dev/vdb " /proc/self/mountinfo
+    else
+        absent
+        echo "ABSENT $phase"
+    fi
+done
+cat /var/lib/polkit-1/decisions
+echo OWNERSHIP_DEVICES_PASS
