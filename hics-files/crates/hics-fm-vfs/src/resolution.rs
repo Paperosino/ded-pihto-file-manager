@@ -16,13 +16,37 @@ pub fn retry<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rustix::io::
     }
     call()
 }
-// self and thread-self are ordinary symlinks. Allow those inside procfs,
-// but never cross a bind mount or follow a kernel magic link.
-pub(crate) fn proc_directory(name: &std::ffi::CStr) -> io::Result<File> {
+fn proc_root() -> io::Result<File> {
     let proc = endpoint(Path::new("/proc"), DIR | OFlags::NOFOLLOW)?;
     if fs::fstatfs(&proc)?.f_type != libc::PROC_SUPER_MAGIC {
         return Err(io::ErrorKind::InvalidData.into());
     }
+    Ok(proc)
+}
+
+pub(crate) fn proc_file(dir: &File, name: &std::ffi::CStr) -> io::Result<File> {
+    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
+    let resolve = WALK | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV;
+    Ok(retry(|| fs::openat2(dir, name, flags, Mode::empty(), resolve))?.into())
+}
+
+/// Read the one-minute load used by idle maintenance.
+/// # Errors
+/// Returns an error if procfs is unavailable or the first field is incomplete.
+pub fn load_average() -> io::Result<f64> {
+    use std::io::Read;
+    let mut line = String::new();
+    proc_file(&proc_root()?, c"loadavg")?.take(128).read_to_string(&mut line)?;
+    line.split_once(' ')
+        .and_then(|(first, _)| first.parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value >= 0.0)
+        .ok_or_else(|| io::ErrorKind::InvalidData.into())
+}
+
+// self and thread-self are ordinary symlinks. Allow those inside procfs,
+// but never cross a bind mount or follow a kernel magic link.
+pub(crate) fn proc_directory(name: &std::ffi::CStr) -> io::Result<File> {
+    let proc = proc_root()?;
     Ok(File::from(retry(|| {
         fs::openat2(&proc, name, DIR, Mode::empty(), WALK | ResolveFlags::NO_XDEV)
     })?))
@@ -264,6 +288,18 @@ pub fn state_directory(path: &Path, create: bool) -> io::Result<File> {
 mod tests {
     use super::*;
     use rustix::io::Errno;
+    #[test]
+    fn load_average_uses_confined_proc_entry() -> io::Result<()> {
+        let root = proc_root()?;
+        let file = proc_file(&root, c"loadavg")?;
+        assert_eq!(fs::fstatfs(&file)?.f_type, libc::PROC_SUPER_MAGIC);
+        assert!(load_average()?.is_finite(), "invalid one-minute load");
+        for (path, code) in [(c"self/stat", libc::ELOOP), (c"../etc/passwd", libc::EXDEV)] {
+            assert_eq!(proc_file(&root, path).err().and_then(|e| e.raw_os_error()), Some(code));
+        }
+        Ok(())
+    }
+
     #[test]
     fn read_pin_opens_path_only_file_with_independent_cursors() -> io::Result<()> {
         use std::io::{Read, Seek};

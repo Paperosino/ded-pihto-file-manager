@@ -87,6 +87,21 @@ def check(log, patterns):
             raise RuntimeError("absolute state mutation")
 
 
+def check_catalog_scans(log, parent):
+    scans = 0
+    required = {"O_DIRECTORY", "O_CLOEXEC", "RESOLVE_NO_XDEV", "RESOLVE_NO_SYMLINKS",
+                "RESOLVE_NO_MAGICLINKS", "RESOLVE_BENEATH"}
+    for match in re.finditer(rf'openat2\({parent}, "\.", ([^\n]*)\)\s+= (\d+)$', log, re.M):
+        if not required.issubset(re.findall(r'[A-Z_]+', match[1])):
+            raise RuntimeError("weak catalog cursor flags")
+        # A later open may reuse this fd. Require the directory read before it.
+        window = re.split(r'\bopen(?:at2?)?\(', log[match.end():], maxsplit=1)[0]
+        if re.search(rf'getdents64\({match[2]}, [^\n]*\)\s+= [1-9]\d*$', window, re.M):
+            scans += 1
+    if scans < 2:
+        raise RuntimeError("missing independent reads of pinned catalog directory")
+
+
 with tempfile.TemporaryDirectory(prefix="fm-trace-") as directory:
     print("KERNEL", os.uname().release, flush=True)
     trace = Path(directory) / "operations"
@@ -98,7 +113,7 @@ with tempfile.TemporaryDirectory(prefix="fm-trace-") as directory:
         for test, expected in cases.items():
             output = subprocess.check_output(
                 ["strace", "-f", "-qq", "-s", "512", "-o", str(trace),
-                 "-e", "trace=unshare,fchdir,pread64,open,openat,rename,unlink,openat2,renameat,renameat2,unlinkat,inotify_add_watch,faccessat2",
+                 "-e", "trace=unshare,fchdir,getdents64,pread64,open,openat,rename,unlink,openat2,renameat,renameat2,unlinkat,inotify_add_watch,faccessat2",
                  exe, "--exact", test], text=True, timeout=40)
             if f"test {test} ... ok" not in output.splitlines():
                 raise RuntimeError("no passing test: " + test)
@@ -113,10 +128,11 @@ with tempfile.TemporaryDirectory(prefix="fm-trace-") as directory:
                     r'(?:open(?:at2?)?|inotify_add_watch)\([^\n]*"/proc/(?:thread-)?self/fd(?:/\d+)?"', log):
                 raise RuntimeError("unexpected procfs descriptor lookup")
             if test.startswith("durable::directory::"):
-                opened = re.search(r'openat2\(\d+, "one", [^\n]*O_RDONLY[^\n]*\)\s+= (\d+)', log)
+                opened = re.search(r'openat2\((\d+), "one", [^\n]*O_RDONLY[^\n]*\)\s+= (\d+)', log)
                 if not opened or not re.search(
-                        rf'pread64\({opened[1]}, "efo", 3, 1\)\s+= 3$', log[opened.end():], re.M):
+                        rf'pread64\({opened[2]}, "efo", 3, 1\)\s+= 3$', log[opened.end():], re.M):
                     raise RuntimeError("missing positional read on original segment fd")
+                check_catalog_scans(log[opened.end():], opened[1])
                 if re.search(r'openat2\(\d+, "thread-self/fd"', log):
                     raise RuntimeError("segment reopened through descriptor table")
             check(log, expected)

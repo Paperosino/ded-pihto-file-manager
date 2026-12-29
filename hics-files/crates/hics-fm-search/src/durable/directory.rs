@@ -212,6 +212,13 @@ fn catalog_writes_and_mappings_survive_slot_replacement() -> super::Result<()> {
     catalog.atomic_write(key, b"after")?;
     assert_eq!(&*segment.slice(1..4).read_bytes()?, b"efo");
     assert_eq!(&*segment.read_bytes()?, b"before");
+    for _ in 0..2 {
+        let files = slot::files(&catalog.dir)?;
+        assert!(
+            files.iter().any(|(name, meta)| name == "one" && meta.len() == 5),
+            "catalog cursor lost the five-byte entry in the original slot"
+        );
+    }
     assert_eq!(catalog.atomic_read(key).map_err(io::Error::other)?, b"after");
     assert_eq!(std::fs::read(saved.join(key))?, b"after");
     assert!(

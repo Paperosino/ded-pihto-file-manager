@@ -16,6 +16,9 @@ PROBE = "shares::tests::probe_refuses_redirected_ancestor_and_foreign_mount_id"
 UUID = "mounts::volume::tests::device_alias_uses_path_handle"
 CURSORS = "namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent"
 META = "file::tests::metadata_rejects_redirects_and_keeps_original_inode"
+WATCH = "watch::tests::registration_observes_pinned_directory_after_name_replacement"
+ALIAS = "sys::inotify::tests::application_watch_accepts_alias_but_rejects_descriptor_redirect"
+REGULAR = "watch::tests::registration_rejects_regular_file_without_changing_cwd"
 CASES = {
     "vfs": {
         UUID: [
@@ -43,18 +46,85 @@ CASES = {
     "local": {
         CURSORS: [REOPEN, REOPEN],
         "namespace::tests::fallback_rejects_numeric_symlink_outside_procfs": [LINK],
-        "sys::inotify::tests::application_watch_accepts_alias_but_rejects_descriptor_redirect": [
+        ALIAS: [
             r'openat2\(\d+, "[^"]*/alias", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',
             r'unshare\(CLONE_FS', r'fchdir\(\d+', r'inotify_add_watch\(\d+, "\.",',
         ],
-        "watch::tests::registration_rejects_regular_file_without_changing_cwd": [r"unshare\(CLONE_FS"],
-        "watch::tests::registration_observes_pinned_directory_after_name_replacement": [
+        REGULAR: [r"unshare\(CLONE_FS"],
+        WATCH: [
+            r'openat2\(\d+, "[^"]*/initial", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',
             r'unshare\(CLONE_FS', r'fchdir\(\d+', r'inotify_add_watch\(\d+, "\.",',
         ],
         "handle::tests::stalled_read_times_out_before_worker_returns": [],
         "handle::tests::earlier_deadline_and_cancellation_survive_read_limit": [],
     },
 }
+
+
+def check_watch(log, case):
+    # These three fixtures create exactly one inotify instance each. Match
+    # every transition, including errors, so a later success cannot hide one.
+    rows = [line.split(maxsplit=1) for line in log.splitlines()]
+    steps = [(i, tid, call) for i, (tid, call) in enumerate(rows)
+             if call.startswith(("unshare(", "fchdir(", "chdir(", "inotify_add_watch("))]
+    instances = [(i, tid, call) for i, (tid, call) in enumerate(rows) if call.startswith("inotify_init1(")]
+    if len(instances) != 1 or len(steps) != {WATCH: 3, ALIAS: 6, REGULAR: 2}[case]:
+        raise ValueError("unexpected inotify registration sequence")
+    start, owner, init = instances[0]
+    observer = re.fullmatch(r'inotify_init1\([^)]*\)\s+= (\d+)', init)
+    if not observer or start >= steps[0][0]:
+        raise ValueError("missing observer before registration")
+    previous = -1
+    directory = None
+    for offset in range(0, len(steps), 3):
+        at, worker, split = steps[offset]
+        _, entrant, enter = steps[offset + 1]
+        if (worker == owner or worker != entrant or not re.fullmatch(r'unshare\(CLONE_FS\)\s+= 0', split)):
+            raise ValueError("watch cwd not private to a separate worker")
+        if case == REGULAR:
+            if not re.fullmatch(r'fchdir\(\d+\)\s+= -1 ENOTDIR .*', enter):
+                raise ValueError("regular file did not fail at fchdir")
+            return
+        end, installer, mark = steps[offset + 2]
+        if installer != worker or not re.fullmatch(
+                rf'inotify_add_watch\({observer[1]}, "\.", [^)]*\bIN_ONLYDIR\b[^)]*\)\s+= \d+', mark):
+            raise ValueError("unexpected watch owner, instance, target or mask")
+        pins = []
+        for i in range(previous + 1, at):
+            tid, call = rows[i]
+            pin = re.fullmatch(r'openat2\((\d+), "([^"]+)", (.*)\)\s+= (\d+)', call)
+            if tid == owner and pin and 'O_DIRECTORY' in pin[3] and 'O_PATH' in pin[3]:
+                pins.append((i, pin))
+        if len(pins) != 1:
+            raise ValueError("expected one directory pin before registration")
+        pos, pin = pins[0]
+        if (pin[2].startswith("/") or not {"RESOLVE_NO_MAGICLINKS", "RESOLVE_BENEATH"}.issubset(
+                re.findall(r'RESOLVE_[A-Z_]+', pin[3])) or not re.fullmatch(rf'fchdir\({pin[4]}\)\s+= 0', enter)):
+            raise ValueError("worker did not enter the strict directory pin")
+        root_flags = {"O_DIRECTORY", "O_PATH", "RESOLVE_NO_MAGICLINKS", "RESOLVE_NO_SYMLINKS"}
+        roots = [i for i in range(previous + 1, pos) if rows[i][0] == owner
+                 and re.fullmatch(rf'openat2\(AT_FDCWD, "/", .*\)\s+= {pin[1]}', rows[i][1])
+                 and root_flags.issubset(re.findall(r'[A-Z_]+', rows[i][1]))]
+        if len(roots) != 1:
+            raise ValueError("unverified root of watch lookup")
+        if case == WATCH:
+            initial = "/" + pin[2]
+            moved = initial.removesuffix("/initial") + "/moved"
+            if not initial.endswith("/initial") or not any(
+                    tid == owner and re.fullmatch(rf'rename\("{re.escape(initial)}", "{re.escape(moved)}"\)\s+= 0', call)
+                    for tid, call in rows[pos + 1:at]):
+                raise ValueError("missing replacement after pin and before isolation")
+        elif not offset:
+            if not pin[2].endswith("/alias"):
+                raise ValueError("first watch did not pin the alias")
+            directory = pin[2].removesuffix("/alias")
+        elif pin[2] != directory:
+            raise ValueError("second watch did not pin the alias target")
+        for fd, opened, until in ((pin[1], roots[0], pos), (pin[4], pos, end), (observer[1], start, end)):
+            if any(re.match(rf'close\({fd}\)|close_range\(|dup[23]\(\d+, {fd}[,)]', call)
+                   for _, call in rows[opened + 1:until]):
+                raise ValueError("descriptor lifetime interrupted before registration")
+        previous = end
 
 
 def check_named_metadata(log):
@@ -183,6 +253,9 @@ def main():
                     "strace", "-f", "-qq", "-s", "512", "-o", str(trace),
                     "-e", "trace=unshare,fchdir,open,openat,openat2,readlinkat,inotify_add_watch",
                 ]
+                watch = case in (WATCH, ALIAS, REGULAR)
+                if watch:
+                    command[-1] += ",inotify_init1,chdir,close,close_range,dup2,dup3,rename"
                 test = [str(binary), "--exact", case]
                 output = subprocess.check_output(command + test, text=True, timeout=40)
                 if f"test {case} ... ok" not in output.splitlines():
@@ -191,7 +264,9 @@ def main():
                 if case in (META, CURSORS):
                     print("REOPEN", case, reopen_route(log), flush=True)
                 check(log, patterns)
-                if case in (PROBE, UUID):
+                if watch:
+                    check_watch(log, case)
+                if case in (PROBE, UUID, WATCH):
                     start = retry_position(log, patterns[0])
                     for count in (3, 4):
                         inject = f"--inject=openat2:error=EAGAIN:when={start}..{start+count-1}"
@@ -203,7 +278,14 @@ def main():
                         code, verdict = (0, "ok") if count == 3 else (101, "FAILED")
                         if result.returncode != code or f"test {case} ... {verdict}" not in result.stdout.splitlines():
                             raise ValueError(f"{case} {count} injected faults: {result}")
-                        verify_retries(trace.read_text(), patterns[0], count)
+                        retry_log = trace.read_text()
+                        verify_retries(retry_log, patterns[0], count)
+                        if case == WATCH:
+                            if count == 3:
+                                check(retry_log, patterns)
+                                check_watch(retry_log, case)
+                            elif re.search(r"\b(?:inotify_init1|inotify_add_watch|fchdir)\(", retry_log):
+                                raise ValueError("registered a watch after exhausted retries")
                 print("PASS", case)
 
 

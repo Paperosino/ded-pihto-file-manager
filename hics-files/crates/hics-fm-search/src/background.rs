@@ -2,10 +2,8 @@
 use super::*;
 
 fn paused() -> bool {
-    let load = fs::read_to_string("/proc/loadavg")
-        .ok()
-        .and_then(|v| v.split_whitespace().next()?.parse::<f64>().ok());
-    if let (Some(load), Ok(cpus)) = (load, std::thread::available_parallelism()) {
+    let load = hics_fm_vfs::resolution::load_average();
+    if let (Ok(load), Ok(cpus)) = (load, std::thread::available_parallelism()) {
         if load > cpus.get() as f64 {
             return true;
         }

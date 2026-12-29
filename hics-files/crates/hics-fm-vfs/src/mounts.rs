@@ -1,4 +1,5 @@
 //! Shared Linux mount classification for watch and listing scheduling.
+use crate::resolution::proc_file as mount_file;
 pub mod lease;
 pub use priority::{Foreground, Maintenance};
 use std::{
@@ -440,16 +441,6 @@ fn table(
     let bytes = procfs();
     cache.next_proc_read = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
     bytes
-}
-
-fn mount_file(task: &File, name: &std::ffi::CStr) -> std::io::Result<File> {
-    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
-    let resolve = ResolveFlags::BENEATH
-        | ResolveFlags::NO_MAGICLINKS
-        | ResolveFlags::NO_SYMLINKS
-        | ResolveFlags::NO_XDEV;
-    Ok(crate::resolution::retry(|| openat2(task, name, flags, Mode::empty(), resolve))?.into())
 }
 
 fn read_procfs(task: &File) -> std::io::Result<Vec<u8>> {

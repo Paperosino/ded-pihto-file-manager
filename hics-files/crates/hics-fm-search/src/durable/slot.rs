@@ -44,8 +44,13 @@ pub(super) fn existing(parent: &File, full: bool) -> io::Result<Option<File>> {
     marker(&dir)?;
     Ok(Some(dir))
 }
+// A duplicate would share the offset. Dir::read_from reopens "." with plain openat.
+fn cursor(dir: &File) -> io::Result<fs::Dir> {
+    Ok(fs::Dir::new(child(dir, c".", DIR, Mode::empty())?)?)
+}
+
 pub(super) fn purge_staging(parent: &File, cancel: &impl Fn() -> bool) -> Result<()> {
-    for entry in fs::Dir::read_from(parent)? {
+    for entry in cursor(parent)? {
         crate::checkpoint(cancel)?;
         let entry = entry?;
         let leaf = entry.file_name();
@@ -79,7 +84,7 @@ pub(super) fn files_until(
     cancel: &impl Fn() -> bool,
 ) -> io::Result<Vec<(std::ffi::OsString, std::fs::Metadata)>> {
     let mut entries = Vec::new();
-    for row in fs::Dir::read_from(dir)? {
+    for row in cursor(dir)? {
         if cancel() {
             return Err(io::ErrorKind::Interrupted.into());
         }

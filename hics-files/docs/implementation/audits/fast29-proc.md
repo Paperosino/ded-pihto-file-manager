@@ -531,3 +531,43 @@ bash scripts/test-volume-table.sh
 bind/remount в изолированном пространстве имён. Локально Rust и этот сценарий
 не запускались. Смена источника после проверки rename и режим старого ядра
 не относятся к дельте. Статусы требований не менялись.
+
+## Слот Tantivy на базе 87149eb3
+
+REQ-SEC-020, REQ-SEC-021, REQ-VFS-032, REQ-VFS-033. В этой базе
+`durable.rs` уже передаёт `Catalog` в `Index::open` и `Index::create`.
+В `durable/directory.rs` сегмент удерживает файл и читает диапазон через
+`read_exact_at`. У Tantivy 0.22 путь через `MmapDirectory` выбирает
+`Index::open_in_dir`. В search его вызывают только тесты совместимости
+в execution.rs и lib.rs. Исключения procfs при открытии сегмента в этом
+коде не обнаружено. Независимые проверки формата на диске сохранены.
+
+При проверке состава открытого индекса и уборке временных слотов
+`rustix 1.1.6/src/backend/linux_raw/fs/dir.rs::_read_from` открывал
+точку через обычный openat. Теперь `slot::cursor` передаёт в `Dir::new`
+отдельный файл от `child` с BENEATH, NO_MAGICLINKS, NO_SYMLINKS, NO_XDEV
+и максимум тремя повторами EAGAIN. Каждый обход получает своё смещение.
+Тест подмены слота дважды проверяет размер исходного файла после публикации
+(5 байт против 7 в подмене). Трасса требует два открытия точки относительно
+родителя сегмента и успешный getdents64 на каждом выданном дескрипторе.
+
+Локально прошли git diff --check, rustfmt --edition 2024 --config
+skip_children=true --check для slot.rs и directory.rs и компиляция Python
+в памяти. Отдельная проба Python ctypes под strace на Linux 7.3.8-1-cachyos
+x86_64 в TMPDIR закрепила каталог, переименовала его и создала подмену.
+Оба openat2 с resolve=15 и getdents64 вернули исходный набор имён.
+Проверка трассы отвергла отсутствие BENEATH, пропуск getdents64, обычный
+openat, другой fd чтения и другой родитель. Это проверка syscall и анализатора.
+Rust и полный набор трасс локально не запускались.
+
+Команды интегратору из hics-files на одной ревизии
+
+```sh
+cargo test --locked --offline -p hics-fm-search --lib durable::directory::catalog_writes_and_mappings_survive_slot_replacement -- --exact --show-output --color never
+cargo test --locked --offline -p hics-fm-search --lib durable::slot::tests:: -- --show-output --color never
+python3 -B scripts/test-descriptor-trace.py
+```
+
+Нужны точный ok, оба теста slot, ноль ignored и полный набор DESCRIPTOR_MARKERS
+без пропусков. Старая трасса не проверяла курсоры. Прочие обходы вне слота
+индекса, другие ядра и общая приёмка четырёх ID этим результатом не покрыты.
