@@ -1,5 +1,6 @@
 //! Execute one search against the live tree or persistent index.
 use super::*;
+mod output;
 
 pub(super) fn run(
     root: &Path,
@@ -129,9 +130,13 @@ pub(super) fn run(
         }
         // Rank before spending the 20-excerpt budget. Segment order must not
         // determine which equally relevant documents get a preview.
-        ranked.sort_by(|(a, p, ..), (b, q, ..)| {
-            b.total_cmp(a).then_with(|| result_key(p).cmp(&result_key(q)))
-        });
+        let ranked = output::ordered(
+            ranked,
+            &|(a, p, ..), (b, q, ..)| {
+                b.total_cmp(a).then_with(|| result_key(p).cmp(&result_key(q)))
+            },
+            &cancel,
+        )?;
         for (score, path, expected, key) in ranked {
             if cancel() {
                 return Err("cancelled".into());
@@ -191,17 +196,24 @@ pub(super) fn run(
             }
             presentation::explain(row, term, None)?;
         }
-        rows.sort_by(|(a, _), (b, _)| result_key(a).cmp(&result_key(b)));
+        rows = output::ordered(rows, &|(a, _), (b, _)| result_key(a).cmp(&result_key(b)), &cancel)?;
     }
-    let rows: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
-    let mut report = json!({"rows":rows,"partial":base.is_none() || scan.incomplete(),"scanIncomplete":scan.incomplete(),"errors":scan.errors,"skipped":scan.skipped,"denied":scan.denied,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full});
+    let mut hits = Vec::with_capacity(rows.len());
+    for (_, row) in rows {
+        if cancel() {
+            return Err(SearchError::Cancelled);
+        }
+        hits.push(row);
+    }
+    let mut report = json!({"partial":base.is_none() || scan.incomplete(),"scanIncomplete":scan.incomplete(),"errors":scan.errors,"skipped":scan.skipped,"denied":scan.denied,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full});
+    report["rows"] = Json::Array(hits);
     if !full && base.is_some() && negative.is_empty() && bytes.is_none() {
         provider::supplement(root, text, &mut report, &cancel);
     }
     if cancel() {
         return Err(SearchError::Cancelled);
     }
-    Ok(report.to_string())
+    output::encode(&report, &cancel)
 }
 
 #[cfg(test)]

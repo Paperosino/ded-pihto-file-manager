@@ -136,6 +136,7 @@ WORKERS = {
     "search": (
         "documents::tests::large_pdf_has_a_page_budget_and_honours_cancellation",
         "error::tests::preserves_io_source_and_distinguishes_cancellation",
+        "execution::output::tests::cancelled_merge_and_output_discard_partial_rows_and_retry",
         "execution::tests::cancelled_index_clear_keeps_unvisited_slots_and_releases_lock",
         "execution::tests::unavailable_index_falls_back_only_for_names_and_respects_cancellation",
         "execution::tests::usage_and_purge_owned_staging",
