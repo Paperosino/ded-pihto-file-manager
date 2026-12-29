@@ -59,10 +59,24 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let output = Uri::parse("file:///mnt/hics-frozen-copy")?;
         let parent = OpContext::new(DirGeneration(1));
         let cancelled = parent.child();
-        let copy = |source: &Uri, target: &Uri, ctx: &OpContext| {
+        let copy = async |direction: &str, source: &Uri, target: &Uri, ctx: &OpContext| {
+            let begin = Instant::now();
             let child = mounts.copy_context(source, target, ctx);
-            assert!(child.deadline.is_some());
-            LocalBackend.copy_file(source, target, CopyFileOptions::private_data(), child)
+            let budget = Duration::from_secs(30);
+            let issued = Instant::now();
+            assert!(
+                child.deadline.is_some_and(|end| end >= begin + budget && end <= issued + budget),
+                "{direction} did not receive its own 30 s NFS deadline"
+            );
+            let result = LocalBackend
+                .copy_file(source, target, CopyFileOptions::private_data(), child)
+                .await;
+            let elapsed = begin.elapsed();
+            println!(
+                "NFS frozen {direction}: deadline=30s elapsed={elapsed:?} error={:?}",
+                result.as_ref().err()
+            );
+            (result, elapsed)
         };
         let started = Instant::now();
         let cancel = async {
@@ -70,15 +84,47 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             cancelled.cancellation.cancel();
         };
         let abort = async {
-            assert!(matches!(copy(&src, &dst, &cancelled).await, Err(VfsError::Cancelled)));
+            assert!(matches!(
+                copy("cancel", &src, &dst, &cancelled).await.0,
+                Err(VfsError::Cancelled)
+            ));
             assert!(started.elapsed() < Duration::from_secs(2));
             println!("PASS: frozen NFS copy cancelled {:?}", started.elapsed());
         };
-        let (read, write, (), ()) =
-            tokio::join!(copy(&src, &dst, &parent), copy(&input, &output, &parent), cancel, abort);
+        // A hard mount can block a plain syscall for the full operation
+        // deadline. Measure that bound separately from the shorter stat and
+        // free-space budgets in LocalBackend. This runs only inside the VM.
+        let hard = mounts.copy_context(&src, &dst, &parent);
+        let deadline = hard.deadline;
+        let full_budget = mounts.preflight(&src, &hard, |child| async move {
+            assert_eq!(child.deadline, deadline, "preflight extended the copy deadline");
+            tokio::task::spawn_blocking(|| std::fs::metadata("/mnt/probe"))
+                .await
+                .map_err(|_| VfsError::Cancelled)?
+                .map(|_| ())
+                .map_err(|_| VfsError::Cancelled)
+        });
+        let ((read, read_time), (write, write_time), (), (), blocked) = tokio::join!(
+            copy("read", &src, &dst, &parent),
+            copy("write", &input, &output, &parent),
+            cancel,
+            abort,
+            full_budget
+        );
+        let total = started.elapsed();
         assert!(matches!(read, Err(VfsError::Timeout)), "{read:?}");
         assert!(matches!(write, Err(VfsError::Timeout)), "{write:?}");
-        assert!((30..32).contains(&started.elapsed().as_secs()));
+        assert!((4..6).contains(&read_time.as_secs()), "source stat: {read_time:?}");
+        assert!((10..12).contains(&write_time.as_secs()), "destination: {write_time:?}");
+        assert!(matches!(blocked, Err(VfsError::Timeout)), "hard preflight: {blocked:?}");
+        assert!(
+            matches!(hard.blocking_copy_step(), Err(VfsError::Timeout)),
+            "expired copy could publish"
+        );
+        assert!(
+            (30..32).contains(&total.as_secs()),
+            "read={read_time:?} write={write_time:?} total={total:?}"
+        );
         assert!(parent.check().is_ok());
         println!("PASS: frozen NFS copy both directions {:?}", started.elapsed());
         Ok::<_, Box<dyn std::error::Error>>(())
