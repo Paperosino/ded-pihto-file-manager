@@ -239,7 +239,8 @@ impl EntryMeta {
     /// Record that the birth time was fetched and the filesystem reported none.
     pub fn without_btime(mut self) -> Self {
         self.btime = Timestamp::default();
-        self.have = self.have.union(MetaHave::BTIME);
+        self.have =
+            MetaHave(self.have.union(MetaHave::BTIME).bits() & !MetaHave::BTIME_PRESENT.bits());
         self
     }
 
@@ -409,6 +410,19 @@ mod tests {
 
         fn stamp(sec: i64) -> Timestamp {
             Timestamp { sec, nsec: 0 }
+        }
+
+        #[test]
+        fn explicit_absence_replaces_a_previous_birth_time_without_losing_other_fields() {
+            let known = EntryMeta::empty().with_size(17).with_btime(stamp(9));
+            let absent = known.without_btime();
+            assert_eq!(absent.btime(), None, "cleared value became the Unix epoch");
+            assert!(absent.fetched(MetaHave::BTIME), "absence must remain known");
+            assert_eq!(absent.size(), Some(17), "unrelated flags were lost");
+            assert_eq!(absent.with_btime(stamp(0)).btime(), Some(stamp(0)));
+            let mut merged = known;
+            merged.merge(absent);
+            assert_eq!(merged.btime(), Some(stamp(9)), "merge must retain the known value");
         }
 
         /// REQ-META-032: "not fetched" and "the filesystem has none" are different states, and

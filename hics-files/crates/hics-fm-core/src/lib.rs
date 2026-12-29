@@ -125,5 +125,11 @@ pub struct VolumeId(pub u32);
 mod batch_rename;
 
 /// Position in a projected view, deliberately distinct from [`EntryId`].
+///
+/// ```compile_fail,E0308
+/// use hics_fm_core::{EntryIndex, Selection};
+/// let mut selection = Selection::default();
+/// selection.replace(EntryIndex(0));
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EntryIndex(pub u32);
