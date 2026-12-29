@@ -220,6 +220,11 @@ def security_inventory():
 
 def plan(key, matrix, paths, strict=True):
     names=probes(key,matrix,strict)
+    # Historical matrices shared a path whose implementation was replaced twice.
+    if key in {"REQ-ENG-034", "REQ-ENG-038"}:
+        names.add("script:governance-" + key[-3:])
+    if key == "REQ-ENG-012":
+        names.add("script:governance")
     if key in {"REQ-ENG-065", "REQ-UX-003"}:
         from cancel_admission import mandatory
         names.update(mandatory(key))

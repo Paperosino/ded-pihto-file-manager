@@ -134,6 +134,40 @@ def audit_extended_controls(text):
         require(lines.count(marker) == 1, f"expected one {marker}")
 
 
+GOVERNANCE_CHECKS = {
+    "script:governance": (
+        "REQ-ENG-012 packaging-no-outside-destdir-writes",
+        "REQ-ENG-012 packaging-destdir-required",
+        "SELF-TEST packaging-destdir-oracle",
+    ),
+    "script:governance-034": (
+        "REQ-ENG-034 clippy-current-dir-disallowed",
+        "REQ-ENG-034 no-cwd-relative-paths-in-core",
+        "REQ-ENG-034 cache-dir-rejects-relative-base",
+        "REQ-ENG-034 mime-search-paths-absolute",
+        "REQ-ENG-034 trash-data-home-absolute",
+        "REQ-ENG-034 search-env-roots-absolute",
+        "REQ-ENG-034 storage-env-and-ssh-paths-absolute",
+        "REQ-ENG-034 glib-user-dirs-absolute",
+        "REQ-ENG-034 path-environment-roots-absolute",
+        "REQ-ENG-034 qt-app-env-roots-absolute",
+        "REQ-ENG-034 palette-state-path-absolute",
+        "REQ-ENG-034 remember-key-absolute-guard",
+        "SELF-TEST cwd-relative-path-oracle",
+        "SELF-TEST absolute-guard-oracle",
+    ),
+    "script:governance-038": (
+        "REQ-ENG-038 rust-production-error-messages-english",
+        "REQ-ENG-038 move-entry-error-templates-english",
+        "REQ-ENG-038 qt-qml-no-raw-russian-errors",
+        "REQ-ENG-038 error-codes-routed-through-message-catalog",
+        "SELF-TEST rust-error-english-oracle",
+        "SELF-TEST qml-raw-russian-oracle",
+        "SELF-TEST qt-translation-oracle",
+    ),
+}
+
+
 def audit_script(stage,text):
     audit_keymap(stage, text)
     if stage.startswith("script:ownership-kvm-"):
@@ -1483,12 +1517,15 @@ def audit_script(stage,text):
         require(match and int(match.group(1))>=2,"selection-anchor summary incomplete")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"selection-anchor reported failure")
         require(re.search(r"^PASS REQ-UI-032\b",text,re.M),"selection-anchor missing REQ-UI-032 PASS")
-    elif stage=="script:governance":
-        match=re.search(r"^SUMMARY governance: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
-        require(match and int(match.group(1))>=1,"governance summary incomplete")
-        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"governance reported failure")
-        for key in ("REQ-ENG-012",):
-            require(re.search(rf"^PASS {key}\b",text,re.M),f"governance missing PASS for {key}")
+    elif stage in GOVERNANCE_CHECKS:
+        expected = GOVERNANCE_CHECKS[stage]
+        lines = [line for line in text.splitlines() if line.startswith(("PASS ", "FAIL ", "GAP ", "SUMMARY "))]
+        summary = f"SUMMARY governance: {len(expected)} PASS, 0 FAIL/GAP; 1 ids covered"
+        require(len(lines) == len(expected) + 1 and lines[-1] == summary,
+                f"{stage}: incomplete or duplicate governance results")
+        for marker, line in zip(expected, lines[:-1], strict=True):
+            prefix = f"PASS {marker}: "
+            require(line.startswith(prefix) and line[len(prefix):].strip(), f"{stage}: missing {marker}")
     elif stage=="script:cache-ui":
         match=re.search(r"^SUMMARY cache-ui: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=5,"cache-ui summary incomplete")
@@ -1869,6 +1906,8 @@ def commands(out,binary,cases,selected,base):
         "script:visual-policy":PY+["qa/visual-policy/acceptance.py"],
         "script:cache-ui":PY+["qa/cache-ui/acceptance.py"],
         "script:governance":PY+["qa/governance/acceptance.py"],
+        "script:governance-034":PY+["qa/governance/eng_034.py"],
+        "script:governance-038":PY+["qa/governance/eng_038.py"],
         "script:selection-anchor":PY+["qa/selection-anchor/acceptance.py"],
         "script:naming":PY+["qa/naming/acceptance.py"],
         "script:test-independence":PY+["qa/test-independence/acceptance.py"],

@@ -876,13 +876,20 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:cache-ui","\n".join(cache[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:cache-ui","\n".join(cache+["FAIL REQ-THM-151 x: bad"]))
-        gov_ids=("REQ-ENG-012",)
-        gov=[f"PASS {key} x: ok" for key in gov_ids]+["SUMMARY governance: 1 PASS, 0 FAIL/GAP; 1 ids covered"]
-        cli.audit_script("script:governance","\n".join(gov))
-        with self.assertRaises(ValueError):
-            cli.audit_script("script:governance","\n".join(gov[:-1]))
-        with self.assertRaises(ValueError):
-            cli.audit_script("script:governance","\n".join(gov+["FAIL REQ-API-010 x: bad"]))
+        for suffix, count in (("012", 3), ("034", 14), ("038", 7)):
+            stage = "script:governance" + ("" if suffix == "012" else "-" + suffix)
+            key = "REQ-ENG-" + suffix
+            self.assertIn(stage, rules.plan(key, {"criteria": []}, [])["stages"])
+            markers = cli.GOVERNANCE_CHECKS[stage]
+            self.assertEqual(len(set(markers)), count)
+            self.assertTrue(markers[0].startswith(key + " "))
+            gov = [f"PASS {marker}: ok" for marker in markers]
+            gov.append(f"SUMMARY governance: {count} PASS, 0 FAIL/GAP; 1 ids covered")
+            cli.audit_script(stage, "\n".join(gov))
+            for bad in (gov[:-1], gov[1:], gov + [gov[-1]], gov + ["FAIL x"],
+                        [gov[1], *gov[1:]], [gov[0].replace(key, "REQ-ENG-099"), *gov[1:]]):
+                with self.assertRaises(ValueError):
+                    cli.audit_script(stage, "\n".join(bad))
         anchor_lines=["PASS REQ-UI-032 x: ok","SUMMARY selection-anchor: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
         cli.audit_script("script:selection-anchor","\n".join(anchor_lines))
         with self.assertRaises(ValueError):
