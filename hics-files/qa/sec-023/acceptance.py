@@ -14,7 +14,7 @@ Covered creation/publication paths:
 * local create-file, copy, rename and trash (O_EXCL / RENAME_NOREPLACE);
 * search catalog publication with rustix RenameFlags::NOREPLACE;
 * trash root and files/info layout created through pinned directory descriptors;
-* SSH known_hosts: O_EXCL create, then append only on AlreadyExists;
+* SSH known_hosts: O_EXCL create or append only to the same verified file;
 * trash directorysizes temporary file with exclusive create and atomic rename.
 
 The oracle is a source and regression-test proof, not a concurrent-syscall race
@@ -40,7 +40,7 @@ NAMESPACE = "crates/hics-fm-backend-local/src/namespace.rs"
 TRASH_LOCATION = "crates/hics-fm-backend-local/src/trash/location.rs"
 TRASH_SIZES = "crates/hics-fm-backend-local/src/trash_sizes.rs"
 SEARCH_DURABLE = "crates/hics-fm-search/src/durable.rs"
-STORAGE_AUTH = "crates/hics-fm-storage/src/native/auth.rs"
+STORAGE_AUTH = "crates/hics-fm-storage/src/native/auth/hosts.rs"
 
 TEST_CREATE_FILE = "crates/hics-fm-backend-local/tests/create_file.rs"
 TEST_RENAME = "crates/hics-fm-backend-local/tests/rename.rs"
@@ -223,7 +223,15 @@ def strip_test_modules(text: str) -> str:
 
 
 def production_rust(text: str) -> str:
-    return strip_test_modules(strip_comments(text))
+    text = strip_test_modules(strip_comments(text))
+    # Standalone Rust tests can live next to the production functions.
+    tests = re.compile(r"(?m)^[ \t]*#\[test\]\s*fn\s+\w+\s*\([^;{]*\{")
+    while match := tests.search(text):
+        end = find_matching_brace(text, match.end() - 1)
+        if end < 0:
+            raise ValueError("unclosed standalone Rust test")
+        text = text[:match.start()] + text[end + 1:]
+    return text
 
 
 def fn_bodies(text: str, name: str) -> list[str]:
@@ -273,16 +281,22 @@ def create_rename_problems(create: str, rename: str, copy: str, trash: str,
                            test_no_clobber: str) -> list[str]:
     problems: list[str] = []
     need_body(problems, "create_file create()", squash(fn_body(create, "create")), (
+        "crate::mkdir::dispatch(", "crate::mkdir::Creation::File(expected_parent)",
+    ))
+    need_body(problems, "create_file publish()", squash(fn_body(create, "publish")), (
         "crate::namespace::opened(",
         "libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW",
-        "Err(VfsError::DestinationChanged { uri })",
+        "VfsError::Published { uri, source }",
         "child.sync_all()?",
         "sync_parent.sync_all()?",
     ))
     need_body(problems, "rename()", squash(fn_body(rename, "rename")), (
-        "rename_inner(from, to, flags, context, |_| {})",
+        "perform(a, b, flags, cx, |_| {}, true, || cx.blocking_copy_step())",
+        "crate::mounted_read::rename::request(from, to, flags, context).await",
     ))
-    need_body(problems, "rename_inner()", squash(fn_body(rename, "rename_inner")), (
+    need_body(problems, "rename::perform()", squash(fn_body(rename, "perform")), (
+        "let native_flags = match flags",
+        "target_fd, &target_name, native_flags,",
         "RenameFlags::NoReplace | RenameFlags::NoReplaceChecked { .. } => libc::RENAME_NOREPLACE",
         "crate::linux::rename(",
         "libc::O_PATH | libc::O_NOFOLLOW",
@@ -299,6 +313,7 @@ def create_rename_problems(create: str, rename: str, copy: str, trash: str,
         "crate::namespace::beneath(",
         "OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC",
         "Err(error) if error.kind() == io::ErrorKind::AlreadyExists =>",
+        "last_error = Some(error); continue;",
     ))
     need_body(problems, "trash rename_noreplace()",
               squash(fn_body(trash, "rename_noreplace")), (
@@ -361,6 +376,70 @@ def create_rename_problems(create: str, rename: str, copy: str, trash: str,
     return problems
 
 
+# Tokens are checked inside the production function, in publication order.
+LOCAL = "crates/hics-fm-backend-local/src/"
+SEARCH = "crates/hics-fm-search/src/"
+PUBLICATIONS = (
+    ("nfs-stage", LOCAL + "copy/nfs_stage.rs", "create", (
+        "libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW",
+    )),
+    ("retirement-manifest", LOCAL + "retirement/claim.rs", "claim", (
+        "libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW",
+        "native::rename(&prepared.parent, &prepared.name, &private, &payload_name)",
+    )),
+    ("retirement-rename", LOCAL + "sys/retirement.rs", "rename", (
+        "libc::renameat2(", "libc::RENAME_NOREPLACE",
+    )),
+    ("thumbnail", LOCAL + "thumbnail_io.rs", "write_observed", (
+        "OFlags::WRONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::CREATE | OFlags::EXCL",
+        "fs::fchmod(&pending.file, Mode::from_raw_mode(0o600))?;",
+        "fs::renameat_with(&self.fd, &temporary, &self.fd, name, RenameFlags::NOREPLACE)",
+    )),
+    ("search-catalog", SEARCH + "durable/slot.rs", "create", (
+        "fs::mkdirat(base, &pending, Mode::RWXU)?;",
+        'c".hics-index", OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL,',
+        "fs::renameat_with(base, &pending, base, dest, RenameFlags::NOREPLACE)",
+        ".map_err(crate::SearchError::Publish)?;",
+    )),
+    ("search-rescan", SEARCH + "recovery.rs", "enqueue", (
+        "openat2(", "OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY",
+        "Mode::RUSR | Mode::WUSR", "Err(rustix::io::Errno::EXIST) => Ok(())",
+    )),
+)
+
+
+def publication_valid(body: str, tokens: tuple[str, ...]) -> bool:
+    if EXISTS_GUARD_RE.search(body) or "fs::rename(" in body or "libc::rename(" in body:
+        return False
+    offset = 0
+    for token in tokens:
+        start = body.find(token, offset)
+        if start < 0:
+            return False
+        offset = start + len(token)
+    return True
+
+
+def check_publications(root: Path, report: Report, controls: bool) -> None:
+    for label, path, function, tokens in PUBLICATIONS:
+        body = squash(fn_body(production_rust(read_text(root / path)), function))
+        report.check("REQ-SEC-023", label, publication_valid(body, tokens),
+                     f"{path}::{function} uses exclusive creation or no-replace publication",
+                     f"missing or out-of-order flags or unsafe guard in {path}::{function}")
+        if controls:
+            for flag in ("O_EXCL", "OFlags::EXCL", "NOREPLACE"):
+                if not any(flag in token for token in tokens):
+                    continue
+                broken = body.replace(flag, "REMOVED")
+                report.check("REQ-SEC-023", f"negative-control-{label}-{flag.split('::')[-1]}",
+                             broken != body and not publication_valid(broken, tokens),
+                             f"missing {flag} rejected", f"missing {flag} accepted")
+            guarded = "if target.exists() { return; } " + body
+            report.check("REQ-SEC-023", f"negative-control-{label}-exists",
+                         not publication_valid(guarded, tokens),
+                         "existence guard rejected", "existence guard accepted")
+
+
 def catalog_problems(durable: str, durable_raw: str) -> list[str]:
     problems: list[str] = []
     obtain = squash(fn_body(durable, "obtain"))
@@ -368,32 +447,15 @@ def catalog_problems(durable: str, durable_raw: str) -> list[str]:
         "let guard = exclusive(base)?;",
         "let result = build(&scope, base, respect, full, background, cancel, &guard);",
     ))
-    obtain = squash(fn_body(durable, "build"))
-    need_body(problems, "search durable::build()", obtain, (
-        'let temp = tempfile::Builder::new().prefix(".catalog-").tempdir_in(base)?;',
-        "fs::File::create_new(temp.path().join(MARK))?;",
-        "rustix::fs::renameat_with(",
-        "rustix::fs::RenameFlags::NOREPLACE,",
-        '.map_err(crate::SearchError::Publish)?;',
+    build = squash(fn_body(durable, "build"))
+    need_body(problems, "durable::build", build, (
+        "let created = slot::create(&guard.0, full)?;",
+        "Index::create(Catalog::new(&created)?, schema(), Default::default())?",
     ))
-    if obtain:
-        mark = obtain.find("fs::File::create_new(temp.path().join(MARK))?;")
-        publication = obtain.find("rustix::fs::renameat_with(")
-        create = obtain.find("Index::create_in_dir(&dir, schema())?")
-        if not (0 <= mark < publication < create):
-            problems.append(
-                "catalog marker is not created in the private temp dir before the "
-                f"NOREPLACE publication and index creation (mark={mark}, "
-                f"publication={publication}, create={create})"
-            )
-        if "fs::rename(" in obtain:
-            problems.append("search catalog falls back to replacing fs::rename")
-        guard = EXISTS_GUARD_RE.search(obtain)
-        if guard:
-            problems.append(
-                "search catalog publication uses an existence check as a guard: "
-                f"{guard.group(0)!r}"
-            )
+    if build.find("slot::create(") > build.find("Index::create("):
+        problems.append("catalog index created before publication")
+    need_body(problems, "durable::needs_wake", squash(fn_body(durable, "needs_wake")),
+              ("recovery::enqueue(slot, RESCAN)",))
     test_body(durable_raw, "lost_events_invalidate_only_the_affected_generation", (
         "let scan = || obtain(root.path(), cache.path(), false, false, false, &|| false);",
         'let slot = fs::File::open(cache.path().join("catalog-v3"))?;',
@@ -408,7 +470,11 @@ def namespace_problems(namespace: str) -> list[str]:
         "absolute(path, flags, 0).map(File::from)",
     ))
     need_body(problems, "namespace::absolute", squash(fn_body(namespace, "absolute")), (
-        "openat2(", "CWD,", "path,",
+        "resolve_absolute(path, flags, mode, false)",
+    ))
+    need_body(problems, "namespace::resolve_absolute", squash(fn_body(namespace, "resolve_absolute")), (
+        'openat2( CWD, c"/",', "openat2(&root, path, flags, mode, mask)",
+        "ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS",
         "OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC",
         "ResolveFlags::NO_MAGICLINKS",
     ))
@@ -458,9 +524,13 @@ def trash_root_problems(location: str, trash: str, safety_raw: str,
               squash(fn_body(location, "create_private_directory")), (
         "let parent_dir = open_private_dir(parent)?;",
         "private_dir_meta(&parent_dir, parent)?;",
+        "create_private_at(&parent_dir, path)",
+    ))
+    need_body(problems, "trash create_private_at()", squash(fn_body(location, "create_private_at")), (
+        "rustix::fs::OFlags::NOFOLLOW", "rustix::fs::Mode::from_bits_retain(0o700)",
         "rustix::fs::mkdirat(",
         "Err(rustix::io::Errno::EXIST) =>",
-        "crate::namespace::beneath(&parent_dir, cname.as_c_str(), flags, rustix::fs::Mode::empty())",
+        "crate::namespace::beneath(parent_dir, cname.as_c_str(), flags, rustix::fs::Mode::empty())",
         "private_dir_meta(&dir, path)?;",
         "make_private_fd(&dir, path)?;",
         "ensure_layout_fd(&dir, path)",
@@ -469,12 +539,22 @@ def trash_root_problems(location: str, trash: str, safety_raw: str,
               squash(fn_body(trash, "open_directory")), (
         "crate::namespace::entry(path.as_os_str().as_encoded_bytes(), libc::O_PATH | libc::O_DIRECTORY)",
     ))
+    need_body(problems, "trash child_directory()", squash(fn_body(trash, "child_directory")), (
+        "crate::namespace::opened(root, name, libc::O_DIRECTORY | libc::O_NOFOLLOW, 0)",
+    ))
+    need_body(problems, "trash verify_layout()", squash(fn_body(trash, "verify_layout")), (
+        "location::checked_root(path, current_uid())?",
+        'observe_source(&current, b"", uri)? != observe_source(root, b"", uri)?',
+        'observe_source(root, b"info", uri)? != observe_source(info, b"", uri)?',
+        'observe_source(root, b"files", uri)? != observe_source(files, b"", uri)?',
+        "return Err(VfsError::SourceChanged",
+    ))
     need_body(problems, "trash trash_impl() descriptors",
               squash(fn_body(trash, "trash_impl")), (
-        "let claim_dir = crate::namespace::entry(", "info_dir.as_os_str().as_encoded_bytes(),",
-        "libc::O_DIRECTORY | libc::O_NOFOLLOW",
-        "let target_dir = trash_directory(&files_dir)?;",
-        "let current_info = trash_directory(&info_dir)?;",
+        "let root = location::checked_root(&location.root, current_uid())?;",
+        'let claim_dir = child_directory(&root, c"info", &info_dir)?;',
+        'let target_dir = child_directory(&root, c"files", &files_dir)?;',
+        "verify_layout(&location.root, &root, &claim_dir, &target_dir, &uri)?;",
         "let parent = crate::namespace::open(parent_bytes, &uri).map_err(source_error)?;",
     ))
     for label, text in (("trash/location.rs", location), ("trash.rs", trash)):
@@ -523,49 +603,50 @@ def trash_root_problems(location: str, trash: str, safety_raw: str,
 
 def known_hosts_problems(auth: str, sftp_raw: str) -> list[str]:
     problems: list[str] = []
-    remember = squash(fn_body(auth, "remember_key"))
-    need_body(problems, "storage remember_key()", remember, (
-        "let path = app_hosts()?;",
-        "if !path.is_absolute()",
-        "std::fs::create_dir_all(directory)",
-        "rustix::fs::flock(&dir, rustix::fs::FlockOperation::NonBlockingLockExclusive)",
-        "let trusted = known_keys(host, port)?;",
-        'return if trusted.contains(key) { Ok(()) } else { Err(crate::StorageError::HostKey) };',
-        ".write(true)",
-        ".create_new(true)",
-        ".mode(0o600)",
-        "rustix::fs::OFlags::NOFOLLOW.bits()",
-        "rustix::fs::OFlags::CLOEXEC.bits()",
-        ".open(&path)",
-        "Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists =>",
-        ".append(true)",
-        "file.write_all(line.as_bytes())",
-        "file.sync_all()",
-        "dir.sync_all()",
+    need_body(problems, "storage roots()", squash(fn_body(auth, "roots")), (
+        "if !home.is_absolute()", 'crate::profile::paths()?.data.join("hics-files")',
     ))
-    if remember:
-        create = remember.find(".create_new(true)")
-        exists = remember.find("ErrorKind::AlreadyExists")
-        append = remember.find(".append(true)")
-        write = remember.find("file.write_all(line.as_bytes())")
-        if not (0 <= create < exists < append < write):
-            problems.append(
-                "known_hosts must try O_EXCL create before the AlreadyExists append "
-                f"and write (create={create}, exists={exists}, append={append}, "
-                f"write={write})"
-            )
-        for forbidden in (
-            "try_exists",
-            ".exists(",
-            ".persist",
-            "fs::rename(",
-            ".truncate(",
-            ".create(true)",
-        ):
-            if forbidden in remember:
-                problems.append(
-                    f"remember_key uses forbidden replace/existence primitive {forbidden!r}"
-                )
+    need_body(problems, "storage directory()", squash(fn_body(auth, "directory")), (
+        "state_directory(path, create)",
+    ))
+    need_body(problems, "storage remember_key()", squash(fn_body(auth, "remember_key")), (
+        "let (app, ssh) = roots(host)?;", "remember(&app, &ssh, host, port, key)",
+    ))
+    need_body(problems, "storage open()", squash(fn_body(auth, "open")), (
+        "fs::openat2( dir, NAME, flags | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOFOLLOW, mode, RESOLVE,",
+    ))
+    need_body(problems, "storage trust file", squash(auth), (
+        'const NAME: &str = "known_hosts";',
+        "ResolveFlags::BENEATH.union(ResolveFlags::NO_MAGICLINKS).union(ResolveFlags::NO_SYMLINKS)",
+    ))
+    need_body(problems, "storage load()", squash(fn_body(auth, "load")), (
+        "open(dir, OFlags::RDONLY, Mode::empty())", "Err(Errno::NOENT) => return Ok(None)",
+        "Err(_) => return Err(HostKey)", "!before.is_file() || before.len() > LIMIT",
+    ))
+    remember = squash(fn_body(auth, "remember"))
+    append = squash(fn_body(auth, "append"))
+    if not publication_valid(remember, (
+        "directory(app, true)?.ok_or(HostKey)?",
+        "fs::flock(&dir, fs::FlockOperation::NonBlockingLockExclusive)",
+        "let local = Source::load(&dir)?;",
+        "let trusted = lookup(local.as_ref(), ssh, host, port)?;",
+        "return if trusted.contains(key) { Ok(()) } else { Err(HostKey) };",
+        "append(&dir, local.as_ref(), line.as_bytes())",
+    )):
+        problems.append("known_hosts must recheck trust under the directory lock before append")
+    if not publication_valid(append, (
+        "if let Some(source) = local {",
+        "open(dir, OFlags::WRONLY | OFlags::APPEND, Mode::empty())",
+        "current.nlink() != 1 || stamp(&current) != stamp(&source.before)",
+        "return Err(HostKey);", "} else {",
+        "open(dir, OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL, Mode::RUSR | Mode::WUSR)",
+        ".map_err(|_| HostKey)?;", "output.write_all(&record)", "output.sync_all()", "dir.sync_all()",
+    )):
+        problems.append("known_hosts requires verified append or exclusive create and both syncs")
+    for forbidden in ("try_exists", ".exists(", ".persist", "fs::rename(", ".truncate(",
+                      ".create(true)", "OFlags::TRUNC"):
+        if forbidden in remember + append + squash(fn_body(auth, "open")):
+            problems.append(f"known_hosts uses forbidden primitive {forbidden!r}")
     test_body(sftp_raw, "exercise", (
         'assert_eq!( login("local-fixture").await.err().map(hics_fm_storage::StorageError::code), Some("hostKey") );',
         "let (_, quota) = confirm(CertificateChoice::new(&digest, false)).await?;",
@@ -591,7 +672,10 @@ def trash_sizes_problems(sizes: str, sizes_test_raw: str) -> list[str]:
         "named.st_nlink != 1", "verify(&file).and_then(",
 
         "let target = location.root.join(FILE_NAME);",
-        'format!(".directorysizes.{}.tmp", std::process::id())',
+        "let nonce = crate::namespace::nonce()",
+        'format!(".directorysizes.{:032x}.tmp", u128::from_le_bytes(nonce))',
+        'crate::namespace::beneath(dir, ".", OFlags::WRONLY | OFlags::TMPFILE, mode)',
+        'rustix::fs::linkat(&file, "", dir, temporary.as_str(), AtFlags::EMPTY_PATH)?;',
         "crate::namespace::beneath(",
         "OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW",
         "file.write_all(body.as_bytes())",
@@ -626,7 +710,6 @@ def self_tests(root: Path, report: Report) -> None:
     trash_raw = (read_text(root / TRASH) + "\n" + read_text((root / TRASH).with_suffix("") / "publish.rs") + "\n" + read_text((root / TRASH).with_suffix("") / "manage.rs") + "\n" + read_text((root / TRASH).with_suffix("") / "listing.rs") + "\n" + read_text((root / TRASH).with_suffix("") / "portal.rs"))
     location_raw = read_text(root / TRASH_LOCATION)
     sizes_raw = read_text(root / TRASH_SIZES)
-    durable_raw = read_text(root / SEARCH_DURABLE)
     auth_raw = read_text(root / STORAGE_AUTH)
 
     test_create = read_text(root / TEST_CREATE_FILE)
@@ -636,6 +719,33 @@ def self_tests(root: Path, report: Report) -> None:
     trash_test_raw = read_text(root / TEST_TRASH)
     sizes_test_raw = read_text(root / TEST_TRASH_SIZES)
     sftp_raw = read_text(root / SFTP_ACCEPTANCE)
+
+    example = ('fn before() { fs::rename(a, b); }\n'
+               '#[test]\nfn fixture() { if true { fs::create_dir_all(dir); } }\n'
+               'fn after() { fs::rename(c, d); }')
+    cleaned = production_rust(example)
+    report.check("REQ-SEC-023", "negative-control-standalone-test-boundary",
+                 cleaned.count("fs::rename(") == 2 and "create_dir_all" not in cleaned,
+                 "standalone test omitted and adjacent production calls retained", cleaned)
+    bad = rename_raw.replace("libc::RENAME_NOREPLACE", "0")
+    found = create_rename_problems(
+        production_rust(create_raw), production_rust(bad), production_rust(copy_raw),
+        production_rust(trash_raw), test_create, test_rename, test_no_clobber,
+    )
+    report.check("REQ-SEC-023", "negative-control-rename-perform",
+                 bad != rename_raw and any("RENAME_NOREPLACE" in issue for issue in found),
+                 "removing the atomic rename flag is rejected", str(found))
+    bad = trash_raw.replace("verify_layout(&location.root, &root, &claim_dir, &target_dir, &uri)?;", "")
+    found = trash_root_problems(production_rust(location_raw), production_rust(bad),
+                                  safety_raw, trash_test_raw)
+    report.check("REQ-SEC-023", "negative-control-trash-layout",
+                 bad != trash_raw and any("verify_layout" in issue for issue in found),
+                 "skipping descriptor identity checks is rejected", str(found))
+    bad = auth_raw.replace("stamp(&current) != stamp(&source.before)", "false")
+    found = known_hosts_problems(production_rust(bad), sftp_raw)
+    report.check("REQ-SEC-023", "negative-control-known-hosts-replacement",
+                 bad != auth_raw and any("verified append" in issue for issue in found),
+                 "unchecked append after trust-file replacement is rejected", str(found))
 
     bad = create_raw.replace(
         "libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW",
@@ -700,19 +810,6 @@ def self_tests(root: Path, report: Report) -> None:
         f"mutation={bad != trash_raw}; problems={found[:4]}",
     )
 
-    bad = durable_raw.replace(
-        "rustix::fs::RenameFlags::NOREPLACE,",
-        "rustix::fs::RenameFlags::EXCHANGE,",
-        1,
-    )
-    found = catalog_problems(production_rust(bad), bad)
-    report.check(
-        "REQ-SEC-023", "negative-control-search-catalog-noreplace",
-        bad != durable_raw and bool(found),
-        "changing catalog publication from RENAME_NOREPLACE is rejected by the search oracle",
-        f"mutation={bad != durable_raw}; problems={found[:4]}",
-    )
-
     namespace = production_rust(read_text(root / NAMESPACE))
     for flag in ("OFlags::CLOEXEC", "ResolveFlags::NO_MAGICLINKS"):
         bad = namespace.replace(flag, "Default::default()")
@@ -737,7 +834,7 @@ def self_tests(root: Path, report: Report) -> None:
         f"mutation={bad != location_raw}; problems={found[:4]}",
     )
 
-    bad = auth_raw.replace(".create_new(true)", ".create(true)", 1)
+    bad = auth_raw.replace("OFlags::CREATE | OFlags::EXCL", "OFlags::CREATE", 1)
     found = known_hosts_problems(production_rust(bad), sftp_raw)
     report.check(
         "REQ-SEC-023", "negative-control-known-hosts-o-excl",
@@ -797,9 +894,25 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     sftp_raw = read_text(root / SFTP_ACCEPTANCE)
     durable_raw = read_text(root / SEARCH_DURABLE)
 
+    mkdir = production_rust(read_text(root / LOCAL / "mkdir.rs"))
     problems = create_rename_problems(
         create, rename, copy, trash, test_create, test_rename, test_no_clobber,
     )
+    need_body(problems, "mkdir::dispatch", squash(fn_body(mkdir, "dispatch")), (
+        "perform(target, parent, mode, creation, || cx.blocking_copy_step())",
+        "crate::mounted_read::mkdir::request(uri, mode, creation, context).await",
+    ))
+    if not publication_valid(squash(fn_body(mkdir, "perform")), (
+        "if let Some(expected_parent) = creation.expected()", "crate::sys::stat_at(",
+        "expected_parent.matches_observation(id)", "return Err(VfsError::DestinationChanged { uri })",
+        "authorize()?;", "if let Creation::File(_) = creation",
+        "crate::create_file::publish(uri, &parent, &name, mode, &sync)",
+    )):
+        problems.append("file publication must follow the pinned parent identity check")
+    for worker in ("mkdir", "rename"):
+        source = production_rust(read_text(root / LOCAL / "mounted_read" / (worker + ".rs")))
+        need_body(problems, worker + " worker", squash(fn_body(source, "serve")),
+                  (f"crate::{worker}::perform(",))
     report.check(
         "REQ-SEC-023", "exclusive-create-and-noreplace-move",
         not problems,
@@ -813,15 +926,16 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         "; ".join(problems[:10]),
     )
 
+    check_publications(root, report, run_self_test)
     problems = catalog_problems(durable, durable_raw)
     report.check(
         "REQ-SEC-023", "search-catalog-published-with-noreplace",
         not problems,
         "durable::obtain holds the exclusive index lock, creates the marker with "
-        "File::create_new inside a private .catalog-* temp directory, then publishes the "
+        "OFlags::EXCL inside a private .catalog-* staging directory, then publishes the "
         "catalog/text slot with rustix renameat_with(RenameFlags::NOREPLACE) and maps a "
-        "failure to an error before Index::create_in_dir; no existence guard or replacing "
-        "fs::rename in obtain; lost_events_invalidate_only_the_affected_generation exercises "
+        "failure to an error before Index::create; no existence guard or replacing "
+        "fs::rename in slot::create; lost_events_invalidate_only_the_affected_generation exercises "
         "obtain publication and reuse. Residual: no deterministic concurrent catalog publisher test",
         "; ".join(problems[:10]),
     )
@@ -845,8 +959,8 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         "REQ-SEC-023", "known-hosts-exclusive-create-then-append",
         not problems,
         "remember_key takes a nonblocking exclusive flock on the directory, rechecks "
-        "known_keys, creates known_hosts with beneath + NOFOLLOW/CLOEXEC + mode 0600, and "
-        "only on AlreadyExists opens append + NOFOLLOW/CLOEXEC, writes the key, then fsyncs "
+        "trust, creates absent known_hosts with beneath + NOFOLLOW/CLOEXEC + mode 0600, and "
+        "verifies the existing inode before append, writes the key, then fsyncs "
         "the file and directory; no try_exists guard or replace primitive. The SFTP example "
         "asserts first-use confirmation writes data/hics-files/known_hosts and a changed key "
         "is refused. Residual: append-to-existing-file branch is source-verified, not separately raced",
@@ -857,7 +971,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     report.check(
         "REQ-SEC-023", "trash-sizes-exclusive-temporary",
         not problems,
-        "trash_sizes::write creates the pid-suffixed .directorysizes.*.tmp with beneath "
+        "trash_sizes::write uses O_TMPFILE and linkat or a nonce-named temporary file "
         "(O_EXCL), writes and fsyncs it, atomically renames it over directorysizes, and removes "
         "the temporary on error; no existence-check guard; the atomic-write regression test "
         "round-trips the cache and asserts no temporary remains. Final atomic replacement of "

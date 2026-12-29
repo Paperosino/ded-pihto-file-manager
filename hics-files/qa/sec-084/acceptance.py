@@ -538,7 +538,7 @@ def backends_problems(app_block: str, cli_block: str, app_cargo: str,
 
     app_required = (
         'gvfs = ["hics-fm-qt/gvfs"]',
-        'default = ["archive-rar", "native-sftp", "gvfs"]',
+        'default = ["archive-rar", "native-sftp", "gvfs", "media-preview"]',
     )
     cli_required = (
         'gvfs = ["dep:hics-fm-backend-gvfs"]',
@@ -968,6 +968,38 @@ def self_tests(root: Path, report: Report) -> None:
             f"in-memory mutation rejected: {description}",
             f"mutation applied={changed}; findings={findings[:3]}",
         )
+
+    for name, old, new in (
+        ("rss-field", ".split_whitespace().nth(1)", ".split_whitespace().nth(0)"),
+        ("mount-count", "v.lines().count()", "v"),
+        ("excluded-secrets", "secrets: excluded", "secrets: included"),
+        ("home-redaction", "home: ~", "home: /tmp"),
+        ("kernel-path", "/proc/sys/kernel/osrelease", "/home/user/kernel"),
+    ):
+        changed = app_block.replace(old, new)
+        negative_control("negative-control-" + name, changed != app_block,
+                         diagnosis_fields_problems("app", changed), f"changing {old}")
+    changed = app_block.replace("device/vendor", "device/serial")
+    negative_control("negative-control-sysfs-attribute", changed != app_block,
+                     sysfs_device_problems("app", changed), "reading a DRM serial number")
+    changed = build_raw.replace(".filter(|out| out.status.success())", "")
+    negative_control("negative-control-qmake-status", changed != build_raw,
+                     qt_build_problems(changed), "accepting unsuccessful qmake output")
+
+    expected = dict(version="0.1.0", kernel="6.8.0", filesystems="ext4, proc",
+                    gpus="none", qt="6.12.0")
+    for mode, qt, backends in (("app", "6.12.0", "local, archive, storage, gvfs"),
+                               ("cli", "not linked in CLI", "local, archive")):
+        text = synthetic_report(dict(qt=qt, backends=backends))
+        if mode == "cli":
+            text = text.replace("preview isolation: seccomp+landlock\n", "")
+        fields, errors = parse_report(text, mode)
+        clean = errors + report_value_problems(mode, fields, expected, 1, 1)
+        for key, wrong in (("qt", "6.9.0"), ("backends", "local, archive, storage"
+                                            if mode == "cli" else "local, archive")):
+            findings = report_value_problems(mode, fields | {key: wrong}, expected, 1, 1)
+            negative_control(f"negative-control-{mode}-{key}-mismatch", not clean,
+                             findings, f"invalid {mode} {key} with a valid control")
 
     kernel_read = 'let kernel = std::fs::read_to_string("/proc/sys/kernel/osrelease")'
     mutated = app_raw.replace(
