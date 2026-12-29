@@ -372,6 +372,9 @@ impl Extraction {
         ctx: &OpContext,
         staged: &mut std::collections::VecDeque<Result<File>>,
     ) -> Result<()> {
+        // STORE verification is sequential. Retain at most one member's
+        // scratch space in this window; only files enter the sync queue.
+        let mut scratch = Vec::new();
         for step in steps {
             let Some(index) = step.member else { break };
             let record =
@@ -403,7 +406,7 @@ impl Extraction {
             };
             let result = self
                 .archive
-                .write_unpublished(index, &mut file, ctx)
+                .write_with_scratch(index, &mut file, ctx, &mut scratch)
                 .and_then(|()| set_time(&file, modified))
                 .map(|()| file);
             let stop = result.is_err();
@@ -532,7 +535,16 @@ impl Extraction {
 
 impl Archive {
     fn write_unpublished(&mut self, index: usize, file: &mut File, ctx: &OpContext) -> Result<()> {
-        use std::os::unix::fs::FileExt;
+        self.write_with_scratch(index, file, ctx, &mut Vec::new())
+    }
+
+    fn write_with_scratch(
+        &mut self,
+        index: usize,
+        file: &mut File,
+        ctx: &OpContext,
+        scratch: &mut Vec<u8>,
+    ) -> Result<()> {
         let r = self.records.get(index).ok_or(Error::Invalid("invalid archive range"))?;
         // Nested offsets refer to the in-memory container, never the outer fd.
         if !self.snapshot
@@ -566,27 +578,42 @@ impl Archive {
                 // Verify the exact destination bytes before linking. No second
                 // source read and no userspace write for the transfer.
                 if let Some(expected) = r.crc {
-                    let mut crc = crc32fast::Hasher::new();
-                    let mut block = vec![0; self.chunk.min(usize::try_from(r.size)?)];
-                    let mut at = 0;
-                    while at < r.size {
-                        ctx.check()?;
-                        let n = block.len().min(usize::try_from(r.size - at)?);
-                        let chunk =
-                            block.get_mut(..n).ok_or(Error::Invalid("invalid archive range"))?;
-                        file.read_exact_at(chunk, at)?;
-                        crc.update(chunk);
-                        at += u64::try_from(n)?;
-                    }
-                    if crc.finalize() != expected {
-                        return invalid("ZIP entry size or CRC mismatch");
-                    }
+                    verify_stored(file, r.size, expected, self.chunk, ctx, scratch)?;
                 }
                 return Ok(());
             }
         }
         Self::stream(&mut *self.input, r, self.boundary, self.chunk, Some(ctx), file)
     }
+}
+
+fn verify_stored(
+    file: &File,
+    size: u64,
+    expected: u32,
+    chunk: usize,
+    ctx: &OpContext,
+    scratch: &mut Vec<u8>,
+) -> Result<()> {
+    use std::os::unix::fs::FileExt;
+    let mut crc = crc32fast::Hasher::new();
+    let limit = chunk.min(usize::try_from(size)?);
+    if scratch.len() < limit {
+        *scratch = vec![0; limit];
+    }
+    let mut at = 0;
+    while at < size {
+        ctx.check()?;
+        let n = limit.min(usize::try_from(size - at)?);
+        let bytes = scratch.get_mut(..n).ok_or(Error::Invalid("invalid archive range"))?;
+        file.read_exact_at(bytes, at)?;
+        crc.update(bytes);
+        at += u64::try_from(n)?;
+    }
+    if crc.finalize() != expected {
+        return invalid("ZIP entry size or CRC mismatch");
+    }
+    Ok(())
 }
 
 // Each anonymous inode needs its own successful fsync. Overlap independent
@@ -696,6 +723,42 @@ fn named_member(parent: &File) -> Result<(File, String)> {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn small_store_reuses_space_without_reusing_bytes_or_crc() -> Result<()> {
+        use std::os::unix::fs::FileExt;
+        let ctx = OpContext::new(hics_fm_core::DirGeneration(1));
+        let file = tempfile::tempfile()?;
+        let mut scratch = Vec::new();
+        let data = [0x5a; 4096];
+        file.write_all_at(&data, 0)?;
+        verify_stored(&file, 4096, crc32fast::hash(&data), 4096, &ctx, &mut scratch)?;
+        let allocation = scratch.as_ptr();
+        for bytes in [b"new tail".as_slice(), b"", b"abcdefg"] {
+            file.set_len(0)?;
+            file.write_all_at(bytes, 0)?;
+            let size = u64::try_from(bytes.len())?;
+            verify_stored(&file, size, crc32fast::hash(bytes), 3, &ctx, &mut scratch)?;
+            assert_eq!(scratch.as_ptr(), allocation);
+            assert_eq!(scratch.len(), 4096);
+        }
+        let expected = crc32fast::hash(b"abcdefg");
+        file.write_all_at(b"x", 6)?;
+        assert!(
+            matches!(
+                verify_stored(&file, 7, expected, 3, &ctx, &mut scratch),
+                Err(Error::Invalid("ZIP entry size or CRC mismatch"))
+            ),
+            "corrupt last byte passed CRC"
+        );
+        file.set_len(6)?;
+        assert!(
+            matches!(verify_stored(&file, 7, expected, 3, &ctx, &mut scratch),
+                     Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof),
+            "short destination reused a byte from the previous member"
+        );
+        Ok(())
+    }
 
     #[test]
     fn sync_window_visits_each_inode_once_before_returning() -> Result<()> {
