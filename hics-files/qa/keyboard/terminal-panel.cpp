@@ -46,7 +46,18 @@ static void run(QQuickWindow *window, QAbstractItemModel *model) {
     key(Qt::Key_Home);
     key(Qt::Key_Return);
     wait([&] { return atTarget() && view->hasActiveFocus(); }, "enter child");
-    if (route == "external") {
+    if (route == "missing") {
+        check(!panel(), "panel unexpectedly loaded");
+        key(Qt::Key_T, Qt::ControlModifier | Qt::AltModifier);
+        wait([&] {
+            auto *label = window->findChild<QQuickItem *>("trashErrorLabel");
+            return label && label->isVisible() && label->width() > 0 && label->height() > 0 &&
+                   label->property("text").toString() ==
+                       QStringLiteral("The terminal panel requires QMLTermWidget 2.0 for Qt 6.");
+        }, "visible missing-module explanation");
+        check(!panel() && atTarget() && view->hasActiveFocus(), "missing module keeps view focus");
+        check(window->grabWindow().save("/work/missing.png"), "missing module frame");
+    } else if (route == "external") {
         key(Qt::Key_F4, Qt::ShiftModifier);
         wait([&] { return receipt("external.cwd") == target + '\n'; }, "kitty PTY cwd");
         const auto pid = receipt("kitty.pid").trimmed();
@@ -67,7 +78,38 @@ static void run(QQuickWindow *window, QAbstractItemModel *model) {
         for (auto k : {Qt::Key_P, Qt::Key_R, Qt::Key_O, Qt::Key_O, Qt::Key_F, Qt::Key_Return})
             key(k);
         wait([&] { return receipt("typed.cwd") == target + '\n'; }, "shell accepted proof");
-        check(focused() && window->grabWindow().save("/work/panel.png"), "panel frame");
+        // The shell can write the receipt before the PTY output is painted.
+        // Look for both coloured cells and their contrasting glyphs in the same row.
+        QImage frame;
+        wait([&] {
+            if (!focused())
+                return false;
+            frame = window->grabWindow();
+            const auto corner = panel()->mapToScene(QPointF(0, 0));
+            const auto ratio = frame.devicePixelRatio();
+            const QRect area = QRectF(corner * ratio, panel()->size() * ratio).toAlignedRect()
+                                   .intersected(frame.rect());
+            for (int y = area.top(); y <= area.bottom(); ++y) {
+                int red = 0, green = 0, light = 0, dark = 0, litInside = 0, darkInside = 0;
+                for (int x = area.left(); x <= area.right(); ++x) {
+                    const auto c = frame.pixelColor(x, y);
+                    if (!green && c.red() > c.green() + 60 && c.red() > c.blue() + 40) {
+                        ++red;
+                        litInside = light;
+                    } else if (red >= 20 && c.green() > c.red() + 45 && c.green() > c.blue() + 30) {
+                        ++green;
+                        darkInside = dark;
+                    } else if (red && !green && c.lightness() > 200)
+                        ++light;
+                    else if (green && c.lightness() < 65)
+                        ++dark;
+                }
+                if (red >= 20 && green >= 20 && litInside >= 3 && darkInside >= 3)
+                    return true;
+            }
+            return false;
+        }, "visible terminal command output");
+        check(frame.save("/work/panel.png"), "panel frame");
         key(Qt::Key_T, toggle);
         wait([&] { return !visible() && view->hasActiveFocus() && atTarget(); }, "hide and restore");
         check(window->grabWindow().save("/work/closed.png"), "closed frame");

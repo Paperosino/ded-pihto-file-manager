@@ -8,12 +8,16 @@ route=$3
 display=()
 case "$route" in
     panel)
+        if [[ -z ${4:-} && -n ${HICS_FM_QMLTERM_ROOT:-} ]]; then
+            set -- "$1" "$2" "$3" "$HICS_FM_QMLTERM_ROOT"
+        fi
         if [[ -n ${4:-} ]]; then
             module=$(realpath -e "$4/QMLTermWidget")
             test -s "$module/qmldir" && test -s "$module/libqmltermwidget.so" || exit 2
             display=(--ro-bind "$module" /imports/QMLTermWidget)
         fi
         ;;
+    missing) ;;
     external)
         [[ -S "$4" && -x /usr/bin/kitty ]] || { echo "need isolated QA Wayland socket and kitty" >&2; exit 2; }
         display=(--ro-bind "$4" /work/run/wayland-qa)
@@ -38,6 +42,7 @@ EOF
 cat > "$base/shell" <<'EOF'
 #!/usr/bin/bash
 set -eu
+touch /work/launched
 [[ -t 0 && -t 1 ]]
 if [[ $ROUTE == external ]]; then
     [[ $(<"/proc/$PPID/comm") == kitty ]]
@@ -49,7 +54,11 @@ exec /usr/bin/bash --noprofile --rcfile /work/rc -i
 EOF
 chmod 700 "$base/shell"
 cat > "$base/rc" <<'EOF'
-proof() { first=$BASHPID; pwd -P > /work/typed.cwd; }
+proof() {
+    first=$BASHPID
+    printf '\033[41;97mDPFM 71\033[42;30m READY \033[0m\n'
+    pwd -P > /work/typed.cwd
+}
 again() { [[ ${first:-} == "$BASHPID" ]] && pwd -P > /work/resumed.cwd; }
 pwd -P > /work/start.cwd
 EOF
@@ -70,10 +79,16 @@ timeout 45 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/probe.log" >&2; then exit 1; fi
 sha256sum --quiet -c "$base/inputs.sha256"
 test "$(grep -Fxc "PASS terminal $route" "$base/probe.log")" = 1
-if [[ $route == panel ]]; then
+if [[ $route == missing ]]; then
+    [[ -s "$base/missing.png" && ! -e "$base/launched" ]] || exit 1
+elif [[ $route == panel ]]; then
     test -s "$base/panel.png" && test -s "$base/closed.png" || exit 1
     printf '%s\n' '/work/home/target #71' | cmp - "$base/start.cwd"
     cmp "$base/start.cwd" "$base/typed.cwd"
     cmp "$base/start.cwd" "$base/resumed.cwd"
 fi
-echo "PASS terminal $route"
+if [[ $route == panel ]]; then
+    echo "PASS terminal panel visible-output cwd same-shell focus"
+else
+    echo "PASS terminal $route"
+fi

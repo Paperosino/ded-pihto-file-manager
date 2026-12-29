@@ -563,6 +563,9 @@ def audit_script(stage,text):
                           "PASS ten unsafe ZIP refusals and intact sentinel"])
     elif stage=="script:startup-orphans":
         exact_lines(text,["PASS GUI startup moved only expired journal-owned stage to trash"])
+    elif stage=="script:keyboard-terminal":
+        require(text.splitlines() == ["PASS terminal panel visible-output cwd same-shell focus"],
+                "missing or duplicated terminal panel evidence")
     elif stage=="script:keyboard-workflows":
         require(text.splitlines() == ["PASS keyboard workflows 4 suites"],
                 "incomplete or duplicated keyboard workflow summary")
@@ -1677,6 +1680,7 @@ def commands(out,binary,cases,selected,base):
         "script:startup-orphans":["bash","qa/archive-undo/startup.sh",binary,binary.with_name("hics-fm-cli"),out/"startup-orphans"],
         "script:keyboard-workflows":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-workflows","workflows"],
         "script:keyboard-functional":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-functional"],
+        "script:keyboard-terminal":["bash","qa/keyboard/terminal-panel.sh",binary,out/"keyboard-terminal","panel"],
         "script:keyboard-extended":["bash","qa/keyboard/extended.sh",binary,out/"keyboard-extended"],
         "script:keyboard-routes":["bash","qa/keyboard/all.sh",binary,out/"keyboard-routes"],
         "script:keyboard-live":["bash","qa/keyboard/live-gate.sh",binary,out/"keyboard-live"],

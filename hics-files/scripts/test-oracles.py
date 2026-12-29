@@ -195,6 +195,16 @@ class Oracles(unittest.TestCase):
         with self.assertRaises(ValueError):
             cli.execute(None, plans, "development", "HEAD", cache=object(), batch_rust=True)
 
+    def test_terminal_panel_requires_its_own_pty_and_frame(self):
+        stage = "script:keyboard-terminal"
+        self.assertIn(stage, rules.plan("REQ-KBD-001", {"criteria": []}, [])["stages"])
+        marker = "PASS terminal panel visible-output cwd same-shell focus"
+        cli.audit_script(stage, marker)
+        for bad in ("", "PASS terminal external", "PASS terminal missing", "PASS terminal panel",
+                    marker + "\n" + marker, marker + "\nFAIL late"):
+            with self.assertRaises(ValueError):
+                cli.audit_script(stage, bad)
+
     def test_extended_controls_and_route_inventory(self):
         import runpy
         keymap = runpy.run_path("qa/keyboard/keymap.py")

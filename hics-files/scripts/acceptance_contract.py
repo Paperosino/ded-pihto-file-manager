@@ -627,7 +627,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-qt:mount_signals::tests::repeated_kernel_failures_cap_backoff",
             "rust:hics-fm-backend-local:volume::tests::remount_and_expiry_prevent_stale_probe_hits"),
         "REQ-VFS-107": ("script:mount-probe-app","gui:STORAGE"),
-        "REQ-KBD-001": ("script:address-web","script:address-reject","gui:FILTER","gui:KEYS","gui:PALETTE"),
+        "REQ-KBD-001": ("script:keyboard-terminal","script:address-web","script:address-reject","gui:FILTER","gui:KEYS","gui:PALETTE"),
         "REQ-THM-066": ("script:atlas-scene","script:atlas-window","script:atlas-grid",
             "rust:hics-fm-qt:preview::thumbnail_jobs::tests::row_revision_separates_inflight_decodes"),
         "REQ-UX-003": ("script:listing-cancel","script:trash-cancel","gui:TRASH",
