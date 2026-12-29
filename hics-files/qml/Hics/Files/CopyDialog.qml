@@ -412,9 +412,13 @@ Dialog {
                     compact: dialog.width < 560
                     visible: dialog.canCompare && dialog.conflictsLeft > 0
                     objectName: "copyCompare"
-                    text: !dialog.comparing ? qsTr("Compare") : job.conflictDetail.length ?
-                                              qsTr("Hide comparison") : qsTranslate("PropertiesDialog", "Cancel")
-                    symbol: dialog.comparing && !job.conflictDetail.length ? "close" : "compare_arrows"
+                    text: !dialog.comparing ? qsTr("Compare") : job.conflictDetail.length ? qsTr(
+                                                                                                "Hide comparison") :
+                                                                                            qsTranslate(
+                                                                                                "PropertiesDialog",
+                                                                                                "Cancel")
+                    symbol: dialog.comparing && !job.conflictDetail.length ? "close" :
+                                                                             "compare_arrows"
                 }
                 ToolbarButton {
                     onClicked: dialog.showComparison(dialog.pairIndex - 1)

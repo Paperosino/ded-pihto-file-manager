@@ -1016,7 +1016,8 @@ FocusScope {
                     }
                     Connections {
                         function onRefreshVisibleThumbnails() {
-                            if (!card.thumbnailAdmitted || gallery.directoryModel.isDirectoryRow(card.index))
+                            if (!card.thumbnailAdmitted || gallery.directoryModel.isDirectoryRow(
+                                        card.index))
                                 return;
                             ribbonThumbnail.pendingUri = card.entryUri;
                             ribbonThumbnail.item?.schedule();
@@ -1065,7 +1066,7 @@ FocusScope {
                                         return;
                                     if (ribbonThumbnail.pendingUri === card.entryUri) {
                                         ribbonThumbnail.pendingUri = "";
-                                        refreshThumbnail(card.entryUri);
+                                        thumb.refreshThumbnail(card.entryUri);
                                     } else {
                                         inspectThumbnail(card.entryUri);
                                     }

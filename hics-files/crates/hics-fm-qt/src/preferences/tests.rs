@@ -147,6 +147,49 @@ fn invalid_config_repair_preserves_unknown_keys() -> TestResult {
 }
 
 #[test]
+fn preset_stop_after_staging_preserves_original_and_allows_retry() -> TestResult {
+    use std::os::unix::fs::MetadataExt;
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("config.toml");
+    let original = br#"version = 1
+[ops]
+rename_presets = [{ name = "P", spec = { pattern = "old" }, future_meta = 7 }]
+"#;
+    for spec in [Some(r#"{"pattern":"fresh"}"#), None] {
+        fs::write(&path, original)?;
+        let inode = path.metadata()?.ino();
+        let change = || Some(("P".into(), spec.map(String::from)));
+        let staged = || {
+            fs::read_dir(temp.path()).is_ok_and(|mut dir| {
+                dir.any(|entry| {
+                    entry.is_ok_and(|e| {
+                        e.file_name().as_encoded_bytes().starts_with(b".hics-pending-")
+                            && e.metadata().is_ok_and(|meta| meta.len() > 0)
+                    })
+                })
+            })
+        };
+        let result = rename_presets_until(&path, change(), &staged);
+        assert!(
+            matches!(&result, Err(error) if error.code == "cancelled"),
+            "preset {spec:?} passed staging without stopping: {result:?}"
+        );
+        assert_eq!(fs::read(&path)?, original);
+        assert_eq!(path.metadata()?.ino(), inode);
+        assert_eq!(fs::read_dir(temp.path())?.count(), 1, "staging name leaked for {spec:?}");
+        rename_presets_at(&path, change()).map_err(|error| error.details)?;
+        let doc = fs::read_to_string(&path)?.parse::<DocumentMut>()?;
+        let presets = doc["ops"]["rename_presets"].as_array().ok_or("missing presets")?;
+        assert_eq!(presets.len(), usize::from(spec.is_some()));
+        if spec.is_some() {
+            assert_eq!(doc["ops"]["rename_presets"][0]["spec"]["pattern"].as_str(), Some("fresh"));
+            assert_eq!(doc["ops"]["rename_presets"][0]["future_meta"].as_integer(), Some(7));
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn rename_preset_update_preserves_unknown_fields() -> TestResult {
     let temp = tempfile::tempdir()?;
     let path = temp.path().join("config.toml");

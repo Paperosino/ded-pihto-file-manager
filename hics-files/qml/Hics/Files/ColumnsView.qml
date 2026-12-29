@@ -1151,11 +1151,11 @@ FocusScope {
                     // REQ-A11Y-017 applies to removal during a live refresh.
                     // An evicted model has no focused neighbour to inherit.
                     const removed = cursor === -2 && cursorIdentity.length > 0;
-                    const advance = removed && active && columns.activeFocus
-                            && positionedModel === folderModel && positionedUri === uri
-                            && refreshCursor >= 0 && refreshIdentity === cursorIdentity;
-                    files.currentIndex = advance ? Math.min(refreshCursor, folderModel.count - 1)
-                                                 : removed ? -1 : cursor >= 0 ? cursor : fallback;
+                    const advance = removed && active && columns.activeFocus && positionedModel
+                          === folderModel && positionedUri === uri && refreshCursor >= 0
+                          && refreshIdentity === cursorIdentity;
+                    files.currentIndex = advance ? Math.min(refreshCursor, folderModel.count - 1) :
+                                                   removed ? -1 : cursor >= 0 ? cursor : fallback;
                     refreshCursor = -1;
                     refreshIdentity = "";
                     if (advance)
@@ -1267,7 +1267,8 @@ FocusScope {
                     function onRefreshAboutToApply() {
                         card.savePosition(true);
                         card.refreshCursor = card.active && columns.activeFocus
-                                && card.positionedModel === card.folderModel ? files.currentIndex : -1;
+                                && card.positionedModel === card.folderModel ? files.currentIndex :
+                                                                               -1;
                         card.refreshIdentity = card.refreshCursor >= 0
                                 ? card.folderModel.rowSourceSnapshot(card.refreshCursor) : "";
                     }

@@ -33,7 +33,13 @@ Dialog {
             if (!exCurrent(command))
                 return [];
             const item = registryModel.actions.find(a => a.code === command.code);
-            return item ? [{item, used: -1, group: ""}] : [];
+            return item ? [
+                              {
+                                  item,
+                                  used: -1,
+                                  group: ""
+                              }
+                          ] : [];
         }
         const route = !helpMode ? registryModel.routed(query.text) : null;
         if (route)
@@ -93,64 +99,71 @@ Dialog {
         < displayed.length ? displayed[list.currentIndex].item.code : ""
         signal running(string code, string text)
 
-    // Only literal arguments. Never pass an Ex token to the general action lookup.
-    function parseEx(text) {
+        // Only literal arguments. Never pass an Ex token to the general action lookup.
+        function parseEx(text) {
         const match = /^:(mkdir|touch|rename|cd|rm)(?: +(.+))?$/.exec(text.trim());
         if (!match || /[\x00-\x1f]/.test(text))
-            return null;
+        return null;
         const argument = match[2] || "";
-        const code = {mkdir: "newFolder", touch: "newFile", rename: "rename",
-                      cd: "address", rm: "trash"}[match[1]];
+        const code = {
+        mkdir: "newFolder",
+        touch: "newFile",
+        rename: "rename",
+        cd: "address",
+        rm: "trash"
+    }[match[1]];
         if (code === "trash" && text !== ":rm")
-            return null;
+        return null;
         if (code !== "address" && (argument.includes("/") || argument === "." || argument === ".."))
-            return null;
-        return {code, argument};
+        return null;
+        return {
+        code,
+        argument
+    };
     }
-    function exPath(arg) {
+        function exPath(arg) {
         const base = exContext.location;
         if (/^[a-z][a-z0-9+.-]*:\/\//i.test(arg))
-            return !arg.startsWith("search://") && exContext.model.localDestination(arg) ? arg : "";
-        const path = arg === "~" || arg.startsWith("~/") ? exContext.model.homeChild(arg)
-                   : arg.startsWith("/") ? arg
-                   : base.startsWith("/") ? base.replace(/\/$/, "") + "/" + arg : "";
+        return !arg.startsWith("search://") && exContext.model.localDestination(arg) ? arg : "";
+        const path = arg === "~" || arg.startsWith("~/") ? exContext.model.homeChild(arg) : arg.startsWith(
+        "/") ? arg : base.startsWith("/") ? base.replace(/\/$/, "") + "/" + arg : "";
         return path && exContext.model.canonicalLocation(path) ? path : "";
     }
-    function exCurrent(command) {
+        function exCurrent(command) {
         const saved = exContext;
-        if (!command || !saved || !host || !saved.view || !saved.model
-                || saved.view !== host.activeFileView || saved.model !== saved.view.activeDirectoryModel
-                || saved.location !== saved.view.activeLocation || !saved.view.bandAvailable
-                || saved.view.switching || saved.view.newFolderEditing || saved.model.busy
-                || saved.model.refreshing || saved.model.sorting)
-            return false;
+        if (!command || !saved || !host || !saved.view || !saved.model || saved.view
+        !== host.activeFileView || saved.model !== saved.view.activeDirectoryModel
+        || saved.location !== saved.view.activeLocation || !saved.view.bandAvailable
+        || saved.view.switching || saved.view.newFolderEditing || saved.model.busy
+        || saved.model.refreshing || saved.model.sorting)
+        return false;
         if (command.code === "address" && command.argument)
-            return command.argument === ".." || !!exPath(command.argument);
+        return command.argument === ".." || !!exPath(command.argument);
         if (command.code === "trash" || command.code === "rename")
-            return saved.revision === saved.model.selectionRevision && saved.view.selectionCount > 0
-                    && (command.code === "trash" || saved.view.selectionCount === 1);
+        return saved.revision === saved.model.selectionRevision && saved.view.selectionCount > 0 && (
+        command.code === "trash" || saved.view.selectionCount === 1);
         return true;
     }
-    function runEx(command) {
+        function runEx(command) {
         if (!exCurrent(command) || host.anyModalOpen)
-            return;
+        return;
         const view = exContext.view;
         view.focusContent();
         if (!exCurrent(command) || host.anyModalOpen)
-            return;
+        return;
         const code = command.code;
         const arg = command.argument;
         if (!arg) {
-            registryModel.dispatch(code);
-        } else if (code === "address") {
-            if (arg === "..") {
-                view.navigateUp();
-                return;
-            }
-            view.navigateTo(exPath(arg));
-        } else if (registryModel.dispatch(code)) {
-            view.submitVimName(code, arg);
-        }
+        registryModel.dispatch(code);
+    } else if (code === "address") {
+        if (arg === "..") {
+        view.navigateUp();
+        return;
+    }
+        view.navigateTo(exPath(arg));
+    } else if (registryModel.dispatch(code)) {
+        view.submitVimName(code, arg);
+    }
     }
         function showFor(item, help) {
         if (visible)
@@ -159,14 +172,16 @@ Dialog {
         previous = item;
         const view = host?.activeFileView;
         exContext = !helpMode && view ? {
-            view, model: view.activeDirectoryModel, location: view.activeLocation,
-            revision: view.activeDirectoryModel.selectionRevision
-        } : null;
+        view,
+        model: view.activeDirectoryModel,
+        location: view.activeLocation,
+        revision: view.activeDirectoryModel.selectionRevision
+    } : null;
         query.clear();
         if (exContext && view.vimCommandRequested) {
-            query.text = ":";
-            query.cursorPosition = 1;
-        }
+        query.text = ":";
+        query.cursorPosition = 1;
+    }
         open();
     }
         function rank(label, term) {
@@ -195,13 +210,13 @@ Dialog {
         if (!action || action.reason || pending)
         return;
         if (query.inputMethodComposing || queryPaste.confirmationBlocked)
-            return;
+        return;
         if (exMode) {
-            const command = parseEx(query.text);
-            if (!exCurrent(command) || command.code !== code)
-                return;
-            pendingEx = command;
-        }
+        const command = parseEx(query.text);
+        if (!exCurrent(command) || command.code !== code)
+        return;
+        pendingEx = command;
+    }
         pending = code;
         close();
     }
@@ -220,10 +235,10 @@ Dialog {
         const command = pendingEx;
         pendingEx = null;
         if (command) {
-            runEx(command);
-            exContext = null;
-            return;
-        }
+        runEx(command);
+        exContext = null;
+        return;
+    }
         exContext = null;
         if (code) {
         if (registryModel.actions.some(a => a.code === code))
@@ -260,8 +275,8 @@ Dialog {
         if (inputMethodComposing)
         return;
         if (event.key === popup.tabKeyCode && !(event.modifiers & Qt.ShiftModifier) && popup.selectedCode
-        && !popup.exMode && query.text.trim().length > 0 && (popup.helpMode || !popup.registryModel.routed(query.text))
-        && query.text !== popup.displayed[list.currentIndex].item.title) {
+        && !popup.exMode && query.text.trim().length > 0 && (popup.helpMode || !popup.registryModel.routed(
+        query.text)) && query.text !== popup.displayed[list.currentIndex].item.title) {
         // First Tab completes a command name, not a routed query's
         // payload; a second Tab leaves the field (REQ-KBD-069/094).
         text = popup.displayed[list.currentIndex].item.title;

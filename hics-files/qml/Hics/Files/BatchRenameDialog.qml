@@ -14,6 +14,9 @@ Dialog {
     // Pattern syntax is data, not UI prose: translators keep the token grammar.
     readonly property string defaultPatternTemplate: "{name}-#"
     readonly property var presets: JSON.parse(hicsPreferences.renamePresetsJson)
+    property Item presetWriter: null
+    readonly property bool writingPreset: presetWriter !== null && hicsPreferences.canCancelSave
+    property bool stoppingPreset: false
     property var sourceOwner: null
     property string sourceFolder: ""
     readonly property bool composing: pattern.inputMethodComposing || find.inputMethodComposing
@@ -34,8 +37,8 @@ Dialog {
                                                                        renameModel.previewJson) : (
                                                                        {})
     readonly property var rows: report.rows || []
-    readonly property bool canSubmit: !initializing && !composing && !renameModel.busy
-                                      && renameModel.canApply && !!sourceOwner
+    readonly property bool canSubmit: !initializing && !composing && !renameModel.busy &&
+                                      !writingPreset && renameModel.canApply && !!sourceOwner
                                       && sourceOwner.writableLocation
                                       && sourceOwner.activeDirectoryModel.location === sourceFolder
     function describeIssue(reason) {
@@ -156,6 +159,23 @@ Dialog {
         initializing = false;
         updatePreview();
     }
+    function writePreset(control) {
+        if (hicsPreferences.busy || !hicsPreferences.ready)
+            return;
+        if (control === savePreset)
+            hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(settings()));
+        else
+            hicsPreferences.removeRenamePreset(presets[presetPicker.currentIndex].name);
+        // Only the writer admitted by this dialog owns the shared cancellation action.
+        if (hicsPreferences.canCancelSave)
+            presetWriter = control;
+    }
+    function stopPreset() {
+        if (writingPreset && !stoppingPreset) {
+            stoppingPreset = true;
+            hicsPreferences.cancelPreferenceSave();
+        }
+    }
     onOpened: {
         // REQ-A11Y-015/016/070: focus a visible control; the pattern field is hidden
         // when the dialog reopens in Find-and-replace mode.
@@ -169,6 +189,7 @@ Dialog {
             closeButton.forceActiveFocus();
     }
     onAboutToHide: {
+        stopPreset();
         presetName.cancelPaste();
         pattern.cancelPaste();
         find.cancelPaste();
@@ -185,6 +206,25 @@ Dialog {
             renameModel.reset();
         sourceOwner = null;
     }
+    // Observe the writer directly. Clearing presetWriter from the notification
+    // of its own derived binding re-enters writingPreset on completion.
+    Connections {
+        target: hicsPreferences
+        function onCanCancelSaveChanged() {
+            if (hicsPreferences.canCancelSave || !dialog.presetWriter)
+                return;
+            const previous = dialog.presetWriter;
+            const restore = cancelPreset.activeFocus;
+            dialog.stoppingPreset = false;
+            dialog.presetWriter = null;
+            if (restore)
+                Qt.callLater(() => {
+                    if (dialog.opened && !dialog.writingPreset)
+                        (previous && previous.enabled ? previous : presetName).forceActiveFocus();
+                });
+        }
+    }
+
     onComposingChanged: updatePreview()
     objectName: "batchRenameDialog"
     title: qsTr("Rename selected items")
@@ -253,16 +293,16 @@ Dialog {
                         selectByMouse: true
                     }
                     ActionButton {
-                        onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(
-                                                                        dialog.settings()))
+                        id: savePreset
+                        onClicked: dialog.writePreset(savePreset)
                         objectName: "batchRenameSavePreset"
                         text: qsTr("Save preset")
                         enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy &&
                                  !dialog.composing
                     }
                     ActionButton {
-                        onClicked: hicsPreferences.removeRenamePreset(
-                                       dialog.presets[presetPicker.currentIndex].name)
+                        id: deletePreset
+                        onClicked: dialog.writePreset(deletePreset)
                         objectName: "batchRenameDeletePreset"
                         symbol: "delete"
                         text: qsTr("Delete preset")
@@ -634,18 +674,24 @@ Dialog {
         padding: Theme.padXL
         layoutDirection: Qt.RightToLeft
         ActionButton {
-            onClicked: hicsPreferences.cancelPreferenceSave()
+            id: cancelPreset
+            onClicked: dialog.stopPreset()
+            enabled: !dialog.stoppingPreset
             objectName: "batchPresetCancel"
-            visible: hicsPreferences.canCancelSave
+            visible: dialog.writingPreset
             text: qsTr("Cancel operation")
             symbol: "close"
         }
         Label {
             objectName: "batchPresetProgress"
-            visible: hicsPreferences.canCancelSave
-            text: qsTranslate("HicsFileManager", "Saving preferences…")
+            visible: dialog.writingPreset
+            text: dialog.stoppingPreset ? qsTranslate("PropertiesDialog",
+                                                      "Cancellation requested. Waiting for the result…") :
+                                          qsTranslate("HicsFileManager", "Saving preferences…")
             color: Theme.mOnSurfaceVariant
-            height: Theme.rowHeights[3]
+            width: Math.min(implicitWidth, parent.width - 2 * Theme.padXL)
+            wrapMode: Text.Wrap
+            height: Math.max(implicitHeight, Theme.rowHeights[3])
             verticalAlignment: Text.AlignVCenter
         }
         ActionButton {
@@ -669,7 +715,7 @@ Dialog {
                                                  dialog.renameModel.moveUndo ? qsTr("Undo move") :
                                                                                qsTr("Undo all renames")
             symbol: "undo"
-            enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy
+            enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy && !dialog.writingPreset
         }
         ActionButton {
             onClicked: dialog.renameModel.cancel()

@@ -8003,6 +8003,58 @@ Details: %2</translation>
             <source>Apply</source>
             <translation>Apply</translation>
         </message>
+        <message>
+            <source>Color</source>
+            <translation>Color</translation>
+        </message>
+        <message>
+            <source>Check tags.toml and its permissions, then reopen properties to verify the color.</source>
+            <translation>Check tags.toml and its permissions, then reopen properties to verify the color.</translation>
+        </message>
+        <message>
+            <source>Choose a tag. Its color applies to all files with that tag in this profile.</source>
+            <translation>Choose a tag. Its color applies to all files with that tag in this profile.</translation>
+        </message>
+        <message>
+            <source>Add a tag first.</source>
+            <translation>Add a tag first.</translation>
+        </message>
+        <message>
+            <source>Red</source>
+            <translation>Red</translation>
+        </message>
+        <message>
+            <source>Orange</source>
+            <translation>Orange</translation>
+        </message>
+        <message>
+            <source>Yellow</source>
+            <translation>Yellow</translation>
+        </message>
+        <message>
+            <source>Green</source>
+            <translation>Green</translation>
+        </message>
+        <message>
+            <source>Blue</source>
+            <translation>Blue</translation>
+        </message>
+        <message>
+            <source>Purple</source>
+            <translation>Purple</translation>
+        </message>
+        <message>
+            <source>Gray</source>
+            <translation>Gray</translation>
+        </message>
+        <message>
+            <source>Pink</source>
+            <translation>Pink</translation>
+        </message>
+        <message>
+            <source>No color</source>
+            <translation>No color</translation>
+        </message>
     </context>
     <context>
         <name>PropertyColumnDialog</name>

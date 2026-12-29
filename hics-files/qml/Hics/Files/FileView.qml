@@ -432,8 +432,18 @@ FocusScope {
         vimRange = false;
         keyboardSetRevision = null;
         if (model.canonicalLocation(model.location) === mark.parentUri) {
+            if (model.listingFailure)
+                return;
             const row = model.rowForSourceSnapshot(mark.snapshot);
-            if (row >= 0) {
+            if (row === -1) {
+                pendingReturn = null;
+                pendingSearchHit = {
+                    owner: model,
+                    hit: mark,
+                    input: externalInputRevision
+                };
+                Qt.callLater(finishSearchHit);
+            } else if (row >= 0) {
                 if (currentIndex < 0)
                     currentIndex = row;
                 moveCursor(row, Qt.NoModifier);
@@ -445,8 +455,8 @@ FocusScope {
     function selectVimBlock(target) {
         const model = activeDirectoryModel;
         const anchor = vimBlockStart;
-        if (anchor < 0 || anchor >= model.count || model.busy || model.refreshing
-                || model.sorting || switching || !bandAvailable) {
+        if (anchor < 0 || anchor >= model.count || model.busy || model.refreshing || model.sorting
+                || switching || !bandAvailable) {
             vimBlockStart = -1;
             return;
         }
@@ -2250,8 +2260,8 @@ FocusScope {
     property var keyboardSetRevision: null
     function moveCursor(target, modifiers) {
         if (vimBlockStart >= 0) {
-            if (modifiers === Qt.NoModifier && root.Window.window?.vimMode
-                    && vimBlockRevision === activeDirectoryModel.selectionRevision) {
+            if (modifiers === Qt.NoModifier && root.Window.window?.vimMode && vimBlockRevision
+                    === activeDirectoryModel.selectionRevision) {
                 selectVimBlock(target);
                 return;
             }
@@ -3214,8 +3224,8 @@ FocusScope {
             return false;
         // Consume Ctrl+V even when this projection cannot start a block.
         // Never fall through to a file paste while Vim owns the view.
-        if (event.modifiers === Qt.ControlModifier && (event.nativeScanCode === 55
-                                                        || event.key === Qt.Key_V)) {
+        if (event.modifiers === Qt.ControlModifier && (event.nativeScanCode === 55 || event.key
+                                                       === Qt.Key_V)) {
             if (!event.isAutoRepeat && !typeInput.inputMethodComposing) {
                 const starting = vimBlockStart < 0;
                 resetVim();
@@ -3249,8 +3259,8 @@ FocusScope {
             return false;
         // Virtual keyboards may lack a scan code. Keep physical layout authoritative.
         const letters = "qwertyuiop" + "asdfghjkl" + "zxcvbnm";
-        const positions = [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 38, 39, 40, 41, 42,
-                           43, 44, 45, 46, 52, 53, 54, 55, 56, 57, 58];
+        const positions = [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 38, 39, 40, 41, 42, 43, 44, 45,
+                           46, 52, 53, 54, 55, 56, 57, 58];
         let scan = event.nativeScanCode;
         if (!scan) {
             if (event.key >= Qt.Key_A && event.key <= Qt.Key_Z)
@@ -3263,7 +3273,8 @@ FocusScope {
         if (event.key === Qt.Key_Shift)
             return false;
         const shift = !!(event.modifiers & Qt.ShiftModifier);
-        if (event.key === Qt.Key_Colon || (shift && (scan === 47 || event.key === Qt.Key_Semicolon))) {
+        if (event.key === Qt.Key_Colon || (shift && (scan === 47 || event.key
+                                                     === Qt.Key_Semicolon))) {
             if (!typeInput.activeFocus)
                 return false;
             if (!event.isAutoRepeat && !switching) {
@@ -3311,9 +3322,9 @@ FocusScope {
         if (!shift && (scan === 60 || (!scan && event.key === Qt.Key_Period))) {
             const model = activeDirectoryModel;
             if (!event.isAutoRepeat && !prefix && !count && typeInput.activeFocus && !switching
-                    && vimRepeatAction && selectionCount > 0 && !model.busy && !model.refreshing
-                    && !model.sorting && !model.trashing && !model.creatingDirectory
-                    && !model.clipboardBusy && (vimRepeatAction !== "rename" || selectionCount === 1))
+                    && vimRepeatAction && selectionCount > 0 && !model.busy && !model.refreshing &&
+                    !model.sorting && !model.trashing && !model.creatingDirectory &&
+                    !model.clipboardBusy && (vimRepeatAction !== "rename" || selectionCount === 1))
                 owner.dispatchRowAction(root, vimRepeatAction);
             return true;
         }
@@ -4470,22 +4481,31 @@ FocusScope {
         if (!pending || switching)
             return;
         const owner = activeDirectoryModel;
-        if (owner !== pending.owner || (pending.hit.snapshot && pending.input !== externalInputRevision)
-                || owner.canonicalLocation(owner.location) !== pending.hit.parentUri) {
+        if (owner !== pending.owner || (pending.hit.snapshot && pending.input
+                                        !== externalInputRevision) || owner.canonicalLocation(
+                    owner.location) !== pending.hit.parentUri) {
             pendingSearchHit = null;
             return;
         }
         if (owner.busy || owner.refreshing || owner.sorting)
             return;
+        // A failed refresh leaves the previous rows visible. Their receipts
+        // cannot establish that a marked file still exists at this location.
+        if (pending.hit.snapshot && owner.listingFailure) {
+            pendingSearchHit = null;
+            return;
+        }
         // A cached preview may have queued a reset followed by a fresh
         // projection. Drain the view's default-row assignment before the jump.
         const pane = returnViewport();
         if (pane && !treeActive && !galleryActive)
             pane.forceLayout();
-        const snapshot = pending.hit.snapshot || JSON.stringify([{
-            uri: pending.hit.uri,
-            identity: pending.hit.identity
-        }]);
+        const snapshot = pending.hit.snapshot || JSON.stringify([
+                                                                    {
+                                                                        uri: pending.hit.uri,
+                                                                        identity: pending.hit.identity
+                                                                    }
+                                                                ]);
         const row = owner.rowForSourceSnapshot(snapshot);
         if (row === -1)
             return;

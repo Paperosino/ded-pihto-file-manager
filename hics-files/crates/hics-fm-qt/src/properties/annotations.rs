@@ -1,4 +1,5 @@
 //! Bridge for relative edits. Keep user strings out of diagnostics and the journal.
+mod palette;
 use super::*;
 use hics_fm_meta::Error;
 use hics_fm_ops::{MetadataRefusal, OperationError};
@@ -41,6 +42,7 @@ impl qobject::PropertiesModel {
                 "tag-add"
                     | "tag-remove"
                     | "tag-move"
+                    | "tag-color"
                     | "field-create"
                     | "field-update"
                     | "field-remove"
@@ -72,6 +74,13 @@ impl qobject::PropertiesModel {
             let result = crate::worker::recover_worker("properties.annotation", async {
                 #[cfg(test)]
                 crate::worker::progress_fault().await;
+                if action == "tag-color" {
+                    let dir = profile.search.config_root().join("hics-fm");
+                    return Ok(hics_fm_vfs::blocking::run(context, move |ctx| {
+                        Ok(palette::save(&dir, &text, &value, &ctx))
+                    })
+                    .await?);
+                }
                 let engine = crate::operations::engine().await?;
                 let expected = (id.device_major, id.device_minor, id.inode);
                 let target = uri.clone();

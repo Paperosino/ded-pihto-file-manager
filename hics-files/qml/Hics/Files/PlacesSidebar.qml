@@ -551,8 +551,8 @@ Rectangle {
             Layout.fillWidth: true
             objectName: "placesWriteStatus"
             visible: sidebar.places.busy && !editor.visible
-            text: sidebar.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…")
-                                              : qsTr("Updating places…")
+            text: sidebar.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…") : qsTr(
+                                                    "Updating places…")
             Accessible.role: Accessible.AlertMessage
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap

@@ -228,7 +228,9 @@ ApplicationWindow {
         "newFile": "view.new_file",
         "newFolder": "view.new_folder"
     }
-    readonly property var configuredKeys: TerminalKeys.migrate(JSON.parse(hicsPreferences.bindingsJson), Format)
+    readonly property var configuredKeys: TerminalKeys.migrate(JSON.parse(
+                                                                   hicsPreferences.bindingsJson),
+                                                               Format)
     readonly property bool orthodoxLayout: configuredKeys._scheme === "orthodox"
     function observeUserInput() {
         ++inputIntentRevision;
@@ -1366,13 +1368,16 @@ ApplicationWindow {
         const keys = configuredKeys[action];
         // A hand-edited profile may bypass the editor's conflict check.
         if (action === "view.terminal" && configuredKeys.terminalPanel !== undefined) {
-            const panel = Array.from(Format.portableKeys(configuredKeys.terminalPanel, ["Ctrl+Alt+T"]));
-            return Array.from(Format.portableKeys(keys ?? defaults, defaults)).filter(
-                        key => !panel.some(other => keyEditor.identity(other) === keyEditor.identity(key)));
+            const panel = Array.from(Format.portableKeys(configuredKeys.terminalPanel,
+                                                         ["Ctrl+Alt+T"]));
+            return Array.from(Format.portableKeys(keys ?? defaults, defaults)).filter(key =>
+            !panel.some(other => keyEditor.identity(other) === keyEditor.identity(key)));
         }
-        if (action === "refreshThumbnails" && keys === undefined &&
-                Object.values(configuredKeys).some(list => Array.isArray(list) &&
-                    list.some(key => keyEditor.identity(key) === keyEditor.identity("Ctrl+Alt+R"))))
+        if (action === "refreshThumbnails" && keys === undefined && Object.values(
+                    configuredKeys).some(list => Array.isArray(list) && list.some(key
+                                                                                  => keyEditor.identity(
+                                                                                         key) === keyEditor.identity(
+                                                                                         "Ctrl+Alt+R"))))
             return [];
         if (action === "properties" && keys === undefined && vimMode)
             return defaults.filter(key => key !== "Ctrl+I");
@@ -1952,8 +1957,9 @@ ApplicationWindow {
                         id: selectionMenu
                         property string pendingPanel: ""
                         function showPanel(panel) {
-                            if (panel === "createLink" || panel === "createTar" || panel === "addToArchive" || panel
-                                    === "createAesZip" || panel === "crashReports")
+                            if (panel === "createLink" || panel === "createTar" || panel
+                                    === "addToArchive" || panel === "createAesZip" || panel
+                                    === "crashReports")
                                 registry.dispatch(panel);
                             else if (panel === "keyboardEdit")
                                 keyEditor.open();
@@ -2929,16 +2935,18 @@ ApplicationWindow {
     HicsMenu {
         id: tabMenu
         property int row: -1
-        readonly property string transferError: qsTr("Tab unavailable. Copy a local tab again in the other window.")
+        readonly property string transferError: qsTr(
+                                                    "Tab unavailable. Copy a local tab again in the other window.")
         function copyForWindow(index) {
             const location = window.tabLocations[index];
             const uri = location ? primaryFolder.localDestination(location) : "";
-            if (!uri.length || !uri.startsWith(primaryFolder.rootLocation())
-                    || !Format.copyTab(window, uri)) {
+            if (!uri.length || !uri.startsWith(primaryFolder.rootLocation()) || !Format.copyTab(
+                        window, uri)) {
                 tabNotice.show(qsTr("Cannot copy this tab. Choose a local folder."));
                 return;
             }
-            tabNotice.show(qsTr("Tab copied. Paste it in another Files window within two minutes."));
+            tabNotice.show(qsTr(
+                               "Tab copied. Paste it in another Files window within two minutes."));
         }
         function pasteFromWindow() {
             if (!Format.pasteTab(window))
@@ -3190,11 +3198,11 @@ ApplicationWindow {
             }
             function updateEntry() {
                 scheduled = false;
-                const valid = pane && model && !pane.switching && !model.busy && row >= 0
-                              && (pane.treeActive ? !!node : row < model.count);
+                const valid = pane && model && !pane.switching && !model.busy && row >= 0 && (
+                          pane.treeActive ? !!node : row < model.count);
                 const next = !valid ? "" : pane.treeActive ? node.uri : model.rowUri(row);
-                const stamp = !valid ? "" : pane.treeActive ? node.sourceSnapshot
-                                                              : model.rowSourceSnapshot(row);
+                const stamp = !valid ? "" : pane.treeActive ? node.sourceSnapshot : model.rowSourceSnapshot(
+                                                                  row);
                 if (next === uri && identity === stamp)
                     return;
                 decoder.cancel();
@@ -3221,20 +3229,42 @@ ApplicationWindow {
             }
             objectName: "sidePreviewPanel"
             Connections {
-                function onDataChanged() { side.invalidate(); }
-                function onModelReset() { side.invalidate(); }
-                function onRowsInserted() { side.invalidate(); }
-                function onRowsRemoved() { side.invalidate(); }
-                function onLayoutChanged() { side.invalidate(); }
-                function onBusyChanged() { side.invalidate(); }
-                function onRefreshingChanged() { side.invalidate(); }
-                function onSortingChanged() { side.invalidate(); }
-                function onFilterStateChanged() { side.invalidate(); }
-                function onLocationChanged() { side.invalidate(); }
+                function onDataChanged() {
+                    side.invalidate();
+                }
+                function onModelReset() {
+                    side.invalidate();
+                }
+                function onRowsInserted() {
+                    side.invalidate();
+                }
+                function onRowsRemoved() {
+                    side.invalidate();
+                }
+                function onLayoutChanged() {
+                    side.invalidate();
+                }
+                function onBusyChanged() {
+                    side.invalidate();
+                }
+                function onRefreshingChanged() {
+                    side.invalidate();
+                }
+                function onSortingChanged() {
+                    side.invalidate();
+                }
+                function onFilterStateChanged() {
+                    side.invalidate();
+                }
+                function onLocationChanged() {
+                    side.invalidate();
+                }
                 target: side.model
             }
             Connections {
-                function onSwitchingChanged() { side.invalidate(); }
+                function onSwitchingChanged() {
+                    side.invalidate();
+                }
                 target: side.pane
             }
             PreviewModel {
@@ -3305,14 +3335,22 @@ ApplicationWindow {
                         Label {
                             anchors.centerIn: parent
                             width: parent.width
-                            visible: !scroll.visible && (!picture.visible || picture.status !== Image.Ready)
-                            text: !side.uri ? qsTranslate("GalleryView", "Choose a file to preview.")
-                                : side.directory ? qsTranslate("FileDelegate", "Folder")
-                                : side.scheduled || decoder.busy || picture.status === Image.Loading
-                                  ? qsTranslate("GalleryView", "Preparing preview…")
-                                : decoder.kind === "error" || picture.status === Image.Error
-                                  ? qsTranslate("GalleryView", "The preview could not be prepared.")
-                                  : qsTranslate("GalleryView", "No preview is available for this type. Open the file to view it.")
+                            visible: !scroll.visible && (!picture.visible || picture.status
+                                                         !== Image.Ready)
+                            text: !side.uri ? qsTranslate("GalleryView",
+                                                          "Choose a file to preview.") :
+                                              side.directory ? qsTranslate("FileDelegate",
+                                                                           "Folder") :
+                                                               side.scheduled || decoder.busy
+                                                               || picture.status === Image.Loading
+                                                               ? qsTranslate("GalleryView",
+                                                                             "Preparing preview…") :
+                                                                 decoder.kind === "error"
+                                                                 || picture.status === Image.Error
+                                                                 ? qsTranslate("GalleryView",
+                                                                               "The preview could not be prepared.") :
+                                                                   qsTranslate("GalleryView",
+                                                                               "No preview is available for this type. Open the file to view it.")
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             color: Theme.mOnSurfaceVariant
@@ -3415,8 +3453,9 @@ ApplicationWindow {
                 onActivated: placesModel.cancelBookmarkEdit()
                 sequence: "Escape"
                 autoRepeat: false
-                enabled: placesDrawer.visible && !window.otherModalOpen && placesModel.editingBookmarks
-                         && !narrowPlacesSidebar.menuOpen && !narrowPlacesSidebar.searchComposing
+                enabled: placesDrawer.visible && !window.otherModalOpen
+                         && placesModel.editingBookmarks && !narrowPlacesSidebar.menuOpen &&
+                         !narrowPlacesSidebar.searchComposing
             }
             // Scope the shortcut to the popup. A focused delegate may be recycled
             // during model changes, so key bubbling alone cannot own dismissal.
@@ -3608,6 +3647,13 @@ ApplicationWindow {
             window.announceOpened(properties.annotationDialog.accessibleName, false);
         }
         target: properties.annotationDialog
+    }
+    Connections {
+        target: properties.annotationDialog?.metadata ?? null
+        function onAnnotationStatusChanged() {
+            if (target.annotationStatus === 2 && placesModel.tagFolder.length)
+                Qt.callLater(placesModel.refreshTags);
+        }
     }
     Connections {
         function onOpened() {
@@ -4031,7 +4077,9 @@ ApplicationWindow {
             estimate = add ? Format.dataSizeText(window.activeFileView.selectionSizeBytes || "0") :
                              "";
             //: %1 is the selected source name and %2 the archive to rewrite.
-            filename = add ? qsTr("Add %1 to %2").replace(/%[12]/g, token => names[token === "%1" ? 1 - target : target]) :
+            filename = add ? qsTr("Add %1 to %2").replace(/%[12]/g, token => names[token === "%1"
+                                                                                   ? 1 - target :
+                                                                                     target]) :
                              names[0] + (encrypted ? ".zip" : ".tar");
             open();
         }
@@ -4154,9 +4202,11 @@ ApplicationWindow {
                     else if (status === 3)
                         tarDialog.notice = qsTr("Adding the file was cancelled.");
                     else if (status === 4)
-                        tarDialog.notice = qsTr("A file with this name is already in the archive. Nothing was replaced.");
+                        tarDialog.notice = qsTr(
+                                    "A file with this name is already in the archive. Nothing was replaced.");
                     else
-                        tarDialog.notice = qsTr("Could not confirm the addition. Check the archive, file name and permissions.");
+                        tarDialog.notice = qsTr(
+                                    "Could not confirm the addition. Check the archive, file name and permissions.");
                 } else
                     tarDialog.notice = status === 0 ? (tarDialog.encrypted ? qsTr(
                                                                                  "Encrypted ZIP created.") :
@@ -4962,7 +5012,8 @@ ApplicationWindow {
             Label {
                 objectName: "tarNotice"
                 Layout.fillWidth: true
-                text: tarDialog.stopping ? qsTranslate("CopyDialog", "Cancelling…") : tarDialog.notice
+                text: tarDialog.stopping ? qsTranslate("CopyDialog", "Cancelling…") :
+                                           tarDialog.notice
                 color: Theme.onSurfaceVariant
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
@@ -5057,7 +5108,8 @@ ApplicationWindow {
         Label {
             id: tabNotice
             function show(message) {
-                text = message || qsTr("Drop the tab onto another Files window to open its folder.");
+                text = message || qsTr(
+                            "Drop the tab onto another Files window to open its folder.");
                 window.announce(text, false);
                 visible = true;
                 hideTabNotice.restart();
@@ -5597,7 +5649,8 @@ ApplicationWindow {
                 const uri = model.localDestination(window.activeFileView.activeLocation);
                 const localRoot = model.rootLocation();
                 let path = "";
-                if (!model.busy && !model.error.length && localRoot.endsWith("/") && uri.startsWith(localRoot)) {
+                if (!model.busy && !model.error.length && localRoot.endsWith("/") && uri.startsWith(
+                            localRoot)) {
                     try {
                         path = decodeURIComponent(uri.slice(localRoot.length - 1));
                     } catch (error) {
@@ -5605,14 +5658,17 @@ ApplicationWindow {
                     }
                 }
                 // QMLTermWidget 2.0 expands environment variables in its initial directory.
-                if (!path.startsWith("/") || path.includes("$") || path.includes(String.fromCharCode(0))) {
-                    trashErrorBanner.show(qsTr("Choose a local folder with a readable path without a dollar sign."));
+                if (!path.startsWith("/") || path.includes("$") || path.includes(String.fromCharCode(
+                                                                                     0))) {
+                    trashErrorBanner.show(qsTr(
+                                              "Choose a local folder with a readable path without a dollar sign."));
                     return;
                 }
                 if (!plugin)
                     plugin = shellBridge.terminalPanel();
                 if (!plugin || plugin.status !== Component.Ready) {
-                    trashErrorBanner.show(qsTr("The terminal panel requires QMLTermWidget 2.0 for Qt 6."));
+                    trashErrorBanner.show(qsTr(
+                                              "The terminal panel requires QMLTermWidget 2.0 for Qt 6."));
                     return;
                 }
                 directory = path;
@@ -5630,8 +5686,12 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(Theme.scaled(320), window.height / 3)
             Connections {
-                function onHideRequested() { terminalHost.hidePanel(); }
-                function onSessionEnded() { Qt.callLater(terminalHost.releaseSession); }
+                function onHideRequested() {
+                    terminalHost.hidePanel();
+                }
+                function onSessionEnded() {
+                    Qt.callLater(terminalHost.releaseSession);
+                }
                 target: terminalHost.item
             }
         }
@@ -5647,8 +5707,8 @@ ApplicationWindow {
             onActivated: placesModel.cancelBookmarkEdit()
             sequence: "Escape"
             autoRepeat: false
-            enabled: !window.anyModalOpen && placesModel.editingBookmarks
-                     && !widePlaces.menuOpen && !widePlaces.searchComposing
+            enabled: !window.anyModalOpen && placesModel.editingBookmarks && !widePlaces.menuOpen
+                     && !widePlaces.searchComposing
         }
         RowLayout {
             Layout.fillWidth: true
@@ -5658,8 +5718,8 @@ ApplicationWindow {
             Label {
                 objectName: "hiddenPlacesWriteStatus"
                 Layout.fillWidth: true
-                text: placesModel.editStopping ? qsTranslate("CopyDialog", "Cancelling…")
-                                               : qsTranslate("PlacesSidebar", "Updating places…")
+                text: placesModel.editStopping ? qsTranslate("CopyDialog", "Cancelling…") :
+                                                 qsTranslate("PlacesSidebar", "Updating places…")
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
@@ -6309,7 +6369,8 @@ ApplicationWindow {
                  !window.anyModalOpen
     }
     Shortcut {
-        onActivated: activeFileView.activeFocus ? registry.dispatch("tree") : sidePreview.focusPanel()
+        onActivated: activeFileView.activeFocus ? registry.dispatch("tree") : sidePreview.focusPanel(
+                                                      )
         sequences: window.keysFor("tree", ["Ctrl+4"])
         enabled: window.viewModeKeysEnabled || (window.regionKeysEnabled && sidePreview.shown)
     }
@@ -6733,11 +6794,13 @@ ApplicationWindow {
         id: batchRenameDialog
         renameModel: batchRenameModel
     }
-    readonly property bool extractionUndoAvailable: !!window.completionTarget?.archive &&
-                                                      !!extraction.report.publishedOp &&
-                                                      window.folder === primaryFolder &&
-                                                      primaryFolder.parentLocation(extraction.report.folder)
-                                                      === primaryFolder.canonicalLocation(primaryFolder.location)
+    readonly property bool extractionUndoAvailable: !!window.completionTarget?.archive && !
+                                                    !extraction.report.publishedOp && window.folder
+                                                    === primaryFolder
+                                                    && primaryFolder.parentLocation(
+                                                        extraction.report.folder)
+                                                    === primaryFolder.canonicalLocation(
+                                                        primaryFolder.location)
     function undoLast() {
         if (batchUndoBar.blocked || batchRenameModel.busy)
             return;
@@ -6785,9 +6848,10 @@ ApplicationWindow {
         onActivated: registry.dispatch("undo")
         sequences: window.keysFor("undo", ["Ctrl+Z"])
         autoRepeat: false
-        enabled: (batchRenameModel.canUndo || window.extractionUndoAvailable) && !batchRenameModel.busy && !batchUndoBar.blocked && (
-                     activeFileView.activeFocus || batchUndoBar.actionFocused) &&
-                 !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
+        enabled: (batchRenameModel.canUndo || window.extractionUndoAvailable) &&
+                 !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus
+                                                                     || batchUndoBar.actionFocused)
+                 && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
                  !activeFileView.typeAheadText.length
     }
     Shortcut {
@@ -6802,14 +6866,15 @@ ApplicationWindow {
     Shortcut {
         // A single owner for the shared default chord. A user binding
         // assigned to batch rename must never trigger a cache flush.
-        readonly property bool batchContext: activeFileView.activeFocus &&
-                                             activeFileView.selectionCount > 1
+        readonly property bool batchContext: activeFileView.activeFocus
+                                             && activeFileView.selectionCount > 1
         onActivated: registry.dispatch(batchContext ? "batchRename" : "hardRefresh")
         sequences: window.keysFor("batchRename", ["Ctrl+Shift+R"])
         autoRepeat: false
         enabled: window.focusNavigationAllowed && !folder.busy && !folder.creatingDirectory &&
-                 !activeFileView.typeAheadText.length &&
-                 (batchContext || window.configuredKeys.batchRename === undefined)
+                 !activeFileView.typeAheadText.length && (batchContext
+                                                          || window.configuredKeys.batchRename
+                                                          === undefined)
     }
     Shortcut {
         onActivated: registry.dispatch("pasteAs")
@@ -6859,10 +6924,13 @@ ApplicationWindow {
         onActivated: registry.dispatch("terminalPanel")
         sequences: terminalHost.toggleKeys
         autoRepeat: false
-        enabled: !terminalHost.activeFocus && !window.anyModalOpen &&
-                 (terminalHost.visible || (activeFileView.activeFocus && !folder.busy &&
-                  !folder.creatingDirectory && !activeFileView.newFolderEditing &&
-                  !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length))
+        enabled: !terminalHost.activeFocus && !window.anyModalOpen && (terminalHost.visible || (
+                                                                           activeFileView.activeFocus
+                                                                           && !folder.busy &&
+                                                                           !folder.creatingDirectory
+                                                                           && !activeFileView.newFolderEditing
+                                                                           && !activeFileView.typeAheadComposing
+                                                                           && !activeFileView.typeAheadText.length))
     }
     Shortcut {
         onActivated: registry.dispatch("showTerminal")
@@ -6997,7 +7065,8 @@ ApplicationWindow {
                                                                                                    target);
                                                                                }))
         // Moving focus between palette delegates must not rebuild their own model.
-        readonly property bool helpTargetAvailable: commandPalette.visible || !!window.activeFocusItem
+        readonly property bool helpTargetAvailable: commandPalette.visible || !
+                                                    !window.activeFocusItem
         readonly property int actionCount: actions.length
         readonly property var tree: activeFileView.readyTreeItem
         readonly property var treeRow: tree ? tree.rows[tree.currentIndex] : null
@@ -7100,32 +7169,37 @@ ApplicationWindow {
                                                                                          ?.directory
                                                                                          ? "" : selection),
                                                             () => tree.toggle(tree.currentIndex)),
-            action("sidePreview", qsTr("Preview panel"), "visibility", ["Ctrl+Alt+O"], "",
-                   () => sidePreview.toggle()),
-            action("folderUsage", qsTranslate("PropertiesDialog", "Calculate space used"),
-                   "calculate", ["Ctrl+Alt+S"], usageAvailable ? "" : busy || selection, () => {
-                       const row = usageRow;
-                       if (row < 0 || !folder.isRowSelected(row) || !folder.isDirectoryRow(row))
-                           return;
-                       properties.returnFocusItem = activeFileView;
-                       properties.showUsageFor(folder.rowUri(row), folder.rowName(row));
-                   }), action("historyList", qsTr("Navigation history"), "history", ["Alt+Down"],
-                              window.activeFolder?.busy || window.activeFolder?.refreshing ? qsTr(
-                                                                                                 "Wait for the folder to finish loading") :
-                                                                                             window.historyAvailable
-                                                                                             ? "" : qsTr(
-                                                                                                   "No navigation history"),
-                              () => window.showHistory()), action("elementHelp", qsTr(
-                                                                      "Element help"), "help",
-                                                                  ["Ctrl+F1", "Ctrl+Alt+Shift+H"],
-                                                                  helpTargetAvailable ? "" : qsTr(
-                                                                                               "No focused control"),
-                                                                  () => window.showElementHelp()),
-            action("palette", qsTr("Command palette…"), "search", ["Ctrl+Shift+P", "Ctrl+K"], "", ()
-                   => commandPalette.showFor(window.activeFocusItem)), action("address", qsTr(
-                                                                                  "Folder path"),
-                                                                              "edit", ["Ctrl+L"], "",
-                                                                              () => window.focusAddress(
+            action("sidePreview", qsTr("Preview panel"), "visibility", ["Ctrl+Alt+O"], "", ()
+                   => sidePreview.toggle()), action("folderUsage", qsTranslate("PropertiesDialog",
+                                                                               "Calculate space used"),
+                                                    "calculate", ["Ctrl+Alt+S"], usageAvailable
+                                                    ? "" : busy || selection, () => {
+                                                        const row = usageRow;
+                                                        if (row < 0 || !folder.isRowSelected(row)
+                                                                || !folder.isDirectoryRow(row))
+                                                            return;
+                                                        properties.returnFocusItem = activeFileView;
+                                                        properties.showUsageFor(folder.rowUri(row),
+                                                                                folder.rowName(
+                                                                                    row));
+                                                    }), action("historyList", qsTr(
+                                                                   "Navigation history"), "history",
+                                                               ["Alt+Down"], window.activeFolder
+                                                               ?.busy || window.activeFolder
+                                                               ?.refreshing ? qsTr(
+                                                                                  "Wait for the folder to finish loading") :
+                                                                              window.historyAvailable
+                                                                              ? "" : qsTr(
+                                                                                    "No navigation history"),
+                                                               () => window.showHistory()), action(
+                "elementHelp", qsTr("Element help"), "help", ["Ctrl+F1", "Ctrl+Alt+Shift+H"],
+                helpTargetAvailable ? "" : qsTr("No focused control"), () => window.showElementHelp(
+                                                                                 )), action(
+                "palette", qsTr("Command palette…"), "search", ["Ctrl+Shift+P", "Ctrl+K"], "", ()
+                => commandPalette.showFor(window.activeFocusItem)), action("address", qsTr(
+                                                                               "Folder path"),
+                                                                           "edit", ["Ctrl+L"], "", (
+                                                                               ) => window.focusAddress(
                                                                                         )), action(
                 "addBookmark", qsTranslate("PlacesSidebar", "Add bookmark"), "bookmark_add",
                 ["Ctrl+D"], placesModel.ready && !placesModel.busy ? "" : qsTr(
@@ -7161,13 +7235,18 @@ ApplicationWindow {
                                                                    activeFileView)), action(
                 "refresh", qsTr("Refresh"), "refresh", window.refreshKeys, "", () => folder.requestManualRefresh(
                                                                                          )), action(
-                "hardRefresh", qsTr("Reload and clear cache"), "refresh", [],
-                busy, () => folder.requestHardRefresh()), action(
-                "refreshThumbnails", qsTr("Regenerate visible thumbnails"), "refresh", ["Ctrl+Alt+R"],
-                activeFileView.columnsActive || activeFileView.treeActive ? unavailable : busy,
-                () => activeFileView.refreshVisibleThumbnails()), action(
-                "places", qsTr("Places"), "folder", window.placesKeys, "", () => window.togglePlaces(
-                                                                                     )), action(
+                "hardRefresh", qsTr("Reload and clear cache"), "refresh", [], busy, ()
+                => folder.requestHardRefresh()), action("refreshThumbnails", qsTr(
+                                                            "Regenerate visible thumbnails"),
+                                                        "refresh", ["Ctrl+Alt+R"],
+                                                        activeFileView.columnsActive
+                                                        || activeFileView.treeActive ? unavailable :
+                                                                                       busy, ()
+                                                        => activeFileView.refreshVisibleThumbnails(
+                                                               )), action("places", qsTr("Places"),
+                                                                          "folder", window.placesKeys,
+                                                                          "", () => window.togglePlaces(
+                                                                                        )), action(
                 "hidden", qsTr("Show hidden files"), "visibility", ["Ctrl+H", "Ctrl+Shift+H"],
                 folder.sorting || folder.refreshing ? unavailable : "", () => window.toggleHidden()),
             action("sortName", qsTr("Name"), "arrow_upward", [], busy || (folder.sorting
@@ -7368,39 +7447,39 @@ ApplicationWindow {
                                                                               ? trashPanel.clearTrashReason :
                                                                                 "", () => trashPanel.clearTrash(
                                                                                               )), action(
-                "copyTab", qsTr("Copy tab for another window"), "content_copy", [], busy,
-                () => tabMenu.copyForWindow(window.activeTab)), action(
-                "pasteTab", qsTr("Paste tab from another window"), "content_paste", [], busy,
-                () => tabMenu.pasteFromWindow()), action(
-                "tabMenu", qsTr("Tab actions"), "more_horiz", [], busy, () => {
-                    tabMenu.row = window.activeTab;
-                    tabMenu.popup();
-                }), action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], window.canCloseTab ? "" :
-                                                                                                unavailable,
-                           () => window.closeTab()), action("nextTab", qsTranslate("GalleryView",
-                                                                                   "Next"), "chevron_right",
-                                                            ["Ctrl+Tab", "Ctrl+PgDown", "Ctrl+6"],
-                                                            busy, () => window.nextTab()), action(
+                "copyTab", qsTr("Copy tab for another window"), "content_copy", [], busy, ()
+                => tabMenu.copyForWindow(window.activeTab)), action("pasteTab", qsTr(
+                                                                        "Paste tab from another window"),
+                                                                    "content_paste", [], busy, ()
+                                                                    => tabMenu.pasteFromWindow()),
+            action("tabMenu", qsTr("Tab actions"), "more_horiz", [], busy, () => {
+                tabMenu.row = window.activeTab;
+                tabMenu.popup();
+            }), action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], window.canCloseTab ? "" : unavailable, (
+                           ) => window.closeTab()), action("nextTab", qsTranslate("GalleryView",
+                                                                                  "Next"), "chevron_right",
+                                                           ["Ctrl+Tab", "Ctrl+PgDown", "Ctrl+6"],
+                                                           busy, () => window.nextTab()), action(
                 "previousTab", qsTranslate("GalleryView", "Previous"), "chevron_left",
                 ["Ctrl+Shift+Tab", "Ctrl+PgUp"], busy, () => window.previousTab()), action(
                 "contextMenu", qsTr("Selection"), "folder_special", ["Shift+F10", "Menu"], "", () => activeFileView.showKeyboardContext(
                                                                                                          )), action(
-                "terminalPanel", qsTr("Toggle terminal panel"), "terminal", ["Ctrl+Alt+T"], "",
-                () => terminalHost.toggle()), action(
-                "showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4", "Alt+T"], "",
-                () => shellBridge.showInTerminal(activeFileView.activeLocation)), action("trash",
-                                                                                         qsTr("Move to Trash"),
-                                                                                         "delete", ["Delete",
-                                                                                                    "F8"], needsSelection,
-                                                                                         () => activeFileView.requestTrash(
-                                                                                                   )), action(
-                "deletePermanent", qsTr("Delete permanently"), "delete_forever", ["Shift+Delete"],
-                needsSelection, () => activeFileView.permanentDeleteRequested()), action("rename",
-                                                                                         qsTr("Rename"),
-                                                                                         "edit", ["F2", "Alt+R"],
-                                                                                         needsSelection,
-                                                                                         () => activeFileView.beginRename(
-                                                                                                   )), action(
+                "terminalPanel", qsTr("Toggle terminal panel"), "terminal", ["Ctrl+Alt+T"], "", ()
+                => terminalHost.toggle()), action("showTerminal", qsTr("Show in terminal"),
+                                                  "terminal", ["Shift+F4", "Alt+T"], "", ()
+                                                  => shellBridge.showInTerminal(
+                                                         activeFileView.activeLocation)), action(
+                "trash", qsTr("Move to Trash"), "delete", ["Delete", "F8"], needsSelection, ()
+                => activeFileView.requestTrash()), action("deletePermanent", qsTr(
+                                                              "Delete permanently"),
+                                                          "delete_forever", ["Shift+Delete"],
+                                                          needsSelection, ()
+                                                          => activeFileView.permanentDeleteRequested(
+                                                                 )), action("rename", qsTr("Rename"),
+                                                                            "edit", ["F2", "Alt+R"],
+                                                                            needsSelection, ()
+                                                                            => activeFileView.beginRename(
+                                                                                   )), action(
                 "batchRename", qsTr("Batch rename…"), "edit", ["Ctrl+Shift+R"], needsSelection || (
                     activeFileView.selectionCount > 1 ? "" : qsTr("Select at least two items")), ()
                 => activeFileView.beginRename()), action("copy", qsTr("Copy"), "content_copy",
@@ -7584,10 +7663,10 @@ ApplicationWindow {
                                                                        false))].concat(
             groupingActions, providerActions, numberedTabs)
         function action(code, title, symbol, keys, reason, run) {
-            if (folder.volumeReadOnly && ["createLink", "createTar", "createAesZip", "addToArchive", "extractHere",
-                                          "newFolder", "newFile", "createTemplate", "groupSelection",
-                                          "rename", "batchRename", "cut", "paste", "pasteAs",
-                                          "pasteInto", "moveTo", "trash",
+            if (folder.volumeReadOnly && ["createLink", "createTar", "createAesZip", "addToArchive",
+                                          "extractHere", "newFolder", "newFile", "createTemplate",
+                                          "groupSelection", "rename", "batchRename", "cut", "paste",
+                                          "pasteAs", "pasteInto", "moveTo", "trash",
                                           "deletePermanent"].includes(code))
                 reason = window.readOnlyReason(folder);
             const binding = window.bindingNames[code] || (keys.length ? code : "");
@@ -7681,8 +7760,9 @@ ApplicationWindow {
         onActivated: registry.dispatch("sidePreview")
         sequences: window.keysFor("sidePreview", ["Ctrl+Alt+O"])
         autoRepeat: false
-        enabled: window.fileShortcutScope || (window.focusNavigationAllowed
-                 && sidePreview.shown && (previewRight.activeFocus || previewBelow.activeFocus))
+        enabled: window.fileShortcutScope || (window.focusNavigationAllowed && sidePreview.shown && (
+                                                  previewRight.activeFocus
+                                                  || previewBelow.activeFocus))
     }
     Shortcut {
         onActivated: registry.dispatch("toggleTreeNode")

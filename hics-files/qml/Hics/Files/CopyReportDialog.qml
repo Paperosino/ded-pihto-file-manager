@@ -476,7 +476,9 @@ Dialog {
                 objectName: "copyReportPagination"
                 Layout.fillWidth: true
                 text: dialog.searchPending ? (reportSearch.text.length ? qsTr("Search…") :
-                                              qsTranslate("RecoveryDialog", "Reading report…")) :
+                                                                         qsTranslate(
+                                                                             "RecoveryDialog",
+                                                                             "Reading report…")) :
                                              //: %1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.
                                              qsTr("Page %1 of %2 · Total: %Ln", "", Number(
                                                       dialog.pageData.count) || 0).arg(Format.number(

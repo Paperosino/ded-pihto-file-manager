@@ -8050,6 +8050,58 @@ Details: %2</source>
             <source>Apply</source>
             <translation>Применить</translation>
         </message>
+        <message>
+            <source>Color</source>
+            <translation>Цвет</translation>
+        </message>
+        <message>
+            <source>Check tags.toml and its permissions, then reopen properties to verify the color.</source>
+            <translation>Проверьте tags.toml и права доступа к нему. Затем заново откройте свойства и проверьте цвет.</translation>
+        </message>
+        <message>
+            <source>Choose a tag. Its color applies to all files with that tag in this profile.</source>
+            <translation>Выберите тег. Его цвет изменится у всех файлов с этим тегом в текущем профиле.</translation>
+        </message>
+        <message>
+            <source>Add a tag first.</source>
+            <translation>Сначала добавьте тег.</translation>
+        </message>
+        <message>
+            <source>Red</source>
+            <translation>Красный</translation>
+        </message>
+        <message>
+            <source>Orange</source>
+            <translation>Оранжевый</translation>
+        </message>
+        <message>
+            <source>Yellow</source>
+            <translation>Жёлтый</translation>
+        </message>
+        <message>
+            <source>Green</source>
+            <translation>Зелёный</translation>
+        </message>
+        <message>
+            <source>Blue</source>
+            <translation>Синий</translation>
+        </message>
+        <message>
+            <source>Purple</source>
+            <translation>Фиолетовый</translation>
+        </message>
+        <message>
+            <source>Gray</source>
+            <translation>Серый</translation>
+        </message>
+        <message>
+            <source>Pink</source>
+            <translation>Розовый</translation>
+        </message>
+        <message>
+            <source>No color</source>
+            <translation>Без цвета</translation>
+        </message>
     </context>
     <context>
         <name>PropertyColumnDialog</name>

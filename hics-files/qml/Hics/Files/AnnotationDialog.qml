@@ -18,11 +18,18 @@ Dialog {
     readonly property var categories: [qsTr("Tags"), qsTr("Fields"), qsTr("Rating"), qsTr(
             "Comments")]
     readonly property var actions: [[["tag-add", qsTr("Add")], ["tag-remove", qsTr("Remove")], ["tag-move",
-                                                                                                qsTr("Rename")]],
-        [["field-create", qsTr("Create")], ["field-update", qsTr("Update")], ["field-rename", qsTr(
-                                                                                  "Rename")],
-         ["field-remove", qsTr("Remove")]], [["rating", qsTr("HICS (0–5)")], ["xdg-rating", qsTr(
-                                                                                  "XDG (0–10)")]],
+                                                                                                qsTr("Rename")],
+                                     ["tag-color", qsTr("Color")]], [["field-create", qsTr(
+                                                                          "Create")],
+                                                                     ["field-update", qsTr(
+                                                                          "Update")],
+                                                                     ["field-rename", qsTr(
+                                                                          "Rename")],
+                                                                     ["field-remove", qsTr(
+                                                                          "Remove")]], [["rating",
+                                                                                         qsTr("HICS (0–5)")],
+                                                                                        ["xdg-rating",
+                                                                                         qsTr("XDG (0–10)")]],
         [["comment", qsTr("HICS")], ["comment-append", qsTr("Append to HICS")], ["xdg-comment", qsTr(
                                                                                      "XDG")], ["xdg-comment-append",
                                                                                                qsTr("Append to XDG")]]]
@@ -40,6 +47,9 @@ Dialog {
     readonly property string issue: {
         if (!submitted && metadata.annotationStatus !== 4 && metadata.annotationStatus !== 6)
             return "";
+        if (action === "tag-color" && metadata.annotationStatus >= 3)
+            return qsTr(
+                        "Check tags.toml and its permissions, then reopen properties to verify the color.");
         switch (metadata.annotationStatus) {
         case 3:
             return qsTr("Check the value, limits and existing names.");
@@ -78,6 +88,7 @@ Dialog {
         choice = 0;
         group = category;
         choice = index;
+        tagPicker.select(0);
         first.clear();
         second.clear();
         if (group === 2 || (group === 3 && !action.endsWith("-append")))
@@ -87,8 +98,12 @@ Dialog {
         if (!save.enabled)
             return;
         submitted = true;
-        metadata.editAnnotation(action, pair ? JSON.stringify([first.text, second.text]) :
-                                               first.text);
+        metadata.editAnnotation(action, tagPicker.visible ? JSON.stringify(
+                                                                [tagPicker.names[tagPicker.selected],
+                                                                 tagPicker.tone]) : pair
+                                                            ? JSON.stringify([first.text,
+                                                                              second.text]) :
+                                                              first.text);
     }
     onAboutToShow: choose(0, 0)
     onOpened: first.forceActiveFocus()
@@ -181,7 +196,7 @@ Dialog {
             Label {
                 font.pixelSize: Theme.fontNormal
                 Layout.fillWidth: true
-                visible: text.length > 0
+                visible: !tagPicker.visible && text.length > 0
                 text: editor.current
                 textFormat: Text.PlainText
                 wrapMode: Text.WrapAnywhere
@@ -189,8 +204,99 @@ Dialog {
                 elide: Text.ElideRight
                 color: Theme.mOnSurfaceVariant
             }
+            ColumnLayout {
+                id: tagPicker
+                Layout.fillWidth: true
+                spacing: Theme.spaceS
+                visible: editor.action === "tag-color"
+                enabled: !editor.pending
+                readonly property var names: editor.values.tags || []
+                property int selected: 0
+                property string tone: ""
+                readonly property string original: (editor.values.tagColors || [])[selected] || ""
+                function select(index) {
+                    selected = index;
+                    tone = original;
+                }
+                Label {
+                    Layout.fillWidth: true
+                    color: Theme.mOnSurfaceVariant
+                    font.pixelSize: Theme.fontNormal
+                    wrapMode: Text.Wrap
+                    text: tagPicker.names.length ? qsTr(
+                                                       "Choose a tag. Its color applies to all files with that tag in this profile.") :
+                                                   qsTr("Add a tag first.")
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Theme.spaceS
+                    Repeater {
+                        model: tagPicker.visible ? tagPicker.names : []
+                        delegate: ToolbarButton {
+                            required property int index
+                            required property string modelData
+                            objectName: "annotationTag" + index
+                            text: modelData
+                            width: Math.min(implicitWidth, scroll.availableWidth)
+                            wrapText: true
+                            checked: tagPicker.selected === index
+                            onClicked: tagPicker.select(index)
+                            onActiveFocusChanged: if (activeFocus)
+                                                      Qt.callLater(editor.reveal, this)
+                        }
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Theme.spaceS
+                    Repeater {
+                        model: tagPicker.visible && tagPicker.names.length ? [["red", qsTr("Red")], ["orange",
+                                                                                                     qsTr("Orange")],
+                                                                              ["yellow", qsTr(
+                                                                                   "Yellow")],
+                                                                              ["green", qsTr(
+                                                                                   "Green")],
+                                                                              ["blue", qsTr("Blue")],
+                                                                              ["purple", qsTr(
+                                                                                   "Purple")],
+                                                                              ["gray", qsTr("Gray")],
+                                                                              ["pink", qsTr("Pink")],
+                                                                              ["", qsTr(
+                                                                                   "No color")]] :
+                                                                             []
+                        delegate: ToolbarButton {
+                            id: swatch
+                            objectName: "annotationColor-" + (modelData[0] || "none")
+                            leftPadding: horizontalPadding + (modelData[0] ? dot.width
+                                                                             + Theme.spaceS : 0)
+                            wrapText: true
+                            Rectangle {
+                                id: dot
+                                anchors.left: parent.left
+                                anchors.leftMargin: swatch.horizontalPadding
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Theme.fontNormal
+                                height: width
+                                radius: width / 2
+                                visible: swatch.modelData[0].length > 0
+                                color: swatch.modelData[0] || Theme.surfaceContainer
+                                border.color: Theme.outline
+                            }
+
+                            required property var modelData
+                            text: (checked ? "✓ " : "") + modelData[1]
+                            checked: tagPicker.tone === modelData[0]
+                            width: Math.min(implicitWidth, scroll.availableWidth)
+                            onClicked: tagPicker.tone = modelData[0]
+                            onActiveFocusChanged: if (activeFocus)
+                                                      Qt.callLater(editor.reveal, this)
+                        }
+                    }
+                }
+            }
             Input {
                 id: first
+                visible: !tagPicker.visible
                 Keys.onReturnPressed: if (second.visible)
                                           second.forceActiveFocus()
                 objectName: "annotationFirst"
@@ -265,10 +371,15 @@ Dialog {
             Layout.bottomMargin: Theme.spaceM
             text: editor.pending ? qsTr("Saving…") : qsTr("Apply")
             symbol: "check"
-            destructive: true
+            destructive: !tagPicker.visible
             enabled: !editor.pending && editor.metadata.annotationStatus !== 6
-                     && editor.metadata.annotationStatus !== 4 && first.text.length > 0 && (
-                         !editor.pair || second.text.length > 0)
+                     && editor.metadata.annotationStatus !== 4 && (tagPicker.visible
+                                                                   ? tagPicker.names.length > 0
+                                                                     && tagPicker.tone
+                                                                     !== tagPicker.original :
+                                                                     first.text.length > 0 && (
+                                                                         !editor.pair
+                                                                         || second.text.length > 0))
         }
     }
     Connections {

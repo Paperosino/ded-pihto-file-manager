@@ -62,7 +62,9 @@ Dialog {
 
     padding: Theme.spaceL
     modal: true
-    closePolicy: submitted && places.busy ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: submitted && places.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
+                                            | Popup.CloseOnPressOutside
+
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusLarge
@@ -167,8 +169,8 @@ Dialog {
             objectName: "editorWriteStatus"
             Layout.fillWidth: true
             visible: dialog.submitted && dialog.places.busy
-            text: dialog.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…")
-                                             : qsTranslate("PlacesSidebar", "Updating places…")
+            text: dialog.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…") :
+                                               qsTranslate("PlacesSidebar", "Updating places…")
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
@@ -179,8 +181,8 @@ Dialog {
                 Layout.fillWidth: true
             }
             ToolbarButton {
-                onClicked: dialog.submitted && dialog.places.busy
-                           ? dialog.places.cancelBookmarkEdit() : dialog.close()
+                onClicked: dialog.submitted && dialog.places.busy ? dialog.places.cancelBookmarkEdit(
+                                                                        ) : dialog.close()
                 objectName: "cancelEditorWrite"
                 text: qsTr("Cancel")
                 symbol: "close"

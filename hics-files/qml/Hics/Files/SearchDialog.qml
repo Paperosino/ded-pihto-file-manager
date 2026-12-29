@@ -289,7 +289,8 @@ Dialog {
             ToolbarButton {
                 onClicked: dialog.close()
                 objectName: "closeSearchDialog"
-                text: dialog.queryPending ? qsTranslate("PropertiesDialog", "Cancel") : qsTr("Close")
+                text: dialog.queryPending ? qsTranslate("PropertiesDialog", "Cancel") : qsTr(
+                                                "Close")
                 symbol: "close"
                 compact: !dialog.queryPending || dialog.width < 560
             }

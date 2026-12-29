@@ -8050,6 +8050,58 @@ Details: %2</source>
             <source>Apply</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
         </message>
+        <message>
+            <source>Color</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóĺóŕ·</translation>
+        </message>
+        <message>
+            <source>Check tags.toml and its permissions, then reopen properties to verify the color.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţáĝš.ţómĺ áńđ íţš ṕéŕmíššíóńš, ţĥéń ŕéóṕéń ṕŕóṕéŕţíéš ţó ṽéŕíƒý ţĥé ĉóĺóŕ.····························</translation>
+        </message>
+        <message>
+            <source>Choose a tag. Its color applies to all files with that tag in this profile.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á ţáĝ. Íţš ĉóĺóŕ áṕṕĺíéš ţó áĺĺ ƒíĺéš ŵíţĥ ţĥáţ ţáĝ íń ţĥíš ṕŕóƒíĺé.··························</translation>
+        </message>
+        <message>
+            <source>Add a tag first.</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ á ţáĝ ƒíŕšţ.·····</translation>
+        </message>
+        <message>
+            <source>Red</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéđ·</translation>
+        </message>
+        <message>
+            <source>Orange</source>
+            <translation>Ĥíĉš Fíĺéš: Óŕáńĝé··</translation>
+        </message>
+        <message>
+            <source>Yellow</source>
+            <translation>Ĥíĉš Fíĺéš: Ýéĺĺóŵ··</translation>
+        </message>
+        <message>
+            <source>Green</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝŕééń·</translation>
+        </message>
+        <message>
+            <source>Blue</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓĺúé·</translation>
+        </message>
+        <message>
+            <source>Purple</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕúŕṕĺé··</translation>
+        </message>
+        <message>
+            <source>Gray</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝŕáý·</translation>
+        </message>
+        <message>
+            <source>Pink</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕíńķ·</translation>
+        </message>
+        <message>
+            <source>No color</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ĉóĺóŕ··</translation>
+        </message>
     </context>
     <context>
         <name>PropertyColumnDialog</name>

@@ -1392,7 +1392,9 @@ Dialog {
         sourceComponent: AnnotationDialog {
             objectName: "annotationEditor"
             metadata: metadata
-            values: dialog.annotations
+            values: Object.assign({}, dialog.annotations, {
+                                      tagColors: dialog.own.tagColors || []
+                                  })
             trigger: editMetadata
         }
     }

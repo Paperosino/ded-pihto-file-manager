@@ -8,8 +8,8 @@ import QMLTermWidget 2.0
 FocusScope {
     id: panel
     property var toggleKeys: []
-    signal hideRequested()
-    signal sessionEnded()
+    signal hideRequested
+    signal sessionEnded
     function start(directory: string): bool {
         shell.initialWorkingDirectory = directory;
         shell.startShellProgram();
@@ -62,8 +62,10 @@ FocusScope {
                 objectName: "terminalHide"
                 symbol: "expand_more"
                 text: panel.toggleKeys.length ? qsTr("Hide terminal") :
-                      //: %1 is the key that focuses the Hide terminal button.
-                      qsTr("Hide terminal (%1)").arg(Format.chord(Qt.Key_F6, Qt.NoModifier))
+                                                //: %1 is the key that focuses the Hide terminal button.
+                                                qsTr("Hide terminal (%1)").arg(Format.chord(
+                                                                                   Qt.Key_F6,
+                                                                                   Qt.NoModifier))
                 compact: panel.toggleKeys.length > 0
                 focusPolicy: Qt.NoFocus
             }
@@ -87,7 +89,8 @@ FocusScope {
                     return;
                 }
                 // A palette launch remains escapable when the toggle is unbound.
-                if (!panel.toggleKeys.length && event.key === Qt.Key_F6 && event.modifiers === Qt.NoModifier) {
+                if (!panel.toggleKeys.length && event.key === Qt.Key_F6 && event.modifiers
+                        === Qt.NoModifier) {
                     event.accepted = true;
                     hideButton.forceActiveFocus(Qt.TabFocusReason);
                 } else if (panel.toggleKeys.includes(Format.chord(event.key, event.modifiers))) {

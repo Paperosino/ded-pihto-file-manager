@@ -1,11 +1,16 @@
 // REQ-KBD-001 §13 96/98/99. Drive only the window and compare actual URI sets.
 #include <QAbstractItemModel>
+#include <QClipboard>
+#include <QFile>
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeyEvent>
+#include <QMimeData>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 #include <QUrl>
@@ -37,12 +42,14 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         return view->hasActiveFocus() && model->property("location").toString() == path &&
                model->rowCount() == size && !model->property("busy").toBool() &&
                !model->property("refreshing").toBool() && !model->property("sorting").toBool() &&
-               !view->property("switching").toBool();
+               !view->property("switching").toBool() &&
+               model->property("listingFailure").toString().isEmpty();
     };
     auto key = [w](Qt::Key k, Qt::KeyboardModifiers mods = Qt::NoModifier) {
         QTest::keyClick(w, k, mods);
     };
-    auto home = [&] { return ready("/work/home", 96); };
+    int homeCount = 96;
+    auto home = [&] { return ready("/work/home", homeCount); };
     wait(home, "fixture");
     key(Qt::Key_1, Qt::ControlModifier);
     wait([&] { return home() && view->property("icons").toBool() &&
@@ -97,13 +104,16 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     jump();
     check(stride, {stride}, "local mark");
     first();
-    key(Qt::Key_L, Qt::ControlModifier);
-    wait([&] { return address->hasActiveFocus(); }, "address");
-    key(Qt::Key_A, Qt::ControlModifier);
-    for (char c : QByteArray("/work/other"))
-        QTest::keyClick(w, c);
-    key(Qt::Key_Return);
-    wait([&] { return ready("/work/other", 1); }, "away");
+    auto away = [&] {
+        key(Qt::Key_L, Qt::ControlModifier);
+        wait([&] { return address->hasActiveFocus(); }, "address");
+        key(Qt::Key_A, Qt::ControlModifier);
+        for (char c : QByteArray("/work/other"))
+            QTest::keyClick(w, c);
+        key(Qt::Key_Return);
+        wait([&] { return ready("/work/other", 1); }, "away");
+    };
+    away();
     key(Qt::Key_QuoteLeft);
     key(Qt::Key_X);
     wait([&] { return ready("/work/other", 1); }, "unassigned mark");
@@ -114,7 +124,48 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     QMetaObject::invokeMethod(w, [&] { drained = true; }, Qt::QueuedConnection);
     wait([&] { return drained; }, "queued restoration");
     check(stride, {stride}, "stable marked file");
-    fprintf(stderr, "PASS vim-keys rectangle shrink mark local return\n");
+    first();
+    const bool repeatCopy = qEnvironmentVariableIntValue("VIM_REPEAT_COPY") == 1;
+    auto copied = [&](int originalRow) {
+        const auto *mime = QGuiApplication::clipboard()->mimeData();
+        return mime && mime->urls() == QList<QUrl>{QUrl(uris.at(originalRow))} &&
+               mime->data("application/x-kde-cutselection") == "0" &&
+               !model->property("clipboardBusy").toBool();
+    };
+    if (repeatCopy) {
+        key(Qt::Key_Y);
+        key(Qt::Key_Y);
+        wait([&] { return copied(0); }, "copy original selection");
+    }
+    away();
+    // External fixture change while the view is away. A cached 96-row preview
+    // must not satisfy this check, even if its old cursor and selection agree.
+    QFile inserted("/work/home/aaa");
+    if (!inserted.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+        std::exit(4);
+    // Sort by modification time. Put the new entry before all fixture files.
+    if (!inserted.setFileTime(QDateTime::fromSecsSinceEpoch(1700000000), QFileDevice::FileModificationTime))
+        std::exit(4);
+    inserted.close();
+    ++homeCount;
+    QSignalSpy applied(model, SIGNAL(refreshApplied()));
+    jump();
+    wait([&] {
+        return home() && model->index(stride + 1, 0).data(role).toString() == uris.at(stride);
+    }, "new listing order");
+    check(stride + 1, {stride}, "marked URI after row shift");
+    fprintf(stderr, "vim-keys shifted row %d -> %d refreshApplied=%d\n",
+            stride, stride + 1, int(applied.count()));
+    if (repeatCopy) {
+        if (!copied(0))
+            std::exit(5);
+        key(Qt::Key_Period);
+        wait([&] { return copied(stride); }, "repeat on relocated mark");
+        check(stride + 1, {stride}, "selection after copy");
+        fprintf(stderr, "PASS vim-keys repeat copy after shifted mark\n");
+    } else {
+        fprintf(stderr, "PASS vim-keys rectangle shrink mark local return\n");
+    }
     qApp->quit();
 }
 static void start() {

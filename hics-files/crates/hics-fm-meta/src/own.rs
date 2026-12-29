@@ -241,10 +241,7 @@ pub fn tag_colors(path: &Path, tags: &[Value]) -> Result<Vec<Value>> {
     if let Some(table) = document.get("tags").and_then(toml_edit::Item::as_table_like) {
         for (name, entry) in table.iter() {
             if let Some(color) = entry.get("color").and_then(toml_edit::Item::as_str)
-                && matches!(
-                    color,
-                    "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray" | "pink"
-                )
+                && is_tag_color(color)
             {
                 colors.insert(codec::key(name), color);
             }
@@ -265,6 +262,12 @@ pub fn portable_tags(path: &Path) -> Result<(File, Vec<String>)> {
     let tags = file::read(&file, "user.xdg.tags")?;
     target.confirm(&file)?;
     Ok((file, tags.as_deref().map(codec::tags).unwrap_or_default()))
+}
+
+/// Portable color names supported by both palette readers and writers.
+#[must_use]
+pub fn is_tag_color(color: &str) -> bool {
+    matches!(color, "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray" | "pink")
 }
 
 /// Canonical key shared by the tag palette and the folder projection.
