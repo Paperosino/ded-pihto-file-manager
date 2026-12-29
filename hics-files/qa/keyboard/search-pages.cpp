@@ -5,20 +5,25 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 #include <QUrl>
 
-static QQuickItem *choice(QQuickItem *root, const QString &label) {
+static QQuickItem *choice(QQuickItem *root, int index, const QString &label) {
   if (!root || !root->isVisible() || !root->isEnabled())
     return nullptr;
-  if (root->property("text").toString() == label && root->width() > 0 &&
+  if (root->property("index").isValid() &&
+      root->property("index").toInt() == index &&
+      root->property("pressed").isValid() &&
+      root->property("text").toString() == label && root->width() > 0 &&
       root->height() > 0)
     return root;
   for (auto *child : root->childItems())
-    if (auto *match = choice(child, label))
+    if (auto *match = choice(child, index, label))
       return match;
   return nullptr;
 }
@@ -44,6 +49,10 @@ static void run(QQuickWindow *w, QAbstractItemModel *folder) {
             why, focus ? qPrintable(focus->objectName()) : "-",
             hits->property("count").toInt(), int(prev->isEnabled()),
             int(next->isEnabled()));
+    fprintf(stderr, "mode current=%d highlighted=%d rows=%d query=%s\n",
+            mode->property("currentIndex").toInt(),
+            mode->property("highlightedIndex").toInt(), folder->rowCount(),
+            qPrintable(needle->property("text").toString()));
     w->grabWindow().save("/work/timeout.png");
     std::exit(1);
   };
@@ -61,6 +70,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *folder) {
                  QRect(QPoint(), w->size()).contains(center());
         },
         qPrintable(control->objectName()));
+    QTest::mouseMove(w, center());
     QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, center());
   };
   auto files = [&](const QStringList &expected) {
@@ -136,16 +146,46 @@ static void run(QQuickWindow *w, QAbstractItemModel *folder) {
             "mode highlight");
         key(Qt::Key_Return);
       } else {
-        QQuickItem *option = nullptr;
+        // A visible popup can still be laying out the delegate list. Move the
+        // pointer first and wait for the intended row to own the highlight.
+        if (!w->grabWindow().save(QString("/work/mode-%1.png").arg(target)))
+          std::exit(4);
+        QPointer<QQuickItem> option;
+        const auto label = target ? "Glob" : "Plain";
+        auto center = [&] {
+          return option->mapToScene(option->boundingRect().center()).toPoint();
+        };
         wait(
             [&] {
               option =
                   choice(popup()->property("contentItem").value<QQuickItem *>(),
-                         target ? "Glob" : "Plain");
-              return option != nullptr;
+                         target, label);
+              return option && option->window() == w &&
+                     QRect(QPoint(), w->size()).contains(center());
             },
-            "mode option");
-        click(option);
+            "mode delegate");
+        const auto pos = center();
+        QSignalSpy activation(mode, SIGNAL(activated(int)));
+        QTest::mouseMove(w, pos);
+        wait(
+            [&] {
+              return option && option->property("hovered").toBool() &&
+                     mode->property("highlightedIndex").toInt() == target &&
+                     mode->property("currentIndex").toInt() == 1 - target &&
+                     option->contains(option->mapFromScene(pos));
+            },
+            "mode hover before press");
+        QTest::mousePress(w, Qt::LeftButton, Qt::NoModifier, pos);
+        const bool pressed = option && option->property("pressed").toBool();
+        QTest::mouseRelease(w, Qt::LeftButton, Qt::NoModifier, pos);
+        fprintf(stderr, "mode pointer %s x=%d y=%d pressed=%d activated=%d\n",
+                label, pos.x(), pos.y(), int(pressed), int(activation.count()));
+        wait(
+            [&] {
+              return activation.isValid() && activation.size() == 1 &&
+                     activation.first().first().toInt() == target;
+            },
+            "mode pointer activation");
       }
       wait(
           [&] {
