@@ -2,11 +2,13 @@
 #include <QAbstractItemModel>
 // External Qt observer, loaded only into the isolated benchmark process.
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QFile>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
-#include <QOpenGLContext>
-#include <QOpenGLFunctions>
+#include "frame_content.h"
+#include <QDir>
+#include <QUrl>
 #include <QQuickItem>
 #include <QPointer>
 #include <QTest>
@@ -41,6 +43,8 @@ int rss() {
 class Observer final : public QObject {
     QPointer<QQuickWindow> window;
     QPointer<QQuickItem> view;
+    const QString home = QDir::homePath();
+    const QString homeUri = QUrl::fromLocalFile(home).toString(QUrl::FullyEncoded);
     const QString target = qEnvironmentVariable("BENCH_TARGET");
     int rows = qEnvironmentVariableIntValue("BENCH_ROWS");
     qint64 start = qgetenv("BENCH_START").toLongLong(), first = 0, ready = 0, tab = 0;
@@ -65,6 +69,7 @@ class Observer final : public QObject {
     QString glRenderer;
     std::atomic<bool> reportedGL{false};
     std::atomic<bool> completeTab{false};
+    std::atomic<bool> emptyReady{false};
     int hits = 0, maxReady = 0, hundredFrames = 0;
     // Render-thread handoff. Do not query QML from the queued swap callback
     // to infer what was already present when that frame was synchronized.
@@ -76,22 +81,36 @@ class Observer final : public QObject {
         if (!window && event->type() == QEvent::Show && (window = qobject_cast<QQuickWindow*>(obj))) {
             connect(window.data(), &QQuickWindow::afterSynchronizing, this, [this] {
                 // Capture the synchronized model, not a later queued GUI state.
+                if (!rows && target.isEmpty() && !grid) {
+                    auto *folder = window->property("folder").value<QObject*>();
+                    auto *empty = window->findChild<QQuickItem*>("emptyState");
+                    const auto path = folder ? folder->property("location").toString() : QString();
+                    const bool shown = folder && (path == home || path == homeUri)
+                        && window->isActive() && !folder->property("busy").toBool()
+                        && !folder->property("refreshing").toBool()
+                        && folder->property("error").toString().isEmpty()
+                        && empty && empty->isVisible() && empty->opacity() > 0
+                        && !empty->boundingRect().isEmpty();
+                    emptyReady.store(shown);
+                }
                 if (!tab || !view || window->property("activeTab").toInt() != 1) return;
                 auto folder = window->property("folder").value<QObject*>();
+                if (target.isEmpty() && (rows == 0 || rows == 10000)) {
+                    const auto path = folder ? folder->property("location").toString() : QString();
+                    completeTab.store((path == home || path == homeUri)
+                        && view_probe::content(window.data(), folder, view.data(), rows));
+                    return;
+                }
                 completeTab.store(folder && !folder->property("busy").toBool()
                     && view->isVisible() && view->property("count").toInt() == rows);
             }, Qt::DirectConnection);
             connect(window.data(), &QQuickWindow::beforeRendering, this, [this] {
                 if (reportedGL.load()) return;
-                if (auto context = QOpenGLContext::currentContext()) {
-                    auto name = context->functions()->glGetString(GL_RENDERER);
-                    if (name) {
-                        reportedGL.store(true);
-                        const auto renderer = QString::fromLatin1(reinterpret_cast<const char*>(name));
-                        QMetaObject::invokeMethod(this, [this,renderer] { glRenderer = renderer; },
-                                                  Qt::QueuedConnection);
-                    }
-                }
+                const auto renderer = view_probe::renderer();
+                if (renderer.isEmpty()) return;
+                reportedGL.store(true);
+                QMetaObject::invokeMethod(this, [this,renderer] { glRenderer = renderer; },
+                                          Qt::QueuedConnection);
             }, Qt::DirectConnection);
             if (!target.isEmpty() || startupContent) {
                 // During synchronization Qt blocks the GUI thread. This probe
@@ -102,28 +121,18 @@ class Observer final : public QObject {
                     auto viewport = view.data();
                     if (startupContent && !viewport)
                         viewport = window->findChild<QQuickItem*>("listViewport");
-                    if (!viewport || !viewport->isVisible()) return;
-                    auto content = viewport->property("contentItem").value<QQuickItem*>();
-                    if (!content || viewport->property("count").toInt() <= 0) return;
-                    for (auto child : content->childItems()) {
-                        bool ok = false;
-                        const int index = child->property("index").toInt(&ok);
-                        if (!ok || index < 0 || !child->isVisible() || child->opacity() <= 0 ||
-                            child->width() <= 0 || child->height() <= 0) continue;
-                        const auto bounds = child->mapRectToItem(viewport, child->boundingRect());
-                        if (bounds.intersects(viewport->boundingRect())) {
-                            synchronizedRows.store(true);
-                            break;
-                        }
-                    }
+                    if (view_probe::visibleRow(viewport)) synchronizedRows.store(true);
                 }, Qt::DirectConnection);
             }
             connect(window.data(), &QQuickWindow::frameSwapped, this, [this] {
                 const auto t = now();
                 const bool content = synchronizedRows.exchange(false);
                 const bool complete = completeTab.exchange(false);
-                QMetaObject::invokeMethod(this, [this,t,content,complete] {
+                const bool empty = emptyReady.exchange(false);
+                QMetaObject::invokeMethod(this, [this,t,content,complete,empty] {
                     if (!window || t <= qMax(tab,last)) return;
+                    if (!first) first = t;
+                    if (!rows && target.isEmpty() && !grid && !empty) { window->update(); return; }
                     if (content && !firstContent) firstContent = t;
                     if (tab && !complete) { window->update(); return; }
                     frame(t);
@@ -134,7 +143,6 @@ class Observer final : public QObject {
     }
 
     void frame(qint64 t) {
-        if (!first) first = t;
         if (!view) {
             if (grid && !switched && window->isActive() && window->findChild<QQuickItem*>("listViewport")) {
                 switched = true;
@@ -280,8 +288,15 @@ class Observer final : public QObject {
             {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
             {"p99_ms",bucket <= 10000 ? bucket/100. : 100. + (bucket-10000)/10.},
             {"p99_saturated",bucket == 19000}};
+        report.insert("platform", QGuiApplication::platformName());
+        report.insert("qt_version", QString::fromLatin1(qVersion()));
+        report.insert("window_dpr", window->devicePixelRatio());
+        report.insert("exec_ns", start);
+        report.insert("first_swap_ns", first);
         // Only a synchronized, presented Ctrl+T response proves interaction.
         if (tab && target.isEmpty()) {
+            report.insert("input_ns", tab);
+            report.insert("response_ns", t);
             report.insert("input_ms", (tab-start)/1e6);
             report.insert("response_ms", (t-start)/1e6);
         }
@@ -293,6 +308,7 @@ class Observer final : public QObject {
         report.insert("graphics_api", api == QSGRendererInterface::OpenGL ? "opengl" :
                       api == QSGRendererInterface::Software ? "software" : "other");
         report.insert("gl_renderer", glRenderer);
+        report.insert("output", view_probe::output(window.data()));
         if (!target.isEmpty()) {
             if (firstContent <= tab || firstContent > t) qFatal("no synchronized navigation frame");
             report.insert("first_content_ms", (firstContent-tab)/1e6);

@@ -183,3 +183,62 @@ python3 -B scripts/major_gate.py "$RUNNER_TEMP/major-$GITHUB_RUN_ID-$GITHUB_RUN_
 Здесь не запускались сборки, GUI, измерения, удалённые задания или общая
 приёмка. Наличие внешних артефактов и статусы публикаций не подтверждены.
 Все четыре требования остаются partial до решения интегратора.
+
+## 29 декабря, после 04:00 МСК. Открытые PERF
+
+База ad4257b0. Привязка по docs/spec/01-competitive-analysis.md
+строки 1143–1149 и docs/spec/02-history-of-technologies.md строка 973.
+Список из 59 бюджетов §4 сохранён. Дополнительные ограничения главы 01
+при проверке major применяются к исходным замерам отдельно.
+
+| ID | Проверяемые данные | Граница |
+| --- | --- | --- |
+| REQ-PERF-171 | many-small, 5000 × 4096, 79 окон, fallback=0. В major добавлен отказ при 2 × VFS > 3 × cp даже при VFS ≤ 120 мс | Один verify в главе не заменяет 30 запусков bench |
+| REQ-PERF-172 | F5, три wall_ms, snapshot_ns и проверка 5000 файлов, медиана ≤ 250 мс | В главе используется debug/offscreen. На release отдельно проверить прогресс и результат |
+| REQ-PERF-176 | В отчёт добавлены swap_ms, ready_ms, input_ms, response_ms и tab_ms. Проверяется интервал Ctrl+T. Major отказывает при response_ms > 400, даже если первый кадр вовремя | BENCH_START ставится перед subprocess.run, включает запуск процесса. Точное время execve этим не выделено |
+| REQ-PERF-177 | Раньше window использовал 100 файлов. Теперь две независимые директории на 0 и 10 000, максимум из ready_ns. Для вкладок сохраняются 0, 1000, 10 000 и проверяется максимум. Порог 120 мс | Новый процесс с --new-window в главе и отдельный ShellBridge на Wayland проверяются по отдельности |
+| REQ-PERF-201 | Проверка 79 пакетов и 5000 элементов, без пофайлового fallback | Механизм copy_file_range или FICLONE доказывает отдельная трасса вне замера |
+| REQ-PERF-006 | При повторе маршрута проверяются и новые поля измерений | На этом хосте command -v не находит perf, stackcollapse-perf.pl и flamegraph.pl. Отсутствует /var/tmp/dpfm/ext4. Нужен свежий комплект CI |
+
+Локально выполнены только лёгкие проверки
+
+```bash
+for t in chapter-bench chapter-flames chapter-pr major-gate; do
+    python3 -B "scripts/test-$t.py" || exit 1
+done
+git diff --check
+```
+
+Прошли 16 + 8 + 8 + 17 тестов. Подмены отклика, отсутствие замера окна,
+разные значения первой вкладки, неверный максимум и превышение 1,5× cp
+на границе 80 000 000 / 79 999 999 нс для cp при VFS 120 мс отвергнуты.
+Проверена совместимость схемы 59 строк исторического отчёта с ранее
+закреплённым SHA-256. Это не проверка скорости и не приёмка текущего HEAD.
+
+Дополнение к командам интегратора выше. На реальном выделенном стенде
+с чистой интеграционной ревизией, под общей блокировкой, подготовить
+пустой out на ext4 или Btrfs и абсолютный путь private_socket к отдельному
+Wayland-сокету. Нужны локальный кэш Cargo.lock, Qt6Quick, Qt6Test,
+pkg-config, C++20, OpenGL, cp, rsync и strace. Сохранять коды завершения
+каждой пробы, включая отдельные неуспехи. Метрики с reference=false
+не устанавливают соответствие эталону без независимой сверки стенда.
+
+```bash
+cargo build --locked --offline --release -j1 -p hics-fm-app -p hics-fm-testkit
+app="$CARGO_TARGET_DIR/release/hics-fm-app"
+HICS_F01_RUNNER=dedicated HICS_F01_SEED=3841 "$CARGO_TARGET_DIR/release/hics-fm-testkit" bench many-small > "$out/batch.json"
+python3 -B scripts/check_copy_series.py "$out/batch.json" bench
+for i in 1 2 3; do
+    bash qa/folder-state/layout.sh "$app" "$out/gui-$i" profile-normal > "$out/gui-$i.log" 2>&1 || exit 1
+done
+python3 -B qa/folder-state/batch-trace.py "$app" --parent "$out"
+python3 -B scripts/view-perf.py "$app" --warm-wayland "$private_socket" --opengl --strict-warm > "$out/view.json"
+for n in 0 10000; do
+    python3 -B scripts/test-live-window.py "$app" --wayland "$private_socket" --entries "$n" --strict > "$out/window-$n.log" || exit 1
+done
+```
+
+Для F5 сверить три журнала через copy_perf.parse и copy_perf.checked_samples.
+Повторно не запускать имеющиеся корректные измерения той же ревизии.
+Работа приложения, стенды и удалённые задания в этой ветке не запускались.
+Прежние превышения остаются открытыми до фактической приёмки.

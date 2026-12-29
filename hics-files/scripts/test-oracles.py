@@ -133,11 +133,15 @@ class Oracles(unittest.TestCase):
 
 
     def test_keymap_requires_both_routes_and_isolated_keys(self):
+        previous = ("PASS §13 application routes 4 14 15 28 29 67 104 112\n"
+                    "PASS §13 isolated Qt rows=87, keys=95, separate application rows=10, exceptions=29")
+        with self.assertRaises(ValueError):
+            cli.audit_keymap("script:keyboard-extended", previous)
         plan = rules.plan("REQ-TEST-073", {"criteria": []}, [])
         for stage, markers in (
             ("script:keyboard-routes", ["PASS §13 application routes 105 106"]),
-            ("script:keyboard-extended", ["PASS §13 application routes 4 14 15 28 29 67 104 112",
-             "PASS §13 isolated Qt rows=87, keys=95, separate application rows=10, exceptions=29"]),
+            ("script:keyboard-extended", ["PASS §13 application routes 4 14 15 28 29 39 67 86 87 104 112",
+             "PASS §13 isolated Qt rows=95, keys=103, separate application rows=13, exceptions=18"]),
         ):
             self.assertIn(stage, plan["stages"])
             log = "\n".join(markers)
@@ -241,17 +245,36 @@ class Oracles(unittest.TestCase):
     def test_warm_renderer_budget_and_complete_frames(self):
         def sample(count, nav):
             return dict(rows=count, navigation=nav, graphics_api="opengl", gl_renderer="llvmpipe",
+                        window_dpr=1.25, platform="wayland", qt_version="6.9.0",
                         batch_ms=list(range(16, 176, 16)) if nav else [],
                         swap_ms=200, ready_ms=300, input_ms=302, response_ms=332, tab_ms=185 if count else 30, first_content_ms=40)
         rows = [sample(n, nav) for n, nav in ((0, False), (10000, False), (10000, True))
                 for _ in range(3)]
         values = dict(startup_ms=200, interactive_ms=332, empty_tab_ms=30, large_tab_ms=185,
                       navigation_first_ms=40, navigation_full_ms=185)
+        warmups = []
+        for i, row in enumerate(rows):
+            base = (1 + 8 * (i // 3)) * 10**9
+            if i % 3 == 0:
+                warmups.append(dict(start_ns=base, end_ns=base + 3 * 10**9,
+                                    rows=row["rows"], navigation=row["navigation"]))
+            start = base + (4 + i % 3) * 10**9
+            if not row["rows"]:
+                row.update(input_ns=start + 302_000_000, response_ns=start + 332_000_000)
+            row.update(exec_ns=start, first_swap_ns=start + 200_000_000,
+                       quit_requested_ns=start + 600_000_000, exit_observed_ns=start + 700_000_000)
         report = dict(quick=True, profile="wayland-opengl", reference=False, samples=rows,
-                      values=values, exceeded=["large_tab_ms"])
+                      binary_sha256="a"*64, warmups=warmups, values=values, exceeded=["large_tab_ms"])
         validate = cli.view_perf_oracle.validate_warm
         validate(report)
-        for change in (dict(response_ms=300), dict(input_ms=299, response_ms=329),
+        for change in (dict(binary_sha256=""), dict(warmups=[]),
+                       dict(warmups=[dict(warmups[0], end_ns=rows[0]["exec_ns"])] + warmups[1:]),
+                       dict(samples=[rows[0], rows[0], *rows[2:]])):
+            with self.assertRaises(ValueError):
+                validate(report | change)
+        for change in (dict(window_dpr=1.5), dict(platform="offscreen"), dict(qt_version=""),
+                       dict(first_swap_ns=rows[0]["first_swap_ns"] + 1),
+                       dict(response_ns=rows[0]["quit_requested_ns"]), dict(response_ms=300), dict(input_ms=299, response_ms=329),
                        dict(response_ms=333), dict(input_ms=None)):
             with self.assertRaises(ValueError):
                 validate(report | dict(samples=[rows[0] | change] + rows[1:]))

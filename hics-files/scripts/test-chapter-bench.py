@@ -151,6 +151,50 @@ class Benchmarks(unittest.TestCase):
             with self.subTest(keys=list(bad)), self.assertRaises(ValueError):
                 chapter_ci.check_measurements([row | bad], scope)
 
+    def test_view_carries_startup_and_three_distinct_tabs(self):
+        from view_budgets import chapter_four
+        bench = chapter_ci.bench
+        empty = dict(rows=0, navigation=False, swap_ms=300, ready_ms=350, input_ms=360,
+                     response_ms=400, tab_ms=40, rss_kib=10000, final_kib=10000,
+                     quit_requested_ns=1, exit_observed_ns=100000001)
+        large = dict(empty, rows=10000, tab_ms=120)
+        nav = dict(large, navigation=True, first_content_ms=60, tab_ms=210)
+        scroll = dict(empty, rows=100000, recycled=True, frames=300, low=0, high=1300,
+                      scroll_ms=5010, scroll_cpu_ns=501000000, p99_ms=14,
+                      p99_saturated=False, longest_gap_ns=15000000)
+        rows = [empty, large, nav, scroll]
+        small = [dict(empty, rows=1000, startup_content_ms=330, tab_ms=70), dict(nav, rows=1000)]
+        huge = [dict(nav, rows=100000)]
+        report = dict(profile="offscreen-software", quick=True, samples=rows, thousand=small,
+                      large_nav=huge, chapter_four=chapter_four(rows, small, huge, quick=True),
+                      values=dict(navigation_ms=60, startup_ms=300, interactive_ms=400,
+                                  empty_tab_ms=40, large_tab_ms=120, rss_delta_kib=0, scroll_p99_ms=14),
+                      limits=dict(navigation_ms=100, startup_ms=400, interactive_ms=400,
+                                  empty_tab_ms=120, large_tab_ms=120, rss_delta_kib=61440,
+                                  scroll_p99_ms=16.7), exceeded=[])
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, CARGO_TARGET_DIR=tmp), \
+                patch("chapter_bench.subprocess.check_output", return_value=json.dumps(report)) as app:
+            result = bench.run_route("view", Path(tmp))
+            self.assertEqual(result[bench.TAB]["tab_ms"], {"0": 40, "1000": 70, "10000": 120})
+            self.assertEqual(result[bench.START]["startup"]["response_ms"], 400)
+            scope = {name: self.rows[name] for name in result}
+            chapter_ci.check_measurements([dict(name=k, **scope[k], **v) for k, v in result.items()], scope)
+            report["values"]["interactive_ms"] = 399
+            app.return_value = json.dumps(report)
+            with self.assertRaisesRegex(ValueError, "inconsistent Qt"):
+                bench.run_route("view", Path(tmp))
+
+    def test_window_uses_two_isolated_profiles_and_slower_readiness(self):
+        from chapter_routes import measure
+        with tempfile.TemporaryDirectory() as tmp, patch("chapter_ui.measure") as probe:
+            root = Path(tmp)
+            probe.side_effect = [{"ns": 120000001}, {"ns": 90000000}]
+            row = measure("window", root, root)["Новое окно"]
+            self.assertEqual([call.kwargs["entries"] for call in probe.call_args_list], [0, 10000])
+            self.assertEqual(len({call.args[2] for call in probe.call_args_list}), 2)
+            self.assertEqual(row["ready_ns"], {"0": 120000001, "10000": 90000000})
+            self.assertTrue(row["exceeded"])
+
     def test_dedicated_f5_keeps_delivery_trace(self):
         bench = chapter_ci.bench
         report = chapter_fixture()

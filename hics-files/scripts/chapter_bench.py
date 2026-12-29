@@ -25,6 +25,8 @@ LARGE = "1 000 × 5 МиБ"
 TINY = "100 000 × 1 КиБ"
 NVME = "1 × 10 ГиБ на NVMe"
 BATTERY = "Индексация на батарее"
+START = "Старт до первого кадра"
+TAB = "Новая вкладка"
 GRID = "Скролл 1 000 строк с миниатюрами 256 px"
 EXTRA = {
     **{k: (route, limit) for k, (route, limit, _) in chapter_routes.RULES.items()},
@@ -163,7 +165,16 @@ def run_route(route, work):
     if route == "listing":
         return listing_cost.measure(target, work)
     if route == "view":
-        return json.loads(script("view-perf.py", binary, "--quick"))["chapter_four"]
+        from view_perf_oracle import validate
+        report = json.loads(script("view-perf.py", binary, "--quick"))
+        validate(report, quick=True)
+        metrics = report["chapter_four"]
+        empty, large = report["samples"][:2]
+        metrics[START]["startup"] = {key: empty[key] for key in
+                                    ("swap_ms", "ready_ms", "input_ms", "response_ms", "tab_ms")}
+        metrics[TAB]["tab_ms"] = {str(r["rows"]): r["tab_ms"]
+                                  for r in (empty, report["thousand"][0], large)}
+        return metrics
     if route == "actions":
         from view_actions import measure, summarize
         return summarize(measure(binary, 1), 1)

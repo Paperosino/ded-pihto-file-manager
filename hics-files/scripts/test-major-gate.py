@@ -49,6 +49,37 @@ class Admission(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "threshold verdict"):
             verify(self.report, self.sha)
 
+    def test_major_checks_interaction_and_relative_batch_limit(self):
+        self.green()
+        rows = {r["name"]: r for r in self.report["samples"]}
+        bench = chapter_ci.bench
+        cp = rows[bench.BATCH]["batch"]["cp"]
+        cp["samples_ns"] = [80_000_000]
+        verify(self.report, self.sha)
+        cp["samples_ns"] = [79_999_999]
+        with self.assertRaisesRegex(ValueError, "REQ-PERF-171"):
+            verify(self.report, self.sha)
+        cp["samples_ns"] = [80_000_000]
+        rows[bench.START]["startup"].update(input_ms=371, response_ms=401)
+        with self.assertRaisesRegex(ValueError, "REQ-PERF-176"):
+            verify(self.report, self.sha)
+
+    def test_window_tab_and_response_evidence(self):
+        self.green()
+        rows = {r["name"]: r for r in self.report["samples"]}
+        bench = chapter_ci.bench
+        for name, field, invalid in (
+                ("Новое окно", "ready_ns", {"0": 120000000}),
+                ("Новое окно", "ready_ns", {"0": 120000001, "10000": 119000000}),
+                (bench.TAB, "tab_ms", {"0": 30, "1000": 120}),
+                (bench.TAB, "tab_ms", {"0": 31, "1000": 40, "10000": 120}),
+                (bench.START, "startup", dict(rows[bench.START]["startup"], response_ms=390))):
+            with self.subTest(name=name), patch.dict(rows[name], {field: invalid}):
+                with self.assertRaises(ValueError):
+                    verify(self.report, self.sha)
+        self.report["samples"].reverse()
+        verify(self.report, self.sha)
+
     def test_major_rejects_missing_sort_series(self):
         self.green()
         row = next(r for r in self.report["samples"] if r["route"] == "sort")

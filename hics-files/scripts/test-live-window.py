@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -12,22 +13,31 @@ import time
 from view_profile import decline_telemetry
 
 
-def run(binary, probe, base, count, socket, entries=1):
+def run(binary, probe, base, count, socket, entries=1, cold=False):
     with tempfile.TemporaryDirectory(dir=base) as tmp:
         work = Path(tmp)
-        home = base / f"home-{entries}"
-        if not home.exists():
-            home.mkdir()
+        home = work / "home"
+        home.mkdir()
+        target = base / f"target-{entries}"
+        if not target.exists():
+            target.mkdir()
             for i in range(entries):
-                (home / f"file-{i}").touch()
-        (home / ".done").unlink(missing_ok=True)
+                (target / f"file-{i}").touch()
         reports = work / "reports"
         reports.mkdir()
         decline_telemetry(work)
+        # Only the resident starts with this session. The child has a fresh
+        # UUID profile and must reach the same directory through ShellBridge.
+        (work / "CONFIG/hics-fm/views.json").write_text(json.dumps({
+            "version": 1, "views": {}, "paneSession": {"primary": target.as_uri()},
+        }))
         env = dict(PATH="/usr/bin:/bin", HOME=str(home), TMPDIR=tmp, XDG_RUNTIME_DIR=tmp,
                    QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                    FM_WINDOW_LIBRARY=str(probe), LD_PRELOAD=str(probe),
-                   FM_WINDOW_OUTPUT=str(reports), FM_ENTRIES=str(entries), FM_WINDOWS=str(count))
+                   FM_WINDOW_TARGET=str(target), FM_WINDOW_OUTPUT=str(reports),
+                   FM_ENTRIES=str(entries), FM_WINDOWS=str(count))
+        if cold:
+            env["FM_COLD_CACHE"] = str(work / "child-cache")
         if socket:
             del env["QT_QUICK_BACKEND"]
             env.update(QT_QPA_PLATFORM="wayland", WAYLAND_DISPLAY=str(socket), QSG_RHI_BACKEND="opengl")
@@ -48,9 +58,12 @@ def run(binary, probe, base, count, socket, entries=1):
                         or len({r["pid"] for r in rows}) != count):
                     raise RuntimeError(f"missing resident or shared profile: {rows}")
                 for r in rows:
-                    if (not r["argv"] or r["pid"] == parent.pid
+                    if socket and (r["platform"] != "wayland" or not r["opengl"]
+                                   or not r["gl_renderer"].strip()):
+                        raise RuntimeError("expected an observed Wayland OpenGL window")
+                    if (r["detour"] or not r["argv"] or r["pid"] == parent.pid
                             or not re.fullmatch(r"views-[0-9a-f]{32}\.json", r["profile"])
-                            or r["location"] not in (str(home), home.as_uri())
+                            or r["location"] not in (str(target), target.as_uri())
                             or not start < r["trigger"] < r["first"] <= r["ready"] <= time.monotonic_ns()):
                         raise RuntimeError(f"invalid window observation {r}")
                 (home / ".done").touch()
@@ -61,8 +74,23 @@ def run(binary, probe, base, count, socket, entries=1):
                     parent.terminate()
                     parent.wait(timeout=5)
                 reap()
-        return [dict(first_ms=(r["first"]-r["trigger"])/1e6,
-                     ready_ms=(r["ready"]-r["trigger"])/1e6) for r in rows]
+        samples = [dict(first_ms=(r["first"]-r["trigger"])/1e6,
+                        ready_ms=(r["ready"]-r["trigger"])/1e6) for r in rows]
+        for sample, row in zip(samples, rows, strict=True):
+            if socket:
+                sample["gl_renderer"] = row["gl_renderer"]
+                sample["output"] = row["output"]
+            if cold:
+                sample["transitions"] = check_passes(row)
+        return samples
+
+
+def check_passes(row):
+    # One initial listing and one full metadata pass for 10k plain local files.
+    edges = row["listing_edges"], row["refresh_edges"]
+    if any(type(n) is not int for n in edges) or edges != (2, 2):
+        raise ValueError(f"unexpected cold listing/refresh transitions: {edges}")
+    return dict(listing_edges=edges[0], refresh_edges=edges[1])
 
 
 def reap():
@@ -85,36 +113,72 @@ def reap():
             time.sleep(.025)
 
 
+def summarize(entries, rows, wayland):
+    if len(rows) != (30 if wayland else 1):
+        raise ValueError("incomplete window series")
+    for row in rows:
+        if (set(row) != {"first_ms", "ready_ms"}
+                or not all(type(v) in (float, int) and math.isfinite(v) for v in row.values())
+                or not 0 < row["first_ms"] <= row["ready_ms"]):
+            raise ValueError("invalid window sample")
+    medians = {k: statistics.median(r[k] for r in rows) for k in ("first_ms", "ready_ms")}
+    return dict(entries=entries, samples=rows, medians=medians, reference=False,
+                exceeded=medians["ready_ms"] > 120)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary", type=Path)
     parser.add_argument("--wayland", type=Path)
+    parser.add_argument("--cold", action="store_true",
+                        help="Check 10k listing and refresh transitions with a fresh child XDG cache")
     parser.add_argument("--strict", action="store_true")
-    parser.add_argument("--entries", type=int, choices=(0, 1, 10000), default=1)
+    parser.add_argument("--entries", type=int, choices=(0, 1, 10000))
     args = parser.parse_args()
+    if args.cold:
+        if args.entries not in (None, 10000):
+            parser.error("--cold requires 10000 entries")
+        args.entries = 10000
     if args.wayland and (not args.wayland.is_absolute() or not args.wayland.is_socket()):
         parser.error("expected a private Wayland socket")
+    if args.strict and (not args.wayland or args.entries == 1):
+        parser.error("--strict requires Wayland and 0 or 10000 entries (default: both)")
+    cases = (0, 10000) if args.strict and args.entries is None else (
+        args.entries if args.entries is not None else 1,)
     if ctypes.CDLL(None).prctl(36, 1, 0, 0, 0):  # PR_SET_CHILD_SUBREAPER
         raise RuntimeError("cannot adopt detached windows")
     binary = args.binary.resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         probe = root / "probe.so"
-        flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Quick"], text=True)
+        flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Quick", "Qt6Test"], text=True)
         subprocess.run(["c++", "-shared", "-fPIC", "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror",
                         Path(__file__).resolve().parents[1] / "qa/view-perf/windows.cpp",
                         "-o", probe, *flags.split()], check=True)
         run(binary, probe, root, 2, None)
         print("PASS two ShellBridge launches use distinct profiles", flush=True)
-        if args.wayland:
-            until = time.monotonic()+3
-            while time.monotonic() < until:
-                run(binary, probe, root, 1, args.wayland, args.entries)
-        rows = [run(binary, probe, root, 1, args.wayland, args.entries)[0] for _ in range(30 if args.wayland else 1)]
-        medians = {k: statistics.median(r[k] for r in rows) for k in ("first_ms","ready_ms")}
-        exceeded = medians["ready_ms"] > 120
-        print(json.dumps(dict(entries=args.entries, samples=rows, medians=medians, reference=False, exceeded=exceeded)))
-        if args.strict and exceeded:
+        reports = []
+        for entries in cases:
+            if args.wayland and not args.cold:
+                until = time.monotonic() + 3
+                while time.monotonic() < until:
+                    run(binary, probe, root, 1, args.wayland, entries)
+            rows = [run(binary, probe, root, 1, args.wayland, entries, cold=args.cold)[0]
+                    for _ in range(30 if args.wayland else 1)]
+            transitions = [row.pop("transitions") for row in rows] if args.cold else []
+            renderers = {row.pop("gl_renderer") for row in rows} if args.wayland else set()
+            outputs = [row.pop("output") for row in rows] if args.wayland else []
+            reports.append(summarize(entries, rows, bool(args.wayland)))
+            if args.wayland:
+                if len(renderers) != 1:
+                    raise ValueError("renderer changed within the window series")
+                if not outputs[0] or any(output != outputs[0] for output in outputs):
+                    raise ValueError("output changed within the window series")
+                reports[-1].update(profile="wayland-opengl", gl_renderer=renderers.pop(), output=outputs[0])
+            if args.cold:
+                reports[-1].update(cold_child_cache=True, transitions=transitions)
+            print(json.dumps(reports[-1]), flush=True)
+        if args.strict and any(report["exceeded"] for report in reports):
             raise SystemExit(1)
 
 

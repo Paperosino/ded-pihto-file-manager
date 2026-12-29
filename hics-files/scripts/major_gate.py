@@ -25,6 +25,12 @@ def chapter_rows(report, sha):
 def verify(report, sha):
     rows = chapter_rows(report, sha)
     failed = [row["name"] for row in rows if row["exceeded"] is not False]
+    # Chapter 01 also limits the first interaction and the ratio to cp.
+    for row in rows:
+        if row["name"] == chapter_ci.bench.START and row["startup"]["response_ms"] > 400:
+            failed.append("REQ-PERF-176 interactive")
+        if row["name"] == chapter_ci.bench.BATCH and chapter_ci.batch_result(row["batch"])["relative_miss"]:
+            failed.append("REQ-PERF-171 1.5× cp")
     if failed:
         raise ValueError(f"{len(failed)} budget violations: " + ", ".join(failed))
 

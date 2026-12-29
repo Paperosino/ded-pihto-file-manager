@@ -6,6 +6,9 @@
 #include <QPointer>
 #include <QQuickWindow>
 #include <QTest>
+#include <QSignalSpy>
+#include <QMetaProperty>
+#include <memory>
 #include <QTimer>
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +24,7 @@ class Tabs final : public QObject {
     int step = 0;
     int resets = 0, removed = 0, inserted = 0;
     QTimer poll;
+    std::unique_ptr<QSignalSpy> transitions, applied;
     bool eventFilter(QObject *obj, QEvent *event) override {
         if (!window && event->type() == QEvent::Show && (window = qobject_cast<QQuickWindow*>(obj)))
             poll.start(20);
@@ -78,9 +82,30 @@ class Tabs final : public QObject {
             ++step;
             QTest::keyClick(window.data(), Qt::Key_W, Qt::ControlModifier);
             break;
-        case 6:
+        case 6: {
             if (index != 0 || count != 33) return;
             if (selected) fail("selection leaked to original tab");
+            // Admit an automatic read and switch before Qt can deliver its
+            // result. A new unfiltered tab should consume that one read.
+            const auto *meta = model->metaObject();
+            const auto property = meta->property(meta->indexOfProperty("refreshing"));
+            transitions = std::make_unique<QSignalSpy>(model, property.notifySignal());
+            applied = std::make_unique<QSignalSpy>(model, SIGNAL(refreshApplied()));
+            resets = removed = inserted = 0;
+            if (!transitions->isValid() || !applied->isValid()
+                || !QMetaObject::invokeMethod(model, "refresh")
+                || !property.read(model).toBool()) fail("refresh not admitted");
+            ++step;
+            if (!QMetaObject::invokeMethod(window.data(), "openNewTab", Qt::DirectConnection,
+                                           Q_ARG(QVariant, model->property("location")))
+                || window->property("activeTab").toInt() != 1 || !property.read(model).toBool()
+                || transitions->size() != 1) fail("tab missed in-flight refresh");
+            break;
+        }
+        case 7:
+            if (index != 1 || count != 33 || selected || resets || removed || inserted
+                || transitions->size() != 2 || applied->size() != 1)
+                fail("reused tab discarded refresh or repeated the scan");
             poll.stop();
             puts("PASS same-folder tab kept 32 rows, received one insertion and isolated selection");
             QCoreApplication::quit();

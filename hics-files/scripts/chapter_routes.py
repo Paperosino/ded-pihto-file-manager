@@ -68,7 +68,16 @@ def measure(route, target, work):
         return {first: outcome(first, value, unit, **details)}
     if route in {"window", "columns", "delegate", "rest", "idle", "icons"}:
         import chapter_ui
-        row = chapter_ui.measure(route, target / "debug/hics-fm-app", work)
+        binary = target / "debug/hics-fm-app"
+        if route == "window":
+            timings = {}
+            for count in (0, 10000):
+                folder = work / str(count)
+                folder.mkdir()
+                result = chapter_ui.measure(route, binary, folder, entries=count, probe=work / "probe.so")
+                timings[str(count)] = result["ns"]
+            return single(max(timings.values()) / 1e6, "мс", ready_ns=timings)
+        row = chapter_ui.measure(route, binary, work)
         if route == "columns" and row["levels"] != 3:
             raise ValueError("three populated columns required")
         if route == "delegate":
@@ -136,7 +145,7 @@ def measure(route, target, work):
     return single(raw / 1e6, "мс")
 
 
-def audit(text, *, required=RULES.keys()):
+def audit(text, *, required=RULES.keys(), archived=False):
     """Require one well-formed measurement per name, including over-budget values."""
     import json
     units = {"throughput": "миниатюр/с", "idle": "% CPU", "rest": "% CPU", "delegate": "мкс"}
@@ -154,6 +163,12 @@ def audit(text, *, required=RULES.keys()):
         unit = "с" if route == "index" and limit == 180 else units.get(route, "мс")
         if row.pop("budget") != budget or row.pop("route") != route:
             raise ValueError(f"wrong route for {name}")
+        if route == "window" and not archived:
+            times = row.get("ready_ns")
+            if (not isinstance(times, dict) or times.keys() != {"0", "10000"}
+                    or any(type(t) is not int or t <= 0 for t in times.values())
+                    or row["value"] != max(times.values()) / 1e6):
+                raise ValueError("inconsistent window measurements")
         details = {k: v for k, v in row.items() if k not in ("unit", "limit", "value", "exceeded")}
         if type(row["exceeded"]) is not bool or row != outcome(name, row["value"], unit, **details):
             raise ValueError(f"invalid benchmark verdict for {name}")

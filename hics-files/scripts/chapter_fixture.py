@@ -11,6 +11,10 @@ def chapter_fixture():
     report["pending"] = []
     rows = {r["name"]: r for r in report["samples"]}
     bench = chapter_ci.bench
+    rows[bench.START].update(value=350, exceeded=False, startup=dict(
+        swap_ms=350, ready_ms=360, input_ms=370, response_ms=400, tab_ms=30))
+    rows[bench.TAB].update(value=120, exceeded=False, tab_ms={"0": 30, "1000": 40, "10000": 120})
+    rows["Новое окно"].update(value=120, exceeded=False, ready_ns={"0": 1, "10000": 120000000})
     series = {f"sort/{key}": summarize([120_000_000] * 20) for key in ("Name", "Size", "Modified")}
     rows[bench.SORT].update(value=120, exceeded=False, series=series)
     rows[bench.F5].update(value=250, exceeded=False, case=copy_perf.CASE, samples=[

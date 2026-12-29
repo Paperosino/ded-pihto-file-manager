@@ -33,7 +33,21 @@ def check(rows, *, archived=False):
 
 def check_evidence(name, row):
     value = row["value"]
-    if name == bench.SORT:
+    if name == bench.START:
+        from view_perf_oracle import check_response, positive
+        startup = row.get("startup")
+        if not isinstance(startup, dict):
+            raise ValueError("missing startup trace")
+        check_response(startup)
+        if not positive(startup.get("swap_ms")) or not value == startup["swap_ms"] <= startup["ready_ms"]:
+            raise ValueError("inconsistent first frame")
+    elif name == bench.TAB:
+        from view_perf_oracle import positive
+        tabs = row.get("tab_ms")
+        if (not isinstance(tabs, dict) or tabs.keys() != {"0", "1000", "10000"}
+                or not all(map(positive, tabs.values())) or value != max(tabs.values())):
+            raise ValueError("inconsistent tab measurements")
+    elif name == bench.SORT:
         series = row.get("series")
         if not isinstance(series, dict) or series.keys() != SORT_KEYS:
             raise ValueError("expected three sorting series")
@@ -70,9 +84,9 @@ def check_measurements(rows, catalog, *, archived=False):
         listing_cost.CALLS: (2, "syscalls"),
     })
     audit("\n".join("MEASURE " + json.dumps(r) for r in rows if r["name"] in RULES),
-          required=RULES.keys() & catalog.keys())
-    for row in rows:
-        name = row["name"]
+          required=RULES.keys() & catalog.keys(), archived=archived)
+    readings = {r["name"]: r for r in rows}
+    for name, row in readings.items():
         if any(row[key] != value for key, value in catalog[name].items()):
             raise ValueError(f"wrong binding: {name}")
         if name in RULES:
@@ -95,6 +109,9 @@ def check_measurements(rows, catalog, *, archived=False):
             exceeded |= row["missed"] > 2
         if row["exceeded"] is not exceeded:
             raise ValueError(f"invalid threshold verdict: {name}")
+    if (not archived and bench.TAB in readings and bench.START in readings
+            and readings[bench.TAB]["tab_ms"]["0"] != readings[bench.START]["startup"]["tab_ms"]):
+        raise ValueError("empty tab differs from startup response")
 
 
 def listing_storage(profile):

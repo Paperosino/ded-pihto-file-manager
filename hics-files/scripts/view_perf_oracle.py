@@ -1,6 +1,7 @@
 """Reconstruct Qt timing summaries independently of the benchmark producer."""
 import json
 import math
+import re
 from pathlib import Path
 from statistics import median
 import sys
@@ -184,13 +185,40 @@ def validate_warm(report):
     members = [(0, False), (10000, False), (10000, True)]
     if len(rows) != n * len(members):
         raise ValueError("incomplete Wayland series")
+    if (any(r.get("platform") != "wayland" or not positive(r.get("window_dpr"))
+            or not isinstance(r.get("qt_version"), str) or not r["qt_version"] for r in rows)
+            or len({(r["window_dpr"], r["qt_version"]) for r in rows}) != 1):
+        raise ValueError("inconsistent Wayland window scale or Qt version")
+    warmups = report.get("warmups")
+    if (not isinstance(warmups, list) or len(warmups) != len(members)
+            or not re.fullmatch("[0-9a-f]{64}", report.get("binary_sha256", ""))):
+        raise ValueError("missing warmup or build identity")
+    previous = 0
     groups = []
     for i, (size, nav) in enumerate(members):
+        warm = warmups[i]
+        if (warm["rows"] != size or warm["navigation"] is not nav
+                or type(warm["start_ns"]) is not int or type(warm["end_ns"]) is not int
+                or warm["start_ns"] <= previous or warm["end_ns"] - warm["start_ns"] < 3_000_000_000):
+            raise ValueError("invalid warmup interval")
+        previous = warm["end_ns"]
         group = rows[n*i:n*(i+1)]
         groups.append(group)
         for row in group:
+            stamps = [row.get(k) for k in ("exec_ns", "first_swap_ns", "quit_requested_ns", "exit_observed_ns")]
+            if (not all(type(t) is int for t in stamps)
+                    or not previous < stamps[0] < stamps[1] < stamps[2] < stamps[3]
+                    or (stamps[1] - stamps[0]) / 1e6 != row["swap_ms"]):
+                raise ValueError("invalid startup timeline")
+            previous = stamps[3]
             if size == 0:
                 check_response(row)
+                issued, response = row.get("input_ns"), row.get("response_ns")
+                if (type(issued) is not int or type(response) is not int
+                        or not stamps[1] <= issued < response < stamps[2]
+                        or (issued - stamps[0]) / 1e6 != row["input_ms"]
+                        or (response - stamps[0]) / 1e6 != row["response_ms"]):
+                    raise ValueError("invalid input timeline")
             if nav:
                 times = row.get("batch_ms", [])
                 if (len(times) != 10 or not all(positive(t) for t in times)

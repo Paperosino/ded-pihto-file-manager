@@ -1,10 +1,12 @@
 """Measure the actual Qt window. Offscreen samples are informational only."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import statistics
 import subprocess
+import sys
 import tempfile
 import time
 from view_profile import decline_telemetry
@@ -12,12 +14,33 @@ from view_profile import decline_telemetry
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False, socket=None, opengl=False):
+# Keep process creation, pipe setup and Python startup outside the measured
+# interval. Install LD_PRELOAD only in the target. Linux execveat pins its inode.
+LAUNCH = """
+import os, signal, sys, time
+for sig in (signal.SIGPIPE, signal.SIGXFSZ):
+    signal.signal(sig, signal.SIG_DFL)
+fd = int(sys.argv[1])
+os.set_inheritable(fd, False)
+argv = [sys.argv[2]]
+env = dict(os.environ)
+env["LD_PRELOAD"] = sys.argv[3]
+env["BENCH_START"] = str(time.monotonic_ns())
+os.execve(fd, argv, env)
+"""
+
+
+def identity(stat):
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False, socket=None,
+        opengl=False, expected=None):
     with tempfile.TemporaryDirectory() as tmp:
         decline_telemetry(tmp)
         env = dict(HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, TMPDIR=tmp,
                    QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
-                   BENCH_ROWS=str(count), BENCH_SECONDS=str(seconds), LD_PRELOAD=str(probe))
+                   BENCH_ROWS=str(count), BENCH_SECONDS=str(seconds))
         for name in ("DATA", "CACHE", "CONFIG", "STATE"):
             env[f"XDG_{name}_HOME"] = f"{tmp}/{name}"
         env["XDG_CACHE_HOME"] = str(home.parent / "cache")
@@ -32,10 +55,15 @@ def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False
             env["BENCH_GRID"] = str(grid)
         if target:
             env["BENCH_TARGET"] = target.as_uri()
-        env["BENCH_START"] = str(time.monotonic_ns())
-        result = subprocess.run([binary], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                timeout=seconds+120, check=False)
-        exited = time.monotonic_ns()
+        with open(binary, "rb") as app:
+            fd = app.fileno()
+            if expected is not None and identity(os.fstat(fd)) != expected:
+                raise ValueError("benchmark executable changed during the series")
+            result = subprocess.run(
+                [sys.executable, "-I", "-S", "-B", "-c", LAUNCH, str(fd), binary, probe],
+                pass_fds=(fd,), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=seconds+120, check=False)
+            exited = time.monotonic_ns()
         if result.returncode:
             raise RuntimeError(f"Qt probe rows={count} navigation={bool(target)} grid={grid} "
                                f"exit={result.returncode} stderr={result.stderr[-2048:]!r}")
@@ -68,8 +96,17 @@ def main():
     parser.add_argument("--warm-wayland", type=Path,
                         help="Measure warm startup and tabs on an isolated absolute Wayland socket")
     parser.add_argument("--opengl", action="store_true", help="Request OpenGL and verify the actual renderer")
+    parser.add_argument("--expected-dpr", type=float, choices=(1.0, 1.25, 1.5),
+                        help="Verify actual window scale on the prepared Wayland output")
+    parser.add_argument("--expected-sha256", help="Require the prepared Wayland build digest")
     parser.add_argument("--strict-warm", action="store_true", help="Fail when warm medians exceed budgets")
     args = parser.parse_args()
+    if args.expected_dpr is not None and not args.warm_wayland:
+        parser.error("--expected-dpr requires --warm-wayland")
+    if args.expected_sha256 is not None and not args.warm_wayland:
+        parser.error("--expected-sha256 requires --warm-wayland")
+    if args.strict_warm and args.quick:
+        parser.error("--strict-warm requires a full series")
     if (args.opengl or args.strict_warm) and not args.warm_wayland:
         parser.error("--opengl and --strict-warm require --warm-wayland")
     if args.warm_wayland and (args.recycling or not args.warm_wayland.is_absolute()
@@ -89,20 +126,31 @@ def main():
         empty.mkdir()
         if args.warm_wayland:
             samples = []
+            warmups = []
+            with binary.open("rb") as app:
+                expected = identity(os.fstat(app.fileno()))
+                digest = hashlib.file_digest(app, "sha256").hexdigest()
+                if args.expected_sha256 is not None and args.expected_sha256 != digest:
+                    raise ValueError("unexpected Wayland build digest")
             from view_perf_oracle import validate_warm
 
             def sample(count, navigation):
-                return run(binary, probe, empty if navigation else home, count, 0,
-                           target=home if navigation else None, socket=args.warm_wayland,
-                           opengl=args.opengl)
+                row = run(binary, probe, empty if navigation else home, count, 0,
+                          target=home if navigation else None, socket=args.warm_wayland,
+                          opengl=args.opengl, expected=expected)
+                if args.expected_dpr is not None and row["window_dpr"] != args.expected_dpr:
+                    raise ValueError(f"unexpected window scale: {row['window_dpr']}")
+                return row
 
             for count, navigation in ((0, False), (10000, False), (10000, True)):
                 if not navigation:
                     for i in range(count):
                         (home / f"entry-{i:06}").touch()
-                warm_until = time.monotonic() + 3
-                while time.monotonic() < warm_until:
-                    sample(count, navigation)
+                first = last = sample(count, navigation)
+                while last["exit_observed_ns"] - first["exec_ns"] < 3_000_000_000:
+                    last = sample(count, navigation)
+                warmups.append(dict(rows=count, navigation=navigation,
+                                    start_ns=first["exec_ns"], end_ns=last["exit_observed_ns"]))
                 for _ in range(3 if args.quick else 30):
                     samples.append(sample(count, navigation))
 
@@ -117,7 +165,10 @@ def main():
                           navigation_first_ms=warm_median(10000, "first_content_ms", True),
                           navigation_full_ms=warm_median(10000, "tab_ms", True))
             limits = dict(startup_ms=400, interactive_ms=400, empty_tab_ms=120, large_tab_ms=120)
-            report = dict(profile="wayland-opengl" if args.opengl else "wayland-software",
+            if identity(binary.stat()) != expected:
+                raise ValueError("benchmark executable changed during the series")
+            report = dict(binary_sha256=digest, warmups=warmups,
+                          profile="wayland-opengl" if args.opengl else "wayland-software",
                           reference=False, quick=args.quick, samples=samples, values=values,
                           exceeded=sorted(k for k, v in limits.items() if values[k] > v))
             validate_warm(report)

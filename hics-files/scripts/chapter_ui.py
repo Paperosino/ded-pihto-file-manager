@@ -16,13 +16,18 @@ def build(probe):
                     ROOT / "qa/view-perf/chapter.cpp", "-o", probe, *flags.split()], check=True)
 
 
-def measure(scenario, binary, work):
-    probe = work / "probe.so"
+def measure(scenario, binary, work, *, entries=None, probe=None):
+    # The window pair has separate homes below one private route directory.
+    probe = probe or work / "probe.so"
     if not probe.exists():
         build(probe)
     home = work / "home"
     home.mkdir()
     count = {"columns": 1, "delegate": 500, "rest": 0}.get(scenario, 100)
+    if scenario == "window":
+        if entries not in (0, 10000):
+            raise ValueError("window requires the empty or 10k directory")
+        count = entries
     if scenario == "columns":
         (home / "first/second").mkdir(parents=True)
         (home / "first/second/last").touch()
