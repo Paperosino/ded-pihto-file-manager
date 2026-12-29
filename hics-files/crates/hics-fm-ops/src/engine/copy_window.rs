@@ -6,9 +6,65 @@ use std::collections::VecDeque;
 #[derive(Default)]
 pub(super) struct WindowLog {
     pub grouped: bool,
+    gates: Option<DirectoryGates>,
     remaining: VecDeque<(OpId, ObjectIdentity)>,
     pub deferred: Vec<OpId>,
     sources: VecDeque<(Uri, hics_fm_vfs::StatxLike)>,
+}
+
+// Keep only the last pair of gate handles, never their guards. The registry
+// retains its Weak entries while these handles live. Each mutation still
+// takes the same sorted, deduplicated locks and releases them before the next.
+struct DirectoryGates {
+    source: Vec<u8>,
+    target: Vec<u8>,
+    locks: Vec<Arc<Mutex<()>>>,
+}
+
+pub(super) fn directory_gates(
+    directories: &DirectoryRegistry,
+    source: Option<&Uri>,
+    target: &Uri,
+    window: Option<&mut WindowLog>,
+) -> Result<Vec<Arc<Mutex<()>>>, VfsError> {
+    let target = validated_parent(target)?;
+    let source = source.map(validated_parent).transpose()?;
+    if let Some(pair) = window
+        .as_ref()
+        .and_then(|w| w.gates.as_ref())
+        .filter(|pair| source == Some(pair.source.as_slice()) && target == pair.target.as_slice())
+    {
+        return Ok(pair.locks.clone());
+    }
+    let mut keys = vec![directory_key(target)?];
+    if let Some(parent) = source {
+        keys.push(directory_key(parent)?);
+    }
+    keys.sort();
+    keys.dedup();
+    let locks = {
+        let mut registry = directories.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        registry.retain(|_, lock| lock.strong_count() > 0);
+        keys.into_iter()
+            .map(|key| {
+                let lock = registry
+                    .get(&key)
+                    .and_then(Weak::upgrade)
+                    // LOCK: Concurrent operations on this directory must share its exclusive transaction gate.
+                    .unwrap_or_else(|| Arc::new(Mutex::new(())));
+                registry.insert(key, Arc::downgrade(&lock));
+                lock
+            })
+            .collect::<Vec<_>>()
+    };
+    if let (Some(window), Some(source)) = (window, source) {
+        window.gates = Some(DirectoryGates {
+            source: source.to_vec(),
+            target: target.to_vec(),
+            locks: locks.clone(),
+        });
+    }
+    Ok(locks)
 }
 
 impl WindowLog {
@@ -236,5 +292,53 @@ impl OperationEngine {
             Ok(results)
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn window_reuses_gates_but_never_guards() -> Result<(), Box<dyn std::error::Error>> {
+        let registry = DirectoryRegistry::default();
+        let mut window = WindowLog::default();
+        let first = Uri::from_absolute_bytes(b"/z/one")?;
+        let second = Uri::from_absolute_bytes(b"/z/\xff")?;
+        let target = Uri::from_absolute_bytes(b"/a/two")?;
+        let gates = directory_gates(&registry, Some(&first), &target, Some(&mut window))?;
+        assert_eq!(gates.len(), 2);
+        let weak: Vec<_> = gates.iter().map(Arc::downgrade).collect();
+        drop(gates);
+        assert!(
+            weak.iter().all(|gate| gate.strong_count() == 1),
+            "only the window should retain both gates"
+        );
+        let next = directory_gates(&registry, Some(&second), &target, Some(&mut window))?;
+        let reverse = directory_gates(&registry, Some(&target), &first, None)?;
+        assert_eq!(next.len(), 2);
+        assert_eq!(reverse.len(), 2);
+        for (gate, other) in next.iter().zip(&reverse) {
+            assert!(Arc::ptr_eq(gate, other), "reverse order changed the gate");
+            let guard = gate.try_lock()?;
+            assert!(other.try_lock().is_err(), "concurrent lock succeeded");
+            drop(guard);
+            assert!(other.try_lock().is_ok(), "gate remained locked");
+        }
+        let invalid = Uri::from_absolute_bytes(b"/z/.")?;
+        assert!(
+            directory_gates(&registry, Some(&invalid), &target, Some(&mut window)).is_err(),
+            "cached parents must not bypass dot component rejection"
+        );
+        let same = directory_gates(&registry, Some(&first), &second, Some(&mut window))?;
+        assert_eq!(same.len(), 1);
+        let moved = directory_gates(&registry, Some(&target), &second, Some(&mut window))?;
+        assert_eq!(moved.len(), 2);
+        drop((next, reverse, same, moved, window));
+        assert!(
+            weak.iter().all(|gate| gate.strong_count() == 0),
+            "window drop must release all gates"
+        );
+        Ok(())
     }
 }

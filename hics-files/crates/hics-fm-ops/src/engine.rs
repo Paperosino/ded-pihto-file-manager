@@ -245,6 +245,8 @@ pub enum OperationError {
         source: hics_fm_vfs::WorkerCause,
     },
 }
+type DirectoryRegistry = StdMutex<BTreeMap<String, Weak<Mutex<()>>>>;
+
 struct Inner {
     spawner: Arc<dyn hics_fm_vfs::spawner::Spawner>,
     backend: Arc<dyn VfsBackend>,
@@ -254,7 +256,7 @@ struct Inner {
     journal: Arc<Mutex<Journal>>,
     queue: Arc<Semaphore>,
     running: Arc<Semaphore>,
-    directories: StdMutex<BTreeMap<String, Weak<Mutex<()>>>>,
+    directories: DirectoryRegistry,
     paused: AtomicBool,
     closing: AtomicBool,
 }
@@ -565,30 +567,12 @@ impl OperationEngine {
         {
             return Err(VfsError::InvalidInput("namespace URI exceeds journal bound".into()).into());
         }
-        let mut keys = vec![parent_key(&target)?];
-        if let Some(source) = &source {
-            if source.is_local() {
-                keys.push(parent_key(source)?);
-            }
-        }
-        keys.sort();
-        keys.dedup();
-        let locks = {
-            let mut registry =
-                self.0.directories.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            registry.retain(|_, lock| lock.strong_count() > 0);
-            keys.into_iter()
-                .map(|key| {
-                    let lock = registry
-                        .get(&key)
-                        .and_then(Weak::upgrade)
-                        // LOCK: Concurrent operations on this directory must share its exclusive transaction gate.
-                        .unwrap_or_else(|| Arc::new(Mutex::new(())));
-                    registry.insert(key, Arc::downgrade(&lock));
-                    lock
-                })
-                .collect::<Vec<_>>()
-        };
+        let locks = copy_window::directory_gates(
+            &self.0.directories,
+            source.as_ref().filter(|uri| uri.is_local()),
+            &target,
+            pending_commit.as_deref_mut(),
+        )?;
         let mut held = Vec::new();
         for lock in locks {
             held.push(wait(&context, lock.lock_owned()).await?);
@@ -1416,6 +1400,10 @@ impl OperationEngine {
     }
 }
 fn parent_key(uri: &Uri) -> Result<String, VfsError> {
+    directory_key(validated_parent(uri)?)
+}
+
+fn validated_parent(uri: &Uri) -> Result<&[u8], VfsError> {
     let path = uri.local_bytes();
     let split = path
         .iter()
@@ -1424,12 +1412,16 @@ fn parent_key(uri: &Uri) -> Result<String, VfsError> {
     let (dir, leaf) = path
         .split_at_checked(split + 1)
         .ok_or_else(|| VfsError::InvalidInput("missing leaf".into()))?;
-    EntryName::new(leaf.to_vec()).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    EntryName::validate(leaf).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
     let parent = if split == 0 {
         b"/".as_slice()
     } else {
         dir.strip_suffix(b"/").ok_or_else(|| VfsError::InvalidInput("missing parent".into()))?
     };
+    Ok(parent)
+}
+
+fn directory_key(parent: &[u8]) -> Result<String, VfsError> {
     Uri::from_absolute_bytes(parent)
         .map(|uri| uri.to_string())
         .map_err(|error| VfsError::InvalidInput(error.to_string()))

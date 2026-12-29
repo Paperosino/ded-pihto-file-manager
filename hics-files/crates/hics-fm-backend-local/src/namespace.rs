@@ -137,13 +137,12 @@ impl ProcDirectory {
         Ok(&self.fd)
     }
 
-    fn component(file: &File) -> rustix::path::DecInt {
-        rustix::path::DecInt::from_fd(file)
-    }
-
     pub(crate) fn publish(&self, file: &File, parent: &File, name: &CStr) -> io::Result<()> {
         use rustix::fs::{AtFlags, linkat};
-        linkat(self.descriptors()?, Self::component(file), parent, name, AtFlags::SYMLINK_FOLLOW)?;
+        EntryName::validate(name.to_bytes()).map_err(|_| io::ErrorKind::InvalidInput)?;
+        let dir = self.descriptors()?;
+        let (number, _link) = hics_fm_vfs::resolution::descriptor_link(dir, file)?;
+        linkat(dir, number, parent, name, AtFlags::SYMLINK_FOLLOW)?;
         Ok(())
     }
 
@@ -216,11 +215,9 @@ impl<'a> ProcPin<'a> {
     /// identity before treating a reopened path as the original object.
     pub(crate) fn path(&self) -> io::Result<std::path::PathBuf> {
         use std::os::unix::ffi::OsStringExt;
-        let path = rustix::fs::readlinkat(
-            self.directory.descriptors()?,
-            ProcDirectory::component(self.file),
-            Vec::new(),
-        )?;
+        let (_, link) =
+            hics_fm_vfs::resolution::descriptor_link(self.directory.descriptors()?, self.file)?;
+        let path = rustix::fs::readlinkat(&link, c"", Vec::new())?;
         Ok(std::ffi::OsString::from_vec(path.into_bytes()).into())
     }
 
@@ -505,6 +502,12 @@ mod tests {
             pinned.publish(&dir, c"source").err().map(|e| e.kind()),
             Some(io::ErrorKind::AlreadyExists)
         );
+        for name in [c"", c".", c"..", c"./copy", c"sub/copy"] {
+            assert_eq!(
+                pinned.publish(&dir, name).err().map(|e| e.kind()),
+                Some(io::ErrorKind::InvalidInput)
+            );
+        }
         pinned.publish(&dir, c"copy")?;
         assert_eq!(fs::metadata(root.path().join("copy"))?.ino(), file.metadata()?.ino());
         assert_eq!(fs::read(source)?, b"foreign");
@@ -608,9 +611,16 @@ mod tests {
         let temp = tempfile::tempdir()?;
         let fake = File::open(temp.path())?;
         let pin = tempfile::tempfile()?;
-        symlink("target", temp.path().join(ProcDirectory::component(&pin)))?;
+        fs::write(temp.path().join("target"), b"foreign")?;
+        symlink("target", temp.path().join(rustix::path::DecInt::from_fd(&pin)))?;
         let result = hics_fm_vfs::resolution::descriptor_link(&fake, &pin);
         assert_eq!(result.err().map(|e| e.kind()), Some(io::ErrorKind::InvalidData));
+        let mut pinned = ProcPin::new(&pin)?;
+        pinned.directory.fd = fake.try_clone()?.into();
+        for result in [pinned.path().map(|_| ()), pinned.publish(&fake, c"copy")] {
+            assert_eq!(result.err().map(|e| e.kind()), Some(io::ErrorKind::InvalidData));
+        }
+        hics_fm_test_fs::assert_absent!(temp.path().join("copy"));
         Ok(())
     }
 
@@ -623,7 +633,7 @@ mod tests {
         let pin = entry(path.as_os_str().as_bytes(), libc::O_PATH)?;
         let descriptor = ProcPin::new(&pin)?;
         fs::remove_file(&path)?;
-        let component = ProcDirectory::component(&pin);
+        let component = rustix::path::DecInt::from_fd(&pin);
         assert!(
             component.as_bytes().iter().all(u8::is_ascii_digit),
             "procfs component must be a decimal fd"

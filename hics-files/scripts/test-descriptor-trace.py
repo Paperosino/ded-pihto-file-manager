@@ -1,5 +1,7 @@
 """Trace only synthetic filesystem fixtures. Never capture file contents."""
+import hashlib
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -27,7 +29,7 @@ CASES = {
             (r'openat2\(\d+, "files", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',
              r'unlinkat\(\d+, "item\.1\.trashinfo", 0'),
         "watch::tests::registration_observes_pinned_directory_after_name_replacement":
-            (r'inotify_add_watch\(\d+, "/proc/thread-self/fd/\d+",',),
+            (r'unshare\(CLONE_FS\)', r'fchdir\(\d+\)', r'inotify_add_watch\(\d+, "\.",'),
     },
     "ops": {
         "journal::retention::tests::rotation_keeps_directory_and_rejects_replaced_leaf":
@@ -86,13 +88,17 @@ def check(log, patterns):
 
 
 with tempfile.TemporaryDirectory(prefix="fm-trace-") as directory:
+    print("KERNEL", os.uname().release, flush=True)
     trace = Path(directory) / "operations"
     for package, cases in CASES.items():
         exe = binary(package)
+        with open(exe, "rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        print("LIBTEST", package, digest, exe, flush=True)
         for test, expected in cases.items():
             output = subprocess.check_output(
                 ["strace", "-f", "-qq", "-s", "512", "-o", str(trace),
-                 "-e", "trace=pread64,open,openat,rename,unlink,openat2,renameat,renameat2,unlinkat,inotify_add_watch,faccessat2",
+                 "-e", "trace=unshare,fchdir,pread64,open,openat,rename,unlink,openat2,renameat,renameat2,unlinkat,inotify_add_watch,faccessat2",
                  exe, "--exact", test], text=True, timeout=40)
             if f"test {test} ... ok" not in output.splitlines():
                 raise RuntimeError("no passing test: " + test)
@@ -103,5 +109,15 @@ with tempfile.TemporaryDirectory(prefix="fm-trace-") as directory:
             if test.startswith("namespace::tests::root_entry") and re.search(
                     r'openat2\(AT_FDCWD, "/[^"]+', log):
                 raise RuntimeError("absolute entry bypassed the pinned root")
+            if test.startswith(("durable::directory::", "watch::tests::registration_")) and re.search(
+                    r'(?:open(?:at2?)?|inotify_add_watch)\([^\n]*"/proc/(?:thread-)?self/fd(?:/\d+)?"', log):
+                raise RuntimeError("unexpected procfs descriptor lookup")
+            if test.startswith("durable::directory::"):
+                opened = re.search(r'openat2\(\d+, "one", [^\n]*O_RDONLY[^\n]*\)\s+= (\d+)', log)
+                if not opened or not re.search(
+                        rf'pread64\({opened[1]}, "efo", 3, 1\)\s+= 3$', log[opened.end():], re.M):
+                    raise RuntimeError("missing positional read on original segment fd")
+                if re.search(r'openat2\(\d+, "thread-self/fd"', log):
+                    raise RuntimeError("segment reopened through descriptor table")
             check(log, expected)
             print("PASS descriptor", test, flush=True)

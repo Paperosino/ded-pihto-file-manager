@@ -1,4 +1,4 @@
-//! Dedicated read-only samples on mounted filesystems. No mount reader injection.
+//! Local private copies in CI, real read-only samples in the explicit guest profile.
 use hics_fm_backend_local::{LocalBackend, batch_directory};
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::{CopyFileOptions, CopyProgress, OpContext, VfsBackend, mounts, resolution};
@@ -24,12 +24,56 @@ fn volume(path: &Path, file: &fs::File) -> Result<Vec<u8>, Box<dyn std::error::E
     Ok(actual.key.filesystem.clone())
 }
 
+async fn local_control(
+    first: &Path,
+    second: &Path,
+    second_bytes: &[u8],
+    dst: &Path,
+    ctx: &OpContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let control =
+        [(uri(first)?, uri(&dst.join("local-a"))?), (uri(second)?, uri(&dst.join("local-b"))?)];
+    let result = LocalBackend.copy_private_window(&control, ctx.child()).await?;
+    assert!(matches!(result.as_slice(), [Ok(_), Ok(_)]), "local control: {result:?}");
+    for (name, bytes) in [("local-a", b"first".as_slice()), ("local-b", second_bytes)] {
+        let copy = dst.join(name);
+        let metadata = fs::symlink_metadata(&copy)?;
+        assert!(metadata.is_file(), "{name} must be a regular file");
+        assert_eq!(metadata.mode() & 0o7777, 0o600, "{name} private mode");
+        assert_eq!(fs::read(&copy)?, bytes, "{name} contents");
+    }
+    Ok(())
+}
+
 #[tokio::test]
-#[ignore = "dedicated FAT and NTFS sample files on real mounts"]
 async fn native_sources_decline_before_local_prefix_and_resume_per_file()
 -> Result<(), Box<dyn std::error::Error>> {
-    for var in ["HICS_FM_FAT_SAMPLE", "HICS_FM_NTFS_SAMPLE"] {
+    let names = ["HICS_FM_FAT_SAMPLE", "HICS_FM_NTFS_SAMPLE"];
+    match std::env::var("HICS_FM_COPY_MOUNTS_GUEST") {
+        Err(std::env::VarError::NotPresent)
+            if names.iter().all(|n| std::env::var_os(n).is_none()) =>
+        {
+            let local = tempfile::tempdir()?;
+            let first = local.path().join("first");
+            let second = local.path().join("second");
+            let dst = local.path().join("out");
+            fs::create_dir(&dst)?;
+            fs::write(&first, b"first")?;
+            fs::write(&second, [0x5a; 4096])?;
+            let mut ctx = OpContext::new(DirGeneration(1));
+            let target = uri(&dst)?;
+            let fd = batch_directory(target.clone(), ctx.child()).await.ok_or("local admission")?;
+            ctx.batch_directory = Some((target, fd));
+            local_control(&first, &second, &[0x5a; 4096], &dst, &ctx).await?;
+            assert_eq!(fs::read_dir(dst)?.count(), 2);
+            return Ok(());
+        },
+        Ok(flag) if flag == "1" => {},
+        _ => return Err("invalid or incomplete HICS_FM_COPY_MOUNTS_GUEST profile".into()),
+    }
+    for var in names {
         let path = PathBuf::from(std::env::var_os(var).ok_or(var)?);
+        assert!(path.is_absolute(), "{var} must be an absolute path");
         let pin = resolution::endpoint(&path, OFlags::PATH | OFlags::NOFOLLOW)?;
         let meta = pin.metadata()?;
         assert!(meta.is_file(), "fixture must be a regular file");
@@ -60,12 +104,7 @@ async fn native_sources_decline_before_local_prefix_and_resume_per_file()
         let result = LocalBackend.copy_private_window(&requests, ctx.child()).await?;
         assert!(result.is_empty(), "unexpected mixed prefix: {result:?}");
         assert_eq!(fs::read_dir(&dst)?.count(), 0);
-        let control = [
-            (uri(&first)?, uri(&dst.join("local-a"))?),
-            (uri(&first)?, uri(&dst.join("local-b"))?),
-        ];
-        let result = LocalBackend.copy_private_window(&control, ctx.child()).await?;
-        assert!(matches!(result.as_slice(), [Ok(_), Ok(_)]), "local control: {result:?}");
+        local_control(&first, &first, b"first", &dst, &ctx).await?;
         ctx.batch_directory = None;
         let progress = Arc::new(CopyProgress::default());
         ctx.copy_progress = Some(progress.clone());

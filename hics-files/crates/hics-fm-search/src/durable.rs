@@ -858,17 +858,22 @@ mod tests {
     use super::*;
 
     mod reader_rss {
-        //! Opt-in Linux measurement of Catalog segment reads, independent of file discovery.
+        //! Read every stored payload in a fresh process, with an opt-in large disk fixture.
         use super::*;
         use std::process::Command;
 
-        const GROUPS: u32 = 10;
-        const ROWS: u32 = 10_000;
-        const DOCUMENTS: u32 = GROUPS * ROWS;
+        #[derive(Clone, Copy)]
+        struct Fixture {
+            groups: u32,
+            rows: u32,
+            report: &'static str,
+        }
+
+        const SMALL: Fixture = Fixture { groups: 2, rows: 16, report: "catalog_reader_small" };
+        const FULL: Fixture = Fixture { groups: 10, rows: 10_000, report: "catalog_reader_rss" };
         const MAX_INDEX: u64 = 192 * 1024 * 1024;
         const CHILD: &str = "HICS_FM_CATALOG_RSS_CHILD";
         const TEST: &str = "durable::tests::reader_rss::large_catalog";
-        const REPORT: &str = "catalog_reader_rss ";
 
         fn status_kib(key: &str) -> Result<u64> {
             let status = fs::read_to_string("/proc/self/status")?;
@@ -896,7 +901,7 @@ mod tests {
             data
         }
 
-        fn build_fixture(parent: &fs::File) -> Result<u64> {
+        fn build_fixture(parent: &fs::File, fixture: Fixture) -> Result<u64> {
             let dir = slot::create(parent, false)?;
             let fields = schema();
             let group = fields.get_field("parent")?;
@@ -908,14 +913,14 @@ mod tests {
             let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
             // Keep committed segments separate: no transient second copy while merging.
             writer.set_merge_policy(Box::new(tantivy::merge_policy::NoMergePolicy));
-            for id in 0..DOCUMENTS {
+            for id in 0..fixture.groups * fixture.rows {
                 let mut doc = TantivyDocument::default();
-                doc.add_bytes(group, (id / ROWS).to_le_bytes().to_vec());
+                doc.add_bytes(group, (id / fixture.rows).to_le_bytes().to_vec());
                 doc.add_bytes(key, id.to_le_bytes().to_vec());
                 doc.add_bytes(listing, payload(id).to_vec());
                 doc.add_text(name, format!("item-{id:06}"));
                 writer.add_document(doc)?;
-                if (id + 1) % ROWS == 0 {
+                if (id + 1) % fixture.rows == 0 {
                     writer.commit()?;
                     if slot::bytes(&dir)? > MAX_INDEX {
                         return Err("catalog fixture exceeded size limit".into());
@@ -926,7 +931,8 @@ mod tests {
             slot::bytes(&dir).map_err(Into::into)
         }
 
-        fn measure(parent: &fs::File) -> Result<()> {
+        fn measure(parent: &fs::File, fixture: Fixture) -> Result<()> {
+            let documents = fixture.groups * fixture.rows;
             let dir = slot::existing(parent, false)?.ok_or("missing fixture")?;
             let bytes = slot::bytes(&dir)?;
             if bytes == 0 || bytes > MAX_INDEX {
@@ -942,20 +948,20 @@ mod tests {
             let reader =
                 index.reader_builder().reload_policy(tantivy::ReloadPolicy::Manual).try_into()?;
             let searcher = reader.searcher();
-            assert_eq!(searcher.num_docs(), u64::from(DOCUMENTS));
+            assert_eq!(searcher.num_docs(), u64::from(documents));
             let opened = status_kib("VmRSS:")?;
-            let mut seen = vec![false; usize::try_from(DOCUMENTS)?];
-            for bucket in 0..GROUPS {
+            let mut seen = vec![false; usize::try_from(documents)?];
+            for bucket in 0..fixture.groups {
                 let term = Term::from_field_bytes(group, &bucket.to_le_bytes());
                 let query = TermQuery::new(term, IndexRecordOption::Basic);
-                let rows = usize::try_from(ROWS)?;
+                let rows = usize::try_from(fixture.rows)?;
                 let hits = searcher.search(&query, &TopDocs::with_limit(rows + 1))?;
                 assert_eq!(hits.len(), rows);
                 for (_, address) in hits {
                     let doc: TantivyDocument = searcher.doc(address)?;
                     let raw = doc.get_first(key).and_then(|v| v.as_bytes()).ok_or("missing key")?;
                     let id = u32::from_le_bytes(raw.try_into().map_err(|_| "invalid key")?);
-                    assert_eq!(id / ROWS, bucket);
+                    assert_eq!(id / fixture.rows, bucket);
                     assert!(
                         !std::mem::replace(&mut seen[usize::try_from(id)?], true),
                         "duplicate hit"
@@ -971,47 +977,58 @@ mod tests {
             let end = status_kib("VmRSS:")?;
             let peak = status_kib("VmHWM:")?;
             let segments = searcher.segment_readers().len();
-            assert!(segments >= usize::try_from(GROUPS)?, "missing committed segments");
+            assert!(segments >= usize::try_from(fixture.groups)?, "missing committed segments");
+            if fixture.groups == SMALL.groups {
+                assert_eq!(segments, usize::try_from(SMALL.groups)?);
+            }
+            let report = fixture.report;
             println!(
-                "\n{REPORT}docs={DOCUMENTS} bytes={bytes} segments={segments} baseline_kib={baseline} \
+                "\n{report} docs={documents} bytes={bytes} segments={segments} baseline_kib={baseline} \
                  opened_kib={opened} end_kib={end} peak_before_kib={peak_before} peak_kib={peak}"
             );
             Ok(())
         }
 
         #[test]
-        #[ignore = "explicit disk-backed reader RSS measurement"]
         fn large_catalog() -> Result<()> {
-            let base = Path::new("/var/tmp/dpfm/tmp");
-            let disk = state_directory(base, false)?;
-            if !matches!(
-                rustix::fs::fstatfs(&disk)?.f_type,
-                libc::BTRFS_SUPER_MAGIC | libc::EXT4_SUPER_MAGIC | libc::XFS_SUPER_MAGIC
-            ) {
-                return Err("catalog measurement requires a local disk".into());
-            }
+            let base = std::path::absolute(env::temp_dir())?;
+            let fixture = match env::var_os("HICS_FM_CATALOG_RSS_FULL").as_deref() {
+                None => SMALL,
+                Some(value) if value == "1" => {
+                    let disk = state_directory(&base, false)?;
+                    if !matches!(
+                        rustix::fs::fstatfs(&disk)?.f_type,
+                        libc::BTRFS_SUPER_MAGIC | libc::EXT4_SUPER_MAGIC | libc::XFS_SUPER_MAGIC
+                    ) {
+                        return Err("catalog measurement requires a local disk".into());
+                    }
+                    FULL
+                },
+                Some(_) => return Err("set HICS_FM_CATALOG_RSS_FULL=1 or unset it".into()),
+            };
             if let Some(path) = env::var_os(CHILD) {
                 let path = PathBuf::from(path);
-                if path.parent() != Some(base) {
+                if path.parent() != Some(base.as_path()) {
                     return Err("invalid measurement directory".into());
                 }
-                return measure(&state_directory(&path, false)?);
+                return measure(&state_directory(&path, false)?, fixture);
             }
             let temp = tempfile::Builder::new()
                 .prefix("catalog-rss-")
                 .permissions(fs::Permissions::from_mode(0o700))
                 .tempdir_in(base)?;
-            let bytes = build_fixture(&state_directory(temp.path(), false)?)?;
+            let bytes = build_fixture(&state_directory(temp.path(), false)?, fixture)?;
             if bytes == 0 || bytes > MAX_INDEX {
                 return Err("unexpected finished index size".into());
             }
             let result = Command::new(env::current_exe()?)
-                .args(["--ignored", "--exact", TEST, "--nocapture"])
+                .args(["--exact", TEST, "--nocapture"])
                 .env(CHILD, temp.path())
                 .output()?;
             let stdout = String::from_utf8_lossy(&result.stdout);
             assert!(result.status.success(), "{result:?}");
-            let marker = format!("{REPORT}docs={DOCUMENTS} bytes={bytes} ");
+            let marker =
+                format!("{} docs={} bytes={bytes} ", fixture.report, fixture.groups * fixture.rows);
             let report =
                 stdout.lines().find(|line| line.starts_with(&marker)).ok_or("no reader report")?;
             temp.close()?;

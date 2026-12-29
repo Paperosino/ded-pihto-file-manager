@@ -1,5 +1,7 @@
 """Trace targeted prebuilt libtests without compiling or changing the shared acceptance contract."""
 import argparse
+import hashlib
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -92,26 +94,28 @@ def check(log, patterns):
         raise ValueError("absolute descriptor lookup")
     if re.search(r'inotify_add_watch\(\d+, "(?!\.")', log):
         raise ValueError("watch registration bypassed private cwd")
+    if reopen_route(log) == "numeric-resolve=0":
+        raise ValueError("numeric procfs reopen with resolve=0 is not a strict lookup")
     if patterns == CASES["meta"][META] and not re.search(r'openat2\(\d+, ""', log):
         check_named_metadata(log)
         patterns = [*patterns[:2], r'openat2\(\d+, "[^"]*/root/original", .*O_NONBLOCK.*' + STRICT,
                     r'openat2\(\d+, "\.", .*O_DIRECTORY.*RESOLVE_NO_XDEV.*' + STRICT]
     if REOPEN in patterns:
         attempts = list(re.finditer(REOPEN + r'[^\n]*\)\s+= ([^\n]+)', log))
-        if len(attempts) != patterns.count(REOPEN):
+        empty = re.findall(r'openat2\(\d+, ""', log)
+        if len(attempts) != len(empty) or len(attempts) != patterns.count(REOPEN):
             raise ValueError("unexpected number of strict empty-path reopens")
-        if len(attempts) == 2 and ("O_RDWR" in attempts[0][0] or "O_RDWR" not in attempts[1][0]):
-            raise ValueError("independent reader and writer required")
-        if all(m[1].startswith("-1 EINVAL ") for m in attempts):
-            # Old kernels reject the unknown flag. Demand all original guards.
-            for attempt in attempts:
-                prefix = patterns[:patterns.index(REOPEN)]
-                before, log = log.split(attempt[0], 1)
-                check(before, prefix)
-                patterns = [TABLE, LINK, r'openat2\(\d+, "\d+", .*O_NONBLOCK.*resolve=0,?\}',
-                            *patterns[len(prefix) + 1:]]
-        elif re.search(TABLE, log) or re.search(r'openat2\(\d+, "\d+", .*resolve=0', log):
+        for i, attempt in enumerate(attempts):
+            flags = set(re.findall(r'\bO_[A-Z_]+\b', attempt[0]))
+            access = "O_RDONLY" if i == 0 else "O_RDWR"
+            if flags - {"O_EMPTYPATH", "O_LARGEFILE"} != {access, "O_CLOEXEC", "O_NONBLOCK", "O_NOCTTY"}:
+                raise ValueError("unexpected mode or flags for independent reopen")
+        if any(m[1].startswith("-1 EINVAL ") for m in attempts):
+            raise ValueError("O_EMPTYPATH rejected with EINVAL; legacy reopen cannot prove strict resolution")
+        if re.search(TABLE, log):
             raise ValueError("unexpected procfs fallback")
+        if any(not m[1].isdigit() for m in attempts):
+            raise ValueError("empty-path reopen failed")
     for pattern in patterns:
         match = re.search(pattern + r'[^\n]*\)\s+= \d+', log)
         if not match:
@@ -146,29 +150,54 @@ def verify_retries(log, pattern, count):
         raise ValueError("lookup exceeded three retries")
 
 
+def reopen_route(log):
+    if re.search(r'openat2\(\d+, "\d+", [^\n]*resolve=0[,}]', log):
+        return "numeric-resolve=0"
+    if re.search(r'openat2\(\d+, ""', log):
+        return "empty-path"
+    return "named"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for package in CASES:
         parser.add_argument("--" + package, type=Path, required=True)
+    parser.add_argument("--trace-dir", type=Path, help="new private directory for raw syscall traces")
     args = vars(parser.parse_args())
+    archive = args.pop("trace_dir")
+    if archive is not None:
+        archive.mkdir(mode=0o700)
+    print("KERNEL", os.uname().release, flush=True)
     with tempfile.TemporaryDirectory(prefix="path-trace-") as directory:
         trace = Path(directory) / "trace"
         for package, cases in CASES.items():
+            binary = args[package].resolve(strict=True)
+            with binary.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            print("LIBTEST", package, digest, binary, flush=True)
             for case, patterns in cases.items():
+                stem = package + "-" + case.replace("::", "-")
+                if archive is not None:
+                    trace = archive / (stem + ".trace")
                 command = [
                     "strace", "-f", "-qq", "-s", "512", "-o", str(trace),
                     "-e", "trace=unshare,fchdir,open,openat,openat2,readlinkat,inotify_add_watch",
                 ]
-                test = [str(args[package].resolve(strict=True)), "--exact", case]
+                test = [str(binary), "--exact", case]
                 output = subprocess.check_output(command + test, text=True, timeout=40)
                 if f"test {case} ... ok" not in output.splitlines():
                     raise ValueError("missing libtest: " + case)
                 log = trace.read_text()
+                if case in (META, CURSORS):
+                    print("REOPEN", case, reopen_route(log), flush=True)
                 check(log, patterns)
                 if case in (PROBE, UUID):
                     start = retry_position(log, patterns[0])
                     for count in (3, 4):
                         inject = f"--inject=openat2:error=EAGAIN:when={start}..{start+count-1}"
+                        if archive is not None:
+                            trace = archive / f"{stem}-eagain-{count}.trace"
+                            command[command.index("-o") + 1] = str(trace)
                         result = subprocess.run(command + [inject] + test, text=True,
                                                 capture_output=True, timeout=40)
                         code, verdict = (0, "ok") if count == 3 else (101, "FAILED")

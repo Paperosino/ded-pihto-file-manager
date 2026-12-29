@@ -524,30 +524,220 @@
     },
     {
       "condition": "Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией.",
-      "verdict": "NOT RUN",
-      "reason": "Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
+      "verdict": "BLOCKED",
+      "reason": "sys/xattr_fd.rs:33–69 собирает абсолютное имя /proc/self/fd для list/get/setxattr. Нужны устранение этого исключения, сквозной аудит остальных маршрутов и ownership одной сборки.",
+      "route": "docs/implementation/audits/fast29-proc-admission.md",
+      "expected": "| REQ-SEC-020 | Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией. | MUST |",
+      "observed": "Ревизия 7a1f4b8c проверена по исходникам. Интеграционного протокола этой ревизии нет.",
+      "check": "Профильные маршруты R, F, W, T, X, M, S, A, P, N и полный план ID. Трасса 17 операций не исчерпывает все входы.",
+      "probes": [
+        "script:descriptor-trace",
+        "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode"
+      ]
     },
     {
       "condition": "Доступ к метаданным после замены имени и проверка таблицы процесса",
       "route": "docs/implementation/audits/PATH-17b16dd7.md",
-      "check": "scripts/test-path-boundaries.py и адресные libtest из отчёта",
+      "check": "scripts/test-path-boundaries.py на актуальных libtest. Исторический результат относится к PATH-17b16dd7.md.",
       "expected": "Сохранить исходный inode, отклонить подменённый компонент таблицы и чужой дескриптор.",
       "observed": "cf219, b43a8301. После замены имени читается исходный inode. Проверены отказ при подмене компонента таблицы и отказ изолированного исполнителя при лишнем FD.",
-      "verdict": "PASS",
-      "probes": [],
-      "basis": ""
+      "verdict": "NOT RUN",
+      "probes": [
+        "rust:hics-fm-meta:file::tests::metadata_rejects_redirects_and_keeps_original_inode",
+        "rust:hics-fm-storage:shares::isolated::tests::unexpected_open_descriptor_refuses_worker_entry",
+        "rust:hics-fm-backend-local:namespace::tests::proc_directory_belongs_to_the_worker_and_rejects_stale_ownership",
+        "rust:hics-fm-backend-local:watch::tests::registration_observes_pinned_directory_after_name_replacement",
+        "rust:hics-fm-vfs:resolution::tests::descriptor_leaf_must_be_a_procfs_link"
+      ],
+      "basis": "",
+      "reason": "На интеграции с 18578ab2 изменён маршрут inotify. Проба watch_path_rejects_regular_targets_and_substituted_entries удалена. Проверить новую регистрацию и проверку ссылки VFS на общем SHA. Наблюдение cf219 сохранено как историческое."
     },
     {
       "condition": "Чтение security.capability при смене владельца",
       "route": "docs/implementation/audits/OWNER-FD-6b064049.md",
-      "check": "ownership-walk-fd и KVM file",
+      "check": "script:ownership-kvm-policy + script:ownership-kvm-file и CTest ownership-walk-fd на одной интеграционной сборке",
       "expected": "getxattrat от удерживаемой таблицы fd, продолжение только при ENODATA",
       "observed": "d7a5c2d7 / f6d451fc. Нативные пробы подтвердили отказ при ошибке и наличии атрибута. Нативный код bf6ed6b9 прошёл 6 CTest и KVM policy, GUI с готовым бинарником прошёл file. См. docs/implementation/OWNERSHIP.md.",
       "verdict": "NOT RUN",
-      "probes": [],
+      "probes": [
+        "script:ownership-kvm-policy",
+        "script:ownership-kvm-file",
+        "rust:hics-fm-backend-local:copy::tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order"
+      ],
       "basis": "",
       "reason": "Остаётся сквозная проверка единой ревизии Rust, CLI и GUI. SHA исходников готового приложения не подтверждён."
+    },
+    {
+      "condition": "Повторное открытие удалённого обычного файла",
+      "route": "crates/hics-fm-vfs/src/resolution.rs и crates/hics-fm-backend-local/src/namespace.rs",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [R]",
+      "expected": "Проверить O_PATH, отдельные позиции, чтение без записи у декодера, сохранность подмены имени и отказ для устройств и ссылок.",
+      "observed": "Исходники 7a1f4b8c. Журнал запуска этих проб на интеграционной ревизии не получен.",
+      "verdict": "NOT RUN",
+      "probes": [
+        "rust:hics-fm-meta:file::tests::metadata_rejects_redirects_and_keeps_original_inode",
+        "rust:hics-fm-vfs:resolution::tests::read_pin_opens_path_only_file_with_independent_cursors",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
+        "rust:hics-fm-backend-local:namespace::tests::reopen_rejects_same_inode_with_mismatched_mount",
+        "rust:hics-fm-backend-archive:namespace::tests::decoder_pin_survives_replacement_without_sharing_access"
+      ],
+      "basis": "",
+      "reason": "Требуется запуск интегратором и проверка вывода на общем SHA."
+    },
+    {
+      "condition": "Проверка дескрипторов при резервном доступе к procfs",
+      "route": "resolution::descriptor_link и ProcDirectory::descriptors",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [F]",
+      "expected": "Проверить настоящий procfs, тип ссылки, неизменность процесса, отсутствие перехода на чужое монтирование и отказ при лишнем fd.",
+      "observed": "Исходники 7a1f4b8c. Журнал запуска этих проб на интеграционной ревизии не получен.",
+      "verdict": "NOT RUN",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::fallback_rejects_numeric_symlink_outside_procfs",
+        "rust:hics-fm-vfs:resolution::tests::descriptor_leaf_must_be_a_procfs_link",
+        "rust:hics-fm-backend-local:namespace::tests::proc_directory_belongs_to_the_worker_and_rejects_stale_ownership",
+        "rust:hics-fm-backend-local:namespace::tests::regular_pin_requires_numeric_magic_link",
+        "rust:hics-fm-storage:shares::isolated::tests::unexpected_open_descriptor_refuses_worker_entry"
+      ],
+      "basis": "",
+      "reason": "Требуется запуск интегратором и проверка вывода на общем SHA."
+    },
+    {
+      "condition": "Установка метки каталога в приватном рабочем каталоге потока",
+      "route": "crates/hics-fm-backend-local/src/sys/inotify.rs и watch.rs",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [W]",
+      "expected": "Метка остаётся на исходном каталоге после замены. Обычная ссылка допустима, magic link и обычный файл отвергаются, cwd вызывающего потока не меняется.",
+      "observed": "Исходники 7a1f4b8c. Журнал запуска этих проб на интеграционной ревизии не получен.",
+      "verdict": "NOT RUN",
+      "probes": [
+        "rust:hics-fm-backend-local:sys::inotify::tests::application_watch_accepts_alias_but_rejects_descriptor_redirect",
+        "rust:hics-fm-backend-local:watch::tests::registration_observes_pinned_directory_after_name_replacement",
+        "rust:hics-fm-backend-local:watch::tests::registration_rejects_regular_file_without_changing_cwd",
+        "rust:hics-fm-backend-local:watch::tests::root_watch_distinguishes_user_alias_from_kernel_magic_link",
+        "script:descriptor-trace"
+      ],
+      "basis": "",
+      "reason": "Требуется запуск интегратором и проверка вывода на общем SHA."
+    },
+    {
+      "condition": "Обход дерева наблюдения и исчерпание бюджета",
+      "route": "crates/hics-fm-backend-local/src/watch/recursive.rs",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [T]",
+      "expected": "Удерживать родителя, не идти по ссылке потомка, сохранить ограниченный опрос при нехватке меток.",
+      "observed": "Исходники 7a1f4b8c. Журнал запуска этих проб на интеграционной ревизии не получен.",
+      "verdict": "NOT RUN",
+      "probes": [
+        "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
+        "rust:hics-fm-backend-local:new_moved_deleted_and_recreated_subtrees_respect_depth_and_links",
+        "rust:hics-fm-backend-local:watch::tests::exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit"
+      ],
+      "basis": "",
+      "reason": "Требуется запуск интегратором и проверка вывода на общем SHA."
+    },
+    {
+      "condition": "Замена наблюдаемой конфигурации XDG и сохранение последней политики",
+      "route": "view_store::important_places_watch через inotify::add",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [X]",
+      "expected": "Смена и удаление конфигурации обновляют состояние. Ошибка чтения не сбрасывает принятую политику.",
+      "observed": "Исходники 7a1f4b8c. Журнал запуска этих проб на интеграционной ревизии не получен.",
+      "verdict": "NOT RUN",
+      "probes": [
+        "rust:hics-fm-qt:view_store::important_places_watch::tests::real_events_replace_delete_recreate_and_preserve_view_state",
+        "rust:hics-fm-qt:view_store::important_places_watch::tests::event_read_errors_preserve_policy_and_corrupt_preferences"
+      ],
+      "basis": "",
+      "reason": "Требуется запуск интегратором и проверка вывода на общем SHA."
+    },
+    {
+      "condition": "Монитор и загрузчик используют один проверенный каталог процесса",
+      "route": "crates/hics-fm-vfs/src/mounts.rs, Monitor::new и read_procfs",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [M]",
+      "expected": "Оба открытия от одного dirfd, с NO_XDEV и запретом ссылок. Проверить отказ на cwd, ENOENT, стабильный кэш, лимит после ошибки и работу без watch.",
+      "observed": "Исходники 7a1f4b8c. Журнал запуска этих проб на интеграционной ревизии не получен.",
+      "verdict": "NOT RUN",
+      "probes": [
+        "rust:hics-fm-vfs:mounts::tests::mount_tables_use_one_proc_task_and_refuse_redirects",
+        "rust:hics-fm-vfs:mounts::tests::native_refresh_preserves_procfs_throttle",
+        "rust:hics-fm-vfs:mounts::tests::mount_cache_stable_lookup_loop"
+      ],
+      "basis": "",
+      "reason": "Требуется запуск интегратором и проверка вывода на общем SHA."
+    },
+    {
+      "condition": "Чтение сегмента Tantivy после замены слота и файла",
+      "route": "crates/hics-fm-search/src/durable/directory.rs, Catalog и Segment",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [S]",
+      "expected": "pread64 по исходному fd возвращает efo с позиции 1. Усечение и выход за границу отвергаются, заменённый файл не изменён.",
+      "observed": "Исходники 7a1f4b8c. Журнал запуска этих проб на интеграционной ревизии не получен.",
+      "verdict": "NOT RUN",
+      "probes": [
+        "rust:hics-fm-search:durable::directory::catalog_writes_and_mappings_survive_slot_replacement",
+        "rust:hics-fm-search:durable::directory::tests::segment_rejects_overrun_and_truncated_reads",
+        "script:descriptor-trace"
+      ],
+      "basis": "",
+      "reason": "Требуется запуск интегратором и проверка вывода на общем SHA."
+    },
+    {
+      "condition": "Обмен каталога индекса с перенаправлением во время разрешения пути",
+      "route": "crates/hics-fm-search/src/durable/slot.rs и resolution::state_directory",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [A]",
+      "expected": "После RENAME_EXCHANGE доступен только исходный dev/ino либо отказ. Чужой действительный каталог индекса недопустим.",
+      "observed": "Исходники 7a1f4b8c. Журнал запуска этих проб на интеграционной ревизии не получен.",
+      "verdict": "NOT RUN",
+      "probes": [
+        "rust:hics-fm-search:durable::slot::tests::catalog_parent_exchange_never_enters_a_redirected_tree",
+        "rust:hics-fm-search:durable::slot::tests::catalog_retirement_refuses_alias_and_stays_with_locked_parent",
+        "rust:hics-fm-backend-local:namespace::tests::exchanged_directory_cannot_redirect_parent_lookup"
+      ],
+      "basis": "",
+      "reason": "Требуется запуск интегратором и проверка вывода на общем SHA."
+    },
+    {
+      "condition": "Сохранение исходной ссылки при работе с расширенными атрибутами",
+      "route": "crates/hics-fm-backend-local/src/sys/xattr_fd.rs:33–69",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [P]",
+      "expected": "Не обращаться к заново собранному абсолютному имени. Подмена, удаление и висячая ссылка не затрагивают референт.",
+      "observed": "В 7a1f4b8c path(file) формирует /proc/self/fd/{fd}, затем вызываются listxattr, getxattr и setxattr.",
+      "verdict": "BLOCKED",
+      "probes": [
+        "rust:hics-fm-backend-local:sys::xattr_fd::tests::pinned_symlink_alias_survives_path_substitution",
+        "rust:hics-fm-backend-local:sys::xattr_fd::tests::removed_symlink_keeps_pinned_procfs_alias",
+        "rust:hics-fm-backend-local:sys::xattr_fd::tests::symlink_fd_xattrs_never_operate_on_referent"
+      ],
+      "basis": "",
+      "reason": "Вне области редактора. Проверка сохранения референта не доказывает относительное разрешение."
+    },
+    {
+      "condition": "Граница между проверкой исходного имени и переименованием",
+      "route": "crates/hics-fm-backend-local/src/rename.rs:169–196",
+      "check": "docs/implementation/audits/fast29-proc-admission.md [N]",
+      "expected": "Сверять идентичность после авторизации, не смешивать атомарность проверки назначения с проверкой исходного имени.",
+      "observed": "Между stat_at и linux::rename остаются Step::NameChecked и context.check(). RENAME_NOREPLACE защищает имя назначения.",
+      "verdict": "BLOCKED",
+      "probes": [
+        "rust:hics-fm-backend-local:ancestry::tests::confined_trace_rejects_replaced_and_redirected_components",
+        "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth",
+        "rust:hics-fm-backend-local:tests::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards"
+      ],
+      "basis": "",
+      "reason": "Ограничение проверки источника не закрыто. Нужна проверка владельцем маршрута rename на интеграционной версии."
+    },
+    {
+      "condition": "Повторное открытие удалённого источника и независимый доступ к выдаче портала",
+      "expected": "Открытый файл сохраняет устройство, inode и mount ID. Замена по имени и симлинк не перенаправляют чтение. Курсор независим, запись запрещена.",
+      "route": "docs/implementation/audits/fast29-batch-admission.md",
+      "check": "libtest copy::reopen и copy с выданным дескриптором",
+      "observed": "Проверка на общей ревизии не выполнена.",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::reopen::tests::detached_pin_keeps_read_only_cursor_and_rejects_replacement_link",
+        "rust:hics-fm-backend-local:copy::reopen::tests::direct_reopen_requires_same_inode_kind_and_mount",
+        "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode",
+        "rust:hics-fm-backend-local:copy::tests::path_replacement_does_not_switch_pinned_source"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Ожидается интеграционная проверка общей сборки. Предыдущие наблюдения не перенесены."
     }
   ],
-  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 98a658d4. Добавлен отдельный маршрут совместной проверки, прежние наблюдения относятся к исходным сборкам. Уточнена граница проверки fd на d7a5c2d7 и f6d451fc."
+  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 98a658d4. Добавлен отдельный маршрут совместной проверки, прежние наблюдения относятся к исходным сборкам. Уточнена граница проверки fd на d7a5c2d7 и f6d451fc. 7a1f4b8c. Уточнены привязки PATH и ownership, добавлены профильные условия fast29-proc-admission. Поля build и review и ранее полученные наблюдения не являются подтверждением новой ревизии. Объединены 67453347 и b2db191a из 467e7945 без результатов общей сборки. 0f6d85f2. Добавлены критерии copy для интеграции. Результаты прежних сборок сохранены отдельно. Строка 42 требует нового запуска из-за смены способа регистрации inotify. Старая трасса не подтверждает текущий маршрут."
 }
