@@ -57,8 +57,12 @@ static void run(QQuickWindow *window, QAbstractItemModel *model) {
         }, "visible missing-module explanation");
         check(!panel() && atTarget() && view->hasActiveFocus(), "missing module keeps view focus");
         check(window->grabWindow().save("/work/missing.png"), "missing module frame");
-    } else if (route == "external") {
-        key(Qt::Key_F4, Qt::ShiftModifier);
+    } else if (route == "external" || route == "external-alt") {
+        check(!QFile::exists("/work/launched"), "no terminal before shortcut");
+        if (route == "external-alt")
+            key(Qt::Key_T, Qt::AltModifier);
+        else
+            key(Qt::Key_F4, Qt::ShiftModifier);
         wait([&] { return receipt("external.cwd") == target + '\n'; }, "kitty PTY cwd");
         const auto pid = receipt("kitty.pid").trimmed();
         check(pid.toInt() > 1, "kitty PID");

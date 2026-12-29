@@ -6,6 +6,7 @@ app=$(realpath "$1")
 base=$(realpath -m "$2")
 route=$3
 display=()
+programs=/usr/bin
 case "$route" in
     panel)
         if [[ -z ${4:-} && -n ${HICS_FM_QMLTERM_ROOT:-} ]]; then
@@ -18,7 +19,7 @@ case "$route" in
         fi
         ;;
     missing) ;;
-    external)
+    external|external-alt)
         [[ -S "$4" && -x /usr/bin/kitty ]] || { echo "need isolated QA Wayland socket and kitty" >&2; exit 2; }
         display=(--ro-bind "$4" /work/run/wayland-qa)
         ;;
@@ -31,6 +32,13 @@ mkdir "$base"
 mkdir "$base"/{home,run,storage,config,state,data,cache}
 mkdir "$base/home/target #71" "$base/config/kitty"
 touch "$base/home/target #71/inside"
+if [[ $route == external-alt ]]; then
+    # ShellBridge picks the first available terminal in PATH. Expose only Kitty.
+    mkdir "$base/bin"
+    ln -s /usr/bin/kitty "$base/bin/kitty"
+    programs=/work/bin
+    printf 'Alt+T target\n' > "$base/home/target #71/inside"
+fi
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
@@ -42,10 +50,14 @@ EOF
 cat > "$base/shell" <<'EOF'
 #!/usr/bin/bash
 set -eu
+export PATH=/usr/bin
 touch /work/launched
 [[ -t 0 && -t 1 ]]
-if [[ $ROUTE == external ]]; then
+if [[ $ROUTE == external || $ROUTE == external-alt ]]; then
     [[ $(<"/proc/$PPID/comm") == kitty ]]
+    if [[ $ROUTE == external-alt ]]; then
+        cat ./inside >> /work/pty-read
+    fi
     echo "$PPID" > /work/kitty.pid
     pwd -P > /work/external.cwd
     exit 0
@@ -73,7 +85,7 @@ timeout 45 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state SHELL=/work/shell ROUTE="$route" \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
-    WAYLAND_DISPLAY=wayland-qa LIBGL_ALWAYS_SOFTWARE=1 PATH=/usr/bin LANG=en_US.UTF-8 \
+    WAYLAND_DISPLAY=wayland-qa LIBGL_ALWAYS_SOFTWARE=1 PATH="$programs" LANG=en_US.UTF-8 \
     QML_IMPORT_PATH=/imports QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app 9>&- \
     >"$base/probe.log" 2>&1 || { tail -20 "$base/probe.log" >&2; exit 1; }
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/probe.log" >&2; then exit 1; fi
@@ -81,6 +93,9 @@ sha256sum --quiet -c "$base/inputs.sha256"
 test "$(grep -Fxc "PASS terminal $route" "$base/probe.log")" = 1
 if [[ $route == missing ]]; then
     [[ -s "$base/missing.png" && ! -e "$base/launched" ]] || exit 1
+elif [[ $route == external-alt ]]; then
+    printf 'Alt+T target\n' | cmp - "$base/pty-read"
+    printf '/work/home/target #71\n' | cmp - "$base/external.cwd"
 elif [[ $route == panel ]]; then
     test -s "$base/panel.png" && test -s "$base/closed.png" || exit 1
     printf '%s\n' '/work/home/target #71' | cmp - "$base/start.cwd"

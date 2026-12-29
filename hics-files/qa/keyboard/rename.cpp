@@ -87,7 +87,11 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
          "restore original bytes");
     result = "Delete moved a.txt to Trash, Ctrl+Z restored original bytes";
   } else if (mode == 10) {
-    press(Qt::Key_F2);
+    const bool alternate = qgetenv("RENAME_KEY") == "alt-r";
+    if (alternate)
+      press(Qt::Key_R, Qt::AltModifier);
+    else
+      press(Qt::Key_F2);
     wait([&] { return focused("newFolderName"); }, "inline editor");
     QTest::keyClick(w, 'z');
     press(Qt::Key_Return);
@@ -97,7 +101,9 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
                  content("b.txt", "hidden\n") && cursor("z.txt");
         },
         "renamed file and focus after resort");
-    result = "F2 z Enter renamed a.txt to z.txt and kept focus on z.txt";
+    result = alternate
+                 ? "Alt+R z Enter renamed a.txt to z.txt and kept focus on z.txt"
+                 : "F2 z Enter renamed a.txt to z.txt and kept focus on z.txt";
   } else {
     press(Qt::Key_R, Qt::ControlModifier | Qt::ShiftModifier);
     wait([&] { return focused("batchRenamePattern"); }, "batch pattern focus");

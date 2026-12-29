@@ -15,3 +15,25 @@
 - `git diff --cached --check` — без ошибок.
 
 Палитра, центральная приёмка и статусы не изменялись. На интеграционной сборке проверить Alt+R с одним файлом и Alt+T с контролируемым внешним терминалом, а также запуск исходных клавиш. Полный цикл GUI здесь не выполнялся.
+
+## Живые пробы поверх f5d79b39
+
+Запускать из hics-files под общей блокировкой QA с готовым бинарником, новым каталогом OUT на диске и абсолютным путём к сокету отдельного стенда Weston с EGL. Нужны bwrap, Kitty, g++, pkg-config, Qt6Quick и Qt6Test. Не использовать сокет личной сессии.
+
+```bash
+bash qa/keyboard/non-f.sh "$APP" "$OUT" "$PRIVATE_WESTON_SOCKET"
+```
+
+- Alt+R использует сценарий 10 из rename.cpp в чистом профиле. Home выбирает a.txt, Alt+R открывает редактор, z и Enter переименовывают файл. После пересортировки фокус должен остаться на z.txt. Снаружи bwrap проверяются отсутствие a.txt, неизменность пар устройство/inode для a.txt → z.txt и b.txt, точные байты обоих файлов. Журнал находится в rename/10/10.log.
+- Alt+T использует terminal-panel.cpp с режимом external-alt. В PATH приложения доступен только Kitty. ShellBridge должен передать путь с пробелом и решёткой. Оболочка проверяет родителя kitty и оба дескриптора PTY, читает ./inside, записывает pwd -P. Проба ждёт завершения Kitty и проверяет фокус вида при закрытой встроенной панели. Снаружи сравниваются terminal/pty-read и terminal/external.cwd с ожидаемыми значениями. Журнал находится в terminal/probe.log.
+- При запуске без новых параметров rename.sh сохраняет случаи 9–11 с F2, terminal-panel.sh external использует Shift+F4. Новый маршрут не заменяет проверку встроенной панели.
+
+Требуются код 0 и одиночные строки в stdout.
+
+```text
+PASS 10 Alt+R z Enter renamed a.txt to z.txt and kept focus on z.txt
+PASS terminal external-alt
+PASS keyboard Alt+R file identity and Alt+T Kitty PTY target
+```
+
+Локально проверены bash -n всех трёх драйверов и двух вложенных программ Bash, g++ -std=c++17 -fPIC -fsyntax-only с cflags Qt6Quick и Qt6Test для обоих cpp, git diff --cached --check. GUI и терминал не запускались. Сочетания доставляются в окно через QtTest, глобальные перехваты композитором вне этой проверки.
