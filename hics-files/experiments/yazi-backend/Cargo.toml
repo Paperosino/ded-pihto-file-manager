@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.99"
 publish = false
 
-# Deliberately independent of the production Rust 1.85 workspace.
+# Deliberately independent of the production Rust workspace.
 [workspace]
 
 [dependencies]

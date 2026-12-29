@@ -1,8 +1,10 @@
 """Local and CI regression suite for the quality controls."""
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import tempfile
+from unittest.mock import patch
 
 import quality_coverage as cov
 import quality_health as health
@@ -53,6 +55,29 @@ expires = {today + dt.timedelta(days=3)}
     assert "1/1903" in health.weekly([s,s]+[correct]*19), f"quality fixture {health.weekly([s,s]+[correct]*19)!r}"
     assert "OVER BUDGET" in health.weekly([s]), f"quality fixture {health.weekly([s])!r}"
     print("PASS TEST-143")
+
+
+def coverage_preflight(tmp):
+    tools = tmp / "bin"
+    tools.mkdir()
+    with patch.dict(os.environ, {"QUALITY_RUSTUP_HOME": str(tmp)}), \
+            patch.object(cov.subprocess, "check_output") as query:
+        query.return_value = "rustc 1.99.0 (b940084d7 2026-09-28)"
+        reject("TEST-151", cov.coverage_tools)
+        version = "rustc 1.103.0-nightly (7e1da703d 2026-12-22)"
+        for name in ("llvm-profdata", "llvm-cov"):
+            path = tools / name
+            path.touch(mode=0o600)
+            query.side_effect = [version, str(tmp / "lib")]
+            reject("TEST-151", cov.measure, tmp / "unavailable")
+            if (tmp / "unavailable").exists():
+                raise AssertionError("coverage started without executable " + name)
+            path.chmod(0o700)
+        query.side_effect = [version, str(tmp / "lib")]
+        env, resolved = cov.coverage_tools()
+        if (resolved != tools or env["RUSTUP_HOME"] != str(tmp)
+                or env["RUSTUP_TOOLCHAIN"] != "nightly-2026-12-23"):
+            raise AssertionError("wrong coverage toolchain")
 
 
 def coverage(tmp):
@@ -123,8 +148,6 @@ def coverage(tmp):
     import contextlib
     import io
     with contextlib.redirect_stdout(io.StringIO()), contextlib.ExitStack() as stack:
-        from unittest.mock import patch
-        import os
         stack.enter_context(patch.dict(os.environ, GITHUB_STEP_SUMMARY=""))
         report.verify_pair(body,"base","head")
     reject("TEST-154",report.verify_pair,body,"base","stale")
@@ -138,6 +161,8 @@ def coverage(tmp):
 
 
 if __name__=="__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        coverage_preflight(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:
         stability(Path(tmp))
         coverage(Path(tmp))

@@ -933,8 +933,8 @@ def audit_script(stage,text):
         require("PASS naming tables rust modules/types/functions/constants/tests and QML types/signals" in text,
                 "naming convention audit incomplete")
     elif stage=="script:tools":
-        require(re.search(r"^PASS tools pinned rust=1\.85\.0 nightly=2026-12-23 public-api=0\.53\.0$", text, re.M),
-                "toolchain pinning audit incomplete")
+        marker = "PASS tools pinned rust=1.99.0 nightly=2026-12-23 public-api=0.53.0"
+        require(text in (marker, marker + "\n"), "toolchain pinning audit incomplete")
     elif stage=="script:window-session":
         require(re.search(r"^PASS window session extra window restored$", text, re.M),
                 "multi-window session restore report incomplete")

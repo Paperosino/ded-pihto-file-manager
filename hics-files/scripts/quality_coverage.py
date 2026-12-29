@@ -15,7 +15,7 @@ from review_policy import require
 ROOT = Path(__file__).resolve().parents[1]
 CORE = "hics-fm-core"
 OPS = "hics-fm-ops"
-NIGHTLY = "nightly-2026-07-01"
+NIGHTLY = "nightly-2026-12-23"
 
 
 def test_lines(path):
@@ -112,20 +112,35 @@ def source_records(stream):
                     yield f"BRDA:{branch[1]},{branch[2]},{side},{int(value!='0')}"
 
 
+def coverage_tools():
+    env = dict(os.environ, RUSTUP_TOOLCHAIN=NIGHTLY)
+    if os.getenv("QUALITY_RUSTUP_HOME"):
+        env["RUSTUP_HOME"] = os.environ["QUALITY_RUSTUP_HOME"]
+    compiler = env.get("RUSTC") or env.get("CARGO_BUILD_RUSTC") or "rustc"
+    version = subprocess.check_output([compiler, "--version"], text=True, env=env, cwd=ROOT)
+    require(version.startswith("rustc 1.103.0-nightly (7e1da703d "), "TEST-151",
+            f"expected {NIGHTLY}, got {version.strip()}")
+    rust = Path(subprocess.check_output([compiler, "--print", "target-libdir"],
+                                        text=True, env=env, cwd=ROOT).strip())
+    tools = rust.parent / "bin"
+    for name in ("llvm-profdata", "llvm-cov"):
+        tool = tools / name
+        require(tool.is_file() and os.access(tool, os.X_OK), "TEST-151",
+                f"{NIGHTLY} requires llvm-tools, missing executable {tool}")
+    return env, tools
+
+
 def measure(out):
+    env, tools = coverage_tools()
     out.mkdir(parents=True,exist_ok=False)
     profiles = out/"raw"
     profiles.mkdir()
     target = os.environ["QUALITY_TARGET"]
     # Instrumented helpers compete for the same disk and short product deadlines.
     # Keep production timeouts and execute one instrumented case at a time.
-    env = dict(os.environ,RUSTUP_TOOLCHAIN=NIGHTLY,CARGO_TARGET_DIR=target,RUST_TEST_THREADS="1",
+    env.update(CARGO_TARGET_DIR=target, RUST_TEST_THREADS="1",
                RUSTFLAGS="-Cinstrument-coverage -Zcoverage-options=branch",
                LLVM_PROFILE_FILE=str(out/"build-%p-%m.profraw"))
-    if os.getenv("QUALITY_RUSTUP_HOME"):
-        env["RUSTUP_HOME"] = os.environ["QUALITY_RUSTUP_HOME"]
-    rust = Path(subprocess.check_output(["rustc","--print","target-libdir"],text=True,env=env).strip())
-    tools = rust.parent/"bin"
     cargo = ["cargo","test","--workspace","--locked","--offline","--lib","--tests"]
     build = subprocess.check_output(cargo+["--no-run","--message-format=json"],cwd=ROOT,env=env,text=True)
     objects = sorted({m["executable"] for m in map(json.loads,build.splitlines())
@@ -232,6 +247,12 @@ def exclusions(text):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--check-tools"]:
+        try:
+            coverage_tools()
+        except (ValueError, OSError, subprocess.CalledProcessError) as error:
+            sys.exit(str(error))
+        sys.exit(0)
     exclusions((ROOT/"docs/qa/coverage-exclusions.md").read_text())
     out = Path(sys.argv[1]).resolve()
     metrics = measure(out)

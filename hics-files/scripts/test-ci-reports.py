@@ -87,13 +87,13 @@ def test_controls():
     check_wall_time(job)
     require("  pull_request:\npermissions:" in job and "self-hosted" not in job and
             job.count("timeout-minutes: 22")==3 and "commit_suite.py --pr-core" in job and
-            "cargo +1.85.0 build --locked --release" in job and "scripts/pr_budgets.py" in job and
+            "cargo +1.99.0 build --locked --release" in job and "scripts/pr_budgets.py" in job and
             all("--example "+p in job for p in PROGRAMS),"PR checks incomplete")
     workspace = job.split("\n  workspace:\n")[1].split("\n  budgets:\n")[0]
     require(all(token in workspace for token in (
         "runs-on: ubuntu-24.04", "fetch-depth: 0", "persist-credentials: false",
         "github.event.pull_request.base.sha", "github.event.pull_request.head.sha",
-        "docker run --rm", "dst=/src,readonly", "qt6-tools", "7zip", "dbus", "bubblewrap", "RUSTUP_TOOLCHAIN=1.85.0",
+        "docker run --rm", "dst=/src,readonly", "qt6-tools", "7zip", "dbus", "bubblewrap", "RUSTUP_TOOLCHAIN=1.99.0",
         'commit_suite.py --pr-workspace "$BASE" "$HEAD_SHA"')) and
         "continue-on-error" not in workspace, "missing mandatory workspace replay")
     script = textwrap.dedent(workspace.split("run: |\n")[1].split(MARKER)[0])
@@ -126,7 +126,7 @@ def test_controls():
         quality_health.require_wait_review(diff,"Wait cause: delayed frame\nSynchronization: frame signal\nRegression probe: fixture-only")
     calls=[]
     def execute(args,**kwargs):
-        require(args[:2]==["cargo","+1.85.0"] and args[3:6]==["--locked","-p","hics-fm-core"],
+        require(args[:2]==["cargo","+1.99.0"] and args[3:6]==["--locked","-p","hics-fm-core"],
                 "PR replay must use locked core")
         calls.append(args[2])
         if len(calls)==2:

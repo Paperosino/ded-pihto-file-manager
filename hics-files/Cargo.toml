@@ -8,7 +8,7 @@ members = ["crates/hics-fm-hics", "crates/hics-fm-api", "crates/hics-fm-test-fs"
 repository = "https://github.com/Paperosino/ded-pihto-file-manager"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.99"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]

@@ -54,7 +54,8 @@ add_test(NAME qml-tooling-install
         "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "${CMAKE_INSTALL_DATADIR}")
 add_test(NAME rust-contracts COMMAND "${CARGO_EXECUTABLE}" test --locked --workspace
     --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
-    --target-dir "${CARGO_OUTPUT_DIRECTORY}")
+    --target-dir "${CARGO_OUTPUT_DIRECTORY}"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 
 option(HICS_FM_FUSE "Read-only FUSE file export" ON)
 if(HICS_FM_FUSE)

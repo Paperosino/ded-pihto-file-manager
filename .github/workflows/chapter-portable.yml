@@ -44,8 +44,8 @@ jobs:
               chown bench /report.json
               cd /src/hics-files
               runuser -u bench -- git config --global --add safe.directory /src
-              runuser -u bench -- rustup toolchain install 1.85.0 --profile minimal
-              runuser -u bench -- env TMPDIR=/var/tmp/dpfm/pr RUSTUP_TOOLCHAIN=1.85.0 \
+              runuser -u bench -- rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy
+              runuser -u bench -- env TMPDIR=/var/tmp/dpfm/pr RUSTUP_TOOLCHAIN=1.99.0 \
                 bash scripts/run-chapter-portable.sh "$PART"
             '
           python3 -B hics-files/scripts/supply_bench_pr.py --job "$PART" "$GITHUB_SHA" "$report"

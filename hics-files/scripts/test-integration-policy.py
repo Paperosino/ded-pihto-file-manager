@@ -70,11 +70,12 @@ def deps():
                alternative="Local implementation requires a complete codec", local_solution=False,
                unsafe_review="Audited module boundary", size_bytes=1048576, unsafe_before=0,
                unsafe_after=1, reverse_deps=10000, major=0, license="MIT", geiger=URL+"geiger",
-               build_delta_pct=5, last_commit="2025-12-21", msrv="1.85", duplicates=False,
+               build_delta_pct=5, last_commit="2025-12-21", msrv="1.99", duplicates=False,
                deny=URL+"deny", bloat=URL+"bloat", build=URL+"build", source=URL+"source")
     policy.dependency(row,NOW.date())
+    policy.dependency(row | {"msrv": "1.99.0"}, NOW.date())
     for bad in (dict(size_bytes=1048577),dict(build_delta_pct=5.1),dict(last_commit="2025-12-20"),
-                dict(reverse_deps=9999),dict(msrv="1.85.1"),dict(duplicates=True),dict(local_solution=True)):
+                dict(reverse_deps=9999),dict(msrv="1.99.1"),dict(duplicates=True),dict(local_solution=True)):
         reject("ENG-142",policy.dependency,row | bad,NOW.date())
     print("PASS ENG-142")
     for field in ("purpose","maintenance","unsafe_review","license","size_bytes","geiger","unsafe_after"):

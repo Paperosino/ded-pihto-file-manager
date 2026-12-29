@@ -1,6 +1,7 @@
 """Mutation checks for acceptance probes. No product claims are changed."""
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -179,6 +180,86 @@ class Oracles(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mounted listing open"):
             cli.audit_script("script:mounted-read", incomplete)
 
+
+    def test_tools_requires_one_exact_pin(self):
+        marker = "PASS tools pinned rust=1.99.0 nightly=2026-12-23 public-api=0.53.0"
+        old = marker.replace("1.99.0", "1.85.0")
+        for bad in (old, "PASS", marker.replace("1.99.0", "1.99.0-beta"),
+                    marker.replace("1.99.0", "1.99.1"), marker.replace("1.99.0", "1x99x0"),
+                    marker.replace("0.53.0", "0.53.1"), marker.replace("12-23", "07-01"),
+                    "FAIL\n" + marker, marker + "\nFAIL", old + "\n" + marker,
+                    marker + "\n" + marker, "echo " + marker, marker + " skipped"):
+            with self.subTest(output=bad), self.assertRaisesRegex(ValueError, "toolchain"):
+                cli.audit_script("script:tools", bad)
+        cli.audit_script("script:tools", marker)
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "tools.log"
+            self.assertEqual(cli.run_stage(["bash", "scripts/check-tools.sh"], log, os.environ), 0)
+            self.assertEqual(log.read_text(), marker + "\n")
+            cli.audit_script("script:tools", log.read_text())
+
+    def test_tools_rejects_compiler_override(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            env = dict(os.environ, PATH=folder + os.pathsep + os.environ["PATH"])
+            for tool in ("rustc", "cargo"):
+                with self.subTest(tool=tool):
+                    executable = root / tool
+                    executable.write_text(f"#!/bin/sh\necho '{tool} 1.85.0 (fixture)'\n")
+                    executable.chmod(0o700)
+                    log = root / "tools.log"
+                    code = cli.run_stage(["bash", "scripts/check-tools.sh"], log, env)
+                    self.assertNotEqual(code, 0)
+                    self.assertIn(f"expected {tool} 1.99.0", log.read_text())
+                    self.assertNotIn("PASS", log.read_text())
+                    executable.unlink()
+
+    def test_tools_rejects_explicit_old_rustc(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            old = root / "old rustc"
+            old.write_text("#!/bin/sh\necho 'rustc 1.85.0 (fixture)'\n")
+            old.chmod(0o700)
+            log = root / "tools.log"
+            for variable in ("RUSTC", "CARGO_BUILD_RUSTC"):
+                with self.subTest(variable=variable):
+                    env = os.environ.copy()
+                    env.pop("RUSTC", None)
+                    env.pop("CARGO_BUILD_RUSTC", None)
+                    env[variable] = str(old)
+                    code = cli.run_stage(["bash", "scripts/check-tools.sh"], log, env)
+                    self.assertNotEqual(code, 0)
+                    self.assertIn("expected rustc 1.99.0", log.read_text())
+                    self.assertNotIn("PASS", log.read_text())
+
+    def test_tools_rejects_mixed_ci_pins(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "hics-files"
+            workflows = root.parent / ".github/workflows"
+            shutil.copytree(cli.ROOT.parent / ".github/workflows", workflows)
+            for name in ("Cargo.lock", "rust-toolchain.toml", "Cargo.toml", "qa/domain/Cargo.toml",
+                         "qa/loom/Cargo.toml", "qa/rust-contracts/Cargo.toml", "experiments/yazi-backend/Cargo.toml",
+                         "fuzz/Cargo.toml", "fuzz/archive/Cargo.toml", "fuzz/parsers/Cargo.toml",
+                         "scripts/check-tools.sh", "scripts/quality_coverage.py"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(cli.ROOT / name, root / name)
+            log = root / "tools.log"
+            command = ["bash", str(root / "scripts/check-tools.sh")]
+            self.assertEqual(cli.run_stage(command, log, os.environ), 0)
+            for file, pin, wrong in (
+                ("files-pr-core.yml", "cargo +1.99.0", "cargo +1.85.0"),
+                ("chapter-portable.yml", "RUSTUP_TOOLCHAIN=1.99.0", "RUSTUP_TOOLCHAIN=stable"),
+                ("files-quality.yml", "nightly-2026-12-23", "nightly-2026-07-01"),
+            ):
+                with self.subTest(file=file):
+                    path = workflows / file
+                    source = path.read_text()
+                    self.assertIn(pin, source)
+                    path.write_text(source.replace(pin, wrong, 1))
+                    self.assertNotEqual(cli.run_stage(command, log, os.environ), 0)
+                    self.assertIn("inconsistent Rust toolchain", log.read_text())
+                    self.assertNotIn("PASS", log.read_text())
+                    path.write_text(source)
 
     def test_explicit_decision_required(self):
         plan = rules.plan("REQ-RISK-004", {"criteria": []}, [])

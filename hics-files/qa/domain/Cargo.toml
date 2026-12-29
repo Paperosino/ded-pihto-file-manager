@@ -5,7 +5,7 @@ resolver = "3"
 name = "hics-domain-properties"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.99"
 publish = false
 
 [dev-dependencies]

@@ -82,7 +82,7 @@ def dependency(row, today):
     last = dt.date.fromisoformat(row["last_commit"])
     cutoff = today.replace(year=today.year-1, day=28 if (today.month,today.day)==(2,29) else today.day)
     require(cutoff <= last <= today or proof(row.get("handover")), "ENG-142", "maintenance")
-    require(tuple(map(int, row["msrv"].split("."))) <= (1,85,0)
+    require(tuple(map(int, row["msrv"].split("."))) <= (1,99,0)
             and re.fullmatch(r"1\.\d+(?:\.\d+)?", row["msrv"])
             and row.get("duplicates") is False and row.get("local_solution") is False
             and all(proof(row.get(field)) for field in ("deny","bloat","build","source")),

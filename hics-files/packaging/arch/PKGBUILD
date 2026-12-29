@@ -7,7 +7,7 @@ arch=('x86_64')
 license=('GPL-3.0-or-later')
 depends=('acl' 'ffmpeg' 'fuse3' 'glib2' 'icu' 'libmtp' 'libraw' 'libsecret' 'libseccomp'
          'poppler' 'qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-multimedia' 'sqlite' 'wayland')
-makedepends=('cmake' 'ninja' 'rust' 'clang' 'pkgconf' 'qt6-shadertools' 'python')
+makedepends=('cmake' 'ninja' 'rust>=1.99.0' 'clang' 'pkgconf' 'qt6-shadertools' 'python')
 checkdepends=('desktop-file-utils')
 optdepends=('xdg-desktop-portal: system file chooser and application selection'
             'gvfs: system network locations' 'bubblewrap: preview isolation')

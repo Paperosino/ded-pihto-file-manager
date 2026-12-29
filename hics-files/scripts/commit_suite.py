@@ -35,7 +35,7 @@ def run(revs, execute=subprocess.run, *, core=False, hosted=False):
                 with tarfile.open(fileobj=archive) as source:
                     source.extractall(tmp,filter=fresh_member)
             for command in ("check","test"):
-                args = (["cargo","+1.85.0",command,"--locked","-p","hics-fm-core"] if core else
+                args = (["cargo","+1.99.0",command,"--locked","-p","hics-fm-core"] if core else
                         ["cargo",command,"--locked","--workspace"])
                 if not core and not hosted:
                     args.append("--offline")

@@ -199,6 +199,14 @@ class ScanTests(unittest.TestCase):
     def test_policy(self):
         self.assertIn("hics-fm-app", scan.licenses())
         policy = scan.read_toml(scan.FILES / "deny.toml")
+        for value in (None, False):
+            altered = copy.deepcopy(policy)
+            if value is None:
+                del altered["bans"]["multiple-versions-include-dev"]
+            else:
+                altered["bans"]["multiple-versions-include-dev"] = value
+            with self.assertRaisesRegex(ValueError, "dev duplicates excluded"):
+                scan.policy(altered)
         for key, field, value in (("licenses", "allow", [*scan.ALLOWED, "GPL-2.0-only"]),
                                   ("licenses", "exceptions", [{**scan.CERTS, "version": "*"}]),
                                   ("licenses", "private", {"ignore": True}),

@@ -9,8 +9,7 @@
 
 Это отдельный Cargo workspace; production crates/QML не подключаются и не
 заменяются. Upstream MIT: <https://github.com/sxyazi/yazi/blob/af6850648e34bb9276d08965e1886fe8497c0734/LICENSE>.
-Все четыре прямые Yazi-зависимости закреплены на этом commit. Нужен Rust >=1.99,
-а не production toolchain 1.85. Компиляция требует сетевого доступа к git/crates
+Все четыре прямые Yazi-зависимости закреплены на этом commit. Нужен Rust >=1.99. Компиляция требует сетевого доступа к git/crates
 и нативных зависимостей upstream (включая сборку Lua); используйте отдельный
 уже установленный toolchain, не меняя системный default.
 

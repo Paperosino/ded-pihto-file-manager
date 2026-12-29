@@ -15,6 +15,7 @@ allow = ["CDLA-Permissive-2.0"]
 
 [bans]
 multiple-versions = "deny"
+multiple-versions-include-dev = true
 wildcards = "deny"
 allow-wildcard-paths = true
 # Exact exceptions for the current graph only. Each reason names the

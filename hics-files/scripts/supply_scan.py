@@ -43,6 +43,7 @@ def policy(config):
             "allow-git": [], "allow-registry": ["https://github.com/rust-lang/crates.io-index"]},
             "source policy changed")
     bans = config["bans"]
+    require(bans.get("multiple-versions-include-dev") is True, "dev duplicates excluded")
     require(bans["multiple-versions"] == bans["wildcards"] == "deny"
             and not bans.get("skip-tree"), "open-ended ban exemption")
 

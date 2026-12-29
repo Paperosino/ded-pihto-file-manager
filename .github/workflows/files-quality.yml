@@ -34,7 +34,8 @@ jobs:
           test "$GITHUB_RUN_ATTEMPT" = 1
           mkdir -p "$TMPDIR" "$HISTORY"
           cargo mutants --version
-          rustup run nightly-2026-07-01 rustc --version
+          rustup run nightly-2026-12-23 rustc --version
+          python3 -B scripts/quality_coverage.py --check-tools
           python3 -c 'import tree_sitter,tree_sitter_rust'
           python3 -B scripts/test-quality.py
           mkdir -m700 "$OUT"
@@ -47,7 +48,7 @@ jobs:
           flock -w 1800 /var/tmp/dpfm/qa.lock cargo test --locked --offline -p hics-fm-vfs --lib view_cache
           flock -w 1800 /var/tmp/dpfm/qa.lock env HICS_FM_DISABLE_IO_URING=1 cargo test --locked --offline -p hics-fm-backend-local --test listing_metrics
           cargo fetch --locked --manifest-path fuzz/Cargo.toml
-          flock -w 1800 /var/tmp/dpfm/qa.lock env RUSTUP_TOOLCHAIN=nightly-2026-07-01 python3 -B scripts/check-uri-properties.py
+          flock -w 1800 /var/tmp/dpfm/qa.lock env RUSTUP_TOOLCHAIN=nightly-2026-12-23 python3 -B scripts/check-uri-properties.py
           python3 -B scripts/presentation_contracts.py
           python3 -B scripts/quality_routes.py
           python3 -B scripts/runtime_contracts.py
