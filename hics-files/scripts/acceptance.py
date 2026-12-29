@@ -638,6 +638,8 @@ def audit_script(stage,text):
             "PASS 4 Shift+Down x5 selects files 1–6 in status and model",
             "PASS 5 Ctrl+Space Down Ctrl+Space selects files 1 and 2",
             "PASS 6 Ctrl+A selects all eight, Ctrl+Shift+A leaves none",
+            "PASS 7 Ctrl+End and Ctrl+Home move without selecting rows",
+            "PASS 8 PageDown and PageUp follow the viewport step and clamp at bounds",
             "PASS 9 Delete moved a.txt to Trash, Ctrl+Z restored original bytes",
             "PASS 10 F2 z Enter renamed a.txt to z.txt and kept focus on z.txt",
             "PASS 11 Ctrl+A Ctrl+Shift+R doc## Enter previewed and renamed both files, one Ctrl+Z exhausted undo",

@@ -10,7 +10,10 @@ chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
 mkdir -p "$base/home/a/b/c/d/e/f/g"
-touch "$base/home/a/b/c/d/e/f/g"/{1..8}.txt
+# Distinct mtimes make the expected numeric order independent of readdir.
+for n in {1..8}; do
+    touch -d "@170000000$n" "$base/home/a/b/c/d/e/f/g/$n.txt"
+done
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/navigation.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
@@ -23,6 +26,6 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/navigation.log" >&2; then
     exit 1
 fi
-for n in {1..6}; do
+for n in {1..8}; do
     grep "^PASS $n " "$base/navigation.log"
 done

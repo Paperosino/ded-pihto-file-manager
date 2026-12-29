@@ -433,6 +433,14 @@ class Oracles(unittest.TestCase):
         fixture = Path(__file__).resolve().parents[1] / "tests/keyboard/routes-cf397.txt"
         rows = fixture.read_text().splitlines()
         self.assertEqual(len(rows), 38)
+        # cf397 predates the two viewport checks. Its historical log is incomplete now.
+        with self.assertRaises(ValueError):
+            cli.audit_script(stage, "\n".join(rows))
+        rows[6:6] = [
+            "PASS 7 Ctrl+End and Ctrl+Home move without selecting rows",
+            "PASS 8 PageDown and PageUp follow the viewport step and clamp at bounds",
+        ]
+        self.assertEqual(len(rows), 40)
         cli.audit_script(stage, "\n".join(rows))
         for i, marker in enumerate(rows):
             for bad in (rows[:i] + rows[i+1:], rows[:i] + [marker] + rows[i:],

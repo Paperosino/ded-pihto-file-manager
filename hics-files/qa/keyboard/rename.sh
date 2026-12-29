@@ -23,6 +23,8 @@ for mode in "${modes[@]}"; do
     python3 -B scripts/view_profile.py "$base/config"
     printf 'visible\n' >"$base/home/a.txt"
     printf 'hidden\n' >"$base/home/b.txt"
+    touch -d @1700000000 "$base/home/a.txt"
+    touch -d @1700000010 "$base/home/b.txt"
     if [[ ${3:-} == alt-r ]]; then
         stat -c '%d:%i' "$base/home/"{a,b}.txt > "$base/before"
     fi

@@ -124,6 +124,17 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
   key(Qt::Key_A, Qt::ControlModifier | Qt::ShiftModifier);
   check(all && selected(0),
         "6 Ctrl+A selects all eight, Ctrl+Shift+A leaves none");
+  key(Qt::Key_End, Qt::ControlModifier);
+  const bool last = cursor() == 7 && selected(0);
+  key(Qt::Key_Home, Qt::ControlModifier);
+  check(last && cursor() == 0 && selected(0),
+        "7 Ctrl+End and Ctrl+Home move without selecting rows");
+  const int step = view->property("pageStep").toInt();
+  key(Qt::Key_PageDown);
+  const bool down = step > 0 && cursor() == std::min(7, step);
+  key(Qt::Key_PageUp);
+  check(down && cursor() == 0,
+        "8 PageDown and PageUp follow the viewport step and clamp at bounds");
   if (failed)
     std::exit(1);
   qApp->quit();
