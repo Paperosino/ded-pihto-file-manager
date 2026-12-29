@@ -1938,8 +1938,8 @@ ApplicationWindow {
                         id: selectionMenu
                         property string pendingPanel: ""
                         function showPanel(panel) {
-                            if (panel === "createTar" || panel === "createAesZip" || panel
-                                    === "crashReports")
+                            if (panel === "createTar" || panel === "addToArchive" || panel
+                                    === "createAesZip" || panel === "crashReports")
                                 registry.dispatch(panel);
                             else if (panel === "keyboardEdit")
                                 keyEditor.open();
@@ -2003,6 +2003,15 @@ ApplicationWindow {
                             objectName: "invertSelectionAction"
                             text: qsTr("Invert selection")
                             enabled: folder.count > 0 && !folder.busy
+                        }
+                        HicsMenuItem {
+                            onTriggered: selectionMenu.launch("addToArchive")
+                            objectName: "addToArchiveAction"
+                            text: qsTr("Add file to existing archive…")
+                            symbol: "folder_zip"
+                            enabled: !tarDialog.running && !extraction.running && !!window.folder
+                                     && !window.folder.volumeReadOnly && !window.folder.busy
+                                     && window.activeFileView.selectionCount === 2
                         }
                         HicsMenuItem {
                             onTriggered: selectionMenu.launch("createTar")
@@ -3773,7 +3782,9 @@ ApplicationWindow {
                                                            === aesConfirm.text &&
                                                            !aesPassword.blocked &&
                                                            !aesConfirm.blocked)
-        function prepare(useAes = false) {
+        property bool adding: false
+        property string estimate: ""
+        function prepare(useAes = false, add = false) {
             if (running || !window.folder)
                 return;
             dismissNotice();
@@ -3783,10 +3794,21 @@ ApplicationWindow {
                 notice = qsTr("Select local files in one folder.");
                 return;
             }
+            const target = add ? window.folder.archiveAddTarget(snapshot) : -1;
+            if (add && (names.length !== 2 || target < 0)) {
+                notice = qsTr(
+                            "Select one .zip or .tar archive and one regular file in the same folder.");
+                return;
+            }
             owner = window.folder;
             sources = snapshot;
             encrypted = useAes;
-            filename = names[0] + (encrypted ? ".zip" : ".tar");
+            adding = add;
+            estimate = add ? Format.dataSizeText(window.activeFileView.selectionSizeBytes || "0") :
+                             "";
+            //: %1 is the selected source name and %2 the archive to rewrite.
+            filename = add ? qsTr("Add %1 to %2").replace(/%[12]/g, token => names[token === "%1" ? 1 - target : target]) :
+                             names[0] + (encrypted ? ".zip" : ".tar");
             open();
         }
         onOpened: (encrypted ? aesPassword : tarCancel).forceActiveFocus()
@@ -3794,6 +3816,13 @@ ApplicationWindow {
         function submit() {
             if (running || !validSecret || !opened)
                 return;
+            if (adding) {
+                running = !!owner && owner === window.folder && owner.addToArchive(sources);
+                notice = running ? qsTr("Adding one file…") : qsTr(
+                                       "The selection changed. Select the files again.");
+                accept();
+                return;
+            }
             running = !!owner && (encrypted ? owner.createAesZip(sources, aesPassword.text) :
                                               owner.createTar(sources));
             notice = running ? (encrypted ? qsTr("Creating encrypted ZIP…") : qsTr(
@@ -3821,8 +3850,9 @@ ApplicationWindow {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
-                text: tarDialog.encrypted ? qsTr("Create ZIP with AES-256") : qsTr(
-                                                "Create TAR archive")
+                text: tarDialog.adding ? qsTr("Add file to existing archive…") :
+                                         tarDialog.encrypted ? qsTr("Create ZIP with AES-256") :
+                                                               qsTr("Create TAR archive")
                 color: Theme.mOnSurface
                 font.pixelSize: Theme.fontLarge
                 wrapMode: Text.Wrap
@@ -3838,9 +3868,12 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
-                text: tarDialog.encrypted ? qsTr(
-                                                "Regular files only. File names remain visible. Existing files are kept.") :
-                                            qsTr("Regular files and empty folders only. Existing files are kept.")
+                //: %1 is the combined size of the selected file and archive.
+                text: tarDialog.adding ? qsTr(
+                                             "The archive will be rewritten. Selected data: %1. Existing entries are kept.").arg(
+                                             tarDialog.estimate) : tarDialog.encrypted ? qsTr(
+                                                                                             "Regular files only. File names remain visible. Existing files are kept.") :
+                                                                                         qsTr("Regular files and empty folders only. Existing files are kept.")
                 wrapMode: Text.Wrap
                 color: Theme.onSurfaceVariant
             }
@@ -3882,7 +3915,7 @@ ApplicationWindow {
                     onClicked: tarDialog.submit()
                     enabled: tarDialog.validSecret
                     objectName: "tarConfirm"
-                    text: qsTr("Create")
+                    text: tarDialog.adding ? qsTr("Add file") : qsTr("Create")
                     symbol: "check"
                 }
             }
@@ -3890,14 +3923,24 @@ ApplicationWindow {
         Connections {
             function onTarFinished(status, folder) {
                 tarDialog.running = false;
-                tarDialog.notice = status === 0 ? (tarDialog.encrypted ? qsTr(
-                                                                             "Encrypted ZIP created.") :
-                                                                         qsTr("TAR archive created.")) :
-                                                  status === 2 ? qsTr(
-                                                                     "Archive or temporary file already exists.") :
-                                                                 status === 3 ? qsTr(
-                                                                                    "Archive creation cancelled.") :
-                                                                                qsTr("Could not confirm archive creation. Check the selection and destination.");
+                if (tarDialog.adding) {
+                    if (status === 0)
+                        tarDialog.notice = qsTr("File added to archive.");
+                    else if (status === 3)
+                        tarDialog.notice = qsTr("Adding the file was cancelled.");
+                    else if (status === 4)
+                        tarDialog.notice = qsTr("A file with this name is already in the archive. Nothing was replaced.");
+                    else
+                        tarDialog.notice = qsTr("Could not confirm the addition. Check the archive, file name and permissions.");
+                } else
+                    tarDialog.notice = status === 0 ? (tarDialog.encrypted ? qsTr(
+                                                                                 "Encrypted ZIP created.") :
+                                                                             qsTr("TAR archive created.")) :
+                                                      status === 2 ? qsTr(
+                                                                         "Archive or temporary file already exists.") :
+                                                                     status === 3 ? qsTr(
+                                                                                        "Archive creation cancelled.") :
+                                                                                    qsTr("Could not confirm archive creation. Check the selection and destination.");
                 if (status === 0 && folder) {
                     window.refreshPublishedFolder(folder);
                     window.completionTarget = {
@@ -6814,25 +6857,31 @@ ApplicationWindow {
                                                                         => Qt.callLater(()
                                                                                         => tarDialog.prepare(
                                                                                                true))), action(
-                "createTar", qsTr("Create TAR archive…"), "folder_zip", ["Ctrl+Alt+A"],
-                tarDialog.running || extraction.running ? unavailable : needsSelection, ()
-                => Qt.callLater(() => tarDialog.prepare())), action("extractTemporary",
-                                                                    extraction.temporaryTitle,
-                                                                    "folder_zip", [],
-                                                                    tarDialog.running ||
-                                                                    !extraction.available
-                                                                    ? unavailable :
-                                                                      activeFileView.selectionCount
-                                                                      !== 1 ? selection :
-                                                                              needsSelection, ()
-                                                                    => extraction.start(
-                                                                           window.activeFileView.selectionSourcesJson(
-                                                                               ), true)), action(
-                "extractHere", qsTr("Extract beside archive"), "folder_zip", ["Ctrl+Shift+E"],
-                tarDialog.running || !extraction.available ? unavailable :
-                                                             activeFileView.selectionCount !== 1
-                                                             ? selection : needsSelection, ()
-                => extraction.start(window.activeFileView.selectionSourcesJson())), action(
+                "addToArchive", qsTr("Add file to existing archive…"), "folder_zip", [],
+                tarDialog.running || extraction.running ? unavailable :
+                                                          activeFileView.selectionCount !== 2
+                                                          ? selection : needsSelection, ()
+                => Qt.callLater(() => tarDialog.prepare(false, true))), action("createTar", qsTr(
+                                                                                   "Create TAR archive…"),
+                                                                               "folder_zip",
+                                                                               ["Ctrl+Alt+A"],
+                                                                               tarDialog.running
+                                                                               || extraction.running
+                                                                               ? unavailable :
+                                                                                 needsSelection, ()
+                                                                               => Qt.callLater(()
+                                                                                               => tarDialog.prepare(
+                                                                                                      ))), action(
+                "extractTemporary", extraction.temporaryTitle, "folder_zip", [], tarDialog.running
+                || !extraction.available ? unavailable : activeFileView.selectionCount !== 1
+                                           ? selection : needsSelection, () => extraction.start(
+                                                                                   window.activeFileView.selectionSourcesJson(
+                                                                                       ), true)),
+            action("extractHere", qsTr("Extract beside archive"), "folder_zip", ["Ctrl+Shift+E"],
+                   tarDialog.running || !extraction.available ? unavailable :
+                                                                activeFileView.selectionCount !== 1
+                                                                ? selection : needsSelection, ()
+                   => extraction.start(window.activeFileView.selectionSourcesJson())), action(
                 "groupMenu", qsTr("Group by"), "view_list", ["Ctrl+Shift+G"], busy || (
                     folder.sorting || folder.refreshing ? unavailable : ""), ()
                 => keyboardGroups.showChoices()), action("openNewWindow", qsTr("Open in new window"),
@@ -7105,10 +7154,11 @@ ApplicationWindow {
                                                                        false))].concat(
             groupingActions, providerActions, numberedTabs)
         function action(code, title, symbol, keys, reason, run) {
-            if (folder.volumeReadOnly && ["createTar", "createAesZip", "extractHere", "newFolder",
-                                          "newFile", "createTemplate", "groupSelection", "rename",
-                                          "batchRename", "cut", "paste", "pasteAs", "pasteInto",
-                                          "moveTo", "trash", "deletePermanent"].includes(code))
+            if (folder.volumeReadOnly && ["createTar", "createAesZip", "addToArchive", "extractHere",
+                                          "newFolder", "newFile", "createTemplate", "groupSelection",
+                                          "rename", "batchRename", "cut", "paste", "pasteAs",
+                                          "pasteInto", "moveTo", "trash",
+                                          "deletePermanent"].includes(code))
                 reason = window.readOnlyReason(folder);
             const binding = window.bindingNames[code] || (keys.length ? code : "");
             return {

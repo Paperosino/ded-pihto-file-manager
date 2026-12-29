@@ -200,6 +200,12 @@ pub(crate) mod qobject {
         #[cxx_name = "createTar"]
         fn create_tar(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
         #[qinvokable]
+        #[cxx_name = "archiveAddTarget"]
+        fn archive_add_target(self: &FolderModel, snapshot: &QString) -> i32;
+        #[qinvokable]
+        #[cxx_name = "addToArchive"]
+        fn add_to_archive(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "stopArchive"]
         fn stop_archive(self: Pin<&mut FolderModel>);
         #[qinvokable]

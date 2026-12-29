@@ -1964,6 +1964,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Pin to Favorites</translation>
         </message>
         <message>
+            <source>Add file to existing archive…</source>
+            <translation>Add file to existing archive…</translation>
+        </message>
+        <message>
             <source>Create encrypted ZIP…</source>
             <translation>Create encrypted ZIP…</translation>
         </message>
@@ -2055,6 +2059,48 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Modified</source>
             <translation>Modified</translation>
+        </message>
+        <message>
+            <source>Select one .zip or .tar archive and one regular file in the same folder.</source>
+            <translation>Select one .zip or .tar archive and one regular file in the same folder.</translation>
+        </message>
+        <message>
+            <source>Add %1 to %2</source>
+            <extracomment>%1 is the selected source name and %2 the archive to rewrite.</extracomment>
+            <translation>Add %1 to %2</translation>
+        </message>
+        <message>
+            <source>Adding one file…</source>
+            <translation>Adding one file…</translation>
+        </message>
+        <message>
+            <source>The selection changed. Select the files again.</source>
+            <translation>The selection changed. Select the files again.</translation>
+        </message>
+        <message>
+            <source>The archive will be rewritten. Selected data: %1. Existing entries are kept.</source>
+            <extracomment>%1 is the combined size of the selected file and archive.</extracomment>
+            <translation>The archive will be rewritten. Selected data: %1. Existing entries are kept.</translation>
+        </message>
+        <message>
+            <source>Add file</source>
+            <translation>Add file</translation>
+        </message>
+        <message>
+            <source>File added to archive.</source>
+            <translation>File added to archive.</translation>
+        </message>
+        <message>
+            <source>Adding the file was cancelled.</source>
+            <translation>Adding the file was cancelled.</translation>
+        </message>
+        <message>
+            <source>A file with this name is already in the archive. Nothing was replaced.</source>
+            <translation>A file with this name is already in the archive. Nothing was replaced.</translation>
+        </message>
+        <message>
+            <source>Could not confirm the addition. Check the archive, file name and permissions.</source>
+            <translation>Could not confirm the addition. Check the archive, file name and permissions.</translation>
         </message>
         <message>
             <source>Group by</source>

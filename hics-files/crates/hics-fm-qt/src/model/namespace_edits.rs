@@ -494,19 +494,68 @@ impl qobject::FolderModel {
         }
     }
     pub fn create_tar(self: Pin<&mut Self>, snapshot: &QString) -> bool {
-        self.create_archive(snapshot, None)
+        self.create_archive(snapshot, None, None)
     }
     pub fn create_aes_zip(self: Pin<&mut Self>, snapshot: &QString, password: &QString) -> bool {
         let secret = zeroize::Zeroizing::new(password.to_string());
         if secret.is_empty() || secret.len() > 64 * 1024 {
             return false;
         }
-        self.create_archive(snapshot, Some(secret))
+        self.create_archive(snapshot, Some(secret), None)
+    }
+    // Resolve the target from raw local paths, never from translated display names.
+    pub fn archive_add_target(&self, snapshot: &QString) -> i32 {
+        if self.rust().volume_read_only
+            || self.rust().busy
+            || self.rust().refreshing
+            || self.selected_sources_json() != *snapshot
+        {
+            return -1;
+        }
+        let Ok(items) = strict_tree_sources(&snapshot.to_string()) else { return -1 };
+        let Some(parent) = self.rust().uri.as_ref().and_then(local_path_of) else { return -1 };
+        let visible = self.visible_selected_ids();
+        if items.len() != 2
+            || visible.len() != 2
+            || !visible.iter().all(|id| {
+                self.rust()
+                    .row_by_id
+                    .get(id)
+                    .and_then(|row| self.entry_at_row(*row))
+                    .is_some_and(|entry| entry.kind == EntryKind::File)
+            })
+        {
+            return -1;
+        }
+        let mut target = None;
+        for (index, item) in items.iter().enumerate() {
+            let Some(path) = local_path_of(&item.uri) else { return -1 };
+            if path.parent() != Some(parent.as_path())
+                || path.file_name().and_then(|s| s.to_str()).is_none()
+            {
+                return -1;
+            }
+            if matches!(path.extension().and_then(|s| s.to_str()), Some("zip" | "tar"))
+                && target.replace(index).is_some()
+            {
+                return -1;
+            }
+        }
+        match target {
+            Some(0) => 0,
+            Some(1) => 1,
+            _ => -1,
+        }
+    }
+    pub fn add_to_archive(self: Pin<&mut Self>, snapshot: &QString) -> bool {
+        let Ok(target) = usize::try_from(self.archive_add_target(snapshot)) else { return false };
+        self.create_archive(snapshot, None, Some(target))
     }
     fn create_archive(
         mut self: Pin<&mut Self>,
         snapshot: &QString,
         secret: Option<zeroize::Zeroizing<String>>,
+        add_target: Option<usize>,
     ) -> bool {
         if self.rust().archive_job.is_some() || self.rust().busy {
             return false;
@@ -528,8 +577,14 @@ impl qobject::FolderModel {
             expected.push(id);
         }
         let Some(first) = sources.first() else { return false };
-        let mut target = first.as_os_str().to_os_string();
-        target.push(if secret.is_some() { ".zip" } else { ".tar" });
+        let target = if let Some(index) = add_target {
+            let Some(path) = sources.get(index) else { return false };
+            path.as_os_str().to_os_string()
+        } else {
+            let mut path = first.as_os_str().to_os_string();
+            path.push(if secret.is_some() { ".zip" } else { ".tar" });
+            path
+        };
         let ctx = OpContext::new(DirGeneration(self.rust().generation));
         self.as_mut().rust_mut().archive_job = Some(ctx.cancellation.clone());
         let qt = self.qt_thread();
@@ -537,6 +592,7 @@ impl qobject::FolderModel {
             let status = tokio::task::spawn_blocking(move || {
                 let path = std::path::Path::new(&target);
                 let result = match secret.as_deref() {
+                    None if add_target.is_some() => add_selected(path, &sources, &expected, &ctx),
                     Some(password) => hics_fm_backend_archive::edit::create_aes_zip(
                         path, &sources, &expected, password, &ctx,
                     ),
@@ -547,6 +603,11 @@ impl qobject::FolderModel {
                 drop(secret);
                 match result {
                     Ok(()) => 0,
+                    Err(hics_fm_backend_archive::Error::Invalid("duplicate member"))
+                        if add_target.is_some() =>
+                    {
+                        4
+                    },
                     Err(hics_fm_backend_archive::Error::System(rustix::io::Errno::EXIST)) => 2,
                     Err(
                         hics_fm_backend_archive::Error::Io(source)
@@ -570,5 +631,83 @@ impl qobject::FolderModel {
             }));
         });
         true
+    }
+}
+
+// Recheck both captured entries on the worker before entering the backend transaction.
+fn add_selected(
+    target: &std::path::Path,
+    sources: &[std::path::PathBuf],
+    expected: &[hics_fm_vfs::LocalIdentity],
+    ctx: &OpContext,
+) -> Result<(), hics_fm_backend_archive::Error> {
+    use hics_fm_backend_archive::{Error, edit};
+    use hics_fm_backend_local::linux::observed_identity;
+    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
+    let changed = || Error::Invalid("archive selection changed");
+    let [a, b] = sources else { return Err(changed()) };
+    let source = if a == target {
+        b
+    } else if b == target {
+        a
+    } else {
+        return Err(changed());
+    };
+    if expected.len() != 2 || a == b || a.parent() != b.parent() {
+        return Err(changed());
+    }
+    let mut pins = Vec::new();
+    for (path, identity) in sources.iter().zip(expected) {
+        let file = std::fs::File::from(openat2(
+            CWD,
+            path.as_path(),
+            OFlags::PATH | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::NO_SYMLINKS,
+        )?);
+        if !file.metadata()?.is_file()
+            || !observed_identity(&file).is_some_and(|actual| identity.matches_observation(actual))
+        {
+            return Err(changed());
+        }
+        pins.push(file);
+    }
+    edit::apply(target, edit::Edit::Add(source), ctx)
+}
+
+#[cfg(test)]
+mod archive_add_tests {
+    use super::*;
+    use hics_fm_backend_local::linux::observed_identity;
+    use std::fs::{File, rename, write};
+
+    #[test]
+    fn archive_add_refuses_replaced_source_and_target() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let target = root.path().join("bundle.zip");
+        let source = root.path().join("change.bin");
+        let files = [source.clone(), target.clone()];
+        write(&target, b"original")?;
+        write(&source, b"selected")?;
+        let expected = [
+            observed_identity(&File::open(&source)?).ok_or("source identity")?,
+            observed_identity(&File::open(&target)?).ok_or("archive identity")?,
+        ];
+        let ctx = OpContext::new(DirGeneration(1));
+        for path in &files {
+            let backup = root.path().join("backup");
+            rename(path, &backup)?;
+            write(path, b"new entry")?;
+            assert!(
+                matches!(
+                    add_selected(&target, &files, &expected, &ctx),
+                    Err(hics_fm_backend_archive::Error::Invalid("archive selection changed"))
+                ),
+                "replaced selection reached archive transaction for {path:?}"
+            );
+            assert_eq!(std::fs::read(path)?, b"new entry", "replacement changed for {path:?}");
+            rename(&backup, path)?;
+        }
+        Ok(())
     }
 }

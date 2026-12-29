@@ -1977,6 +1977,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Закрепить в избранном</translation>
         </message>
         <message>
+            <source>Add file to existing archive…</source>
+            <translation>Добавить файл в существующий архив…</translation>
+        </message>
+        <message>
             <source>Create encrypted ZIP…</source>
             <translation>Создать зашифрованный ZIP…</translation>
         </message>
@@ -2068,6 +2072,48 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Modified</source>
             <translation>Изменён</translation>
+        </message>
+        <message>
+            <source>Select one .zip or .tar archive and one regular file in the same folder.</source>
+            <translation>Выберите один архив .zip или .tar и один обычный файл в той же папке.</translation>
+        </message>
+        <message>
+            <source>Add %1 to %2</source>
+            <extracomment>%1 is the selected source name and %2 the archive to rewrite.</extracomment>
+            <translation>Добавить «%1» в «%2»</translation>
+        </message>
+        <message>
+            <source>Adding one file…</source>
+            <translation>Добавление одного файла…</translation>
+        </message>
+        <message>
+            <source>The selection changed. Select the files again.</source>
+            <translation>Выделение изменилось. Выберите файлы заново.</translation>
+        </message>
+        <message>
+            <source>The archive will be rewritten. Selected data: %1. Existing entries are kept.</source>
+            <extracomment>%1 is the combined size of the selected file and archive.</extracomment>
+            <translation>Архив будет перезаписан. Объём выбранных данных — %1. Существующие записи сохранятся.</translation>
+        </message>
+        <message>
+            <source>Add file</source>
+            <translation>Добавить файл</translation>
+        </message>
+        <message>
+            <source>File added to archive.</source>
+            <translation>Файл добавлен в архив.</translation>
+        </message>
+        <message>
+            <source>Adding the file was cancelled.</source>
+            <translation>Добавление файла отменено.</translation>
+        </message>
+        <message>
+            <source>A file with this name is already in the archive. Nothing was replaced.</source>
+            <translation>Файл с таким именем уже есть в архиве. Замена не выполнялась.</translation>
+        </message>
+        <message>
+            <source>Could not confirm the addition. Check the archive, file name and permissions.</source>
+            <translation>Не удалось подтвердить добавление. Проверьте архив, имя файла и права доступа.</translation>
         </message>
         <message>
             <source>Group by</source>

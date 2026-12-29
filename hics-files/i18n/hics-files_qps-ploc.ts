@@ -1977,6 +1977,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ṕíń ţó Ƒáṽóŕíţéš·····</translation>
         </message>
         <message>
+            <source>Add file to existing archive…</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ ƒíĺé ţó éẋíšţíńĝ áŕĉĥíṽé…··········</translation>
+        </message>
+        <message>
             <source>Create encrypted ZIP…</source>
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé éńĉŕýṕţéđ ŽÍṔ…·······</translation>
         </message>
@@ -2068,6 +2072,48 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Modified</source>
             <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ··</translation>
+        </message>
+        <message>
+            <source>Select one .zip or .tar archive and one regular file in the same folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ óńé .žíṕ óŕ .ţáŕ áŕĉĥíṽé áńđ óńé ŕéĝúĺáŕ ƒíĺé íń ţĥé šámé ƒóĺđéŕ.·························</translation>
+        </message>
+        <message>
+            <source>Add %1 to %2</source>
+            <extracomment>%1 is the selected source name and %2 the archive to rewrite.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áđđ %1 ţó %2····</translation>
+        </message>
+        <message>
+            <source>Adding one file…</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđíńĝ óńé ƒíĺé…·····</translation>
+        </message>
+        <message>
+            <source>The selection changed. Select the files again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šéĺéĉţíóń ĉĥáńĝéđ. Šéĺéĉţ ţĥé ƒíĺéš áĝáíń.················</translation>
+        </message>
+        <message>
+            <source>The archive will be rewritten. Selected data: %1. Existing entries are kept.</source>
+            <extracomment>%1 is the combined size of the selected file and archive.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé áŕĉĥíṽé ŵíĺĺ ƀé ŕéŵŕíţţéń. Šéĺéĉţéđ đáţá: %1. Éẋíšţíńĝ éńţŕíéš áŕé ķéṕţ.··························</translation>
+        </message>
+        <message>
+            <source>Add file</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ ƒíĺé··</translation>
+        </message>
+        <message>
+            <source>File added to archive.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé áđđéđ ţó áŕĉĥíṽé.·······</translation>
+        </message>
+        <message>
+            <source>Adding the file was cancelled.</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđíńĝ ţĥé ƒíĺé ŵáš ĉáńĉéĺĺéđ.··········</translation>
+        </message>
+        <message>
+            <source>A file with this name is already in the archive. Nothing was replaced.</source>
+            <translation>Ĥíĉš Fíĺéš: Á ƒíĺé ŵíţĥ ţĥíš ńámé íš áĺŕéáđý íń ţĥé áŕĉĥíṽé. Ńóţĥíńĝ ŵáš ŕéṕĺáĉéđ.························</translation>
+        </message>
+        <message>
+            <source>Could not confirm the addition. Check the archive, file name and permissions.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉóńƒíŕm ţĥé áđđíţíóń. Ĉĥéĉķ ţĥé áŕĉĥíṽé, ƒíĺé ńámé áńđ ṕéŕmíššíóńš.··························</translation>
         </message>
         <message>
             <source>Group by</source>
