@@ -1,0 +1,27 @@
+{
+  "summary": {
+    "error": "Authorization: Bearer fixture"
+  },
+  "results": [
+    {
+      "status": "error",
+      "uri": "file:///one",
+      "detail": "token=fixture\nfile:///forged"
+    },
+    {
+      "status": "warning",
+      "uri": "file:///warning",
+      "detail": "ignored"
+    },
+    {
+      "status": "error",
+      "uri": "sftp://user:fixture@host/x",
+      "detail": "opaque fixture"
+    },
+    {
+      "status": "error",
+      "uri": "file:///two",
+      "detail": "https://host/?key=fixture"
+    }
+  ]
+}

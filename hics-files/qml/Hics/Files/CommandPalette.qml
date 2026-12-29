@@ -109,8 +109,10 @@ Dialog {
     }
     function exPath(arg) {
         const base = exContext.location;
+        if (/^[a-z][a-z0-9+.-]*:\/\//i.test(arg))
+            return !arg.startsWith("search://") && exContext.model.localDestination(arg) ? arg : "";
         const path = arg === "~" || arg.startsWith("~/") ? exContext.model.homeChild(arg)
-                   : arg.startsWith("/") || arg.startsWith("file://") ? arg
+                   : arg.startsWith("/") ? arg
                    : base.startsWith("/") ? base.replace(/\/$/, "") + "/" + arg : "";
         return path && exContext.model.canonicalLocation(path) ? path : "";
     }

@@ -723,16 +723,9 @@ async fn paste_cancelled_before_mutation_preserves_sources_and_destination()
 }
 
 #[test]
-fn error_export_excludes_untrusted_diagnostics_and_noncanonical_uris() {
-    let report = json!({
-        "summary":{"error":"Authorization: Bearer fixture"},
-        "results":[
-            {"status":"error","uri":"file:///one","detail":"token=fixture\nfile:///forged"},
-            {"status":"warning","uri":"file:///warning","detail":"ignored"},
-            {"status":"error","uri":"sftp://user:fixture@host/x","detail":"opaque fixture"},
-            {"status":"error","uri":"file:///two","detail":"https://host/?key=fixture"}
-        ]
-    });
+fn error_export_excludes_untrusted_diagnostics_and_noncanonical_uris()
+-> Result<(), Box<dyn std::error::Error>> {
+    let report = serde_json::from_str(include_str!("../tests/fixtures/report-errors.json"))?;
     assert_eq!(
         report_errors(&report),
         "[…]\nfile:///one: […]\n[…]: […]\nfile:///two: […]",
@@ -742,6 +735,7 @@ fn error_export_excludes_untrusted_diagnostics_and_noncanonical_uris() {
         report_errors_until(&report, &|| true).is_empty(),
         "a cancelled report must not publish even its summary"
     );
+    Ok(())
 }
 
 #[test]
