@@ -1,0 +1,38 @@
+PASS 1 Ctrl+L path Enter opens g at row 0
+PASS 2 Alt+Up x3 and Backspace x2 match every breadcrumb
+PASS 3 back twice and forward returns to c via d
+PASS 4 Shift+Down x5 selects files 1–6 in status and model
+PASS 5 Ctrl+Space Down Ctrl+Space selects files 1 and 2
+PASS 6 Ctrl+A selects all eight, Ctrl+Shift+A leaves none
+PASS 9 Delete moved a.txt to Trash, Ctrl+Z restored original bytes
+PASS 10 F2 z Enter renamed a.txt to z.txt and kept focus on z.txt
+PASS 11 Ctrl+A Ctrl+Shift+R doc## Enter previewed and renamed both files, one Ctrl+Z exhausted undo
+PASS properties Tab 1 moved inside dialog
+PASS properties Tab 2 moved inside dialog
+PASS properties Tab 3 moved inside dialog
+PASS 12 properties closed after three Tabs, view focused
+PASS 13 Details 125% then 100%
+PASS 14 split command displayed both panes
+PASS 15 Places opened Home from child
+PASS 16 context menu opened application chooser for nested.txt
+PASS 17 tag xattr contains keyboard-tag
+PASS 17 tag added with keyboard and properties closed
+PASS 18 custom field xattr contains custom=5
+PASS 18 custom field added with keyboard and properties closed
+PASS 19 invalid tag left tags unchanged
+PASS 19 invalid tag rejected with keyboard and focus restored
+PASS 20 per-folder property column kept across folders
+PASS 21 unavailable bookmark kept in bookmarks.toml
+PASS 21 unavailable bookmark kept with explicit error
+PASS 22 archive bookmark stored by keyboard
+PASS 22 archive pinned with keyboard
+PASS keyboard 7
+PASS keyboard 20
+PASS keyboard 17
+PASS keyboard 18
+PASS keyboard 19
+PASS keyboard 8
+PASS batch publication copy
+PASS batch publication move
+PASS byte publication copy
+PASS §13 application routes 105 106

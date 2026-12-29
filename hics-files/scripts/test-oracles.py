@@ -171,21 +171,22 @@ class Oracles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.audit_script(stage, bad)
 
-    def test_properties_tab_movement_is_required(self):
-        rows = [f"PASS {i} result" for i in range(1, 21)]
-        tabs = [f"PASS properties Tab {n} moved inside dialog" for n in range(1, 4)]
-        rows.append("PASS §13 application routes 105 106")
-        published = ["PASS batch publication copy", "PASS batch publication move",
-                     "PASS byte publication copy"]
-        for marker in published:
-            for bad in (published + [marker], [p for p in published if p != marker]):
-                with self.assertRaisesRegex(ValueError, "keyboard publication"):
-                    cli.audit_script("script:keyboard-routes", "\n".join(rows + tabs + bad))
-        rows.extend(published)
-        cli.audit_script("script:keyboard-routes", "\n".join(rows + tabs))
-        for bad in ([], tabs[1:], tabs[::-1], tabs + tabs[:1]):
-            with self.assertRaisesRegex(ValueError, "Tab transitions"):
-                cli.audit_script("script:keyboard-routes", "\n".join(rows + bad))
+    def test_keyboard_routes_exact_replay(self):
+        stage = "script:keyboard-routes"
+        fixture = Path(__file__).resolve().parents[1] / "tests/keyboard/routes-cf397.txt"
+        rows = fixture.read_text().splitlines()
+        self.assertEqual(len(rows), 38)
+        cli.audit_script(stage, "\n".join(rows))
+        for i, marker in enumerate(rows):
+            for bad in (rows[:i] + rows[i+1:], rows[:i] + [marker] + rows[i:],
+                        rows[:i] + [marker + " stale"] + rows[i+1:]):
+                with self.subTest(marker=marker), self.assertRaises(ValueError):
+                    cli.audit_script(stage, "\n".join(bad))
+        for i in range(len(rows)-1):
+            swapped = rows.copy()
+            swapped[i], swapped[i+1] = swapped[i+1], swapped[i]
+            with self.assertRaises(ValueError):
+                cli.audit_script(stage, "\n".join(swapped))
 
     def test_nfs_plan_survives_missing_matrix_hints(self):
         plan = rules.plan("REQ-META-127", {"criteria": []}, [])

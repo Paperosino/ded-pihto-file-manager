@@ -567,8 +567,40 @@ def audit_script(stage,text):
         tabs = [line for line in text.splitlines() if line.startswith("PASS properties Tab ")]
         require(tabs == [f"PASS properties Tab {n} moved inside dialog" for n in range(1, 4)],
                 "missing or duplicated properties Tab transitions")
-        cases=re.findall(r"^PASS (?:keyboard )?([0-9]+)(?: |$)", text, re.M)
-        require(sorted(map(int,cases))==list(range(1,21)), "expected keyboard routes 1 through 20 exactly once")
+        # Numbers belong to individual drivers. In surfaces, disk evidence
+        # and a successful UI transition deliberately share a case number.
+        expected = [
+            "PASS 1 Ctrl+L path Enter opens g at row 0",
+            "PASS 2 Alt+Up x3 and Backspace x2 match every breadcrumb",
+            "PASS 3 back twice and forward returns to c via d",
+            "PASS 4 Shift+Down x5 selects files 1–6 in status and model",
+            "PASS 5 Ctrl+Space Down Ctrl+Space selects files 1 and 2",
+            "PASS 6 Ctrl+A selects all eight, Ctrl+Shift+A leaves none",
+            "PASS 9 Delete moved a.txt to Trash, Ctrl+Z restored original bytes",
+            "PASS 10 F2 z Enter renamed a.txt to z.txt and kept focus on z.txt",
+            "PASS 11 Ctrl+A Ctrl+Shift+R doc## Enter previewed and renamed both files, one Ctrl+Z exhausted undo",
+            *tabs,
+            "PASS 12 properties closed after three Tabs, view focused",
+            "PASS 13 Details 125% then 100%",
+            "PASS 14 split command displayed both panes",
+            "PASS 15 Places opened Home from child",
+            "PASS 16 context menu opened application chooser for nested.txt",
+            "PASS 17 tag xattr contains keyboard-tag",
+            "PASS 17 tag added with keyboard and properties closed",
+            "PASS 18 custom field xattr contains custom=5",
+            "PASS 18 custom field added with keyboard and properties closed",
+            "PASS 19 invalid tag left tags unchanged",
+            "PASS 19 invalid tag rejected with keyboard and focus restored",
+            "PASS 20 per-folder property column kept across folders",
+            "PASS 21 unavailable bookmark kept in bookmarks.toml",
+            "PASS 21 unavailable bookmark kept with explicit error",
+            "PASS 22 archive bookmark stored by keyboard",
+            "PASS 22 archive pinned with keyboard",
+            *(f"PASS keyboard {n}" for n in (7, 20, 17, 18, 19, 8)),
+            *publications,
+            "PASS §13 application routes 105 106",
+        ]
+        require(text.splitlines() == expected, "keyboard routes: missing, reordered or unexpected evidence")
     elif stage=="script:shortcut-remap":
         exact_lines(text,["PASS GUI shortcut conflict and live hidden remap",
                           "PASS GUI persisted hidden remap and retired default"])
