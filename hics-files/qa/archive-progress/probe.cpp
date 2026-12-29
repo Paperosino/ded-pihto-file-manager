@@ -121,11 +121,36 @@ static void run(QQuickWindow *w, QObject *model) {
     auto *dialog = w->findChild<QObject *>("tarDialog");
     expect([&] { return dialog && dialog->property("opened").toBool(); }, "confirmation");
     if (aes) {
+        expect([&] { return dialog->property("encrypted").toBool(); }, "encrypted dialog");
+        const QByteArray input("syntheticfixture");
         for (auto name : {"aesPassword", "aesConfirmPassword"}) {
-            click(name);
-            expect([&] { return item(name) && item(name)->hasActiveFocus(); }, name);
-            for (char key : QByteArray("syntheticfixture"))
+            // An empty TextInput's painted text bounds are not its clickable field.
+            // Hit-test the entire laid-out TextField, including its padding.
+            QRectF rect;
+            expect([&] {
+                auto *field = item(name);
+                if (!field || !field->isEnabled() || field->window() != w)
+                    return false;
+                const QRectF box(0, 0, field->width(), field->height());
+                rect = field->mapRectToScene(box);
+                return !rect.isEmpty() && field->contains(box.center()) &&
+                       w->contentItem()->boundingRect().contains(rect);
+            }, name);
+            auto *field = item(name);
+            const auto center = rect.center().toPoint();
+            QTest::mouseMove(w, center);
+            QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, center);
+            expect([&] { return w->activeFocusItem() == field && field->hasActiveFocus(); },
+                   "AES field focus");
+            for (char key : input) {
+                if (w->activeFocusItem() != field)
+                    qFatal("archive %s lost focus during input", name);
                 QTest::keyClick(w, key);
+            }
+            const auto mask = field->property("passwordCharacter").toString();
+            if (mask.size() != 1 || field->property("text").toByteArray() != input ||
+                field->property("displayText").toString() != QString(input.size(), mask.at(0)))
+                qFatal("archive %s masked input mismatch", name);
         }
     }
     QMetaMethod finished;
