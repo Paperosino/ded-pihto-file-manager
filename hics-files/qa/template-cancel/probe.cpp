@@ -1,5 +1,7 @@
 #include "../cancel-routes/progress_frame.h"
 #include <QGuiApplication>
+#include <QMetaProperty>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 #include <cerrno>
@@ -58,10 +60,19 @@ static void run(QQuickWindow *w, QQuickItem *view, QObject *model) {
     phase = Armed;
     frame.start(w, item, "templateLoading", "cancelTemplateCatalog", QStringLiteral("Loading templates…"), "label");
     QTest::keyClick(w, Qt::Key_Return);
-    expect([&] { return frame.heldPastDeadline() && phase == Reading; }, "held read");
+    expect([] { return phase == Reading; }, "profile read");
+    QElapsedTimer held;
+    held.start();
+    expect([&] { return held.nsecsElapsed() > 200000000 && frame.heldPastDeadline(); }, "held read");
     auto *stop = item("cancelTemplateCatalog");
-    if (!stop || !stop->isEnabled() || !item("templateLoading")
-        || !w->grabWindow().save("/work/loading.png")) qFatal("missing template activity");
+    auto *loading = item("templateLoading");
+    if (!stop || !stop->isEnabled() || !loading || item("templateChoice0"))
+        qFatal("missing template activity or stale choice");
+    const auto image = w->grabWindow();
+    const auto area = loading->mapRectToScene(loading->boundingRect()).toAlignedRect();
+    if (image.size() != w->size() || !image.rect().contains(area)
+        || !image.save("/work/loading.png") || !image.copy(area).save("/work/progress.png"))
+        qFatal("missing template activity pixels");
     const auto mode = qgetenv("MODE");
     if (mode == "escape") QTest::keyClick(w, Qt::Key_Escape);
     else if (mode == "button")
@@ -73,6 +84,9 @@ static void run(QQuickWindow *w, QQuickItem *view, QObject *model) {
             && model->property("templateChoices").toString() == QStringLiteral(R"({"state":"cancelled"})");
     }, "worker cancellation");
     if (phase != Reading || view->property("newFolderEditing").toBool()) qFatal("unexpected creation");
+    // The first fd still refers to the previous XDG file. Neither the old
+    // directory nor the default Templates fallback can satisfy this retry.
+    if (std::rename("/work/next.dirs", "/work/config/user-dirs.dirs")) qFatal("switch catalog");
     command();
     QTest::keyClick(w, Qt::Key_Return);
     expect([&] {
@@ -80,6 +94,10 @@ static void run(QQuickWindow *w, QQuickItem *view, QObject *model) {
         return choice && choice->hasActiveFocus() && choice->property("text").toString() == "Note.md";
     }, "retry");
     const auto retry = model->property("templateChoices").toString();
+    const auto *meta = model->metaObject();
+    QSignalSpy changes(model, meta->property(meta->indexOfProperty("templateChoices")).notifySignal());
+    if (!changes.isValid() || retry.contains("Previous.md") || item("templateChoice1"))
+        qFatal("invalid fresh catalog");
     phase = Released;
     phase.notify_all();
     expect([] { return phase == Returned; }, "release");
@@ -91,6 +109,7 @@ static void run(QQuickWindow *w, QQuickItem *view, QObject *model) {
     if (model->property("templateChoices").toString() != retry) qFatal("late publication");
     QTest::keyClick(w, Qt::Key_Escape);
     expect([&] { return !view->property("newFolderEditing").toBool(); }, "close editor");
+    if (!changes.isEmpty()) qFatal("unexpected template publication after retry");
     frame.report("templates", mode.constData());
     std::fprintf(stderr, "PASS template %s cancel and retry\n", mode.constData());
     qApp->quit();

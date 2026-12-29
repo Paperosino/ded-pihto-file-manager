@@ -184,7 +184,10 @@ class CancellationRoutes(unittest.TestCase):
             self.assertEqual(item["verdict"], "NOT RUN")
             matrix["criteria"][i] = item
         scenarios = runpy.run_path(str(root / "scripts/visual/run.py"))["CASES"]
-        scripts = (root / "scripts/acceptance.py").read_text()
+        scripts = CHECK["registered_scripts"]()
+        self.assertIn("script:templates-progress", scripts)
+        self.assertIn("script:cancel-connect", scripts)
+        self.assertNotIn("script:cancel-connec", scripts)
         self.assertEqual(CHECK["matrix_errors"](key, matrix, row, scenarios, scripts), [])
 
     def test_inventory(self):

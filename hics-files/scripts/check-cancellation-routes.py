@@ -363,6 +363,13 @@ def scenario_errors(rows, read):
     return errors
 
 
+def registered_scripts():
+    # The dispatcher imports several independent command tables. Require an
+    # actual executable stage, not a string in a comment or a matching prefix.
+    table = acceptance.commands(Path("out"), Path("debug/hics-fm-app"), [], "development", "base")
+    return {key for key, argv in table.items() if key.startswith("script:") and argv}
+
+
 def audit(rows):
     registry = json.loads((DOCS / "requirements.json").read_text())["requirements"]
     sources = {item["id"]: ROOT / item["source"] for item in registry}
@@ -372,7 +379,7 @@ def audit(rows):
     errors = [f"unmapped: {s}" for s in sorted(found - listed)]
     errors.extend(f"obsolete: {s}" for s in sorted(listed - found))
     scenarios = runpy.run_path(str(ROOT / "scripts/visual/run.py"))["CASES"]
-    scripts = (ROOT / "scripts/acceptance.py").read_text()
+    scripts = registered_scripts()
     for key in ("REQ-ENG-065", "REQ-UX-003"):
         requirement = next(item for item in registry if item["id"] == key)
         matrix = json.loads((DOCS / f"audits/criteria/{key}.json").read_text())

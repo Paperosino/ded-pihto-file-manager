@@ -205,6 +205,7 @@ ENGINE = (
     "script:cancel-mkdir", "script:cancel-copy-window",
 )
 PRODUCT = (
+    "script:templates-progress",
     "gui:VIEWS", "gui:TRASH", "gui:REPORT", "gui:RECOVERY", "gui:RECENT", "gui:PATTERN",
     "gui:PLACES", "gui:PREFERENCES", "gui:PERMISSIONS", "gui:ACL", "gui:MIME",
     "gui:CONFLICT_DECISIONS", "gui:STORAGE", "gui:SPLIT", "script:ux-cancel-frames",
@@ -235,6 +236,7 @@ def commands(out, binary, cases, selected):
     return {
         "script:report-cancel": ["bash", "qa/report-cancel/run.sh", binary, out/"report-cancel"],
         "script:review-cancel": ["bash", "qa/report-cancel/run.sh", binary, out/"review-cancel", "review"],
+        "script:templates-progress": ["bash", "qa/template-cancel/run.sh", binary, out/"templates-progress"],
         "script:restore-progress": ["bash", "qa/restore-progress/run.sh", binary, out/"restore-progress"],
         "script:permissions-progress": ["bash", "qa/permissions-progress/run.sh", binary, out/"permissions-progress"],
         "script:cancel-connect": [*cargo, "hics-fm-storage", "--features", "network-acceptance", "--lib",
@@ -265,6 +267,7 @@ def commands(out, binary, cases, selected):
 
 MARKERS = {
     "script:review-cancel": ("PASS report cancellation review late delivery suppressed",),
+    "script:templates-progress": ("PASS template button cancel and retry", "PASS template escape cancel and retry"),
     "script:restore-progress": ("PASS restore cancellation button", "PASS restore cancellation escape"),
     "script:permissions-progress": tuple("PASS permissions late cancel " + kind
                                          for kind in ("mode", "acl", "acl-escape")),
@@ -386,7 +389,7 @@ def audit(stage, text):
             require(lines.count(f"test {test} ... ok") == 1, f"{stage}: missing or duplicate test {test}")
         summary, = values("test result: ")
         require(summary.startswith(f"ok. {len(expected)} passed; 0 failed; 0 ignored;"), summary)
-    elif stage in ("script:report-cancel", "script:permissions-progress", "script:restore-progress"):
+    elif stage in ("script:report-cancel", "script:permissions-progress", "script:restore-progress", "script:templates-progress"):
         if stage == "script:report-cancel":
             prefix, actions = "PASS report cancellation", ("button", "escape")
         else:

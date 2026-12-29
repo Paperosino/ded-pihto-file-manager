@@ -118,8 +118,10 @@ class Admission(unittest.TestCase):
                 continue
             if stage.endswith("-progress"):
                 route = stage.split(":")[1].removesuffix("-progress")
-                traces = tuple(f"UX003 {route} {marker.split()[-1]} ready_ns=120000000 frame_ns=200000000"
-                               for marker in markers)
+                actions = (("button", "escape") if route == "templates"
+                           else tuple(marker.split()[-1] for marker in markers))
+                traces = tuple(f"UX003 {route} {action} ready_ns=120000000 frame_ns=200000000"
+                               for action in actions)
                 markers = (*markers, *traces)
             profile.audit(stage, "\n".join(markers))
             for index, marker in enumerate(markers):
@@ -129,7 +131,11 @@ class Admission(unittest.TestCase):
                         profile.audit(stage, "\n".join(broken))
 
     def test_progress_deadlines(self):
-        for route, actions in (("restore", ("button", "escape")),
+        stage = "script:templates-progress"
+        self.assertIn(stage, contract.plan(UX, {"criteria": []}, [])["stages"])
+        self.assertNotIn(stage, contract.plan(ENG, {"criteria": []}, [])["stages"])
+        for route, actions in (("templates", ("button", "escape")),
+                               ("restore", ("button", "escape")),
                                ("permissions", ("mode", "acl", "acl-escape"))):
             stage = f"script:{route}-progress"
             markers = list(profile.MARKERS[stage])
