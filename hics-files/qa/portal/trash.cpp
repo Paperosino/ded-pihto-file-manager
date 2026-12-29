@@ -19,9 +19,24 @@ static void driveTrash() {
             if (!w || !w->isVisible()) continue;
             auto model = w->findChild<QObject*>("folderModel");
             auto view = w->findChild<QQuickItem*>("folderView");
+            static int ticks = 0;
+            if (++ticks == 85) {
+                w->grabWindow().save(qEnvironmentVariable("FRAME") + ".failure.png");
+                auto label = w->findChild<QQuickItem*>("trashErrorLabel");
+                fprintf(stderr, "step=%d writable=%d modal=%d error=%s\n", step,
+                        view && view->property("writableLocation").toBool(),
+                        view && view->property("externalModalOpen").toBool(),
+                        label ? qPrintable(label->property("text").toString()) : "missing");
+                qWarning() << "trash driver" << mode << step << "focus" << w->activeFocusItem()
+                           << "rows" << (model ? model->property("count") : QVariant())
+                           << "busy" << (model ? model->property("busy") : QVariant())
+                           << "trashing" << (model ? model->property("trashing") : QVariant())
+                           << "selection" << (view ? view->property("selectionCount") : QVariant())
+                           << "confirm" << (view ? view->property("confirmingTrash") : QVariant());
+            }
             if (!model || !view || model->property("busy").toBool()) continue;
             if (model->property("trashing").toBool()) {
-                if (step == 2 && mode.startsWith("cancel") && !cancellation.isValid()
+                if (step == (mode == "cancel-batch" ? 3 : 2) && mode.startsWith("cancel") && !cancellation.isValid()
                     && QFile::exists(qEnvironmentVariable("DISPATCHED"))) {
                     auto button = w->findChild<QQuickItem*>("cancelMutation");
                     if (!button || !button->isVisible()) return;
@@ -38,6 +53,7 @@ static void driveTrash() {
             }
             if (step == 0) {
                 if (model->property("count").toInt() != rows) return;
+                if (view->property("externalModalOpen").toBool()) return;
                 view->forceActiveFocus();
                 QTest::keyClick(w,Qt::Key_A,Qt::ControlModifier);
                 ++step;
@@ -47,6 +63,14 @@ static void driveTrash() {
                 if (view->property("selectionCount").toInt() != rows) return;
                 QTest::keyClick(w,Qt::Key_Delete);
                 ++step;
+                return;
+            }
+            if (mode == "cancel-batch" && step == 2 && view->property("confirmingTrash").toBool()) {
+                auto button = w->findChild<QQuickItem*>("confirmTrashAll");
+                if (!button || !button->isVisible() || !button->isEnabled()) return;
+                ++step;
+                QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier,
+                                  button->mapToScene(button->boundingRect().center()).toPoint());
                 return;
             }
             auto label = w->findChild<QQuickItem*>("trashErrorLabel");

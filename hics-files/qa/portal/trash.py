@@ -81,7 +81,7 @@ with (root/'app.log').open('w') as log, subprocess.Popen([binary],cwd=root/'home
         (trash/'info').chmod(0o700)
 text = (root/'app.log').read_text()
 if proc.returncode or 'trash result' not in text or 'hics-fm-qml:' in text:
-    raise RuntimeError(text[-800:])
+    raise RuntimeError(f"{mode}: application exit {proc.returncode}: {text[-1600:]}")
 log = root/'state/hics-fm/undo.jsonl'
 events = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 if mode in ('real','local'):
