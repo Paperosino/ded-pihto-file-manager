@@ -10,7 +10,6 @@ pub(super) struct Pair<'a> {
     pub source: &'a Uri,
     pub source_info: &'a StatxLike,
     pub destination: &'a Uri,
-    pub parent: &'a Uri,
     pub parent_id: LocalIdentity,
     pub observed: conflicts::Observation,
     pub tree: Option<&'a TreePlan>,

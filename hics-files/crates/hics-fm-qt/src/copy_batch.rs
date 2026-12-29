@@ -596,7 +596,6 @@ pub(super) async fn run_batch(
                         source: &source,
                         source_info: &metadata,
                         destination: &destination,
-                        parent: &target,
                         parent_id: target_identity,
                         observed,
                         tree: tree.as_ref(),

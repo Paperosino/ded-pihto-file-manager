@@ -117,9 +117,15 @@ mod tests {
         fs::rename(&task, &retained)?;
         fs::create_dir(&task)?;
         fs::write(task.join("mountinfo"), b"foreign")?;
-        let before = std::env::current_dir()?;
+        // Compare the calling thread's directory identity without resolving its path.
+        let cwd_identity = || -> io::Result<_> {
+            use std::os::unix::fs::MetadataExt;
+            let dir = fs::metadata(".")?;
+            Ok((dir.dev(), dir.ino()))
+        };
+        let before = cwd_identity()?;
         let watch = mountinfo(&pin)?;
-        assert_eq!(std::env::current_dir()?, before);
+        assert_eq!(cwd_identity()?, before);
         drop(pin);
         fs::write(task.join("mountinfo"), b"replacement")?;
         let mut bytes = [0; 4096];
