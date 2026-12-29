@@ -8,7 +8,7 @@ route=$3
 display=()
 programs=/usr/bin
 case "$route" in
-    panel)
+    panel|exit|unbound)
         if [[ -z ${4:-} && -n ${HICS_FM_QMLTERM_ROOT:-} ]]; then
             set -- "$1" "$2" "$3" "$HICS_FM_QMLTERM_ROOT"
         fi
@@ -42,6 +42,9 @@ fi
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
+if [[ $route == unbound ]]; then
+    printf '\n[kbd.disabled]\nterminalPanel = true\n' >> "$base/config/hics-fm/config.toml"
+fi
 cat > "$base/config/kitty/kitty.conf" <<'EOF'
 linux_display_server wayland
 shell_integration disabled
@@ -72,6 +75,11 @@ proof() {
     pwd -P > /work/typed.cwd
 }
 again() { [[ ${first:-} == "$BASHPID" ]] && pwd -P > /work/resumed.cwd; }
+if [[ $ROUTE == exit || $ROUTE == unbound ]]; then
+    crash() { kill -KILL "$BASHPID"; }
+    printf '%s\n' "$BASHPID" > /work/current.pid
+    pwd -P > "/work/$BASHPID.cwd"
+fi
 pwd -P > /work/start.cwd
 EOF
 g++ -std=c++17 -shared -fPIC -o "$base/probe.so" qa/keyboard/terminal-panel.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)

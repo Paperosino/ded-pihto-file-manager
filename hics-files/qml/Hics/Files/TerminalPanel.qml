@@ -19,7 +19,8 @@ FocusScope {
         return display.launched;
     }
     function resume() {
-        display.forceActiveFocus();
+        if (display.sessionAlive())
+            display.forceActiveFocus();
     }
     objectName: "terminalPanel"
     Accessible.role: Accessible.Pane
@@ -53,20 +54,43 @@ FocusScope {
                 font.weight: Font.DemiBold
             }
             ToolbarButton {
+                id: hideButton
                 onClicked: panel.hideRequested()
+                Keys.onShortcutOverride: event => event.accepted = true
+                Keys.onEscapePressed: panel.resume()
+                Keys.onReturnPressed: panel.hideRequested()
+                objectName: "terminalHide"
                 symbol: "expand_more"
-                text: qsTr("Hide terminal")
-                compact: true
+                text: panel.toggleKeys.length ? qsTr("Hide terminal") :
+                      //: %1 is the key that focuses the Hide terminal button.
+                      qsTr("Hide terminal (%1)").arg(Format.chord(Qt.Key_F6, Qt.NoModifier))
+                compact: panel.toggleKeys.length > 0
                 focusPolicy: Qt.NoFocus
             }
         }
         QMLTermWidget {
             id: display
             property bool launched: false
+            // QMLTermWidget 2.0 omits finished on abnormal process termination.
+            // Query QProcess state on demand, without polling or touching /proc.
+            function sessionAlive() {
+                if (launched && shell.getShellPID() > 0)
+                    return true;
+                panel.sessionEnded();
+                return false;
+            }
             // TerminalDisplay only overrides a subset of Qt shortcuts itself.
             Keys.onShortcutOverride: event => event.accepted = true
             Keys.onPressed: event => {
-                if (panel.toggleKeys.includes(Format.chord(event.key, event.modifiers))) {
+                if (!display.sessionAlive()) {
+                    event.accepted = true;
+                    return;
+                }
+                // A palette launch remains escapable when the toggle is unbound.
+                if (!panel.toggleKeys.length && event.key === Qt.Key_F6 && event.modifiers === Qt.NoModifier) {
+                    event.accepted = true;
+                    hideButton.forceActiveFocus(Qt.TabFocusReason);
+                } else if (panel.toggleKeys.includes(Format.chord(event.key, event.modifiers))) {
                     event.accepted = true;
                     if (!event.isAutoRepeat)
                         panel.hideRequested();

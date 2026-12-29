@@ -2065,6 +2065,26 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Modified</translation>
         </message>
         <message>
+            <source>Tab unavailable. Copy a local tab again in the other window.</source>
+            <translation>Tab unavailable. Copy a local tab again in the other window.</translation>
+        </message>
+        <message>
+            <source>Cannot copy this tab. Choose a local folder.</source>
+            <translation>Cannot copy this tab. Choose a local folder.</translation>
+        </message>
+        <message>
+            <source>Tab copied. Paste it in another Files window within two minutes.</source>
+            <translation>Tab copied. Paste it in another Files window within two minutes.</translation>
+        </message>
+        <message>
+            <source>Copy tab for another window</source>
+            <translation>Copy tab for another window</translation>
+        </message>
+        <message>
+            <source>Paste tab from another window</source>
+            <translation>Paste tab from another window</translation>
+        </message>
+        <message>
             <source>Select one .zip or .tar archive and one regular file in the same folder.</source>
             <translation>Select one .zip or .tar archive and one regular file in the same folder.</translation>
         </message>
@@ -8283,6 +8303,11 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Hide terminal</source>
             <translation>Hide terminal</translation>
+        </message>
+        <message>
+            <source>Hide terminal (%1)</source>
+            <extracomment>%1 is the key that focuses the Hide terminal button.</extracomment>
+            <translation>Hide terminal (%1)</translation>
         </message>
     </context>
 </TS>

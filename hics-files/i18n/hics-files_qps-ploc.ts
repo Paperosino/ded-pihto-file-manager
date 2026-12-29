@@ -2078,6 +2078,26 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ··</translation>
         </message>
         <message>
+            <source>Tab unavailable. Copy a local tab again in the other window.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáƀ úńáṽáíĺáƀĺé. Ĉóṕý á ĺóĉáĺ ţáƀ áĝáíń íń ţĥé óţĥéŕ ŵíńđóŵ.·····················</translation>
+        </message>
+        <message>
+            <source>Cannot copy this tab. Choose a local folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉóṕý ţĥíš ţáƀ. Ĉĥóóšé á ĺóĉáĺ ƒóĺđéŕ.···············</translation>
+        </message>
+        <message>
+            <source>Tab copied. Paste it in another Files window within two minutes.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáƀ ĉóṕíéđ. Ṕášţé íţ íń áńóţĥéŕ Ƒíĺéš ŵíńđóŵ ŵíţĥíń ţŵó míńúţéš.······················</translation>
+        </message>
+        <message>
+            <source>Copy tab for another window</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţáƀ ƒóŕ áńóţĥéŕ ŵíńđóŵ·········</translation>
+        </message>
+        <message>
+            <source>Paste tab from another window</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé ţáƀ ƒŕóm áńóţĥéŕ ŵíńđóŵ··········</translation>
+        </message>
+        <message>
             <source>Select one .zip or .tar archive and one regular file in the same folder.</source>
             <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ óńé .žíṕ óŕ .ţáŕ áŕĉĥíṽé áńđ óńé ŕéĝúĺáŕ ƒíĺé íń ţĥé šámé ƒóĺđéŕ.·························</translation>
         </message>
@@ -8331,6 +8351,11 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Hide terminal</source>
             <translation>Ĥíĉš Fíĺéš: Ĥíđé ţéŕmíńáĺ····</translation>
+        </message>
+        <message>
+            <source>Hide terminal (%1)</source>
+            <extracomment>%1 is the key that focuses the Hide terminal button.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé ţéŕmíńáĺ (%1)······</translation>
         </message>
     </context>
 </TS>

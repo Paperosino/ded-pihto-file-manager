@@ -233,17 +233,33 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
   expect([&] { return !placeMenu->property("visible").toBool() &&
                       places->hasActiveFocus(); },
          "places focus restored");
-  key(Qt::Key_Return, Qt::ControlModifier);
-  expect(
-      [&] {
-        const auto opened = w->property("tabLocations")
-                                .value<QJSValue>().toVariant().toStringList();
-        return opened.size() == 2 && opened.first() == QUrl::fromLocalFile(d).toString() &&
-               w->property("activeTab").toInt() == 1 &&
-               !model->property("busy").toBool() &&
-               model->property("location").toString() == a;
-      },
-      "Home in new tab with original tab preserved");
+  auto checkPlaceTab = [&] {
+    key(Qt::Key_Return, Qt::ControlModifier);
+    expect(
+        [&] {
+          const auto opened = w->property("tabLocations")
+                                  .value<QJSValue>().toVariant().toStringList();
+          return opened.size() == 2 && opened.first() == QUrl::fromLocalFile(d).toString() &&
+                 w->property("activeTab").toInt() == 1 &&
+                 !model->property("busy").toBool() && w->property("canReceiveTab").toBool() &&
+                 model->property("location").toString() == a;
+        },
+        "Home in new tab with original tab preserved and drawer closed");
+  };
+  checkPlaceTab();
+  key(Qt::Key_W, Qt::ControlModifier);
+  tabs({d}, 0);
+  w->resize(660, w->height());
+  expect([&] { return w->property("narrowPlaces").toBool(); }, "compact layout");
+  auto *drawer = w->findChild<QQuickItem *>("narrowPlacesSidebar");
+  auto *narrowList = drawer ? drawer->findChild<QQuickItem *>("placesList") : nullptr;
+  key(Qt::Key_F9);
+  expect([&] { return narrowList && narrowList->hasActiveFocus(); }, "places drawer focus");
+  key(Qt::Key_Home);
+  for (int n = 0; n < 3; ++n)
+    key(Qt::Key_Down);
+  checkPlaceTab();
+  fprintf(stderr, "Verified narrow Places Ctrl+Return at width %d\n", w->width());
   fprintf(stderr, "PASS tabs Ctrl+Enter, duplicate, move left twice, close "
                   "left of third of five, close right\n");
   qApp->quit();

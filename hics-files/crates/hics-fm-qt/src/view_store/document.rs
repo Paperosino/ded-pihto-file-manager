@@ -24,7 +24,12 @@ const STATE_KEYS: &[&str] = &[
 /// Missing fields are legacy defaults; present fields must have their exact type.
 /// Integer ranges are the core storage types; overrides supports bits 0..=31.
 pub(super) fn parse_state(text: &str) -> io::Result<ViewState> {
-    let object = object(text)?;
+    Ok(state_fields(&object(text)?)?.0)
+}
+
+fn state_fields(
+    object: &JsonObject,
+) -> io::Result<(ViewState, Option<hics_fm_core::ViewOverrides>)> {
     let mut state = ViewState::default();
     macro_rules! field {
         ($key:literal, $target:expr) => {
@@ -81,13 +86,10 @@ pub(super) fn parse_state(text: &str) -> io::Result<ViewState> {
     let mut scroll: Option<(u64, i32)> = None;
     field!("scroll", scroll);
     state.scroll = scroll.map(|(id, offset)| (EntryId(id), offset));
-    override_bits(&object)?;
-    Ok(state)
+    Ok((state, override_bits(object)?))
 }
 
-pub(super) fn override_bits(
-    object: &JsonObject,
-) -> io::Result<Option<hics_fm_core::ViewOverrides>> {
+fn override_bits(object: &JsonObject) -> io::Result<Option<hics_fm_core::ViewOverrides>> {
     object
         .get("overrides")
         .map(|raw| {
@@ -100,18 +102,40 @@ pub(super) fn override_bits(
         .transpose()
 }
 
-pub(super) fn decode_document(body: &[u8]) -> io::Result<JsonObject> {
-    let mut document = object(std::str::from_utf8(body).map_err(invalid)?)?;
+fn checked_document(body: &[u8]) -> io::Result<(JsonObject, Option<ViewState>, Records)> {
+    let document = object(std::str::from_utf8(body).map_err(invalid)?)?;
     if let Some(version) = document.get("version") {
         let version: u64 = serde_json::from_str(version.get()).map_err(invalid)?;
         if version != VIEW_SCHEMA {
             return Err(invalid("unsupported view state version"));
         }
     }
-    if let Some(global) = document.get("global") {
-        parse_state(global.get())?;
-    }
+    let global = document.get("global").map(|raw| parse_state(raw.get())).transpose()?;
     let records = canonical_records(&document)?;
+    Ok((document, global, records))
+}
+
+// The startup worker is joined before QML construction. Consume the checked
+// map directly, without rebuilding a migrated JSON document just to read it.
+pub(super) fn import_document(runtime: &mut RuntimeStore, body: &[u8]) -> io::Result<()> {
+    let (document, global, records) = checked_document(body)?;
+    if let Some(raw) = document.get("paneSession") {
+        runtime.session = serde_json::from_str(raw.get()).map_err(invalid)?;
+        runtime.session.validate();
+    }
+    drop(document);
+    if let Some(global) = global {
+        runtime.views.set_global(&global);
+    }
+    for (path, record) in records {
+        let (state, bits) = state_fields(&record)?;
+        runtime.views.import(&path, state, bits);
+    }
+    Ok(())
+}
+
+pub(super) fn decode_document(body: &[u8]) -> io::Result<JsonObject> {
+    let (mut document, _, records) = checked_document(body)?;
     // Before the version marker, folder keys could be native absolute paths.
     // Normalize only in memory. Publication still requires a successful user save.
     if !document.contains_key("version") {
@@ -165,8 +189,9 @@ pub(super) fn canonical_records(document: &JsonObject) -> io::Result<Records> {
         records.sort_by_key(|(key, _)| key.starts_with("file://"));
         for (key, raw) in records {
             let key = canonical_folder_key(&key).ok_or_else(|| invalid("invalid folder key"))?;
-            parse_state(raw.get())?;
             let mut value = object(raw.get())?;
+            // Even a shadowed legacy alias must be valid.
+            let _ = state_fields(&value)?;
             if let Some(previous) = result.get(&key) {
                 for (name, extra) in previous {
                     if STATE_KEYS.contains(&name.as_str()) {
@@ -210,4 +235,85 @@ pub(super) fn merge_document(
     document.insert("views".into(), raw_object(&views)?);
     document.insert("version".into(), Fragment::typed(&VIEW_SCHEMA)?);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_publishes_once_and_preserves_a_modified_host_store() -> io::Result<()> {
+        let slot = std::sync::OnceLock::new();
+        let fresh = || RuntimeStore::with_places(Default::default());
+        let mut loaded = fresh();
+        loaded.missing_at_load = true;
+        loaded.install(&slot)?;
+        let installed = slot.get().ok_or_else(|| invalid("initial store missing"))?;
+        assert!(installed.lock().map_err(invalid)?.missing_at_load, "lost missing-file state");
+
+        let mut restored = fresh();
+        import_document(&mut restored, br#"{"global":{"zoom":64}}"#)?;
+        restored.install(&slot)?;
+        assert_eq!(installed.lock().map_err(invalid)?.views.global().zoom, 64);
+        assert!(fresh().install(&slot).is_err(), "retry discarded a modified global setting");
+        assert_eq!(installed.lock().map_err(invalid)?.views.global().zoom, 64);
+
+        let other = std::sync::OnceLock::new();
+        let mut with_folder = fresh();
+        import_document(&mut with_folder, br#"{"views":{"/sample":{"used":5}}}"#)?;
+        with_folder.install(&other)?;
+        assert!(fresh().install(&other).is_err(), "retry discarded existing folder settings");
+        let kept = other.get().ok_or_else(|| invalid("folder store missing"))?;
+        assert_eq!(kept.lock().map_err(invalid)?.views.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn startup_builds_each_profile_object_once() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("views.json");
+        for version in ["", r#""version":1,"#] {
+            let body = format!(
+                r#"{{{version}
+                "paneSession":{{"primary":"/home","primary_percent":45}},
+                "global":{{"zoom":24}},
+                "views":{{
+                    "/home":{{"zoom":16,"unknown":1.00}},
+                    "file:///home":{{"zoom":48,"overrides":2,"used":37}},
+                    "/other":{{"zoom":24,"overrides":0}}
+                }}
+            }}"#
+            );
+            std::fs::write(&path, &body)?;
+            opaque::OBJECT_READS.set(0);
+            let store = read_store_at(Some(path.clone()), Default::default())?;
+            // Root, global settings, folder map and three input records.
+            assert_eq!(opaque::OBJECT_READS.get(), 6, "duplicate profile decode for {body}");
+            assert_eq!(store.session.primary, "file:///home");
+            assert_eq!(store.session.primary_percent, Some(45));
+            assert_eq!(store.views.global().zoom, 24);
+            let entries = store.views.snapshot();
+            assert_eq!(entries.len(), 2);
+            let home = entries
+                .iter()
+                .find(|(path, _, _)| path == "file:///home")
+                .ok_or_else(|| invalid("canonical home missing"))?;
+            assert_eq!((home.1.zoom, home.1.used, home.2.bits()), (48, 37, 2));
+            assert_eq!(std::fs::read_to_string(&path)?, body);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn startup_rejects_bad_shadowed_alias_before_installing_session() {
+        for body in [
+            br#"{"paneSession":{"primary":"/home"},"views":{"/a":{"overrides":32},"file:///a":{}}}"#.as_slice(),
+            br#"{"version":1,"paneSession":{"primary":"/home"},"views":{"/a":{"x":1},"file:///a":{"x":1.0}}}"#,
+        ] {
+            let mut store = RuntimeStore::with_places(Default::default());
+            assert!(import_document(&mut store, body).is_err(), "accepted invalid alias {body:?}");
+            assert_eq!(store.session, Session::default());
+            assert!(store.views.is_empty(), "invalid alias installed a folder from {body:?}");
+        }
+    }
 }

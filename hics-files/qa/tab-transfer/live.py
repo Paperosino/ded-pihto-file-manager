@@ -1,4 +1,4 @@
-"""Drag between two real Wayland clients inside a disposable headless labwc."""
+"""Transfer a tab between two real Wayland clients inside a disposable headless labwc."""
 from contextlib import ExitStack
 import os
 from pathlib import Path
@@ -17,8 +17,9 @@ LAB = FIX / "primary-compositor-deps"
 QT = FIX / "hics-qt-wayland-v2-6.12.1/runtime"
 LABWC = Path(os.environ.get("HICS_TAB_LABWC", str(LAB / "labwc-build/labwc")))
 MODE = os.environ.get("HICS_TAB_MODE", "fallback")
-if MODE not in ("native", "fallback"):
-    raise SystemExit("HICS_TAB_MODE must be native or fallback")
+KEYS = MODE == "keyboard"
+if MODE not in ("native", "fallback", "keyboard"):
+    raise SystemExit("HICS_TAB_MODE must be native, fallback or keyboard")
 
 
 def stop(proc):
@@ -29,6 +30,48 @@ def stop(proc):
         except sp.TimeoutExpired:
             proc.kill()
             proc.wait()
+
+
+def build_keyboard(run, env):
+    # Old cached devices acknowledge key events without sending modifier state.
+    src = ROOT / "tooling/filename-paste-policy/virtual-keyboard"
+    for mode, name in (("client-header", "virtual-keyboard.h"),
+                       ("private-code", "virtual-keyboard-protocol.c")):
+        sp.run(["wayland-scanner", mode, src / "virtual-keyboard.xml", run / name],
+               env=env, check=True, timeout=10)
+    binary = run / "virtual-keyboard"
+    sp.run(["cc", "-I", run, src / "virtual-keyboard-stream.c",
+            run / "virtual-keyboard-protocol.c", "-o", binary,
+            "-lwayland-client", "-lxkbcommon"], env=env, check=True, timeout=30)
+    return binary
+
+
+def keyboard_transfer(send, wait_for, output):
+    # Linux evdev codes, US keymap from virtual-keyboard-stream.c.
+    def chord(*keys):
+        for key in keys:
+            send(f"key {key} 1")
+        for key in reversed(keys):
+            send(f"key {key} 0")
+
+    def palette(stage, letters):
+        chord(29, 37)  # Ctrl+K
+        wait_for(output / (stage + "-query"))
+        for letter in letters:
+            chord(letter)
+        wait_for(output / (stage + "-selected"))
+        chord(28)
+
+    chord(29, 20)  # Ctrl+T
+    wait_for(output / "second")
+    palette("copy", [46, 24, 25, 21, 20, 30, 48])  # copytab
+    wait_for(output / "copied")
+    chord(56, 15)  # Alt+Tab to the existing receiver
+    wait_for(output / "offered")
+    paste = [25, 30, 31, 20, 18, 20, 30, 48]  # pastetab
+    palette("paste", paste)
+    wait_for(output / "opened")
+    palette("replay", paste)
 
 
 def main(binary, output):
@@ -83,21 +126,28 @@ def main(binary, output):
             <action name="MoveTo" x="430" y="0"/>
           </windowRule>
         </windowRules></labwc_config>""")
+        if KEYS:
+            rc.write_text(rc.read_text().replace("<windowRules>",
+                '<keyboard><keybind key="A-Tab"><action name="NextWindow"/></keybind></keyboard><windowRules>'))
         launch("server", [LABWC, "-C", run, "-c", rc],
                LD_LIBRARY_PATH=str(LAB / "root/usr/lib"), WLR_BACKENDS="headless",
                WLR_HEADLESS_OUTPUTS="1", WLR_RENDERER="pixman")
         wait_for(run / "wayland-0")
         env["WAYLAND_DISPLAY"] = "wayland-0"
-        pointer = launch("pointer", [FIX / "native-v2-tools/virtual-pointer/virtual-pointer"], True)
-        if not select.select([pointer.stdout], [], [], 5)[0] or pointer.stdout.readline().strip() != b"ready":
-            raise RuntimeError("private virtual pointer unavailable")
+        kind = "virtual-keyboard" if KEYS else "virtual-pointer"
+        executable = build_keyboard(run, env) if KEYS else FIX / "native-v2-tools" / kind / kind
+        device = launch(kind, [executable], True,
+                        TMPDIR=str(FIX / "tmp" if KEYS else run))
+        if not select.select([device.stdout], [], [], 5)[0] or device.stdout.readline().strip() != b"ready":
+            raise RuntimeError(f"private {kind} unavailable")
 
         def send(command):
-            pointer.stdin.write((command + "\n").encode())
-            pointer.stdin.flush()
-            if not select.select([pointer.stdout], [], [], 4)[0] or pointer.stdout.readline() != b"ok\n":
+            device.stdin.write((command + "\n").encode())
+            device.stdin.flush()
+            if not select.select([device.stdout], [], [], 4)[0] or device.stdout.readline() != b"ok\n":
                 raise RuntimeError("private seat failed to acknowledge " + command)
-            time.sleep(.15)
+            if not KEYS:
+                time.sleep(.15)
 
         for role in ("target", "source"):
             profile = output / role
@@ -107,18 +157,23 @@ def main(binary, output):
             prepare_config(profile / "config")
             launch(role, [binary, "--new-window"], HOME=str(home), HICS_ROLE=role,
                    XDG_CONFIG_HOME=str(profile / "config"), XDG_CACHE_HOME=str(profile / "cache"),
-                   XDG_DATA_HOME=str(profile / "data"), HICS_HANDOFF=str(output),
+                   XDG_DATA_HOME=str(profile / "data"), XDG_STATE_HOME=str(profile / "state"),
+                   HICS_HANDOFF=str(output),
+                   HICS_TAB_KEYS="1" if KEYS else "0", LANG="en_US.UTF-8" if KEYS else env["LANG"],
                    QT_QPA_PLATFORM="wayland", QT_QUICK_BACKEND="software",
                    QT_WAYLAND_DISABLE_WINDOWDECORATION="1", LD_PRELOAD=str(probe),
                    QT_QPA_PLATFORM_PLUGIN_PATH=str(QT / "plugins/platforms"),
                    LD_LIBRARY_PATH=str(QT / "lib") + ":/usr/lib", WAYLAND_DEBUG="client")
-            wait_for(output / ("receiver" if role == "target" else "position"))
-        x, y = map(int, (output / "position").read_text().split())
-        send(f"move {x} {y}")
-        send("button 272 1")
-        for dx, dy in [(x, y + 30), (x, y + 170), (1100, 360), (1110, 365)]:
-            send(f"move {dx} {dy}")
-        send("button 272 0")
+            wait_for(output / ("receiver" if role == "target" else "sender" if KEYS else "position"))
+        if KEYS:
+            keyboard_transfer(send, wait_for, output)
+        else:
+            x, y = map(int, (output / "position").read_text().split())
+            send(f"move {x} {y}")
+            send("button 272 1")
+            for dx, dy in [(x, y + 30), (x, y + 170), (1100, 360), (1110, 365)]:
+                send(f"move {dx} {dy}")
+            send("button 272 0")
         for role in ("target", "source"):
             if children[role].wait(timeout=15):
                 raise RuntimeError(role + " failed")
@@ -128,6 +183,14 @@ def main(binary, output):
         if ((output / "source/home/marker #1").read_text() != "source" or
                 (output / "target/home/marker #1").exists()):
             raise RuntimeError("marker changed")
+        if KEYS:
+            if (sorted(p.name for p in (output / "source/home").iterdir()) != ["marker #1"] or
+                    sorted(p.name for p in (output / "target/home").iterdir()) != ["other"] or
+                    (output / "target/home/other").read_text() != "target" or
+                    (output / "copied").read_bytes() != (output / "offered").read_bytes()):
+                raise RuntimeError("target marker or clipboard offer changed")
+            print("PASS Wayland tab keys: Ctrl+K, Alt+Tab, new tab, origin retained, replay rejected")
+            return
         with (output / "source.log").open("rb") as trace:
             sp.run([sys.executable, "-B", ROOT / "qa/tab-drag/trace.py", MODE, output / "target.log"],
                    stdin=trace, check=True, env=env)

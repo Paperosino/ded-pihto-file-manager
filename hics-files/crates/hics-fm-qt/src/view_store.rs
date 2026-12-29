@@ -149,6 +149,19 @@ impl RuntimeStore {
         views.set_important_paths(protected.iter().cloned());
         Self { views, protected, session: Session::default(), missing_at_load: false }
     }
+    fn install(self, slot: &std::sync::OnceLock<std::sync::Mutex<Self>>) -> io::Result<()> {
+        // On first startup, publish the worker's store directly. Constructing the
+        // fallback here would resolve Home and rebuild all protected paths again.
+        let Err(pending) = slot.set(std::sync::Mutex::new(self)) else { return Ok(()) };
+        // A host may already have accessed the in-memory fallback before retry.
+        let existing = slot.get().ok_or_else(|| io::Error::other("missing view store"))?;
+        let mut current = existing.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !current.views.is_empty() || current.views.global().differs(&ViewState::default()) {
+            return Err(io::Error::other("initialize view state before constructing QML"));
+        }
+        *current = pending.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
+        Ok(())
+    }
     fn fresh_target<'a>(&self, target: &'a str) -> Option<&'a str> {
         // HOME is serialized as an empty primary even in a restored multi-tab session.
         (self.missing_at_load && self.session.primary.is_empty() && self.session.tabs.is_none())
@@ -596,26 +609,8 @@ fn read_store_at(
         runtime.missing_at_load = true;
         return Ok(runtime);
     };
-    let document = decode_document(&body)?;
-    import_document(&mut runtime, &document)?;
+    import_document(&mut runtime, &body)?;
     Ok(runtime)
-}
-
-fn import_document(runtime: &mut RuntimeStore, document: &JsonObject) -> io::Result<()> {
-    if let Some(raw) = document.get("paneSession") {
-        runtime.session = serde_json::from_str(raw.get()).map_err(invalid)?;
-        runtime.session.validate();
-    }
-    if let Some(global) = document.get("global") {
-        runtime.views.set_global(&parse_state(global.get())?);
-    }
-    // Install protection before import; canonical aliases and unknown values share
-    // the same identity and do not create a shadow store outside the LRU budget.
-    for (path, record) in canonical_records(document)? {
-        let state = parse_state(&opaque::encode(&record)?)?;
-        runtime.views.import(&path, state, override_bits(&record)?);
-    }
-    Ok(())
 }
 
 /// Load disk state on a blocking worker before constructing QML objects.
@@ -627,13 +622,7 @@ pub(crate) async fn initialize() -> io::Result<()> {
         .get_or_try_init(|| async {
             let loaded =
                 tokio::task::spawn_blocking(read_store).await.map_err(io::Error::other)??;
-            let mut current =
-                runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if !current.views.is_empty() || current.views.global().differs(&ViewState::default()) {
-                return Err(io::Error::other("initialize view state before constructing QML"));
-            }
-            *current = loaded;
-            Ok(())
+            loaded.install(&STORE)
         })
         .await
         .map(|_| ());
@@ -1129,7 +1118,7 @@ mod tests {
             "file:///raw-%EF%BF%BD": {"zoom":32}
         }});
         let mut runtime = RuntimeStore::with_places(["file:///home/user".into()].into());
-        import_document(&mut runtime, &decode_document(body.to_string().as_bytes())?)?;
+        import_document(&mut runtime, body.to_string().as_bytes())?;
         let entries = runtime.views.snapshot();
         assert_eq!(entries.len(), 3);
         let home = entries

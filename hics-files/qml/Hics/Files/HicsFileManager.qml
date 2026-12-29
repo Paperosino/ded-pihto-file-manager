@@ -303,7 +303,7 @@ ApplicationWindow {
             if (target.length && target.startsWith(primaryFolder.rootLocation()))
                 window.openNewTab(target);
             else
-                tabNotice.show();
+                tabNotice.show(tabMenu.transferError);
         }
     }
     function switchTab(index) {
@@ -2929,6 +2929,21 @@ ApplicationWindow {
     HicsMenu {
         id: tabMenu
         property int row: -1
+        readonly property string transferError: qsTr("Tab unavailable. Copy a local tab again in the other window.")
+        function copyForWindow(index) {
+            const location = window.tabLocations[index];
+            const uri = location ? primaryFolder.localDestination(location) : "";
+            if (!uri.length || !uri.startsWith(primaryFolder.rootLocation())
+                    || !Format.copyTab(window, uri)) {
+                tabNotice.show(qsTr("Cannot copy this tab. Choose a local folder."));
+                return;
+            }
+            tabNotice.show(qsTr("Tab copied. Paste it in another Files window within two minutes."));
+        }
+        function pasteFromWindow() {
+            if (!Format.pasteTab(window))
+                tabNotice.show(transferError);
+        }
         objectName: "locationTabMenu"
         HicsMenuItem {
             onTriggered: window.arrangeTabs("duplicate", tabMenu.row)
@@ -2958,6 +2973,16 @@ ApplicationWindow {
         HicsMenuItem {
             onTriggered: window.arrangeTabs("close", tabMenu.row)
             text: qsTr("Close")
+        }
+        HicsMenuItem {
+            onTriggered: tabMenu.copyForWindow(tabMenu.row)
+            text: qsTr("Copy tab for another window")
+            enabled: window.canReceiveTab
+        }
+        HicsMenuItem {
+            onTriggered: tabMenu.pasteFromWindow()
+            text: qsTr("Paste tab from another window")
+            enabled: window.canReceiveTab
         }
     }
     HicsMenu {
@@ -5031,7 +5056,9 @@ ApplicationWindow {
         }
         Label {
             id: tabNotice
-            function show() {
+            function show(message) {
+                text = message || qsTr("Drop the tab onto another Files window to open its folder.");
+                window.announce(text, false);
                 visible = true;
                 hideTabNotice.restart();
             }
@@ -5045,7 +5072,6 @@ ApplicationWindow {
                 radius: Theme.radiusMedium
                 color: Theme.secondaryContainer
             }
-            text: qsTr("Drop the tab onto another Files window to open its folder.")
             Timer {
                 id: hideTabNotice
                 onTriggered: tabNotice.visible = false
@@ -7342,6 +7368,10 @@ ApplicationWindow {
                                                                               ? trashPanel.clearTrashReason :
                                                                                 "", () => trashPanel.clearTrash(
                                                                                               )), action(
+                "copyTab", qsTr("Copy tab for another window"), "content_copy", [], busy,
+                () => tabMenu.copyForWindow(window.activeTab)), action(
+                "pasteTab", qsTr("Paste tab from another window"), "content_paste", [], busy,
+                () => tabMenu.pasteFromWindow()), action(
                 "tabMenu", qsTr("Tab actions"), "more_horiz", [], busy, () => {
                     tabMenu.row = window.activeTab;
                     tabMenu.popup();

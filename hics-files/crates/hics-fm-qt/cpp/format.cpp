@@ -522,6 +522,8 @@ bool FormatHelper::openWebDrop(const QString& raw) const
 // carries a transient capability, not a path. Avoid reading a foreign offer
 // synchronously from the GUI thread or interpreting a tab as a job to copy
 // its entire directory. The receiver requests the exact same URI over D-Bus.
+#include <QClipboard>
+#include "clipboard_intent.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -617,21 +619,61 @@ public:
 private:
     QString location;
 };
+
+TabOffer* offerTab(QObject* parent, const QString& uri, QString& format)
+{
+    auto bus = QDBusConnection::sessionBus();
+    const auto unique = bus.baseService();
+    if (!bus.isConnected() || !unique.startsWith(QStringLiteral(":1."))) return nullptr;
+    const auto token = QUuid::createUuid().toString(QUuid::Id128);
+    auto* offer = new TabOffer(parent, uri);
+    if (!bus.registerVirtualObject(tabPath + token, offer)) {
+        delete offer;
+        return nullptr;
+    }
+    format = tabPrefix + unique.mid(3) + '-' + token;
+    return offer;
+}
+}
+
+bool FormatHelper::copyTab(QObject* owner, const QString& uri)
+{
+    auto* window = qobject_cast<QWindow*>(owner);
+    if (!window || window != QGuiApplication::focusWindow() || !tabUri(uri)
+        || !window->property("canReceiveTab").toBool()) return false;
+    QString format;
+    auto data = std::make_unique<QMimeData>();
+    // Losing the clipboard destroys the offer. History cannot replay its URI.
+    auto* offer = offerTab(data.get(), uri, format);
+    if (!offer) return false;
+    QTimer::singleShot(120000, Qt::PreciseTimer, offer, &QObject::deleteLater);
+    data->setData(format, QByteArrayLiteral("1"));
+    auto& tracker = hics::ClipboardIntentTracker::instance();
+    const auto ticket = tracker.begin();
+    if (!ticket) return false;
+    const auto receipt = tracker.latest();
+    tracker.publish(ticket, data.release());
+    return tracker.ownsPublished(receipt);
+}
+
+bool FormatHelper::pasteTab(QObject* owner)
+{
+    if (!owner || owner != QGuiApplication::focusWindow()) return false;
+    const auto* data = QGuiApplication::clipboard()->mimeData();
+    if (!data) return false;
+    // Only inspect advertised types. Never request data from a foreign GUI.
+    for (const auto& format : data->formats())
+        if (format.startsWith(tabPrefix)) return receiveTab(owner, format, true);
+    return false;
 }
 
 bool FormatHelper::dragTab(QObject* owner, const QString& uri, const QColor& surface, const QColor& ink)
 {
     auto* window = qobject_cast<QWindow*>(owner);
     if (!window || window != QGuiApplication::focusWindow() || !tabUri(uri)) return false;
-    auto bus = QDBusConnection::sessionBus();
-    const auto unique = bus.baseService();
-    if (!bus.isConnected() || !unique.startsWith(QStringLiteral(":1."))) return false;
-    const auto token = QUuid::createUuid().toString(QUuid::Id128);
-    QPointer<TabOffer> offer = new TabOffer(this, uri);
-    if (!bus.registerVirtualObject(tabPath + token, offer)) {
-        delete offer.data();
-        return false;
-    }
+    QString format;
+    QPointer<TabOffer> offer = offerTab(this, uri, format);
+    if (!offer) return false;
     auto* drag = new QDrag(window);
     QPixmap badge(QSize(116, 40) * window->devicePixelRatio());
     badge.setDevicePixelRatio(window->devicePixelRatio());
@@ -671,7 +713,7 @@ bool FormatHelper::dragTab(QObject* owner, const QString& uri, const QColor& sur
         mime = new QMimeData;
         drag->setPixmap(badge);
     }
-    mime->setData(tabPrefix + unique.mid(3) + '-' + token, uri.toUtf8() + "\r\n");
+    mime->setData(format, uri.toUtf8() + "\r\n");
     drag->setMimeData(mime);
     drag->setHotSpot(QPoint(-8,-8));
     const QPointer<QWindow> origin(window);
@@ -788,6 +830,34 @@ void FormatHelper::observeDragWindow(QObject* window)
     if (auto* surface = qobject_cast<QWindow*>(window)) surface->installEventFilter(this);
 }
 
+bool FormatHelper::receiveTab(QObject* owner, const QString& format, bool commit)
+{
+    static const QRegularExpression token(QStringLiteral("^([0-9]{1,10})-([a-f0-9]{32})$"));
+    if (m_receivingTab || format.size() > tabPrefix.size() + 43
+        || !owner->property("canReceiveTab").toBool()) return false;
+    const auto match = token.match(format.mid(tabPrefix.size()));
+    if (!match.hasMatch()) return false;
+    auto bus = QDBusConnection::sessionBus();
+    const auto service = QStringLiteral(":1.") + match.captured(1);
+    if (!bus.isConnected() || service == bus.baseService()) return false;
+    if (!commit) return true;
+    m_receivingTab = true;
+    m_dragModifiers = 0;
+    const auto call = QDBusMessage::createMethodCall(service, tabPath + match.captured(2),
+                                                      tabInterface, QStringLiteral("Read"));
+    auto* pending = new QDBusPendingCallWatcher(bus.asyncCall(call, 3000), this);
+    connect(pending, &QDBusPendingCallWatcher::finished, this,
+            [this, target=QPointer<QObject>(owner)](QDBusPendingCallWatcher* watcher) {
+        m_receivingTab = false;
+        QDBusPendingReply<QString> reply = *watcher;
+        watcher->deleteLater();
+        if (target && target->property("canReceiveTab").toBool())
+            emit tabDropped(target.data(), !reply.isError() && tabUri(reply.value())
+                            ? reply.value() : QString{});
+    });
+    return true;
+}
+
 bool FormatHelper::eventFilter(QObject* owner, QEvent* event)
 {
     switch (event->type()) {
@@ -809,32 +879,10 @@ bool FormatHelper::eventFilter(QObject* owner, QEvent* event)
             drop->ignore();
             // Always consume a tab marker. Even a malformed or stale one
             // must never reach the ordinary folder or Trash drop handler.
-            static const QRegularExpression token(QStringLiteral("^([0-9]{1,10})-([a-f0-9]{32})$"));
-            if (m_receivingTab || format.size() > tabPrefix.size() + 43
-                || !drop->possibleActions().testFlag(Qt::CopyAction)
-                || !owner->property("canReceiveTab").toBool()) return true;
-            const auto match = token.match(format.mid(tabPrefix.size()));
-            if (!match.hasMatch()) return true;
-            auto bus = QDBusConnection::sessionBus();
-            const auto service = QStringLiteral(":1.") + match.captured(1);
-            if (!bus.isConnected() || service == bus.baseService()) return true;
+            if (!drop->possibleActions().testFlag(Qt::CopyAction)
+                || !receiveTab(owner, format, event->type() == QEvent::Drop)) return true;
             drop->setDropAction(Qt::CopyAction);
             drop->accept();
-            if (event->type() != QEvent::Drop) return true;
-            m_receivingTab = true;
-            m_dragModifiers = 0;
-            const auto call = QDBusMessage::createMethodCall(service, tabPath + match.captured(2),
-                                                              tabInterface, QStringLiteral("Read"));
-            auto* pending = new QDBusPendingCallWatcher(bus.asyncCall(call, 3000), this);
-            connect(pending, &QDBusPendingCallWatcher::finished, this,
-                    [this, target=QPointer<QObject>(owner)](QDBusPendingCallWatcher* watcher) {
-                m_receivingTab = false;
-                QDBusPendingReply<QString> reply = *watcher;
-                watcher->deleteLater();
-                if (target && target->property("canReceiveTab").toBool())
-                    emit tabDropped(target.data(), !reply.isError() && tabUri(reply.value())
-                                    ? reply.value() : QString{});
-            });
             return true;
         }
         break;

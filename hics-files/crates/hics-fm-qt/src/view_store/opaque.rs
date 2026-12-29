@@ -5,6 +5,11 @@ use super::invalid;
 use serde::de::IgnoredAny;
 use std::io;
 
+#[cfg(test)]
+thread_local! {
+    pub(super) static OBJECT_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub(super) type JsonObject = std::collections::BTreeMap<String, Fragment>;
 
 #[derive(Clone)]
@@ -34,6 +39,8 @@ fn token<'a, T: serde::Deserialize<'a>>(text: &mut &'a str) -> io::Result<(T, &'
 }
 
 pub(super) fn object(text: &str) -> io::Result<JsonObject> {
+    #[cfg(test)]
+    OBJECT_READS.set(OBJECT_READS.get() + 1);
     let mut rest = trim(text).strip_prefix('{').ok_or_else(|| invalid("expected object"))?;
     rest = trim(rest);
     let mut result = JsonObject::new();

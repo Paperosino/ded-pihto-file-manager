@@ -2078,6 +2078,26 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Изменён</translation>
         </message>
         <message>
+            <source>Tab unavailable. Copy a local tab again in the other window.</source>
+            <translation>Вкладка недоступна. Снова скопируйте вкладку локальной папки в другом окне.</translation>
+        </message>
+        <message>
+            <source>Cannot copy this tab. Choose a local folder.</source>
+            <translation>Не удалось скопировать вкладку. Выберите локальную папку.</translation>
+        </message>
+        <message>
+            <source>Tab copied. Paste it in another Files window within two minutes.</source>
+            <translation>Вкладка скопирована. Вставьте её в другом окне приложения «Файлы» в течение двух минут.</translation>
+        </message>
+        <message>
+            <source>Copy tab for another window</source>
+            <translation>Скопировать вкладку для другого окна</translation>
+        </message>
+        <message>
+            <source>Paste tab from another window</source>
+            <translation>Вставить вкладку из другого окна</translation>
+        </message>
+        <message>
             <source>Select one .zip or .tar archive and one regular file in the same folder.</source>
             <translation>Выберите один архив .zip или .tar и один обычный файл в той же папке.</translation>
         </message>
@@ -8331,6 +8351,11 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Hide terminal</source>
             <translation>Скрыть терминал</translation>
+        </message>
+        <message>
+            <source>Hide terminal (%1)</source>
+            <extracomment>%1 is the key that focuses the Hide terminal button.</extracomment>
+            <translation>Скрыть терминал (%1)</translation>
         </message>
     </context>
 </TS>

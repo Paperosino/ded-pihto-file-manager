@@ -3,12 +3,14 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QImage>
+#include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
 #include <QTimer>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 
 static QByteArray receipt(const QString &name) {
     QFile file("/work/" + name);
@@ -70,13 +72,104 @@ static void run(QQuickWindow *window, QAbstractItemModel *model) {
         check(!visible() && view->hasActiveFocus() && atTarget(), "external stays separate");
     } else {
         const auto toggle = Qt::ControlModifier | Qt::AltModifier;
-        key(Qt::Key_T, toggle);
         auto focused = [&] {
             return visible() && panel()->window() == window && panel()->width() > 0 &&
                    panel()->height() > 0 && window->activeFocusItem() &&
                    (panel() == window->activeFocusItem() || panel()->isAncestorOf(window->activeFocusItem()));
         };
-        wait(focused, "embedded panel focus");
+        auto openPanel = [&] {
+            if (route == "unbound") {
+                key(Qt::Key_K, Qt::ControlModifier);
+                auto *palette = window->findChild<QObject *>("commandPalette");
+                wait([&] { return palette && palette->property("opened").toBool(); }, "palette open");
+                for (char c : QByteArray("terminalpanel"))
+                    QTest::keyClick(window, c);
+                wait([&] { return palette->property("selectedCode").toString() == "terminalPanel"; },
+                     "panel command selected");
+                key(Qt::Key_Return);
+            } else {
+                key(Qt::Key_T, toggle);
+            }
+            wait(focused, "embedded panel focus");
+        };
+        openPanel();
+        if (route == "exit" || route == "unbound") {
+            int previous = 0;
+            auto session = [&](const QByteArray &cwd) {
+                int pid = 0;
+                wait([&] {
+                    pid = receipt("current.pid").trimmed().toInt();
+                    return pid > 1 && pid != previous &&
+                           receipt(QString::number(pid) + ".cwd") == cwd + '\n';
+                }, "fresh interactive shell in expected directory");
+                previous = pid;
+                const QString proc = "/proc/" + QString::number(pid);
+                const auto tty = QFile::symLinkTarget(proc + "/fd/0");
+                check(tty.startsWith("/dev/pts/") && QFile::exists(tty), "live PTY slave");
+                return std::make_pair(proc, tty);
+            };
+            auto first = session(target);
+            if (route == "unbound") {
+                QPointer<QQuickItem> hide(panel()->findChild<QQuickItem *>("terminalHide"));
+                check(hide && hide->isVisible() && hide->property("text").toString().contains("F6"),
+                      "unbound panel advertises local F6");
+                key(Qt::Key_F6);
+                wait([&] { return hide && hide->hasActiveFocus(); }, "local F6 reaches hide button");
+                key(Qt::Key_Escape);
+                wait([&] { return focused() && hide && !hide->hasActiveFocus(); }, "return to shell");
+                key(Qt::Key_F6);
+                wait([&] { return hide && hide->hasActiveFocus(); }, "hide button focused again");
+                key(Qt::Key_Return);
+                wait([&] { return !visible() && view->hasActiveFocus() && atTarget(); }, "unbound hide");
+                openPanel();
+                check(receipt("current.pid").trimmed().toInt() == previous &&
+                      QFile::exists(first.first), "same shell after palette reopen");
+            }
+            // Readline must erase this word. Ctrl+W must not close the file manager.
+            key(Qt::Key_X);
+            key(Qt::Key_W, Qt::ControlModifier);
+            key(Qt::Key_L, Qt::ControlModifier);
+            check(focused() && atTarget(), "terminal owns Ctrl+W and Ctrl+L");
+            auto finish = [&](const auto &identity, const QByteArray &command, bool crash) {
+                QPointer<QQuickItem> old(panel());
+                if (command.isEmpty()) {
+                    key(Qt::Key_D, Qt::ControlModifier);
+                } else {
+                    for (char c : command)
+                        QTest::keyClick(window, c);
+                    key(Qt::Key_Return);
+                }
+                wait([&] { return !QFile::exists(identity.first); }, "shell process reaped");
+                if (crash && old && focused())
+                    key(Qt::Key_Escape);
+                wait([&] {
+                    return old.isNull() && !panel() && !QFile::exists(identity.second) &&
+                           window->isVisible() && view->hasActiveFocus();
+                }, "panel unloaded, PTY released, files focused");
+                fprintf(stderr, "CHECK %s %s released\n", qPrintable(identity.first),
+                        qPrintable(identity.second));
+            };
+            finish(first, "exit", false);
+            check(atTarget(), "exit preserved directory");
+            if (route == "exit") {
+                key(Qt::Key_Up, Qt::AltModifier);
+                wait([&] { return view->hasActiveFocus() && location() == "/work/home" &&
+                                  !model->property("busy").toBool(); }, "parent folder");
+                openPanel();
+                const auto second = session("/work/home");
+                for (char c : QByteArray("proof"))
+                    QTest::keyClick(window, c);
+                key(Qt::Key_Return);
+                wait([&] { return receipt("typed.cwd") == "/work/home\n"; }, "fresh shell ready for EOF");
+                finish(second, {}, false);
+                openPanel();
+                finish(session("/work/home"), "crash", true);
+                check(location() == "/work/home", "post-crash location");
+            }
+            fprintf(stderr, "PASS terminal %s\n", route.constData());
+            qApp->quit();
+            return;
+        }
         wait([&] { return receipt("start.cwd") == target + '\n'; }, "embedded PTY cwd");
         check(focused() && receipt("typed.cwd").isEmpty(), "before input");
         for (auto k : {Qt::Key_P, Qt::Key_R, Qt::Key_O, Qt::Key_O, Qt::Key_F, Qt::Key_Return})
