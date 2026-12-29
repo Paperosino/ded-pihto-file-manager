@@ -1,0 +1,22 @@
+{
+  "revision": "4c83e4d38c720948833dfdefae01ddc1b17e9439",
+  "lock_sha256": "bd8e0113e6253956f2b7fca81403b742462e99344e35ff6fb9cbb23976959e6a",
+  "database": "bc59f0e1a3b483937cc168f612e1fee83e0216ec",
+  "tool": "cargo-deny 0.22.3",
+  "command": "cargo +1.99.0 deny --locked --offline check advisories bans licenses sources",
+  "exit": 1,
+  "result": "advisories FAILED, bans ok, licenses ok, sources ok",
+  "matches": 18,
+  "identical_remaining": {
+    "path": "docs/qa/deny-20261227.json",
+    "sha256": "c65fdf93c2556076151e871de7273b32335a5cdae9629f76206f975c52c02a6c"
+  },
+  "checksum_columns": [
+    "package",
+    "version",
+    "advisory",
+    "kind",
+    "Cargo.lock package checksum"
+  ],
+  "sorted_rows_sha256": "80061297e86b08dda3850d861dcc4a04f9de6e480c8bc8263283f01e136d644f"
+}

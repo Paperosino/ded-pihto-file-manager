@@ -18,6 +18,22 @@ from test_nightly import receipt
 
 
 class Checks(unittest.TestCase):
+    def test_series_builds_once_without_reusing_frames(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"app").write_bytes(b"fixture")
+            jobs = [(root/locale, locale) for locale in ("ru", "en", "ar")]
+            with (patch.object(direction, "sources", return_value={}),
+                  patch.object(direction.subprocess, "run") as build,
+                  patch.object(direction, "_capture") as capture):
+                direction.capture_series(root/"app", jobs)
+            build.assert_called_once()
+            plugin = build.call_args.args[0][-1]
+            self.assertEqual([call.args for call in capture.call_args_list],
+                             [(root/"app", out, locale, plugin, {}, direction.sha(root/"app"))
+                              for out, locale in jobs])
+            self.assertFalse(plugin.exists())
+
     def setUp(self):
         self.rows = []
         self.image = Image.new("RGB",(600,400),"white")

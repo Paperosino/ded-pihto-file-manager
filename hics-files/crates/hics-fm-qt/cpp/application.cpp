@@ -981,7 +981,10 @@ bool projection_patch_contract() {
         || !cache.data(cache.index(1,0),FolderModelShim::SelectedRole).toBool() || !cache.update_rows({payload,1}) || payloadSignals!=1 || resets) return false;
     const uint64_t rotate[] = {4,5,1,2,3};
     const uint64_t invalid[] = {4,5,1,2,2};
-    return cache.reorder_rows({rotate,5}) && identities({4,5,1,2,3})
+    int layouts = 0;
+    QObject::connect(&cache, &QAbstractItemModel::layoutChanged, &cache, [&] { ++layouts; });
+    return cache.reorder_rows({rotate,5}) && layouts == 1 && identities({4,5,1,2,3})
+        && cache.reorder_rows({rotate,5}) && layouts == 1 && identities({4,5,1,2,3})
         && retained.isValid() && retained.row()==4
         && cache.data(cache.index(3,0), FolderModelShim::SelectedRole).toBool()
         && !cache.reorder_rows({invalid,5}) && identities({4,5,1,2,3}) && resets==0;
@@ -9242,12 +9245,20 @@ void SmokeProbe::check() {
                 return pressed;
             };
             const auto detecting = [&] { return metadata->property("typeDetecting").toBool(); };
+            // The name-only MIME lookup may have no result for the extensionless
+            // fixture. PropertiesDialog then displays the localized regular-file kind.
+            const auto originalLabel = [&]() {
+                return m_detectOriginalType.isEmpty()
+                    ? QCoreApplication::translate("PropertiesDialog", "File") : m_detectOriginalType;
+            };
             if (m_detectStage == 1) {
                 if (metadata->property("busy").toBool()) return;
                 m_detectOriginalType = metadata->property("fileType").toString();
                 m_detectOriginalIcon = metadata->property("iconSymbol").toString();
                 if (metadata->property("displayName").toString() != QStringLiteral("hdr")
-                    || m_detectOriginalType == rowType || stop->isVisible()) { finishSmoke(700); return; }
+                    || metadata->property("kind").toInt() != 2
+                    || field->property("value").toString() != originalLabel()
+                    || originalLabel() == rowType || stop->isVisible()) { finishSmoke(700); return; }
                 if (viewport && viewport->isAncestorOf(start)) {
                     const auto rect = start->mapRectToItem(viewport, start->boundingRect());
                     if (!viewport->boundingRect().contains(rect)) {
@@ -9310,11 +9321,21 @@ void SmokeProbe::check() {
                 if (metadata->property("mimeProbePhase").toInt() != 2 || metadata->property("checking").toBool()) return;
                 if (detecting() || metadata->property("fileType").toString() != m_detectOriginalType
                     || start->property("text").toString() != m_detectIdleText
-                    || field->property("value").toString() != m_detectOriginalType
+                    || field->property("value").toString() != originalLabel()
                     || metadata->property("iconSymbol").toString() != m_detectOriginalIcon
                     || !metadata->property("typeDetectionError").toString().isEmpty()
                     || metadata->property("checksum").toString() != qEnvironmentVariable("HICS_FM_TEST_HDR_CRC")
-                    || metadata->property("checksum").toString().isEmpty()) { finishSmoke(712); return; }
+                    || metadata->property("checksum").toString().isEmpty()) {
+                    qWarning() << "MIME after cancellation" << detecting()
+                               << "type" << metadata->property("fileType") << m_detectOriginalType
+                               << "field" << field->property("value") << originalLabel()
+                               << "button" << start->property("text") << m_detectIdleText
+                               << "icon" << metadata->property("iconSymbol") << m_detectOriginalIcon
+                               << "error" << metadata->property("typeDetectionError")
+                               << "crc" << metadata->property("checksum") << qEnvironmentVariable("HICS_FM_TEST_HDR_CRC");
+                    finishSmoke(712);
+                    return;
+                }
                 if (!clickMime(start) || !detecting()) { finishSmoke(713); return; }
                 m_detectStage = 5;
                 return;

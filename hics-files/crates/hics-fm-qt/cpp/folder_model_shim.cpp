@@ -451,22 +451,25 @@ bool FolderModelShim::reorder_rows(::rust::Slice<const uint64_t> identities) {
     requireGuiThread(this);
     if (identities.size() != static_cast<size_t>(count())) return false;
     QHash<quint64,int> positions;
+    positions.reserve(count());
+    bool unchanged = true;
     for (int row=0; row<count(); ++row) {
-        if (positions.contains(m_rows[row].id)) return false;
-        positions.insert(m_rows[row].id,row);
+        const auto id = m_rows.at(row).id;
+        positions.insert(id,row);
+        // An overwrite means the current model has duplicate identities.
+        if (positions.size() != row + 1) return false;
+        unchanged = unchanged && id == identities[static_cast<size_t>(row)];
     }
+    if (unchanged) return true;
     QVector<int> permutation, inverse(count(), -1);
     permutation.reserve(count());
-    bool changed = false;
     for (size_t next=0; next<identities.size(); ++next) {
         const auto found = positions.constFind(identities[next]);
         if (found == positions.cend() || inverse[*found] != -1) return false;
         const int row = static_cast<int>(next);
         permutation.append(*found);
         inverse[*found] = row;
-        changed = changed || *found != row;
     }
-    if (!changed) return true;
     QVector<CachedRow> ordered;
     ordered.reserve(count());
     emit layoutAboutToBeChanged({}, VerticalSortHint);

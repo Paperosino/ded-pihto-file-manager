@@ -553,10 +553,7 @@ pub(crate) async fn enrich_sort_metadata(
         return Ok(entries);
     }
     let uri = uri.ok_or_else(|| VfsError::InvalidInput("No directory to sort".into()))?;
-    // PERF: row/ownership_100k. Preserve shared readers during sorting.
-    let mut entries = tokio::task::spawn_blocking(move || Arc::unwrap_or_clone(entries))
-        .await
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    let mut entries = entries;
     let mut start = 0;
     while start < entries.len() {
         context.check()?;
@@ -577,6 +574,20 @@ pub(crate) async fn enrich_sort_metadata(
             );
             indices.push(index);
         }
+        if targets.is_empty() {
+            start = end;
+            continue;
+        }
+        // PERF: row/ownership_100k. Detach shared rows only when a batch needs writes.
+        if Arc::get_mut(&mut entries).is_none() {
+            entries = tokio::task::spawn_blocking(move || {
+                Arc::make_mut(&mut entries);
+                entries
+            })
+            .await
+            .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+            context.check()?;
+        }
         let metadata = statx_batch(
             Arc::new(LocalBackend),
             targets,
@@ -587,11 +598,12 @@ pub(crate) async fn enrich_sort_metadata(
                 .ok_or_else(|| VfsError::InvalidInput("invalid metadata concurrency".into()))?,
         )
         .await?;
+        let rows = Arc::make_mut(&mut entries);
         for (index, metadata) in indices.into_iter().zip(metadata) {
             // A vanished or inaccessible sibling has an unknown sort key.
             // Whole-request cancellation and deadline errors propagate above.
             let Ok(metadata) = metadata else { continue };
-            let entry = entries
+            let entry = rows
                 .get_mut(index)
                 .ok_or_else(|| VfsError::InvalidInput("invalid sort slot".into()))?;
             entry.allocated = metadata.blocks.and_then(|n| n.checked_mul(512));
@@ -601,7 +613,7 @@ pub(crate) async fn enrich_sort_metadata(
         start = end;
     }
     context.check()?;
-    Ok(Arc::new(entries))
+    Ok(entries)
 }
 
 // A reusable address must never substitute bytes or put control characters into a

@@ -829,6 +829,19 @@ pub(super) fn filtered_indices(
     filter: &mut hics_fm_core::DirFilter,
     cancel: &CancellationToken,
 ) -> Option<FilteredIndices> {
+    // This projection owns a disposable filter. Clearing it requires no display strings.
+    if filter.needle().is_empty() {
+        let mut candidates = 0;
+        let mut kept = project_rows(entries, cancel, |index, entry| {
+            if !hidden && entry.name.is_hidden() {
+                return None;
+            }
+            candidates += 1;
+            (!sort.folded(entry, collapsed)).then_some(index)
+        })?;
+        sort_until(entries, &mut kept, sort, || cancel.is_cancelled())?;
+        return Some(Ok((kept, candidates)));
+    }
     // Prepare only visible names. A colon in a regex or ext: filter
     // does not justify allocating a full path for every entry.
     let mut sources = Vec::with_capacity(entries.len());

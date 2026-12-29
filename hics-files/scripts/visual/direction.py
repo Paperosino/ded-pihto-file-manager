@@ -116,16 +116,27 @@ def arabic_marker(name):
     return "Qt system locale=ar_SA native-rtl=1 override=" + ("none" if name == "rtl" else "0")
 
 
-def capture(binary, output, locale):
-    output.mkdir(mode=0o700,parents=True,exist_ok=False)
-    before = sources()
-    digest = sha(binary)
+def capture_series(binary, destinations):
+    before, digest = sources(), sha(binary)
+    # Build once per invocation. Each locale still starts fresh processes and frame directories.
     with tempfile.TemporaryDirectory() as tmp:
         plugin = Path(tmp)
         subprocess.run(["bash", ROOT/"scripts/visual/build.sh",plugin],check=True)
+        for output, locale in destinations:
+            _capture(binary, output, locale, plugin, before, digest)
+
+
+def capture(binary, output, locale):
+    capture_series(binary, [(output, locale)])
+
+
+def _capture(binary, output, locale, plugin, before, digest):
+    output.mkdir(mode=0o700,parents=True,exist_ok=False)
+    with tempfile.TemporaryDirectory() as tmp:
+        scratch = Path(tmp)
         for rtl in (False, True):
             name = "rtl" if rtl else "ltr"
-            frames = plugin/name
+            frames = scratch/name
             frames.mkdir()
             env = {k:v for k,v in os.environ.items() if not k.startswith(("HICS_FM_", "HICS_VISUAL_"))}
             env.update(HICS_VISUAL_APP=str(binary), HICS_VISUAL_DIR=str(frames),
@@ -134,7 +145,7 @@ def capture(binary, output, locale):
             if locale == "ar" and rtl:
                 env.pop("HICS_FM_FORCE_RTL")
             result = subprocess.run([sys.executable,"-B",ROOT/"scripts/gui-smoke.py","--binary",
-                                     plugin/"app","--output",plugin/(name+".png")],env=env,
+                                     plugin/"app","--output",scratch/(name+".png")],env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,timeout=120)
             paths = sorted(frames.glob("*.json"), key=lambda p:int(p.stem.split("-")[-1]))
             if result.returncode:

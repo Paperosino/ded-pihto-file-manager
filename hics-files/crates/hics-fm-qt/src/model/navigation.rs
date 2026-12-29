@@ -208,9 +208,8 @@ impl qobject::FolderModel {
         let Some(row) = ids.first().and_then(|id| state.row_by_id.get(id)).copied() else {
             return -2;
         };
-        let before = state.selection.ids().collect();
         self.as_mut().replace_context_ids(&ids);
-        self.publish_selection(before);
+        self.publish_selection();
         row
     }
     pub fn restore_selection_sources(mut self: Pin<&mut Self>, sources_json: &QString) -> i32 {
@@ -237,10 +236,9 @@ impl qobject::FolderModel {
                 )
             })
             .unwrap_or_default();
-        let before = self.rust().selection.ids().collect();
         self.as_mut().replace_context_ids(&ids);
         let restored = i32::try_from(ids.len()).unwrap_or(i32::MAX);
-        self.publish_selection(before);
+        self.publish_selection();
         restored
     }
     pub fn begin_selection_preview(self: Pin<&mut Self>, additive: bool) -> bool {

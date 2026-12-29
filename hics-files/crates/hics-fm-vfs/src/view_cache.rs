@@ -24,14 +24,16 @@ struct Policy {
     seconds: [u64; 6],
 }
 struct Snapshot {
+    at: Instant,
     uri: String,
     order: String,
     rows: Arc<[DirEntry]>,
     cost: usize,
 }
 struct Attribute {
-    row: DirEntry,
-    at: Instant,
+    // Immutable snapshots. Removing any view invalidates the entire index.
+    view: usize,
+    index: usize,
 }
 #[derive(Default)]
 struct Cache {
@@ -87,18 +89,20 @@ impl Cache {
             }
             self.attributes.clear();
         }
-        for row in rows {
-            if let Some(id) = row.local_identity {
-                self.attributes.insert(key(id), Attribute { row: row.clone(), at });
-            }
-        }
+        let view = self.views.len();
         self.views.push_back(Snapshot {
+            at,
             uri: uri.as_str().to_owned(),
             order: order.to_owned(),
             rows: Arc::from(rows),
             cost,
         });
         self.used += cost;
+        for (index, row) in rows.iter().enumerate() {
+            if let Some(id) = row.local_identity {
+                self.attributes.insert(key(id), Attribute { view, index });
+            }
+        }
     }
     fn get(
         &self,
@@ -124,16 +128,18 @@ impl Cache {
                 (_, _, EntryKind::Directory) => directory,
                 _ => file,
             };
-            if now.saturating_duration_since(a.at) < Duration::from_secs(ttl)
-                && a.row.local_identity == Some(id)
+            let Some(snapshot) = self.views.get(a.view) else { continue };
+            let Some(source) = snapshot.rows.get(a.index) else { continue };
+            if now.saturating_duration_since(snapshot.at) < Duration::from_secs(ttl)
+                && source.local_identity == Some(id)
             {
                 hits += 1;
-                row.size = a.row.size;
-                row.allocated = a.row.allocated;
-                row.modified = a.row.modified;
-                row.nlink = a.row.nlink;
-                row.uid = a.row.uid;
-                row.gid = a.row.gid;
+                row.size = source.size;
+                row.allocated = source.allocated;
+                row.modified = source.modified;
+                row.nlink = source.nlink;
+                row.uid = source.uid;
+                row.gid = source.gid;
             }
         }
         Some((rows, hits, attempts))
@@ -253,6 +259,14 @@ mod tests {
             c.get(&a, "name", old, false, false).ok_or("lost stale view")?.0[0].size,
             Some(1)
         );
+        // Replacing the first snapshot shifts the second one. The last alias wins.
+        row.size = Some(3);
+        let mut alias = row.clone();
+        alias.size = Some(4);
+        c.put(0, &a, "name", &[row.clone(), alias], 8192);
+        let (updated, hits, _) =
+            c.get(&b, "name", Instant::now(), false, false).ok_or("lost shifted view")?;
+        assert_eq!((updated[0].size, hits), (Some(4), 1));
         c.clear();
         c.put(0, &b, "name", &[row.clone()], 8192);
         assert!(

@@ -335,9 +335,8 @@ impl qobject::FolderModel {
             })
             .copied()
             .collect();
-        let before = self.rust().selection.ids().collect();
         self.as_mut().replace_context_ids(&selected);
-        self.publish_selection(before);
+        self.publish_selection();
         i32::try_from(selected.len()).unwrap_or(i32::MAX)
     }
     /// Republish how many entries the folder holds.
@@ -362,10 +361,9 @@ impl qobject::FolderModel {
             self.sync_selection_context();
             return;
         }
-        let before = self.rust().selection.ids().collect();
         let order: Vec<_> = self.visible_order();
         self.as_mut().replace_context_ids(&order);
-        self.publish_selection(before);
+        self.publish_selection();
     }
     pub fn cancel_pattern(self: Pin<&mut Self>) {
         self.rust().pattern_cancel.cancel();
@@ -490,14 +488,13 @@ impl qobject::FolderModel {
             self.sync_selection_context();
             return;
         }
-        let before = self.rust().selection.ids().collect();
         let receipts = self.context_order();
         self.rust()
             .selection_context
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .invert(&receipts);
-        self.publish_selection(before);
+        self.publish_selection();
     }
     pub fn clear_selection(mut self: Pin<&mut Self>) {
         if self.rust().projecting {
@@ -508,13 +505,12 @@ impl qobject::FolderModel {
             self.sync_selection_context();
             return;
         }
-        let before = self.rust().selection.ids().collect();
         self.rust()
             .selection_context
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clear();
-        self.publish_selection(before);
+        self.publish_selection();
     }
     /// Operation targets remain the visible selection, even while filtered identities
     /// are retained for restoration. Never expand a command to off-projection files.
@@ -571,7 +567,7 @@ impl qobject::FolderModel {
         self.sync_selection_context();
     }
 
-    pub(super) fn publish_selection(mut self: Pin<&mut Self>, _before: BTreeSet<EntryId>) {
+    pub(super) fn publish_selection(mut self: Pin<&mut Self>) {
         self.as_mut().sync_selection_context();
         self.publish_total_count();
     }
