@@ -41,12 +41,13 @@ COPY = {BATCH: (120, "мс"), F5: (250, "мс")}
 
 
 def sort_result(results):
-    from perf_gate import summarize
+    from perf_gate import SORT_KEYS, summarize
     inventory(SPEC.read_text())
     medians = []
-    for key in ("sort/Name", "sort/Size", "sort/Modified"):
+    for key in SORT_KEYS:
         row = results[key]
-        if summarize(row["samples_ns"]) != row:
+        if (not isinstance(row, dict) or type(row.get("samples_ns")) is not list
+                or summarize(row["samples_ns"]) != row):
             raise ValueError(f"inconsistent sorting series: {key}")
         medians.append(row["median_ns"])
     limit = CPU[SORT][0]

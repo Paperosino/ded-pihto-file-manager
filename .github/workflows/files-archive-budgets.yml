@@ -42,7 +42,7 @@ jobs:
         id: measure
         working-directory: hics-files
         run: |
-          "$CARGO_TARGET_DIR/release/examples/hics-fm-bench" archive > "$RUNNER_TEMP/archive.json"
+          TMPDIR=/var/tmp/dpfm/ext4 flock /var/tmp/dpfm/qa.lock "$CARGO_TARGET_DIR/release/examples/hics-fm-bench" archive > "$RUNNER_TEMP/archive.json"
       - name: Check artifacts for secrets
         id: privacy1
         if: always() && steps.measure.outcome != 'skipped'

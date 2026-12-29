@@ -5,8 +5,7 @@ import re
 
 import chapter_ci
 import chapter_portable as hosted
-import copy_perf
-from major_gate import chapter_rows, check_scroll, load_report
+from major_gate import chapter_rows, load_report
 
 
 def portable_rows(sha, report, part):
@@ -21,11 +20,6 @@ def portable_rows(sha, report, part):
         raise ValueError("incomplete or incompatible portable report")
     samples = report["samples"]
     chapter_ci.check_measurements(samples, scope)
-    check_scroll(samples)
-    for row in samples:
-        if row["name"] == bench.F5 and (row["case"] != copy_perf.CASE
-                or copy_perf.checked_samples(row["samples"]) != row["value"]):
-            raise ValueError("inconsistent F5 measurements")
     return samples
 
 

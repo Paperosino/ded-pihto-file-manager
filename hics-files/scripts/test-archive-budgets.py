@@ -197,7 +197,12 @@ class ArchiveBudgets(unittest.TestCase):
             data.write_bytes(raw + b" ")  # still valid measurements but not the uploaded bytes
             run(1)
             data.write_bytes(raw)
-            for bad in (b"<", good.replace(b'failures="0"', b'failures="1"'),
+            xml.unlink()
+            xml.symlink_to(original)
+            run(1)
+            xml.unlink()
+            for bad in (b"<", good + b" " * 4096,
+                        good.replace(b"</testcase>", b"failed</testcase>"), good.replace(b'failures="0"', b'failures="1"'),
                         good.replace(b'name="archive"', b'name="other"'),
                         good.replace(b"</testcase>", b"<skipped/></testcase>")):
                 xml.write_bytes(bad)
@@ -210,7 +215,7 @@ class ArchiveBudgets(unittest.TestCase):
 
     def test_ci_rejects_bad_reports(self):
         report = bench.report("ext4", "/dev/nvme0n1", BOUNDARY, {})
-        for data in ("", '{"passed":true,' + json.dumps(report)[1:], {},
+        for data in ("", json.dumps(report) + " " * 65536, '{"passed":true,' + json.dumps(report)[1:], {},
                      report | {"passed": 1}, report | {"reference": False},
                      report | {"errors": {"fuse": "timeout"}}, report | {"results": {}},
                      report | {"fuse_bytes_per_second": 199_999_999},

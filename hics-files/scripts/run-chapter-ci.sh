@@ -13,6 +13,5 @@ cargo build --locked --offline -p hics-fm-backend-local -p hics-fm-vfs -p hics-f
     --example attribute_pressure --example idle_acceptance
 cargo build --locked --offline --release -p hics-fm-testkit
 cargo build --locked --offline --release -p hics-fm-backend-local -p hics-fm-core -p hics-fm-search \
-    --example chapter_listing --example million --example mime_names --example uri_clone \
-    --example view_budget --example batch_preview_bench
+    --example chapter_listing --example million --example view_budget
 python3 -B scripts/chapter_ci.py --collect "${1:?output path outside the checkout}"

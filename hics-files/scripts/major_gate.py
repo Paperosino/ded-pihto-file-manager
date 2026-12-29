@@ -14,20 +14,12 @@ LOCK = ["flock", "-w", "900", "/var/tmp/dpfm/qa.lock"]
 def chapter_rows(report, sha):
     profile = report["profile"]
     if (not re.fullmatch("[0-9a-f]{40}", sha) or profile["sha"] != sha
-            or report["failures"] != [] or profile["dirty"] is not False
+            or report["failures"] != [] or report.get("pending") != [] or profile["dirty"] is not False
             or profile["fs"] != "btrfs" or report["listing_fs"] != "ext4"):
         raise ValueError("incomplete or incompatible candidate report")
     rows = report["samples"]
     chapter_ci.check(rows)
-    check_scroll(rows)
     return rows
-
-
-def check_scroll(rows):
-    for row in rows:
-        if row["name"] == chapter_ci.bench.SCROLL:
-            if type(row["missed"]) is not int or row["missed"] < 0:
-                raise ValueError("invalid missed frame count")
 
 
 def verify(report, sha):

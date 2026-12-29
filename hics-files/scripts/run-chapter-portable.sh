@@ -25,8 +25,7 @@ case "${1:?}" in
         ;;
     files)
         "${build[@]}" --release -p hics-fm-testkit
-        "${build[@]}" --release -p hics-fm-core -p hics-fm-backend-local \
-            --example mime_names --example uri_clone --example view_budget --example batch_preview_bench
+        "${build[@]}" --release -p hics-fm-core --example view_budget
         ;;
     *) exit 2 ;;
 esac

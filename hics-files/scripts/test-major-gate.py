@@ -12,22 +12,25 @@ from pathlib import Path
 from unittest.mock import patch
 
 import chapter_ci
+from chapter_fixture import chapter_fixture
 import perf_gate
 import supply_bench_qa as qa
-from supply_bench_pr import coverage, hosted, copy_perf
+from supply_bench_pr import coverage, hosted
 from ci_reports import FOLDER, MARKER, render
 from major_gate import run, verify, verify_t7
 
 
 class Admission(unittest.TestCase):
     def setUp(self):
-        self.report = json.loads(chapter_ci.REPORT.read_text())
+        self.report = chapter_fixture()
         self.sha = self.report["profile"]["sha"]
 
     def green(self):
         for row in self.report["samples"]:
             if row["exceeded"]:
                 row.update(value=row["limit"], exceeded=False)
+                if row["name"] in (hosted.bench.LARGE, hosted.bench.TINY):
+                    row.update(vfs_ns=int(row["limit"] * 100), cp_ns=100)
                 for key in ("missed", "cpu_percent", "wakeups"):
                     if key in row:
                         row[key] = 0
@@ -39,16 +42,44 @@ class Admission(unittest.TestCase):
                 verify(self.report, self.sha)
         self.green()
         row = next(r for r in self.report["samples"] if r["name"] == chapter_ci.bench.NVME)
-        row.update(value=row["limit"] - 1, exceeded=True)
+        row.update(value=row["limit"] - 1, exceeded=True, vfs_ns=100, cp_ns=84)
         with self.assertRaisesRegex(ValueError, "1 budget violations"):
             verify(self.report, self.sha)
         row["exceeded"] = False
         with self.assertRaisesRegex(ValueError, "threshold verdict"):
             verify(self.report, self.sha)
 
+    def test_major_rejects_missing_sort_series(self):
+        self.green()
+        row = next(r for r in self.report["samples"] if r["route"] == "sort")
+        self.assertEqual((row["value"], row["exceeded"]), (120, False))
+        del row["series"]
+        with self.assertRaisesRegex(ValueError, "sorting series"):
+            verify(self.report, self.sha)
+
+    def test_major_recalculates_copy_and_listing(self):
+        self.green()
+        rows = {r["name"]: r for r in self.report["samples"]}
+        bench = chapter_ci.bench
+        for name, field in ((bench.LARGE, "vfs_ns"), (bench.TINY, "cp_ns"),
+                            (bench.NVME, "cp_ns"), (bench.BATCH, "batch"), (bench.F5, "samples"),
+                            (bench.listing_cost.COST, "samples_ns"), (bench.listing_cost.CALLS, "per_syscall")):
+            row = rows[name]
+            with self.subTest(name=name), patch.dict(row):
+                row["value"] = row["value"] * (2 if name == bench.NVME else 0.5)
+                with self.assertRaises(ValueError):
+                    verify(self.report, self.sha)
+            with self.subTest(field=field), patch.dict(row):
+                del row[field]
+                with self.assertRaises(ValueError):
+                    verify(self.report, self.sha)
+        rows[bench.BATCH]["batch"]["vfs_batches"][0].update(items=4999, fallback=1)
+        with self.assertRaisesRegex(ValueError, "fallback"):
+            verify(self.report, self.sha)
+
     def test_binding(self):
         self.green()
-        for bad in (dict(failures=["view"]), dict(listing_fs="tmpfs"),
+        for bad in (dict(pending=["sort"]), dict(failures=["view"]), dict(listing_fs="tmpfs"),
                     dict(samples=self.report["samples"][:-1]),
                     dict(profile=dict(self.report["profile"], dirty=True)),
                     dict(profile=dict(self.report["profile"], sha="stale"))):
@@ -247,11 +278,6 @@ class Admission(unittest.TestCase):
         for part in hosted.PARTS:
             scope = hosted.plan(catalog, part)
             rows = [dict(r) for r in self.report["samples"] if r["name"] in scope]
-            for row in rows:
-                if row["name"] == hosted.bench.F5:
-                    row.update(case=copy_perf.CASE, samples=[
-                        dict(wall_ms=int(row["value"]), snapshots=2, snapshot_ns=[1, 2000])
-                        for _ in range(3)])
             parts.append(dict(part=part, sha=self.sha, reference=False, profile="hosted-pr",
                               samples=rows, failures=[], pending=[], expected=list(scope),
                               dedicated=[k for k,v in catalog.items() if v["route"] in hosted.DEDICATED]))
@@ -288,6 +314,12 @@ class Admission(unittest.TestCase):
                            ("dedicated", []), ("expected", [])):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 coverage(self.sha, self.report, [parts[0] | {key:value}, *parts[1:]])
+        for report in (self.report, next(r for r in parts if r["part"] == "files")):
+            row = next(r for r in report["samples"] if r["route"] == "sort")
+            with patch.dict(row), self.subTest(job=report.get("part", "dedicated")):
+                del row["series"]
+                with self.assertRaisesRegex(ValueError, "sorting series"):
+                    coverage(self.sha, self.report, parts)
         progress = next(r for r in parts if r["part"] == "progress")
         progress["samples"][0]["samples"].pop()
         with self.assertRaisesRegex(ValueError, "three F5"):

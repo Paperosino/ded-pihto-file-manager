@@ -58,15 +58,27 @@ def check(report):
             and reference and report["errors"] == {} and report["passed"] is True)
 
 
+def artifact(path, limit):
+    path = Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("expected regular archive artifact")
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("oversized archive artifact")
+    return data
+
+
 def published(raw, digest, junit):
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("published JSON differs from the original")
-    verdict = Path(junit).read_bytes()
-    if len(verdict) > 4096 or b"<!" in verdict:
+    verdict = artifact(junit, 4096)
+    if b"<!" in verdict or b"\0" in verdict:
         raise ValueError("unexpected verdict format")
     suite = ET.fromstring(verdict)
     name = "files-archive-budgets"
     if (suite.tag != "testsuite" or suite.attrib != dict(name=name, tests="1", failures="0")
+            or any(text.strip() for text in suite.itertext())
             or len(suite) != 1 or suite[0].tag != "testcase" or len(suite[0])
             or suite[0].attrib != dict(classname=name, name="archive")):
         raise ValueError("missing or failed archive job verdict")
@@ -75,7 +87,7 @@ def published(raw, digest, junit):
 if __name__ == "__main__":
     try:
         path, *args = sys.argv[1:]
-        raw = Path(path).read_bytes()
+        raw = artifact(path, 64 * 1024)
         ok = check(json.loads(raw, object_pairs_hook=unique))
         if args:
             if len(args) != 3 or args[0] != "--published":

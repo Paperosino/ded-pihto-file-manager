@@ -6,6 +6,9 @@ use hics_fm_core::{
 use std::time::{Duration, Instant};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Chapter 19 checks the worst of three medians after all runs. The
+    // standalone T7 gate still checks each run and the rename preview.
+    let chapter_sort = std::env::args_os().skip(1).eq([std::ffi::OsString::from("--chapter-sort")]);
     let names: Vec<_> =
         (0..100_000u64).map(|i| format!("документ-{}.txt", (i * 7919) % 100_000)).collect();
     let rows: Vec<_> = names
@@ -34,7 +37,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let elapsed = start.elapsed();
         assert!(indices.windows(2).all(|p| !sort.compare(rows[p[0]], rows[p[1]]).is_gt()));
         println!(r#"{{"bench":"sort/{field:?}","ns":{}}}"#, elapsed.as_nanos());
-        assert!(elapsed <= Duration::from_millis(120));
+        if !chapter_sort {
+            assert!(elapsed <= Duration::from_millis(120));
+        }
+    }
+    if chapter_sort {
+        return Ok(());
     }
     let items = names
         .iter()

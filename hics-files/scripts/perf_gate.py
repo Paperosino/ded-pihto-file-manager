@@ -13,10 +13,11 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+SORT_KEYS = {"sort/Name", "sort/Size", "sort/Modified"}
 PROGRAMS = {
     "mime_names": {"mime/10000"},
     "uri_clone": {"uri/clone_1m"},
-    "view_budget": {"sort/Name", "sort/Size", "sort/Modified", "preview/1000"},
+    "view_budget": {*SORT_KEYS, "preview/1000"},
     "batch_preview_bench": {"batch/pattern", "batch/regex", "batch/uppercase", "batch/transliteration"},
 }
 NAMES = set.union(*PROGRAMS.values())
@@ -72,16 +73,24 @@ def summarize(values):
 def collect(directory, *, pr=False):
     meta = (dict(sha=output("git", "rev-parse", "HEAD"), rust=output("rustc", "-V"),
                  profile="hosted-pr") if pr else environment())
-    series = {name: [] for name in sorted(NAMES)}
+    return dict(environment=meta, results=collect_series(directory, PROGRAMS, failure_meta=None if pr else meta))
+
+
+def collect_sort(directory):
+    return collect_series(directory, {"view_budget": SORT_KEYS}, "--chapter-sort")
+
+
+def collect_series(directory, programs, *args, failure_meta=None):
+    series = {name: [] for name in sorted(set.union(*programs.values()))}
     for run in range(RUNS + 1):
-        for program, names in PROGRAMS.items():
+        for program, names in programs.items():
             try:
-                lines = output(str(directory / program)).splitlines()
+                lines = output(str(directory / program), *args).splitlines()
             except subprocess.CalledProcessError as error:
                 # A failed hard budget must still leave its measured samples in CI.
-                if pr:
+                if failure_meta is None:
                     raise
-                print(json.dumps(dict(environment=meta, failed=program, run=run,
+                print(json.dumps(dict(environment=failure_meta, failed=program, run=run,
                                       completed=series, partial_stdout=error.stdout)), flush=True)
                 raise
             rows = [json.loads(line) for line in lines]
@@ -90,7 +99,7 @@ def collect(directory, *, pr=False):
             if run:
                 for row in rows:
                     series[row["bench"]].append(row["ns"])
-    return dict(environment=meta, results={k: summarize(v) for k, v in series.items()})
+    return {k: summarize(v) for k, v in series.items()}
 
 
 def compare(current, baseline, limits):

@@ -1,6 +1,11 @@
 """Small deterministic tests without building or running any benchmark."""
 import datetime as dt
+import json
+from pathlib import Path
+import subprocess
 import unittest
+from unittest.mock import patch
+import perf_gate
 from perf_gate import NAMES, compare, exceptions, summarize
 
 
@@ -30,6 +35,21 @@ class Gates(unittest.TestCase):
         rows["sort/Modified"]["median_ns"] = 1
         with self.assertRaises(ValueError):
             sort_result(rows)
+
+    def test_full_t7_keeps_all_programs_and_propagates_failure(self):
+        def run(binary):
+            return "\n".join(json.dumps(dict(bench=name, ns=12))
+                             for name in perf_gate.PROGRAMS[Path(binary).name])
+
+        with patch("perf_gate.environment", return_value={}), patch("perf_gate.output", side_effect=run):
+            full = perf_gate.collect(Path("examples"))
+            self.assertEqual(set(full["results"]), NAMES)
+            self.assertEqual(full["results"]["preview/1000"], summarize([12] * 20))
+        error = subprocess.CalledProcessError(1, "view_budget", output="slow")
+        with patch("perf_gate.environment", return_value={}), patch("perf_gate.output", side_effect=error), \
+                patch("builtins.print") as log, self.assertRaises(subprocess.CalledProcessError):
+            perf_gate.collect(Path("examples"))
+        self.assertEqual(json.loads(log.call_args.args[0])["partial_stdout"], "slow")
 
     def test_thresholds_apply_per_series(self):
         baseline = report(100)

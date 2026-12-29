@@ -1,13 +1,10 @@
 """Portable PR diagnostics. These reports cannot stand in for all 59 measurements."""
 import argparse
-import json
 import os
 from pathlib import Path
-import subprocess
-import traceback
 
 import chapter_bench as bench
-from chapter_ci import git, check_measurements
+from chapter_ci import git, check_measurements, collect_routes
 
 PARTS = {
     "ui": {"view", "actions", "grid", "window", "columns", "delegate", "icons",
@@ -48,23 +45,8 @@ def collect(part, output, root, sha):
     report = dict(sha=sha, profile="hosted-pr", part=part, reference=False,
                   dedicated=[key for key, row in catalog.items() if row["route"] in DEDICATED],
                   expected=list(scope), samples=samples, failures=failed)
-    routes = list(dict.fromkeys(v["route"] for v in scope.values()))
-    for index, route in enumerate(routes):
-        print("RUN", route, flush=True)
-        requested = {k: v for k, v in scope.items() if v["route"] == route}
-        try:
-            if route == "f5":
-                rows = list(bench.execute(catalog, requested, root,
-                                          runner=lambda _, work: measure_progress(work)))
-            else:
-                rows = list(bench.execute(catalog, requested, root))
-            check_measurements(rows, requested)
-            samples.extend(rows)
-        except (ValueError, KeyError, OSError, subprocess.SubprocessError, RuntimeError):
-            traceback.print_exc()
-            failed.append(route)
-        report["pending"] = routes[index + 1:]
-        output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
+    collect_routes(catalog, scope, report, root, output,
+                   runners={"f5": lambda _, work: measure_progress(work)})
     check_measurements(samples, scope)
     print("PR", part, "measured", len(samples), "exceeded", sum(s["exceeded"] for s in samples))
 

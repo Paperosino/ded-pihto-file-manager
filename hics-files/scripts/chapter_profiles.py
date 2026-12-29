@@ -9,8 +9,12 @@ import subprocess
 import sys
 import tempfile
 
+import chapter_bench as bench
 import chapter_ci
 from chapter_flames import load_report, plan, verify
+
+
+MODE = "route replay, cpu-clock:u 99 Hz, DWARF 8192"
 
 
 def record(names, work):
@@ -18,9 +22,15 @@ def record(names, work):
     command = [sys.executable, "-B", str(Path(__file__).with_name("chapter_bench.py"))]
     for name in names:
         command.extend(["--run", name])
-    subprocess.run(["perf", "record", "-e", "cpu-clock:u", "-F", "99", "--call-graph",
-                    "dwarf,8192", "--no-buildid-cache", "-o", data, "--", *command],
-                   check=True, timeout=3600)
+    output = subprocess.check_output(
+        ["perf", "record", "-e", "cpu-clock:u", "-F", "99", "--call-graph",
+         "dwarf,8192", "--no-buildid-cache", "-o", data, "--", *command],
+        timeout=3600)
+    # A successful perf process alone does not establish which workloads ran.
+    # Profiling can perturb timing, so validate evidence, not the original times.
+    catalog = bench.catalog(bench.SPEC.read_text())
+    chapter_ci.check_measurements([json.loads(line) for line in output.splitlines()],
+                                  {name: catalog[name] for name in names})
     trace = work / "trace"
     with trace.open("xb") as out:
         subprocess.run(["perf", "script", "-i", data], stdout=out, check=True, timeout=600)
@@ -42,6 +52,8 @@ def collect(report, destination, root):
     entries = plan(report)["graphs"]
     if chapter_ci.environment(root) != report["profile"]:
         raise ValueError("benchmark checkout or machine changed")
+    if chapter_ci.listing_storage(report["profile"]) != report["listing_fs"]:
+        raise ValueError("listing storage changed")
     if destination.exists() or destination.is_symlink():
         raise ValueError("use a new profile directory")
     routes = {}
@@ -65,15 +77,20 @@ def collect(report, destination, root):
         manifest = verify(report, folder)
         if chapter_ci.environment(root) != report["profile"]:
             raise ValueError("environment changed during replay")
-        manifest.update(routes=sources, mode="route replay, cpu-clock:u 99 Hz, DWARF 8192")
+        manifest.update(routes=sources, mode=MODE)
         (folder / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n")
         folder.rename(destination)
     print(f"PASS {len(entries)} graphs from {len(routes)} route replays")
 
 
 def check_bundle(report, folder):
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError("expected regular profile directory")
     saved = load_report(folder / "manifest.json")
     verified = verify(report, folder)
+    files = {entry["file"] for entry in verified["graphs"]} | {"manifest.json"}
+    if saved.get("mode") != MODE or {p.name for p in folder.iterdir()} != files:
+        raise ValueError("unexpected profiling mode or bundle contents")
     if any(saved.get(key) != value for key, value in verified.items()):
         raise ValueError("manifest does not match report and rendered profiles")
     expected = {}

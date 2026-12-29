@@ -1,5 +1,12 @@
 """Lightweight contract tests only. No app, benchmark workload or Cargo invocation."""
+import json
+import os
+from pathlib import Path
+import tempfile
 import unittest
+
+import chapter_ci
+from chapter_fixture import chapter_fixture
 from unittest.mock import patch
 
 from listing_cost import parse_calls, parse_ordered
@@ -51,9 +58,7 @@ class Benchmarks(unittest.TestCase):
             audit("PASS 59 named routes, 23 new diagnostics")
 
     def test_fresh_profile_is_exclusive(self):
-        import tempfile
         import tomllib
-        from pathlib import Path
         from view_profile import prepare_config
         with tempfile.TemporaryDirectory(dir=disk_root(reserve=0)) as tmp:
             root = Path(tmp) / "config"
@@ -66,10 +71,103 @@ class Benchmarks(unittest.TestCase):
             self.assertEqual(path.read_text(), "existing")
 
     def test_incomplete_chapter_report(self):
-        import chapter_ci
         for rows in ([], [{"name": "unknown"}] * 59):
             with self.assertRaises(ValueError):
                 chapter_ci.check(rows)
+
+    def test_collection_keeps_valid_routes_and_rejects_wrong_storage(self):
+        report = chapter_fixture()
+        rows = report["samples"]
+        scroll = next(row for row in rows if row["name"] == chapter_ci.bench.SCROLL)
+        for missed in (False, -1, 0.1):
+            scroll["missed"] = missed
+            with self.assertRaisesRegex(ValueError, "missed frame"):
+                chapter_ci.check(rows)
+
+        def replay(catalog, names, root):
+            return (row for row in rows if row["name"] in names)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, HICS_CHAPTER_EXT4=tmp), \
+                patch("chapter_bench.disk_root", return_value=Path(tmp)), \
+                patch("chapter_ci.environment", return_value=report["profile"]), \
+                patch("chapter_ci.subprocess.check_output", return_value="btrfs") as mount, \
+                patch("chapter_bench.execute", side_effect=replay), \
+                patch("chapter_ci.traceback.print_exc"), patch("builtins.print"):
+            output = Path(tmp) / "report.json"
+            with self.assertRaisesRegex(ValueError, "ext4"):
+                chapter_ci.collect(output)
+            self.assertFalse(output.exists())
+            mount.return_value = "ext4"
+            with self.assertRaisesRegex(ValueError, "failed routes"):
+                chapter_ci.collect(output)
+            saved = json.loads(output.read_text())
+            self.assertEqual(saved["failures"], [scroll["route"]])
+            self.assertEqual({r["name"] for r in saved["samples"]},
+                             {r["name"] for r in rows if r["route"] != scroll["route"]})
+            scroll.update(missed=0, exceeded=scroll["value"] > scroll["limit"])
+            chapter_ci.collect(output)
+            chapter_ci.check(json.loads(output.read_text())["samples"])
+            with patch("chapter_ci.environment", side_effect=[report["profile"], {}]):
+                with self.assertRaisesRegex(ValueError, "changed environment"):
+                    chapter_ci.collect(output)
+            self.assertEqual(json.loads(output.read_text())["failures"], ["environment"])
+            with patch("chapter_ci.environment", side_effect=[report["profile"], OSError("probe")]):
+                with self.assertRaisesRegex(OSError, "probe"):
+                    chapter_ci.collect(output)
+            self.assertEqual(json.loads(output.read_text())["pending"], ["environment"])
+
+    def test_sort_isolated_from_t7_and_retains_overruns(self):
+        bench = chapter_ci.bench
+        keys = ("sort/Name", "sort/Size", "sort/Modified")
+        def lines(ns):
+            return "\n".join(json.dumps(dict(bench=key, ns=ns if key == keys[1] else 10))
+                             for key in keys)
+
+        with patch.dict(os.environ, CARGO_TARGET_DIR=os.environ["TMPDIR"]), \
+                patch("perf_gate.output", side_effect=[lines(1)] + [lines(120000001)] * 20) as call:
+            row = bench.run_route("sort", None)[bench.SORT]
+            self.assertEqual(call.call_count, 21)
+            binary = Path(os.environ["TMPDIR"]).resolve() / "release/examples/view_budget"
+            self.assertTrue(all(c.args == (str(binary), "--chapter-sort") for c in call.call_args_list))
+            self.assertTrue(row["exceeded"])
+            self.assertEqual(row["series"][keys[1]]["samples_ns"], [120000001] * 20)
+            sample = dict(name=bench.SORT, **self.rows[bench.SORT], **row)
+            scope = {bench.SORT: self.rows[bench.SORT]}
+            chapter_ci.check_measurements([sample], scope)
+            sample.update(value=120, exceeded=False)
+            with self.assertRaisesRegex(ValueError, "sorting median"):
+                chapter_ci.check_measurements([sample], scope)
+
+    def test_sort_requires_three_complete_series(self):
+        row = next(r for r in chapter_fixture()["samples"] if r["route"] == "sort")
+        scope = {row["name"]: self.rows[row["name"]]}
+        series = row.pop("series")
+        for bad in ({}, {"series": None}, {"series": {}},
+                    {"series": series | {"preview/1000": series["sort/Name"]}},
+                    {"series": {k: v for k, v in series.items() if k != "sort/Size"}},
+                    {"series": series | {"sort/Name": {}}},
+                    {"series": series | {"sort/Name": {"samples_ns": [120000000] * 19}}}):
+            with self.subTest(keys=list(bad)), self.assertRaises(ValueError):
+                chapter_ci.check_measurements([row | bad], scope)
+
+    def test_dedicated_f5_keeps_delivery_trace(self):
+        bench = chapter_ci.bench
+        report = chapter_fixture()
+        row = next(r for r in report["samples"] if r["name"] == bench.F5)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, CARGO_TARGET_DIR=tmp):
+            work = Path(tmp)
+            (work / "f5").mkdir()
+            (work / "f5/f01.json").write_text(json.dumps(dict(
+                case=row["case"], environment=report["profile"], samples=row["samples"])))
+            with patch("chapter_bench.subprocess.check_output", return_value=""):
+                result = bench.run_route("f5", work)[bench.F5]
+            self.assertEqual(result["samples"], row["samples"])
+            self.assertEqual(result["value"], 250)
+            chapter_ci.check_evidence(bench.F5, result)
+            result["samples"][0]["snapshot_ns"].reverse()
+            with self.assertRaisesRegex(ValueError, "delivery trace"):
+                chapter_ci.check_evidence(bench.F5, result)
 
     def test_exact_names(self):
         self.assertEqual(len(self.rows), 59)

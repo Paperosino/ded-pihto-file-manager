@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 import chapter_ci
+from chapter_fixture import chapter_fixture
 import chapter_portable as hosted
 from ci_reports import FOLDER, MARKER, render
 
@@ -75,7 +76,7 @@ jobs:
 class HostedChapter(unittest.TestCase):
     def setUp(self):
         self.catalog = hosted.bench.catalog(hosted.bench.SPEC.read_text())
-        self.rows = json.loads(chapter_ci.REPORT.read_text())["samples"]
+        self.rows = chapter_fixture()["samples"]
 
     def test_million_requires_real_publication(self):
         row = dict(navigation=True, rows=1_000_000, tab_inserted=1_000_000, tab_removed=0,
@@ -148,7 +149,7 @@ class HostedChapter(unittest.TestCase):
                 route, = {v["route"] for v in names.values()}
                 called.append(route)
                 if len(called) == 1:
-                    raise RuntimeError("injected first route failure")
+                    raise TypeError("invalid first route payload")
                 return [r for r in self.rows if r["name"] in names]
 
             with (tempfile.TemporaryDirectory() as work, patch("chapter_portable.git", side_effect=[sha, ""]),

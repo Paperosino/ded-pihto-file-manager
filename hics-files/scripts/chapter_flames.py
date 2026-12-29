@@ -6,23 +6,17 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 
-import chapter_ci
-from major_gate import load_report
+from major_gate import chapter_rows, load_report
 
 SVG = "{http://www.w3.org/2000/svg}"
 
 
 def plan(report):
-    profile = report["profile"]
-    sha = profile["sha"]
-    if (not re.fullmatch("[0-9a-f]{40}", sha) or profile["dirty"] is not False
-            or report["failures"] != [] or profile["fs"] != "btrfs"
-            or report["listing_fs"] != "ext4"):
-        raise ValueError("incomplete or incompatible chapter report")
-    chapter_ci.check(report["samples"])
+    sha = report["profile"]["sha"]
+    rows = chapter_rows(report, sha)
     digest = hashlib.sha256(json.dumps(report, sort_keys=True, allow_nan=False).encode()).hexdigest()
     entries = []
-    for row in report["samples"]:
+    for row in rows:
         name = row["name"]
         key = hashlib.sha256((digest + name).encode()).hexdigest()
         entries.append(dict(name=name, route=row["route"], file=key + ".svg",

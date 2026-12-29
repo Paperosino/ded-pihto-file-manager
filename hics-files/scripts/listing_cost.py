@@ -30,10 +30,24 @@ def parse_calls(text):
             raise ValueError(f"unexpected strace line: {line!r}")
         rows[fields[-1]] = int(fields[3])
     total = rows.pop("total", None)
-    if total != sum(rows.values()) or not rows.get("getdents64") or not (
-            rows.get("statx") or (rows.get("io_uring_setup") and rows.get("io_uring_enter"))):
-        raise ValueError("missing or inconsistent syscall summary")
+    check_calls(total, rows)
     return rows
+
+
+def check_calls(total, rows):
+    if (type(total) is not int or not isinstance(rows, dict) or not rows.keys() <= set(TRACE)
+            or any(type(n) is not int or n < 0 for n in rows.values())
+            or total != sum(rows.values()) or not rows.get("getdents64")
+            or not (rows.get("statx") or (rows.get("io_uring_setup") and rows.get("io_uring_enter")))):
+        raise ValueError("missing or inconsistent syscall summary")
+    return total / ROWS
+
+
+def cost(samples):
+    if (not isinstance(samples, list) or len(samples) != 5
+            or any(type(ns) is not int or ns <= 0 for ns in samples)):
+        raise ValueError("invalid warm listing samples")
+    return statistics.median(samples) / ROWS / 1000
 
 
 def measure(target, work):
@@ -59,10 +73,10 @@ def measure(target, work):
     run(["strace", "-qq", "-f", "-c", "-o", trace, "-e", "trace=" + ",".join(TRACE)])
     counts = parse_calls(trace.read_text())
     calls = sum(counts.values())
-    median = statistics.median(samples)
+    median_us = cost(samples)
     return {
-        COST: dict(value=median / ROWS / 1000, limit=6, unit="мкс", samples_ns=samples,
-                   exceeded=median > 6000 * ROWS),
+        COST: dict(value=median_us, limit=6, unit="мкс", samples_ns=samples,
+                   exceeded=median_us > 6),
         CALLS: dict(value=calls / ROWS, limit=2, unit="syscalls", calls=calls, per_syscall=counts,
                     exceeded=calls > 2 * ROWS),
     }

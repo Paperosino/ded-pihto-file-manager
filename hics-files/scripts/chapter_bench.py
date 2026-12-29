@@ -77,7 +77,8 @@ def search_metrics(log):
 def copy_metrics(route, sample):
     if route == "many-small":
         result = batch_result(sample)
-        return {BATCH: metric(result["vfs_ns"] / 1e6, COPY[BATCH][0], "мс")}
+        evidence = {k: sample[k] for k in ("name", "mode", "files", "bytes", "seed", "vfs_batches", "vfs", "cp")}
+        return {BATCH: metric(result["vfs_ns"] / 1e6, COPY[BATCH][0], "мс") | {"batch": evidence}}
     name, count, size, limit = {
         "many-large": (LARGE, 1000, 5 << 20, 1.5),
         "many-tiny": (TINY, 100000, 1024, 2),
@@ -177,13 +178,16 @@ def run_route(route, work):
         script("idle-acceptance.py")
         return {BATTERY: dict(value="paused", exceeded=False)}
     if route == "sort":
-        from perf_gate import collect
-        result = sort_result(collect(target / "release/examples", pr=True)["results"])
-        return {SORT: metric(result["worst_ms"], result["limit"], "мс")}
+        from perf_gate import collect_sort
+        series = collect_sort(target / "release/examples")
+        result = sort_result(series)
+        return {SORT: metric(result["worst_ms"], result["limit"], "мс") | {"series": series}}
     if route == "f5":
         from copy_perf import checked
         script("copy_perf.py", binary, work / "f5")
-        return {F5: metric(checked(json.loads((work / "f5/f01.json").read_text())), COPY[F5][0], "мс")}
+        report = json.loads((work / "f5/f01.json").read_text())
+        return {F5: metric(checked(report), COPY[F5][0], "мс") |
+                {"samples": report["samples"], "case": report["case"]}}
     if route == "single-nvme":
         require_nvme(work)
     if route in {"many-small", "many-large", "many-tiny", "single-nvme"}:

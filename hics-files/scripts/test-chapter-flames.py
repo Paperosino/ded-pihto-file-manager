@@ -4,10 +4,11 @@ import tempfile
 import unittest
 
 import chapter_ci
+from chapter_fixture import chapter_fixture
 import chapter_profiles
 import json
 from unittest.mock import patch
-from chapter_flames import load_report, plan, verify
+from chapter_flames import plan, verify
 
 
 def graph(title):
@@ -19,13 +20,34 @@ def graph(title):
 
 class Attachments(unittest.TestCase):
     def setUp(self):
-        self.report = load_report(chapter_ci.REPORT)
+        self.report = chapter_fixture()
         self.entries = plan(self.report)["graphs"]
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.directory = Path(temp.name)
         for entry in self.entries:
             (self.directory / entry["file"]).write_text(graph(entry["title"]))
+
+    @patch.object(chapter_profiles.subprocess, "run")
+    @patch.object(chapter_profiles.subprocess, "check_output")
+    def test_replay_needs_requested_measurements_before_rendering(self, capture, run):
+        row = next(r for r in self.report["samples"] if r["route"] == "sort")
+        names = [row["name"]]
+        for rows in ([], [row, row], [dict(row, route="listing")],
+                     [{k: v for k, v in row.items() if k != "series"}]):
+            capture.return_value = b"\n".join(json.dumps(r).encode() for r in rows)
+            with self.assertRaises(ValueError):
+                chapter_profiles.record(names, self.directory)
+            run.assert_not_called()
+        routes = {}
+        for sample in self.report["samples"]:
+            routes.setdefault(sample["route"], []).append(sample)
+        run.side_effect = lambda *args, **kwargs: kwargs["stdout"].write(b"stack 1")
+        for route, rows in routes.items():
+            with self.subTest(route=route), tempfile.TemporaryDirectory(dir=self.directory) as work:
+                capture.return_value = b"\n".join(json.dumps(r).encode() for r in rows)
+                folded = chapter_profiles.record([r["name"] for r in rows], Path(work))
+                self.assertEqual(folded.read_bytes(), b"stack 1")
 
     def test_complete(self):
         rows = verify(self.report, self.directory)["graphs"]
@@ -49,7 +71,8 @@ class Attachments(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "regular SVG"):
             verify(self.report, self.directory)
 
-    def test_replay_publish_and_cleanup(self):
+    @patch("chapter_ci.listing_storage", return_value="ext4")
+    def test_replay_publish_and_cleanup(self, storage):
         routes = {}
         for entry in self.entries:
             routes.setdefault(entry["route"], []).append(entry["name"])
@@ -70,12 +93,21 @@ class Attachments(unittest.TestCase):
                 patch.object(chapter_profiles, "record", capture), \
                 patch.object(chapter_profiles, "render", draw):
             chapter_profiles.collect(self.report, target, self.directory)
+            storage.assert_called_once_with(self.report["profile"])
             manifest = json.loads((target / "manifest.json").read_text())
             self.assertEqual(list(routes.values()), seen)
             self.assertEqual(len(manifest["graphs"]), 59)
             self.assertEqual(set(manifest["routes"]), set(routes))
             self.assertEqual(chapter_profiles.check_bundle(self.report, target),
                              manifest["report_sha256"])
+            extra = target / "perf.data"
+            extra.touch()
+            with self.assertRaisesRegex(ValueError, "contents"):
+                chapter_profiles.check_bundle(self.report, target)
+            extra.unlink()
+            (target / "manifest.json").write_text(json.dumps(manifest | {"mode": "unknown"}))
+            with self.assertRaisesRegex(ValueError, "mode"):
+                chapter_profiles.check_bundle(self.report, target)
             manifest["routes"].popitem()
             (target / "manifest.json").write_text(json.dumps(manifest))
             with self.assertRaisesRegex(ValueError, "coverage"):
@@ -96,6 +128,18 @@ class Attachments(unittest.TestCase):
         with patch.object(chapter_ci, "environment", return_value={}):
             with self.assertRaisesRegex(ValueError, "machine changed"):
                 chapter_profiles.collect(self.report, self.directory / "out", self.directory)
+
+    def test_profile_plan_rejects_interrupted_collection(self):
+        for state in ({"pending": ["environment"]}, {"failures": ["environment"]}):
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                plan(self.report | state)
+
+    def test_profile_plan_requires_sort_samples(self):
+        row = next(r for r in self.report["samples"] if r["route"] == "sort")
+        del row["series"]
+        self.report["archived"] = True
+        with self.assertRaisesRegex(ValueError, "sorting series"):
+            plan(self.report)
 
     def test_revision_and_coverage(self):
         self.report["profile"]["sha"] = "1" * 40
