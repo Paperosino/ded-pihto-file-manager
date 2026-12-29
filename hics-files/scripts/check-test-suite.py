@@ -850,6 +850,22 @@ def report_slow_suites(stdout: str, stderr: str) -> None:
             targets.append(match[1])
         elif match := re.fullmatch(r"\s*Doc-tests ([\w-]+)", line):
             targets.append("doc-" + match[1])
+    # libtest emits long-running warnings before the captured output sections.
+    # Do not echo arbitrary payloads or associate a warning with a guessed target.
+    depth = 0
+    progress = False
+    for line in stdout.splitlines():
+        if re.search(r"\brunning \d+ tests?\s*$", line):
+            depth += 1
+            progress = depth == 1
+        elif line.startswith("test result: "):
+            depth -= 1
+            progress = False
+        elif line in ("successes:", "failures:"):
+            progress = False
+        elif progress and (warning := re.fullmatch(
+                r"test ([\w:]+) has been running for over (\d+) seconds", line)):
+            print(f"INFO libtest over {warning[2]} s {warning[1]}")
     # Watchdog children print their own durations inside the parent summary.
     times = []
     for line, _ in outer_test_summaries(stdout):

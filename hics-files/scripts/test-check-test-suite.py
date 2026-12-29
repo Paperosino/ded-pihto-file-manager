@@ -40,6 +40,16 @@ class AuditTests(unittest.TestCase):
                        "// let _ = qt.queue(f);", "let _guard = work.acquire().await?;"):
             self.assertEqual(audit.discarded_deliveries(source), [])
 
+    def test_slow_warning_excludes_captured_text(self):
+        output = ("running 2 tests\ntest execution::tests::large has been running for over 60 seconds\n"
+                  "successes:\n---- demo stdout ----\ntest private has been running for over 60 seconds\n"
+                  "running 2 tests\ntest child has been running for over 60 seconds\n"
+                  + result() + result())
+        with contextlib.redirect_stdout(io.StringIO()) as stream:
+            audit.report_slow_suites(output, "Running unittests src/lib.rs (target/debug/deps/search)")
+        self.assertEqual(stream.getvalue().splitlines(),
+                         ["INFO libtest over 60 s execution::tests::large", "INFO libtest 0.00 s search"])
+
     def test_slow_target_diagnostics_require_matching_counts(self):
         log = " Running tests/a.rs (/private path/a-123)\n  Doc-tests core\n"
         stream = io.StringIO()
