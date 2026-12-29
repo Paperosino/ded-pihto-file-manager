@@ -12,10 +12,20 @@ mkdir "$base"
 export TMPDIR="$base"
 g++ -std=c++17 -shared -fPIC -o "$base/probe.so" qa/keyboard/search-extended.cpp \
     $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for mode in empty range rating image; do
+modes=(empty range rating image content)
+if [[ $# == 3 ]]; then
+    case "$3" in
+        empty|range|rating|image|content) modes=("$3") ;;
+        *) echo "unknown case" >&2; exit 2 ;;
+    esac
+fi
+for mode in "${modes[@]}"; do
     root="$base/$mode"
     mkdir "$root" "$root"/{home,run,cache,config,data,state,storage}
     python3 -B scripts/view_profile.py "$root/config"
+    if [[ $mode == content ]]; then
+        printf '\n[search.index]\nenabled = false\n' >> "$root/config/hics-fm/config.toml"
+    fi
     if [[ $mode == image ]]; then
         python3 -B - "$root/home/a.png" <<'PY'
 import struct
@@ -47,7 +57,7 @@ PY
         XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data \
         XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run PATH=/usr/bin LANG=en_US.UTF-8 \
         QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app 9>&- \
-        > "$root/probe.log" 2>&1 || { tail -30 "$root/probe.log" >&2; exit 1; }
+        > "$root/probe.log" 2>&1 || { echo "$mode exited $?" >&2; tail -30 "$root/probe.log" >&2; exit 1; }
     if grep -E 'hics-fm-qml:|Ambiguous shortcut|Object or context destroyed during incubation' "$root/probe.log" >&2; then
         exit 1
     fi

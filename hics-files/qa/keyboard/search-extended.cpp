@@ -4,6 +4,7 @@
 #include <QDebug>
 #include <QGuiApplication>
 #include <QImage>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQuickItem>
@@ -21,12 +22,23 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         auto *dialog = w->findChild<QObject *>(id);
         return dialog && dialog->property("opened").toBool();
     };
+    auto fail = [&](const char *step) {
+        auto *input = item("filterNeedle");
+        auto *focus = w->activeFocusItem();
+        fprintf(stderr, "FAIL %s %s rows=%d focus=%s text=%s selection=%s error=%s span=%d,%d\n",
+                mode.constData(), step, model->rowCount(), focus ? qPrintable(focus->objectName()) : "-",
+                input ? qPrintable(input->property("text").toString()) : "-",
+                input ? qPrintable(input->property("selectedText").toString()) : "-",
+                qPrintable(model->property("filterError").toString()),
+                model->property("filterErrorStart").toInt(), model->property("filterErrorLength").toInt());
+        fflush(stderr);
+        std::exit(1);
+    };
     auto expect = [&](auto condition, const char *step) {
-        if (!QTest::qWaitFor(condition, 8000)) {
-            qCritical() << "FAIL" << mode << step << w->activeFocusItem()
-                        << model->property("location") << model->rowCount();
-            std::exit(1);
-        }
+        fprintf(stderr, "WAIT %s %s\n", mode.constData(), step);
+        if (!QTest::qWaitFor(condition, 8000))
+            fail(step);
+        fprintf(stderr, "OK %s %s\n", mode.constData(), step);
     };
     auto key = [w](Qt::Key k, Qt::KeyboardModifiers m = Qt::NoModifier) {
         QTest::keyClick(w, k, m);
@@ -42,11 +54,11 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
                 return;
             key(Qt::Key_Tab);
         }
-        qFatal("Tab did not reach %s", id);
+        fail(id);
     };
     const int role = model->roleNames().key("entryUri", -1);
     if (role < 0)
-        qFatal("missing URI role");
+        fail("missing URI role");
     auto path = [&] { return model->index(0, 0).data(role).toUrl().toLocalFile(); };
     auto inFolder = [&] {
         auto *view = item("folderView");
@@ -57,37 +69,60 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
             && view->property("currentIndex").toInt() == 0;
     };
     expect(inFolder, "initial folder");
-    if (mode == "empty") {
+    if (mode == "empty" || mode == "content") {
         key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
         expect([&] { return item("searchQuery") && item("searchQuery")->hasActiveFocus(); }, "query");
-        type("missingzzzz");
+        const bool content = mode == "content";
+        type(content ? "content:a.txt" : "missingzzzz");
         key(Qt::Key_Return);
         auto *search = w->findChild<QObject *>("indexedSearch");
         auto *empty = item("searchEmptyState");
         auto *coverage = item("searchCoverage");
         auto *fallback = item("searchFallback");
         auto *results = item("searchResults");
-        auto zero = [&](bool indexed) {
-            if (!search || !empty || !coverage || !fallback || !results
-                || search->property("busy").toBool() || !empty->isVisible()
-                || results->property("count").toInt() != 0)
-                return false;
-            const auto report = QJsonDocument::fromJson(search->property("snapshot").toByteArray()).object();
-            return report.value("indexed") == QJsonValue(indexed)
-                && !report.value("failed").toBool() && !report.value("scanIncomplete").toBool()
-                && coverage->isVisible() == indexed && fallback->isVisible() != indexed
-                && !(indexed ? coverage : fallback)->property("text").toString().isEmpty()
-                && !empty->property("reason").toString().isEmpty();
+        auto snapshot = [&] {
+            return QJsonDocument::fromJson(search->property("snapshot").toByteArray()).object();
         };
-        expect([&] { return zero(true); }, "empty indexed result with coverage");
+        auto ready = [&](int count) {
+            return search && empty && coverage && fallback && results
+                && !search->property("busy").toBool() && empty->isVisible() == (count == 0)
+                && results->property("count").toInt() == count;
+        };
+        expect([&] {
+            if (!ready(0) || empty->property("reason").toString().isEmpty())
+                return false;
+            const auto report = snapshot();
+            if (report.value("failed").toBool() || report.value("scanIncomplete").toBool())
+                return false;
+            if (content)
+                return report.value("needsIndex").toBool() && item("searchContent")
+                    && item("searchContent")->property("checked").toBool();
+            return report.value("indexed") == QJsonValue(true) && coverage->isVisible()
+                && !fallback->isVisible() && !coverage->property("text").toString().isEmpty();
+        }, content ? "content needs index" : "empty indexed result with coverage");
         const auto reason = empty->property("reason").toString();
         auto *retry = empty->findChild<QQuickItem *>("emptyStatePrimary");
         tabTo("emptyStatePrimary");
         if (!retry || !retry->hasActiveFocus())
-            qFatal("wrong empty state");
+            fail("wrong empty state");
         key(Qt::Key_Space);
-        expect([&] { return zero(false) && empty->property("reason").toString() != reason
-            && item("searchQuery")->property("text").toString() == "missingzzzz"; }, "retry by walk");
+        expect([&] {
+            if (!ready(content ? 1 : 0) || coverage->isVisible() || !fallback->isVisible()
+                || fallback->property("text").toString().isEmpty())
+                return false;
+            const auto report = snapshot();
+            if (report.value("indexed") != QJsonValue(false) || report.value("failed").toBool()
+                || report.value("scanIncomplete").toBool() || report.value("needsIndex").toBool())
+                return false;
+            const auto query = item("searchQuery")->property("text").toString();
+            if (!content)
+                return query == "missingzzzz" && !empty->property("reason").toString().isEmpty()
+                    && empty->property("reason").toString() != reason;
+            const auto hits = report.value("rows").toArray();
+            return query == "a.txt" && !item("searchContent")->property("checked").toBool()
+                && hits.size() == 1 && hits.first().toObject().value("uri").toString()
+                    == "file:///work/home/a.txt";
+        }, content ? "recover by name without index" : "retry by walk");
         key(Qt::Key_Escape);
     } else if (mode == "range") {
         key(Qt::Key_F, Qt::ControlModifier);
@@ -98,8 +133,16 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         expect([&] { return error->isVisible() && model->rowCount() == 2
             && model->property("filterErrorStart").toInt() == 5
             && model->property("filterErrorLength").toInt() == 5; }, "bad size span");
+        // Return activates the error label, not the query editor.
+        for (const char *id : {"filterCase", "filterMode", "filterError"}) {
+            key(Qt::Key_Tab);
+            expect([&] { return item(id) && item(id)->hasActiveFocus(); }, id);
+        }
         key(Qt::Key_Return);
-        expect([&] { return input->property("selectedText").toString() == ">10qq"; }, "bad operator selected");
+        expect([&] { return input->hasActiveFocus() && model->rowCount() == 2
+            && input->property("selectionStart").toInt() == 5
+            && input->property("selectionEnd").toInt() == 10
+            && input->property("selectedText").toString() == ">10qq"; }, "bad operator selected");
         type("1..9");
         expect([&] { return input->property("text").toString() == "size:1..9"
             && !error->isVisible() && model->rowCount() == 1
@@ -145,13 +188,13 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
             if (pixel.green() <= 200 || pixel.red() >= 45 || pixel.blue() >= 60)
                 return false;
             if (!frame.save("/work/image.png"))
-                qFatal("cannot save image evidence");
+                fail("cannot save image evidence");
             return true;
         }, "modal PNG with green center pixel");
         key(Qt::Key_Space);
         expect([&] { return !opened("quickView"); }, "close PNG");
     } else {
-        qFatal("unknown scenario");
+        fail("unknown scenario");
     }
     expect(inFolder, "folder focus and original rows restored");
     fprintf(stderr, "PASS extended %s\n", mode.constData());

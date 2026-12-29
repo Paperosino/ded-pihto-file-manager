@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# REQ-KBD-131 §8.2. Run from hics-files under the caller's QA lock.
+set -euo pipefail
+umask 077
+if (( $# != 2 )); then
+    echo "usage: bash qa/keyboard/functional.sh APP OUT" >&2
+    exit 2
+fi
+app=$(realpath -e -- "$1")
+if [[ ! -f $app || ! -x $app ]]; then
+    echo "Not an executable application: $app" >&2
+    exit 2
+fi
+mkdir -- "$2"
+out=$(realpath -e -- "$2")
+
+run_suite() {
+    local suite=$1 variant=$2 label=$1 rc=0
+    shift 2
+    local -a options=()
+    if [[ -n $variant ]]; then
+        label+="-$variant"
+        options+=("$variant")
+    fi
+    local dir="$out/$label" log="$out/$label.log" err="$out/$label.stderr"
+    bash "qa/keyboard/$suite.sh" "$app" "$dir" "${options[@]}" 9>&- >"$log" 2>"$err" || rc=$?
+    printf '%s\t%d\n' "$label" "$rc" >>"$out/exits.tsv"
+    if (( rc != 0 )); then
+        echo "Keyboard suite $label exited $rc. See $err and $log" >&2
+        exit "$rc"
+    fi
+    # grep returns 1 only for a readable log without status markers.
+    grep -Eq '^(PASS|FAIL|BLOCKED|SKIP(PED)?)([ :]|$)' "$err" || rc=$?
+    if (( rc != 1 )) || [[ ! -d $dir || -L $dir ]] ||
+       ! printf '%s\n' "$@" | cmp -s - "$log"; then
+        echo "Invalid keyboard evidence for $label. See $err and $log" >&2
+        exit 1
+    fi
+}
+
+run_suite places-extended '' \
+    'PASS mixed directories and numeric names' \
+    'PASS reversed natural order' \
+    'PASS places hide and return to list' \
+    'PASS GTK and KDE import twice with duplicates and skips' \
+    'PASS empty filter escape and imported label navigation'
+run_suite ops-extended '' "PASS keyboard ops "{dismiss,cancel-name,second,partial}" and disk evidence"
+run_suite storage-auth '' \
+    'PASS keyboard FTP anonymous clears credentials' \
+    'PASS keyboard FTPS automatic and manual mode' \
+    'PASS keyboard SSH agent clears password' \
+    'PASS keyboard SSH agent focus Connect' \
+    'PASS keyboard storage focus restored'
+run_suite search-extended '' "PASS extended "{empty,range,rating,image,content}
+run_suite meta-extended restart "PASS keyboard restart "{move,rename,create,trash}" and disk evidence"
+run_suite meta-extended conflicts "PASS keyboard conflicts "{replace,merge}" and disk evidence"
+run_suite archive-extended '' \
+    "PASS keyboard archive "{zip,tar.zst,7z,rar4,rar5,cancel,confirm,extract,temporary,undo}" and disk evidence"
+run_suite actions-extended '' \
+    'PASS extensions cancel before consent and return focus' \
+    'PASS extensions responsive during timeout' \
+    'PASS extensions typed argv after timeout and return to files' \
+    'PASS actions trace exact argv and reaped timeout before recovery'
+run_suite remap-extended '' 'PASS keyboard conflict transfer, retained alias, reset and restart'
+echo 'PASS keyboard functional 8 suites'

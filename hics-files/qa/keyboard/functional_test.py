@@ -1,0 +1,139 @@
+"""Orchestration only. The temporary root contains no Qt probes or application."""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+WRAPPER = Path(__file__).with_name("functional.sh")
+MARKER = "PASS keyboard functional 8 suites\n"
+
+
+def evidence(group, modes):
+    return [f"PASS keyboard {group} {mode} and disk evidence" for mode in modes.split()]
+
+
+EXPECTED = {
+    "places-extended": [
+        "PASS mixed directories and numeric names",
+        "PASS reversed natural order",
+        "PASS places hide and return to list",
+        "PASS GTK and KDE import twice with duplicates and skips",
+        "PASS empty filter escape and imported label navigation",
+    ],
+    "ops-extended": evidence("ops", "dismiss cancel-name second partial"),
+    "storage-auth": [
+        "PASS keyboard FTP anonymous clears credentials",
+        "PASS keyboard FTPS automatic and manual mode",
+        "PASS keyboard SSH agent clears password",
+        "PASS keyboard SSH agent focus Connect",
+        "PASS keyboard storage focus restored",
+    ],
+    "search-extended": ["PASS extended " + mode for mode in "empty range rating image content".split()],
+    "meta-extended-restart": evidence("restart", "move rename create trash"),
+    "meta-extended-conflicts": evidence("conflicts", "replace merge"),
+    "archive-extended": evidence("archive", "zip tar.zst 7z rar4 rar5 cancel confirm extract temporary undo"),
+    "actions-extended": [
+        "PASS extensions cancel before consent and return focus",
+        "PASS extensions responsive during timeout",
+        "PASS extensions typed argv after timeout and return to files",
+        "PASS actions trace exact argv and reaped timeout before recovery",
+    ],
+    "remap-extended": ["PASS keyboard conflict transfer, retained alias, reset and restart"],
+}
+
+STUB = r'''set -eu
+[[ $1 == "$PWD/app fixture" && $2 == "$PWD/out fixture/"* ]]
+name=${0##*/}
+label=${name%.sh}
+if [[ $label == meta-extended ]]; then
+    [[ $# == 3 && ( $3 == restart || $3 == conflicts ) ]]
+    label+="-$3"
+else
+    [[ $# == 2 ]]
+fi
+mkdir lock
+mkdir "$2"
+printf '%s\t%s\n' "$label" "$2" >> invocations
+cat "$label.expected"
+rmdir lock
+'''
+
+
+class Functional(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.out = self.root / "out fixture"
+        self.scripts = self.root / "qa/keyboard"
+        self.scripts.mkdir(parents=True)
+        shutil.copyfile(WRAPPER, self.scripts / WRAPPER.name)
+        app = self.root / "app fixture"
+        app.write_text("#!/bin/sh\nexit 99\n")
+        app.chmod(0o700)
+        for label, lines in EXPECTED.items():
+            name = "meta-extended" if label.startswith("meta-extended-") else label
+            (self.scripts / f"{name}.sh").write_text(STUB)
+            (self.root / f"{label}.expected").write_text("\n".join(lines) + "\n")
+
+    def invoke(self, code=0):
+        result = subprocess.run(["bash", "qa/keyboard/functional.sh", "app fixture", "out fixture"],
+                                cwd=self.root, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, code, result.stderr)
+        self.assertEqual(result.stdout, "" if code else MARKER)
+        if code:
+            self.assertNotIn(MARKER, result.stderr)
+
+    def test_all_modes_and_no_reuse(self):
+        self.invoke()
+        self.assertEqual((self.root / "invocations").read_text().splitlines(),
+                         [f"{label}\t{self.out / label}" for label in EXPECTED])
+        self.assertEqual((self.out / "exits.tsv").read_text().splitlines(),
+                         [f"{label}\t0" for label in EXPECTED])
+        for label, lines in EXPECTED.items():
+            self.assertEqual((self.out / f"{label}.log").read_text().splitlines(), lines)
+        self.invoke(1)
+        self.assertEqual(len((self.root / "invocations").read_text().splitlines()), 9)
+
+    def test_missing_ssh_step(self):
+        path = self.root / "storage-auth.expected"
+        path.write_text(path.read_text().replace("PASS keyboard SSH agent focus Connect\n", ""))
+        self.invoke(1)
+        self.assertFalse((self.out / "search-extended").exists())
+
+    def test_duplicate(self):
+        path = self.root / "ops-extended.expected"
+        path.write_text(path.read_text() + EXPECTED["ops-extended"][0] + "\n")
+        self.invoke(1)
+
+    def test_skipped_with_success_exit(self):
+        path = self.scripts / "search-extended.sh"
+        path.write_text(STUB + 'echo "SKIP content" >&2\n')
+        self.invoke(1)
+
+    def test_lost_stderr(self):
+        (self.scripts / "places-extended.sh").write_text(STUB + 'rm "$2.stderr"\n')
+        self.invoke(1)
+
+    def test_failure_after_full_stdout(self):
+        (self.scripts / "actions-extended.sh").write_text(STUB + "exit 17\n")
+        self.invoke(17)
+        self.assertFalse((self.out / "remap-extended").exists())
+
+    def test_blocked_conflicts(self):
+        (self.scripts / "meta-extended.sh").write_text(STUB + 'if [[ $3 == conflicts ]]; then exit 77; fi\n')
+        self.invoke(77)
+        self.assertIn("meta-extended-conflicts\t77\n", (self.out / "exits.tsv").read_text())
+
+    def test_missing_suite(self):
+        (self.scripts / "places-extended.sh").unlink()
+        self.invoke(127)
+
+    def test_false_final_marker(self):
+        (self.root / "remap-extended.expected").write_text(MARKER)
+        self.invoke(1)
+
+
+if __name__ == "__main__":
+    unittest.main()
