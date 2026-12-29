@@ -6,11 +6,15 @@ grep -q 'QEMU' /sys/class/dmi/id/sys_vendor
 trap 'echo b >/proc/sysrq-trigger' EXIT
 sleep 1
 busctl --system --no-pager --json=short --match="interface='org.freedesktop.PolicyKit1.Authority',sender='org.hics.Files.Helper1'" monitor >/run/trace &
-busctl --system --no-pager --json=short --match="interface='org.hics.Files.Helper1',member='Chown'" monitor >/run/incoming &
+busctl --system --no-pager --json=short --match="interface='org.hics.Files.Helper1'" monitor >/run/incoming &
 finish() {
     sleep .3
     grep '"member":"Chown"' /run/incoming || true
     grep '"member":"CheckAuthorization"' /run/trace || true
+    if [[ -f /gui-cancel ]]; then
+        grep '"member":"Cancel"' /run/incoming || true
+        grep '"member":"CancelCheckAuthorization"' /run/trace || true
+    fi
     echo b >/proc/sysrq-trigger
 }
 trap finish EXIT
@@ -47,17 +51,30 @@ if [[ -f /gui-partial ]]; then
     }
     check_tree 2101
 fi
+snapshot() {
+    stat -c '%d:%i:%u:%g:%f:%h:%s:%y:%z' "$file"
+}
+before=$(snapshot)
 echo "GUI before $node 2101:2101"
 {
     for attempt in {1..300}; do
-        if [[ -f $d/agent-gui.log ]] && grep -q 'Password:' "$d/agent-gui.log"; then
+        if [[ -f /gui-cancel ]]; then
+            # Keep the agent input open without ever supplying a credential.
+            [[ ! -f $d/gui-result.png ]] || break
+        elif [[ -f $d/agent-gui.log ]] && grep -q 'Password:' "$d/agent-gui.log"; then
             cat /root/secret
             break
         fi
         sleep .1
     done
 } | XDG_SEAT=seat0 XDG_VTNR=1 timeout 40 runuser -u caller -- /session
-if [[ -f /gui-partial ]]; then
+if [[ -f /gui-cancel ]]; then
+    [[ -f $file && ! -L $file && $(snapshot) == "$before" && $(cat "$file") == 'second file' ]]
+    echo "GUI after $node 2101:2101"
+    sync
+    echo OWNERSHIP_GUI_CANCEL_PASS
+    exit 0
+elif [[ -f /gui-partial ]]; then
     check_tree 2102
     echo "PASS GUI partial trap"
 else

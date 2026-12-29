@@ -1,5 +1,6 @@
 // Disposable guest only. Drive the ordinary application through Qt's generic
 // plugin interface. Never link the helper, access its bus or modify the file.
+#include "progress_frame.h"
 #include <QDir>
 #include <QFile>
 #include <QGenericPlugin>
@@ -30,6 +31,8 @@ QQuickItem *findItem(QQuickItem *item, const QString &name) {
 }
 
 class Driver final : public QObject {
+    const bool cancel = QFile::exists("/gui-cancel");
+    QElapsedTimer prompt;
     const bool partial = QFile::exists("/gui-partial");
     const char *const file = partial ? "/var/tmp/ownership-fixture/home/tree"
                                      : "/var/tmp/ownership-fixture/home/file2.txt";
@@ -53,6 +56,8 @@ class Driver final : public QObject {
     }
 
     void step() {
+        // One operation per process. Render callbacks may outlive the driver.
+        static ProgressFrame progress;
         if (++ticks > 200) return stop("timeout");
         if (!stage) {
             if (getuid() != 2101 || geteuid() != 2101 || getegid() != 2101
@@ -117,7 +122,68 @@ class Driver final : public QObject {
                 if (!apply || !apply->isEnabled() || !matches(2101)
                     || (partial ? !recursive || !recursive->property("checked").toBool() : recursive != nullptr))
                     return stop("before Apply");
+                if (cancel) {
+                    auto shown = [window](const char *name) -> QQuickItem * {
+                        auto *target = findItem(window->contentItem(), name);
+                        if (!target || target->property("truncated").toBool() ||
+                            target->property("contentHeight").toReal() > target->height() + 1)
+                            return nullptr;
+                        const auto rect = target->mapRectToScene(QRectF(0, 0, target->width(), target->height()));
+                        if (!window->contentItem()->boundingRect().contains(rect)) return nullptr;
+                        for (auto *p = target; p; p = p->parentItem()) {
+                            if (p->opacity() < .95 || !p->isVisible()) return nullptr;
+                            if (p->clip() && !p->mapRectToScene(p->clipRect()).adjusted(-1, -1, 1, 1).contains(rect))
+                                return nullptr;
+                        }
+                        if (target->objectName() == "ownershipCancel" &&
+                            target->property("text").toString() != "Stop") return nullptr;
+                        return target;
+                    };
+                    progress.start(window, shown, "ownershipProgress", "ownershipCancel",
+                                   QStringLiteral("Waiting for authorization or changes…"));
+                }
                 click(apply);
+            } else if (cancel) {
+                auto *editor = window->findChild<QObject *>("ownershipEditor");
+                if (!editor || !matches(2101)) return stop("editor or identity changed");
+                auto *button = item("ownershipCancel");
+                if (stage == 7) {
+                    if (!editor->property("pending").toBool() || !button || !button->isEnabled()
+                        || !button->hasActiveFocus() || button->property("text").toString() != "Stop"
+                        || !item("ownershipProgress") || item("ownershipApply"))
+                        return stop("missing cancellable authorization");
+                    if (!progress.heldPastDeadline()) return;
+                    if (!readGuest("/var/tmp/ownership-fixture/agent-gui.log").contains("Password:"))
+                        return;
+                    if (!prompt.isValid()) prompt.start();
+                    if (prompt.elapsed() < 500) return;
+                    if (!window->grabWindow().save("/var/tmp/ownership-fixture/gui-pending.png"))
+                        return stop("pending frame");
+                    progress.report("owner", "stop");
+                    std::fprintf(stderr, "OWNER prompt_held_ms=%lld\n", static_cast<long long>(prompt.elapsed()));
+                    click(button);
+                } else if (stage == 8) {
+                    if (editor->property("pending").toBool()) {
+                        if (!editor->property("stopping").toBool()) return stop("Stop not delivered");
+                        return;
+                    }
+                    auto *result = item("ownershipResult");
+                    if (!result || !button || !button->isEnabled() || item("ownershipProgress")
+                        || button->property("text").toString() != "Close"
+                        || result->property("text").toString() !=
+                            "Stopped. Completed changes were kept.\nChanged: 0. Errors: 0."
+                        || result->property("truncated").toBool()
+                        || !window->grabWindow().save("/var/tmp/ownership-fixture/gui-result.png"))
+                        return stop("missing confirmed cancellation");
+                    click(button);
+                } else {
+                    if (editor->property("visible").toBool()) return;
+                    if (editor->property("pending").toBool()) return stop("pending after close");
+                    timer.stop();
+                    std::fprintf(stderr, "PASS ownership guest GUI stopped changed=0 errors=0 closed\n");
+                    QCoreApplication::exit(0);
+                    return;
+                }
             } else {
                 auto *editor = window->findChild<QObject *>("ownershipEditor");
                 auto *result = item("ownershipResult");

@@ -9,7 +9,7 @@ base=${HICS_OWNERSHIP_BUILD:?set private ownership build directory}
 [[ $base =~ ^/var/tmp/dpfm/ownership-[a-zA-Z0-9_-]+$ && -O $base && $(realpath "$base") == "$base" ]]
 [[ $EUID != 0 && $TMPDIR == "$base/tmp" && $(realpath "$TMPDIR") == "$TMPDIR" && -O $TMPDIR ]]
 [[ $(findmnt -T "$base" -no FSTYPE) == btrfs && -r /dev/kvm && -w /dev/kvm ]]
-[[ $# == 0 || ( $# == 1 && $1 =~ ^--(gui|gui-partial|revoke|accounts|system-copy)$ ) ]] || exit 2
+[[ $# == 0 || ( $# == 1 && $1 =~ ^--(gui|gui-partial|gui-cancel|revoke|accounts|system-copy)$ ) ]] || exit 2
 out=${OWNERSHIP_OUTPUT:-$base}
 [[ $out == "$base" || ( $out =~ ^"$base"/tmp/ci-[[:alnum:]_]{8}$ &&
      -d $out && -O $out && $(realpath "$out") == "$out" && $(stat -c %a "$out") == 700 ) ]]
@@ -57,11 +57,17 @@ if [[ ${1:-} == --revoke ]]; then
     result=$out/guest-revoke.log
     touch "$r/revoke-mode"
 fi
-if [[ ${1:-} == --gui || ${1:-} == --gui-partial ]]; then
+if [[ ${1:-} == --gui* ]]; then
     checks=()
     if [[ $1 == --gui-partial ]]; then
         touch "$r/gui-partial"
         checks=(--partial)
+    elif [[ $1 == --gui-cancel ]]; then
+        touch "$r/gui-cancel"
+        for suffix in log png pending.png payload stat; do
+            artifact=$out/guest-gui-cancel.$suffix
+            [[ ! -e $artifact && ! -L $artifact ]] || exit 1
+        done
     fi
     result=$out/guest${1#-}.log
     size=1536M
@@ -77,7 +83,7 @@ if [[ ${1:-} == --gui || ${1:-} == --gui-partial ]]; then
     driver=$work/libownershipguest.so
     if [[ $out != "$base" ]]; then driver=$out/libownershipguest.so; fi
     if [[ ! -f $driver ]]; then
-        cp scripts/ownership-guest/gui.cpp "$work/"
+        cp scripts/ownership-guest/gui.cpp qa/cancel-routes/progress_frame.h "$work/"
         (
             cd "$work"
             echo '{"Keys":["ownershipguest"]}' >gui.json
@@ -119,7 +125,7 @@ cat >"$r/usr/share/dbus-1/system.d/org.hics.Files.Helper1.conf" <<'GUEST'
   </policy>
 </busconfig>
 GUEST
-if [[ ${1:-} == --gui || ${1:-} == --gui-partial ]]; then
+if [[ ${1:-} == --gui* ]]; then
     cp scripts/ownership-guest/gui-exercise "$r/exercise"
     cp /usr/bin/sync "$r/usr/bin/"
 fi
@@ -140,10 +146,20 @@ if [[ $status != 0 ]]; then
     tail -25 "$result" >&2
     exit "$status"
 fi
-if [[ ${1:-} == --gui || ${1:-} == --gui-partial ]]; then
+if [[ ${1:-} == --gui* ]]; then
     debugfs -R "dump /var/tmp/ownership-fixture/gui-result.png $work/gui.png" "$work/disk"
     [[ -s $work/gui.png ]]
     mv "$work/gui.png" "${result%.log}.png"
+    if [[ $1 == --gui-cancel ]]; then
+        debugfs -R "dump /var/tmp/ownership-fixture/gui-pending.png $work/pending.png" "$work/disk"
+        mv "$work/pending.png" "${result%.log}.pending.png"
+        file=/var/tmp/ownership-fixture/home/file2.txt
+        debugfs -R "dump $file $work/payload" "$work/disk"
+        mv "$work/payload" "${result%.log}.payload"
+        LC_ALL=C debugfs -R "stat $file" "$work/disk" >"${result%.log}.stat"
+        python3 -B qa/ux-owner/check.py "$result"
+        exit 0
+    fi
     python3 -B scripts/ownership-guest/test_gui_verify.py "$result" "${checks[@]}"
     python3 -B scripts/ownership-guest/gui_verify.py "$result" "${checks[@]}"
 elif [[ ${1:-} == --system-copy ]]; then

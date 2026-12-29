@@ -258,11 +258,12 @@
     {
       "condition": "Отмена ожидания авторизации владельца",
       "route": "Открыть изменение владельца, оставить запрос авторизации без ответа и отменить.",
-      "check": "script:ownership-kvm-policy и gui:PERMISSIONS, отдельно проверить кадр и прекращение ожидания.",
+      "check": "scripts/test-ownership-guest.sh --gui-cancel, qa/ux-owner/check.py, два кадра, проверка диска и отмены одного запроса polkit.",
       "expected": "Виден прогресс, отмена не приводит к смене владельца после ухода.",
       "probes": [
         "gui:PERMISSIONS",
-        "script:ownership-kvm-policy"
+        "script:ownership-kvm-policy",
+        "script:ownership-kvm-cancel"
       ],
       "verdict": "NOT RUN",
       "reason": "Ожидает проверки на общей сборке.",

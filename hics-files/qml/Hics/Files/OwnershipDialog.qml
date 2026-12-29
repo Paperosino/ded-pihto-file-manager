@@ -209,11 +209,11 @@ Dialog {
                     }
                 }
                 objectName: "ownershipResult"
-                visible: !editor.editing
+                visible: !editor.editing && !editor.pending
                 text: {
-                    if (editor.editing)
+                    if (editor.editing || editor.pending)
                         return "";
-                    if (editor.pending || !editor.submitted || client.status === "unavailable")
+                    if (!editor.submitted || client.status === "unavailable")
                         return editor.outcome();
                     if (recursive.visible && recursive.checked) {
                         //: %1 is the outcome. Counts are changed, failed, visited and skipped.
@@ -230,7 +230,30 @@ Dialog {
         }
     }
     footer: RowLayout {
+        // Keep progress and Stop together even when the form must scroll.
+        BusyIndicator {
+            Layout.leftMargin: Theme.spaceL
+            Layout.bottomMargin: Theme.spaceM
+            Layout.preferredWidth: Theme.space2XL
+            Layout.preferredHeight: Theme.space2XL
+            visible: editor.pending && !Theme.reducedMotion
+            running: visible
+            Accessible.ignored: true
+        }
+        Note {
+            onTextChanged: {
+                if (text && editor.opened)
+                    Accessible.announce(text);
+            }
+            objectName: "ownershipProgress"
+            visible: editor.pending
+            Layout.leftMargin: Theme.reducedMotion ? Theme.spaceL : 0
+            Layout.bottomMargin: Theme.spaceM
+            text: editor.pending ? editor.outcome() : ""
+            Accessible.role: Accessible.AlertMessage
+        }
         Item {
+            visible: !editor.pending
             Layout.fillWidth: true
         }
         ToolbarButton {

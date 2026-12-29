@@ -8,7 +8,13 @@ import sys
 import tempfile
 
 MODES = {"policy": "", "accounts": "--accounts", "revoke": "--revoke",
-         "file": "--gui", "partial": "--gui-partial"}
+         "file": "--gui", "partial": "--gui-partial", "cancel": "--gui-cancel"}
+
+
+def artifacts(mode):
+    if mode == "cancel":
+        return ("log", "pending.png", "png", "payload", "stat")
+    return ("log", "png") if mode in ("file", "partial") else ("log",)
 
 
 def main(mode, app, output):
@@ -40,13 +46,13 @@ def main(mode, app, output):
             shutil.copy2(build / "hics-copy-owner", base / "native/hics-copy-owner")
         for name in ("ownership-guest-client", "hics-fm-helper"):
             shutil.copy2(build / "native/ownership" / name, native / name)
-        if mode in ("file", "partial"):
+        if flag.startswith("--gui"):
             (base / "debug").mkdir()
             shutil.copy2(app, base / "debug/hics-fm-app")
         subprocess.run(["bash", "scripts/test-ownership-guest.sh", *([flag] if flag else [])],
                        env=env, check=True)
         stem = "guest" + flag[1:]
-        for ext in (["log", "png"] if mode in ("file", "partial") else ["log"]):
+        for ext in artifacts(mode):
             path = base / (stem + "." + ext)
             if path.is_symlink() or not path.is_file() or not path.stat().st_size:
                 raise ValueError(f"missing fresh {path.name}")

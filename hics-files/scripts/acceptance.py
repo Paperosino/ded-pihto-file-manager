@@ -102,14 +102,24 @@ def audit_extended_controls(text):
 def audit_script(stage,text):
     audit_keymap(stage, text)
     if stage.startswith("script:ownership-kvm-"):
-        from ownership_acceptance import MODES
+        from ownership_acceptance import MODES, artifacts
         mode=stage.removeprefix("script:ownership-kvm-")
         require(mode in MODES, "unknown ownership guest mode")
         stem="guest"+MODES[mode][1:]
-        for ext in (["log","png"] if mode in ("file","partial") else ["log"]):
+        for ext in artifacts(mode):
             require(len(re.findall(r"(?m)^[0-9a-f]{64} "+re.escape(stem+"."+ext)+r"$",text))==1,
                     "missing or duplicate ownership guest output")
-        exact_lines(text,["PASS live ownership KVM "+mode])
+        if mode == "cancel":
+            stamps = re.findall(r"(?m)^UX003 owner stop ready_ns=([0-9]+) frame_ns=([0-9]+)$", text)
+            hold = re.findall(r"(?m)^OWNER prompt_held_ms=([0-9]+)$", text)
+            require(len(stamps) == 1 and 0 < int(stamps[0][0]) <= int(stamps[0][1]) <= 200_000_000,
+                    "missing or late authorization frame")
+            require(len(hold) == 1 and 500 <= int(hold[0]) < 40_000, "authorization was not held")
+            for marker in ("PASS UX003 owner authorization stopped, file unchanged on disk",
+                           "PASS live ownership KVM cancel"):
+                require(text.splitlines().count(marker) == 1, "missing or duplicate " + marker)
+        else:
+            exact_lines(text,["PASS live ownership KVM "+mode])
     elif stage=="script:dependency-graph":
         exact_lines(text,["PASS REQ-ARC-001 workspace and nine forbidden dependency mutations"])
     elif stage=="script:minimal-build":

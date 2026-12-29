@@ -17,6 +17,26 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_owner_progress_must_prove_held_prompt_and_disk_result(self):
+        stage = "script:ownership-kvm-cancel"
+        self.assertIn(stage, rules.plan("REQ-UX-003", {"criteria": []}, [])["stages"])
+        lines = ["UX003 owner stop ready_ns=5 frame_ns=200000000",
+                 "OWNER prompt_held_ms=500",
+                 "PASS UX003 owner authorization stopped, file unchanged on disk",
+                 *["b"*64 + " guest-gui-cancel." + ext
+                   for ext in ("log", "pending.png", "png", "payload", "stat")],
+                 "PASS live ownership KVM cancel"]
+        log = "\n".join(lines)
+        cli.audit_script(stage, log)
+        for line in lines:
+            for replacement in ("", line + "\n" + line):
+                with self.assertRaises(ValueError):
+                    cli.audit_script(stage, log.replace(line, replacement))
+        for bad in (log.replace("500", "499"), log.replace("200000000", "200000001"),
+                    log.replace("ready_ns=5", "ready_ns=0")):
+            with self.assertRaises(ValueError):
+                cli.audit_script(stage, bad)
+
     def test_controls_cannot_be_substituted_by_other_keyboard_profiles(self):
         stage = "script:keyboard-controls"
         self.assertIn(stage, rules.plan("REQ-KBD-001", {"criteria": []}, [])["stages"])

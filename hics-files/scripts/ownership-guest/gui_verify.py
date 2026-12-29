@@ -26,6 +26,10 @@ def verify_gui(text, partial=False):
     after = re.findall(r"^GUI after (\d+:\d+) 2102:2102$", text, re.M)
     require(len(before) == 1 and before == after, "file identity or owner")
     request, auth = [json.loads(line) for line in lines if line.startswith('{"type":"method_call"')]
+    return verify_exchange(request, auth, before, partial)
+
+
+def verify_exchange(request, auth, before, partial=False):
     helper = "org.hics.Files.Helper1"
     require(request["member"] == "Chown" and request["interface"] == helper
             and request["path"] == "/org/hics/Files/Helper1", "helper method")

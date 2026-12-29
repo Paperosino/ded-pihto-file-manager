@@ -205,7 +205,7 @@ ENGINE = (
     "script:cancel-mkdir", "script:cancel-copy-window",
 )
 PRODUCT = (
-    "script:templates-progress",
+    "script:templates-progress", "script:ownership-kvm-cancel",
     "gui:VIEWS", "gui:TRASH", "gui:REPORT", "gui:RECOVERY", "gui:RECENT", "gui:PATTERN",
     "gui:PLACES", "gui:PREFERENCES", "gui:PERMISSIONS", "gui:ACL", "gui:MIME",
     "gui:CONFLICT_DECISIONS", "gui:STORAGE", "gui:SPLIT", "script:ux-cancel-frames",
