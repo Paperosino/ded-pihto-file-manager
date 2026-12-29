@@ -172,7 +172,7 @@ impl Archive {
         if !self.address.inner.is_empty() {
             return invalid("select the archive root for extraction");
         }
-        let codec = names::detect(&self.records, options.encoding);
+        let codec = names::detect(&self.records, options.encoding, Some(ctx))?;
         let mut plan = Planner::default();
         let mut total = 0u64;
         let mut packed = 0u64;

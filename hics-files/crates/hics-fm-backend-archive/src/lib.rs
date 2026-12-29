@@ -182,15 +182,21 @@ impl Archive {
     }
     /// Use a bounded archive.io_chunk_bytes override for the compressed stream.
     pub fn open_with_chunk(address: Address, chunk: usize) -> Result<Self> {
-        let mut view = Self::open_container(address, chunk, None, true)?;
+        Self::open_until(address, chunk, None)
+    }
+    fn open_until(address: Address, chunk: usize, cx: Option<&OpContext>) -> Result<Self> {
+        let mut view = Self::open_container(address, chunk, cx, true)?;
         let chain = std::mem::take(&mut view.address.chain);
         for member in &chain {
-            let bytes = view.read_path(member)?;
+            let bytes = view.read_path(member, cx)?;
             view.input = Box::new(bytes);
-            let (records, boundary, truncated) = browse_index(&mut *view.input, None)?;
+            let (records, boundary, truncated) = browse_index(&mut *view.input, cx)?;
             view.records = records;
             view.boundary = boundary;
             view.truncated |= truncated;
+        }
+        if let Some(cx) = cx {
+            cx.check()?;
         }
         view.address.chain = chain;
         view.check()?;
@@ -271,13 +277,22 @@ impl Archive {
     }
     /// Rebuild labels without reopening the file or changing member identity.
     pub fn list_with_encoding(&self, policy: Legacy) -> Result<Vec<Entry>> {
+        self.list_until(policy, None)
+    }
+    fn list_until(&self, policy: Legacy, cx: Option<&OpContext>) -> Result<Vec<Entry>> {
+        if let Some(cx) = cx {
+            cx.check()?;
+        }
         self.check()?;
         let prefix = &self.address.inner;
-        let choice = names::detect(&self.records, policy);
+        let choice = names::detect(&self.records, policy, cx)?;
         let mut rows = BTreeMap::new();
         let mut found = prefix.is_empty();
         let mut uri_budget = 64_usize << 20;
         for record in &self.records {
+            if let Some(cx) = cx {
+                cx.check()?;
+            }
             let tail = if prefix.is_empty() {
                 record.path.as_slice()
             } else if record.path == *prefix {
@@ -349,7 +364,7 @@ impl Archive {
     }
     /// Return a verified seekable snapshot. Decoded members are limited to 64 MiB.
     pub fn open_entry(&mut self) -> Result<Cursor<Vec<u8>>> {
-        self.read_path(&self.address.inner.clone())
+        self.read_path(&self.address.inner.clone(), None)
     }
     /// Stream a verified disk snapshot without allocating the whole member.
     pub fn write_entry(&mut self, out: &mut impl std::io::Write) -> Result<()> {
@@ -366,14 +381,22 @@ impl Archive {
         Self::stream(&mut *self.input, r, self.boundary, self.chunk, None, out)?;
         self.check()
     }
-    fn read_path(&mut self, path: &[u8]) -> Result<Cursor<Vec<u8>>> {
-        self.check()?;
-        let mut matches = self.records.iter().filter(|r| r.path == path);
-        let r = matches.next().ok_or(Error::Invalid("archive entry not found"))?;
-        if matches.next().is_some() {
-            return invalid("ambiguous archive entry");
+    fn read_path(&mut self, path: &[u8], cx: Option<&OpContext>) -> Result<Cursor<Vec<u8>>> {
+        if let Some(cx) = cx {
+            cx.check()?;
         }
-        Self::decode(&mut *self.input, r, self.boundary, self.chunk, None).and_then(|bytes| {
+        self.check()?;
+        let mut found = None;
+        for record in &self.records {
+            if let Some(cx) = cx {
+                cx.check()?;
+            }
+            if record.path == path && found.replace(record).is_some() {
+                return invalid("ambiguous archive entry");
+            }
+        }
+        let r = found.ok_or(Error::Invalid("archive entry not found"))?;
+        Self::decode(&mut *self.input, r, self.boundary, self.chunk, cx).and_then(|bytes| {
             self.check()?;
             Ok(bytes)
         })

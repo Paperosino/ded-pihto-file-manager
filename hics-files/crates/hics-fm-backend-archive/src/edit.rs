@@ -55,11 +55,13 @@ impl Write for Checked<'_> {
         self.0.write(buf)
     }
     fn flush(&mut self) -> io::Result<()> {
+        self.1.check().map_err(io::Error::other)?;
         self.0.flush()
     }
 }
 impl Seek for Checked<'_> {
     fn seek(&mut self, pos: io::SeekFrom) -> io::Result<u64> {
+        self.1.check().map_err(io::Error::other)?;
         self.0.seek(pos)
     }
 }
@@ -71,6 +73,7 @@ impl Read for Source<'_> {
 }
 impl<'a> Source<'a> {
     fn new(path: &Path, ctx: &'a OpContext) -> Result<Self> {
+        ctx.check()?;
         let file = open(path, OFlags::RDONLY)?;
         let initial = file.metadata()?;
         if !(initial.is_file()
@@ -83,6 +86,7 @@ impl<'a> Source<'a> {
         Ok(Self { file: file.take(initial.len()), ctx, initial })
     }
     fn verify(&self) -> Result<()> {
+        self.ctx.check()?;
         if (self.initial.is_file() && self.file.limit() != 0)
             || stamp(&self.initial) != stamp(&self.file.get_ref().metadata()?)
         {
@@ -182,6 +186,7 @@ fn zip_edit(
     let mut out = ZipWriter::new(io::BufWriter::with_capacity(crate::DEFAULT_CHUNK, output));
     let mut names = BTreeSet::new();
     for path in additions(edit) {
+        ctx.check()?;
         let name = add_name(path)?;
         reserve(&mut names, name)?;
         add_zip(&mut out, name, path, ctx, false)?;
@@ -211,6 +216,7 @@ fn tar_edit(
         let len = input.metadata()?.len();
         let (records, end) = tar_index::load(input, len, Some(ctx))?;
         for r in records {
+            ctx.check()?;
             reserve(&mut names, std::str::from_utf8(&r.path)?)?;
         }
         let mut buf = [0; 8192];
@@ -231,6 +237,7 @@ fn tar_edit(
     }
     let mut tar = tar::Builder::new(output);
     for (i, path) in additions(edit).enumerate() {
+        ctx.check()?;
         let name = add_name(path)?;
         reserve(&mut names, name)?;
         let mut src = Source::new(path, ctx)?;
@@ -368,6 +375,7 @@ fn guarded(
     ctx.check()?;
     file.rewind()?;
     index::load(&mut file, Some(ctx))?;
+    ctx.check()?;
     file.sync_all()?;
     let flags = if let Some((source, m)) = &old {
         check(source, &uri)?;
@@ -430,6 +438,35 @@ mod tests {
         use super::super::*;
         use hics_fm_core::DirGeneration;
         use std::fs as disk;
+
+        #[test]
+        fn archive_creation_cancellation_stops_before_open_and_between_blocks() -> Result<()> {
+            let temp = tempfile::tempdir()?;
+            let path = temp.path().join("input");
+            disk::write(&path, b"payload")?;
+            let ctx = OpContext::new(DirGeneration(1));
+            let mut input = Source::new(&path, &ctx)?;
+            input.read_exact(&mut [0; 1])?;
+            ctx.cancellation.cancel();
+            assert!(input.read_exact(&mut [0; 1]).is_err(), "read continued after cancellation");
+            assert!(
+                matches!(
+                    Source::new(&temp.path().join("missing"), &ctx),
+                    Err(crate::Error::Vfs(hics_fm_vfs::VfsError::Cancelled))
+                ),
+                "opened a missing source after cancellation"
+            );
+            for name in ["new.tar", "new.zip"] {
+                let target = temp.path().join(name);
+                let create = || Edit::Create(std::slice::from_ref(&path));
+                let before = disk::read_dir(temp.path())?.count();
+                assert!(apply(&target, create(), &ctx).is_err(), "cancelled create succeeded");
+                assert_eq!(disk::read_dir(temp.path())?.count(), before, "output leaked");
+                apply(&target, create(), &OpContext::new(DirGeneration(2)))?;
+                assert!(target.is_file(), "fresh create failed");
+            }
+            Ok(())
+        }
 
         #[test]
         fn guarded_publication() -> Result<()> {

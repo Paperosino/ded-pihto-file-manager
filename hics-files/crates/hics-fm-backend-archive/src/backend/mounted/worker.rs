@@ -39,7 +39,7 @@ fn serve(socket: &mut UnixStream, op: &str) -> Response<()> {
             )
         },
         "list" => {
-            let (key, entries) = b.list_entries(&u, &b.address(&u, "list")?)?;
+            let (key, entries) = b.list_entries(&u, &b.address(&u, "list")?, &c)?;
             send(socket, key.as_bytes())?;
             for e in entries {
                 let row = (

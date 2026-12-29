@@ -151,10 +151,12 @@ impl ArchiveBackend {
         worker.check()?;
         let mut address = self.address(uri, "stat")?;
         let selected = address.select_parent();
-        let archive = Archive::open_with_chunk(address, self.chunk)
+        let archive = Archive::open_until(address, self.chunk, Some(worker))
             .map_err(|error| map_error(error, uri, "stat"))?;
         let metadata = if let Some(name) = selected {
-            let entries = archive.list().map_err(|error| map_error(error, uri, "stat"))?;
+            let entries = archive
+                .list_until(super::Legacy::Auto, Some(worker))
+                .map_err(|error| map_error(error, uri, "stat"))?;
             let entry = entries
                 .into_iter()
                 .find(|entry| entry.name.as_bytes() == name)
@@ -170,12 +172,15 @@ impl ArchiveBackend {
         &self,
         uri: &Uri,
         address: &Address,
+        worker: &OpContext,
     ) -> Result<(Arc<str>, Vec<Entry>), VfsError> {
-        let archive = Archive::open_with_chunk(address.clone(), self.chunk)
+        let archive = Archive::open_until(address.clone(), self.chunk, Some(worker))
             .map_err(|error| map_error(error, uri, "list"))?;
         let (len, sec, ns, _, _) = super::stamp(&archive.initial);
         let key = format!("{}|{len}|{sec}|{ns}", archive.address.outer).into();
-        let entries = archive.list().map_err(|error| map_error(error, uri, "list"))?;
+        let entries = archive
+            .list_until(super::Legacy::Auto, Some(worker))
+            .map_err(|error| map_error(error, uri, "list"))?;
         Ok((key, entries))
     }
     fn open_bytes(
@@ -186,15 +191,15 @@ impl ArchiveBackend {
     ) -> Result<(Arc<[u8]>, ContainerStamp), VfsError> {
         worker.check()?;
         let address = self.address(uri, op)?;
-        let mut archive = Archive::open_with_chunk(address, self.chunk)
+        let mut archive = Archive::open_until(address, self.chunk, Some(worker))
             .map_err(|error| map_error(error, uri, op))?;
-        let cursor = match archive.open_entry() {
+        let cursor = match archive.read_path(&archive.address.inner.clone(), Some(worker)) {
             Ok(cursor) => cursor,
             Err(error) => {
                 if matches!(&error, Error::Invalid("archive entry not found")) {
                     // An implicit directory has no record of its own; list() distinguishes
                     // it from a genuinely missing member without creating a local path.
-                    match archive.list() {
+                    match archive.list_until(super::Legacy::Auto, Some(worker)) {
                         Ok(_) => {
                             return Err(VfsError::Unsupported { op, scheme: Self::SCHEME });
                         },
@@ -378,7 +383,7 @@ impl VfsBackend for ArchiveBackend {
                 let (key, entries) = if mounted::needed(&address) {
                     mounted::listing(&backend, &uri, worker)?
                 } else {
-                    backend.list_entries(&uri, &address)?
+                    backend.list_entries(&uri, &address, worker)?
                 };
                 worker.check()?;
                 let mut children = Vec::new();
@@ -423,6 +428,7 @@ impl VfsBackend for ArchiveBackend {
                 let mut batches = Vec::new();
                 let mut pending = children.into_iter().peekable();
                 loop {
+                    worker.check()?;
                     let mut batch = Vec::with_capacity(options.batch_max);
                     for _ in 0..options.batch_max {
                         match pending.next() {
@@ -754,6 +760,43 @@ mod tests {
         };
         handle.close();
         Ok(error)
+    }
+
+    #[test]
+    fn cancelled_archive_browse_stops_before_open_list_and_decode()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TempDir::new()?;
+        let archive = dir.path().join("a.tar");
+        let text = format!("archive://{}!/", encode(archive.as_os_str().as_encoded_bytes()));
+        let address = || Address::parse(&text, MAX_ARCHIVE_CHAIN_DEPTH);
+        let stopped = context();
+        stopped.cancellation.cancel();
+        assert!(
+            matches!(
+                Archive::open_until(address()?, DEFAULT_CHUNK, Some(&stopped)),
+                Err(Error::Vfs(VfsError::Cancelled))
+            ),
+            "cancelled browse opened a missing container"
+        );
+        fs::write(&archive, tar(&[("a", b"body")]))?;
+        let live = context();
+        let mut view = Archive::open_until(address()?, DEFAULT_CHUNK, Some(&live))?;
+        live.cancellation.cancel();
+        assert!(
+            matches!(
+                view.list_until(crate::Legacy::Auto, Some(&live)),
+                Err(Error::Vfs(VfsError::Cancelled))
+            ),
+            "cancelled archive listing returned entries for {text}"
+        );
+        assert!(
+            matches!(view.read_path(b"a", Some(&live)), Err(Error::Vfs(VfsError::Cancelled))),
+            "cancelled archive member was decoded for {text}a"
+        );
+        let retry = context();
+        assert_eq!(view.list_until(crate::Legacy::Auto, Some(&retry))?.len(), 1);
+        assert_eq!(view.read_path(b"a", Some(&retry))?.into_inner(), b"body");
+        Ok(())
     }
 
     #[tokio::test]

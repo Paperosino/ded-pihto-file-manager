@@ -65,17 +65,24 @@ fn score(text: &str) -> i64 {
     value
 }
 
-pub(super) fn detect(records: &[Record], policy: Legacy) -> Choice {
+pub(super) fn detect(
+    records: &[Record],
+    policy: Legacy,
+    cx: Option<&hics_fm_vfs::OpContext>,
+) -> super::Result<Choice> {
     let manual = |encoding| Choice { encoding, uncertain: false };
     match policy {
-        Legacy::Dos => return manual(IBM866),
-        Legacy::Windows => return manual(WINDOWS_1251),
+        Legacy::Dos => return Ok(manual(IBM866)),
+        Legacy::Windows => return Ok(manual(WINDOWS_1251)),
         Legacy::Auto => {},
     }
     let mut difference = 0i64;
     let mut legacy = false;
     let mut ambiguous = true;
     for entry in records {
+        if let Some(cx) = cx {
+            cx.check()?;
+        }
         if entry.unicode.is_some() || std::str::from_utf8(&entry.path).is_ok() {
             continue;
         }
@@ -90,15 +97,15 @@ pub(super) fn detect(records: &[Record], policy: Legacy) -> Choice {
         difference += decode(IBM866) - decode(WINDOWS_1251);
     }
     if !legacy {
-        return manual(encoding_rs::UTF_8);
+        return Ok(manual(encoding_rs::UTF_8));
     }
     // Two equally plausible single-byte tables start at 50 points.
     // Each point of language-score separation adds one confidence point.
     let confidence = if ambiguous { 50 } else { 50 + difference.unsigned_abs().min(50) };
-    Choice {
+    Ok(Choice {
         encoding: if ambiguous || difference > 0 { IBM866 } else { WINDOWS_1251 },
         uncertain: confidence < 85,
-    }
+    })
 }
 pub(super) fn label(record: &Record, legacy: &'static Encoding) -> (String, &'static str) {
     if let Some(name) = &record.unicode {
