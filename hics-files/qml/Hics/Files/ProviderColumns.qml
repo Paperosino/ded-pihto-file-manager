@@ -22,7 +22,11 @@ Item {
             required property int index
             required property var modelData
             readonly property real offset: table.iconWidth + table.gap + (index === 0 ? 0 :
-                table.nameWidth + table.gap + (index - 1) * (table.fieldWidth + table.gap))
+                                                                                        table.nameWidth
+                                                                                        + table.gap
+                                                                                        + (index
+                                                                                           - 1) * (table.fieldWidth
+                                                                                                   + table.gap))
             objectName: (table.heading ? "providerHeader-" : "providerCell-") + modelData.role
             visible: table.heading || index !== 0
             x: table.rtl ? table.width - offset - width : offset

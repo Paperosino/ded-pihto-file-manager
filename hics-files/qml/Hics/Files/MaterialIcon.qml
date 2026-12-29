@@ -27,8 +27,8 @@ Text {
     renderType: batchGlyphs ? Text.QtRendering : Text.CurveRendering
     // One cached texture per live symbol. Drop it synchronously on a key
     // change, even if the replacement has the same physical dimensions.
-    layer.enabled: !batchGlyphs && cache.admitted && visible && GraphicsInfo.api !== GraphicsInfo.Software && width
-                   > 0 && height > 0
+    layer.enabled: !batchGlyphs && cache.admitted && visible && GraphicsInfo.api
+                   !== GraphicsInfo.Software && width > 0 && height > 0
     layer.textureSize: Qt.size(Math.ceil(width * cache.ratio), Math.ceil(height * cache.ratio))
     antialiasing: true
     textFormat: Text.PlainText

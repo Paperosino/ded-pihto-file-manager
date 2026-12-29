@@ -250,7 +250,8 @@ DropArea {
                   ? drop.getDataAsString("application/x-kde-cutselection") || "invalid" : "";
             const sources = raw ? folder.dropSources(raw, destination, gnome, kde, cut) : "";
             lastSources = sources || "";
-            if (!sources || offered !== raw || ((host.dragSnapshot || host.dragCopyOnly) && !observed))
+            if (!sources || offered !== raw || ((host.dragSnapshot || host.dragCopyOnly) &&
+                                                !observed))
                 reason = qsTr(
                             "Cannot copy this file list here. Use local files and a different folder.");
             else {

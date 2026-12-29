@@ -220,6 +220,9 @@ def security_inventory():
 
 def plan(key, matrix, paths, strict=True):
     names=probes(key,matrix,strict)
+    if key in {"REQ-ENG-065", "REQ-UX-003"}:
+        from cancel_admission import mandatory
+        names.update(mandatory(key))
     if key == "REQ-ENG-065":
         from cancellation_contract import stages as cancellation_stages
         names.update(cancellation_stages(CANCELLATION))
@@ -922,6 +925,7 @@ def plan(key, matrix, paths, strict=True):
                           "rust:hics-fm-qt:copy_job::batch::tests::pending_preflight_publishes_once_per_virtual_period"))
         names.add("rust:hics-fm-ops:journal::retention::tests::copy_window_reserves_whole_group_before_writing")
     if key == "REQ-OPS-132":
+        names.add("script:copy-mounts")
         names.update(("rust:hics-fm-backend-local:mixed_mount_admission_rejects_fat_ntfs_network_and_unavailable_volumes",
                       "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive",
                       "rust:hics-fm-backend-local:advisory_window_declines_conflicts_missing_and_mixed_targets_without_writes"))

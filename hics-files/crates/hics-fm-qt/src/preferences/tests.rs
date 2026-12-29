@@ -3,6 +3,38 @@ use super::*;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[test]
+fn cancelled_preferences_and_presets_keep_committed_policy() -> TestResult {
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("config.toml");
+    let original = b"version=1\n";
+    fs::write(&path, original)?;
+    let preset = || Some(("P".into(), Some(r#"{"pattern":"y"}"#.into())));
+    for editing_preset in [false, true] {
+        for stop in 1..=5 {
+            let count = std::cell::Cell::new(0);
+            let cancelled = || {
+                count.set(count.get() + 1);
+                count.get() == stop
+            };
+            let result = if editing_preset {
+                rename_presets_until(&path, preset(), &cancelled).map(|_| ())
+            } else {
+                save_setting_until(&path, Change::SingleClick(true), &cancelled).map(|_| ())
+            };
+            assert!(
+                matches!(result, Err(error) if error.code == "cancelled"),
+                "write continued at checkpoint {stop}, preset={editing_preset}"
+            );
+            assert_eq!(fs::read(&path)?, original);
+        }
+    }
+    save_setting(&path, Change::SingleClick(true)).map_err(|e| e.details)?;
+    rename_presets_at(&path, preset()).map_err(|e| e.details)?;
+    assert!(load(&path).map_err(|e| e.details)?, "retry lost the committed setting");
+    Ok(())
+}
+
+#[test]
 fn thumbnail_budget_validates_both_config_spellings() -> TestResult {
     let temp = tempfile::tempdir()?;
     let path = temp.path().join("prefs.toml");

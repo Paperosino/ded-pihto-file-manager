@@ -41,7 +41,7 @@ impl qobject::CopyJob {
                     ));
                 }
             }));
-            if !check_links {
+            if !check_links || token.is_cancelled() {
                 return;
             }
             let eligible = crate::worker::recover_worker(
@@ -130,6 +130,7 @@ pub(crate) async fn conflicts(
             Err(_) => return None,
         }
     }
+    context.check().ok()?;
     Some(conflicts)
 }
 
@@ -147,14 +148,26 @@ async fn facts(uri: &Uri, ctx: &OpContext) -> Option<Value> {
         "seconds":info.mtime.map(|t|t.sec.to_string()),"nanos":info.mtime.map(|t|t.nsec)}))
 }
 
+async fn local_pair(items: &[Source], dir: &Uri, ctx: &OpContext) -> Option<()> {
+    ctx.check().ok()?;
+    let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
+    ctx.check().ok()?;
+    if mounts.lookup(dir).is_some() {
+        return None;
+    }
+    for item in items {
+        ctx.check().ok()?;
+        if mounts.lookup(&item.uri).is_some() {
+            return None;
+        }
+    }
+    Some(())
+}
+
 async fn comparison(sources: &str, target: &str, index: usize, ctx: &OpContext) -> Option<Value> {
     ctx.check().ok()?;
     let (items, dir) = parse_request(sources, target).ok()?;
-    let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
-    if mounts.lookup(&dir).is_some() || items.iter().any(|item| mounts.lookup(&item.uri).is_some())
-    {
-        return None;
-    }
+    local_pair(&items, &dir, ctx).await?;
     let source = &items.get(index)?.uri;
     let leaf = source.local_bytes().rsplit(|b| *b == b'/').next()?;
     let name = EntryName::new(leaf.to_vec()).ok()?;
@@ -171,6 +184,7 @@ async fn comparison(sources: &str, target: &str, index: usize, ctx: &OpContext) 
     let right = facts(&dest, ctx).await?;
     // This is a hint only. The copy engine must recheck the selected policy
     // and publish with no-replace even if the user inspected this pair.
+    ctx.check().ok()?;
     let mut candidate = None;
     let limit = LocalBackend
         .filesystem_space(&dir, ctx.child())
@@ -194,6 +208,7 @@ async fn comparison(sources: &str, target: &str, index: usize, ctx: &OpContext) 
             }
         }
     }
+    ctx.check().ok()?;
     Some(json!({"left":left,"right":right,"candidate":candidate}))
 }
 
@@ -204,18 +219,7 @@ pub(super) async fn hardlink_destination(
 ) -> Option<(Uri, hics_fm_vfs::LocalIdentity)> {
     context.check().ok()?;
     let (items, dir) = parse_request(sources, target).ok()?;
-    context.check().ok()?;
-    let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
-    context.check().ok()?;
-    if mounts.lookup(&dir).is_some() {
-        return None;
-    }
-    for item in &items {
-        context.check().ok()?;
-        if mounts.lookup(&item.uri).is_some() {
-            return None;
-        }
-    }
+    local_pair(&items, &dir, context).await?;
     if items.is_empty() {
         return None;
     }

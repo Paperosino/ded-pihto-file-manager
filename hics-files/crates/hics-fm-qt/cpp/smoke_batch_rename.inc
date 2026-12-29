@@ -984,7 +984,7 @@ Item {
             if (!device.toObject().contains("fuse") && !device.toObject()["mtp"].toBool()) volumes.append(device);
         }
         // The probe clicks indexed controls. Never target a host mount.
-        const bool clicksVolume = p.stage==85 || p.stage==20 || p.stage==21
+        const bool clicksVolume = p.stage==85 || p.stage==20 || p.stage==21 || p.stage==22
             || p.stage==5 || p.stage==6 || p.stage==7;
         if (clicksVolume && volumes.size()!=1) { fail("missing test volume"); return; }
         if (!volumes.isEmpty() && (devices.first() != volumes.first()
@@ -1065,10 +1065,12 @@ Item {
         case 20:
             if (error!="unsupported") { fail("missing provider"); return; }
             click(button("openVolume-0")); return;
-        case 21:
+        case 21: // UDisks2.Error.NotAuthorized
+        case 22: // DBus.Error.AccessDenied
             if (error!="denied" || model->property("location").toString()!=home ||
+                !volumes.first().toObject()["uri"].toString().isEmpty() ||
                 !popup->property("opened").toBool()) { fail("denied mount"); return; }
-            p.stage=2;
+            if (p.stage==22) p.stage=2;
             click(button("openVolume-0")); return;
         case 3:
             if (popup->property("visible").toBool() || model->property("location").toString()!=home+"/Volume") return;
@@ -1300,8 +1302,39 @@ Item {
         auto* search = root->findChild<QObject*>("indexedSearch");
         auto* popup = root->findChild<QObject*>("searchDialog");
         if (!search || !popup) { fail("missing recent controls"); return; }
+        auto* activity = root->findChild<QQuickItem*>("searchActivity");
+        auto* delay = root->findChild<QObject*>("searchDelay");
+        static QElapsedTimer wait;
+        if (p.stage == 10) {
+            if (!activity || !delay || !search->property("busy").toBool()) {
+                fail("lost recent progress state"); return;
+            }
+            if (!activity->isVisible()) {
+                if (wait.elapsed() > 2000) fail("missing recent progress");
+                return;
+            }
+            // Replace synthetic busy with a real request and close before Qt
+            // can dispatch its queued result, even on a fast local filesystem.
+            if (!QMetaObject::invokeMethod(search, "recent") || !search->property("busy").toBool()
+                || activity->isVisible() || !delay->property("running").toBool()
+                || !QMetaObject::invokeMethod(popup, "close")) {
+                fail("recent progress restart"); return;
+            }
+            p.stage = 11;
+            return;
+        }
+        if (p.stage == 11) {
+            if (popup->property("visible").toBool()) return;
+            if (!activity || !delay || search->property("busy").toBool()
+                || delay->property("running").toBool() || !search->property("snapshot").toString().isEmpty()) {
+                fail("recent cancellation left pending state"); return;
+            }
+            p.stage = 12;
+            return;
+        }
         if (search->property("busy").toBool()) return;
         switch (p.stage) {
+        case 12:
         case 0: {
             auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
             QQuickItem *recent=nullptr;
@@ -1315,12 +1348,25 @@ Item {
             if (!recent || !pointer(recent, Qt::LeftButton)) {
                 fail("recent button"); return;
             }
-            ++p.stage; return;
+            p.stage = p.stage == 0 ? 9 : 1; return;
         }
+        case 9:
         case 1: {
             if (!popup->property("opened").toBool()) return;
             const auto result = QJsonDocument::fromJson(search->property("snapshot").toString().toUtf8()).object();
             if (!result["corrupt"].toBool() || result["rows"].toArray().size()!=2) { fail("partial XBEL"); return; }
+            if (p.stage == 9) {
+                // Hold only the UI state long enough for the actual QML timer.
+                wait.start();
+                if (!activity || !delay || delay->property("interval").toInt() != 200
+                    || !search->setProperty("busy", true) || activity->isVisible()
+                    || !delay->property("running").toBool()) {
+                    fail("recent progress delay"); return;
+                }
+                p.stage = 10;
+                return;
+            }
+            if (!activity || activity->isVisible()) { fail("stale recent progress"); return; }
             if (!window->grabWindow().save(m_output + ".recent.png")) { fail("recent frame"); return; }
             key(Qt::Key_Down); key(Qt::Key_Return); ++p.stage; return;
         }

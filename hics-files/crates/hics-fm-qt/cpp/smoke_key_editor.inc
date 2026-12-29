@@ -67,9 +67,16 @@
             if(!activate("keyResetAll"))return;
             ++step;return;
         case 10:
+            if(keys["_scheme"]=="default" || keys["_scheme"]!="dolphin" || !keys.contains("newTab")){
+                fail("reset before confirmation");return;
+            }
+            if(!editor->property("confirmingReset").toBool())return;
+            if(!activate("keyResetConfirmButton"))return;
+            step=19;return;
+        case 19:
             if(keys["_scheme"]!="default" || keys.contains("newTab"))return;
             if(!activate("keyImport"))return;
-            ++step;return;
+            step=11;return;
         case 11:
             if(!item("applyKeyImport") || !item("applyKeyImport")->hasActiveFocus())return;
             key(Qt::Key_Space);++step;return;

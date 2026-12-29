@@ -194,12 +194,24 @@ pub(crate) fn load(path: &Path) -> io::Result<Vec<Bookmark>> {
     entries(&load_document(crate::view_store::read_bounded(path, MAX_BYTES)?)?)
 }
 
+#[cfg(test)]
+pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> {
+    change_until(path, change, &|| Ok(()))
+}
+
 /// Read the latest document under the application lock, mutate only owned fields,
 /// then atomically publish. Invalid/unknown versions are never repaired implicitly.
-pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> {
+pub(crate) fn change_until(
+    path: &Path,
+    change: Change,
+    check: &dyn Fn() -> io::Result<()>,
+) -> io::Result<Option<String>> {
+    check()?;
     let edit = Edit::begin(path, MAX_BYTES as u64)?;
     let parent = path.parent().ok_or_else(|| invalid("missing bookmark parent"))?;
+    check()?;
     let mut document = load_document(edit.read()?)?;
+    check()?;
     let rows = entries(&document)?;
     let mut tables =
         document.get("bookmark").and_then(Item::as_array_of_tables).cloned().unwrap_or_default();
@@ -213,7 +225,7 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
                     skipped: 0,
                 }
             } else {
-                import::read(parent.parent().ok_or_else(|| invalid("missing config root"))?)?
+                import::read(parent.parent().ok_or_else(|| invalid("missing config root"))?, check)?
             };
             let mut seen: BTreeSet<_> = rows.iter().map(|row| row.uri.clone()).collect();
             let original = candidates.rows.len();
@@ -234,6 +246,7 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
             if order.checked_add(i64::try_from(added).map_err(io::Error::other)? * 10).is_none() {
                 order = 0;
                 for row in &rows {
+                    check()?;
                     let existing = tables
                         .iter_mut()
                         .find(|t| t.get("id").and_then(Item::as_str) == Some(row.id.as_str()))
@@ -243,6 +256,7 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
                 }
             }
             for (uri, text) in candidates.rows {
+                check()?;
                 let mut table = Table::new();
                 table.insert(
                     "id",
@@ -282,6 +296,7 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
             let moved = ids.remove(from);
             ids.insert(to, moved);
             for (index, id) in ids.iter().enumerate() {
+                check()?;
                 if let Some(table) = tables
                     .iter_mut()
                     .find(|t| t.get("id").and_then(Item::as_str) == Some(id.as_str()))
@@ -299,6 +314,7 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
     if encoded.len() > MAX_BYTES {
         return Err(invalid("bookmark byte limit exceeded"));
     }
+    check()?;
     edit.publish(encoded.as_bytes())?;
     Ok(notice)
 }
@@ -327,6 +343,33 @@ fn edit_keeps_directory_and_refuses_a_replaced_lock() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cancelled_bookmark_change_preserves_file_and_releases_lock() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("bookmarks.toml");
+        let initial = b"version=1\n";
+        fs::write(&path, initial)?;
+        let add = || Change::Add { uri: "file:///new".into(), label: "New".into() };
+        for stop in 1..=5 {
+            let count = std::cell::Cell::new(0);
+            let result = change_until(&path, add(), &|| {
+                count.set(count.get() + 1);
+                if count.get() == stop {
+                    return Err(io::ErrorKind::Interrupted.into());
+                }
+                Ok(())
+            });
+            assert!(
+                matches!(result, Err(e) if e.kind() == io::ErrorKind::Interrupted),
+                "bookmark edit was not interrupted at checkpoint {stop}"
+            );
+            assert_eq!(fs::read(&path)?, initial);
+        }
+        change(&path, add())?;
+        assert_eq!(load(&path)?.len(), 1);
+        Ok(())
+    }
+
     #[test]
     fn roundtrip_crud_order_unknown_fields_and_missing_raw_path()
     -> Result<(), Box<dyn std::error::Error>> {

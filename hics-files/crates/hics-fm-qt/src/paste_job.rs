@@ -206,9 +206,10 @@ impl qobject::PasteJob {
             context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
             let frozen = crate::worker::recover_worker("freeze_drop", async {
                 let mut entries = Vec::new();
-                for uri in parse_uris(&text)? {
+                for uri in parse_uris_until(&text, &context)? {
                     entries.push(observe(uri, &context, false).await?);
                 }
+                context.check().map_err(|e| e.to_string())?;
                 copy_sources::encode(&entries)
             })
             .await
@@ -353,10 +354,11 @@ impl qobject::PasteJob {
             let mut published=Vec::new();
             let mut receipt_id = String::new();
             let result = async {
+                context.check().map_err(|e| e.to_string())?;
                 let pinned = if frozen {Some(copy_sources::decode(&uris)?)} else {None};
                 let uris = if let Some(items) = &pinned {
                     items.iter().map(|s|s.uri.clone()).collect()
-                } else {parse_uris(&uris)?};
+                } else {parse_uris_until(&uris, &context)?};
                 requested=uris.len();
                 let fresh_target = observe(target.uri.clone(), &context, true).await?;
                 if !target.expected.zip(fresh_target.expected).is_some_and(|(expected, actual)|expected.matches_observation(actual)) {
@@ -603,8 +605,10 @@ async fn observe(uri: Uri, context: &OpContext, directory: bool) -> Result<Sourc
     Ok(Source { uri, expected: Some(expected) })
 }
 async fn inspect_destination(text: &str, context: &OpContext) -> Option<(String, bool)> {
+    context.check().ok()?;
     let uri = hics_fm_vfs::transfer_uri(text).ok()?;
     let target = observe(uri.clone(), context, true).await.ok()?;
+    context.check().ok()?;
     let space = LocalBackend.filesystem_space(&uri, context.child()).await.ok()?;
     if space.read_only {
         return Some((String::new(), true));
@@ -612,7 +616,13 @@ async fn inspect_destination(text: &str, context: &OpContext) -> Option<(String,
     Some((copy_sources::encode(&[target]).ok()?, false))
 }
 
+#[cfg(test)]
 fn parse_uris(text: &str) -> Result<Vec<Uri>, String> {
+    parse_uris_until(text, &OpContext::new(DirGeneration(0)))
+}
+
+fn parse_uris_until(text: &str, cx: &OpContext) -> Result<Vec<Uri>, String> {
+    cx.check().map_err(|e| e.to_string())?;
     if text.len() > copy_sources::MAX_BYTES {
         return Err(crate::model::message("paste_size", &[]).to_string());
     }
@@ -620,7 +630,10 @@ fn parse_uris(text: &str) -> Result<Vec<Uri>, String> {
         .map_err(|_| crate::model::message("paste_list", &[]).to_string())?;
     let uris = raw
         .into_iter()
-        .map(|uri| hics_fm_vfs::transfer_uri(&uri).map_err(|e| e.to_string()))
+        .map(|uri| {
+            cx.check().map_err(|e| e.to_string())?;
+            hics_fm_vfs::transfer_uri(&uri).map_err(|e| e.to_string())
+        })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(FileClipboard::from_uris(uris, ClipboardEffect::Copy).map_err(|e| e.to_string())?.uris)
 }
@@ -655,7 +668,9 @@ async fn inspect_members(
     capture: &str,
     cx: &OpContext,
 ) -> Option<(String, bool)> {
+    cx.check().ok()?;
     let uris = offered_files(raw)?;
+    cx.check().ok()?;
     let target = copy_sources::decode(capture).ok()?.first()?.expected?;
     let entries = if pinned.is_empty() {
         let mut entries = Vec::new();
@@ -665,8 +680,14 @@ async fn inspect_members(
         entries
     } else {
         let entries = copy_sources::decode(pinned).ok()?;
-        if entries.len() != uris.len() || !entries.iter().map(|s| &s.uri).eq(uris.iter()) {
+        if entries.len() != uris.len() {
             return None;
+        }
+        for (entry, uri) in entries.iter().zip(uris) {
+            cx.check().ok()?;
+            if entry.uri != uri {
+                return None;
+            }
         }
         entries
     };
@@ -678,11 +699,43 @@ async fn inspect_members(
                     && id.mount_id.zip(target.mount_id).is_none_or(|(a, b)| a == b)
             })
         });
-    Some((copy_sources::encode(&entries).ok()?, same))
+    cx.check().ok()?;
+    let encoded = copy_sources::encode(&entries).ok()?;
+    cx.check().ok()?;
+    Some((encoded, same))
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn cancelled_drop_rejects_pinned_sources_before_delivery() -> Result<(), String> {
+        let source = Source {
+            uri: Uri::parse("file:///example").map_err(|e| e.to_string())?,
+            expected: Some(hics_fm_vfs::LocalIdentity {
+                device_major: 1,
+                device_minor: 0,
+                inode: 1,
+                mount_id: None,
+                birth: None,
+            }),
+        };
+        let pinned = copy_sources::encode(&[source])?;
+        let raw = "file:///example\r\n";
+        let cx = OpContext::new(DirGeneration(0));
+        let stopped = cx.child();
+        stopped.cancellation.cancel();
+        assert!(
+            inspect_members(raw, &pinned, &pinned, &stopped).await.is_none(),
+            "cancelled drag published its pinned sources"
+        );
+        assert_eq!(
+            inspect_members(raw, &pinned, &pinned, &cx).await,
+            Some((pinned, true)),
+            "fresh drag lost its pinned sources"
+        );
+        Ok(())
+    }
+
     #[test]
     fn paste_lookup_checks_cancellation_when_delivered() {
         let mut job = PasteJobRust::default();

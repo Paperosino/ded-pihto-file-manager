@@ -105,6 +105,9 @@ mod qobject {
         #[cxx_name = "detectType"]
         fn detect_type(self: Pin<&mut PropertiesModel>);
         #[qinvokable]
+        #[cxx_name = "cancelTypeDetection"]
+        fn cancel_type_detection(self: Pin<&mut PropertiesModel>);
+        #[qinvokable]
         fn measure(self: Pin<&mut PropertiesModel>);
         #[qinvokable]
         #[cxx_name = "calculateChecksum"]
@@ -191,6 +194,7 @@ pub struct PropertiesModelRust {
     file_type: QString,
     icon_symbol: QString,
     type_detecting: bool,
+    type_token: CancellationToken,
     type_detection_available: bool,
     type_detection_error: QString,
     sniff_target: Option<(Uri, DirEntry)>,
@@ -232,6 +236,17 @@ enum Saving {
     /// Drop setuid, setgid and sticky on purpose.
     ClearSpecial,
 }
+impl PropertiesModelRust {
+    fn type_context(&mut self) -> OpContext {
+        self.type_token.cancel();
+        self.type_token = self.cancellation.child_token();
+        let mut context = OpContext::new(DirGeneration(self.generation));
+        context.deadline = Some(Instant::now() + Duration::from_secs(5));
+        context.cancellation = self.type_token.clone();
+        context
+    }
+}
+
 impl Drop for PropertiesModelRust {
     fn drop(&mut self) {
         self.cancellation.cancel();
@@ -285,6 +300,11 @@ impl qobject::PropertiesModel {
         });
     }
 
+    pub fn cancel_type_detection(self: Pin<&mut Self>) {
+        self.rust().type_token.cancel();
+        self.set_type_detecting(false);
+    }
+
     /// Lazily read the inspected file's content and update the displayed type. This is the
     /// only property path which may open the file for magic; the initial inspection and the
     /// listing stay name-only.
@@ -304,14 +324,11 @@ impl qobject::PropertiesModel {
             self.as_mut().set_type_detection_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
-        let Some(generation) = self.rust().generation.checked_add(1) else {
-            self.as_mut().set_type_detection_error(message("properties_unavailable", &[]));
+        if self.rust().cancellation.is_cancelled() {
             return;
-        };
-        let mut context = OpContext::new(DirGeneration(generation));
-        context.deadline = Some(Instant::now() + Duration::from_secs(5));
-        self.as_mut().rust_mut().generation = generation;
-        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
+        }
+        let generation = self.rust().generation;
+        let context = self.as_mut().rust_mut().type_context();
         let cancellation = context.cancellation.clone();
         self.as_mut().set_type_detecting(true);
         self.as_mut().set_type_detection_error(QString::default());
@@ -331,16 +348,20 @@ impl qobject::PropertiesModel {
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
-                model.as_mut().set_type_detecting(false);
                 match result {
                     Ok((description, symbol)) => {
                         model.as_mut().set_file_type(QString::from(&description));
+                        if cancellation.is_cancelled() {
+                            return;
+                        }
                         model.as_mut().set_icon_symbol(QString::from(&symbol));
-                        model.as_mut().set_type_detection_error(QString::default());
                     },
                     Err(error) => {
                         model.as_mut().set_type_detection_error(describe_read_error(&error))
                     },
+                }
+                if !cancellation.is_cancelled() {
+                    model.as_mut().set_type_detecting(false);
                 }
             }));
         });
@@ -836,8 +857,7 @@ impl qobject::PropertiesModel {
         let mut context = OpContext::new(DirGeneration(generation));
         context.deadline = Some(Instant::now() + Duration::from_secs(10));
         self.as_mut().rust_mut().generation = generation;
-        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
-        let cancellation = context.cancellation.clone();
+        let cancellation = self.rust().cancellation.clone();
         // Stop the mutation without suppressing delivery of a late commit or an error.
         context.cancellation = cancellation.child_token();
         self.as_mut().rust_mut().save_token = context.cancellation.clone();
@@ -946,8 +966,7 @@ impl qobject::PropertiesModel {
         let mut context = OpContext::new(DirGeneration(generation));
         context.deadline = Some(Instant::now() + Duration::from_secs(10));
         self.as_mut().rust_mut().generation = generation;
-        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
-        let cancellation = context.cancellation.clone();
+        let cancellation = self.rust().cancellation.clone();
         context.cancellation = cancellation.child_token();
         self.as_mut().rust_mut().save_token = context.cancellation.clone();
         self.as_mut().set_mode_error(QString::default());

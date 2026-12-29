@@ -170,11 +170,32 @@ pub(super) fn preserve_unknown(
     Ok(())
 }
 
+#[cfg(test)]
 pub(super) fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
+    save_setting_until(path, change, &|| false)
+}
+
+fn checkpoint(cancelled: &dyn Fn() -> bool) -> Result<(), Failure> {
+    if cancelled() {
+        return Err(Failure::new("cancelled", "preferences write cancelled"));
+    }
+    Ok(())
+}
+
+pub(super) fn save_setting_until(
+    path: &Path,
+    change: Change,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Policies, Failure> {
+    checkpoint(cancelled)?;
     let _guard = crate::worker::lock(&CONFIG_WRITES);
+    checkpoint(cancelled)?;
     let (section, key, mut setting) = change.setting();
     let transaction = edit(path)?;
-    let mut document = match transaction.read().map_err(|e| Failure::new("read", e))? {
+    checkpoint(cancelled)?;
+    let bytes = transaction.read().map_err(|e| Failure::new("read", e))?;
+    checkpoint(cancelled)?;
+    let mut document = match bytes {
         None => DocumentMut::new(),
         Some(bytes) => match decode(&bytes) {
             Ok(document) => document,
@@ -182,6 +203,7 @@ pub(super) fn save_setting(path: &Path, change: Change) -> Result<Policies, Fail
                 // Only an explicit user change repairs a bad config. Preserve its exact bytes first,
                 // and keep unknown top-level keys/tables for forward compatibility while known
                 // settings are recreated from the user's explicit change.
+                checkpoint(cancelled)?;
                 backup_in(transaction.directory(), &bytes)
                     .map_err(|error| Failure::new("write", error))?;
                 let mut repaired = DocumentMut::new();
@@ -217,26 +239,43 @@ pub(super) fn save_setting(path: &Path, change: Change) -> Result<Policies, Fail
     if encoded.len() as u64 > MAX_CONFIG_BYTES {
         return Err(Failure::new("write", "updated config.toml would exceed 1 MiB"));
     }
+    checkpoint(cancelled)?;
     transaction.publish(encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
     Ok(policies(&document))
 }
 
-pub(super) fn rename_presets(change: Option<(String, Option<String>)>) -> Result<String, Failure> {
+pub(super) fn rename_presets(
+    change: Option<(String, Option<String>)>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<String, Failure> {
     let path =
         config_path().ok_or_else(|| Failure::new("read", "configuration directory unavailable"))?;
-    rename_presets_at(&path, change)
+    rename_presets_until(&path, change, cancelled)
 }
 
+#[cfg(test)]
 pub(super) fn rename_presets_at(
     path: &Path,
     change: Option<(String, Option<String>)>,
 ) -> Result<String, Failure> {
+    rename_presets_until(path, change, &|| false)
+}
+
+pub(super) fn rename_presets_until(
+    path: &Path,
+    change: Option<(String, Option<String>)>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<String, Failure> {
+    checkpoint(cancelled)?;
     let _guard = crate::worker::lock(&CONFIG_WRITES);
+    checkpoint(cancelled)?;
     let transaction = change.as_ref().map(|_| edit(path)).transpose()?;
+    checkpoint(cancelled)?;
     let input = match &transaction {
         Some(doc) => doc.read().map_err(|e| Failure::new("read", e))?,
         None => read(path)?,
     };
+    checkpoint(cancelled)?;
     let mut document = match input {
         Some(bytes) => decode(&bytes)?,
         None => {
@@ -310,6 +349,7 @@ pub(super) fn rename_presets_at(
         if encoded.len() as u64 > MAX_CONFIG_BYTES {
             return Err(Failure::new("write", "updated configuration exceeds 1 MiB"));
         }
+        checkpoint(cancelled)?;
         transaction
             .ok_or_else(|| Failure::new("write", "missing preset transaction"))?
             .publish(encoded.as_bytes())

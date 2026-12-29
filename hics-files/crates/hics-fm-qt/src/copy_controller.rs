@@ -77,6 +77,13 @@ impl qobject::CopyJob {
             self.as_mut().set_pause_requested(paused);
         }
     }
+    pub fn cancel_report_load(mut self: Pin<&mut Self>) {
+        if *self.restoring_report() {
+            self.rust().load_cancellation.cancel();
+            self.as_mut().set_report_status(crate::model::message("report_cancelled", &[]));
+            self.set_restoring_report(false);
+        }
+    }
     pub fn load_saved_report(mut self: Pin<&mut Self>) {
         if *self.has_report() || *self.busy() || *self.saving_report() || *self.restoring_report() {
             return;
@@ -85,18 +92,27 @@ impl qobject::CopyJob {
             return;
         };
         let serial = self.rust().serial;
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().load_cancellation = token.clone();
+        let worker = token.clone();
         self.as_mut().set_restoring_report(true);
         self.as_mut().set_report_error(false);
         self.as_mut().set_report_status(crate::model::message("report_loading", &[]));
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(move || -> Result<_, String> {
+                let cancelled = || worker.is_cancelled();
+                let stopped = || crate::model::message("report_cancelled", &[]).to_string();
+                if cancelled() {
+                    return Err(stopped());
+                }
                 let journal = crate::operations::journal_path().map_err(|e| e.to_string())?;
                 let parent = journal
                     .parent()
                     .ok_or_else(|| crate::model::message("report_state", &[]).to_string())?;
-                let Some(loaded) = crate::report_store::load(&parent.join("reports"))
-                    .map_err(|e| e.to_string())?
+                let Some(loaded) =
+                    crate::report_store::load_until(&parent.join("reports"), &cancelled)
+                        .map_err(|e| e.to_string())?
                 else {
                     return Ok(None);
                 };
@@ -105,8 +121,14 @@ impl qobject::CopyJob {
                     .map_err(|e| e.to_string())?
                     .to_string();
                 let archive = Arc::new(loaded.report);
-                let pages = Arc::new(crate::report_pages::ReportPages::new(archive.clone()));
-                let errors = report_errors(&archive);
+                let pages =
+                    crate::report_pages::ReportPages::new_until(archive.clone(), &cancelled)
+                        .map(Arc::new)
+                        .ok_or_else(stopped)?;
+                let errors = report_errors_until(&archive, &cancelled);
+                if cancelled() {
+                    return Err(stopped());
+                }
                 Ok(Some((archive, pages, loaded.summary, uri, errors)))
             })
             .await
@@ -114,10 +136,10 @@ impl qobject::CopyJob {
             .and_then(|result| result);
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
-                job.as_mut().set_restoring_report(false);
-                if job.rust().serial != serial || *job.has_report() {
+                if token.is_cancelled() || job.rust().serial != serial || *job.has_report() {
                     return;
                 }
+                job.as_mut().set_restoring_report(false);
                 match result {
                     Ok(Some((archive, pages, summary, uri, errors))) => {
                         job.as_mut().set_report_errors(QString::from(&errors));
@@ -142,6 +164,9 @@ impl qobject::CopyJob {
             }));
         });
     }
+    pub fn cancel_report_save(self: Pin<&mut Self>) {
+        self.rust().save_cancellation.cancel();
+    }
     pub fn save_report(mut self: Pin<&mut Self>) {
         if *self.saving_report() {
             return;
@@ -153,6 +178,8 @@ impl qobject::CopyJob {
             return;
         };
         let serial = self.rust().report_serial;
+        let cancel = CancellationToken::new();
+        self.as_mut().rust_mut().save_cancellation = cancel.clone();
         self.as_mut().set_report_error(false);
         self.as_mut().set_saving_report(true);
         self.as_mut().set_report_status(crate::model::message("report_saving", &[]));
@@ -164,24 +191,37 @@ impl qobject::CopyJob {
                 let parent = journal
                     .parent()
                     .ok_or_else(|| crate::model::message("report_state", &[]).to_string())?;
-                let saved = crate::report_store::save(&report, &parent.join("reports"))
-                    .map_err(|error| error.to_string())?;
+                let stopped = std::cell::Cell::new(false);
+                let result =
+                    crate::report_store::save_until(&report, &parent.join("reports"), &|| {
+                        stopped.set(cancel.is_cancelled());
+                        stopped.get()
+                    });
+                if stopped.get() {
+                    return Ok(None);
+                }
+                let saved = result.map_err(|error| error.to_string())?;
                 use std::os::unix::ffi::OsStrExt;
                 let uri = Uri::from_absolute_bytes(saved.path.as_os_str().as_bytes())
                     .map_err(|error| error.to_string())?;
-                Ok((uri.to_string(), saved.durability_warning))
+                Ok(Some((uri.to_string(), saved.durability_warning)))
             })
             .await
             .map_err(|_| crate::model::message("vfs.worker", &[]).to_string())
             .and_then(|result| result);
             crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
-                job.as_mut().set_saving_report(false);
                 if job.rust().report_serial != serial {
+                    job.as_mut().set_saving_report(false);
                     return;
                 }
                 match result {
-                    Ok((uri, warning)) => {
+                    Ok(None) => {
+                        job.as_mut().set_report_error(false);
+                        job.as_mut()
+                            .set_report_status(crate::model::message("operation_cancelled", &[]));
+                    },
+                    Ok(Some((uri, warning))) => {
                         job.as_mut().set_report_error(warning.is_some());
                         job.as_mut().set_report_uri(QString::from(&uri));
                         job.as_mut().set_report_status(QString::from(
@@ -201,6 +241,8 @@ impl qobject::CopyJob {
                         ));
                     },
                 }
+                // Direct Qt observers must see the final status before controls are enabled.
+                job.as_mut().set_saving_report(false);
             }));
         });
     }
@@ -246,11 +288,7 @@ impl qobject::CopyJob {
         runtime.spawn(async move {
             let worker_cancellation = cancellation.clone();
             let result = tokio::task::spawn_blocking(move || {
-                if query.is_empty() {
-                    pages.page(page, problems)
-                } else {
-                    pages.search(page, problems, &query, &worker_cancellation)
-                }
+                pages.search(page, problems, &query, &worker_cancellation)
             })
             .await
             .unwrap_or_else(|_| {
@@ -416,6 +454,7 @@ impl qobject::CopyJob {
         context.copy_pause = Some(pause.clone());
         self.as_mut().rust_mut().pause_control = pause;
         self.as_mut().set_pause_requested(false);
+        self.as_mut().cancel_report_load();
         self.as_mut().rust_mut().serial = serial;
         self.as_mut().rust_mut().cancellation = context.cancellation.clone();
         let qt = self.qt_thread();

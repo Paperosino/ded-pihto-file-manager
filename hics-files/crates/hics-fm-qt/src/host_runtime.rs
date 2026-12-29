@@ -1,10 +1,13 @@
 //! Runtime ownership stays with the host. Qt owns only a scoped GUI-thread binding.
+use hics_fm_ops::UndoState;
 use hics_fm_search::SearchPaths;
 use std::{cell::RefCell, sync::OnceLock, thread};
 use tokio::runtime::{Handle, Runtime};
 
 static GUI_THREAD: OnceLock<thread::ThreadId> = OnceLock::new();
+pub(crate) type InitialUndo = tokio::sync::watch::Receiver<Option<UndoState>>;
 thread_local! {
+    static INITIAL_UNDO: RefCell<Option<InitialUndo>> = const { RefCell::new(None) };
     static PRESENTED: RefCell<Option<tokio::sync::watch::Sender<bool>>> = const { RefCell::new(None) };
     static ACTIVE: RefCell<Option<(Handle, Option<SearchPaths>)>> = const { RefCell::new(None) };
 }
@@ -13,6 +16,7 @@ struct Binding;
 
 impl Drop for Binding {
     fn drop(&mut self) {
+        INITIAL_UNDO.set(None);
         PRESENTED.set(None);
         ACTIVE.set(None);
     }
@@ -75,6 +79,20 @@ fn install_runtime(
 #[must_use]
 pub fn presentation_signal() -> Option<tokio::sync::watch::Receiver<bool>> {
     PRESENTED.with_borrow(|slot| slot.as_ref().map(tokio::sync::watch::Sender::subscribe))
+}
+
+// Register before QML loads. The model takes the receiver once and
+// shares it only with lookups that overlap the pending startup pass.
+pub(crate) fn prepare_initial_undo() -> tokio::sync::watch::Sender<Option<UndoState>> {
+    let (sender, receiver) = tokio::sync::watch::channel(None);
+    if ACTIVE.with_borrow(Option::is_some) {
+        INITIAL_UNDO.set(Some(receiver));
+    }
+    sender
+}
+
+pub(crate) fn take_initial_undo() -> Option<InitialUndo> {
+    INITIAL_UNDO.take()
 }
 
 pub(crate) fn window_presented() {
@@ -143,12 +161,21 @@ mod tests {
         drop(first);
 
         assert_eq!(search_paths(), None);
+        let stale = with_runtime(&second, |_| prepare_initial_undo()).ok_or("missing binding")?;
+        assert!(stale.is_closed(), "abandoned binding retained its Undo receiver");
         let mut abandoned = with_runtime(&second, |_| presentation_signal())
             .flatten()
             .ok_or("no signal for abandoned session")?;
         assert!(abandoned.has_changed().is_err(), "session retained a sender");
         assert!(!*abandoned.borrow_and_update(), "abandoned session presented");
         with_runtime(&second, |_| -> Result<(), Box<dyn Error>> {
+            assert!(take_initial_undo().is_none(), "prior session leaked its Undo lookup");
+            let offer = prepare_initial_undo();
+            let mut lookup = take_initial_undo().ok_or("missing first Undo lookup")?;
+            assert!(take_initial_undo().is_none(), "second lookup reused startup replay");
+            offer.send(None).map_err(|_| "first lookup disconnected")?;
+            assert!(lookup.has_changed()?, "missing journal did not complete startup");
+            assert_eq!(*lookup.borrow_and_update(), None, "missing journal produced an offer");
             let mut gate = presentation_signal().ok_or("missing frame signal")?;
             assert!(!*gate.borrow(), "stale frame from prior session");
             window_presented();

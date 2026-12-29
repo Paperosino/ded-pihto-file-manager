@@ -8,8 +8,13 @@ Dialog {
     id: editor
     required property var entries
     required property var current
+    property var dispatcher: null
+    readonly property bool confirmingReset: resetConfirm.visible
     // Keep the first action stable when the selection/navigation group is populated.
-    readonly property var actions: entries.filter(a => a.binding === "fullscreen").concat(entries.filter(a => a.binding && a.binding !== "fullscreen"))
+    readonly property var actions: entries.filter(a => a.binding === "fullscreen").concat(entries.filter(
+                                                                                              a => a.binding
+                                                                                                   && a.binding
+                                                                                                   !== "fullscreen"))
     readonly property var schemes: ["default", "dolphin", "nautilus", "mc", "orthodox", "vim"]
     property string recording: ""
     property string message: ""
@@ -19,11 +24,16 @@ Dialog {
     property var preview: null
     readonly property string scheme: current._scheme || "default"
     function sheetRows() {
-        return entries.filter(a => a.keys.length).map(a => ({
-                    code: a.code,
-                    title: a.title,
-                    keys: a.keys
-                }));
+        const rows = [];
+        for (const action of entries) {
+            if (action.keys.length)
+                rows.push({
+                              code: action.code,
+                              title: action.title,
+                              keys: action.keys
+                          });
+        }
+        return rows;
     }
     function schemeKeys(name, id, defaults) {
         if (name === "orthodox" && id === "refresh")
@@ -66,10 +76,41 @@ Dialog {
             return;
         hicsPreferences.keyboardRequest(op, data);
     }
+    function ensureOpen() {
+        if (!visible)
+            open();
+    }
+    function exportProfile() {
+        ensureOpen();
+        request("export", JSON.stringify(profile()));
+    }
+    function importProfile() {
+        ensureOpen();
+        request("import", "");
+    }
+    function printSheet() {
+        ensureOpen();
+        request("print", Format.shortcutSheet(sheetRows()));
+    }
+    function resetProfile() {
+        if (!hicsPreferences.ready || hicsPreferences.busy)
+            return;
+        ensureOpen();
+        resetConfirm.open();
+    }
+    function confirmReset() {
+        resetConfirm.close();
+        apply({
+                  version: 1,
+                  scheme: "default",
+                  bindings: {}
+              });
+    }
     // Qt's portable representation canonicalizes spellings and modifier order.
     // The dispatcher accepts both Return and keypad Enter for the same action.
     function identity(key) {
-        return key.replace(/(^|\+)Return$/, "$1Enter").replace(/(^|\+)(Shift\+)?Backtab$/, "$1Shift+Tab");
+        return key.replace(/(^|\+)Return$/, "$1Enter").replace(/(^|\+)(Shift\+)?Backtab$/,
+                                                               "$1Shift+Tab");
     }
     function normalized(keys) {
         if (!Array.isArray(keys) || keys.some(k => typeof k !== "string"))
@@ -81,7 +122,8 @@ Dialog {
         return ["Esc", "Tab", "Shift+Tab"].includes(identity(key));
     }
     function issue(p) {
-        if (!p || p.version !== 1 || !schemes.includes(p.scheme) || !p.bindings || typeof p.bindings !== "object" || Array.isArray(p.bindings))
+        if (!p || p.version !== 1 || !schemes.includes(p.scheme) || !p.bindings || typeof p.bindings
+                !== "object" || Array.isArray(p.bindings))
             return qsTr("Invalid shortcut profile");
 
         // Validate the effective profile, including defaults not listed in an import.
@@ -97,7 +139,9 @@ Dialog {
         for (const action of entries) {
             if (action.binding)
                 owners.set(action.binding, action);
-            const keys = action.binding ? (p.bindings[action.binding] ?? schemeKeys(p.scheme, action.binding, action.defaults)) : action.keys;
+            const keys = action.binding ? (p.bindings[action.binding] ?? schemeKeys(p.scheme, action.binding,
+                                                                                    action.defaults)) :
+                                          action.keys;
             for (const key of keys) {
                 if (action.binding && reserved(key))
                     return qsTr("Reserved shortcut");
@@ -133,7 +177,8 @@ Dialog {
             return;
         }
         const token = identity(keys[0]);
-        const owner = entries.find(a => a.binding !== id && a.keys.some(k => identity(k) === token));
+        const owner = entries.find(a => a.binding !== id && a.keys.some(k => identity(k)
+                                                                             === token));
         if (owner) {
             //: %1 is the command, %2 the shortcut.
             message = qsTr("Already assigned · %1 · %2").arg(owner.title).arg(keys[0]);
@@ -152,7 +197,8 @@ Dialog {
     function reassign() {
         const owner = actions.find(a => a.binding === conflict);
         const token = identity(proposed);
-        if (!owner || !owner.keys.some(k => identity(k) === token) || !actions.some(a => a.binding === target)) {
+        if (!owner || !owner.keys.some(k => identity(k) === token) || !actions.some(a => a.binding
+                                                                                         === target)) {
             resetState();
             message = qsTr("Invalid shortcut profile");
             return;
@@ -171,18 +217,25 @@ Dialog {
         const key = Format.chord(event.key, event.modifiers);
         if (!key || event.isAutoRepeat)
             return;
-        const navigation = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Delete, Qt.Key_Insert, Qt.Key_Backspace, Qt.Key_Menu, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down];
-        if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && !(event.key >= Qt.Key_F1 && event.key <= Qt.Key_F35) && !navigation.includes(event.key)) {
+        const navigation = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Delete, Qt.Key_Insert,
+                            Qt.Key_Backspace, Qt.Key_Menu, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp,
+                            Qt.Key_PageDown, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down];
+        if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && !(
+                    event.key >= Qt.Key_F1 && event.key <= Qt.Key_F35) && !navigation.includes(
+                    event.key)) {
             message = qsTr("Use a modifier or a function key");
             return;
         }
         assign(recording, key);
     }
-    onOpened: {
+    onAboutToShow: {
         resetState();
         list.editedBinding = "";
         list.currentIndex = 0;
-        list.forceActiveFocus();
+    }
+    onOpened: {
+        if (!resetConfirm.visible && !preview)
+            list.forceActiveFocus();
     }
     onClosed: {
         resetState();
@@ -222,7 +275,9 @@ Dialog {
                         p.scheme = modelData;
                         editor.apply(p);
                     }
-                    text: modelData === "default" ? qsTr("Default") : modelData === "orthodox" ? qsTr("Orthodox") : modelData
+                    text: modelData === "default" ? qsTr("Default") : modelData === "orthodox" ? qsTr(
+                                                                                                     "Orthodox") :
+                                                                                                 modelData
                     objectName: "scheme-" + modelData
                     checked: editor.scheme === modelData
                 }
@@ -246,6 +301,12 @@ Dialog {
                     revealCurrent();
                 }
             }
+            Connections {
+                target: editor
+                function onCurrentChanged() {
+                    Qt.callLater(list.restoreEdited);
+                }
+            }
             onModelChanged: Qt.callLater(restoreEdited)
             onHeightChanged: Qt.callLater(revealCurrent)
             Keys.onShortcutOverride: event => {
@@ -256,7 +317,8 @@ Dialog {
                 if (editor.recording) {
                     event.accepted = true;
                     editor.capture(event);
-                } else if (currentItem && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
+                } else if (currentItem && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(
+                               event.key)) {
                     event.accepted = true;
                     currentItem.click();
                 }
@@ -267,25 +329,28 @@ Dialog {
             clip: true
             spacing: Theme.spaceXS
             activeFocusOnTab: true
-            model: editor.visible ? editor.actions : []
+            // Keep the focused delegate alive when command availability changes.
+            // Replacing the list on every focus change fed back into registry.actions.
+            model: editor.visible ? editor.actions.length : 0
             ScrollBar.vertical: ScrollBar {}
             delegate: ToolbarButton {
-                required property var modelData
                 required property int index
                 onClicked: {
                     editor.resetState();
-                    list.editedBinding = modelData.binding;
+                    list.editedBinding = editor.actions[index].binding;
                     list.currentIndex = index;
-                    editor.recording = modelData.binding;
+                    editor.recording = editor.actions[index].binding;
                     list.forceActiveFocus();
                 }
-                objectName: "binding-" + modelData.code
+                objectName: "binding-" + (editor.actions[index]?.code ?? "")
                 width: list.width - Theme.spaceL
                 activeFocusOnTab: ListView.isCurrentItem
                 checked: ListView.isCurrentItem
                 wrapText: true
                 textAlignment: Text.AlignLeft
-                text: modelData.title + "    " + (modelData.keys.join("  ·  ") || "—")
+                text: editor.actions[index] ? editor.actions[index].title + "    " + (
+                                                  editor.actions[index].keys.join("  ·  ") || "—") :
+                                              ""
             }
         }
         Label {
@@ -295,7 +360,9 @@ Dialog {
             textFormat: Text.PlainText
             color: editor.conflict ? Theme.error : Theme.onSurfaceVariant
             font.family: Theme.fontFamily
-            text: editor.message || (editor.recording ? qsTr("Press a shortcut or Escape to cancel") : qsTr("Select a command to change its shortcut"))
+            text: editor.message || (editor.recording ? qsTr(
+                                                            "Press a shortcut or Escape to cancel") :
+                                                        qsTr("Select a command to change its shortcut"))
             Accessible.role: Accessible.StaticText
         }
         Flow {
@@ -354,32 +421,82 @@ Dialog {
                 }
             }
             ToolbarButton {
-                onClicked: editor.apply({
-                    version: 1,
-                    scheme: "default",
-                    bindings: {}
-                })
+                onClicked: editor.dispatcher ? editor.dispatcher.dispatch("resetShortcuts") :
+                                               editor.resetProfile()
                 text: qsTr("Reset all")
                 objectName: "keyResetAll"
             }
             ToolbarButton {
-                onClicked: editor.request("export", JSON.stringify(editor.profile()))
+                onClicked: editor.dispatcher ? editor.dispatcher.dispatch("exportShortcuts") :
+                                               editor.exportProfile()
                 text: qsTr("Export")
                 objectName: "keyExport"
             }
             ToolbarButton {
-                onClicked: editor.request("import", "")
+                onClicked: editor.dispatcher ? editor.dispatcher.dispatch("importShortcuts") :
+                                               editor.importProfile()
                 text: qsTr("Import")
                 objectName: "keyImport"
             }
             ToolbarButton {
-                onClicked: editor.request("print", Format.shortcutSheet(editor.sheetRows()))
+                onClicked: editor.dispatcher ? editor.dispatcher.dispatch("printShortcutSheet") :
+                                               editor.printSheet()
                 text: qsTr("PDF")
                 objectName: "keyPdf"
             }
             ToolbarButton {
                 onClicked: editor.close()
                 text: qsTr("Close")
+            }
+        }
+    }
+    Dialog {
+        id: resetConfirm
+        onOpened: resetCancel.forceActiveFocus()
+        onClosed: Qt.callLater(() => {
+            if (editor.visible)
+                list.forceActiveFocus();
+        })
+        objectName: "keyResetConfirm"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+        width: Math.min(Theme.scaled(440), parent.width - Theme.space3XL)
+        padding: Theme.space2XL
+        standardButtons: Dialog.NoButton
+        background: Rectangle {
+            color: Theme.surfaceContainerHighest
+            radius: Theme.blobLargeRadius
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Reset all")
+                color: Theme.mOnSurface
+                wrapMode: Text.Wrap
+                font.family: Theme.fontFamily
+            }
+            GridLayout {
+                Layout.alignment: Qt.AlignRight
+                columns: resetCancel.implicitWidth + resetAccept.implicitWidth + columnSpacing
+                         <= resetConfirm.availableWidth ? 2 : 1
+                columnSpacing: Theme.spaceS
+                rowSpacing: Theme.spaceS
+                ToolbarButton {
+                    id: resetCancel
+                    onClicked: resetConfirm.close()
+                    objectName: "keyResetCancel"
+                    text: qsTr("Cancel")
+                }
+                ToolbarButton {
+                    id: resetAccept
+                    onClicked: editor.confirmReset()
+                    objectName: "keyResetConfirmButton"
+                    destructive: true
+                    text: qsTr("Reset all")
+                }
             }
         }
     }

@@ -155,7 +155,8 @@ Dialog {
                 objectName: "permanentDeleteConfirm"
                 destructive: true
                 text: qsTr("Delete forever")
-                enabled: dialog.writeAllowed && dialog.sourcesJson.length > 0 && dialog.sourcesJson !== "[]"
+                enabled: dialog.writeAllowed && dialog.sourcesJson.length > 0 && dialog.sourcesJson
+                         !== "[]"
             }
         }
     }

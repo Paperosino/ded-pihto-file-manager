@@ -52,7 +52,8 @@ Dialog {
         case 7:
             return qsTr("Permission denied.");
         case 8:
-            return qsTranslate("CopyReportDialog", "The NFS server restricts changes to file metadata.");
+            return qsTranslate("CopyReportDialog",
+                               "The NFS server restricts changes to file metadata.");
         default:
             return "";
         }

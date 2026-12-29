@@ -1,5 +1,22 @@
 use super::*;
 
+#[test]
+fn mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work() {
+    let mut model = PropertiesModelRust::default();
+    let sibling = model.cancellation.child_token();
+    let first = model.type_context();
+    let retry = model.type_context();
+    assert!(first.cancellation.is_cancelled(), "old MIME job remained live");
+    assert!(!retry.cancellation.is_cancelled(), "new MIME job inherited cancellation");
+    model.type_token.cancel();
+    assert!(retry.cancellation.is_cancelled(), "Stop did not reach MIME worker");
+    assert!(!sibling.is_cancelled(), "Stop cancelled a sibling operation");
+    let last = model.type_context();
+    drop(model);
+    assert!(last.cancellation.is_cancelled(), "MIME worker outlived its owner");
+    assert!(sibling.is_cancelled(), "detection detached the original dialog token");
+}
+
 #[tokio::test]
 async fn save_panic_after_stop_is_delivered_as_worker_failure() {
     for op in ["acl", "permissions"] {

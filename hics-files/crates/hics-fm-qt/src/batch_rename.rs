@@ -61,7 +61,7 @@ use hics_fm_core::{
     BatchMode, BatchRenameItem, BatchRenameSpec, BatchVerdict, CaseTransform, ConflictStrategy,
     DirGeneration, EntryName, Numbering, RenameScope, Uri, preview_batch_rename,
 };
-use hics_fm_ops::{BatchRenameEntry, OpId};
+use hics_fm_ops::{BatchRenameEntry, OpId, UndoState};
 use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsBackend};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, os::unix::ffi::OsStrExt, path::Path, pin::Pin, sync::Arc};
@@ -93,6 +93,7 @@ pub struct BatchRenameModelRust {
     create_folder_undo: bool,
     grouped_move: bool,
     lookup: u64,
+    startup: Option<crate::host_runtime::InitialUndo>,
     undo_id: Option<OpId>,
     redo_id: Option<OpId>,
     cancellation: CancellationToken,
@@ -119,6 +120,7 @@ impl Default for BatchRenameModelRust {
             create_folder_undo: false,
             grouped_move: false,
             lookup: 0,
+            startup: None,
             undo_id: None,
             redo_id: None,
             cancellation: CancellationToken::new(),
@@ -129,6 +131,34 @@ impl Default for BatchRenameModelRust {
     }
 }
 impl BatchRenameModelRust {
+    fn begin_apply(&mut self, replay: bool) -> OpContext {
+        self.cancellation.cancel();
+        let context = OpContext::new(DirGeneration(0));
+        self.cancellation = context.cancellation.clone();
+        self.busy = true;
+        self.applying = true;
+        self.undo_percent = if replay { 0 } else { -1 };
+        self.can_apply = false;
+        self.error = QString::default();
+        context
+    }
+
+    fn begin_lookup(
+        &mut self,
+        initial: Option<crate::host_runtime::InitialUndo>,
+    ) -> (u64, Option<crate::host_runtime::InitialUndo>) {
+        self.lookup = self.lookup.wrapping_add(1);
+        // Keep an unseen receiver only while the writer is running. A completed
+        // replay is valid for its original request, never for a later mutation.
+        self.startup = initial
+            .or_else(|| self.startup.take().filter(|rx| matches!(rx.has_changed(), Ok(false))));
+        (self.lookup, self.startup.clone())
+    }
+
+    fn accepts_lookup(&self, revision: i32, lookup: u64) -> bool {
+        self.revision == revision && !self.busy && self.lookup == lookup
+    }
+
     fn finish_apply(&mut self, interrupted: bool) {
         self.busy = false;
         self.applying = false;
@@ -149,6 +179,36 @@ impl Drop for BatchRenameModelRust {
         self.cancellation.cancel();
     }
 }
+
+async fn read_snapshot() -> Option<UndoState> {
+    tokio::task::spawn_blocking(|| {
+        let path = crate::operations::journal_path()?;
+        hics_fm_ops::Journal::undo_state(&path)
+    })
+    .await
+    .ok()?
+    .ok()
+}
+
+async fn restore_offer(
+    initial: Option<crate::host_runtime::InitialUndo>,
+    snapshot: impl std::future::Future<Output = Option<UndoState>>,
+) -> Option<UndoState> {
+    // Cleanup owns the exclusive lock and can outlive a snapshot's timeout.
+    // Wait for that worker to finish or drop its sender before retrying a read.
+    let replay = match initial {
+        Some(mut receiver) => receiver.changed().await.ok().map(|()| *receiver.borrow()),
+        None => None,
+    };
+    if let Some(engine) = crate::operations::active_engine() {
+        return engine.undo_state().await.ok();
+    }
+    if let Some(offer) = replay {
+        return offer;
+    }
+    tokio::time::timeout(std::time::Duration::from_secs(2), snapshot).await.ok().flatten()
+}
+
 impl qobject::BatchRenameModel {
     fn publish(mut self: Pin<&mut Self>) {
         self.as_mut().grouped_move_changed();
@@ -326,36 +386,17 @@ impl qobject::BatchRenameModel {
         self.as_mut().run(false, false);
     }
     fn restore_undo(mut self: Pin<&mut Self>) {
-        let lookup = self.rust().lookup.wrapping_add(1);
-        self.as_mut().rust_mut().lookup = lookup;
         let Some(runtime) = crate::runtime_handle() else { return };
         let qt = self.qt_thread();
         let revision = self.rust().revision;
+        let (lookup, initial) =
+            self.as_mut().rust_mut().begin_lookup(crate::host_runtime::take_initial_undo());
         runtime.spawn(async move {
             use hics_fm_ops::UndoKind;
-            let offer = if let Some(engine) = crate::operations::active_engine() {
-                let Ok(value) = engine.undo_state().await else { return };
-                value
-            } else {
-                let Ok(Ok(Ok(value))) = tokio::time::timeout(
-                    std::time::Duration::from_secs(2),
-                    tokio::task::spawn_blocking(|| {
-                        let path = crate::operations::journal_path()?;
-                        hics_fm_ops::Journal::undo_state(&path)
-                    }),
-                )
-                .await
-                else {
-                    return;
-                };
-                value
-            };
+            let Some(offer) = restore_offer(initial, read_snapshot()).await else { return };
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
-                if model.rust().revision != revision
-                    || model.rust().busy
-                    || model.rust().lookup != lookup
-                {
+                if !model.rust().accepts_lookup(revision, lookup) {
                     return;
                 }
                 {
@@ -410,16 +451,7 @@ impl qobject::BatchRenameModel {
         let restoring_trash = moving && self.rust().trash_undo;
         let creating = undo && self.rust().create_undo;
         let group = (undo || redo) && self.rust().grouped_move;
-        let context = OpContext::new(DirGeneration(0));
-        {
-            let mut rust = self.as_mut().rust_mut();
-            rust.cancellation = context.cancellation.clone();
-            rust.busy = true;
-            rust.applying = true;
-            rust.undo_percent = if undo || redo { 0 } else { -1 };
-            rust.can_apply = false;
-            rust.error = QString::default();
-        }
+        let context = self.as_mut().rust_mut().begin_apply(undo || redo);
         self.as_mut().publish();
         let qt = self.qt_thread();
         runtime.spawn(async move {
@@ -428,7 +460,9 @@ impl qobject::BatchRenameModel {
             let work = async {
                 #[cfg(test)]
                 crate::worker::progress_fault().await;
+                context.check()?;
                 let engine = crate::operations::engine().await?;
+                context.check()?;
                 if creating {
                     let id = op.ok_or_else(|| hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_undo", &[]).to_string()))?;
                     let (receipt, source) = engine.undo_create(id, context).await?;
@@ -436,7 +470,9 @@ impl qobject::BatchRenameModel {
                 }
                 if moving {
                     let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_receipt", &[]).to_string()))?;
-                    if !engine.is_grouped_move(id).await? {
+                    let grouped = engine.is_grouped_move(id).await?;
+                    context.check()?;
+                    if !grouped {
                         let last=engine.undo_move_selection(id,context,&mut restored).await?;
                         return Ok((last,std::mem::take(&mut restored)));
                     }
@@ -805,6 +841,111 @@ fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancelled_batch_undo_keeps_receipt_until_worker_finishes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut state = BatchRenameModelRust::default();
+        let id = OpId::new()?;
+        state.undo_id = Some(id);
+        state.can_undo = true;
+        let old = state.cancellation.clone();
+        let context = state.begin_apply(true);
+        assert!(old.is_cancelled(), "old preview still running");
+        state.cancellation.cancel();
+        assert!(
+            matches!(context.check(), Err(hics_fm_vfs::VfsError::Cancelled)),
+            "undo request did not receive Stop for receipt {id:?}"
+        );
+        assert!(state.busy && state.applying, "cancel claimed completion before delivery");
+        assert_eq!(state.undo_percent, 0);
+        state.finish_apply(false);
+        assert_eq!(state.undo_id, Some(id));
+        assert!(state.can_undo && !state.busy, "preflight cancellation lost retry");
+        state.begin_apply(true).check()?;
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn startup_undo_repeated_lookup_shares_locked_replay()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::{cell::Cell, time::Duration};
+        use tokio::time::timeout;
+
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        let writer = hics_fm_ops::Journal::open(&path, hics_fm_ops::Limits::default())?;
+        let mut model = BatchRenameModelRust::default();
+        let revision = model.revision;
+        let (sender, receiver) = tokio::sync::watch::channel(None);
+        let reads = Cell::new(0);
+        let snapshot = || async {
+            reads.set(reads.get() + 1);
+            hics_fm_ops::Journal::undo_state(&path).ok()
+        };
+        let (first, initial) = model.begin_lookup(Some(receiver));
+        let original = restore_offer(initial, snapshot());
+        tokio::pin!(original);
+        assert!(
+            timeout(Duration::from_secs(3), &mut original).await.is_err(),
+            "startup lookup ended before the second request"
+        );
+        let (second, pending) = model.begin_lookup(None);
+        let repeated = restore_offer(pending, snapshot());
+        tokio::pin!(repeated);
+        assert!(
+            timeout(Duration::from_secs(1), &mut repeated).await.is_err(),
+            "second lookup raced the exclusive journal lock"
+        );
+        assert_eq!(reads.get(), 0, "unexpected snapshot during cleanup");
+        drop(writer);
+        let state = hics_fm_ops::Journal::undo_state(&path)?;
+        sender.send(Some(state)).map_err(|_| "startup subscribers disconnected")?;
+        drop(sender);
+        let results = tokio::join!(original, repeated);
+        assert_eq!(results, (Some(state), Some(state)), "pending lookups lost startup state");
+        assert!(!model.accepts_lookup(revision, first), "stale result could publish twice");
+        assert!(model.accepts_lookup(revision, second), "latest request lost its result");
+        assert_eq!(reads.get(), 0, "successful replay reopened the journal");
+        let (_, later) = model.begin_lookup(None);
+        assert!(later.is_none(), "later mutation inherited the startup state");
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn startup_undo_survives_slow_cleanup() -> Result<(), Box<dyn std::error::Error>> {
+        use std::{cell::Cell, time::Duration};
+        use tokio::time::timeout;
+
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("undo.jsonl");
+        drop(hics_fm_ops::Journal::open(&path, hics_fm_ops::Limits::default())?);
+        let state = hics_fm_ops::Journal::undo_state(&path)?;
+        for success in [true, false] {
+            let (sender, receiver) = tokio::sync::watch::channel(None);
+            let reads = Cell::new(0);
+            let lookup = restore_offer(Some(receiver), async {
+                reads.set(reads.get() + 1);
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                Some(state)
+            });
+            tokio::pin!(lookup);
+            assert!(
+                timeout(Duration::from_secs(3), &mut lookup).await.is_err(),
+                "lookup returned before cleanup released the journal"
+            );
+            assert_eq!(reads.get(), 0, "snapshot competed with the startup writer");
+            if success {
+                sender.send(Some(state)).map_err(|_| "late startup offer lost")?;
+            } else {
+                drop(sender);
+            }
+            let result = timeout(Duration::from_secs(2), lookup).await?;
+            assert_eq!(result, Some(state), "lost Undo state after delayed cleanup");
+            assert_eq!(reads.get(), i32::from(!success), "unexpected number of snapshot retries");
+        }
+        Ok(())
+    }
 
     #[tokio::test]
     async fn batch_panic_ends_rollback_and_invalidates_receipts()

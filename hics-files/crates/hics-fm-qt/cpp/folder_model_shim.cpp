@@ -31,7 +31,9 @@ class RepeatedText {
     QString decoded;
 public:
     QString operator()(const ::rust::String& value) {
-        const std::string_view bytes(value.data(), value.size());
+        return decode({value.data(), value.size()});
+    }
+    QString decode(std::string_view bytes) {
         if (previous != bytes) {
             decoded = QString::fromUtf8(bytes.data(), static_cast<qsizetype>(bytes.size()));
             previous = bytes;
@@ -39,13 +41,39 @@ public:
         return decoded;
     }
 };
+
+// A Rust String is valid UTF-8. Only an exact ASCII leaf can be restored
+// from Latin-1 without decoding the two full strings on the GUI thread.
+constexpr std::string_view compactLeaf(std::string_view name, std::string_view uri, size_t limit) {
+    constexpr std::string_view fsi = "\xe2\x81\xa8", pdi = "\xe2\x81\xa9";
+    if (name.size() <= fsi.size() + pdi.size() || name.size() > limit + fsi.size() + pdi.size()
+        || name.substr(0, fsi.size()) != fsi
+        || name.substr(name.size() - pdi.size()) != pdi) return {};
+    name.remove_prefix(fsi.size());
+    name.remove_suffix(pdi.size());
+    if (uri.size() <= name.size() || uri[uri.size() - name.size() - 1] != '/'
+        || uri.substr(uri.size() - name.size()) != name) return {};
+    for (unsigned char ch : name)
+        if (ch >= 128 || ch == '/') return {};
+    return name;
+}
+
+static_assert(compactLeaf("abcx\u2069", "file:///x", 1).empty());
+static_assert(compactLeaf("\u2068xabc", "file:///x", 1).empty());
+static_assert(compactLeaf("\u2068x\u2069", "file:///y", 1).empty());
+static_assert(compactLeaf("\u2068z10.txt\u2069", "file:///a/z10.txt", 7) == "z10.txt");
+static_assert(compactLeaf("\u2068z10.txt\u2069", "file:///a/z10.txt", 6).empty());
+static_assert(compactLeaf("\u2068x\u2069", "file:///ax", 1).empty());
+static_assert(compactLeaf("\u2068a/b\u2069", "file:///a/b", 3).empty());
+static_assert(compactLeaf("\u2068я\u2069", "file:///я", 15).empty());
+static_assert(compactLeaf("\u2068a b\u2069", "file:///a%20b", 15).empty());
 } // namespace
 
 // PERF: scripts/compare-view-memory.py. Each publication owns a tiny ring,
 // so alternating MIME types can share a description without retaining a
 // global pool across directories, locales or icon theme changes.
 struct FolderModelShim::BatchText {
-    RepeatedText kind, mime, icon, badge, type;
+    RepeatedText kind, mime, icon, badge, type, directory;
     std::array<std::shared_ptr<const Description>, 8> recent{};
     size_t cursor = 0;
 
@@ -64,26 +92,21 @@ struct FolderModelShim::BatchText {
     }
 
     CachedRow project(const UiRow& row) {
-        auto name = text(row.name);
-        auto path = text(row.uri);
-        // Share only after proving an exact round trip.
-        const auto slash = path.lastIndexOf(u'/');
-        const bool compact = row.name_hex.size() == 0 && slash >= 0 && name.size() > 2
-            && name.front() == QChar(0x2068) && name.back() == QChar(0x2069)
-            && QStringView(name).sliced(1, name.size() - 2) == QStringView(path).sliced(slash + 1);
         CachedRow::Label label;
         QString prefix;
         CachedRow::Leaf leaf;
-        // Only ASCII between the two three-byte isolates has exactly four extra bytes.
-        if (compact && row.name.size() == static_cast<size_t>(name.size()) + 4
-            && row.name.size() - 6 <= leaf.bytes.size()) {
-            leaf.size = static_cast<quint8>(row.name.size() - 6);
-            std::copy_n(row.name.data() + 3, leaf.size, leaf.bytes.begin());
+        const std::string_view uri(row.uri.data(), row.uri.size());
+        const auto bytes = row.name_hex.size() == 0
+            ? compactLeaf({row.name.data(), row.name.size()}, uri, leaf.bytes.size())
+            : std::string_view{};
+        if (!bytes.empty()) {
+            leaf.size = static_cast<quint8>(bytes.size());
+            std::copy_n(bytes.data(), leaf.size, leaf.bytes.begin());
             label = leaf;
-            prefix = path.left(slash + 1);
+            prefix = directory.decode(uri.substr(0, uri.size() - bytes.size()));
         } else {
             label = std::make_shared<const CachedRow::Literal>(
-                CachedRow::Literal{std::move(name), std::move(path)});
+                CachedRow::Literal{text(row.name), text(row.uri)});
         }
         return {std::move(label), describe(row, std::move(prefix)),
                 row.id, row.size, row.modified, row.allocated, row.modified_nsec,
@@ -133,7 +156,27 @@ QString hics_mime_description(const QString& mime) {
     return description == mime || description == type.name() ? QString{} : description;
 }
 
+// REQ-UX-003: reserve 25 ms for layout and presentation before the 200 ms deadline.
+// Use the original request time, including directory resolution before listingActive.
+void FolderModelShim::arm_listing_feedback(int32_t elapsedMs) {
+    constexpr int revealMs = 175;
+    stop_listing_feedback();
+    m_listingDelay.start(revealMs - std::clamp<int>(elapsedMs, 0, revealMs));
+}
+
+void FolderModelShim::stop_listing_feedback() {
+    m_listingDelay.stop();
+    if (std::exchange(m_listingFeedbackDue, false))
+        emit listingFeedbackDueChanged();
+}
+
 FolderModelShim::FolderModelShim(QObject* parent) : QAbstractListModel(parent) {
+    m_listingDelay.setSingleShot(true);
+    m_listingDelay.setTimerType(Qt::PreciseTimer);
+    connect(&m_listingDelay, &QTimer::timeout, this, [this] {
+        m_listingFeedbackDue = true;
+        emit listingFeedbackDueChanged();
+    });
 #ifdef HICS_MODEL_TESTER
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_OUTPUT")) {
         new QAbstractItemModelTester(this, QAbstractItemModelTester::FailureReportingMode::Fatal, this);
@@ -573,6 +616,13 @@ void FolderModelShim::append_rows(::rust::Slice<const UiRow> rows) {
         m_rows.append(shared.project(row));
     }
     if (qEnvironmentVariableIntValue("HICS_FM_TEST_LIST_BATCHES") == 1 && objectName() == "folderModel") {
+        int position = first;
+        for (const auto& row : rows) {
+            const auto item = index(position++, 0);
+            if (data(item, NameRole).toString() != BatchText::text(row.name)
+                || data(item, UriRole).toString() != BatchText::text(row.uri))
+                qFatal("published name or URI differs from the source row");
+        }
         qInfo("LIST_BATCH %d %d", first, count() - first);
         if (first == 0 && (!data(index(0,0), IsDirectoryRole).toBool()
             || !data(index(0,0), SizeBytesRole).toString().isEmpty()

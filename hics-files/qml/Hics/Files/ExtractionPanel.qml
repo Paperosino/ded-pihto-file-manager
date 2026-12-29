@@ -8,7 +8,7 @@ import Hics.Native
 ColumnLayout {
     id: panel
     required property var owner
-    required property bool selectionMenuVisible
+    property bool selectionMenuVisible: false
     property bool pendingPasswordFocus: false
     property var report: ({})
     property bool expanded: false

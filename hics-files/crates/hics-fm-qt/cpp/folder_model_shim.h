@@ -4,6 +4,7 @@
 #include <QStringList>
 #include "deferred_files.h"
 #include <QMetaObject>
+#include <QTimer>
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QString>
@@ -27,11 +28,15 @@ struct SelectionChange;
 class FolderModelShim : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(bool listingFeedbackDue READ listingFeedbackDue NOTIFY listingFeedbackDueChanged)
     Q_PROPERTY(bool clipboardBusy READ clipboardBusy NOTIFY clipboardChanged)
     Q_PROPERTY(QString clipboardError READ clipboardError NOTIFY clipboardChanged)
 public:
     explicit FolderModelShim(QObject* parent = nullptr);
     ~FolderModelShim() override;
+    bool listingFeedbackDue() const { return m_listingFeedbackDue; }
+    void arm_listing_feedback(int32_t elapsedMs);
+    void stop_listing_feedback();
     bool clipboardBusy() const { return m_clipboardBusy; }
     QString clipboardError() const { return m_clipboardError; }
     Q_INVOKABLE void bindAccessibleView(QObject *view);
@@ -60,10 +65,13 @@ public:
     void update_selection(::rust::Slice<const SelectionChange> changes);
     void append_rows(::rust::Slice<const UiRow> rows);
 signals:
+    void listingFeedbackDueChanged();
     void countChanged();
     void clipboardChanged();
     void filesCopiedToClipboard(int count);
 private:
+    QTimer m_listingDelay;
+    bool m_listingFeedbackDue = false;
     QMetaObject::Connection m_selectionToOwner, m_selectionFromOwner;
     struct Description {
         QString kindId, mime, icon, linkBadge, typeDescription, nameHex, prefix;

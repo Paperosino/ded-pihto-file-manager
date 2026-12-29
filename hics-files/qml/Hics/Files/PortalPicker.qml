@@ -25,8 +25,8 @@ ApplicationWindow {
             return;
         }
         activePicker = factory.createObject(contentItem, {
-            input: input
-        });
+                                                input: input
+                                            });
         if (!activePicker) {
             portalProvider.finish(input.token, [], true);
             return;
@@ -67,7 +67,10 @@ ApplicationWindow {
             id: picker
             required property var input
             readonly property bool saving: !!input.save
-            readonly property string targetUri: saving && nameField.text.length && currentUri.length ? portalProvider.saveUri(currentUri, nameField.text) : ""
+            readonly property string targetUri: saving && nameField.text.length
+                                                && currentUri.length ? portalProvider.saveUri(
+                                                                           currentUri,
+                                                                           nameField.text) : ""
             property list<string> resultUris: []
             onTargetUriChanged: replaceConsent.checked = false
             onPicked: uris => {
@@ -87,10 +90,14 @@ ApplicationWindow {
             objectName: "portalPicker"
             controlPrefix: "portalPicker"
             localOnly: true
-            mode: saving || input.directory ? FilePicker.SelectFolder : input.multiple ? FilePicker.OpenFiles : FilePicker.OpenFile
+            mode: saving || input.directory ? FilePicker.SelectFolder : input.multiple ? FilePicker.OpenFiles :
+                                                                                         FilePicker.OpenFile
             startDirectory: input.currentFolder ?? ""
             confirmText: saving ? qsTr("Save") : foldersOnly ? qsTr("Select folder") : qsTr("Open")
-            confirmationAllowed: !saving || (targetUri.length > 0 && !nameField.inputMethodComposing && !namePaste.confirmationBlocked && replaceConsent.checked)
+            confirmationAllowed: !saving || (targetUri.length > 0 &&
+                                             !nameField.inputMethodComposing &&
+                                             !namePaste.confirmationBlocked
+                                             && replaceConsent.checked)
             width: parent ? parent.width - Theme.spaceXL : host.width
             height: parent ? parent.height - Theme.spaceXL : host.height
             header: ColumnLayout {
@@ -103,7 +110,8 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.space2XL
                     Layout.topMargin: Theme.spaceXL
                     //: %1 is the application ID verified by the desktop portal.
-                    text: picker.input.appId ? qsTr("Requested by %1").arg(picker.input.appId) : qsTr("Local application")
+                    text: picker.input.appId ? qsTr("Requested by %1").arg(picker.input.appId) :
+                                               qsTr("Local application")
                     textFormat: Text.PlainText
                     font.pixelSize: Theme.fontBodyMedium
                     elide: Text.ElideMiddle
@@ -169,7 +177,8 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.space2XL
                     Layout.rightMargin: Theme.space2XL
-                    visible: picker.saving && !!nameField.text && !!picker.currentUri && !picker.targetUri
+                    visible: picker.saving && !!nameField.text && !!picker.currentUri &&
+                             !picker.targetUri
                     text: qsTr("Enter a valid file name without slashes.")
                     textFormat: Text.PlainText
                     color: Theme.error

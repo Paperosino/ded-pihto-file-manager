@@ -419,11 +419,9 @@ mod tests {
         });
         let snapshot = views.snapshot();
         // LOCK: Test owner and observer mutate the same live policy snapshot.
-        let state = Arc::new(Mutex::new(super::super::RuntimeStore {
-            views,
-            protected: BTreeSet::new(),
-            session: Default::default(),
-        }));
+        let mut runtime = super::super::RuntimeStore::with_places(BTreeSet::new());
+        runtime.views = views;
+        let state = Arc::new(Mutex::new(runtime));
         let observed = state.clone();
         let (sender, mut receiver) = tokio::sync::watch::channel(BTreeSet::new());
         let guard = start_with(source, move |places| {

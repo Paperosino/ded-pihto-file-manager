@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sys
 
+import command_effects
 import keymap
 import km
 
@@ -26,6 +27,8 @@ def check(run, run_id, app):
         keymap.check_routes(cases, run / suite, basic)
         if not basic and log.decode().splitlines().count(keymap.qt_marker(cases)) != 1:
             raise ValueError("missing or duplicate Qt key map result")
+        if not basic and log.decode().splitlines().count(command_effects.MARKER) != 1:
+            raise ValueError("missing or duplicate command effect verification")
     km.validate(run / "km", run_id, app)
 
 

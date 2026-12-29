@@ -14,8 +14,8 @@ Dialog {
     property Item returnFocusItem
     property bool acceptedChoice: false
     // REQ-A11Y-016: a conflict asks for a decision, so it is named as an alert.
-    readonly property string accessibleName: dialog.executionChoice ? qsTr("Executable file") :
-                                                                     qsTr("Choose an application")
+    readonly property string accessibleName: dialog.executionChoice ? qsTr("Executable file") : qsTr(
+                                                                          "Choose an application")
     readonly property bool executionChoice: dialog.execChoice || dialog.launchOnly
     signal choose
     signal openDocument
@@ -47,21 +47,25 @@ Dialog {
     function message() {
         if (executionChoice && foreignOwner) {
             //: %1 is a displayed file or folder name, %2 is the owner UID.
-            return qsTr("The file \"%1\" belongs to another user (UID %2). Launching it runs code on your behalf. Confirm with the owner before launching.").arg(
+            return qsTr(
+                        "The file \"%1\" belongs to another user (UID %2). Launching it runs code on your behalf. Confirm with the owner before launching.").arg(
                         Format.displayName(fileName)).arg(ownerId);
         }
         if (executionChoice) {
             //: %1 is a displayed file or folder name.
-            return qsTr("The file \"%1\" is executable. Launch it or open it as a document? The choice is remembered for this session.").arg(
+            return qsTr(
+                        "The file \"%1\" is executable. Launch it or open it as a document? The choice is remembered for this session.").arg(
                         Format.displayName(fileName));
         }
         if (foreignOwner) {
             //: %1 is a displayed file or folder name, %2 is the owner UID.
-            return qsTr("The file \"%1\" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.").arg(
+            return qsTr(
+                        "The file \"%1\" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.").arg(
                         Format.displayName(fileName)).arg(ownerId);
         }
         //: %1 is a displayed file or folder name.
-        return qsTr("The file \"%1\" may contain commands. Open it in an application you trust.").arg(
+        return qsTr(
+                    "The file \"%1\" may contain commands. Open it in an application you trust.").arg(
                     Format.displayName(fileName));
     }
     header: Label {

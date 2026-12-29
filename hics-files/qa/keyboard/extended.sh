@@ -7,6 +7,10 @@ for suite in grouping projections tabs search picker split preview template rege
     bash "qa/keyboard/$suite.sh" "$1" "$2/$suite"
 done
 bash qa/keyboard/preview.sh "$1" "$2/navigation" navigation
+for mode in history history-columns commands; do
+    bash qa/keyboard/preview.sh "$1" "$2/$mode" "$mode"
+done
+bash qa/keyboard/surfaces.sh "$1" "$2/bookmarks" bookmarks
 bash qa/keyboard/routes.sh "$1" "$2/ancestors" ancestors
 bash qa/keyboard/routes.sh "$1" "$2/transfers" transfers
 TMPDIR=$(realpath "$2") QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QSG_RENDER_LOOP=basic QML_DISABLE_DISK_CACHE=1 \

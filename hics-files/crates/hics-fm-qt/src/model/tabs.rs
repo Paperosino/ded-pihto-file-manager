@@ -145,13 +145,14 @@ impl qobject::FolderModel {
             model.selection_seen_revision = None;
             model.selection.clear();
             model.filter.clear();
-            model.published_filter = Arc::default();
+            // Only a new tab reusing the very same unfiltered listing can
+            // keep an in-flight automatic refresh. Never carry its receipts.
+            if !reuse || !model.refreshing || model.manual_refresh_active {
+                model.published_filter = Arc::default();
+            }
             model.highlights = None;
         }
         if reuse {
-            // Keep the watcher, generation and row IDs together. Replacing
-            // published_filter above invalidates an in-flight refresh via
-            // Arc::ptr_eq; its completion schedules a scan for the new owner.
             self.as_mut().rust_mut().history.visit(uri.clone());
             self.as_mut().set_can_back(false);
             self.as_mut().set_can_forward(false);

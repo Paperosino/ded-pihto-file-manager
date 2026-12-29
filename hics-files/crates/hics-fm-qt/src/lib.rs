@@ -12,12 +12,12 @@ mod copy_job;
 mod copy_sources;
 mod index_search;
 mod pools;
-pub use pools::blocking_limit;
+pub use pools::{blocking_limit, initialize_pools};
 mod index_worker;
 pub use hics_fm_backend_archive::archive_process;
 pub use hics_fm_backend_archive::mount_runtime::sweep as sweep_archive_mounts;
 pub use hics_fm_search::document_process;
-pub use index_worker::index_process;
+pub use index_worker::{index_process, index_process_from_environment};
 mod model;
 mod mount_signals;
 pub use mount_signals::monitor_mounts;
@@ -84,10 +84,9 @@ pub async fn initialize_view_state() -> std::io::Result<()> {
     if qt_profile::current().is_none() {
         return Err(std::io::Error::other("persistent views require an explicit Qt profile"));
     }
-    let providers = tokio::task::spawn_blocking(|| {
-        hics_fm_backend_local::initialize_watch_budget();
-        model::view_provider::initialize();
-    });
+    // The local backend loads inotify limits on a blocking worker before its
+    // first watch. Neither startup read needs those limits to construct QML.
+    let providers = tokio::task::spawn_blocking(model::view_provider::initialize);
     finish_startup_reads(providers, view_store::initialize()).await
 }
 

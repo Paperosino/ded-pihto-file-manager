@@ -546,7 +546,10 @@ mod tests {
         let cancelled = super::CancellationToken::new();
         cancelled.cancel();
         assert!(save(&cancelled).is_none(), "cancelled save reported success");
-        assert!(!config.join("hics-fm/searches.toml").exists(), "cancelled save wrote a file");
+        hics_fm_test_fs::assert_absent!(
+            config.join("hics-fm/searches.toml"),
+            "cancelled save wrote a file"
+        );
         assert!(save(&super::CancellationToken::new()).is_some(), "fresh retry failed");
         let data = std::fs::read_to_string(config.join("hics-fm/searches.toml"))?;
         assert_eq!(data.matches("needle").count(), 1);

@@ -80,8 +80,14 @@ mod qobject {
         #[cxx_name = "loadSavedReport"]
         fn load_saved_report(self: Pin<&mut CopyJob>);
         #[qinvokable]
+        #[cxx_name = "cancelReportLoad"]
+        fn cancel_report_load(self: Pin<&mut CopyJob>);
+        #[qinvokable]
         #[cxx_name = "saveReport"]
         fn save_report(self: Pin<&mut CopyJob>);
+        #[qinvokable]
+        #[cxx_name = "cancelReportSave"]
+        fn cancel_report_save(self: Pin<&mut CopyJob>);
         #[qinvokable]
         #[cxx_name = "loadReportPage"]
         fn load_report_page(self: Pin<&mut CopyJob>, page: i32, problems: bool);
@@ -174,6 +180,8 @@ pub struct CopyJobRust {
     page_serial: u64,
     pending_page: Option<(i32, bool, String, u64)>,
     page_cancellation: CancellationToken,
+    save_cancellation: CancellationToken,
+    load_cancellation: CancellationToken,
     report_pages: Option<Arc<crate::report_pages::ReportPages>>,
     last_report: Option<Arc<Value>>,
     report_serial: u64,
@@ -210,17 +218,12 @@ struct Report {
     /// Which warning the interface shows: "short", "unknown", "unreadable" or empty
     /// (REQ-OPS-948). A kind rather than text, so the message is translated in one place.
     space_warning_kind: String,
-    /// How many objects were written without a staging file (REQ-OPS-951).
-    ///
-    /// The interface names these, because "3 of 5 copied" hides that one of them may be
-    /// incomplete after an interruption.
+    /// REQ-OPS-951. Name unstaged copies in the UI because an interruption
+    /// can leave them incomplete even when the completed count looks correct.
     direct_copies: usize,
     uncertain_direct: Option<(String, u64)>,
-    /// The mode this copy will run in: "safe" or "direct" (REQ-OPS-955).
-    ///
-    /// It starts at "safe" because staging is what the product does unless the measurement
-    /// says otherwise: an empty value would read as "unknown" for every copy that never
-    /// reached the space check.
+    /// REQ-OPS-955. Default to "safe" until measurement selects "direct".
+    /// An empty value would show "unknown" before the space check.
     copy_safety: String,
     created_targets: Vec<(String, hics_fm_vfs::LocalIdentity)>,
     undo_op: Option<hics_fm_ops::OpId>,
@@ -264,6 +267,8 @@ impl Drop for CopyJobRust {
         self.probe.cancel();
         self.cancellation.cancel();
         self.page_cancellation.cancel();
+        self.save_cancellation.cancel();
+        self.load_cancellation.cancel();
     }
 }
 impl Default for Report {
@@ -479,6 +484,10 @@ impl ConflictPolicy {
 // Prepared off the GUI thread from all results, independent of preview and paging.
 // An oversized export must never silently copy just the first few errors.
 fn report_errors(archive: &Value) -> String {
+    report_errors_until(archive, &|| false)
+}
+
+fn report_errors_until(archive: &Value, cancelled: &dyn Fn() -> bool) -> String {
     const LIMIT: usize = 4 * 1024 * 1024;
     let mut text = String::new();
     let reason = archive
@@ -491,6 +500,9 @@ fn report_errors(archive: &Value) -> String {
     }
     text.push_str(reason);
     for row in archive.get("results").and_then(|v| v.as_array()).into_iter().flatten() {
+        if cancelled() {
+            return String::new();
+        }
         if row.get("status").and_then(Value::as_str) != Some("error") {
             continue;
         }

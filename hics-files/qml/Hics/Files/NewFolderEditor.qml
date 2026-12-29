@@ -205,8 +205,9 @@ Rectangle {
             selectNameAll();
     }
     function submit(direction = 0, savedSelection = null) {
-        if (filenamePaste.confirmationBlocked || directoryModel.volumeReadOnly || directoryModel.creatingDirectory
-                || continuationPending || nameField.inputMethodComposing)
+        if (filenamePaste.confirmationBlocked || directoryModel.volumeReadOnly
+                || directoryModel.creatingDirectory || continuationPending
+                || nameField.inputMethodComposing)
             return;
         if (renameMode) {
             // Admission can synchronously make the field read-only. Capture the
@@ -572,9 +573,9 @@ Rectangle {
 
             symbol: "check"
             compact: true
-            enabled: !filenamePaste.confirmationBlocked && !editor.directoryModel.volumeReadOnly
-                     && !editor.directoryModel.creatingDirectory
-                     && !editor.continuationPending && nameField.text.length > 0
+            enabled: !filenamePaste.confirmationBlocked && !editor.directoryModel.volumeReadOnly &&
+                     !editor.directoryModel.creatingDirectory && !editor.continuationPending
+                     && nameField.text.length > 0
         }
         ToolbarButton {
             onClicked: editor.cancelRequested()

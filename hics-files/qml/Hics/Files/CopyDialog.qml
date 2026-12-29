@@ -88,14 +88,13 @@ Dialog {
 
     // A report may outlive its selection refresh. Never dismiss a later job.
     function finishPaste(ticket) {
-        if (!ticket || ticket !== automaticPaste || !visible || job.busy ||
-                !ticket.view || ticket.view !== returnFocusItem ||
-                ticket.view.activeDirectoryModel !== ticket.model ||
-                ticket.view.selectionCount !== pasteSourceCount || !pasteSourceCount)
+        if (!ticket || ticket !== automaticPaste || !visible || job.busy || !ticket.view
+                || ticket.view !== returnFocusItem || ticket.view.activeDirectoryModel
+                !== ticket.model || ticket.view.selectionCount !== pasteSourceCount ||
+                !pasteSourceCount)
             return;
-        if (report.phase === 3 && report.processed === report.total &&
-                report.copied === pasteSourceCount && !report.failed && !report.skipped &&
-                !report.warnings && !report.error)
+        if (report.phase === 3 && report.processed === report.total && report.copied === pasteSourceCount
+                && !report.failed && !report.skipped && !report.warnings && !report.error)
             close();
     }
     property bool waitingForScan: false
@@ -157,7 +156,10 @@ Dialog {
         exceptions = exceptions.includes(index) ? exceptions.filter(i => i !== index) : exceptions.concat(
                                                       [index]);
     }
-    function submit(automatic) {
+    function submit() {
+        return submitWithPolicy(false);
+    }
+    function submitWithPolicy(automatic) {
         if (!automatic)
             automaticPaste = null;
         waitingForScan = false;
@@ -208,7 +210,10 @@ Dialog {
         job.startFrozen(key, target, snapshot, "portal", false, true);
         return true;
     }
-    function startPaste(sources, target, targetSnapshot, links, count, ticket) {
+    function startPaste(sources, target, targetSnapshot, links) {
+        return startPasteWithTicket(sources, target, targetSnapshot, links, 0, null);
+    }
+    function startPasteWithTicket(sources, target, targetSnapshot, links, count, ticket) {
         if (job.busy || destination.creatingDirectory)
             return false;
         showFor(sources, target, true);
@@ -231,7 +236,7 @@ Dialog {
     // Recheck the live scan after the binding has settled and after cancellation.
     function submitScannedDrop() {
         if (visible && waitingForScan && !job.busy && conflicts !== null && !conflicts.length)
-            submit(true);
+            submitWithPolicy(true);
     }
     function showComparison(index) {
         pairIndex = index;

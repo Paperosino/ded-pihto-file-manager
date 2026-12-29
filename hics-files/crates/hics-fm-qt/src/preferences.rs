@@ -9,6 +9,7 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qproperty(bool, can_cancel_save, cxx_name = "canCancelSave", READ, NOTIFY)]
         #[qproperty(QString, size_units, cxx_name = "sizeUnits", READ, NOTIFY)]
         #[qproperty(i32, scroll_limit, cxx_name = "scrollLimit", READ, NOTIFY)]
         #[qproperty(bool, single_click_open, cxx_name = "singleClickOpen", READ, NOTIFY)]
@@ -78,6 +79,9 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "removeRenamePreset"]
         fn remove_rename_preset(self: Pin<&mut PreferencesModel>, name: QString);
+        #[qinvokable]
+        #[cxx_name = "cancelPreferenceSave"]
+        fn cancel_preference_save(self: Pin<&mut PreferencesModel>);
         /// Load (or retry loading) config.toml asynchronously.
         #[qinvokable]
         fn initialize(self: Pin<&mut PreferencesModel>);
@@ -150,6 +154,7 @@ use std::{
     path::{Path, PathBuf},
     pin::Pin,
 };
+use tokio_util::sync::CancellationToken;
 use toml_edit::{DocumentMut, value};
 
 use persistence::*;
@@ -167,6 +172,8 @@ const L2_CODEC: &str = "org.hics.files.thumbs.l2_codec";
 
 /// Projection of one application-owned preference store, shared by all panels.
 pub struct PreferencesModelRust {
+    can_cancel_save: bool,
+    write_token: CancellationToken,
     reading_reports: bool,
     bindings_json: QString,
     rename_presets_json: QString,
@@ -241,9 +248,32 @@ type Policies =
     (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, bool, i32, i32, DesktopPolicy);
 type LoadedConfig = (Policies, Option<String>);
 
+// Timing out a blocking writer could report failure before its rename commits.
+async fn finish_worker<T>(
+    task: tokio::task::JoinHandle<Result<T, Failure>>,
+    writing: bool,
+) -> Result<T, Failure> {
+    if writing {
+        task.await
+    } else {
+        tokio::time::timeout(std::time::Duration::from_secs(2), task)
+            .await
+            .unwrap_or_else(|_| Ok(Err(Failure::new("worker", "timeout"))))
+    }
+    .unwrap_or_else(|error| Err(Failure::new("worker", error)))
+}
+
+impl Drop for PreferencesModelRust {
+    fn drop(&mut self) {
+        self.write_token.cancel();
+    }
+}
+
 impl Default for PreferencesModelRust {
     fn default() -> Self {
         Self {
+            can_cancel_save: false,
+            write_token: CancellationToken::new(),
             reading_reports: false,
             bindings_json: QString::from("{}"),
             rename_presets_json: QString::from("[]"),
@@ -378,24 +408,48 @@ impl qobject::PreferencesModel {
         }
         self.as_mut().start_presets(Some((name.to_string(), None)));
     }
+    fn cancel_preference_save(self: Pin<&mut Self>) {
+        if self.rust().can_cancel_save {
+            self.rust().write_token.cancel();
+        }
+    }
+
+    fn begin_save(mut self: Pin<&mut Self>) -> CancellationToken {
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().write_token = token.clone();
+        self.as_mut().rust_mut().can_cancel_save = true;
+        self.as_mut().can_cancel_save_changed();
+        token
+    }
+
+    fn end_save(mut self: Pin<&mut Self>) {
+        if self.rust().can_cancel_save {
+            self.as_mut().rust_mut().can_cancel_save = false;
+            self.as_mut().can_cancel_save_changed();
+        }
+    }
+
     fn start_presets(mut self: Pin<&mut Self>, change: Option<(String, Option<String>)>) {
         let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         self.as_mut().rust_mut().busy = true;
         self.as_mut().busy_changed();
+        let writing = change.is_some();
+        let token = writing.then(|| self.as_mut().begin_save());
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                tokio::task::spawn_blocking(move || rename_presets(change)),
-            )
-            .await
-            .unwrap_or_else(|_| Ok(Err(Failure::new("worker", "timeout"))))
-            .unwrap_or_else(|error| Err(Failure::new("worker", error)));
+            let task = tokio::task::spawn_blocking(move || {
+                rename_presets(change, &|| {
+                    token.as_ref().is_some_and(CancellationToken::is_cancelled)
+                })
+            });
+            let result = finish_worker(task, writing).await;
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
+                model.as_mut().end_save();
                 match result {
+                    Err(error) if error.code == "cancelled" => {},
                     Ok(presets) => {
                         model.as_mut().rust_mut().rename_presets_json = QString::from(&presets);
                         model.as_mut().rust_mut().error = QString::default();
@@ -528,30 +582,25 @@ impl qobject::PreferencesModel {
         };
         self.as_mut().rust_mut().busy = true;
         self.as_mut().busy_changed();
+        let token = requested.map(|_| self.as_mut().begin_save());
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let task = tokio::task::spawn_blocking(move || {
                 let path = config_path()
                     .ok_or_else(|| Failure::new("read", "no absolute configuration directory"))?;
                 match requested {
-                    Some(change) => save_setting(&path, change).map(|values| (values, None)),
+                    Some(change) => save_setting_until(&path, change, &|| {
+                        token.as_ref().is_some_and(CancellationToken::is_cancelled)
+                    })
+                    .map(|values| (values, None)),
                     None => load_config(&path),
                 }
             });
-            // Dropping a blocking task on timeout cannot cancel an atomic rename.
-            // Never report a failed consent change while it can still commit.
-            let result =
-                if matches!(requested, Some(Change::Telemetry(_) | Change::AutoMount(_))) {
-                    task.await
-                } else {
-                    tokio::time::timeout(std::time::Duration::from_secs(2), task)
-                        .await
-                        .unwrap_or_else(|_| Ok(Err(Failure::new("worker", "timeout"))))
-                }
-                .unwrap_or_else(|error| Err(Failure::new("worker", error)));
+            let result = finish_worker(task, requested.is_some()).await;
             // The Qt queue's weak owner prevents callbacks into a destroyed engine.
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
+                model.as_mut().end_save();
                 model.as_mut().finish(result, requested.is_none())
             }));
         });
@@ -560,6 +609,7 @@ impl qobject::PreferencesModel {
     fn finish(mut self: Pin<&mut Self>, result: Result<LoadedConfig, Failure>, loading: bool) {
         let previously_enabled = *self.auto_mount_removable();
         match result {
+            Err(error) if error.code == "cancelled" => {},
             Ok((
                 (
                     single_click,

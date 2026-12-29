@@ -11,7 +11,7 @@ targets against keyboard routes declared in QML:
 * standard-control activation is reported in a separate STANDARD_CONTROL
   category after checking focusPolicy, activeFocusOnTab and enabled; it is
   never silently mixed into proven keyboard routes;
-* the 29 §13 rows from tests/keyboard/EXCEPTIONS.md are known GAPS, not
+* the 18 §13 rows from tests/keyboard/EXCEPTIONS.md are known GAPS, not
   coverage.  They are printed as GAP EXCEPTION and are not counted as
   approved.
 
@@ -42,7 +42,7 @@ from pathlib import Path
 QML_DIR = Path("qml/Hics/Files")
 EXCEPTIONS_FILE = Path("tests/keyboard/EXCEPTIONS.md")
 EXPECTED_QML_FILES = 67
-EXPECTED_EXCEPTIONS = 29
+EXPECTED_EXCEPTIONS = 18
 
 KEYWORDS = {
     "if", "for", "while", "switch", "catch", "function", "return", "typeof",
@@ -147,16 +147,11 @@ DIALOG_STANDARD_METHODS = {
 # The first entry is used by the self-test; the remaining entries cover the
 # concrete QML spellings found in the current tree.
 EXCEPTION_METHODS: dict[int, tuple[str, ...]] = {
-    10: ("emptyAll", "clearTrash", "emptyTrash"),
-    39: ("historyList", "showHistory", "historyMenu"),
     45: ("hardRefresh", "reloadHard", "requestHardRefresh", "refreshHard"),
     60: ("focusPreview", "previewFocus", "showPreviewPanel"),
     70: ("previewPanel", "togglePreviewPanel"),
     71: ("terminalPanel", "showTerminal", "toggleTerminal"),
     76: ("createLink", "linkSelected", "makeLink"),
-    77: ("createTar", "createAesZip", "createArchive"),
-    86: ("helpItem", "whatsThis", "itemHelp"),
-    87: ("appMenu", "applicationMenu", "openApplicationMenu"),
     96: ("blockSelection", "visualBlock"),
     97: ("commandLine", "exCommand"),
     98: ("setMark", "markDocument"),
@@ -169,13 +164,7 @@ EXCEPTION_METHODS: dict[int, tuple[str, ...]] = {
     116: ("toggleNode", "toggleExpanded", "toggleTree"),
     117: ("folderSize", "calculateFolderSize", "measureFolder"),
     118: ("refreshThumbnails", "recalculateThumbnails"),
-    120: ("themeMode", "switchTheme", "requestThemeMode"),
-    121: ("compactRows", "toggleDensity", "requestCompactRows"),
     122: ("copyErrorList", "copyReportErrors", "copyErrors"),
-    123: ("exportBindings", "exportShortcuts", "exportProfile"),
-    124: ("importBindings", "importShortcuts", "importProfile"),
-    125: ("resetBindings", "resetShortcuts", "resetProfile"),
-    126: ("print", "printSheet"),
 }
 EXTRA_EXCEPTION_ALIASES: dict[int, tuple[str, ...]] = {
     70: ("quickView", "showQuickView"),
@@ -1245,7 +1234,7 @@ def run_self_tests(exceptions: dict[int, ExceptionRow]) -> list[str]:
         else:
             exception_gap_count += 1
     check(
-        "exceptions-29-gap",
+        f"exceptions-{EXPECTED_EXCEPTIONS}-gap",
         not exception_failures and exception_gap_count == EXPECTED_EXCEPTIONS,
         f"gap={exception_gap_count}/{EXPECTED_EXCEPTIONS}"
         + (f"; failures={exception_failures}" if exception_failures else ""),

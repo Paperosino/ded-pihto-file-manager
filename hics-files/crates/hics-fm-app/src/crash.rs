@@ -40,9 +40,22 @@ fn path() -> Option<PathBuf> {
 }
 
 fn directory(path: &Path, create: bool) -> io::Result<File> {
-    if !path.is_absolute() || path.components().any(|c| matches!(c, Component::ParentDir)) {
-        return Err(io::ErrorKind::InvalidInput.into());
+    // endpoint rejects relative paths, parent traversal and symlinks before
+    // we consider creation. Keep the walk for paths longer than one syscall.
+    let dir = match hics_fm_vfs::resolution::endpoint(path, READ | OFlags::DIRECTORY) {
+        Ok(dir) => dir,
+        Err(rustix::io::Errno::NOENT) if create => walk_directory(path, true)?,
+        Err(rustix::io::Errno::NAMETOOLONG) => walk_directory(path, create)?,
+        Err(error) => return Err(error.into()),
+    };
+    let stat = fs::fstat(&dir)?;
+    if stat.st_uid != rustix::process::getuid().as_raw() || stat.st_mode & 0o077 != 0 {
+        return Err(io::ErrorKind::PermissionDenied.into());
     }
+    Ok(dir)
+}
+
+fn walk_directory(path: &Path, create: bool) -> io::Result<File> {
     let mut dir = fs::open("/", OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
     let mut parts = path.components().peekable();
     while let Some(component) = parts.next() {
@@ -63,10 +76,6 @@ fn directory(path: &Path, create: bool) -> io::Result<File> {
             },
             result => result?,
         };
-    }
-    let stat = fs::fstat(&dir)?;
-    if stat.st_uid != rustix::process::getuid().as_raw() || stat.st_mode & 0o077 != 0 {
-        return Err(io::ErrorKind::PermissionDenied.into());
     }
     Ok(dir.into())
 }
@@ -192,6 +201,25 @@ mod tests {
     use std::fs::DirBuilder;
     use std::os::unix::fs::DirBuilderExt;
     use std::os::unix::fs::{MetadataExt, symlink};
+
+    #[test]
+    fn existing_report_directory_still_requires_private_permissions() -> io::Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("state/hics-fm/crashes");
+        assert_eq!(directory(&path, false).err().map(|e| e.kind()), Some(io::ErrorKind::NotFound));
+        let created = directory(&path, true)?;
+        let reopened = directory(&path, true)?;
+        assert_eq!(created.metadata()?.ino(), reopened.metadata()?.ino());
+        created.set_permissions(std::fs::Permissions::from_mode(0o750))?;
+        for create in [false, true] {
+            assert_eq!(
+                directory(&path, create).err().map(|e| e.kind()),
+                Some(io::ErrorKind::PermissionDenied)
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn report_stays_in_original_directory_after_swap() -> io::Result<()> {

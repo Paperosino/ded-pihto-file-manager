@@ -31,8 +31,13 @@ fn operation_providers() -> Result<OperationProviders, hics_fm_vfs::VfsError> {
     Ok((local, Arc::new(registry), stream))
 }
 
-/// Run after the first frame; an absent journal stays absent.
-pub async fn cleanup_abandoned_extractions() {
+/// Prepare on the GUI thread before loading QML. Poll only after the first frame.
+/// An absent journal stays absent.
+pub fn cleanup_abandoned_extractions() -> impl std::future::Future<Output = ()> {
+    run_cleanup(crate::host_runtime::prepare_initial_undo())
+}
+
+async fn run_cleanup(sender: tokio::sync::watch::Sender<Option<hics_fm_ops::UndoState>>) {
     let _guard = STARTUP.lock().await;
     if ENGINE.get().is_some() {
         return;
@@ -40,7 +45,7 @@ pub async fn cleanup_abandoned_extractions() {
     let Ok(path) = journal_path() else { return };
     let mut ctx = OpContext::new(hics_fm_core::DirGeneration(0));
     ctx.deadline = Some(std::time::Instant::now() + Duration::from_secs(5));
-    match OperationEngine::open_for_startup_cleanup(
+    match OperationEngine::startup_cleanup_and_undo(
         path,
         Arc::new(LocalBackend),
         Limits::default(),
@@ -49,9 +54,12 @@ pub async fn cleanup_abandoned_extractions() {
     )
     .await
     {
-        Ok(0) => {},
-        Ok(count) => {
-            tracing::info!(target: "hics_files", component = "startup_cleanup", count, "Moved expired extraction stages to trash")
+        Ok((count, offer)) => {
+            if count > 0 {
+                tracing::info!(target: "hics_files", component = "startup_cleanup", count, "Moved expired extraction stages to trash");
+            }
+            // The window may have closed while cleanup continued.
+            let _ = sender.send(offer);
         },
         Err(OperationError::Journal(JournalError::Io(error)))
             if error.kind() == std::io::ErrorKind::WouldBlock => {},

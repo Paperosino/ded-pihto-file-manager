@@ -28,6 +28,144 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Остановка чтения XBEL и запроса внешнего поставщика",
+      "route": "REQ-SRC-080, recent.rs и provider.rs",
+      "expected": "После короткого чтения и Interrupted нет нового чтения. Отменённый GIO-запрос не добавляет поздние строки.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "rust:hics-fm-search:recent::tests::recent_cancellation_stops_before_next_read",
+        "rust:hics-fm-search:provider::tests::cancellation_interrupts_provider_and_rejects_late_ids"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
+      "condition": "Сохранение поиска, очистка индекса и переход из недавних",
+      "route": "REQ-SEARCH-063, REQ-SEARCH-081, REQ-SRC-081. Проверить также передачу токена из Qt.",
+      "expected": "До публикации сохраняется старый TOML. Отмена между слотами оставляет второй слот для повторного удаления. Поздний stat не открывает цель.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "rust:hics-fm-search:saved::tests::cancelled_saved_search_preserves_definition_until_publish",
+        "rust:hics-fm-search:execution::tests::cancelled_index_clear_keeps_unvisited_slots_and_releases_lock",
+        "rust:hics-fm-search:recent::tests::cancelled_recent_target_rejects_late_metadata_and_allows_retry"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
+      "condition": "Отложенный F5, шаблон и корзина",
+      "route": "REQ-SEL-029, REQ-SEL-026, REQ-OPS-061",
+      "expected": "Остановить только ручной запрос. Не опубликовать частичный выбор и не отменить обязательную сверку после мутации.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "rust:hics-fm-qt:model::refresh::tests::deferred_refresh_preserves_manual_cancel_until_required_work_arrives",
+        "rust:hics-fm-qt:model::selection::tests::cancelled_pattern_never_returns_a_partial_selection",
+        "rust:hics-fm-qt:trash_model::tests::cancelled_trash_listing_skips_io_and_allows_new_snapshot",
+        "script:model-contracts"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
+      "condition": "Сохранение и возврат отчёта копирования",
+      "route": "REQ-OPS-005, report_store.rs, report_pages.rs и copy_controller.rs",
+      "expected": "Отменить между блоками, на проверке строк, построении индекса, выдаче страницы и перед публикацией. Оставить прежний файл, исключить устаревшие ответы.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "rust:hics-fm-qt:report_store::tests::report_load_cancellation_stops_read_validation_and_allows_retry",
+        "rust:hics-fm-qt:report_store::tests::report_export_cancellation_preserves_previous_snapshot",
+        "rust:hics-fm-qt:report_pages::tests::cancelled_report_index_discards_processed_and_unprocessed_rows",
+        "rust:hics-fm-qt:report_pages::tests::cancelled_report_page_never_returns_plain_or_cached_rows"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
+      "condition": "Проверка источников перед переносом и сравнение конфликтов",
+      "route": "REQ-SEL-065, REQ-OPS-104",
+      "expected": "Не вернуть отменённое предложение и не разрешить замену на основании прерванного сравнения.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "rust:hics-fm-qt:paste_job::tests::cancelled_drop_rejects_pinned_sources_before_delivery",
+        "rust:hics-fm-qt:copy_job::conflicts::tests::duplicate_raw_names_and_dangling_link_are_conflicts",
+        "rust:hics-fm-qt:copy_job::conflicts::tests::comparison_previews_without_mutations_and_preserves_links"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
+      "condition": "Прерванный откат",
+      "route": "REQ-OPS-082, REQ-OPS-085",
+      "expected": "До доставки результата не сбрасывать busy. При отмене до мутации оставить квитанцию и цель копирования для повтора.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "rust:hics-fm-qt:batch_rename::tests::cancelled_batch_undo_keeps_receipt_until_worker_finishes",
+        "rust:hics-fm-ops:engine::copy_batch_undo::tests::copy_batch_undo_deletes_only_observed_targets"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
+      "condition": "Определение MIME в свойствах",
+      "route": "REQ-META-101",
+      "expected": "Отмена дочернего чтения сохраняет соседние задачи. Закрытие владельца останавливает все чтения.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "rust:hics-fm-qt:properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
+      "condition": "Закладки и настройки",
+      "route": "REQ-SRC-042, REQ-SRC-044, REQ-CFG-003",
+      "expected": "При остановке разбора и до публикации прежние файлы остаются неизменными, блокировка освобождается. После публикации доставить фактический результат.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock",
+        "rust:hics-fm-qt:bookmarks::import::tests::cancelled_xbel_import_stops_between_records",
+        "rust:hics-fm-qt:preferences::tests::cancelled_preferences_and_presets_keep_committed_policy"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
+      "condition": "Прямой просмотр и создание архивов",
+      "route": "REQ-ARCV-004, REQ-ARCV-043",
+      "expected": "Остановить открытие, декодирование и чтение следующего блока. Не публиковать недописанный ZIP или TAR.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "rust:hics-fm-backend-archive:backend::tests::cancelled_archive_browse_stops_before_open_list_and_decode",
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::archive_creation_cancellation_stops_before_open_and_between_blocks"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
+      "condition": "Занятые системные службы и сетевые носители",
+      "route": "REQ-VFS-107, REQ-NET-003, REQ-NET-039, REQ-NET-059, REQ-NET-068, REQ-ARCV-059 и REQ-OPS-942",
+      "expected": "Остановить ожидание и следующую мутацию. Дождаться завершения системного вызова без подмены его результата. Отдельно проверить MTP, S3, FUSE, udisks2, polkit и восстановление.",
+      "observed": "Результатов для общей ревизии пока нет.",
+      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "probes": [
+        "script:mount-probe-app",
+        "script:gvfs-deadline",
+        "script:mounted-cancel",
+        "rust:hics-fm-storage:shares::isolated::tests::cancellation_stops_running_reader_and_returns_budget"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+    },
+    {
       "condition": "Завершить инвентаризацию и тест отмены каждой долгой операции, объединить с проверками чтения папок, корзины, mount probes и polkit.",
       "verdict": "NOT RUN",
       "reason": "Завершить инвентаризацию и тест отмены каждой долгой операции, объединить с проверками чтения папок, корзины, mount probes и polkit."

@@ -21,6 +21,9 @@ mod qobject {
         #[qinvokable]
         fn refresh(self: Pin<&mut RecoveryModel>);
         #[qinvokable]
+        #[cxx_name = "cancelReview"]
+        fn cancel_review(self: Pin<&mut RecoveryModel>);
+        #[qinvokable]
         #[cxx_name = "loadRetainedPage"]
         fn load_retained_page(self: Pin<&mut RecoveryModel>, offset: i32);
         #[qinvokable]
@@ -34,9 +37,10 @@ mod qobject {
     }
     impl cxx_qt::Threading for RecoveryModel {}
 }
-use cxx_qt::Threading;
+use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use std::pin::Pin;
+use tokio_util::sync::CancellationToken;
 #[derive(Default)]
 pub struct RecoveryModelRust {
     entries: QString,
@@ -47,10 +51,17 @@ pub struct RecoveryModelRust {
     restore_status: QString,
     restored_op: QString,
     busy: bool,
+    review: Option<CancellationToken>,
 }
 impl qobject::RecoveryModel {
     pub fn refresh(self: Pin<&mut Self>) {
         self.request(None, None, None);
+    }
+    pub fn cancel_review(mut self: Pin<&mut Self>) {
+        if let Some(token) = self.as_mut().rust_mut().review.take() {
+            token.cancel();
+            self.set_busy(false);
+        }
     }
     pub fn load_retained_page(mut self: Pin<&mut Self>, offset: i32) {
         if *self.busy() || !(0..=100_000).contains(&offset) {
@@ -105,12 +116,20 @@ impl qobject::RecoveryModel {
         self.as_mut().set_error(QString::default());
         self.as_mut().set_restore_status(QString::default());
         self.as_mut().set_restored_op(QString::default());
+        // Closing the viewer may discard a read, never an acknowledged mutation.
+        let token = CancellationToken::new();
+        let read_only = ack.is_none() && restore.is_none() && purge.is_none();
+        self.as_mut().rust_mut().review = read_only.then(|| token.clone());
+        let failure_token = token.clone();
         self.as_mut().set_busy(true);
         let offset = usize::try_from(*self.retained_offset()).unwrap_or(0);
         let qt = self.qt_thread();
         let host = runtime.clone();
         let fallback = qt.clone();
         let work = async move {
+            if token.is_cancelled() {
+                return;
+            }
             let restored = if let Some(op) = restore {
                 Some((op.to_string(), crate::operations::restore_retained(op).await))
             } else {
@@ -121,7 +140,11 @@ impl qobject::RecoveryModel {
             } else {
                 None
             };
-            let report = crate::operations::review(ack).await.and_then(|report| {
+            let report = crate::operations::review(ack).await;
+            if token.is_cancelled() {
+                return;
+            }
+            let report = report.and_then(|report| {
                 let pending =
                     serde_json::to_string(&report.pending).map_err(|error| error.to_string())?;
                 let warnings =
@@ -130,11 +153,18 @@ impl qobject::RecoveryModel {
             });
             // A malformed/torn journal may still contain a readable retained-source
             // prefix. Keep that read-only evidence visible, with the review error.
+            if token.is_cancelled() {
+                return;
+            }
             let retained = crate::operations::retained_history(offset)
                 .await
                 .and_then(|page| serde_json::to_string(&page).map_err(|error| error.to_string()));
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
+                if token.is_cancelled() {
+                    return;
+                }
+                model.as_mut().rust_mut().review = None;
                 let mut errors = Vec::new();
                 if let Some((op, purged)) = purged {
                     match purged {
@@ -218,6 +248,10 @@ impl qobject::RecoveryModel {
             if crate::worker::recover_worker("recovery", work).await.is_err() {
                 crate::delivery(fallback.queue(move |mut model| {
                     crate::require_gui_thread();
+                    if failure_token.is_cancelled() {
+                        return;
+                    }
+                    model.as_mut().rust_mut().review = None;
                     model.as_mut().set_error(crate::model::message("vfs.worker", &[]));
                     model.set_busy(false);
                 }));

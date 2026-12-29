@@ -24,6 +24,7 @@ Dialog {
     property bool canLoadCopyReport: true
     property string copyReportLoadStatus: ""
     property bool copyReportLoadError: false
+    signal cancelCopyReportLoadRequested
     signal loadCopyReportRequested
     signal copyReportRequested
     signal showDirectory(string directory)
@@ -99,6 +100,7 @@ Dialog {
         closeButton.forceActiveFocus();
         Qt.callLater(revealRequested);
     }
+    onAboutToHide: recovery.cancelReview()
     onClosed: {
         locatingReview = false;
         requestedOperation = "";
@@ -141,11 +143,18 @@ Dialog {
             text: qsTr("Report on the last copy")
         }
         ToolbarButton {
-            onClicked: dialog.loadCopyReportRequested()
+            onClicked: {
+                if (dialog.restoringCopyReport)
+                    dialog.cancelCopyReportLoadRequested();
+                else
+                    dialog.loadCopyReportRequested();
+            }
             objectName: "loadSavedCopyReportButton"
             visible: !dialog.hasCopyReport
-            enabled: dialog.canLoadCopyReport && !dialog.restoringCopyReport
-            text: dialog.restoringCopyReport ? qsTr("Reading report…") : qsTr("Load saved report")
+            enabled: dialog.restoringCopyReport || dialog.canLoadCopyReport
+            Accessible.description: dialog.restoringCopyReport ? qsTr("Reading report…") : ""
+            text: dialog.restoringCopyReport ? qsTranslate("PropertiesDialog", "Cancel") : qsTr(
+                                                   "Load saved report")
         }
         Label {
             objectName: "savedCopyReportLoadStatus"

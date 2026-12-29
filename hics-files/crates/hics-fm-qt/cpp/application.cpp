@@ -7981,7 +7981,31 @@ void SmokeProbe::check() {
             if(!m_copyReportPagesChecked){m_copyReportStage=20;if(!click("viewCopyReportResults")){finishSmoke(393);return;}return;}
             const auto path=qEnvironmentVariable("HICS_FM_TEST_REPORT_DIRECTORY");
             if(path.isEmpty() || !QDir().mkpath(path) || ::chmod(QFile::encodeName(path).constData(),0755)!=0){finishSmoke(387);return;}
-            bottom();m_copyReportStage=3;if(!click("saveCopyReport")){finishSmoke(381);return;}return;
+            // Returning from the results page changes the layout of the save row.
+            // Wait for that layout, then for the viewport after scrolling.
+            m_copyReportStage = 30;
+        }
+        if (m_copyReportStage == 30 || m_copyReportStage == 31) {
+            if (m_copyJobGrab) return;
+            if (m_copyReportStage == 31) bottom();
+            ++m_copyReportStage;
+            m_copyJobGrab = window->contentItem()->grabToImage();
+            if (!m_copyJobGrab) { finishSmoke(381); return; }
+            connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                m_copyJobGrab.clear();
+                check();
+            });
+            return;
+        }
+        if (m_copyReportStage == 32) {
+            if (m_copyJobGrab) return;
+            m_copyReportStage = 3;
+            if (!click("saveCopyReport")) { finishSmoke(381); return; }
+            if (!job->property("savingReport").toBool() && job->property("reportStatus").toString().isEmpty()) {
+                qWarning() << "save button did not start report export";
+                finishSmoke(381);
+            }
+            return;
         }
         if(m_copyReportStage==20 || m_copyReportStage==21) {
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
@@ -8104,7 +8128,13 @@ void SmokeProbe::check() {
         if(m_copyReportStage==3) {
             if(job->property("savingReport").toBool())return;
             if(!m_copyReportFailureChecked) {
-                if(!job->property("reportError").toBool() || !job->property("reportUri").toString().isEmpty()){finishSmoke(388);return;}
+                if(!job->property("reportError").toBool() || !job->property("reportUri").toString().isEmpty()){
+                    qWarning() << "private report failure expected" << job->property("reportStatus")
+                               << "error" << job->property("reportError")
+                               << "published" << !job->property("reportUri").toString().isEmpty();
+                    finishSmoke(388);
+                    return;
+                }
                 bottom();m_copyReportStage=7;m_copyJobGrab=window->contentItem()->grabToImage();
                 connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{
                     m_copyJobGrab->saveToFile(m_output+".report-error.png");m_copyJobGrab.clear();

@@ -716,8 +716,9 @@ FocusScope {
                 right += chain.get(i).widthPx;
             // Reveal the optional final column without moving the active directory.
             if (right > viewport.leadingOffset + viewport.width)
-                viewport.scrollFromStart(Math.min(Math.max(0, viewport.contentWidth - viewport.width),
-                                                   Math.max(0, right - viewport.width)));
+                viewport.scrollFromStart(Math.min(Math.max(0, viewport.contentWidth
+                                                           - viewport.width), Math.max(0, right
+                                                                                       - viewport.width)));
             // Preview is optional: on a narrow pane it must not scroll the
             // active directory entirely outside the clipped viewport.
             columns.ensureVisible(columns.activeColumn);

@@ -402,6 +402,18 @@ Rectangle {
             enabled: sidebar.contextRow !== null && sidebar.contextRow.available
         }
         HicsMenuItem {
+            onTriggered: destinations.copyPlace(sidebar.contextRow)
+            text: qsTranslate("HicsFileManager", "Copy")
+            symbol: "content_copy"
+            enabled: destinations.exportable(sidebar.contextRow) && !sidebar.places.busy
+        }
+        HicsMenuItem {
+            onTriggered: destinations.pastePlace(sidebar.contextRow)
+            text: qsTranslate("FileView", "Paste into folder")
+            symbol: "content_paste"
+            enabled: destinations.canPastePlace(sidebar.contextRow)
+        }
+        HicsMenuItem {
             onTriggered: sidebar.rename(sidebar.contextRow)
             text: qsTr("Rename bookmark")
             symbol: "edit"
@@ -546,6 +558,13 @@ Rectangle {
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }
+        ToolbarButton {
+            objectName: "cancelBookmarkEdit"
+            visible: sidebar.places.editingBookmarks
+            text: qsTranslate("PropertiesDialog", "Cancel")
+            symbol: "close"
+            onClicked: sidebar.places.cancelBookmarkEdit()
+        }
         Label {
             objectName: "bookmarkImportNotice"
             Layout.fillWidth: true
@@ -564,10 +583,11 @@ Rectangle {
         Label {
             Layout.fillWidth: true
             visible: sidebar.places.error.length > 0
-            text: sidebar.places.error === "saved" ? qsTr("Could not load saved searches. Check searches.toml and refresh.") :
-                  sidebar.places.error === "import" ? qsTr(
-                                                          "Import failed. Check GTK and KDE bookmarks and the 500 bookmark limit.") :
-                                                      qsTr("Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed.")
+            text: sidebar.places.error === "saved" ? qsTr(
+                                                         "Could not load saved searches. Check searches.toml and refresh.") :
+                                                     sidebar.places.error === "import" ? qsTr(
+                                                                                             "Import failed. Check GTK and KDE bookmarks and the 500 bookmark limit.") :
+                                                                                         qsTr("Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed.")
             color: Theme.error
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
@@ -635,6 +655,54 @@ Rectangle {
                 }
                 sidebar.choose(row);
             }
+            readonly property var exportModel: sidebar.Window.window?.activeFileView
+                                               ?.activeDirectoryModel
+            function exportable(row) {
+                const model = exportModel;
+                return !!row && row.available && !!model && row.uri.startsWith(model.rootLocation(
+                                                                                   )) && row.uri
+                        !== model.rootLocation() && ["system", "xdg", "bookmark"].includes(
+                            row.kind);
+            }
+            function copyPlace(row) {
+                if (!exportable(row) || sidebar.places.busy || sidebar.reorderActive)
+                    return;
+                const current = sidebar.positionOf(row.id);
+                if (current >= 0 && rows.get(current).uri === row.uri && exportable(rows.get(
+                                                                                        current)))
+                    exportModel.copyUris([row.uri], 2);
+            }
+            signal pasteAfterClose(var request)
+            function canPastePlace(row) {
+                const host = sidebar.Window.window;
+                return exportable(row) && !sidebar.places.busy && !sidebar.reorderActive
+                        && host.pasteJobsIdle && !host.pasteView && !host.otherModalOpen
+                        && host.activeFileView.writableLocation &&
+                        !host.activeFileView.newFolderEditing && !exportModel.busy &&
+                        !exportModel.trashing && !exportModel.creatingDirectory;
+            }
+            function pastePlace(row, deferred = false) {
+                if (!canPastePlace(row))
+                    return;
+                const host = sidebar.Window.window;
+                const view = host.activeFileView;
+                const index = sidebar.positionOf(row.id);
+                if (index < 0 || !exportable(rows.get(index)) || rows.get(index).uri !== row.uri)
+                    return;
+                if (host.anyModalOpen) {
+                    if (!deferred && host.narrowPlaces)
+                        pasteAfterClose({
+                                            id: row.id,
+                                            uri: row.uri,
+                                            view,
+                                            location: view.activeLocation
+                                        });
+                    return;
+                }
+                const destination = exportModel.localDestination(row.uri);
+                if (destination.length)
+                    view.pasteIntoRequested(destination, -1, "");
+            }
             Keys.onReturnPressed: event => destinations.activateCurrent(event)
             Keys.onEnterPressed: event => destinations.activateCurrent(event)
             Keys.onPressed: event => {
@@ -650,6 +718,18 @@ Rectangle {
                     return;
                 }
                 const row = sidebar.currentRow();
+                if (event.matches(StandardKey.Paste) && destinations.exportable(row)) {
+                    event.accepted = true;
+                    if (!event.isAutoRepeat)
+                        destinations.pastePlace(row);
+                    return;
+                }
+                if (event.matches(StandardKey.Copy) && destinations.exportable(row)) {
+                    event.accepted = true;
+                    if (!event.isAutoRepeat)
+                        destinations.copyPlace(row);
+                    return;
+                }
                 if (row && !event.modifiers && !sidebar.filterText.trim().length) {
                     const back = sidebar.LayoutMirroring.enabled ? Qt.Key_Right : Qt.Key_Left;
                     const forward = sidebar.LayoutMirroring.enabled ? Qt.Key_Left : Qt.Key_Right;
@@ -685,8 +765,10 @@ Rectangle {
                            !sidebar.places.busy) {
                     sidebar.places.moveBookmark(row.bookmarkId, event.key === Qt.Key_Up ? -1 : 1);
                     event.accepted = true;
-                } else if (row && row.uri.length && (event.key === Qt.Key_Menu ||
-                           (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier))) {
+                } else if (row && row.uri.length && (event.key === Qt.Key_Menu || (event.key
+                                                                                   === Qt.Key_F10
+                                                                                   && event.modifiers
+                                                                                   === Qt.ShiftModifier))) {
                     sidebar.contextRow = row;
                     placeMenu.popup();
                     event.accepted = true;
@@ -708,10 +790,7 @@ Rectangle {
                 id: destination
                 required property int index
                 required property var model
-                readonly property bool canExport: model.available && !!folder && model.uri.startsWith(folder.rootLocation())
-                                                  && model.uri !== folder.rootLocation() && (model.kind === "system"
-                                                                             || model.kind === "xdg"
-                                                                             || model.kind === "bookmark")
+                readonly property bool canExport: destinations.exportable(model)
                 readonly property var record: ({
                                                    id: model.id,
                                                    uri: model.uri,
@@ -738,8 +817,9 @@ Rectangle {
                     folderUri: folder && destination.model.uri.length ? folder.canonicalLocation(
                                                                             destination.model.uri) :
                                                                         ""
-                    enabled: destination.model.kind !== "saved" && destination.model.available && !!folder &&
-                             folderUri.startsWith(folder.rootLocation()) && !sidebar.draggedId.length
+                    enabled: destination.model.kind !== "saved" && destination.model.available && !
+                             !folder && folderUri.startsWith(folder.rootLocation()) &&
+                             !sidebar.draggedId.length
                 }
                 Item {
                     id: dragPoint
@@ -794,9 +874,9 @@ Rectangle {
                     // A bookmark dragged within the rail is reordered. Leaving the
                     // rail horizontally changes to a native folder offer exactly once.
                     function offerOutside(point) {
-                        if (exported || !destination.canExport || pressedUri !== destination.model.uri
-                                || pressedId !== destination.model.id || !sidebar.visible
-                                || !sidebar.enabled || sidebar.places.busy)
+                        if (exported || !destination.canExport || pressedUri
+                                !== destination.model.uri || pressedId !== destination.model.id ||
+                                !sidebar.visible || !sidebar.enabled || sidebar.places.busy)
                             return false;
                         const x = sidebar.mapFromItem(null, point.x, point.y).x;
                         if (destination.model.bookmarkId.length && x >= 0 && x < sidebar.width)
@@ -823,9 +903,10 @@ Rectangle {
                     onActiveChanged: {
                         if (active) {
                             releaseObserved = false;
-                            if (pressedId !== destination.model.id || pressedUri !== destination.model.uri
-                                    || offerOutside(centroid.scenePosition)
-                                    || !destination.model.bookmarkId.length)
+                            if (pressedId !== destination.model.id || pressedUri
+                                    !== destination.model.uri || offerOutside(
+                                        centroid.scenePosition) ||
+                                    !destination.model.bookmarkId.length)
                                 return;
                             ++sidebar.reorderGeneration;
                             destinations.dragExtent = Math.max(destinations.height,
@@ -877,8 +958,8 @@ Rectangle {
                     target: null
                     acceptedButtons: Qt.LeftButton
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    enabled: (destination.canExport || destination.model.bookmarkId.length > 0)
-                             && !sidebar.places.busy
+                    enabled: (destination.canExport || destination.model.bookmarkId.length > 0) &&
+                             !sidebar.places.busy
                 }
                 DropArea {
                     onEntered: drag => {
@@ -911,11 +992,10 @@ Rectangle {
                 }
                 ToolbarButton {
                     id: button
-                    readonly property bool bookmarkPress: pressed
-                                                          && (destination.canExport ||
-                                                              destination.model.bookmarkId.length > 0)
-                                                          && sidebar.visible && sidebar.enabled
-                                                          && !sidebar.places.busy
+                    readonly property bool bookmarkPress: pressed && (destination.canExport
+                                                                      || destination.model.bookmarkId.length
+                                                                      > 0) && sidebar.visible
+                                                          && sidebar.enabled && !sidebar.places.busy
                     readonly property bool heading: destination.model.kind === "section"
                     onBookmarkPressChanged: {
                         if (bookmarkPress)
@@ -989,11 +1069,11 @@ Rectangle {
                     Accessible.role: heading ? Accessible.Button : Accessible.ListItem
                     Accessible.focusable: true
                     Accessible.selected: destination.model.uri.length > 0
-                                          && destination.model.available
-                                          && sidebar.currentUri === destination.model.uri
-                    Accessible.focused: button.activeFocus
-                                        || (destinations.activeFocus
-                                            && destinations.currentIndex === destination.index)
+                                         && destination.model.available && sidebar.currentUri
+                                         === destination.model.uri
+                    Accessible.focused: button.activeFocus || (destinations.activeFocus
+                                                               && destinations.currentIndex
+                                                               === destination.index)
                     Accessible.checkable: heading || destination.model.kind === "tag"
                     Accessible.checked: heading ? !sidebar.collapsed(destination.model.group) :
                                                   destination.model.kind === "tag"

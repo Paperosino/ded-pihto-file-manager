@@ -32,10 +32,12 @@ Dialog {
     property bool loadingDefinition: false
     property bool systemSleeping: false
     signal reveal(var item, var hit)
-    signal placesChanged()
+    signal placesChanged
     property bool savingHere: false
     property string saveNotice: ""
-    readonly property string queryRoot: everywhere && owner ? owner.directoryModel.homeLocation() : folderUri
+    readonly property string queryRoot: everywhere && owner ? owner.directoryModel.homeLocation() :
+                                                              folderUri
+
     readonly property string queryText: byContent && !input.text.trim().startsWith("content:")
                                         ? "content:" + input.text : input.text
     function beginSave() {
@@ -54,8 +56,8 @@ Dialog {
         input.forceActiveFocus();
     }
     function commitSave() {
-        if (!saveAction.enabled || !saveName.text.trim() || saveName.inputMethodComposing ||
-                namePaste.confirmationBlocked)
+        if (!saveAction.enabled || !saveName.text.trim() || saveName.inputMethodComposing
+                || namePaste.confirmationBlocked)
             return;
         saveDelay.elapsed = false;
         savingHere = true;
@@ -319,8 +321,8 @@ Dialog {
         TextField {
             id: input
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_S && event.modifiers === Qt.ControlModifier &&
-                        saveAction.visible && saveAction.enabled) {
+                if (event.key === Qt.Key_S && event.modifiers === Qt.ControlModifier
+                        && saveAction.visible && saveAction.enabled) {
                     event.accepted = true;
                     if (!event.isAutoRepeat)
                         dialog.beginSave();
@@ -420,8 +422,8 @@ Dialog {
                 symbol: "bookmark_add"
                 visible: dialog.queryRoot.startsWith("file:") && !dialog.loadingDefinition
                 enabled: !search.saving && !search.busy && !debounce.running &&
-                         !input.inputMethodComposing && !searchPaste.confirmationBlocked &&
-                         !!input.text.trim() && dialog.queryText.trim() !== "content:" &&
+                         !input.inputMethodComposing && !searchPaste.confirmationBlocked && !
+                         !input.text.trim() && dialog.queryText.trim() !== "content:" &&
                          !dialog.report.invalidQuery && !dialog.report.failed
                 onClicked: dialog.beginSave()
             }
@@ -963,8 +965,8 @@ Dialog {
             if (!dialog.savingHere)
                 return;
             dialog.savingHere = false;
-            dialog.saveNotice = success ? qsTr("Search saved to Places.") :
-                                          qsTr("Could not save this search. Check the name and folder.");
+            dialog.saveNotice = success ? qsTr("Search saved to Places.") : qsTr(
+                                              "Could not save this search. Check the name and folder.");
             if (success) {
                 saveName.shown = false;
                 saveName.clear();

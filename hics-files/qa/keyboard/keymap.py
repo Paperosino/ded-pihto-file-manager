@@ -43,9 +43,7 @@ def manifest():
             raise ValueError(f"Changed §13 row {i}: {row}")
     # Moving coverage into EXCEPTIONS requires a deliberate review. A count
     # alone would accept a swap between a tested row and an unrelated gap.
-    approved = {10, 39, 45, 60, 70, 71, 76, 77, 86, 87, 96,
-                97, 98, 99, 102, 103, 107, 113, 114, 116, 117, 118, 120,
-                121, 122, 123, 124, 125, 126}
+    approved = {45, 60, 70, 71, 76, 96, 97, 98, 99, 102, 103, 107, 113, 114, 116, 117, 118, 122}
     gaps = {i: reason for i, (_, kind, reason) in cases.items() if kind == "gap"}
     if set(gaps) != approved or len(set(gaps.values())) != len(gaps):
         raise ValueError("Review changed §13 exceptions or repeated reasons")
@@ -95,10 +93,12 @@ Item {
             block, = re.findall(r"^    Instantiator \{\n        model: 9\n.*?^    }", MANAGER, re.M | re.S)
             source += "\n" + block + "\n"
             continue
-        pair, = re.findall(
+        pairs = re.findall(
             r'^        onActivated: [^\n]+\n        sequences: window.keysFor\("'
             + re.escape(action) + r'", [^\n]+\)$', MANAGER, re.M)
-        source += "\nShortcut {\n" + pair + "\n}\n"
+        if len(pairs) != 1:
+            raise ValueError(f"{action}: expected one shortcut, found {len(pairs)}")
+        source += "\nShortcut {\n" + pairs[0] + "\n}\n"
     return source + "\n}"
 
 
@@ -214,7 +214,10 @@ ROUTES = {
     15: ("navigation/destination", "navigation/preview.log", "PASS paste destination cancel child focus"),
     28: ("projections/3", "projections/3.log", "PASS 3 columns keyboard traversal and return"),
     29: ("projections/3", "projections/3.log", "PASS 3 columns keyboard traversal and return"),
+    39: ("history/default", "history/preview.log", "PASS history default cancel seek forward back focus"),
     67: ("grouping/menu", "grouping/grouping.log", "PASS grouping shortcut context cancel extension focus"),
+    86: ("history/help", "history/preview.log", "PASS element help Ctrl+F1 address name focus"),
+    87: ("history/app-menu", "history/preview.log", "PASS application menu Ctrl+M F10 cancel Go forward back focus"),
     104: ("template/1", "template/home/new.md", None),
     105: ("surfaces/12", "surfaces/12.log", "PASS 12 properties closed after three Tabs, view focused"),
     106: ("surfaces/12", "surfaces/12.log", "PASS 12 properties closed after three Tabs, view focused"),
@@ -237,6 +240,10 @@ def check_routes(cases, directory, basic):
                 raise ValueError(f"{i}: missing template copy")
         elif file.read_text().splitlines().count(marker) != 1:
             raise ValueError(f"{i}: expected one {marker}")
+        if i == 39:
+            columns = directory / "history-columns/preview.log"
+            if columns.read_text().splitlines().count("PASS history columns cancel seek forward back focus") != 1:
+                raise ValueError("Missing or repeated Columns history route")
         if i == 106:
             tabs = [line for line in file.read_text().splitlines() if line.startswith("PASS properties Tab ")]
             if tabs != [f"PASS properties Tab {n} moved inside dialog" for n in range(1, 4)]:

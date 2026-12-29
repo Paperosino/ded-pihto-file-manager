@@ -1494,6 +1494,18 @@
             <translation>Open folders in separate windows</translation>
         </message>
         <message>
+            <source>Queue links in other panel</source>
+            <translation>Queue links in other panel</translation>
+        </message>
+        <message>
+            <source>Queue move to other panel</source>
+            <translation>Queue move to other panel</translation>
+        </message>
+        <message>
+            <source>Queue copy to other panel</source>
+            <translation>Queue copy to other panel</translation>
+        </message>
+        <message>
             <source>Copy to other panel</source>
             <translation>Copy to other panel</translation>
         </message>
@@ -1628,6 +1640,10 @@
         <message>
             <source>Open in new window</source>
             <translation>Open in new window</translation>
+        </message>
+        <message>
+            <source>Open folder in background or preview file in a tab</source>
+            <translation>Open folder in background or preview file in a tab</translation>
         </message>
         <message>
             <source>Open in new tab</source>
@@ -2603,6 +2619,58 @@
         <message>
             <source>Next match</source>
             <translation>Next match</translation>
+        </message>
+        <message>
+            <source>Application menu</source>
+            <translation>Application menu</translation>
+        </message>
+        <message>
+            <source>Edit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>View</source>
+            <translation>View</translation>
+        </message>
+        <message>
+            <source>Go</source>
+            <translation>Go</translation>
+        </message>
+        <message>
+            <source>Help</source>
+            <translation>Help</translation>
+        </message>
+        <message>
+            <source>Navigation history</source>
+            <translation>Navigation history</translation>
+        </message>
+        <message>
+            <source>No navigation history</source>
+            <translation>No navigation history</translation>
+        </message>
+        <message>
+            <source>Element help</source>
+            <translation>Element help</translation>
+        </message>
+        <message>
+            <source>No focused control</source>
+            <translation>No focused control</translation>
+        </message>
+        <message>
+            <source>Accessible name</source>
+            <translation>Accessible name</translation>
+        </message>
+        <message>
+            <source>No accessible name</source>
+            <translation>No accessible name</translation>
+        </message>
+        <message>
+            <source>Accessible description</source>
+            <translation>Accessible description</translation>
+        </message>
+        <message>
+            <source>No accessible description</source>
+            <translation>No accessible description</translation>
         </message>
     </context>
     <context>

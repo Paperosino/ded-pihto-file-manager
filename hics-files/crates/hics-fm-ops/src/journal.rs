@@ -7,7 +7,7 @@ use std::{
     collections::BTreeMap,
     ffi::CString,
     fs::File,
-    io::{Read, Seek, SeekFrom, Write},
+    io::{Read, Write},
     os::unix::{ffi::OsStrExt, fs::MetadataExt},
     path::Path,
     time::{SystemTime, UNIX_EPOCH},

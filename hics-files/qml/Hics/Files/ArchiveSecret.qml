@@ -14,7 +14,8 @@ TextField {
     }
     readonly property bool blocked: inputMethodComposing || pastePolicy.confirmationBlocked
     readonly property bool pasting: pastePolicy.busy
-    readonly property bool pasteFailed: pastePolicy.readError.length > 0 || pastePolicy.pasteRejected
+    readonly property bool pasteFailed: pastePolicy.readError.length > 0
+                                        || pastePolicy.pasteRejected
     function resetSecret() {
         pastePolicy.invalidateScope();
         text = ""; // Reset undo history as well as the visible value.

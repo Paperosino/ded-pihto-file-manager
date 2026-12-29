@@ -14,7 +14,11 @@
   аргументы, битовые маски Qt для Shift и Ctrl и состояние визуального режима.
 - field проверяет выделение, буфер и историю ввода Qt Quick TextInput.
 - route проверяет результаты приложения из all.sh и extended.sh.
-  Число после имени обозначает сценарий внутри пробы.
+  Число после имени обозначает сценарий внутри пробы. Строка 39 требует
+  двух отдельных журналов для обычного вида и Columns. Строки 86 и 87
+  проверяют содержимое справки, обе клавиши меню и возврат фокуса.
+  Для строки 126 window подтверждает вызов команды печати листа PDF.
+  Печать на устройстве требует отдельной проверки.
 
 Запуск из hics-files под общей блокировкой QA с дисковым TMPDIR и
 Qt offscreen software выполняется автоматически из qa/keyboard/all.sh
@@ -35,6 +39,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 7 | Пакетное переименование | `Ctrl+Shift+R` | — | вид, ≥2 | 2 | window | batchRename |
 | 8 | В корзину | `Delete` | `F8`, `dd` | вид | 2 | view | trash |
 | 9 | Удалить безвозвратно | `Shift+Delete` | — | вид | 2 | view | delete |
+| 10 | Очистить корзину | `Ctrl+Shift+Delete` | — | корзина | 2 | window | clearTrash |
 | 11 | Копировать | `Ctrl+C` | `Ctrl+Insert`, `yy` | вид | 2 | view | copy |
 | 12 | Вырезать | `Ctrl+X` | — | вид | 2 | view | cut |
 | 13 | Вставить | `Ctrl+V` | `Shift+Insert`, `p` | вид | 2 | view | paste |
@@ -63,6 +68,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 36 | К родителю | `Alt+↑` | `Backspace`, `-` | вид | 2 | window | up |
 | 37 | Назад | `Alt+←` | кнопка мыши | окно | 1 | window | back |
 | 38 | Вперёд | `Alt+→` | кнопка мыши | окно | 1 | window | forward |
+| 39 | История (список) | `Alt+↓` | — | окно | 1 | route | history/default |
 | 40 | Домашний каталог | `Ctrl+Alt+H` | `~`, `gh` | окно | 1 | window | home |
 | 41 | Адресная строка | `Ctrl+L` | `/` | окно | 1 | window | address |
 | 42 | Фильтр | `Ctrl+F` | `/` (vim) | окно | 1 | window | filter |
@@ -95,6 +101,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 73 | Свойства | `Alt+Enter` | `Ctrl+I` | вид | 2 | window | properties |
 | 74 | Новая папка | `Ctrl+Shift+N` | `F7` | вид | 2 | window | view.new_folder/newFolder |
 | 75 | Новый файл | `Ctrl+Shift+M` | — | вид | 2 | window | view.new_file/newFile |
+| 77 | Создать архив | `Ctrl+Alt+A` | — | вид | 2 | window | createTar |
 | 78 | Извлечь архив | `Ctrl+Shift+E` | — | архив | 2 | window | extractHere |
 | 79 | Открыть с помощью | `Ctrl+Shift+O` | — | вид | 2 | window | openWith |
 | 80 | Скопировать путь | `Ctrl+Shift+C` | `Y` | вид | 2 | view | path |
@@ -103,6 +110,8 @@ Qt offscreen software выполняется автоматически из qa/
 | 83 | Повторить | `Ctrl+Shift+Z` | `Ctrl+Y` | окно | 1 | window | redo |
 | 84 | Палитра команд | `Ctrl+Shift+P` | `Ctrl+K` | окно | 1 | window | palette.open/palette |
 | 85 | Cheat sheet | `F1` | `g?` | окно | 1 | window | help |
+| 86 | Справка по элементу | `Ctrl+F1` | — | окно | 1 | route | history/help |
+| 87 | Меню приложения | `Ctrl+M` | `F10` | окно | 1 | route | history/app-menu |
 | 88 | Контекстное меню | `Shift+F10` | `Menu` | вид | 2 | view | menu |
 | 89 | Полный экран | `Ctrl+Shift+F11` | `F11` | окно | 1 | window | fullscreen |
 | 90 | Масштаб + | `Ctrl+=` | `Ctrl++`, `Ctrl+колесо` | окно | 1 | window | zoomIn |
@@ -123,3 +132,9 @@ Qt offscreen software выполняется автоматически из qa/
 | 112 | Поле: выход | `Escape` | — | поле | 4 | route | regex/1 |
 | 115 | Открыть родителя в новой вкладке | `Ctrl+Alt+↑` | — | вид | 2 | window | parentTab |
 | 119 | Перейти в корзину | `Ctrl+Alt+Delete` | — | окно | 1 | window | openTrash |
+| 120 | Переключить тему | `Ctrl+Alt+K` | — | окно | 1 | window | toggleTheme |
+| 121 | Переключить плотность | `Ctrl+Alt+D` | — | окно | 1 | window | toggleDensity |
+| 123 | Экспорт привязок | `Ctrl+Alt+Shift+E` | — | окно | 1 | window | exportShortcuts |
+| 124 | Импорт привязок | `Ctrl+Alt+Shift+I` | — | окно | 1 | window | importShortcuts |
+| 125 | Сброс привязок | `Ctrl+Alt+Shift+R` | — | окно | 1 | window | resetShortcuts |
+| 126 | Печать | `Ctrl+P` | — | окно | 1 | window | printShortcutSheet |

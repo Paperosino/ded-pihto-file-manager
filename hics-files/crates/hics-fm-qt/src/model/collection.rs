@@ -144,6 +144,10 @@ pub(super) async fn list_tree_children(
     }
 }
 
+pub(super) async fn listing_mount(uri: &Uri) -> Option<(hics_fm_vfs::mounts::MountedKind, u64)> {
+    if uri.is_virtual() { None } else { hics_fm_vfs::mounts::listing_mount(uri).await }
+}
+
 pub(crate) async fn collect(
     uri: &Uri,
     context: OpContext,
@@ -151,12 +155,21 @@ pub(crate) async fn collect(
     refresh: bool,
     mime_rows: Arc<crate::row::MimeRows>,
 ) -> Result<Vec<DirEntry>, VfsError> {
-    use hics_fm_vfs::mounts::{self, MountIssue, MountedKind};
     context.check()?;
-    if uri.is_virtual() {
-        return collect_once(uri, context, sort, refresh, false, mime_rows, None).await;
-    }
-    let Some((kind, id)) = mounts::listing_mount(uri).await else {
+    let mount = listing_mount(uri).await;
+    collect_routed(uri, context, sort, refresh, mime_rows, mount).await
+}
+
+async fn collect_routed(
+    uri: &Uri,
+    context: OpContext,
+    sort: EntrySort,
+    refresh: bool,
+    mime_rows: Arc<crate::row::MimeRows>,
+    mount: Option<(hics_fm_vfs::mounts::MountedKind, u64)>,
+) -> Result<Vec<DirEntry>, VfsError> {
+    use hics_fm_vfs::mounts::{self, MountIssue, MountedKind};
+    let Some((kind, id)) = mount else {
         return collect_once(uri, context, sort, refresh, false, mime_rows, None).await;
     };
     let _visible = mounts::Foreground::start(id);
@@ -205,11 +218,14 @@ pub(super) async fn initial(
     context: OpContext,
     sort: EntrySort,
     show_hidden: bool,
+    mount: Option<(hics_fm_vfs::mounts::MountedKind, u64)>,
     mimes: Arc<crate::row::MimeRows>,
 ) -> Result<(Vec<DirEntry>, bool, bool), VfsError> {
-    if uri.is_virtual() || sort.group != 0 || hics_fm_vfs::mounts::listing_kind(uri).await.is_some()
-    {
-        return collect(uri, context, sort, false, mimes).await.map(|rows| (rows, false, false));
+    context.check()?;
+    if uri.is_virtual() || sort.group != 0 || mount.is_some() {
+        return collect_routed(uri, context, sort, false, mimes, mount)
+            .await
+            .map(|rows| (rows, false, false));
     }
     let signal = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let entries = collect_once(

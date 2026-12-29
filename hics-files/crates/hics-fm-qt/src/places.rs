@@ -17,6 +17,7 @@ mod qobject {
         #[qproperty(QString, tag_snapshot, cxx_name = "tagSnapshot", READ, NOTIFY)]
         #[qproperty(i32, collapsed, READ, NOTIFY)]
         #[qproperty(bool, section_error, cxx_name = "sectionError", READ, NOTIFY)]
+        #[qproperty(bool, editing_bookmarks, cxx_name = "editingBookmarks", READ, NOTIFY)]
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(bool, ready, READ, NOTIFY)]
         type PlacesModel = super::PlacesModelRust;
@@ -30,6 +31,9 @@ mod qobject {
         fn initialize(self: Pin<&mut PlacesModel>);
         #[qinvokable]
         fn refresh(self: Pin<&mut PlacesModel>);
+        #[qinvokable]
+        #[cxx_name = "cancelBookmarkEdit"]
+        fn cancel_bookmark_edit(self: Pin<&mut PlacesModel>);
         #[qinvokable]
         #[cxx_name = "importBookmarks"]
         fn import_bookmarks(self: Pin<&mut PlacesModel>);
@@ -77,6 +81,8 @@ pub struct PlacesModelRust {
     collapsed: i32,
     section_error: bool,
     busy: bool,
+    editing_bookmarks: bool,
+    edit_token: CancellationToken,
     ready: bool,
     dirty: bool,
     mutation_error: bool,
@@ -84,6 +90,7 @@ pub struct PlacesModelRust {
 }
 impl Drop for PlacesModelRust {
     fn drop(&mut self) {
+        self.edit_token.cancel();
         self.tag_token.cancel();
         if let Some(token) = &self.cancellation {
             token.cancel();
@@ -226,6 +233,12 @@ impl qobject::PlacesModel {
     fn start(self: Pin<&mut Self>, change: Option<Change>) {
         self.request(change, None);
     }
+    pub fn cancel_bookmark_edit(self: Pin<&mut Self>) {
+        if self.rust().editing_bookmarks {
+            self.rust().edit_token.cancel();
+        }
+    }
+
     fn request(mut self: Pin<&mut Self>, change: Option<Change>, toggle: Option<i32>) {
         if *self.busy() {
             return;
@@ -242,12 +255,26 @@ impl qobject::PlacesModel {
             self.as_mut().rust_mut().import_result = QString::default();
             self.as_mut().import_result_changed();
         }
-        let token = self.rust().cancellation.clone().unwrap_or_default();
+        let token = self
+            .rust()
+            .cancellation
+            .as_ref()
+            .map(CancellationToken::child_token)
+            .unwrap_or_default();
+        if mutating {
+            self.as_mut().rust_mut().edit_token = token.clone();
+            self.as_mut().rust_mut().editing_bookmarks = true;
+            self.as_mut().editing_bookmarks_changed();
+        }
         runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(move || {
-                if token.is_cancelled() {
-                    return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
-                }
+                let check = || {
+                    if token.is_cancelled() {
+                        return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+                    }
+                    Ok(())
+                };
+                check()?;
                 let profile = profile()?;
                 let [.., marks] = &paths_for(profile);
                 let mask = section_state(marks, toggle);
@@ -255,7 +282,7 @@ impl qobject::PlacesModel {
                     return Ok((None, None, mask));
                 }
                 let notice = match change {
-                    Some(change) => bookmarks::change(marks, change)?,
+                    Some(change) => bookmarks::change_until(marks, change, &check)?,
                     None => None,
                 };
                 Ok((Some(snapshot(profile)?), notice, mask))
@@ -265,7 +292,13 @@ impl qobject::PlacesModel {
             .and_then(|result| result);
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
+                if mutating {
+                    model.as_mut().rust_mut().editing_bookmarks = false;
+                    model.as_mut().editing_bookmarks_changed();
+                }
                 match result {
+                    Err(error) if error.kind() == io::ErrorKind::Interrupted
+                        && mutating && model.rust().edit_token.is_cancelled() => {},
                     Ok((entries, notice, mask)) => {
                         if model.rust().section_error != mask.is_err() {
                             model.as_mut().rust_mut().section_error = mask.is_err();

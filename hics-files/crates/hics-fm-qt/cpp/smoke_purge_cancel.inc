@@ -38,6 +38,7 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_PURGE_CANCEL"))
             && progress->property("text").toString().contains(QString::number(done))
             && progress->property("text").toString().contains("3");
     };
+    static QElapsedTimer purgeClock;
     switch (m_purgeStage) {
     case 0:
         if (!click("trashButton")) break;
@@ -50,10 +51,12 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_PURGE_CANCEL"))
         break;
     case 2:
         if (!confirm->property("opened").toBool()) break;
+        purgeClock = observeCancelFrame(root, "trashPurgeProgress", "trashPurgeStop", confirm);
         if (count != 3 || !click("trashEmptyConfirmButton")) { fail("confirm"); return; }
         ++m_purgeStage;
         break;
     case 3:
+        if (purgeClock.elapsed() <= 200) break;
         if (!QFileInfo::exists("/work/blocked") || confirm->property("visible").toBool()) break;
         if (!busy || !active || cancelled || done != 0 || !progressMatches()
             || !window->grabWindow().save(m_output + ".progress.png")) {

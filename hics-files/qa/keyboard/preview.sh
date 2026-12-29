@@ -10,11 +10,28 @@ chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
 probe=qa/keyboard/preview.cpp
+options=()
 if [[ ${3:-} == folder-source ]]; then
     probe=qa/keyboard/folder-preview.cpp
     cp qml/Hics/Files/{QuickView,FileView}.qml "$base/"
     mkdir "$base/home/folder" "$base/home/empty"
     touch "$base/home/folder/a" "$base/home/folder/b"
+elif [[ ${3:-} == commands ]]; then
+    probe=qa/keyboard/commands.cpp
+    printf 'keyboard-only source\n' > "$base/home/source.txt"
+    mkdir -p "$base/data/Trash"/{files,info}
+    printf 'discard me\n' > "$base/data/Trash/files/discard"
+    printf '[Trash Info]\nPath=/work/home/discard\nDeletionDate=2025-01-01T00:00:00\n' \
+        > "$base/data/Trash/info/discard.trashinfo"
+    printf '\n[kbd]\nscheme = "dolphin"\n[kbd.bindings]\nfullscreen = ["Ctrl+Shift+Y"]\n' \
+        >> "$base/config/hics-fm/config.toml"
+elif [[ ${3:-} == history || ${3:-} == history-columns ]]; then
+    probe=qa/keyboard/history.cpp
+    mkdir -p "$base/home/a/b"
+    touch "$base/home/a/b/leaf"
+    if [[ $3 == history-columns ]]; then
+        options+=(HICS_TEST_COLUMNS=1)
+    fi
 elif [[ ${3:-} == navigation-source || ${3:-} == navigation ]]; then
     probe=qa/keyboard/navigation-keys.cpp
     if [[ $3 == navigation-source ]]; then
@@ -33,7 +50,7 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
-    PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app \
+    PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so "${options[@]}" /app \
     >"$base/preview.log" 2>&1 || { tail -30 "$base/preview.log" >&2; exit 1; }
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/preview.log" >&2; then
     exit 1
@@ -42,6 +59,12 @@ if [[ ${3:-} == navigation-source || ${3:-} == navigation ]]; then
     bash qa/keyboard/check-tab-recovery.sh "$base"
 fi
 case ${3:-} in
+    commands) python3 -B qa/keyboard/command_effects.py "$base" ;;
+    history)
+        grep -Fx "PASS history default cancel seek forward back focus" "$base/preview.log"
+        grep -Fx "PASS application menu Ctrl+M F10 cancel Go forward back focus" "$base/preview.log"
+        grep -Fx "PASS element help Ctrl+F1 address name focus" "$base/preview.log" ;;
+    history-columns) grep -Fx "PASS history columns cancel seek forward back focus" "$base/preview.log" ;;
     navigation-source) grep "^PASS navigation source " "$base/preview.log" ;;
     navigation) grep "^PASS navigation packaged " "$base/preview.log" ;;
     *) grep "^PASS preview " "$base/preview.log" ;;

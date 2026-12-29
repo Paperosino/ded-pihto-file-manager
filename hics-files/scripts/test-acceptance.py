@@ -14,6 +14,27 @@ import acceptance_contract as rules
 
 
 class Acceptance(unittest.TestCase):
+    def test_native_copy_requires_both_guest_results(self):
+        from copy_mounts_accept import binaries, TARGETS
+        artifacts = [json.dumps(dict(reason="compiler-artifact", target=dict(kind=["test"], name=name),
+                                     profile=dict(test=True), executable="/bin/"+name)) for name in TARGETS]
+        self.assertEqual(binaries(reversed(artifacts)), ["/bin/"+name for name in TARGETS])
+        for bad in (artifacts[:1], artifacts*2, [line.replace("/bin/", "") for line in artifacts]):
+            with self.assertRaises(ValueError):
+                binaries(bad)
+        stage = "script:copy-mounts"
+        self.assertIn(stage, rules.plan("REQ-OPS-132", {"criteria":[]}, [], strict=False)["stages"])
+        lines = ["verified OPS mixed sources vfat ntfs3", "verified vfat with two individual copies", "verified ntfs3 with two individual copies",
+                 "test native_sources_decline_before_local_prefix_and_resume_per_file ... ok",
+                 "test mixed_mounts_fall_back_to_individual_source_observations ... ok",
+                 "PASS copy_mounts_native ext4 vfat ntfs3",
+                 "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured;"] + ["test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured;"]
+        cli.audit_script(stage, "\n".join(lines))
+        for i in range(len(lines)):
+            for bad in (lines[:i]+lines[i+1:], lines+[lines[i]], lines+["SKIPPED guest"]):
+                with self.assertRaises(ValueError):
+                    cli.audit_script(stage, "\n".join(bad))
+
     def test_descriptor_trace_needs_every_distinct_route(self):
         rows = list(rules.DESCRIPTOR_MARKERS)
         cli.audit_script("script:descriptor-trace", "\n".join(rows))
@@ -201,6 +222,18 @@ acceptance.run_stage([sys.executable, '-c', *sys.argv[2:]], pathlib.Path(sys.arg
             with self.assertRaises(ValueError):
                 rules.plan("REQ-META-077",self.matrix,[])
 
+    def test_early_failure_stops_before_compilation(self):
+        calls = []
+        def fake(cmd, log, env):
+            calls.append(log.stem)
+            log.write_text("fixture")
+            return int(cmd[-1] == "--early")
+        with patch.object(cli, "run_stage", fake), patch.object(cli.cachelib, "environment", return_value="env"):
+            with self.assertRaisesRegex(ValueError, "acceptance failed"):
+                cli.execute(self.root, {"x": {"cases": [], "stages": list(rules.COMMON)}}, "development", "a"*40)
+        self.assertEqual(calls, ["requirements", "format", "early-source"])
+        self.assertIn("early-source.log", cli.read(self.root/"steps.json")["clippy"]["error"])
+
     def test_failed_probe_keeps_diagnostics_and_blocks(self):
         def fake(cmd,log,env):
             log.write_text("test result")
@@ -320,7 +353,7 @@ acceptance.run_stage([sys.executable, '-c', *sys.argv[2:]], pathlib.Path(sys.arg
                 cli.execute(out,{"a":{"cases":[],"stages":[*rules.COMMON,"copy-order"]}},"development","a"*40,cache)
             cache.commit()
             return stages[:]
-        self.assertEqual(once(1),[*rules.COMMON,"copy-order"])
+        self.assertEqual(once(1),["requirements","format","early-source","clippy","workspace","build","copy-order"])
         self.assertEqual(once(2),["requirements"])
         (self.root/"debug/hics-fm-cli").write_text("new")
         self.assertEqual(once(3),["requirements","workspace","build","copy-order"])

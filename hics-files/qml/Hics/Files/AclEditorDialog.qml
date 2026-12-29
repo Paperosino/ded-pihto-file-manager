@@ -360,9 +360,9 @@ Dialog {
         }
             onAboutToHide: newIdPaste.invalidateScope()
             onRejected: {
-                if (editor.metadata.aclSaving && !editor.metadata.stoppingSave)
-                    editor.metadata.cancelSave();
-            }
+            if (editor.metadata.aclSaving && !editor.metadata.stoppingSave)
+            editor.metadata.cancelSave();
+        }
             onClosed: {
             newIdPaste.invalidateScope();
             applying = false;

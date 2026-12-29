@@ -1,0 +1,216 @@
+"""Offline negative controls for the proposed cancellation receipt rules. No jobs run."""
+from pathlib import Path
+import json
+import runpy
+import sys
+import unittest
+
+import acceptance
+import acceptance_contract as contract
+import cancel_admission as profile
+
+ROOT = Path(__file__).resolve().parents[1]
+ROUTES = runpy.run_path(str(ROOT / "scripts/check-cancellation-routes.py"))
+ENG = "REQ-ENG-065"
+UX = "REQ-UX-003"
+
+
+def frame_log():
+    result = ["UX003 alternate en " + "a" * 64]
+    for name, modes in (("listing-cancel", "1234"), ("mounted-cancel", "125"), ("trash-cancel", "12")):
+        result.extend(f"UX003 {name}/{mode} 175000000 200000000" for mode in modes)
+    return result
+
+
+class Admission(unittest.TestCase):
+    def test_driver_and_stages(self):
+        out = Path("out")
+        app = Path("debug/hics-fm-app")
+        new = profile.commands(out, app, [], "development")
+        self.assertEqual(new.keys(), profile.STAGES)
+        central = acceptance.commands(out, app, [], "development", "base")
+        for stage in new.keys() & central.keys():
+            self.assertEqual(new[stage], central[stage], stage)
+        self.assertFalse(profile.mandatory("REQ-VFS-105"))
+        self.assertFalse(profile.mandatory("REQ-KBD-001"))
+        cases = runpy.run_path(str(ROOT / "scripts/visual/run.py"))["CASES"]
+        for key in (ENG, UX):
+            matrix = json.loads((ROUTES["DOCS"] / f"audits/criteria/{key}.json").read_text())
+            current = contract.plan(key, {"criteria": []}, [])
+            floor = profile.mandatory(key) | set(current["stages"]) | {"gui:" + c for c in current["cases"]}
+            for item in matrix["criteria"]:
+                self.assertFalse(set(item.get("probes", [])) - floor, item["condition"])
+            for probe in profile.mandatory(key):
+                self.assertRegex(probe, "^(" + contract.PROBE.pattern + ")$")
+                if probe.startswith("gui:"):
+                    self.assertIn(probe[4:], cases)
+                elif probe.startswith("script:"):
+                    self.assertIn(probe, central.keys() | new.keys())
+                else:
+                    _, package, test = probe.split(":", 2)
+                    self.assertIn(test.split("::")[-1], ROUTES["rust_tests"](package.removeprefix("hics-fm-")))
+        self.assertIn("create_file", new["script:cancel-create-file"])
+        self.assertIn("mkdir_checked", new["script:cancel-mkdir"])
+        self.assertIn("network-acceptance", new["script:cancel-connect"])
+        self.assertIn("review", new["script:review-cancel"])
+        self.assertNotIn("review", new["script:report-cancel"])
+        for guest, mode in (("nfs", 0), ("mtp", 1)):
+            cmd = new["script:cancel-" + guest]
+            self.assertIn(f"HICS_NATIVE_ONLY={mode}", cmd)
+            self.assertIn("scripts/test-mounted-network.sh", cmd)
+        self.assertIn("en", new["script:ux-cancel-frames"])
+        self.assertIn("ru", profile.commands(out, app, ["OWNER"], "development")["script:ux-cancel-frames"])
+
+    def test_inventory_includes_all_worker_leaves(self):
+        rows = ROUTES["routes"](ROUTES["AUDIT"].read_text())
+        wanted = {p for *_, probes in rows.values() for p in probes if ":" in p}
+        floor = set(ROUTES["stages"](ENG)) | profile.mandatory(ENG)
+        found = {s.split(":")[1].removeprefix("hics-fm-") + ":" + s.split(":")[-1]
+                 for s in floor if s.startswith("rust:")}
+        for package, stage in (("backend-local", "cancel-copy-window"),
+                               ("backend-local", "cancel-io"), ("storage", "cancel-connect"),
+                               ("ops", "cancel-mkdir"), ("ops", "cancel-create-file")):
+            key = "script:" + stage
+            self.assertIn(key, floor)
+            found.update(package + ":" + t.split("::")[-1] for t in profile.SPECIAL_TESTS[key])
+        self.assertIn("script:cancel-search", floor)
+        found.add("search:cancel_disk_walk")
+        self.assertFalse(wanted - found, sorted(wanted - found))
+
+    def test_every_external_probe_has_its_specific_modes(self):
+        grouped = {
+            "qa/report-cancel/probe.cpp": {"report-cancel", "review-cancel"},
+            "qa/report-cancel/run.sh": {"report-cancel", "review-cancel"},
+            "qa/restore-progress/run.sh": {"restore-progress"},
+            "qa/permissions-progress/run.sh": {"permissions-progress"},
+            "qa/cancel-routes/run.py": {"cancel-peers"},
+            "crates/hics-fm-qt/examples/cancel_routes.rs": {"cancel-peers"},
+            "crates/hics-fm-storage/examples/cancel_routes.rs": {"cancel-peers"},
+            "crates/hics-fm-storage/examples/mount_acceptance.rs": {"cancel-nfs", "cancel-mtp"},
+            "crates/hics-fm-backend-local/examples/nfs_copy.rs": {"cancel-nfs"},
+            "crates/hics-fm-storage/examples/sftp_acceptance.rs": {"cancel-sftp"},
+            "scripts/test-mounted-network.sh": {"cancel-nfs", "cancel-mtp"},
+            "scripts/test-ownership-guest.sh": {"ownership-kvm-policy"},
+            "scripts/test-search-cancel.py": {"cancel-search"},
+            "scripts/batch-rename-smoke.py": {"cancel-pressure", "cancel-recent", "cancel-s3"},
+            "scripts/s3_fixture.py": {"cancel-s3"},
+            "scripts/storage_fixture.py": {"cancel-pressure"},
+            "qa/listing-cancel/run.sh": {"listing-cancel", "mounted-cancel"},
+        }
+        rows = ROUTES["routes"](ROUTES["AUDIT"].read_text())
+        paths = {p for *_, probes in rows.values() for p in probes if ":" not in p}
+        for key in (ENG, UX):
+            floor = set(ROUTES["stages"](key)) | profile.mandatory(key)
+            for path in paths:
+                expected = ({"script:" + mode for mode in grouped[path]} if path in grouped
+                            else {ROUTES["probe_key"](path)})
+                self.assertFalse(expected - floor, (key, path, expected - floor))
+
+    def test_new_stages_have_no_empty_fallback(self):
+        for stage in profile.STAGES | {"script:unknown-cancel"}:
+            for log in ("", "PASS", "PASS listing cancellation mode 1"):
+                with self.subTest(stage=stage, log=log), self.assertRaises(ValueError):
+                    profile.audit(stage, log)
+
+    def test_every_marker_required_once(self):
+        for stage, markers in profile.MARKERS.items():
+            if stage in ("script:cancel-nfs", "script:cancel-sftp", "script:cancel-search"):
+                continue
+            profile.audit(stage, "\n".join(markers))
+            for index, marker in enumerate(markers):
+                for replacement in ("", "FAIL " + marker, marker + "0", marker + "\n" + marker):
+                    broken = [*markers[:index], replacement, *markers[index + 1:]]
+                    with self.subTest(stage=stage, marker=marker), self.assertRaises(ValueError):
+                        profile.audit(stage, "\n".join(broken))
+
+    def test_no_skip_even_when_libtest_says_ok(self):
+        for stage, tests in profile.SPECIAL_TESTS.items():
+            rows = ["test " + name + " ... ok" for name in tests]
+            rows.append(f"test result: ok. {len(tests)} passed; 0 failed; 0 ignored; 0 measured")
+            profile.audit(stage, "\n".join(rows))
+            for broken in (rows[1:], rows + ["SKIPPED probe: EPERM"], rows[:-1], rows + rows[:1]):
+                with self.subTest(stage=stage), self.assertRaises(ValueError):
+                    profile.audit(stage, "\n".join(broken))
+
+    def test_report_and_frames(self):
+        report = ["PASS report cancellation button ready_ns=9000000 frame_ns=10000000",
+                  "PASS report cancellation escape ready_ns=190000000 frame_ns=200000000"]
+        for stamp in ("200000001", "189999999", "0", "nan"):
+            with self.subTest(stamp=stamp), self.assertRaises(ValueError):
+                profile.audit("script:report-cancel", "\n".join(report).replace("200000000", stamp))
+        with self.assertRaises(ValueError):
+            profile.audit("script:report-cancel", "\n".join(report).replace("ready_ns=9000000", "ready_ns=0"))
+        for stage, lines in (("script:report-cancel", report), ("script:ux-cancel-frames", frame_log())):
+            log = "\n".join(lines)
+            profile.audit(stage, log)
+            for line in lines:
+                for broken in (log.replace(line, ""), log + "\n" + line):
+                    with self.subTest(stage=stage, line=line), self.assertRaises(ValueError):
+                        profile.audit(stage, broken)
+            with self.assertRaises(ValueError):
+                profile.audit(stage, log.replace("200", "201", 1))
+        with self.assertRaises(ValueError):
+            profile.audit("script:ux-cancel-frames", "\n".join(frame_log()).replace("175000000", "174999999", 1))
+
+    def test_network_and_search_deadlines(self):
+        fixtures = {
+            "script:cancel-sftp": [*profile.MARKERS["script:cancel-sftp"],
+                "PASS: cancelled READDIR, peer observed transport close, zero in flight in 99ms"],
+            "script:cancel-search": [*profile.MARKERS["script:cancel-search"],
+                "walk cancellation after 5000 entries: [0.1ms, 8µs, 120ns, 0.02s, 99ms]"],
+            "script:cancel-nfs": ["PASS: mounted live 3ms", "PASS: frozen NFS copy cancelled 99ms",
+                *profile.MARKERS["script:cancel-nfs"][:2], "PASS: mounted cancel 5ms",
+                *profile.MARKERS["script:cancel-nfs"][2:], "PASS: mounted timeout 30.01s", "PASS: mounted live 4ms"],
+        }
+        for stage, lines in fixtures.items():
+            log = "\n".join(lines)
+            profile.audit(stage, log)
+            for line in lines:
+                with self.subTest(stage=stage, line=line), self.assertRaises(ValueError):
+                    profile.audit(stage, log.replace(line, ""))
+            with self.assertRaises(ValueError):
+                profile.audit(stage, log.replace("99ms", "9s"))
+        nfs = "\n".join(fixtures["script:cancel-nfs"])
+        for bad in ("29.999s", "33s", "30s extra"):
+            with self.assertRaises(ValueError):
+                profile.audit("script:cancel-nfs", nfs.replace("30.01s", bad))
+
+
+def check_installed():
+    # Deliberately fail on the proposal branch. The client moved on integration only.
+    client = ROOT / "crates/hics-fm-storage/examples/cancel_routes.rs"
+    if not client.is_file():
+        raise ValueError(f"missing storage client {client}")
+    out, app = Path("out"), Path("debug/hics-fm-app")
+    for key in (ENG, UX):
+        plan = contract.plan(key, {"criteria": []}, [])
+        expected = profile.mandatory(key)
+        actual = set(plan["stages"]) | {"gui:" + case for case in plan["cases"]}
+        if expected - actual:
+            raise ValueError(f"{key}: missing mandatory stages {sorted(expected - actual)}")
+        stages = acceptance.stages_for({key: plan})
+        commands = acceptance.commands(out, app, plan["cases"], "development", "base")
+        missing = [s for s in stages if s not in commands and not s.startswith("rust:") and s != "frames"]
+        if missing:
+            raise ValueError(f"{key}: no commands for {missing}")
+        if key == UX:
+            frame = stages.index("script:ux-cancel-frames")
+            if not all(stages.index("script:" + s) < frame for s in
+                       ("listing-cancel", "mounted-cancel", "trash-cancel")):
+                raise ValueError("frame checks before held operations")
+        print(key, len(stages), "stages,", len(plan["cases"]), "GUI cases, no execution")
+    for stage in profile.STAGES:
+        try:
+            acceptance.audit_script(stage, "")
+        except ValueError as exc:
+            if "no evidence contract" in str(exc):
+                raise
+        else:
+            raise ValueError(f"{stage} accepted empty evidence")
+
+
+if __name__ == "__main__":
+    if "--integrated" in sys.argv:
+        sys.argv.remove("--integrated")
+        check_installed()
+    unittest.main()

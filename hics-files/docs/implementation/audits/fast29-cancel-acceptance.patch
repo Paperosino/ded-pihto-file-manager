@@ -1,0 +1,23 @@
+--- a/hics-files/scripts/acceptance_contract.py
++++ b/hics-files/scripts/acceptance_contract.py
+@@ -222,2 +222,5 @@
+     names=probes(key,matrix,strict)
++    if key in {"REQ-ENG-065", "REQ-UX-003"}:
++        from cancel_admission import mandatory
++        names.update(mandatory(key))
+     if key == "REQ-ENG-065":
+--- a/hics-files/scripts/acceptance.py
++++ b/hics-files/scripts/acceptance.py
+@@ -5,2 +5,3 @@
+ import grid_draw_oracle
++import cancel_admission
+ import json
+@@ -1353,2 +1354,4 @@
+             require(re.search(rf"^PASS {key}\b",text,re.M),f"keyboard/a11y missing PASS for {key}")
++    elif stage in cancel_admission.STAGES:
++        cancel_admission.audit(stage, text)
+     else:
+@@ -1452,2 +1455,3 @@
+     return {
++        **cancel_admission.commands(out, binary, cases, selected),
+         "requirements":PY+["scripts/check-requirements.py"],

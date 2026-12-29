@@ -7,8 +7,8 @@ import Hics.Files 1.0
 Rectangle {
     id: bar
     required property var renameModel
-    required property int trashRestored
-    required property string undoKey
+    property int trashRestored: 0
+    property string undoKey: "Ctrl+Z"
     required property string outcome
     required property bool blocked
     required property Item returnFocusItem
@@ -115,9 +115,11 @@ Rectangle {
             return;
         const hint = renameModel.trashUndo && renameModel.canUndo && !failure && !undone && undoKey;
         //: %1 describes the completed action and %2 is the current undo shortcut.
-        message.Accessible.announce(hint ? qsTr("%1 Undo: %2").arg(message.text).arg(undoKey) : message.text);
+        message.Accessible.announce(hint ? qsTr("%1 Undo: %2").arg(message.text).arg(undoKey) :
+                                           message.text);
     }
-    onVisibleChanged: if (visible) Qt.callLater(bar.speakOutcome)
+    onVisibleChanged: if (visible)
+                          Qt.callLater(bar.speakOutcome)
     objectName: "batchUndoBar"
 
     visible: !blocked && (awaitingUndo || offered || failure.length > 0 || (renameModel.canRedo &&
@@ -184,16 +186,19 @@ Rectangle {
                 readonly property string creationText: bar.renameModel.createFolderUndo ? qsTr(
                                                                                               "Folder created.") :
                                                                                           qsTr("File created.")
-                onTextChanged: if (bar.visible && !bar.awaitingUndo) Qt.callLater(bar.speakOutcome)
+                onTextChanged: if (bar.visible && !bar.awaitingUndo)
+                                   Qt.callLater(bar.speakOutcome)
                 objectName: "batchUndoMessage"
                 width: scroller.availableWidth
                 text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.undone || (
                                                                                 bar.renameModel.canRedo
                                                                                 && !bar.renameModel.canUndo)
-                                                                            ? (bar.trashRestored > 0
-                          //: %n counts entries restored by this successful undo.
-                          ? qsTr("Restored %n items from Trash", "", bar.trashRestored)
-                          : qsTr("Changes undone.")) :
+                                                                            ? (bar.trashRestored
+                                                                               > 0 ?
+                                                                                   //: %n counts entries restored by this successful undo.
+                                                                                   qsTr("Restored %n items from Trash",
+                                                                                        "", bar.trashRestored) :
+                                                                                   qsTr("Changes undone.")) :
                                                                               bar.renameModel.trashUndo
                                                                               ? qsTr("Moved to Trash.") :
                                                                                 bar.renameModel.createUndo

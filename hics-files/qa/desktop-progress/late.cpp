@@ -2,6 +2,7 @@
 // A fresh Notify on the same connection fences all preceding CloseNotification calls.
 #include "desktop_progress.h"
 #include <QDBusConnection>
+#include <QDBusServiceWatcher>
 #include <QGuiApplication>
 #include <QVariantMap>
 
@@ -19,6 +20,8 @@ public slots:
 
     uint Notify(QString, uint previous, QString, QString, QString, QStringList, QVariantMap, int)
     {
+        if (job.findChildren<QDBusServiceWatcher*>().size() != 1)
+            qFatal("expected one owner watch across transfers");
         switch (++calls) {
         case 1:
             if (previous) qFatal("unexpected initial ID");
@@ -54,6 +57,8 @@ int main(int argc, char **argv)
         !peer.registerObject("/org/freedesktop/Notifications", &daemon, QDBusConnection::ExportAllSlots))
         return 2;
     daemon.job.update(true, 0, "test", "first");
+    if (daemon.job.findChild<QDBusServiceWatcher*>())
+        qFatal("owner watch installed before progress publication");
     QTimer::singleShot(12000, &app, [] { QCoreApplication::exit(3); });
     return app.exec();
 }

@@ -24,10 +24,11 @@ Dialog {
     readonly property bool inArchive: picker.location.startsWith("archive://")
     readonly property bool inVirtualFolder: inArchive || picker.location.startsWith("search://")
     readonly property string currentUri: network ? (settled && !startFailed && listing
-                                                    ? remoteModel.pickerUri(-1) : "") : inVirtualFolder
-                                                   ? (localOnly ? "" : picker.location) :
-                                                                   picker.canonicalLocation(
-                                                                       picker.location)
+                                                    ? remoteModel.pickerUri(-1) : "") :
+                                                   inVirtualFolder ? (localOnly ? "" :
+                                                                                  picker.location) :
+                                                                     picker.canonicalLocation(
+                                                                         picker.location)
     property string category: ""
     property string startDirectory: ""
     property string controlPrefix: "picker"
@@ -66,7 +67,8 @@ Dialog {
         if (destinationInput.inputMethodComposing || destinationPaste.confirmationBlocked)
             return;
         picker.clearSelection();
-        if (localOnly && (enterContainer || path.startsWith("archive://") || path.startsWith("search://"))) {
+        if (localOnly && (enterContainer || path.startsWith("archive://") || path.startsWith(
+                              "search://"))) {
             pathEdited = true;
             destinationInput.text = path;
             return;

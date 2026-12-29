@@ -489,9 +489,20 @@ Dialog {
         ToolbarButton {
             onClicked: dialog.copyJob.saveReport()
             objectName: "saveCopyReport"
-            visible: !dialog.showResults
-            text: dialog.copyJob.savingReport ? qsTr("Saving…") : qsTr("Save the full report")
+            visible: !dialog.showResults && !dialog.copyJob.savingReport
+            text: qsTr("Save the full report")
             enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport
+            wrapText: true
+            Layout.maximumWidth: dialog.availableWidth
+        }
+        ToolbarButton {
+            onClicked: dialog.copyJob.cancelReportSave()
+            objectName: "cancelCopyReportSave"
+            visible: !dialog.showResults && dialog.copyJob.savingReport
+            text: qsTranslate("PropertiesDialog", "Cancel")
+            symbol: "close"
+            wrapText: true
+            Layout.maximumWidth: dialog.availableWidth
         }
         ToolbarButton {
             onClicked: {

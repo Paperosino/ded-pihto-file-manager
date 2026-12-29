@@ -59,6 +59,55 @@ async fn startup(path: &Path, now: SystemTime) -> Result<usize, OperationError> 
     .await
 }
 
+async fn startup_with_offer(
+    path: &Path,
+    now: SystemTime,
+) -> Test<(usize, Option<hics_fm_ops::UndoState>)> {
+    Ok(OperationEngine::startup_cleanup_and_undo(
+        path,
+        Arc::new(LocalBackend),
+        Limits::default(),
+        now,
+        ctx(),
+    )
+    .await?)
+}
+
+#[tokio::test]
+async fn startup_reuses_idle_journal_for_create_undo() -> Test {
+    let root = tempfile::tempdir()?;
+    let dir = root.path();
+    let journal = dir.join("state/undo.jsonl");
+    let now = SystemTime::now();
+    assert_eq!(startup_with_offer(&journal, now).await?, (0, None), "absent journal");
+    assert_absent!(journal);
+    let engine = OperationEngine::open(&journal, Arc::new(LocalBackend), Limits::default()).await?;
+    let expected_parent = LocalBackend
+        .stat(&uri(dir)?, Follow::NoFollow, StatSync::Refresh, ctx())
+        .await?
+        .local_identity
+        .ok_or("missing parent identity")?;
+    engine
+        .execute(
+            Mutation::MkdirChecked {
+                target: uri(&dir.join("created"))?,
+                mode: 0o700,
+                expected_parent,
+            },
+            ctx(),
+        )
+        .await?;
+    let expected = engine.undo_state().await?;
+    assert_eq!(expected.kind, Some(hics_fm_ops::UndoKind::CreateFolder), "fixture lacks Undo");
+    drop(engine);
+    let before = fs::read(&journal)?;
+    let result = startup_with_offer(&journal, now).await?;
+    assert_eq!(result, (0, Some(expected)), "startup lost the committed folder receipt");
+    assert_eq!(fs::read(&journal)?, before, "idle startup changed journal bytes");
+    assert_eq!(hics_fm_ops::Journal::undo_state(&journal)?, expected, "reopen after startup");
+    Ok(())
+}
+
 async fn stage(engine: &OperationEngine, target: &Path, publish: bool) -> Test<PathBuf> {
     let mut created = None;
     let result = engine
@@ -136,7 +185,9 @@ async fn startup_orphans_respect_age_lock_and_preserve_payload() -> Test {
         "incomplete journal must not authorize cleanup"
     );
     assert_eq!(fs::read(old.join("member"))?, PAYLOAD);
-    assert_eq!(startup(&journal, later).await?, 1);
+    let (cleaned, offer) = startup_with_offer(&journal, later).await?;
+    assert_eq!(cleaned, 1, "expired stage was not moved to trash");
+    assert_eq!(offer, Some(hics_fm_ops::Journal::undo_state(&journal)?), "stale pre-cleanup Undo");
     assert_absent!(old);
     let location = trash::TrashLocation { root: dir.join("data/Trash"), mount_scoped: false };
     let (entries, issues) = trash::list(&location)?;

@@ -9,7 +9,7 @@ mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
-mkdir -p "$base/home/a/b/c/d"
+mkdir -p "$base/home/a/scope/c/scope"
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/tabs.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
@@ -22,4 +22,16 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/tabs.log" >&2; then
     exit 1
 fi
-grep "^PASS tabs " "$base/tabs.log"
+python3 -B - "$base/tabs.log" <<'PYTHON'
+from pathlib import Path
+import sys
+observed = [line for line in Path(sys.argv[1]).read_text().splitlines() if line.startswith("PASS tabs ")]
+expected = [
+    "PASS tabs move right and wrap between distinct same-URI tabs",
+    "PASS tabs search index to scan, subtree Home subtree, exact URIs and focus",
+    "PASS tabs Ctrl+Enter, duplicate, move left twice, close left of third of five, close right",
+]
+if observed != expected:
+    sys.exit(f"missing, reordered or duplicate tab actions: {observed!r}")
+print(*observed, sep="\n")
+PYTHON

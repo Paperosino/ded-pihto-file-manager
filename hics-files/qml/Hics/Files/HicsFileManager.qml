@@ -7,7 +7,7 @@ import Hics.Native
 
 ApplicationWindow {
     id: window
-    readonly property StorageDialog storageDialogRef: storageLoader.item
+    property var storageDialogRef: storageLoader.item
     // Keep the service, credentials flow and mount callbacks alive once requested.
     // Synchronous creation guarantees the initiating address/click is never dropped.
     function ensureStorageDialog(): StorageDialog {
@@ -28,7 +28,7 @@ ApplicationWindow {
     // whose lifetime follows the existing safe viewer, never an external launch.
     property int previewReturnTab: -1
     property bool placesVisible: true
-    readonly property var placesKeys: ["F9", "F10", "Ctrl+Alt+P"]
+    readonly property var placesKeys: ["F9", "Ctrl+Alt+P"]
     readonly property var refreshKeys: ["F5", "Ctrl+R"]
     // REQ-KBD-040: a non-F-key alternative exists for every F-key action.
     readonly property var fullscreenKeys: ["F11", "Ctrl+Shift+F11", "Ctrl+Shift+U"]
@@ -45,6 +45,7 @@ ApplicationWindow {
     // history and selection stay parked until restored or superseded.
     property var lastClosedTab: null
     property int nextTabKey: 0
+    property Item applicationMenuReturnFocus: null
     property bool changingLocationTabs: false
     readonly property bool closingWindow: tabLocations.length === 1 && !splitOpen
                                           && previewReturnTab < 0
@@ -62,6 +63,9 @@ ApplicationWindow {
                                                                                                secondaryLoader.item.fileView :
                                                                                                null
     readonly property var folder: activeFolder
+    readonly property bool historyAvailable: !!activeFolder && !!activeFileView.activeLocation && (
+                                                 !activeFileView.columnsActive || !
+                                                 !activeFileView.readyColumnsItem)
     /// Whether the second panel owns the keyboard.
     property bool secondaryActive: false
     readonly property var selectionStatusView: activeFileView
@@ -74,14 +78,16 @@ ApplicationWindow {
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
     readonly property bool nonTrashModalOpen: telemetryDialog.visible || propertyChooser.visible
                                               || tarDialog.visible || keyEditor.visible
-                                              || desktop.visible || pickerOpen
-                                              || commandPalette.visible || patternDialog.visible
-                                              || undoConflict.visible || properties.visible
-                                              || appChooser.visible || riskDialog.visible
-                                              || recoveryDialog.visible || searchDialog.visible
-                                              || !!storageDialogRef?.visible || permanentDelete.visible
-                                              || view.confirmingTrash || !!secondaryLoader.item?.fileView.confirmingTrash
-                                              || moveDialog.visible || pastePicker.visible || quickView.visible
+                                              || elementHelpDialog.visible || desktop.visible
+                                              || pickerOpen || commandPalette.visible
+                                              || patternDialog.visible || undoConflict.visible
+                                              || properties.visible || appChooser.visible
+                                              || riskDialog.visible || recoveryDialog.visible
+                                              || searchDialog.visible || !!storageDialogRef
+                                              ?.visible || permanentDelete.visible
+                                              || view.confirmingTrash || !!secondaryLoader.item
+                                              ?.fileView.confirmingTrash || moveDialog.visible
+                                              || pastePicker.visible || quickView.visible
                                               || widePlaces.editorOpen
                                               || narrowPlacesSidebar.editorOpen
     readonly property bool otherModalOpen: unrelatedModalOpen || copyDialog.visible
@@ -135,7 +141,8 @@ ApplicationWindow {
     // Keep the initiating model across pane changes and honour a later unmount.
     property QtObject dragWriteOwner: null
     property string dragWriteLocation: ""
-    readonly property bool dragCopyOnly: !!draggingUris && !dragSourceWritable(dragWriteOwner, dragWriteLocation)
+    readonly property bool dragCopyOnly: !!draggingUris && !dragSourceWritable(dragWriteOwner,
+                                                                               dragWriteLocation)
     property var dropReceiver: null
     property int dropSerial: 0
     property var dropQueue: []
@@ -162,12 +169,14 @@ ApplicationWindow {
     readonly property bool focusNavigationAllowed: !activeFileView.newFolderEditing &&
                                                    !window.anyModalOpen && !selectionMenu.visible
                                                    && !viewMenu.chainOpen && !sortMenu.chainOpen &&
-                                                   !openMenu.visible &&
+                                                   !openMenu.visible && !applicationMenu.visible &&
+                                                   !historyMenu.visible &&
                                                    !activeFileView.contextMenuVisible &&
                                                    !activeFileView.typeAheadComposing &&
                                                    !address.inputMethodComposing
     property bool spatialMode: shellBridge.spatialStartup()
     property var activationDirectoryModel: null
+    property real activationStartedMs: 0
     property var activationView: null
     property bool preparingMember: false
     // Shared by menu/toolbar, keyboard routes and the palette. Keep callbacks late-bound
@@ -277,11 +286,13 @@ ApplicationWindow {
         if (!uri || !uri.length || folder.busy)
             return;
         trail(tabLocations.length);
-        activateLocation(tabLocations.concat([uri]), jumpLists.slice(), tabLocations.length, 0);
+        activateLocationWithHistory(tabLocations.concat([uri]), jumpLists.slice(),
+                                    tabLocations.length, 0);
     }
-    readonly property bool canReceiveTab: tabSessionReady && !anyModalOpen && !primaryFolder.busy &&
-                                           !primaryFolder.refreshing && !primaryFolder.creatingDirectory &&
-                                           !view.newFolderEditing && previewReturnTab < 0
+    readonly property bool canReceiveTab: tabSessionReady && !anyModalOpen && !primaryFolder.busy
+                                          && !primaryFolder.refreshing &&
+                                          !primaryFolder.creatingDirectory &&
+                                          !view.newFolderEditing && previewReturnTab < 0
     Connections {
         target: Format
         function onTabDropped(owner, uri) {
@@ -299,7 +310,7 @@ ApplicationWindow {
                 || index === activeTab)
             return;
         trail(tabLocations.length - 1);
-        activateLocation(tabLocations, jumpLists, index, 0);
+        activateLocationWithHistory(tabLocations, jumpLists, index, 0);
     }
     function openSelectedInNewTab() {
         if (window.anyModalOpen || folder.busy || folder.creatingDirectory)
@@ -318,6 +329,54 @@ ApplicationWindow {
     function openSortMenu() {
         sortMenu.popup();
     }
+    function openApplicationMenu() {
+        if (window.anyModalOpen || applicationMenu.visible)
+            return;
+        applicationMenuReturnFocus = window.activeFocusItem || window.activeFileView;
+        applicationMenu.open();
+    }
+    function showHistory(index = -1) {
+        const pane = window.activeFileView;
+        const model = window.activeFolder;
+        if (index >= 0) {
+            historyMenu.choose(index);
+            historyMenu.close();
+            return;
+        }
+        if (!window.historyAvailable || model.busy || model.refreshing || window.anyModalOpen)
+            return;
+        // Entering Columns at the same URI need not emit activeLocationChanged.
+        if (pane.columnsActive)
+            pane.recordColumnsLocation();
+        const visits = historyMenu.snapshot(pane);
+        if (!visits || visits.at < 0 || visits.at >= visits.items.length)
+            return;
+        historyMenu.sourcePane = pane;
+        historyMenu.sourceModel = model;
+        historyMenu.sourceTab = activeTab;
+        historyMenu.columns = pane.columnsActive;
+        historyMenu.items = visits.items;
+        historyMenu.currentAt = visits.at;
+        historyMenu.popup(pane, Theme.spaceL, Theme.spaceL);
+    }
+    function showElementHelp() {
+        const focused = window.activeFocusItem;
+        let name = "";
+        let description = "";
+        if (focused) {
+            try {
+                name = String(focused.Accessible.name || "");
+                description = String(focused.Accessible.description || "");
+            } catch (error) {
+                name = "";
+                description = "";
+            }
+        }
+        elementHelpDialog.elementName = name;
+        elementHelpDialog.elementDescription = description;
+        elementHelpDialog.returnFocusItem = focused;
+        elementHelpDialog.open();
+    }
     function addBookmarkHere() {
         if (window.narrowPlaces) {
             placesDrawer.open();
@@ -327,7 +386,11 @@ ApplicationWindow {
             widePlaces.addCurrent();
         }
     }
-    function activateLocation(locations, logs, index, duplicate, retained = lastClosedTab) {
+    function activateLocation(locations, logs, index, duplicate) {
+        return activateLocationWithHistory(locations, logs, index, duplicate);
+    }
+    function activateLocationWithHistory(locations, logs, index, duplicate, retained
+                                         = lastClosedTab) {
         const previous = trail(activeTab);
         const next = logs[index];
         if (previous !== next && view.newFolderEditing)
@@ -341,16 +404,18 @@ ApplicationWindow {
                 widths: view.columnWidths.slice(),
                 details: view.detailMask,
                 propertyId: view.propertyId,
-                history: view.returnHistory.slice()
+                history: view.returnHistory.slice(),
+                columnsHistory: view.columnsHistory?.slice() ?? [],
+                columnsHistoryIndex: view.columnsHistoryIndex ?? -1
             };
         }
         const layout = duplicate ? logs.find(entry => entry.key === duplicate)?.layout :
                                    next.layout;
 
 
-        const reuse = !layout && !duplicate && index === tabLocations.length
-                      && !secondaryActive && view.mode === "list" && !view.renamingEntry
-                      && !view.pendingSearchHit && !view.pendingPublication;
+        const reuse = !layout && !duplicate && index === tabLocations.length && !secondaryActive
+              && view.mode === "list" && !view.renamingEntry && !view.pendingSearchHit &&
+              !view.pendingPublication;
         const live = logs.map(entry => entry.key);
         if (retained)
             live.push(retained.log.key);
@@ -367,6 +432,8 @@ ApplicationWindow {
         tabLocations = locations;
         if (previous !== next) {
             view.returnHistory = layout?.history ? layout.history.slice() : [];
+            view.columnsHistory = layout?.columnsHistory?.slice() ?? [];
+            view.columnsHistoryIndex = layout?.columnsHistoryIndex ?? -1;
             view.pendingReturn = null;
             view.representationCursorUri = "";
             if (layout) {
@@ -454,7 +521,11 @@ ApplicationWindow {
                     toggleSplit();
                 return;
             }
-            retained = {index, uri: entries[index].uri, log: entries[index].log};
+            retained = {
+                index,
+                uri: entries[index].uri,
+                log: entries[index].log
+            };
             entries.splice(index, 1);
         } else if (operation === "left")
             entries.splice(0, index);
@@ -480,8 +551,9 @@ ApplicationWindow {
         const next = current >= 0 ? current : operation === "left" ? 0 : Math.min(index,
                                                                                   entries.length
                                                                                   - 1);
-        activateLocation(entries.map(entry => entry.uri), entries.map(entry => entry.log), next,
-                         operation === "duplicate" ? entries[index].log.key : 0, retained);
+        activateLocationWithHistory(entries.map(entry => entry.uri), entries.map(entry => entry.log),
+                                    next, operation === "duplicate" ? entries[index].log.key : 0,
+                                    retained);
     }
     function restoreTab() {
         const closed = lastClosedTab;
@@ -493,7 +565,7 @@ ApplicationWindow {
         const logs = jumpLists.slice();
         locations.splice(index, 0, closed.uri);
         logs.splice(index, 0, closed.log);
-        activateLocation(locations, logs, index, 0, null);
+        activateLocationWithHistory(locations, logs, index, 0, null);
     }
     function closeTab() {
         arrangeTabs("close", activeTab);
@@ -768,12 +840,17 @@ ApplicationWindow {
         return copyDialog.startPortal(key, uri, snapshot);
     }
     function dragSourceWritable(model, location) {
-        return !!model && !!location && model.location === location && model.volumeReadOnly === false;
+        return !!model && !!location && model.location === location && model.volumeReadOnly
+                === false;
+
     }
     // The source model can navigate or disappear while another job holds the queue.
     // External offers have no source pane. Their frozen identities remain mandatory.
     function dropOrigin() {
-        return draggingUris ? {model: dragWriteOwner, location: dragWriteLocation} : null;
+        return draggingUris ? {
+                                  model: dragWriteOwner,
+                                  location: dragWriteLocation
+                              } : null;
     }
     function commitDrop(owner, sources, uri, row, identity, mode, capture, observed) {
         if (placesDrawer.visible)
@@ -811,7 +888,8 @@ ApplicationWindow {
             return;
         dropQueue = dropQueue.slice(1);
         if (head.origin && !dragSourceWritable(head.origin.model, head.origin.location)) {
-            trashErrorBanner.show(qsTr("The selection could not be captured. Select the files again."));
+            trashErrorBanner.show(qsTr(
+                                      "The selection could not be captured. Select the files again."));
             Qt.callLater(drainDrops);
             return;
         }
@@ -897,7 +975,10 @@ ApplicationWindow {
         copyDialog.returnFocusItem = sourceView;
         pasteLocation = sourceView.activeLocation;
         trashErrorBanner.visible = false;
-        clipboardDestination = { view: sourceView, model };
+        clipboardDestination = {
+            view: sourceView,
+            model
+        };
         pasteJob.begin(model.canonicalLocation(pasteLocation));
     }
     function touchDirectoryWatchers() {
@@ -1132,8 +1213,8 @@ ApplicationWindow {
             shellBridge.openNewWindow(uri);
     }
     // Only the default Enter chord is contextual. Explicit user bindings win.
-    readonly property bool defaultPaneChord: configuredKeys.openNewWindow === undefined &&
-                                             configuredKeys.openOtherPane === undefined
+    readonly property bool defaultPaneChord: configuredKeys.openNewWindow === undefined
+                                             && configuredKeys.openOtherPane === undefined
     function openInOtherPane() {
         if (window.anyModalOpen || folder.busy || folder.creatingDirectory)
             return;
@@ -1188,9 +1269,13 @@ ApplicationWindow {
         activation.chooseExternal(directory, directory ? qsTr("Choose external folder…") : qsTr(
                                                              "Choose external file…"));
     }
-    function activateUri(model, uri, name, ask, preferred = false, doubleClick = false) {
+    function activateUri(model, uri, name, ask, preferred = false) {
+        return activateUriWithGesture(model, uri, name, ask, preferred);
+    }
+    function activateUriWithGesture(model, uri, name, ask, preferred = false, doubleClick = false) {
         if (!model || model.busy || !uri.length)
             return;
+        activationStartedMs = Format.dragClockMs();
         activationDirectoryModel = model;
         activationView = view.activeDirectoryModel === model ? view : secondaryLoader.item
                                                                && secondaryLoader.item.fileView.activeDirectoryModel
@@ -1206,15 +1291,18 @@ ApplicationWindow {
             activation.open(uri, name, ask);
     }
     function activateRow(row, ask) {
-        activateRowFor(row, ask, activeFileView, false);
+        activateRowWithGesture(row, ask, activeFileView, false);
     }
-    function activateRowFor(row, ask, sourceView, doubleClick = false) {
+    function activateRowFor(row, ask, sourceView) {
+        return activateRowWithGesture(row, ask, sourceView);
+    }
+    function activateRowWithGesture(row, ask, sourceView, doubleClick = false) {
         if (preparingMember)
             return;
         const folder = sourceView.activeDirectoryModel;
         if (sourceView.treeActive) {
-            window.activateUri(folder, sourceView.treeCurrentUri, sourceView.treeCurrentName, ask,
-                               false, doubleClick);
+            window.activateUriWithGesture(folder, sourceView.treeCurrentUri,
+                                          sourceView.treeCurrentName, ask, false, doubleClick);
             return;
         }
         const uri = folder.rowUri(row);
@@ -1235,7 +1323,7 @@ ApplicationWindow {
                     if (!local.length)
                         window.announceError(qsTr("Unpack this file before opening it."));
                     else
-                        window.activateUri(folder, local, name, true);
+                        window.activateUriWithGesture(folder, local, name, true);
                 });
             }
             return;
@@ -1252,7 +1340,7 @@ ApplicationWindow {
             folder.openPickerArchive(uri, true);
             return;
         }
-        window.activateUri(folder, uri, folder.rowName(row), ask, false, doubleClick);
+        window.activateUriWithGesture(folder, uri, folder.rowName(row), ask, false, doubleClick);
     }
     function toggleFullScreen() {
         if (visibility === Window.FullScreen) {
@@ -1275,6 +1363,8 @@ ApplicationWindow {
     }
     function keysFor(action, defaults) {
         const keys = configuredKeys[action];
+        if (action === "properties" && keys === undefined && vimMode)
+            return defaults.filter(key => key !== "Ctrl+I");
         return keys === undefined ? keyEditor.schemeKeys(configuredKeys._scheme, action, defaults) :
                                     Format.portableKeys(keys, defaults);
     }
@@ -1292,6 +1382,10 @@ ApplicationWindow {
     onSpeechIndexChanged: scheduleCursorSpeech()
     Connections {
         target: window.activeFileView
+        function onReadyColumnsItemChanged() {
+            if (window.activeFileView.readyColumnsItem)
+                window.activeFileView.recordColumnsLocation();
+        }
         function onSelectionCountChanged() {
             window.scheduleCursorSpeech();
         }
@@ -1307,7 +1401,7 @@ ApplicationWindow {
     }
     onDropSlotFreeChanged: if (dropSlotFree)
                                Qt.callLater(drainDrops)
-    onClosing: function(event) {
+    onClosing: function (event) {
         if (trashModel.purgeActive || (trashModel.busy && trashModel.purgeTotal > 0)) {
             event.accepted = false;
             if (trashModel.purgeActive && !trashModel.purgeCancelled)
@@ -1394,6 +1488,173 @@ ApplicationWindow {
                 objectName: "navigationToolbar"
                 Layout.fillWidth: true
                 spacing: Theme.small
+                ToolbarButton {
+                    id: applicationMenuButton
+                    onClicked: window.openApplicationMenu()
+                    objectName: "applicationMenuButton"
+                    text: qsTr("Application menu")
+                    toolTipText: qsTr("Application menu")
+                    symbol: "menu"
+                    compact: true
+                    HicsMenu {
+                        id: applicationMenu
+                        objectName: "applicationMenu"
+                        parent: applicationMenuButton
+                        x: 0
+                        y: applicationMenuButton.height + Theme.spaceXS
+                        exitFocusTarget: window.applicationMenuReturnFocus
+                        property string pendingCommand: ""
+                        onClosed: {
+                            const code = pendingCommand;
+                            pendingCommand = "";
+                            if (code.length)
+                                registry.dispatch(code);
+                        }
+                        HicsMenu {
+                            title: qsTr("File")
+                            objectName: "applicationFileMenu"
+                            ApplicationCommand {
+                                actionId: "open"
+                            }
+                            ApplicationCommand {
+                                actionId: "newTab"
+                            }
+                            ApplicationCommand {
+                                actionId: "newFolder"
+                            }
+                            ApplicationCommand {
+                                actionId: "newFile"
+                            }
+                            ApplicationCommand {
+                                actionId: "rename"
+                            }
+                            ApplicationCommand {
+                                actionId: "trash"
+                            }
+                            ApplicationCommand {
+                                actionId: "closeTab"
+                            }
+                            ApplicationCommand {
+                                actionId: "restoreTab"
+                            }
+                        }
+                        HicsMenu {
+                            title: qsTr("Edit")
+                            objectName: "applicationEditMenu"
+                            ApplicationCommand {
+                                actionId: "undo"
+                            }
+                            ApplicationCommand {
+                                actionId: "redo"
+                            }
+                            ApplicationCommand {
+                                actionId: "cut"
+                            }
+                            ApplicationCommand {
+                                actionId: "copy"
+                            }
+                            ApplicationCommand {
+                                actionId: "paste"
+                            }
+                            ApplicationCommand {
+                                actionId: "batchRename"
+                            }
+                            ApplicationCommand {
+                                actionId: "copyPath"
+                            }
+                            ApplicationCommand {
+                                actionId: "properties"
+                            }
+                        }
+                        HicsMenu {
+                            title: qsTr("View")
+                            objectName: "applicationViewMenu"
+                            ApplicationCommand {
+                                actionId: "icons"
+                            }
+                            ApplicationCommand {
+                                actionId: "list"
+                            }
+                            ApplicationCommand {
+                                actionId: "columns"
+                            }
+                            ApplicationCommand {
+                                actionId: "tree"
+                            }
+                            ApplicationCommand {
+                                actionId: "toggleTreeNode"
+                                visible: window.activeFileView.treeActive
+                            }
+                            ApplicationCommand {
+                                actionId: "gallery"
+                            }
+                            ApplicationCommand {
+                                actionId: "hidden"
+                            }
+                            ApplicationCommand {
+                                actionId: "sort"
+                            }
+                            ApplicationCommand {
+                                actionId: "split"
+                            }
+                            ApplicationCommand {
+                                actionId: "toggleTheme"
+                                objectName: "toggleThemeAction"
+                            }
+                            ApplicationCommand {
+                                actionId: "toggleDensity"
+                                checked: Theme.compactRows
+                            }
+                            ApplicationCommand {
+                                actionId: "fullscreen"
+                            }
+                        }
+                        HicsMenu {
+                            title: qsTr("Go")
+                            objectName: "applicationGoMenu"
+                            ApplicationCommand {
+                                actionId: "back"
+                            }
+                            ApplicationCommand {
+                                actionId: "forward"
+                            }
+                            ApplicationCommand {
+                                actionId: "up"
+                            }
+                            ApplicationCommand {
+                                actionId: "home"
+                            }
+                            ApplicationCommand {
+                                actionId: "address"
+                            }
+                            ApplicationCommand {
+                                actionId: "places"
+                            }
+                            ApplicationCommand {
+                                actionId: "openTrash"
+                            }
+                            ApplicationCommand {
+                                actionId: "historyList"
+                            }
+                        }
+                        HicsMenu {
+                            title: qsTr("Help")
+                            objectName: "applicationHelpMenu"
+                            ApplicationCommand {
+                                actionId: "help"
+                            }
+                            ApplicationCommand {
+                                actionId: "elementHelp"
+                            }
+                            ApplicationCommand {
+                                actionId: "keyboardEdit"
+                            }
+                            ApplicationCommand {
+                                actionId: "crashReports"
+                            }
+                        }
+                    }
+                }
                 ToolbarButton {
                     onClicked: registry.dispatch("places")
                     objectName: "placesButton"
@@ -1534,9 +1795,11 @@ ApplicationWindow {
                             orientation: ListView.Horizontal
                             layoutDirection: Qt.RightToLeft
                             boundsBehavior: Flickable.StopAtBounds
-                            model: placesModel.savedName(pathBar.location) ?
-                                       [placesModel.savedName(pathBar.location)] :
-                                       JSON.parse(primaryFolder.crumbLabels(pathBar.location))
+                            model: placesModel.savedName(pathBar.location) ? [placesModel.savedName(
+                                                                                  pathBar.location)] :
+                                                                             JSON.parse(
+                                                                                 primaryFolder.crumbLabels(
+                                                                                     pathBar.location))
                             delegate: Row {
                                 id: segment
                                 required property int index
@@ -1607,14 +1870,16 @@ ApplicationWindow {
                         }
                         ToolbarButton {
                             id: pinPath
-                            readonly property string targetUri: primaryFolder.canonicalLocation(pathBar.location)
+                            readonly property string targetUri: primaryFolder.canonicalLocation(
+                                                                    pathBar.location)
                             onClicked: placesModel.pinFavorite(targetUri)
                             objectName: "pinCurrentFavorite"
                             anchors.right: editPath.left
                             anchors.verticalCenter: parent.verticalCenter
                             compact: true
                             visible: targetUri.length > 0 && !targetUri.startsWith("search://")
-                            enabled: !checked && placesModel.ready && !placesModel.busy && !folder.busy
+                            enabled: !checked && placesModel.ready && !placesModel.busy &&
+                                     !folder.busy
                             checked: placesModel.pinnedUris.includes(targetUri)
                             text: checked ? qsTr("Pinned to Favorites") : qsTr("Pin to Favorites")
                             symbol: checked ? "bookmark" : "bookmark_add"
@@ -1673,7 +1938,8 @@ ApplicationWindow {
                         id: selectionMenu
                         property string pendingPanel: ""
                         function showPanel(panel) {
-                            if (panel === "createTar" || panel === "createAesZip" || panel === "crashReports")
+                            if (panel === "createTar" || panel === "createAesZip" || panel
+                                    === "crashReports")
                                 registry.dispatch(panel);
                             else if (panel === "keyboardEdit")
                                 keyEditor.open();
@@ -1789,13 +2055,16 @@ ApplicationWindow {
                     id: viewButton
                     onClicked: viewMenu.open()
                     objectName: "viewButton"
-                    text: activeFileView.providerActive ? qsTr("Table") : activeFileView.iconsActive ? qsTr("Icons") : activeFileView.columnsActive
-                                                       ? qsTr("Columns") :
-                                                         activeFileView.galleryActive ? qsTr(
-                                                                                            "Gallery") :
-                                                                                        activeFileView.treeActive
-                                                                                        ? qsTr("Tree") :
-                                                                                          qsTr("List")
+                    text: activeFileView.providerActive ? qsTr("Table") :
+                                                          activeFileView.iconsActive ? qsTr(
+                                                                                           "Icons") :
+                                                                                       activeFileView.columnsActive
+                                                                                       ? qsTr("Columns") :
+                                                                                         activeFileView.galleryActive
+                                                                                         ? qsTr("Gallery") :
+                                                                                           activeFileView.treeActive
+                                                                                           ? qsTr("Tree") :
+                                                                                             qsTr("List")
                     //: %1 names the display mode.
                     Accessible.name: qsTr("View: %1").arg(text)
                     toolTipText: Accessible.name
@@ -1890,7 +2159,8 @@ ApplicationWindow {
                             objectName: "viewMode-list"
                             searchKeywords: qsTr("Details table")
                             checkable: true
-                            checked: activeFileView.mode === "list" && !activeFileView.providerActive
+                            checked: activeFileView.mode === "list" &&
+                                     !activeFileView.providerActive
                         }
                         HicsMenuItem {
                             objectName: "viewMode-provider"
@@ -2201,7 +2471,7 @@ ApplicationWindow {
                                 }
                                 HicsMenuItem {
                                     onTriggered: {
-                                        hicsPreferences.requestCompactRows(!Theme.compactRows);
+                                        registry.dispatch("toggleDensity");
                                         checked = Qt.binding(() => Theme.compactRows);
                                     }
                                     objectName: "compactRowsAction"
@@ -2546,14 +2816,17 @@ ApplicationWindow {
                     compact: true
                     DropArea {
                         onEntered: drag => {
-                            drag.accepted = !window.dragCopyOnly && !!(drag.supportedActions & Qt.CopyAction) &&
+                            drag.accepted = !window.dragCopyOnly && !!(drag.supportedActions
+                                                                       & Qt.CopyAction) &&
                                     !drag.formats.includes("application/x-hics-archive-lease");
                         }
                         onDropped: drop => {
                             drop.accepted = false;
                             const origin = window.dropOrigin();
-                            const model = origin ? origin.model : window.activeFileView.activeDirectoryModel;
-                            if (window.dragCopyOnly || drop.formats.includes("application/vnd.portal.filetransfer")
+                            const model = origin ? origin.model :
+                                                   window.activeFileView.activeDirectoryModel;
+                            if (window.dragCopyOnly || drop.formats.includes(
+                                        "application/vnd.portal.filetransfer")
                                     || drop.formats.includes("application/vnd.portal.files"))
                                 return;
                             const files = pasteJob.dropList(drop.getDataAsString("text/uri-list"));
@@ -2584,7 +2857,8 @@ ApplicationWindow {
                         }
                         anchors.fill: parent
                         keys: ["text/uri-list"]
-                        enabled: !window.dragCopyOnly && !window.anyModalOpen && window.dropQueue.length < 8
+                        enabled: !window.dragCopyOnly && !window.anyModalOpen
+                                 && window.dropQueue.length < 8
                         Rectangle {
                             anchors.fill: parent
                             visible: parent.containsDrag
@@ -2654,6 +2928,112 @@ ApplicationWindow {
             text: qsTr("Close")
         }
     }
+    HicsMenu {
+        id: historyMenu
+        property var items: []
+        property int currentAt: -1
+        property Item sourcePane: null
+        property var sourceModel: null
+        property int sourceTab: -1
+        property bool columns: false
+
+        function snapshot(pane) {
+            if (pane.columnsActive)
+                return {
+                    items: pane.columnsHistory.slice(),
+                    at: pane.columnsHistoryIndex
+                };
+            return JSON.parse(pane.activeDirectoryModel.historyJson());
+        }
+        function choose(index) {
+            const pane = sourcePane;
+            if (!pane || pane !== window.activeFileView || sourceTab !== window.activeTab ||
+                    !sourceModel || sourceModel !== window.activeFolder || sourceModel.busy
+                    || sourceModel.refreshing || pane.columnsActive !== columns || index
+                    === currentAt || index < 0 || index >= items.length)
+                return;
+            // A tab switch, a new branch or eviction may have reused this index.
+            const live = snapshot(pane);
+            if (live.at !== currentAt || live.items.length !== items.length || !items.every((uri,
+                                                                                             i) => uri
+                                                                                                   === live.items[i]))
+                return;
+            if (columns)
+                pane.navigateHistory(index - currentAt);
+            else
+                sourceModel.goHistory(index);
+        }
+        onAboutToShow: currentIndex = currentAt
+        onOpened: {
+            if (currentIndex < 0)
+                currentIndex = currentAt;
+            if (currentIndex >= 0)
+                contentItem.positionViewAtIndex(currentIndex, ListView.Contain);
+        }
+        onClosed: Qt.callLater(() => {
+            if (historyMenu.visible)
+                return;
+            const pane = historyMenu.sourcePane;
+            historyMenu.sourcePane = null;
+            historyMenu.sourceModel = null;
+            historyMenu.items = [];
+            historyMenu.currentAt = -1;
+            if (pane && pane === window.activeFileView && pane.activeFocus && !window.anyModalOpen
+                    && !pane.newFolderEditing && !pane.renamingEntry)
+                pane.focusContent();
+        })
+        objectName: "historyMenu"
+        title: qsTr("Navigation history")
+        exitFocusTarget: sourcePane
+        Instantiator {
+            model: historyMenu.items
+            onObjectAdded: (index, object) => historyMenu.insertItem(index, object)
+            onObjectRemoved: (index, object) => historyMenu.removeItem(object)
+            delegate: MenuItem {
+                id: visit
+                required property int index
+                required property string modelData
+                onTriggered: window.showHistory(index)
+                objectName: "historyEntry-" + index
+                text: Format.displayPath(modelData)
+                checked: index === historyMenu.currentAt
+                Accessible.role: Accessible.MenuItem
+                Accessible.name: text
+                Accessible.checkable: true
+                Accessible.checked: checked
+                hoverEnabled: true
+                indicator: null
+                arrow: null
+                padding: Theme.padM
+                horizontalPadding: Theme.padL
+                font.family: Theme.fontFamily
+                font.pointSize: Theme.menuTextPointSize
+                implicitWidth: implicitContentWidth + leftPadding + rightPadding
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.space4XL,
+                                         implicitContentHeight + topPadding + bottomPadding)
+                background: MenuPlate {
+                    control: visit
+                }
+                contentItem: RowLayout {
+                    spacing: Theme.spaceM
+                    MaterialIcon {
+                        symbol: visit.checked ? "check" : "history"
+                        font.pixelSize: Theme.iconSizes[1]
+                        color: visit.checked ? Theme.onTertiaryContainer : Theme.onSurfaceVariant
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: visit.text
+                        textFormat: Text.PlainText
+                        font: visit.font
+                        color: visit.checked ? Theme.onTertiaryContainer : Theme.onSurface
+                        elide: Text.ElideMiddle
+                    }
+                }
+            }
+        }
+    }
     // Even a non-interruptible backend must get a best-effort checkpoint.
     Timer {
         id: sleepCopyLimit
@@ -2698,11 +3078,13 @@ ApplicationWindow {
         function savedName(uri) {
             if (!uri || !uri.startsWith("search:///.hics-saved/"))
                 return "";
-            const row = JSON.parse(entries || "[]").find(item => item.kind === "saved" && item.uri === uri);
+            const row = JSON.parse(entries || "[]").find(item => item.kind === "saved" && item.uri
+                                                                 === uri);
             return row ? row.label : qsTr("Saved search");
         }
-        readonly property list<string> pinnedUris: JSON.parse(entries || "[]").filter(
-                                                        row => !!row.bookmarkId).map(row => row.uri)
+        readonly property list<string> pinnedUris: JSON.parse(entries || "[]").filter(row => !
+                                                                                             !row.bookmarkId).map(
+                                                       row => row.uri)
         readonly property string tagFolder: ready && (collapsed & 8) && (widePlaces.visible
                                                                          || placesDrawer.visible)
                                             ? widePlaces.currentUri : ""
@@ -2717,7 +3099,32 @@ ApplicationWindow {
     }
     Drawer {
         id: placesDrawer
+        property var pendingPlacePaste: null
+        onAboutToShow: pendingPlacePaste = null
         onOpened: narrowPlacesSidebar.focusSidebar()
+        onClosed: {
+            const request = pendingPlacePaste;
+            pendingPlacePaste = null;
+            if (!request || !window.narrowPlaces || request.view !== window.activeFileView
+                    || request.location !== window.activeFileView.activeLocation)
+                return;
+            const index = narrowPlacesSidebar.positionOf(request.id);
+            if (index < 0)
+                return;
+            const list = narrowPlacesSidebar.navigationItem;
+            const row = list.model.get(index);
+            if (row.uri === request.uri)
+                list.pastePlace(row, true);
+        }
+        Connections {
+            target: narrowPlacesSidebar.navigationItem
+            function onPasteAfterClose(request) {
+                if (!placesDrawer.opened || placesDrawer.pendingPlacePaste)
+                    return;
+                placesDrawer.pendingPlacePaste = request;
+                placesDrawer.close();
+            }
+        }
         onAboutToHide: narrowPlacesSidebar.cancelPaste()
         objectName: "placesDrawer"
         edge: window.mirrored ? Qt.RightEdge : Qt.LeftEdge
@@ -2846,8 +3253,8 @@ ApplicationWindow {
             const description = qsTr("%7. %1. %2. %3. %4 of %5. %6").arg(kind).arg(size).arg(date).arg(
                       Format.number(index + 1)).arg(Format.number(owner.entryCount)).arg(state).arg(
                       Format.displayName(row.name));
-            const summary = qsTr("Selected: %1 of %Ln", "", owner.entryCount).arg(
-                                Format.number(owner.selectionCount));
+            const summary = qsTr("Selected: %1 of %Ln", "", owner.entryCount).arg(Format.number(
+                                                                                      owner.selectionCount));
             window.announce(Format.pair(qsTr("%1. %2"), description, summary), false);
         }
         interval: 120
@@ -2867,8 +3274,7 @@ ApplicationWindow {
             const completed = report.phase === 3;
             const message = completed ? window.progressMessage("done", report.processed,
                                                                report.total, report.failed,
-                                                               report.error) :
-                                        copyDialog.phaseText;
+                                                               report.error) : copyDialog.phaseText;
             window.announce(message, report.phase === 5 || report.failed > 0);
         }
     }
@@ -2877,8 +3283,8 @@ ApplicationWindow {
         // once the terminal phase is actually visible, not at the busy edge only.
         function maybeCopyFinished() {
             if (copyDialog.reportJob.busy || !window.copySpeechSpoken.length
-                    || window.copySpeechSpoken === "done"
-                    || ![3, 4, 5].includes(copyDialog.report.phase))
+                    || window.copySpeechSpoken === "done" || ![3, 4, 5].includes(
+                        copyDialog.report.phase))
                 return;
             if (!copyFinishedSpeech.running)
                 copyFinishedSpeech.restart();
@@ -2893,7 +3299,10 @@ ApplicationWindow {
                 window.completionTarget = null;
                 window.confirmNotificationUndo = false;
                 window.copySpeechSpoken = "start";
-                const count = report.total || (report.phase === 1 ? copyDialog.pasteSourceCount : 0);
+                const count = report.total || (report.phase === 1 ? copyDialog.pasteSourceCount :
+                                                                    0);
+
+
                 window.announce(window.progressMessage("start", 0, count, 0, ""), false);
             } else {
                 window.sleepPausedCopy = false;
@@ -3200,6 +3609,8 @@ ApplicationWindow {
             returnFocusItem = window.activeFileView;
             trashErrorBanner.retireReviewNotice();
         }
+        onAboutToHide: copyDialog.reportJob.cancelReportLoad()
+        onCancelCopyReportLoadRequested: copyDialog.reportJob.cancelReportLoad()
         onLoadCopyReportRequested: copyDialog.reportJob.loadSavedReport()
         onCopyReportRequested: {
             window.pendingCopyReport = true;
@@ -3265,7 +3676,7 @@ ApplicationWindow {
     }
     QuickView {
         id: quickView
-        onOpenRequested: (uri, name) => window.activateUri(
+        onOpenRequested: (uri, name) => window.activateUriWithGesture(
                                             window.activeFileView.activeDirectoryModel, uri, name,
                                             false, true)
         onClosed: window.finishPreviewTab()
@@ -3300,9 +3711,9 @@ ApplicationWindow {
             targetUri = "";
             if (!target)
                 return;
-            if (!owner || owner !== window.activeFileView || !sourceModel ||
-                    owner.activeDirectoryModel !== sourceModel || sourceModel.busy ||
-                    sourceModel.canonicalLocation(owner.activeLocation) !== startDirectory ||
+            if (!owner || owner !== window.activeFileView || !sourceModel
+                    || owner.activeDirectoryModel !== sourceModel || sourceModel.busy
+                    || sourceModel.canonicalLocation(owner.activeLocation) !== startDirectory ||
                     !owner.pasteEnabled || !window.canPasteFiles) {
                 trashErrorBanner.show(qsTr("The destination is unavailable."));
                 return;
@@ -3325,10 +3736,16 @@ ApplicationWindow {
     }
     TrashPanel {
         id: trashPanel
+        Shortcut {
+            onActivated: registry.dispatch("clearTrash")
+            sequences: clearTrashKey.sequences
+            autoRepeat: false
+            enabled: trashPanel.opened && !trashPanel.clearTrashReason.length
+        }
+        dispatcher: registry
         onListingReady: (count, error) => {
             const summary = error || qsTranslate("FileView", "%n entries", "", count);
-            window.announceOpened(Format.pair(qsTr("%2. %1"), summary, accessibleName),
-                                  !!error);
+            window.announceOpened(Format.pair(qsTr("%2. %1"), summary, accessibleName), !!error);
         }
         onAboutToShow: returnFocusItem = window.activeFileView
         onOpenOriginal: original => {
@@ -3352,9 +3769,10 @@ ApplicationWindow {
             }
         }
         property bool encrypted: false
-        readonly property bool validSecret: !encrypted || (aesPassword.length > 0
-                                                           && aesPassword.text === aesConfirm.text
-                                                           && !aesPassword.blocked && !aesConfirm.blocked)
+        readonly property bool validSecret: !encrypted || (aesPassword.length > 0 && aesPassword.text
+                                                           === aesConfirm.text &&
+                                                           !aesPassword.blocked &&
+                                                           !aesConfirm.blocked)
         function prepare(useAes = false) {
             if (running || !window.folder)
                 return;
@@ -3376,9 +3794,11 @@ ApplicationWindow {
         function submit() {
             if (running || !validSecret || !opened)
                 return;
-            running = !!owner && (encrypted ? owner.createAesZip(sources, aesPassword.text) : owner.createTar(sources));
-            notice = running ? (encrypted ? qsTr("Creating encrypted ZIP…") : qsTr("Creating TAR…")) :
-                               qsTr("Select local files in one folder.");
+            running = !!owner && (encrypted ? owner.createAesZip(sources, aesPassword.text) :
+                                              owner.createTar(sources));
+            notice = running ? (encrypted ? qsTr("Creating encrypted ZIP…") : qsTr(
+                                                "Creating TAR…")) : qsTr(
+                                   "Select local files in one folder.");
             accept();
         }
         onAboutToHide: {
@@ -3401,7 +3821,8 @@ ApplicationWindow {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
-                text: tarDialog.encrypted ? qsTr("Create ZIP with AES-256") : qsTr("Create TAR archive")
+                text: tarDialog.encrypted ? qsTr("Create ZIP with AES-256") : qsTr(
+                                                "Create TAR archive")
                 color: Theme.mOnSurface
                 font.pixelSize: Theme.fontLarge
                 wrapMode: Text.Wrap
@@ -3417,7 +3838,8 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
-                text: tarDialog.encrypted ? qsTr("Regular files only. File names remain visible. Existing files are kept.") :
+                text: tarDialog.encrypted ? qsTr(
+                                                "Regular files only. File names remain visible. Existing files are kept.") :
                                             qsTr("Regular files and empty folders only. Existing files are kept.")
                 wrapMode: Text.Wrap
                 color: Theme.onSurfaceVariant
@@ -3441,7 +3863,8 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
-                visible: tarDialog.encrypted && !!aesConfirm.length && aesConfirm.text !== aesPassword.text
+                visible: tarDialog.encrypted && !!aesConfirm.length && aesConfirm.text
+                         !== aesPassword.text
                 text: qsTr("Passwords do not match.")
                 color: Theme.error
                 wrapMode: Text.Wrap
@@ -3467,12 +3890,14 @@ ApplicationWindow {
         Connections {
             function onTarFinished(status, folder) {
                 tarDialog.running = false;
-                tarDialog.notice = status === 0 ? (tarDialog.encrypted ? qsTr("Encrypted ZIP created.") : qsTr("TAR archive created.")) : status === 2 ? qsTr(
-                                                                                                    "Archive or temporary file already exists.") :
-                                                                                                status
-                                                                                                === 3 ? qsTr(
-                                                                                                            "Archive creation cancelled.") :
-                                                                                                        qsTr("Could not confirm archive creation. Check the selection and destination.");
+                tarDialog.notice = status === 0 ? (tarDialog.encrypted ? qsTr(
+                                                                             "Encrypted ZIP created.") :
+                                                                         qsTr("TAR archive created.")) :
+                                                  status === 2 ? qsTr(
+                                                                     "Archive or temporary file already exists.") :
+                                                                 status === 3 ? qsTr(
+                                                                                    "Archive creation cancelled.") :
+                                                                                qsTr("Could not confirm archive creation. Check the selection and destination.");
                 if (status === 0 && folder) {
                     window.refreshPublishedFolder(folder);
                     window.completionTarget = {
@@ -3508,7 +3933,7 @@ ApplicationWindow {
         onMoveDecision: proceed => pasteJob.resolveMove(proceed)
         onEntriesPublished: (directory, sources) => {
             const ticket = copyDialog.automaticPaste;
-            window.activeFileView.stagePublished(directory, sources, () => {
+            window.activeFileView.stagePublishedWithCallback(directory, sources, () => {
                 if (ticket && ticket.view === window.activeFileView)
                     copyDialog.finishPaste(ticket);
             });
@@ -3532,6 +3957,84 @@ ApplicationWindow {
         onClosed: window.openPendingCopyReport()
         returnFocusItem: window.activeFileView
     }
+    // A drag hover cancels the last pointer probe. Keep the keyboard probe independent
+    // and reserve its FIFO slot before observing the destination asynchronously.
+    PasteJob {
+        id: panelDrop
+        property int pending: 0
+        readonly property bool copyOnly: folder.location.startsWith("search://") ||
+                                         !activeFileView.writableLocation
+        readonly property bool available: !pending && window.dropQueue.length < 8 && !!window.otherFileView
+                                          && window.otherFileView.writableLocation
+                                          && window.otherFileView.localTemplateTarget &&
+                                          !window.otherFileView.newFolderEditing &&
+                                          !window.otherFileView.activeDirectoryModel.busy &&
+                                          !window.otherFileView.activeDirectoryModel.refreshing &&
+                                          !window.otherFileView.activeDirectoryModel.trashing
+                                          && activeFileView.selectionCount > 0 && !folder.busy &&
+                                          !folder.refreshing && !activeFileView.switching &&
+                                          !activeFileView.newFolderEditing
+        function cancelQueue() {
+            pending = 0;
+            inspectDrop("", "", "");
+            window.dropQueue = [];
+            pasteJob.cancelDrops();
+        }
+        function enqueue(mode) {
+            if (!available || window.anyModalOpen || !["copy", "move", "link"].includes(mode))
+                return;
+            const target = window.otherFileView;
+            const model = target.activeDirectoryModel;
+            const uri = model.canonicalLocation(target.activeLocation);
+            // Search projections offer URIs only. Let inspectDrop observe them afresh,
+            // without granting the transfer authority of the backing directory.
+            const search = folder.location.startsWith("search://");
+            const pinned = search ? "" : activeFileView.selectionSourcesJson();
+            const items = JSON.parse((search ? folder.selectedUrisJson() : pinned) || "[]");
+            const raw = (search ? items : items.map(item => item.uri)).join("\r\n") + "\r\n";
+            const accepted = model.dropSources(raw, uri, "", "", false);
+            if (!accepted || !items.length || items.length !== activeFileView.selectionCount || (
+                        !search && !items.every(item => item.identity)) || (mode !== "copy"
+                                                                            && copyOnly)) {
+                trashErrorBanner.show(qsTr(
+                                          "The selection could not be captured. Select the files again."));
+                return;
+            }
+            pending = ++window.dropSerial;
+            const origin = mode === "move" ? {
+                                                 model: folder,
+                                                 location: folder.location
+                                             } : null;
+            window.dropQueue = window.dropQueue.concat([
+                                                           {
+                                                               request: pending,
+                                                               uri,
+                                                               mode,
+                                                               origin,
+                                                               capture: "",
+                                                               frozen: null,
+                                                               target,
+                                                               accepted
+                                                           }
+                                                       ]);
+            inspectDrop(uri, raw, pinned);
+        }
+        onDropChecked: (uri, capture, readOnly, sources, same) => {
+            const item = window.dropQueue.find(entry => entry.request === pending);
+            pending = 0;
+            if (!item)
+                return;
+            item.capture = capture;
+            item.frozen = !readOnly && capture && uri === item.uri ? sources : "";
+            Qt.callLater(window.drainDrops);
+            const view = item.target;
+            if (item.frozen && view && view.activeDirectoryModel.canonicalLocation(
+                        view.activeLocation) === uri)
+                view.directoryModel.probeDropMime(item.accepted);
+            item.target = null;
+            item.accepted = "";
+        }
+    }
     PasteJob {
         id: pasteJob
         onDropFrozen: (request, frozen) => {
@@ -3546,7 +4049,8 @@ ApplicationWindow {
                 window.dropReceiver.checked(uri, capture, readOnly, sources, same);
         }
         onPreparedForRead: {
-            if (!window.pasteView?.writableLocation || window.pasteView.activeLocation !== window.pasteLocation) {
+            if (!window.pasteView?.writableLocation || window.pasteView.activeLocation
+                    !== window.pasteLocation) {
                 window.cancelPasteRead();
                 return;
             }
@@ -3594,12 +4098,12 @@ ApplicationWindow {
                 copyDialog.confirmMove(sources, target);
         }
         onCopyReady: (sources, target, targetSnapshot, count) => {
-            if (!copyDialog.startPaste(sources, target, targetSnapshot, window.pasteMode
-                                       === "link", count, window.clipboardDestination))
+            if (!copyDialog.startPasteWithTicket(sources, target, targetSnapshot, window.pasteMode
+                                                 === "link", count, window.clipboardDestination))
                 trashErrorBanner.show(qsTr("Another copy operation is already running."));
         }
-        onEntriesPublished: (directory, sources) => window.activeFileView.stagePublished(directory,
-                                                                                         sources)
+        onEntriesPublished: (directory, sources) => window.activeFileView.stagePublishedWithCallback(
+                                                        directory, sources)
         onDirectoryChanged: directory => window.refreshPublishedFolder(directory)
         objectName: "pasteJob"
     }
@@ -3607,8 +4111,9 @@ ApplicationWindow {
         function onPortalReady(key) {
             if (!window.pasteView)
                 return;
-            if (!window.pasteView.writableLocation || window.pasteView.activeLocation !== window.pasteLocation || window.pasteView
-                    !== window.activeFileView || window.anyModalOpen) {
+            if (!window.pasteView.writableLocation || window.pasteView.activeLocation
+                    !== window.pasteLocation || window.pasteView !== window.activeFileView
+                    || window.anyModalOpen) {
                 window.cancelPasteRead();
                 return;
             }
@@ -3627,7 +4132,8 @@ ApplicationWindow {
         function onReady(uris, cut) {
             if (!window.pasteView)
                 return;
-            if (!window.pasteView.writableLocation || window.pasteView.activeLocation !== window.pasteLocation) {
+            if (!window.pasteView.writableLocation || window.pasteView.activeLocation
+                    !== window.pasteLocation) {
                 window.cancelPasteRead();
                 return;
             }
@@ -3767,7 +4273,9 @@ ApplicationWindow {
                 } else if (window.activationView && window.activationView.columnsActive)
                     window.activationView.navigateTo(uri);
                 else
-                    window.activationDirectoryModel.openDirectory(uri);
+                    window.activationDirectoryModel.openResolvedDirectory(uri, Math.floor(
+                                                                              Format.dragClockMs()
+                                                                              - window.activationStartedMs));
             }
         }
         objectName: "fileActivation"
@@ -3868,6 +4376,21 @@ ApplicationWindow {
                        }
         objectName: "folderModel"
     }
+    component ApplicationCommand: HicsMenuItem {
+        commands: window.contextCommands
+        text: command ? command.title : ""
+        symbol: command ? command.symbol : ""
+        enabled: !!command && !command.reason
+        onTriggered: {
+            // Complete the menu focus handoff before another popup grabs focus.
+            if (applicationMenu.visible) {
+                applicationMenu.pendingCommand = actionId;
+                applicationMenu.dismiss();
+            } else {
+                registry.dispatch(actionId);
+            }
+        }
+    }
     component EncodingItem: HicsMenuItem {
         required property int code
         onTriggered: {
@@ -3939,9 +4462,8 @@ ApplicationWindow {
             onTriggered: folder.foldGroup(-2)
             objectName: choices.keyboardMenu ? "keyboardExpandGroups" : "expandAllGroups"
             text: qsTr("Expand all groups")
-            enabled: folder.collapsedCount > 0 && !folder.busy &&
-                     !folder.refreshing && !folder.sorting &&
-                     !folder.filterError.length
+            enabled: folder.collapsedCount > 0 && !folder.busy && !folder.refreshing &&
+                     !folder.sorting && !folder.filterError.length
         }
     }
     GroupMenu {
@@ -4144,7 +4666,8 @@ ApplicationWindow {
                                                                   ?.location.startsWith(
                                                                       "archive://") ? qsTr(
                                                                                           "Read-only archive. Extract files to edit them.") :
-                                                                                      window.readOnlyReason(window.selectionStatusModel)
+                                                                                      window.readOnlyReason(
+                                                                                          window.selectionStatusModel)
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
             Accessible.name: text
@@ -4280,8 +4803,10 @@ ApplicationWindow {
                         }
                         background: Rectangle {
                             radius: locationTab.down ? Theme.radiusSmall : Theme.radiusMedium
-                            color: locationTab.checked ? Theme.primaryContainer : locationTab.hovered
-                                                         ? Theme.surfaceContainerHigh : "transparent"
+                            color: locationTab.checked ? Theme.primaryContainer :
+                                                         locationTab.hovered
+                                                         ? Theme.surfaceContainerHigh :
+                                                           "transparent"
                             border.width: locationTab.activeFocus ? Theme.focusStrokeWidth : 0
                             border.color: Theme.focusRingColor
                         }
@@ -4290,14 +4815,17 @@ ApplicationWindow {
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontNormal
-                            color: locationTab.checked ? Theme.mOnPrimaryContainer : Theme.mOnSurface
+                            color: locationTab.checked ? Theme.mOnPrimaryContainer :
+                                                         Theme.mOnSurface
                             verticalAlignment: Text.AlignVCenter
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideMiddle
                         }
                         implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-                        text: placesModel.savedName(modelData) || String(modelData).replace(/^file:\/\//, "").split("/").filter(Boolean).slice(
-                                  -1)[0] || qsTr("Home")
+                        text: placesModel.savedName(modelData) || String(modelData).replace(
+                                  /^file:\/\//, "").split("/").filter(Boolean).slice(-1)[0] || qsTr(
+                                  "Home")
+
                         objectName: "locationTab" + index
                         TapHandler {
                             onTapped: locationTab.showMenu()
@@ -4318,17 +4846,18 @@ ApplicationWindow {
                                     return;
                                 const pt = locationTab.mapToItem(tabBar, centroid.position);
                                 // Allow vertical overshoot while reordering nearby tabs.
-                                if (pt.x >= 0 && pt.x <= tabBar.width && pt.y >= -tabBar.height * 1.5 &&
-                                        pt.y <= tabBar.height * 2.5)
+                                if (pt.x >= 0 && pt.x <= tabBar.width && pt.y >= -tabBar.height
+                                        * 1.5 && pt.y <= tabBar.height * 2.5)
                                     return;
                                 exported = true;
                                 // A native drag dispatches a nested event loop. Never
                                 // reorder on release or reference the delegate afterwards.
                                 const uri = primaryFolder.localDestination(pressedUri);
-                                if (!window.canReceiveTab || !uri.length ||
-                                        !uri.startsWith(primaryFolder.rootLocation()) ||
-                                        window.tabLocations[pressedIndex] !== pressedUri ||
-                                        !Format.dragTab(window, uri, Theme.primaryContainer, Theme.onPrimaryContainer))
+                                if (!window.canReceiveTab || !uri.length || !uri.startsWith(
+                                            primaryFolder.rootLocation())
+                                        || window.tabLocations[pressedIndex] !== pressedUri ||
+                                        !Format.dragTab(window, uri, Theme.primaryContainer,
+                                                        Theme.onPrimaryContainer))
                                     tabNotice.show();
                             }
                             onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
@@ -4347,16 +4876,18 @@ ApplicationWindow {
                                     return;
                                 const point = locationTab.mapToItem(tabBar, centroid.position);
                                 const last = window.tabLocations.length - 1;
-                                const over = Math.max(0, Math.min(last, Math.floor(point.x * (last + 1)
-                                                                                   / tabBar.width)));
+                                const over = Math.max(0, Math.min(last, Math.floor(point.x * (last
+                                                                                              + 1) / tabBar.width)));
                                 const dest = tabBar.mirrored ? last - over : over;
                                 // A short overshoot still reorders locally. Explain how to export.
-                                if (point.y < 0 || point.y > tabBar.height || point.x < 0 || point.x > tabBar.width)
+                                if (point.y < 0 || point.y > tabBar.height || point.x < 0
+                                        || point.x > tabBar.width)
                                     tabNotice.show();
                                 const from = pressedIndex;
                                 const uri = pressedUri;
                                 Qt.callLater(() => {
-                                    if (!tabDrag.cancelled && !tabDrag.exported && window.tabLocations[from] === uri)
+                                    if (!tabDrag.cancelled && !tabDrag.exported
+                                            && window.tabLocations[from] === uri)
                                         window.arrangeTabs("move", from, dest);
                                 });
                             }
@@ -4417,13 +4948,14 @@ ApplicationWindow {
             FileView {
                 id: view
                 onActivated: window.secondaryActive = false
-                onTreeActivationRequested: (uri, name) => window.activateUri(
+                onTreeActivationRequested: (uri, name) => window.activateUriWithGesture(
                                                               view.activeDirectoryModel, uri, name,
                                                               false)
                 onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri,
                                                                                       directory)
-                onTreeOpenWithRequested: (uri, name) => window.activateUri(view.activeDirectoryModel,
-                                                                           uri, name, true)
+                onTreeOpenWithRequested: (uri, name) => window.activateUriWithGesture(
+                                                            view.activeDirectoryModel, uri, name,
+                                                            true)
                 onTreePropertiesRequested: (uri, name) => {
                     properties.returnFocusItem = view;
                     properties.showFor(uri, name);
@@ -4445,8 +4977,8 @@ ApplicationWindow {
                                           view.activeDirectoryModel.isDirectoryRow(row));
                 }
                 onPermanentDeleteRequested: window.showPermanentDeleteFor(view)
-                onActivationRequested: row => window.activateRowFor(row, false, view, true)
-                onContextOpenRequested: (row, ask) => window.activateRowFor(row, ask, view)
+                onActivationRequested: row => window.activateRowWithGesture(row, false, view, true)
+                onContextOpenRequested: (row, ask) => window.activateRowWithGesture(row, ask, view)
                 onPropertiesRequested: row => {
                     const uri = view.activeDirectoryModel.rowUri(row);
                     if (uri.length && !view.activeDirectoryModel.busy) {
@@ -4467,8 +4999,8 @@ ApplicationWindow {
                 directoryModel: primaryFolder
                 externalModalOpen: window.anyModalOpen
                 contextCommands: window.contextCommands
-                pasteEnabled: writableLocation && window.canPasteFiles && !activeDirectoryModel.busy &&
-                              !activeDirectoryModel.trashing
+                pasteEnabled: writableLocation && window.canPasteFiles &&
+                              !activeDirectoryModel.busy && !activeDirectoryModel.trashing
                 pasteReadPending: window.pasteView === view
                 focus: true
                 Rectangle {
@@ -4558,22 +5090,23 @@ ApplicationWindow {
                                                                !window.restoringSplit)
                                                            Qt.callLater(window.saveSplit)
                         onActivated: window.secondaryActive = true
-                        onTreeActivationRequested: (uri, name) => window.activateUri(
+                        onTreeActivationRequested: (uri, name) => window.activateUriWithGesture(
                                                                       secondaryView.activeDirectoryModel,
                                                                       uri, name, false)
                         onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name,
                                                                                               uri, directory)
-                        onTreeOpenWithRequested: (uri, name) => window.activateUri(
+                        onTreeOpenWithRequested: (uri, name) => window.activateUriWithGesture(
                                                                     secondaryView.activeDirectoryModel,
                                                                     uri, name, true)
                         onTreePropertiesRequested: (uri, name) => {
                             properties.returnFocusItem = secondaryView;
                             properties.showFor(uri, name);
                         }
-                        onActivationRequested: row => window.activateRowFor(row, false,
-                                                                            secondaryView, true)
-                        onContextOpenRequested: (row, ask) => window.activateRowFor(row, ask,
-                                                                                    secondaryView)
+                        onActivationRequested: row => window.activateRowWithGesture(row, false,
+                                                                                    secondaryView,
+                                                                                    true)
+                        onContextOpenRequested: (row, ask) => window.activateRowWithGesture(row, ask,
+                                                                                            secondaryView)
                         onCancelPasteRequested: window.cancelPasteRead()
                         onPasteRequested: window.pasteFiles(secondaryView)
                         onPasteAsRequested: mode => window.pasteFiles(secondaryView, mode)
@@ -4613,8 +5146,8 @@ ApplicationWindow {
                         directoryModel: secondaryFolder
                         externalModalOpen: window.anyModalOpen
                         contextCommands: window.contextCommands
-                        pasteEnabled: writableLocation && window.canPasteFiles && !activeDirectoryModel.busy &&
-                                      !activeDirectoryModel.trashing
+                        pasteEnabled: writableLocation && window.canPasteFiles &&
+                                      !activeDirectoryModel.busy && !activeDirectoryModel.trashing
                         pasteReadPending: window.pasteView === secondaryView
                         Rectangle {
                             anchors.fill: parent
@@ -4709,6 +5242,13 @@ ApplicationWindow {
                                                   "Loading preferences…")
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
+            }
+            ToolbarButton {
+                objectName: "cancelPreferenceSave"
+                visible: hicsPreferences.canCancelSave
+                text: qsTranslate("PropertiesDialog", "Cancel")
+                symbol: "close"
+                onClicked: hicsPreferences.cancelPreferenceSave()
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -4945,10 +5485,7 @@ ApplicationWindow {
             }
         }
         ToolbarButton {
-            onClicked: {
-                window.dropQueue = [];
-                pasteJob.cancelDrops();
-            }
+            onClicked: panelDrop.cancelQueue()
             objectName: "cancelQueuedDrops"
             visible: window.dropQueue.length > 0
             text: qsTr("Cancel queued drops")
@@ -4962,7 +5499,9 @@ ApplicationWindow {
                 id: pasteStatusLabel
                 objectName: "pasteStatusLabel"
                 Layout.fillWidth: true
-                text: window.pasteView ? qsTr("Reading clipboard…") : (pasteJob.busy || window.pasteReport.phase === 2) ?
+                text: window.pasteView ? qsTr("Reading clipboard…") : (pasteJob.busy
+                                                                       || window.pasteReport.phase
+                                                                       === 2) ?
                                              //: %1 is the current count or position, %Ln the total number of entries.
                                              qsTr("Paste: %1 of %Ln", "", Number(
                                                       window.pasteReport.total || 0) || 0).arg(
@@ -5258,20 +5797,23 @@ ApplicationWindow {
     Shortcut {
         onActivated: registry.dispatch("zoomIn")
         sequences: window.keysFor("zoomIn", ["Ctrl+=", "Ctrl++"])
-        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus || window.configuredKeys.zoomIn !== undefined) &&
-                 !window.anyModalOpen
+        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus
+                                                      || window.configuredKeys.zoomIn
+                                                      !== undefined) && !window.anyModalOpen
     }
     Shortcut {
         onActivated: registry.dispatch("zoomOut")
         sequences: window.keysFor("zoomOut", ["Ctrl+-"])
-        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus || window.configuredKeys.zoomOut !== undefined) &&
-                 !window.anyModalOpen
+        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus
+                                                      || window.configuredKeys.zoomOut
+                                                      !== undefined) && !window.anyModalOpen
     }
     Shortcut {
         onActivated: registry.dispatch("zoomReset")
         sequences: window.keysFor("zoomReset", ["Ctrl+0"])
-        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus || window.configuredKeys.zoomReset !== undefined) &&
-                 !window.anyModalOpen
+        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus
+                                                      || window.configuredKeys.zoomReset
+                                                      !== undefined) && !window.anyModalOpen
     }
     Shortcut {
         onActivated: registry.dispatch("extractHere")
@@ -5289,8 +5831,10 @@ ApplicationWindow {
     Shortcut {
         onActivated: registry.dispatch("hidden")
         sequences: window.keysFor("hidden", ["Ctrl+H", "Ctrl+Shift+H"])
-        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus || window.configuredKeys.hidden !== undefined) &&
-                 !window.anyModalOpen && !folder.sorting && !folder.refreshing
+        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus
+                                                      || window.configuredKeys.hidden
+                                                      !== undefined) && !window.anyModalOpen &&
+                 !folder.sorting && !folder.refreshing
     }
     Shortcut {
         onActivated: registry.dispatch("sort")
@@ -5304,7 +5848,8 @@ ApplicationWindow {
         enabled: window.viewModeKeysEnabled || window.regionKeysEnabled
     }
     Shortcut {
-        onActivated: activeFileView.activeFocus ? registry.dispatch("columns") : window.focusPlaces()
+        onActivated: activeFileView.activeFocus ? registry.dispatch("columns") : window.focusPlaces(
+                                                      )
         sequences: window.keysFor("columns", ["Ctrl+3"])
         enabled: window.viewModeKeysEnabled || window.regionKeysEnabled
     }
@@ -5321,15 +5866,16 @@ ApplicationWindow {
                  !window.anyModalOpen
     }
     Shortcut {
-        onActivated: activeFileView.activeFocus ? registry.dispatch("list") : window.focusSecondary()
+        onActivated: activeFileView.activeFocus ? registry.dispatch("list") : window.focusSecondary(
+                                                      )
         sequences: window.keysFor("list", ["Ctrl+2"])
         enabled: window.viewModeKeysEnabled || (window.regionKeysEnabled && window.splitOpen)
     }
     Shortcut {
-        onActivated: window.showProperties()
-        sequences: window.keysFor("properties", ["Alt+Return"])
-        enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus &&
-                 !window.anyModalOpen
+        onActivated: registry.dispatch("properties")
+        sequences: window.keysFor("properties", ["Alt+Return", "Alt+Enter", "Ctrl+I"])
+        autoRepeat: false
+        enabled: window.fileShortcutScope
     }
     Shortcut {
         onActivated: activeFileView.navigateBack()
@@ -5341,13 +5887,16 @@ ApplicationWindow {
         sequences: window.keysFor("forward", ["Alt+Right"])
         enabled: !activeFileView.newFolderEditing && !window.anyModalOpen
     }
-    readonly property bool navigationKeysEnabled: window.focusNavigationAllowed
-                                                   && !activeFileView.renamingEntry
-                                                   && !widePlaces.menuOpen && !widePlaces.reorderActive
-                                                   && (activeFileView.activeFocus || (window.activeFocusItem
-                                                       && typeof window.activeFocusItem.inputMethodComposing === "undefined"))
-    readonly property bool viewModeKeysEnabled: activeFileView.activeFocus && !activeFileView.newFolderEditing
-                                                && !window.anyModalOpen
+    readonly property bool navigationKeysEnabled: window.focusNavigationAllowed &&
+                                                  !activeFileView.renamingEntry &&
+                                                  !widePlaces.menuOpen && !widePlaces.reorderActive
+                                                  && (activeFileView.activeFocus || (
+                                                          window.activeFocusItem
+                                                          && typeof window.activeFocusItem.inputMethodComposing
+                                                          === "undefined"))
+    readonly property bool viewModeKeysEnabled: activeFileView.activeFocus &&
+                                                !activeFileView.newFolderEditing &&
+                                                !window.anyModalOpen
     readonly property bool regionKeysEnabled: navigationKeysEnabled && !activeFileView.activeFocus
     function focusPrimary() {
         const first = splitOpen ? view : activeFileView;
@@ -5407,7 +5956,8 @@ ApplicationWindow {
             required property int index
             sequences: window.keysFor("numberedTab" + (index + 1), ["Alt+" + (index + 1)])
             autoRepeat: false
-            enabled: window.navigationKeysEnabled && window.canReceiveTab && (index === 8 || index < window.tabLocations.length)
+            enabled: window.navigationKeysEnabled && window.canReceiveTab && (index === 8 || index
+                                                                              < window.tabLocations.length)
             onActivated: registry.dispatch("numberedTab" + (index + 1))
         }
     }
@@ -5533,11 +6083,13 @@ ApplicationWindow {
             patternText.forceActiveFocus();
             patternText.selectAll();
         }
-        onAboutToHide: patternPaste.invalidateScope()
+        onAboutToHide: {
+            patternPaste.invalidateScope();
+            if (pending && source)
+                source.cancelPattern();
+        }
         onClosed: {
             patternPaste.invalidateScope();
-            if (source)
-                source.cancelPattern();
             source = null;
             pending = false;
             window.activeFileView.forceActiveFocus();
@@ -5599,14 +6151,17 @@ ApplicationWindow {
             }
             Label {
                 id: patternNote
+                objectName: "patternStatus"
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: patternDialog.failure ? Theme.mError : Theme.mOnSurfaceVariant
-                text: patternDialog.failure === 1 ? qsTr(
-                                                        "Check the pattern. The selection has not changed.") :
-                                                    patternDialog.failure === 2 ? qsTr(
-                                                                                      "The file list changed. Try again.") :
-                                                                                  qsTr("Examples: *.txt, photo-?.{jpg,png}, [a-z]*")
+                text: patternDialog.pending ? qsTranslate("PropertiesDialog", "Working…") :
+                                              patternDialog.failure === 1 ? qsTr(
+                                                                                "Check the pattern. The selection has not changed.") :
+                                                                            patternDialog.failure
+                                                                            === 2 ? qsTr(
+                                                                                        "The file list changed. Try again.") :
+                                                                                    qsTr("Examples: *.txt, photo-?.{jpg,png}, [a-z]*")
             }
             GridLayout {
                 Layout.fillWidth: true
@@ -5633,6 +6188,7 @@ ApplicationWindow {
                 Layout.alignment: Qt.AlignRight
                 ToolbarButton {
                     onClicked: patternDialog.close()
+                    objectName: "patternCancel"
                     text: qsTr("Cancel")
                 }
                 ToolbarButton {
@@ -5793,19 +6349,17 @@ ApplicationWindow {
         onActivated: registry.dispatch("pasteAs")
         sequences: window.keysFor("pasteAs", ["Ctrl+Shift+V"])
         autoRepeat: false
-        enabled: activeFileView.activeFocus
-                 && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy &&
-                 !folder.creatingDirectory && !activeFileView.newFolderEditing &&
-                 !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length
+        enabled: activeFileView.activeFocus && activeFileView.pasteEnabled && !window.anyModalOpen
+                 && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing
+                 && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length
     }
     Shortcut {
         onActivated: registry.dispatch("pasteInto")
         sequences: window.keysFor("pasteInto", ["Ctrl+Shift+Insert", "Ctrl+Alt+V"])
         autoRepeat: false
-        enabled: activeFileView.activeFocus
-                 && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy &&
-                 !folder.creatingDirectory && !activeFileView.newFolderEditing &&
-                 !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length
+        enabled: activeFileView.activeFocus && activeFileView.pasteEnabled && !window.anyModalOpen
+                 && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing
+                 && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length
     }
     Shortcut {
         onActivated: registry.dispatch("groupMenu")
@@ -5817,7 +6371,8 @@ ApplicationWindow {
                  !folder.refreshing
     }
     Shortcut {
-        onActivated: registry.dispatch(window.splitOpen && window.defaultPaneChord ? "openOtherPane" : "openNewWindow")
+        onActivated: registry.dispatch(window.splitOpen && window.defaultPaneChord
+                                       ? "openOtherPane" : "openNewWindow")
         sequences: window.keysFor("openNewWindow", ["Ctrl+Shift+Enter", "Ctrl+Shift+Return"])
         autoRepeat: false
         enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 &&
@@ -5841,6 +6396,12 @@ ApplicationWindow {
         enabled: activeFileView.activeFocus && !window.anyModalOpen && !folder.busy &&
                  !folder.creatingDirectory && !activeFileView.newFolderEditing &&
                  !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length
+    }
+    Shortcut {
+        onActivated: registry.dispatch("middleTab")
+        sequences: window.keysFor("middleTab", ["Ctrl+Alt+Shift+Enter", "Ctrl+Alt+Shift+Return"])
+        autoRepeat: false
+        enabled: window.fileShortcutScope && !registry.middleTabReason
     }
     Shortcut {
         onActivated: registry.dispatch("openNewTab")
@@ -5870,7 +6431,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("nextTab")
-        sequences: window.keysFor("nextTab", ["Ctrl+Tab"])
+        sequences: window.keysFor("nextTab", ["Ctrl+Tab", "Ctrl+PgDown", "Ctrl+6"])
         autoRepeat: false
         enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory &&
                  !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
@@ -5878,7 +6439,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("previousTab")
-        sequences: window.keysFor("previousTab", ["Ctrl+Shift+Tab"])
+        sequences: window.keysFor("previousTab", ["Ctrl+Shift+Tab", "Ctrl+PgUp"])
         autoRepeat: false
         enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory &&
                  !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
@@ -5910,43 +6471,93 @@ ApplicationWindow {
     component ActionRegistry: QtObject {
         property var providerActions: []
         // Indices match FolderModel.groupBy. Share captions and dispatch with the sort menu.
-        readonly property var groupTitles: [
-            qsTr("No grouping"),
-            qsTr("Same as sort"),
-            qsTr("File extension"),
-            qsTr("First letter"),
-            qsTr("Size range"),
-            qsTr("Modified day (UTC)"),
-            qsTr("Modified month (UTC)"),
-            qsTr("Modified year (UTC)"),
-            qsTr("Tag (first alphabetically)"),
-            qsTr("MIME type")
-        ]
-        readonly property var groupingActions: groupTitles.map((label, criterion) =>
-            action("groupBy-" + criterion, Format.pair(qsTr("%1: %2"), qsTr("Group by"), label), "view_list", [],
-                   busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => {
-                       activeFileView.focusContent();
-                       folder.groupBy(criterion);
-                   }))
-        readonly property var numberedTabs: Array.from({length: 9}, (_, index) =>
-            action("numberedTab" + (index + 1), Format.pair(qsTr("%1: %2"), qsTr("Tab actions"),
-                   Format.number(index + 1)), "folder", ["Alt+" + (index + 1)],
-                   index === 8 || index < window.tabLocations.length ? busy : unavailable, () => {
-                       // Chapter 14 reserves Alt+9 for the final tab.
-                       const target = index === 8 ? window.tabLocations.length - 1 : index;
-                       if (target === window.activeTab)
-                           activeFileView.focusContent();
-                       else
-                           window.switchTab(target);
-                   }))
+        readonly property var groupTitles: [qsTr("No grouping"), qsTr("Same as sort"), qsTr(
+                "File extension"), qsTr("First letter"), qsTr("Size range"), qsTr(
+                "Modified day (UTC)"), qsTr("Modified month (UTC)"), qsTr("Modified year (UTC)"),
+            qsTr("Tag (first alphabetically)"), qsTr("MIME type")]
+        readonly property var groupingActions: groupTitles.map((label, criterion) => action(
+                                                                                         "groupBy-"
+                                                                                         + criterion,
+                                                                                         Format.pair(
+                                                                                             qsTr("%1: %2"),
+                                                                                             qsTr("Group by"),
+                                                                                             label), "view_list",
+                                                                                         [], busy
+                                                                                         || (folder.sorting
+                                                                                             || folder.refreshing
+                                                                                             ? unavailable :
+                                                                                               ""), ()
+                                                                                         => {
+                                                                                             activeFileView.focusContent(
+                                                                                                         );
+                                                                                             folder.groupBy(
+                                                                                                         criterion);
+                                                                                         }))
+        readonly property var numberedTabs: Array.from({
+                                                           length: 9
+                                                       }, (_, index) => action("numberedTab" + (
+                                                                                   index + 1),
+                                                                               Format.pair(qsTr(
+                                                                                               "%1: %2"),
+                                                                                           qsTr("Tab actions"),
+                                                                                           Format.number(
+                                                                                               index + 1)),
+                                                                               "folder", ["Alt+" + (
+                                                                                              index + 1)],
+                                                                               index === 8 || index
+                                                                               < window.tabLocations.length
+                                                                               ? busy : unavailable,
+                                                                               () => {
+                                                                                   // Chapter 14 reserves Alt+9 for the final tab.
+                                                                                   const target
+                                                                                         = index
+                                                                                         === 8 ? window.tabLocations.length
+                                                                                                 - 1 : index;
+                                                                                   if (target
+                                                                                           === window.activeTab)
+                                                                                       activeFileView.focusContent(
+                                                                                                   );
+                                                                                   else
+                                                                                       window.switchTab(
+                                                                                                   target);
+                                                                               }))
         readonly property int actionCount: actions.length
+        readonly property var tree: activeFileView.readyTreeItem
+        readonly property var treeRow: tree ? tree.rows[tree.currentIndex] : null
         readonly property string unavailable: qsTr("Wait for the folder to finish loading")
         readonly property string selection: qsTr("Select a file or folder first")
+        readonly property string preferencesReason: hicsPreferences.ready && !hicsPreferences.busy
+                                                    ? "" : qsTr(
+                                                          "Wait for the current operation to finish")
         readonly property string busy: folder.busy || folder.creatingDirectory ? unavailable : ""
         readonly property string needsSelection: busy || (activeFileView.selectionCount ? "" :
                                                                                           selection)
         readonly property PlacesSidebar placePane: window.narrowPlaces ? narrowPlacesSidebar :
                                                                          widePlaces
+        readonly property string middleTabReason: {
+            if (busy || primaryFolder.busy || folder.refreshing || folder.sorting || activeFileView.switching
+                    || window.previewReturnTab >= 0)
+                return unavailable;
+            if (activeFileView.treeActive)
+                return treeRow?.uri && treeRow.uri === tree.currentUri ? "" : selection;
+            if (activeFileView.columnsActive && !activeFileView.readyColumnsItem?.currentUri)
+                return selection;
+            const row = activeFileView.currentIndex;
+            return row >= 0 && row < folder.count ? "" : selection;
+        }
+        readonly property bool usageSelection: !busy && !folder.refreshing && !folder.sorting &&
+                                               !activeFileView.treeActive &&
+                                               !activeFileView.switching
+                                               && activeFileView.selectionCount === 1
+        readonly property bool usageAtCursor: usageSelection && folder.selectionRevision.length > 0
+                                              && folder.isRowSelected(activeFileView.currentIndex)
+        // Moving the cursor again outside the same selection must not rescan the directory.
+        readonly property int usageRow: !usageSelection ? -1 : usageAtCursor
+                                                          ? activeFileView.currentIndex :
+                                                            folder.selectionRevision.length
+                                                            ? folder.rowForSourceSnapshot(
+                                                                  folder.selectedSourcesJson()) : -1
+        readonly property bool usageAvailable: usageRow >= 0 && folder.isDirectoryRow(usageRow)
         readonly property string rowReason: busy || (activeFileView && !activeFileView.treeActive
                                                      && activeFileView.cursorRow >= 0 &&
                                                      !activeFileView.switching ? "" : selection)
@@ -5979,17 +6590,63 @@ ApplicationWindow {
                 "keyboardEdit", qsTr("Edit shortcuts"), "edit", [], "", () => Qt.callLater(()
                                                                                            => keyEditor.open(
                                                                                                   ))), action(
-                "vim", window.vimMode ? qsTr("Disable Vim mode") : qsTr("Enable Vim mode"), "edit",
-                [], "", () => window.toggleVim()), action("help", qsTr("Keyboard shortcuts"), "info",
-                                                          ["F1", "Ctrl+?"], "", () => Qt.callLater((
-                                                                                                       ) => commandPalette.showFor(
-                                                                                                                window.activeFileView,
-                                                                                                                true))), action(
-                "palette", qsTr("Command palette…"), "search", ["Ctrl+Shift+P", "Ctrl+K"], "", ()
-                => commandPalette.showFor(window.activeFocusItem)), action("address", qsTr(
-                                                                               "Folder path"),
-                                                                           "edit", ["Ctrl+L"], "", (
-                                                                               ) => window.focusAddress(
+                "toggleTheme", qsTr("Color scheme"), "contrast", ["Ctrl+Alt+K"], preferencesReason, (
+                    ) => hicsPreferences.requestThemeMode((Theme.themeMode + 1) % 3)), action(
+                "toggleDensity", qsTr("Compact rows"), "view_list", ["Ctrl+Alt+D"],
+                preferencesReason, () => hicsPreferences.requestCompactRows(!Theme.compactRows)),
+            action("exportShortcuts", qsTranslate("KeyEditor", "Export"), "upload",
+                   ["Ctrl+Alt+Shift+E"], preferencesReason, () => keyEditor.exportProfile()), action(
+                "importShortcuts", qsTranslate("KeyEditor", "Import"), "download",
+                ["Ctrl+Alt+Shift+I"], preferencesReason, () => keyEditor.importProfile()), action(
+                "resetShortcuts", qsTranslate("KeyEditor", "Reset all"), "restart_alt",
+                ["Ctrl+Alt+Shift+R"], preferencesReason, () => keyEditor.resetProfile()), action(
+                "printShortcutSheet", qsTranslate("KeyEditor", "PDF"), "print", ["Ctrl+P"],
+                preferencesReason, () => keyEditor.printSheet()), action("vim", window.vimMode
+                                                                         ? qsTr("Disable Vim mode") :
+                                                                           qsTr("Enable Vim mode"),
+                                                                         "edit", [], "", ()
+                                                                         => window.toggleVim()),
+            action("help", qsTr("Keyboard shortcuts"), "info", ["F1", "Ctrl+?"], "", ()
+                   => Qt.callLater(() => commandPalette.showFor(window.activeFileView, true))),
+            action("appMenu", qsTr("Application menu"), "menu", ["Ctrl+M", "F10"],
+                   window.anyModalOpen ? qsTr("Wait for the current operation to finish") : "", ()
+                   => window.openApplicationMenu()), action("toggleTreeNode", treeRow?.expanded
+                                                            ? qsTranslate("FolderTree",
+                                                                          "Collapse folder") :
+                                                              qsTranslate("FolderTree",
+                                                                          "Expand folder"), treeRow
+                                                            ?.expanded ? "expand_less" :
+                                                                         "expand_more",
+                                                            ["Ctrl+Alt+Space"], busy || (tree
+                                                                                         ?.interactionEnabled
+                                                                                         && treeRow
+                                                                                         ?.directory
+                                                                                         ? "" : selection),
+                                                            () => tree.toggle(tree.currentIndex)),
+            action("folderUsage", qsTranslate("PropertiesDialog", "Calculate space used"),
+                   "calculate", ["Ctrl+Alt+S"], usageAvailable ? "" : busy || selection, () => {
+                       const row = usageRow;
+                       if (row < 0 || !folder.isRowSelected(row) || !folder.isDirectoryRow(row))
+                           return;
+                       properties.returnFocusItem = activeFileView;
+                       properties.showUsageFor(folder.rowUri(row), folder.rowName(row));
+                   }), action("historyList", qsTr("Navigation history"), "history", ["Alt+Down"],
+                              window.activeFolder?.busy || window.activeFolder?.refreshing ? qsTr(
+                                                                                                 "Wait for the folder to finish loading") :
+                                                                                             window.historyAvailable
+                                                                                             ? "" : qsTr(
+                                                                                                   "No navigation history"),
+                              () => window.showHistory()), action("elementHelp", qsTr(
+                                                                      "Element help"), "help",
+                                                                  ["Ctrl+F1", "Ctrl+Alt+Shift+H"],
+                                                                  window.activeFocusItem ? "" : qsTr(
+                                                                                               "No focused control"),
+                                                                  () => window.showElementHelp()),
+            action("palette", qsTr("Command palette…"), "search", ["Ctrl+Shift+P", "Ctrl+K"], "", ()
+                   => commandPalette.showFor(window.activeFocusItem)), action("address", qsTr(
+                                                                                  "Folder path"),
+                                                                              "edit", ["Ctrl+L"], "",
+                                                                              () => window.focusAddress(
                                                                                         )), action(
                 "addBookmark", qsTranslate("PlacesSidebar", "Add bookmark"), "bookmark_add",
                 ["Ctrl+D"], placesModel.ready && !placesModel.busy ? "" : qsTr(
@@ -6027,62 +6684,41 @@ ApplicationWindow {
                                                                                          )), action(
                 "places", qsTr("Places"), "folder", window.placesKeys, "", () => window.togglePlaces(
                                                                                      )), action(
-                "hidden", qsTr("Show hidden files"), "visibility", ["Ctrl+H", "Ctrl+Shift+H"], folder.sorting
-                || folder.refreshing ? unavailable : "", () => window.toggleHidden()), action("sortName",
-                                                                                              qsTr("Name"),
-                                                                                              "arrow_upward",
-                                                                                              [], busy
-                                                                                              || (folder.sorting
-                                                                                                  || folder.refreshing
-                                                                                                  ? unavailable :
-                                                                                                    ""), ()
-                                                                                              => {
-                                                                                                  activeFileView.forceActiveFocus(
-                                                                                                              );
-                                                                                                  folder.sortBy(
-                                                                                                              0, folder.sortDescending);
-                                                                                              }), action(
-                "sortSize", qsTr("Size"), "arrow_upward", [], busy || (folder.sorting || folder.refreshing
-                                                                       ? unavailable : ""), () => {
-                                                                           activeFileView.forceActiveFocus(
-                                                                                       );
-                                                                           folder.sortBy(1,
-                                                                                         folder.sortDescending);
-                                                                       }), action("sortModified",
-                                                                                  qsTr("Modified"),
-                                                                                  "arrow_upward", [],
-                                                                                  busy || (folder.sorting
-                                                                                           || folder.refreshing
-                                                                                           ? unavailable :
-                                                                                             ""), ()
-                                                                                  => {
-                                                                                      activeFileView.forceActiveFocus(
-                                                                                                  );
-                                                                                      folder.sortBy(
-                                                                                                  2, folder.sortDescending);
-                                                                                  }), action(
-                "sortAllocated", qsTr("On disk"), "arrow_upward", [], busy || (folder.sorting
-                                                                               || folder.refreshing
+                "hidden", qsTr("Show hidden files"), "visibility", ["Ctrl+H", "Ctrl+Shift+H"],
+                folder.sorting || folder.refreshing ? unavailable : "", () => window.toggleHidden()),
+            action("sortName", qsTr("Name"), "arrow_upward", [], busy || (folder.sorting
+                                                                          || folder.refreshing
+                                                                          ? unavailable : ""), ()
+                   => {
+                       activeFileView.forceActiveFocus();
+                       folder.sortBy(0, folder.sortDescending);
+                   }), action("sortSize", qsTr("Size"), "arrow_upward", [], busy || (folder.sorting
+                                                                                     || folder.refreshing
+                                                                                     ? unavailable :
+                                                                                       ""), () => {
+                                                                                           activeFileView.forceActiveFocus(
+                                                                                                       );
+                                                                                           folder.sortBy(
+                                                                                                       1, folder.sortDescending);
+                                                                                       }), action(
+                "sortModified", qsTr("Modified"), "arrow_upward", [], busy || (folder.sorting || folder.refreshing
                                                                                ? unavailable : ""), (
                     ) => {
                         activeFileView.forceActiveFocus();
-                        folder.sortBy(3, folder.sortDescending);
-                    }), action("sort", qsTr("Sorting…"), "arrow_upward", ["Ctrl+Shift+L"], busy || (
-                                   folder.sorting || folder.refreshing ? unavailable : ""), ()
-                               => window.openSortMenu()), action("sortDirection",
-                                                                 folder.sortDescending ? qsTr(
-                                                                                             "Descending") :
-                                                                                         qsTr("Ascending"),
-                                                                 "arrow_upward", [], busy || (
-                                                                     folder.sorting
-                                                                     || folder.refreshing
-                                                                     ? unavailable : ""), () => {
-                                                                         activeFileView.forceActiveFocus(
-                                                                                     );
-                                                                         folder.toggleSort();
-                                                                     }), action("foldersFirst", qsTr(
-                                                                                    "Folders first"),
-                                                                                "arrow_downward", [],
+                        folder.sortBy(2, folder.sortDescending);
+                    }), action("sortAllocated", qsTr("On disk"), "arrow_upward", [], busy || (
+                                   folder.sorting || folder.refreshing ? unavailable : ""), () => {
+                                       activeFileView.forceActiveFocus();
+                                       folder.sortBy(3, folder.sortDescending);
+                                   }), action("sort", qsTr("Sorting…"), "arrow_upward",
+                                              ["Ctrl+Shift+L"], busy || (folder.sorting
+                                                                         || folder.refreshing
+                                                                         ? unavailable : ""), ()
+                                              => window.openSortMenu()), action("sortDirection",
+                                                                                folder.sortDescending
+                                                                                ? qsTr("Descending") :
+                                                                                  qsTr("Ascending"),
+                                                                                "arrow_upward", [],
                                                                                 busy || (folder.sorting
                                                                                          || folder.refreshing
                                                                                          ? unavailable :
@@ -6090,20 +6726,19 @@ ApplicationWindow {
                                                                                 => {
                                                                                     activeFileView.forceActiveFocus(
                                                                                                 );
-                                                                                    folder.setFoldersFirst(
-                                                                                                folder.mixDirectories);
+                                                                                    folder.toggleSort(
+                                                                                                );
                                                                                 }), action(
-                "clearSorting", qsTr("Clear sorting"), "restart_alt", [], busy || (folder.sorting
-                                                                                   || folder.refreshing
-                                                                                   ? unavailable :
-                                                                                     ""), () => {
-                                                                                         folder.cancelSort(
-                                                                                                     );
-                                                                                         activeFileView.forceActiveFocus(
-                                                                                                     );
-                                                                                     }), action(
-                "icons", qsTr("Icons"), "grid_view", ["Ctrl+1"], "", () => activeFileView.setIcons(
-                                                                               true)), action("list",
+                "foldersFirst", qsTr("Folders first"), "arrow_downward", [], busy || (
+                    folder.sorting || folder.refreshing ? unavailable : ""), () => {
+                        activeFileView.forceActiveFocus();
+                        folder.setFoldersFirst(folder.mixDirectories);
+                    }), action("clearSorting", qsTr("Clear sorting"), "restart_alt", [], busy || (
+                                   folder.sorting || folder.refreshing ? unavailable : ""), () => {
+                                       folder.cancelSort();
+                                       activeFileView.forceActiveFocus();
+                                   }), action("icons", qsTr("Icons"), "grid_view", ["Ctrl+1"], "", (
+                                                  ) => activeFileView.setIcons(true)), action("list",
                                                                                               qsTr("List"),
                                                                                               "view_list",
                                                                                               ["Ctrl+2"],
@@ -6119,16 +6754,22 @@ ApplicationWindow {
                                                                  ["Ctrl+Shift+N", "F7"], busy, ()
                                                                  => activeFileView.beginNewFolder()),
             action("groupSelection", qsTranslate("FileView", "New folder with selection…"),
-                   "create_new_folder", [], activeFileView.canGroupSelection ? "" :
-                   (needsSelection || qsTr("Choose a local folder")), () => activeFileView.beginGroupSelection()),
-            action("createTemplate", qsTranslate("FileView", "Create from template…"), "note_add", [],
-                   activeFileView.localTemplateTarget
-                   ? busy : qsTr("Choose a local folder"), () => activeFileView.chooseTemplate()),
-            action("newFile", qsTr("Create file"), "note_add", ["Ctrl+Shift+M"], busy, ()
-                   => activeFileView.beginNewFile()), action("open", qsTr("Open"), "open_in_new",
-                                                             ["Enter"], needsSelection, ()
-                                                             => activeFileView.activate(
-                                                                    activeFileView.currentIndex)),
+                   "create_new_folder", [], activeFileView.canGroupSelection ? "" : (needsSelection
+                                                                                     || qsTr("Choose a local folder")),
+                   () => activeFileView.beginGroupSelection()), action("createTemplate", qsTranslate(
+                                                                           "FileView",
+                                                                           "Create from template…"),
+                                                                       "note_add", [],
+                                                                       activeFileView.localTemplateTarget
+                                                                       ? busy : qsTr(
+                                                                             "Choose a local folder"),
+                                                                       () => activeFileView.chooseTemplate(
+                                                                                 )), action(
+                "newFile", qsTr("Create file"), "note_add", ["Ctrl+Shift+M"], busy, ()
+                => activeFileView.beginNewFile()), action("open", qsTr("Open"), "open_in_new",
+                                                          ["Enter"], needsSelection, ()
+                                                          => activeFileView.activate(
+                                                                 activeFileView.currentIndex)),
             action("quickView", qsTr("Quick view"), "visibility", ["Space"], needsSelection, ()
                    => activeFileView.quickViewRequested(activeFileView.currentIndex)), action(
                 "externalFile", qsTr("Choose external file…"), "open_in_new", [], busy || (
@@ -6142,11 +6783,8 @@ ApplicationWindow {
                 "openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, ()
                 => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)), action(
                 "openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Alt+Enter"],
-                needsSelection, () => window.openInOtherPane()), action(
-                "createAesZip", qsTr("Create encrypted ZIP…"), "folder_zip", [],
-                tarDialog.running || extraction.running ? unavailable : needsSelection,
-                () => Qt.callLater(() => tarDialog.prepare(true))), action("createTar", qsTr(
-                                                                            "Create TAR archive…"),
+                needsSelection, () => window.openInOtherPane()), action("createAesZip", qsTr(
+                                                                            "Create encrypted ZIP…"),
                                                                         "folder_zip", [],
                                                                         tarDialog.running
                                                                         || extraction.running
@@ -6154,69 +6792,100 @@ ApplicationWindow {
                                                                           needsSelection, ()
                                                                         => Qt.callLater(()
                                                                                         => tarDialog.prepare(
-                                                                                               ))), action(
-                "extractTemporary", extraction.temporaryTitle, "folder_zip", [], tarDialog.running
-                || !extraction.available ? unavailable : activeFileView.selectionCount !== 1
-                                           ? selection : needsSelection, () => extraction.start(
-                                                                                   window.activeFileView.selectionSourcesJson(
-                                                                                       ), true)),
-            action("extractHere", qsTr("Extract beside archive"), "folder_zip", ["Ctrl+Shift+E"],
-                   tarDialog.running || !extraction.available ? unavailable :
-                                                                activeFileView.selectionCount !== 1
-                                                                ? selection : needsSelection, ()
-                   => extraction.start(window.activeFileView.selectionSourcesJson())), action(
-                "groupMenu", qsTr("Group by"), "view_list", ["Ctrl+Shift+G"],
-                busy || (folder.sorting || folder.refreshing ? unavailable : ""),
-                () => keyboardGroups.showChoices()), action(
-                "openNewWindow", qsTr("Open in new window"), "open_in_new", ["Ctrl+Shift+Enter"],
-                needsSelection, () => window.openInNewWindow()), action("openNewTab", qsTr(
-                                                                            "Open in new tab"),
-                                                                        "add", ["Ctrl+Enter"],
-                                                                        needsSelection, ()
-                                                                        => window.openSelectedInNewTab(
-                                                                               )), action("newTab",
-                                                                                          qsTr("Open in new tab"),
-                                                                                          "add", ["Ctrl+T"],
-                                                                                          busy, ()
-                                                                                          => window.openNewTab(
-                                                                                                 activeFileView.activeLocation)),
-            action("home", qsTr("Home"), "home", ["Ctrl+Alt+H"], busy, () => {
-                activeFileView.focusContent();
-                activeFileView.navigateHome();
-            }),
-            action("restoreTab", qsTr("Reopen closed tab"), "history", ["Ctrl+Shift+T"],
-                   window.lastClosedTab && window.canReceiveTab ? "" : unavailable, () => window.restoreTab()),
-            action("duplicateTab", qsTr("Duplicate tab"), "add", ["Ctrl+Shift+D"], busy,
-                   () => window.arrangeTabs("duplicate", window.activeTab)),
+                                                                                               true))), action(
+                "createTar", qsTr("Create TAR archive…"), "folder_zip", ["Ctrl+Alt+A"],
+                tarDialog.running || extraction.running ? unavailable : needsSelection, ()
+                => Qt.callLater(() => tarDialog.prepare())), action("extractTemporary",
+                                                                    extraction.temporaryTitle,
+                                                                    "folder_zip", [],
+                                                                    tarDialog.running ||
+                                                                    !extraction.available
+                                                                    ? unavailable :
+                                                                      activeFileView.selectionCount
+                                                                      !== 1 ? selection :
+                                                                              needsSelection, ()
+                                                                    => extraction.start(
+                                                                           window.activeFileView.selectionSourcesJson(
+                                                                               ), true)), action(
+                "extractHere", qsTr("Extract beside archive"), "folder_zip", ["Ctrl+Shift+E"],
+                tarDialog.running || !extraction.available ? unavailable :
+                                                             activeFileView.selectionCount !== 1
+                                                             ? selection : needsSelection, ()
+                => extraction.start(window.activeFileView.selectionSourcesJson())), action(
+                "groupMenu", qsTr("Group by"), "view_list", ["Ctrl+Shift+G"], busy || (
+                    folder.sorting || folder.refreshing ? unavailable : ""), ()
+                => keyboardGroups.showChoices()), action("openNewWindow", qsTr("Open in new window"),
+                                                         "open_in_new", ["Ctrl+Shift+Enter"],
+                                                         needsSelection, ()
+                                                         => window.openInNewWindow()), action(
+                "openNewTab", qsTr("Open in new tab"), "add", ["Ctrl+Enter"], needsSelection, ()
+                => window.openSelectedInNewTab()), action("newTab", qsTr("Open in new tab"), "add",
+                                                          ["Ctrl+T"], busy, () => window.openNewTab(
+                                                                                      activeFileView.activeLocation)),
+            action("queueCopyOther", qsTr("Queue copy to other panel"), "file_copy", [],
+                   panelDrop.available ? "" : unavailable, () => panelDrop.enqueue("copy")), action(
+                "queueMoveOther", qsTr("Queue move to other panel"), "drive_file_move", [],
+                panelDrop.available && !panelDrop.copyOnly ? "" : unavailable, () => panelDrop.enqueue(
+                                                                                         "move")), action(
+                "queueLinkOther", qsTr("Queue links in other panel"), "link", [],
+                panelDrop.available && !panelDrop.copyOnly ? "" : unavailable, ()
+                => panelDrop.enqueue("link")), action("cancelQueuedDrops", qsTr(
+                                                          "Cancel queued drops"), "cancel", [],
+                                                      window.dropQueue.length ? "" : unavailable, (
+                                                          ) => panelDrop.cancelQueue()), action(
+                "middleTab", qsTr("Open folder in background or preview file in a tab"), "add",
+                ["Ctrl+Alt+Shift+Enter"], middleTabReason, () => {
+                    if (activeFileView.treeActive) {
+                        window.middleTab(tree.currentUri, tree.currentDirectory);
+                        return;
+                    }
+                    const row = activeFileView.currentIndex;
+                    window.middleTab(folder.rowUri(row), folder.isDirectoryRow(row));
+                }), action("home", qsTr("Home"), "home", ["Ctrl+Alt+H"], busy, () => {
+                    activeFileView.focusContent();
+                    activeFileView.navigateHome();
+                }), action("restoreTab", qsTr("Reopen closed tab"), "history", ["Ctrl+Shift+T"],
+                           window.lastClosedTab && window.canReceiveTab ? "" : unavailable, ()
+                           => window.restoreTab()), action("duplicateTab", qsTr("Duplicate tab"),
+                                                           "add", ["Ctrl+Shift+D"], busy, ()
+                                                           => window.arrangeTabs("duplicate",
+                                                                                 window.activeTab)),
             action("closeSplit", qsTr("Keep current panel: %1").arg(Format.displayPath(
-                       activeFileView.activeLocation)), "view_column", ["Ctrl+Shift+W"],
-                   window.splitOpen ? "" : unavailable, () => {
+                                                                        activeFileView.activeLocation)),
+                   "view_column", ["Ctrl+Shift+W"], window.splitOpen ? "" : unavailable, () => {
                        if (window.splitOpen)
                            window.toggleSplit();
-                   }),
-            action("parentTab", Format.pair(qsTr("%1: %2"), qsTr("Up"), qsTr("Open in new tab")),
-                   "arrow_upward", ["Ctrl+Alt+Up"], busy, () => {
-                       const parent = primaryFolder.parentLocation(activeFileView.activeLocation);
-                       if (parent.length)
-                           window.openNewTab(parent);
-                   }),
-            action("openTrash", qsTr("Trash"), "delete", ["Ctrl+Alt+Delete"], "",
-                   () => trashPanel.open()),
-            action("tabMenu", qsTr("Tab actions"), "more_horiz", [], busy, () => {
-                tabMenu.row = window.activeTab;
-                tabMenu.popup();
-            }), action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], window.canCloseTab ? "" : unavailable, (
-                           ) => window.closeTab()), action("nextTab", qsTranslate("GalleryView",
-                                                                                  "Next"), "chevron_right",
-                                                           ["Ctrl+Tab"], busy, () => window.nextTab(
-                                                                                         )), action(
+                   }), action("parentTab", Format.pair(qsTr("%1: %2"), qsTr("Up"), qsTr(
+                                                           "Open in new tab")), "arrow_upward",
+                              ["Ctrl+Alt+Up"], busy, () => {
+                                  const parent = primaryFolder.parentLocation(
+                                            activeFileView.activeLocation);
+                                  if (parent.length)
+                                      window.openNewTab(parent);
+                              }), action("openTrash", qsTr("Trash"), "delete", ["Ctrl+Alt+Delete"],
+                                         "", () => trashPanel.open()), action("clearTrash",
+                                                                              qsTranslate(
+                                                                                  "TrashPanel",
+                                                                                  "Empty the trash…"),
+                                                                              "delete_sweep",
+                                                                              ["Ctrl+Shift+Delete"],
+                                                                              trashPanel.opened
+                                                                              ? trashPanel.clearTrashReason :
+                                                                                "", () => trashPanel.clearTrash(
+                                                                                              )), action(
+                "tabMenu", qsTr("Tab actions"), "more_horiz", [], busy, () => {
+                    tabMenu.row = window.activeTab;
+                    tabMenu.popup();
+                }), action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], window.canCloseTab ? "" :
+                                                                                                unavailable,
+                           () => window.closeTab()), action("nextTab", qsTranslate("GalleryView",
+                                                                                   "Next"), "chevron_right",
+                                                            ["Ctrl+Tab", "Ctrl+PgDown", "Ctrl+6"],
+                                                            busy, () => window.nextTab()), action(
                 "previousTab", qsTranslate("GalleryView", "Previous"), "chevron_left",
-                ["Ctrl+Shift+Tab"], busy, () => window.previousTab()), action("contextMenu", qsTr(
-                                                                                  "Selection"),
-                                                                              "folder_special",
-                                                                              ["Shift+F10", "Menu"],
-                                                                              "", () => activeFileView.showKeyboardContext(
-                                                                                            )), action(
+                ["Ctrl+Shift+Tab", "Ctrl+PgUp"], busy, () => window.previousTab()), action(
+                "contextMenu", qsTr("Selection"), "folder_special", ["Shift+F10", "Menu"], "", () => activeFileView.showKeyboardContext(
+                                                                                                         )), action(
                 "showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4", "Ctrl+Alt+T"], "",
                 () => shellBridge.showInTerminal(activeFileView.activeLocation)), action("trash",
                                                                                          qsTr("Move to Trash"),
@@ -6254,44 +6923,46 @@ ApplicationWindow {
                                                                                      needsSelection,
                                                                                      () => activeFileView.copySelectedText(
                                                                                                true)), action(
-                "paste", qsTr("Paste"), "content_paste", ["Ctrl+V", "Shift+Insert"], busy || (folder.trashing ||
-                                                                              !window.pasteJobsIdle
-                                                                              ? qsTr("Wait for the current operation to finish") :
-                                                                                ""), ()
-                => activeFileView.requestPaste()), action(
-                "pasteAs", qsTranslate("FileView", "Paste as"), "content_paste", ["Ctrl+Shift+V"],
-                busy || (window.pasteJobsIdle ? "" : qsTr("Wait for the current operation to finish")),
-                () => activeFileView.openPasteAs()), action(
-                "pasteInto", qsTr("Paste into folder"), "content_paste", ["Ctrl+Shift+Insert", "Ctrl+Alt+V"],
-                busy || (window.pasteJobsIdle ? "" : qsTr("Wait for the current operation to finish")),
-                () => pastePicker.choose(activeFileView)), action("moveTo", qsTr(
-                                                                                "Move to…"),
-                                                                            "drive_file_move", [],
-                                                                            needsSelection || (
-                                                                                folder.trashing
-                                                                                ? unavailable : ""),
-                                                                            () => window.showMoveDialog(
-                                                                                      )), action(
-                "properties", qsTr("Properties"), "info", ["Alt+Enter"], busy || ((
-                                                                                      activeFileView.treeActive
-                                                                                      ? activeFileView.treeCurrentUri.length
-                                                                                        > 0 : activeFileView.currentIndex
-                                                                                        >= 0 && activeFileView.currentIndex
-                                                                                        < folder.count)
-                                                                                  ? "" : selection),
-                () => window.showProperties()), action("back", qsTr("Back"), "arrow_back",
-                                                       ["Alt+Left"], activeFileView.canNavigateBack
-                                                       ? "" : qsTr("No earlier folder"), ()
-                                                       => activeFileView.navigateBack()), action(
-                "forward", qsTr("Forward"), "arrow_forward", ["Alt+Right"],
-                activeFileView.canNavigateForward ? "" : qsTr("No later folder"), ()
-                => activeFileView.navigateForward()), action("up", qsTr("Up"), "arrow_upward",
-                                                             ["Alt+Up", "Backspace"], busy, ()
-                                                             => activeFileView.navigateUp()), action(
-                "zoomIn", qsTr("Increase icon size"), "zoom_in", ["Ctrl+=", "Ctrl++"],
-                activeFileView.zoomLevel < Theme.iconSizes.length - 1 ? "" : qsTr(
-                                                                            "Maximum icon size"), (
-                    ) => activeFileView.changeZoom(1)), action("zoomOut", qsTr("Decrease icon size"),
+                "paste", qsTr("Paste"), "content_paste", ["Ctrl+V", "Shift+Insert"], busy || (
+                    folder.trashing || !window.pasteJobsIdle ? qsTr(
+                                                                   "Wait for the current operation to finish") :
+                                                               ""), ()
+                => activeFileView.requestPaste()), action("pasteAs", qsTranslate("FileView",
+                                                                                 "Paste as"),
+                                                          "content_paste", ["Ctrl+Shift+V"], busy
+                                                          || (window.pasteJobsIdle ? "" : qsTr(
+                                                                                         "Wait for the current operation to finish")),
+                                                          () => activeFileView.openPasteAs()),
+            action("pasteInto", qsTr("Paste into folder"), "content_paste", ["Ctrl+Shift+Insert",
+                                                                             "Ctrl+Alt+V"], busy || (
+                       window.pasteJobsIdle ? "" : qsTr("Wait for the current operation to finish")),
+                   () => pastePicker.choose(activeFileView)), action("moveTo", qsTr("Move to…"),
+                                                                     "drive_file_move", [],
+                                                                     needsSelection || (
+                                                                         folder.trashing
+                                                                         ? unavailable : ""), ()
+                                                                     => window.showMoveDialog()),
+            action("properties", qsTr("Properties"), "info", ["Alt+Enter", "Ctrl+I"], busy || ((
+                                                                                                   activeFileView.treeActive
+                                                                                                   ? activeFileView.treeCurrentUri.length
+                                                                                                     > 0 : activeFileView.currentIndex
+                                                                                                     >= 0 && activeFileView.currentIndex
+                                                                                                     < folder.count)
+                                                                                               ? "" : selection),
+                   () => window.showProperties()), action("back", qsTr("Back"), "arrow_back",
+                                                          ["Alt+Left"],
+                                                          activeFileView.canNavigateBack ? "" : qsTr(
+                                                                                               "No earlier folder"),
+                                                          () => activeFileView.navigateBack()),
+            action("forward", qsTr("Forward"), "arrow_forward", ["Alt+Right"],
+                   activeFileView.canNavigateForward ? "" : qsTr("No later folder"), ()
+                   => activeFileView.navigateForward()), action("up", qsTr("Up"), "arrow_upward",
+                                                                ["Alt+Up", "Backspace"], busy, ()
+                                                                => activeFileView.navigateUp()),
+            action("zoomIn", qsTr("Increase icon size"), "zoom_in", ["Ctrl+=", "Ctrl++"],
+                   activeFileView.zoomLevel < Theme.iconSizes.length - 1 ? "" : qsTr(
+                                                                               "Maximum icon size"),
+                   () => activeFileView.changeZoom(1)), action("zoomOut", qsTr("Decrease icon size"),
                                                                "zoom_out", ["Ctrl+-"],
                                                                activeFileView.zoomLevel > 0 ? "" :
                                                                                               qsTr("Minimum icon size"),
@@ -6396,24 +7067,26 @@ ApplicationWindow {
                                                                            () => hicsPreferences.requestSingleClickOpen(
                                                                                      !hicsPreferences.singleClickOpen)),
             action("autoMountRemovable", qsTr("Auto-mount removable drives in Files"), "storage", [],
-                   hicsPreferences.ready && !hicsPreferences.busy ? "" : unavailable,
-                   () => hicsPreferences.requestAutoMountRemovable(!hicsPreferences.autoMountRemovable)),
-            action("renameSelectBasenameOnly", qsTr("Select only the name when renaming files"),
-                   "edit", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr(
-                                                                                    "Wait for the folder to finish loading"),
-                   () => hicsPreferences.requestRenameSelectBasenameOnly(
-                             !hicsPreferences.renameSelectBasenameOnly)), action("viewDefault", qsTr(
-                                                                                     "Use this view by default"),
-                                                                                 "view_list", [], "",
-                                                                                 () => activeFileView.activeDirectoryModel.rememberMode(
-                                                                                           activeFileView.mode,
-                                                                                           true)), action(
-                "rememberView", qsTr("Remember view for this folder"), "folder", [], "", ()
-                => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode,
-                                                                    false))].concat(groupingActions, providerActions, numberedTabs)
+                   hicsPreferences.ready && !hicsPreferences.busy ? "" : unavailable, ()
+                   => hicsPreferences.requestAutoMountRemovable(
+                          !hicsPreferences.autoMountRemovable)), action("renameSelectBasenameOnly",
+                                                                        qsTr("Select only the name when renaming files"),
+                                                                        "edit", [],
+                                                                        hicsPreferences.ready &&
+                                                                        !hicsPreferences.busy ? "" :
+                                                                                                qsTr("Wait for the folder to finish loading"),
+                                                                        () => hicsPreferences.requestRenameSelectBasenameOnly(
+                                                                                  !hicsPreferences.renameSelectBasenameOnly)),
+            action("viewDefault", qsTr("Use this view by default"), "view_list", [], "", ()
+                   => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode, true)),
+            action("rememberView", qsTr("Remember view for this folder"), "folder", [], "", ()
+                   => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode,
+                                                                       false))].concat(
+            groupingActions, providerActions, numberedTabs)
         function action(code, title, symbol, keys, reason, run) {
-            if (folder.volumeReadOnly && ["createTar", "createAesZip", "extractHere", "newFolder", "newFile", "createTemplate", "groupSelection",
-                                          "rename", "batchRename", "cut", "paste", "pasteAs", "pasteInto",
+            if (folder.volumeReadOnly && ["createTar", "createAesZip", "extractHere", "newFolder",
+                                          "newFile", "createTemplate", "groupSelection", "rename",
+                                          "batchRename", "cut", "paste", "pasteAs", "pasteInto",
                                           "moveTo", "trash", "deletePermanent"].includes(code))
                 reason = window.readOnlyReason(folder);
             const binding = window.bindingNames[code] || (keys.length ? code : "");
@@ -6498,6 +7171,38 @@ ApplicationWindow {
                  !activeFileView.typeAheadComposing
     }
     Shortcut {
+        onActivated: registry.dispatch("appMenu")
+        sequences: window.keysFor("appMenu", ["Ctrl+M", "F10"])
+        autoRepeat: false
+        enabled: window.focusNavigationAllowed
+    }
+    Shortcut {
+        onActivated: registry.dispatch("toggleTreeNode")
+        sequences: window.keysFor("toggleTreeNode", ["Ctrl+Alt+Space"])
+        autoRepeat: false
+        enabled: window.fileShortcutScope && activeFileView.treeActive
+    }
+    Shortcut {
+        onActivated: registry.dispatch("folderUsage")
+        sequences: window.keysFor("folderUsage", ["Ctrl+Alt+S"])
+        autoRepeat: false
+        enabled: window.fileShortcutScope && registry.usageAvailable
+    }
+    Shortcut {
+        onActivated: registry.dispatch("historyList")
+        sequences: window.keysFor("historyList", ["Alt+Down"])
+        autoRepeat: false
+        enabled: window.navigationKeysEnabled && window.historyAvailable
+    }
+    Shortcut {
+        onActivated: registry.dispatch("elementHelp")
+        sequences: window.keysFor("elementHelp", ["Ctrl+F1", "Ctrl+Alt+Shift+H"])
+        autoRepeat: false
+        enabled: !!window.activeFocusItem && !elementHelpDialog.visible &&
+                 !address.inputMethodComposing && !activeFileView.typeAheadComposing &&
+                 !keyEditor.recording.length
+    }
+    Shortcut {
         onActivated: registry.dispatch("palette")
         sequences: window.keysFor("palette.open", ["Ctrl+Shift+P", "Ctrl+K"])
         autoRepeat: false
@@ -6514,12 +7219,14 @@ ApplicationWindow {
     }
     // Default file gestures stay with the projection. Only explicit overrides
     // need a new Qt shortcut, scoped away from editors and IME composition.
-    readonly property bool fileShortcutScope: window.focusNavigationAllowed && activeFileView.activeFocus
-        && !activeFileView.renamingEntry && !activeFileView.typeAheadText.length
-    readonly property var localOverrides: Object.keys(configuredKeys).filter(id =>
-        ["selectOne", "toggleItem", "range", "addRange", "scrollUp", "scrollDown", "open",
-         "quickView", "contextMenu", "trash", "deletePermanent", "copy", "cut", "copyPath",
-         "copyName", "paste", "all", "invert", "clear"].includes(id))
+    readonly property bool fileShortcutScope: window.focusNavigationAllowed
+                                              && activeFileView.activeFocus &&
+                                              !activeFileView.renamingEntry &&
+                                              !activeFileView.typeAheadText.length
+    readonly property var localOverrides: Object.keys(configuredKeys).filter(id => ["selectOne",
+    "toggleItem", "range", "addRange", "scrollUp", "scrollDown", "open", "quickView", "contextMenu",
+    "trash", "deletePermanent", "copy", "cut", "copyPath", "copyName", "paste", "all", "invert",
+    "clear"].includes(id))
     Instantiator {
         model: window.localOverrides
         delegate: Shortcut {
@@ -6550,10 +7257,199 @@ ApplicationWindow {
         }
         return Array.from(removed).filter(key => !active.has(keyEditor.identity(key)));
     }
+    Dialog {
+        id: elementHelpDialog
+        property string elementName: ""
+        property string elementDescription: ""
+        readonly property string accessibleName: elementName
+        readonly property string accessibleDescription: elementDescription
+        property Item returnFocusItem: null
+        onOpened: {
+            helpScroll.contentItem.contentY = 0;
+            elementHelpClose.forceActiveFocus();
+        }
+        onClosed: {
+            const target = returnFocusItem;
+            returnFocusItem = null;
+            if (target && target.visible && target.enabled)
+                target.forceActiveFocus(Qt.ShortcutFocusReason);
+            else if (window.activeFileView)
+                window.activeFileView.focusContent();
+        }
+        objectName: "elementHelpDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+        width: Math.min(Theme.scaled(484), parent.width - Theme.space3XL)
+        height: Math.min(implicitHeight, parent.height - Theme.space3XL)
+        padding: Theme.spaceL
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusDialog
+            border.color: Theme.outline
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Element help")
+                color: Theme.mOnSurface
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontHeadline
+                wrapMode: Text.Wrap
+            }
+            ScrollView {
+                id: helpScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                clip: true
+                contentWidth: availableWidth
+                contentHeight: helpBody.implicitHeight
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ColumnLayout {
+                    id: helpBody
+                    width: helpScroll.availableWidth
+                    spacing: Theme.spaceS
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Accessible name")
+                        color: Theme.onSurfaceVariant
+                        font.family: Theme.fontFamily
+                    }
+                    Label {
+                        objectName: "elementHelpName"
+                        Layout.fillWidth: true
+                        text: elementHelpDialog.elementName.length ? elementHelpDialog.elementName :
+                                                                     qsTr("No accessible name")
+                        color: Theme.mOnSurface
+                        font.family: Theme.fontFamily
+                        wrapMode: Text.WrapAnywhere
+                        textFormat: Text.PlainText
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Accessible description")
+                        color: Theme.onSurfaceVariant
+                        font.family: Theme.fontFamily
+                    }
+                    Label {
+                        objectName: "elementHelpDescription"
+                        Layout.fillWidth: true
+                        text: elementHelpDialog.elementDescription.length
+                              ? elementHelpDialog.elementDescription : qsTr(
+                                    "No accessible description")
+                        color: Theme.mOnSurface
+                        font.family: Theme.fontFamily
+                        wrapMode: Text.WrapAnywhere
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+            ToolbarButton {
+                id: elementHelpClose
+                Keys.onUpPressed: helpScroll.ScrollBar.vertical.decrease()
+                Keys.onDownPressed: helpScroll.ScrollBar.vertical.increase()
+                Layout.alignment: Qt.AlignRight
+                onClicked: elementHelpDialog.close()
+                objectName: "elementHelpClose"
+                text: qsTr("Close")
+            }
+        }
+    }
     KeyEditor {
         id: keyEditor
+        dispatcher: registry
         entries: registry.actions
+        // A modal popup owns its shortcuts while open. Share the configured sequences.
+        readonly property bool profileCommandsEnabled: opened && !confirmingReset &&
+                                                       !recording.length && hicsPreferences.ready
+                                                       && !hicsPreferences.busy
+        Shortcut {
+            onActivated: registry.dispatch("exportShortcuts")
+            sequences: exportShortcutsKey.sequences
+            autoRepeat: false
+            enabled: keyEditor.profileCommandsEnabled
+        }
+        Shortcut {
+            onActivated: registry.dispatch("importShortcuts")
+            sequences: importShortcutsKey.sequences
+            autoRepeat: false
+            enabled: keyEditor.profileCommandsEnabled
+        }
+        Shortcut {
+            onActivated: registry.dispatch("resetShortcuts")
+            sequences: resetShortcutsKey.sequences
+            autoRepeat: false
+            enabled: keyEditor.profileCommandsEnabled
+        }
+        Shortcut {
+            onActivated: registry.dispatch("printShortcutSheet")
+            sequences: printShortcutSheetKey.sequences
+            autoRepeat: false
+            enabled: keyEditor.profileCommandsEnabled
+        }
         current: window.configuredKeys
+    }
+    Shortcut {
+        onActivated: registry.dispatch("toggleTheme")
+        sequences: window.keysFor("toggleTheme", ["Ctrl+Alt+K"])
+        autoRepeat: false
+        enabled: window.focusNavigationAllowed && hicsPreferences.ready && !hicsPreferences.busy
+    }
+    Shortcut {
+        onActivated: registry.dispatch("toggleDensity")
+        sequences: window.keysFor("toggleDensity", ["Ctrl+Alt+D"])
+        autoRepeat: false
+        enabled: window.focusNavigationAllowed && hicsPreferences.ready && !hicsPreferences.busy
+    }
+    Shortcut {
+        id: exportShortcutsKey
+        onActivated: registry.dispatch("exportShortcuts")
+        sequences: window.keysFor("exportShortcuts", ["Ctrl+Alt+Shift+E"])
+        autoRepeat: false
+        enabled: window.focusNavigationAllowed && !keyEditor.visible && hicsPreferences.ready &&
+                 !hicsPreferences.busy
+    }
+    Shortcut {
+        id: importShortcutsKey
+        onActivated: registry.dispatch("importShortcuts")
+        sequences: window.keysFor("importShortcuts", ["Ctrl+Alt+Shift+I"])
+        autoRepeat: false
+        enabled: window.focusNavigationAllowed && !keyEditor.visible && hicsPreferences.ready &&
+                 !hicsPreferences.busy
+    }
+    Shortcut {
+        id: resetShortcutsKey
+        onActivated: registry.dispatch("resetShortcuts")
+        sequences: window.keysFor("resetShortcuts", ["Ctrl+Alt+Shift+R"])
+        autoRepeat: false
+        enabled: window.focusNavigationAllowed && !keyEditor.visible && hicsPreferences.ready &&
+                 !hicsPreferences.busy
+    }
+    Shortcut {
+        id: printShortcutSheetKey
+        onActivated: registry.dispatch("printShortcutSheet")
+        sequences: window.keysFor("printShortcutSheet", ["Ctrl+P"])
+        autoRepeat: false
+        enabled: window.focusNavigationAllowed && !keyEditor.visible && hicsPreferences.ready &&
+                 !hicsPreferences.busy
+    }
+    Shortcut {
+        id: clearTrashKey
+        onActivated: registry.dispatch("clearTrash")
+        sequences: window.keysFor("clearTrash", ["Ctrl+Shift+Delete"])
+        autoRepeat: false
+        enabled: !trashPanel.visible && window.focusNavigationAllowed
+    }
+    Shortcut {
+        onActivated: registry.dispatch("createTar")
+        sequences: window.keysFor("createTar", ["Ctrl+Alt+A"])
+        autoRepeat: false
+        enabled: window.fileShortcutScope && activeFileView.selectionCount > 0 && !folder.busy &&
+                 !folder.creatingDirectory && !activeFileView.typeAheadComposing &&
+                 !tarDialog.running && !extraction.running && !folder.volumeReadOnly
     }
     Connections {
         function onReadyChanged() {

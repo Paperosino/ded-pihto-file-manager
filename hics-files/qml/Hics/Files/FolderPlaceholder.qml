@@ -29,22 +29,24 @@ EmptyState {
     onSecondaryRequested: requested(query.length && !issue ? "search" : issue ? (action === "retry"
                                                                                  ? "up" : "retry") :
                                                                                 "paste")
-    reason: !owner ? "" : issue === "cancelled" ? qsTr("Folder loading cancelled.") : issue === "missing" ? qsTr("This folder no longer exists.") : issue
-                                                === "timeout" ? qsTr(
-                                                                    "The folder did not respond in time. Retry or go to the parent folder.") :
-                                                                issue === "stale" ? qsTr(
-                                                                                        "The server lost the file handle. Reopen the folder.") :
-                                                                                    issue === "disconnected"
-                                                                                    ? qsTr("The file system disconnected. Remount it and retry.") :
-                                                                                      issue === "denied"
-                                                                                      ? qsTr("Access denied to this folder.") :
-                                                                                        issue ? owner.error :
-                                                                                                //: %1 is the literal search query.
-                                                                                                query.length
-                                                                                                ? qsTr("No matches for “%1”").arg(
-                                                                                                      query) : owner.totalCount
-                                                                                                  ? qsTr("All items are hidden") :
-                                                                                                    qsTr("Empty folder")
+    reason: !owner ? "" : issue === "cancelled" ? qsTr("Folder loading cancelled.") : issue
+                                                  === "missing" ? qsTr(
+                                                                      "This folder no longer exists.") :
+                                                                  issue === "timeout" ? qsTr(
+                                                                                            "The folder did not respond in time. Retry or go to the parent folder.") :
+                                                                                        issue === "stale"
+                                                                                        ? qsTr("The server lost the file handle. Reopen the folder.") :
+                                                                                          issue === "disconnected"
+                                                                                          ? qsTr("The file system disconnected. Remount it and retry.") :
+                                                                                            issue === "denied"
+                                                                                            ? qsTr("Access denied to this folder.") :
+                                                                                              issue ? owner.error :
+                                                                                                      //: %1 is the literal search query.
+                                                                                                      query.length
+                                                                                                      ? qsTr("No matches for “%1”").arg(
+                                                                                                            query) : owner.totalCount
+                                                                                                        ? qsTr("All items are hidden") :
+                                                                                                          qsTr("Empty folder")
     primaryText: action === "properties" ? qsTr("Properties") : action === "up" ? qsTr(
                                                                                       "Go to parent folder") :
                                                                                   action

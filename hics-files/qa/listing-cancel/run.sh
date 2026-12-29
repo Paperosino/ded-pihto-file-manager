@@ -12,6 +12,7 @@ fi
 mkdir "$base"
 case "$(findmnt -no FSTYPE -T "$base")" in tmpfs|ramfs|"") exit 1 ;; esac
 export TMPDIR="$base"
+sha256sum -- "$app" > "$base/app.sha256"
 if [[ ${3:-} == private-fuse ]]; then
     cc -std=gnu11 -Wall -Wextra -Werror qa/listing-cancel/stall.c -o "$base/stall" $(pkg-config --cflags --libs fuse3)
     launcher=(setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all)
@@ -69,6 +70,7 @@ for mode in "${modes[@]}"; do
         cleanup_mount
         trap - EXIT
     fi
+    python3 -B qa/cancel-routes/ux.py --listing-log "$fixture/probe.log"
     printf unchanged | cmp - "$fixture/home/folder/$sentinel"
     if ((mode == 5)); then
         grep -Fxq 'PASS listing timeout and retry' "$fixture/probe.log"
@@ -90,3 +92,4 @@ for mode in "${modes[@]}"; do
         echo "PASS listing cancellation mode $mode"
     fi
 done
+sha256sum --check --status "$base/app.sha256"

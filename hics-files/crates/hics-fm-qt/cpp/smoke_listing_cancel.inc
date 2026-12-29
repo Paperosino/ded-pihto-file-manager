@@ -1,3 +1,32 @@
+// Both cancellation fixtures run in SmokeProbe::check, one action per process.
+// Arm the swap only after the GUI thread has seen both controls in this frame.
+const auto observeCancelFrame = [window](QObject* scope, const char* statusName,
+                                          const char* stopName, QObject* dialog = nullptr) {
+    QElapsedTimer clock;
+    clock.start();
+    QObject::connect(window, &QQuickWindow::afterAnimating, scope,
+                     [window, scope, statusName, stopName, dialog = QPointer<QObject>(dialog), clock] {
+        if (scope->property("_cancelFrameArmed").toBool()
+            || (dialog && dialog->property("visible").toBool())) return;
+        const auto visible = [scope](const char* name) -> QQuickItem* {
+            for (auto* item : scope->findChildren<QQuickItem*>(QString::fromLatin1(name)))
+                if (item->isVisible() && item->width() > 0 && item->height() > 0)
+                    return item;
+            return nullptr;
+        };
+        auto* status = visible(statusName);
+        auto* stop = visible(stopName);
+        if (!status || status->property("text").toString().isEmpty()
+            || !stop || !stop->isEnabled()) return;
+        scope->setProperty("_cancelFrameArmed", true);
+        const auto ready = clock.nsecsElapsed();
+        QObject::connect(window, &QQuickWindow::frameSwapped, scope, [clock, ready] {
+            std::fprintf(stderr, "UX003 ready_ns=%lld frame_ns=%lld\n",
+                         static_cast<long long>(ready), static_cast<long long>(clock.nsecsElapsed()));
+        }, Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection));
+    });
+    return clock;
+};
 // REQ-UX-003: wait for the intercepted worker, never synthesize model state.
 if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL")) {
     auto* view = root->findChild<QQuickItem*>("folderView");
@@ -83,7 +112,7 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             QFile armed("/work/armed");
             if (!armed.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("arm F5"); return; }
         }
-        m_listingClock.start();
+        m_listingClock = observeCancelFrame(view, "listingProgressText", "cancelListingButton");
         ++m_listingStage;
         key(manual ? Qt::Key_F5 : Qt::Key_Return);
         break;
@@ -94,6 +123,7 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             if (m_listingClock.elapsed() > 2500) { fail("no blocked progress"); return; }
             break;
         }
+        if (m_listingClock.elapsed() <= 200) break;
         // Visibility can precede polish and hit testing of the newly revealed strip.
         if (!panel->property("_probeFrame").isValid()) {
             panel->setProperty("_probeFrame", m_listingFrames);

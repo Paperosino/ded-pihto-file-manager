@@ -85,6 +85,7 @@ struct Session {
 }
 
 struct RuntimeStore {
+    missing_at_load: bool,
     session: Session,
     views: hics_fm_core::ViewStore,
     protected: std::collections::BTreeSet<String>,
@@ -146,7 +147,12 @@ impl RuntimeStore {
         let mut views = hics_fm_core::ViewStore::default();
         // The resolver produces at most nine distinct keys; the production limit is 5000.
         views.set_important_paths(protected.iter().cloned());
-        Self { views, protected, session: Session::default() }
+        Self { views, protected, session: Session::default(), missing_at_load: false }
+    }
+    fn fresh_target<'a>(&self, target: &'a str) -> Option<&'a str> {
+        // HOME is serialized as an empty primary even in a restored multi-tab session.
+        (self.missing_at_load && self.session.primary.is_empty() && self.session.tabs.is_none())
+            .then_some(target)
     }
     fn memory_default() -> Self {
         Self::with_places(important_places(home_bytes().as_deref(), &[]))
@@ -385,6 +391,11 @@ pub(crate) fn remember_tabs(text: &str) {
     }
 }
 
+pub(crate) fn fresh_window_target() -> Option<&'static str> {
+    let target = crate::file_manager::window_folder()?;
+    runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner).fresh_target(target)
+}
+
 pub(crate) fn primary_folder() -> String {
     runtime_store()
         .lock()
@@ -577,11 +588,14 @@ fn read_store_at(
 ) -> io::Result<RuntimeStore> {
     let mut runtime = RuntimeStore::with_places(protected);
     let Some(path) = path else { return Ok(runtime) };
-    let input = match pinned::Document::open(&path, false) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(runtime),
-        result => result?,
+    let body = match pinned::Document::open(&path, false) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        result => result?.read()?,
     };
-    let Some(body) = input.read()? else { return Ok(runtime) };
+    let Some(body) = body else {
+        runtime.missing_at_load = true;
+        return Ok(runtime);
+    };
     let document = decode_document(&body)?;
     import_document(&mut runtime, &document)?;
     Ok(runtime)
@@ -1001,6 +1015,28 @@ mod tests {
         let record =
             object(views.get("file:///a%20b").ok_or_else(|| invalid("missing URI"))?.get())?;
         assert_eq!(record.get("future").map(Fragment::get), Some("1.00"));
+        Ok(())
+    }
+
+    #[test]
+    fn new_window_target_preserves_saved_home_tabs() -> io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let path = tmp.path().join("config/views-1.json");
+        let read = || read_store_at(Some(path.clone()), Default::default());
+        let target = "file:///requested";
+        assert_eq!(read_store_at(None, Default::default())?.fresh_target(target), None);
+        assert_eq!(read()?.fresh_target(target), Some(target));
+        fs::create_dir(tmp.path().join("config"))?;
+        assert_eq!(read()?.fresh_target(target), Some(target));
+        fs::write(&path, br#"{"version":1,"views":{}}"#)?;
+        assert_eq!(read()?.fresh_target(target), None);
+        let tabs = (1, vec!["file:///other".to_owned(), "file:///home/user".to_owned()]);
+        let session = Session { tabs: Some(tabs.clone()), ..Session::default() };
+        write_at(&path, &[], &ViewState::default(), &[], Some(&session))?;
+        let restored = read()?;
+        assert!(restored.session.primary.is_empty(), "HOME must use the empty primary");
+        assert_eq!(restored.fresh_target(target), None);
+        assert_eq!(restored.session.tabs, Some(tabs));
         Ok(())
     }
 

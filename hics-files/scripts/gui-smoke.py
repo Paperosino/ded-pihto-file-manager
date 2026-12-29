@@ -1407,7 +1407,11 @@ argv=[{literal="60"}]
         if "PASS live display" not in result.stderr or settings.get("theme_mode") != expected_mode or not all(
                 settings.get(k) is True for k in ("high_contrast", "reduce_motion", "compact_rows")):
             raise SystemExit(f"Display policy failed: {settings} {result.stderr}")
-    if "hics-fm-qml:" in result.stderr:
+    # Qt can report a failed incubation directly after the last smoke PASS.
+    if "hics-fm-qml:" in result.stderr or any(
+        "FileDelegate.qml" in line and "Object or context destroyed during incubation" in line
+        for line in result.stderr.splitlines()
+    ):
         raise SystemExit(f"QML warnings in GUI smoke:\n{result.stderr}")
     if not output.exists() or output.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
         raise SystemExit("GUI did not produce a PNG frame")

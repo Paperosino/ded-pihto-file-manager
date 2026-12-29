@@ -16,6 +16,7 @@ const PATH: &str = "/org/freedesktop/FileManager1";
 const OWN: &str = "org.hics.Files";
 const OWN_PATH: &str = "/org/hics/Files";
 
+static WINDOW_FOLDER: OnceLock<String> = OnceLock::new();
 static REQUESTS: OnceLock<Mutex<Option<mpsc::Receiver<String>>>> = OnceLock::new();
 
 struct Endpoint(mpsc::Sender<String>);
@@ -132,9 +133,19 @@ impl Startup {
         }
         (!needs_path).then_some(start)
     }
+    fn window_folder(&self) -> Option<&str> {
+        match self.uris.as_slice() {
+            [uri] if self.separate && !self.select && uri.starts_with("file:///") => Some(uri),
+            _ => None,
+        }
+    }
     fn method(&self) -> &'static str {
         if self.select { "ShowItems" } else { "ShowFolders" }
     }
+}
+
+pub(crate) fn window_folder() -> Option<&'static str> {
+    WINDOW_FOLDER.get().map(String::as_str)
 }
 
 pub(crate) fn receiver() -> Option<mpsc::Receiver<String>> {
@@ -193,6 +204,13 @@ pub async fn desktop_owner() -> DesktopOwner {
     {
         return DesktopOwner::Rejected;
     }
+    // Keep the validated request queued for activation and desktopReady.
+    // A fresh ShellBridge profile can list its destination before the router drains.
+    if std::env::var_os("HICS_FM_VIEW_STORE_FILE").is_some()
+        && start.window_folder().is_some_and(|uri| WINDOW_FOLDER.set(uri.to_owned()).is_err())
+    {
+        return DesktopOwner::Rejected;
+    }
     let owner = if start.separate {
         DesktopOwner::Standalone
     } else {
@@ -210,6 +228,21 @@ pub async fn desktop_owner() -> DesktopOwner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn separate_window_folder() -> Result<(), Box<dyn std::error::Error>> {
+        for (args, expected) in [
+            (vec!["--new-window", "/a b"], Some("file:///a%20b")),
+            (vec!["--new-window"], None),
+            (vec!["--new-window", "--select", "/a"], None),
+            (vec!["--new-window", "/a", "/b"], None),
+            (vec!["--new-window", "archive:///a.zip!/dir/"], None),
+            (vec!["/a"], None),
+        ] {
+            let start = Startup::parse(args.into_iter().map(String::from)).ok_or("bad route")?;
+            assert_eq!(start.window_folder(), expected);
+        }
+        Ok(())
+    }
     #[test]
     fn startup_routes() -> Result<(), Box<dyn std::error::Error>> {
         let start =

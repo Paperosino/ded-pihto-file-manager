@@ -1,10 +1,19 @@
 //! Process-wide admission budgets. Never grow a queue from an unbounded environment value.
-use std::sync::LazyLock;
-static POOLS: LazyLock<Pools> = LazyLock::new(|| {
-    limits(std::thread::available_parallelism().map_or(1, usize::from), |name| {
-        std::env::var(name).ok()
+use std::sync::OnceLock;
+static POOLS: OnceLock<Pools> = OnceLock::new();
+
+/// Reuse the standalone runtime's CPU query for all pool defaults.
+pub fn initialize_pools(cpu: std::num::NonZeroUsize) {
+    POOLS.get_or_init(|| limits(cpu.get(), |name| std::env::var(name).ok()));
+}
+
+fn pools() -> &'static Pools {
+    POOLS.get_or_init(|| {
+        limits(std::thread::available_parallelism().map_or(1, usize::from), |name| {
+            std::env::var(name).ok()
+        })
     })
-});
+}
 
 struct Pools {
     blocking: usize,
@@ -28,13 +37,13 @@ fn limits(cpu: usize, read: impl Fn(&str) -> Option<String>) -> Pools {
 
 /// Blocking worker limit for the application-owned runtime.
 pub fn blocking_limit() -> usize {
-    POOLS.blocking
+    pools().blocking
 }
 pub(crate) fn thumbs() -> usize {
-    POOLS.thumbs
+    pools().thumbs
 }
 pub(crate) fn index() -> u32 {
-    POOLS.index
+    pools().index
 }
 
 #[cfg(test)]

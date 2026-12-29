@@ -1,5 +1,38 @@
 //! Same-directory refresh. Navigation still creates a distinct view generation.
 use super::*;
+use std::time::Instant;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Pending {
+    #[default]
+    Idle,
+    Manual(Instant),
+    Required,
+}
+
+impl Pending {
+    fn request(self, manual: Option<Instant>) -> Self {
+        match (self, manual) {
+            (Self::Idle, Some(start)) => Self::Manual(start),
+            (Self::Manual(_), Some(_)) => self,
+            _ => Self::Required,
+        }
+    }
+
+    fn manual_start(self, watcher_pending: bool) -> Option<Instant> {
+        match self {
+            Self::Manual(start) if !watcher_pending => Some(start),
+            _ => None,
+        }
+    }
+}
+
+impl FolderModelRust {
+    fn owns_refresh(&self, generation: u64, serial: u64) -> bool {
+        self.generation == generation && self.refresh_serial == serial
+    }
+}
+
 impl qobject::FolderModel {
     pub fn refresh(self: Pin<&mut Self>) {
         if self.initial_timeout() {
@@ -19,10 +52,7 @@ impl qobject::FolderModel {
         if self.rust().refreshing || self.rust().busy {
             return;
         }
-        // Do not turn an already pending mandatory refresh into a cancellable
-        // read, even if a shortcut arrives before its admission callback.
-        let manual = !self.rust().refresh_pending && !self.rust().watch_gate.pending;
-        self.request_refresh(manual);
+        self.request_refresh(true);
     }
 
     /// Withdraw this read only. Keep the last complete projection and drain
@@ -32,25 +62,38 @@ impl qobject::FolderModel {
             return;
         }
         let serial = self.rust().refresh_serial;
+        let generation = self.rust().generation;
         self.rust().refresh_cancellation.cancel();
         hics_fm_vfs::view_cache::invalidate();
         self.as_mut().rust_mut().selection_observation = None;
         self.as_mut().set_manual_refresh_active(false);
-        if self.rust().refresh_serial == serial {
-            self.as_mut().set_refreshing(false);
+        // Each notification can synchronously navigate without changing refresh_serial.
+        if !self.rust().owns_refresh(generation, serial) {
+            return;
+        }
+        self.as_mut().stop_listing_feedback();
+        if !self.rust().owns_refresh(generation, serial) {
+            return;
+        }
+        self.as_mut().set_refreshing(false);
+        if self.rust().owns_refresh(generation, serial) {
             self.flush_refresh();
         }
     }
 
     fn request_refresh(mut self: Pin<&mut Self>, manual: bool) {
+        // A watcher can still turn a queued F5 into a required scan. Keep only
+        // the timestamp until admission, never an invisible timer for that scan.
+        let requested = manual.then(Instant::now);
         hics_fm_vfs::view_cache::invalidate();
         if !self.rust().watching && !self.rust().watch_error.to_string().is_empty() {
             if let Some(uri) = self.rust().uri.clone() {
                 self.as_mut().start_watching(uri);
             }
         }
-        self.as_mut().rust_mut().refresh_pending = true;
-        self.flush_refresh_as(manual);
+        let pending = self.rust().refresh_pending.request(requested);
+        self.as_mut().rust_mut().refresh_pending = pending;
+        self.flush_refresh();
     }
     pub fn refresh_directory(self: Pin<&mut Self>, directory: &QString) {
         let text = directory.to_string();
@@ -69,12 +112,8 @@ impl qobject::FolderModel {
             self.refresh();
         }
     }
-    pub fn flush_refresh(self: Pin<&mut Self>) {
-        self.flush_refresh_as(false);
-    }
-
-    fn flush_refresh_as(mut self: Pin<&mut Self>, manual: bool) {
-        if (!self.rust().refresh_pending && !self.rust().watch_gate.pending)
+    pub fn flush_refresh(mut self: Pin<&mut Self>) {
+        if (self.rust().refresh_pending == Pending::Idle && !self.rust().watch_gate.needs_read())
             || self.rust().uri.is_none()
             || self.rust().busy
             || self.rust().sorting
@@ -90,6 +129,9 @@ impl qobject::FolderModel {
         let Some(runtime) = crate::runtime_handle() else {
             return;
         };
+        // Admission consumes the watcher flag. Only a standalone manual
+        // read may be withdrawn, including one deferred by an in-flight sort.
+        let start = self.rust().refresh_pending.manual_start(self.rust().watch_gate.needs_read());
         if !self.as_mut().admit_refresh() {
             return;
         }
@@ -119,9 +161,8 @@ impl qobject::FolderModel {
             descending: self.rust().sort_descending,
             directories_first: !self.rust().mix_directories,
         };
-        let observation = self
-            .rust()
-            .selection_context
+        let owner = Arc::clone(&self.rust().selection_context);
+        let observation = owner
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .begin_observation(uri.as_str());
@@ -130,12 +171,20 @@ impl qobject::FolderModel {
         let token = context.cancellation.clone();
         self.as_mut().rust_mut().refresh_cancellation = token.clone();
         self.as_mut().rust_mut().refresh_serial = serial;
-        self.as_mut().rust_mut().refresh_pending = false;
+        self.as_mut().rust_mut().refresh_pending = Pending::Idle;
         let qt = self.qt_thread();
         self.as_mut().set_refreshing(true);
         if token.is_cancelled() || self.rust().generation != generation {
             return;
         }
+        if let Some(start) = start {
+            let elapsed_ms = i32::try_from(start.elapsed().as_millis()).unwrap_or(i32::MAX);
+            self.as_mut().arm_listing_feedback(elapsed_ms);
+            if token.is_cancelled() || !self.rust().owns_refresh(generation, serial) {
+                return;
+            }
+        }
+        let manual = start.is_some();
         self.as_mut().set_manual_refresh_active(manual);
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
@@ -278,25 +327,29 @@ impl qobject::FolderModel {
             });
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
-                if token.is_cancelled()
-                    || model.rust().generation != generation
-                    || model.rust().refresh_serial != serial
-                {
+                if token.is_cancelled() || !model.rust().owns_refresh(generation, serial) {
                     return;
                 }
                 // Publication is atomic with respect to the Stop action. Do
                 // not allow a signal handler to cancel half an applied diff.
                 model.as_mut().set_manual_refresh_active(false);
+                if manual && model.rust().owns_refresh(generation, serial) {
+                    model.as_mut().stop_listing_feedback();
+                }
                 if token.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
+                let stale = |state: &FolderModelRust, success| {
+                    !Arc::ptr_eq(&projection, &state.published_filter)
+                        || !accepts_refresh(&owner, &state.selection_context, success)
+                };
                 match result {
                     // A scan admitted before delete may have observed only part
                     // of the batch. Drop that snapshot and coalesce a new scan.
                     _ if model.rust().deletion_generation == Some(generation)
-                        || !Arc::ptr_eq(&projection, &model.rust().published_filter) =>
+                        || stale(model.rust(), result.is_ok()) =>
                     {
-                        model.as_mut().rust_mut().refresh_pending = true;
+                        model.as_mut().rust_mut().refresh_pending = Pending::Required;
                         model.as_mut().rust_mut().selection_observation = None;
                     },
                     Ok((
@@ -315,8 +368,8 @@ impl qobject::FolderModel {
                         if token.is_cancelled() || model.rust().generation != generation {
                             return;
                         }
-                        if !Arc::ptr_eq(&projection, &model.rust().published_filter) {
-                            model.as_mut().rust_mut().refresh_pending = true;
+                        if stale(model.rust(), true) {
+                            model.as_mut().rust_mut().refresh_pending = Pending::Required;
                             model.as_mut().rust_mut().selection_observation = None;
                             model.as_mut().set_refreshing(false);
                             model.flush_refresh();
@@ -348,12 +401,11 @@ impl qobject::FolderModel {
                         // The worker's reconciler preserves an EntryId across a rename only
                         // for a unique strong physical identity. Carry its frozen URI receipt,
                         // never adopt a replacement merely because its name/row matches.
-                        if !renames.is_empty() {
-                            let mut selection = model
-                                .rust()
-                                .selection_context
-                                .lock()
-                                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                        if !renames.is_empty()
+                            && Arc::ptr_eq(&owner, &model.rust().selection_context)
+                        {
+                            let mut selection =
+                                owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                             for (from, to, identity) in renames {
                                 selection.rename_receipt(from.as_str(), to.as_str(), &identity);
                             }
@@ -364,7 +416,9 @@ impl qobject::FolderModel {
                         model.as_mut().rust_mut().row_by_id = by_id;
                         model.as_mut().rust_mut().entry_serial = entry_serial;
                         // Projection absence is not removal (hidden/filter retention).
-                        model.as_mut().observe_selection_parent();
+                        if Arc::ptr_eq(&owner, &model.rust().selection_context) {
+                            model.as_mut().observe_selection_parent();
+                        }
                         let updated = model.as_mut().update_rows(&updates);
                         model.as_mut().rust_mut().projecting = false;
                         if !updated {
@@ -429,6 +483,21 @@ impl qobject::FolderModel {
             }));
         });
     }
+}
+
+// An identical listing may outlive its tab. Only an untouched new owner
+// can use those rows without a fresh observation of its own.
+fn accepts_refresh(
+    owner: &TreeSelectionOwner,
+    current: &TreeSelectionOwner,
+    success: bool,
+) -> bool {
+    Arc::ptr_eq(owner, current)
+        || (success
+            && !current
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .needs_observation_entries())
 }
 
 // Visibility is a projection, not authority to discard a frozen rename draft.
@@ -553,6 +622,40 @@ fn directory_key(uri: &Uri) -> Result<&[u8], hics_fm_core::UriError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn deferred_refresh_preserves_manual_cancel_until_required_work_arrives() {
+        let start = Instant::now();
+        let queued = Pending::default().request(Some(start));
+        assert_eq!(queued.manual_start(false), Some(start), "deferred F5 lost its deadline");
+        assert_eq!(
+            queued.request(Some(start + std::time::Duration::from_secs(1))),
+            queued,
+            "repeated F5 restarted the pending deadline"
+        );
+        assert_eq!(queued.manual_start(true), None, "watcher inherited an invisible F5 timer");
+        for pending in [Pending::Idle, Pending::Required, queued.request(None)] {
+            assert_eq!(pending.manual_start(false), None, "unexpected Stop for {pending:?}");
+        }
+        assert_eq!(
+            Pending::Required.request(Some(start)),
+            Pending::Required,
+            "F5 displaced a required refresh"
+        );
+    }
+
+    #[test]
+    fn navigation_revokes_the_previous_refresh_timer_even_with_the_same_serial() {
+        let mut model = FolderModelRust::default();
+        let generation = model.generation;
+        let serial = model.refresh_serial;
+        assert!(model.owns_refresh(generation, serial), "initial refresh lost ownership");
+        model.generation += 1;
+        assert!(!model.owns_refresh(generation, serial), "old F5 could stop the new listing");
+        let current = model.generation;
+        model.refresh_serial += 1;
+        assert!(!model.owns_refresh(current, serial), "old F5 could stop a newer refresh");
+    }
+
     fn entry(id: u64, name: &[u8], inode: Option<u64>) -> Result<DirEntry, VfsError> {
         let mut entry = DirEntry::new(
             EntryId(id),
@@ -569,6 +672,18 @@ mod tests {
         });
         Ok(entry)
     }
+    #[test]
+    fn tab_refresh_only_shares_successful_rows_with_idle_owner() {
+        let old = TreeSelectionOwner::default();
+        let fresh = TreeSelectionOwner::default();
+        assert!(accepts_refresh(&old, &old, false), "same owner must see its error");
+        assert!(!accepts_refresh(&old, &fresh, false), "retry errors for the new owner");
+        assert!(accepts_refresh(&old, &fresh, true), "unchanged listing can be reused");
+        fresh.lock().unwrap_or_else(std::sync::PoisonError::into_inner).move_lead("file:///next");
+        assert!(!accepts_refresh(&old, &fresh, true), "cursor requires a fresh observation");
+        assert!(accepts_refresh(&fresh, &fresh, true), "current observation remains valid");
+    }
+
     #[test]
     fn refresh_projection_rejects_stale_indices() -> Result<(), VfsError> {
         let entries = [entry(9, b"visible", Some(42))?];

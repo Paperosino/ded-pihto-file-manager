@@ -440,16 +440,17 @@ Dialog {
                 }
             }
             ToolbarButton {
-                readonly property string targetUri: dialog.favorites?.remoteFavorite(address.text.trim()) || ""
+                readonly property string targetUri: dialog.favorites?.remoteFavorite(
+                                                        address.text.trim()) || ""
                 onClicked: dialog.favorites.pinFavorite(targetUri)
                 objectName: "pinServerFavorite"
                 compact: true
                 visible: !!dialog.favorites
-                enabled: !checked && targetUri.length > 0 && !address.inputMethodComposing
-                         && !!dialog.favorites?.ready && !dialog.favorites.busy
+                enabled: !checked && targetUri.length > 0 && !address.inputMethodComposing && !
+                         !dialog.favorites?.ready && !dialog.favorites.busy
                 checked: dialog.pinnedUris.includes(targetUri)
-                text: checked ? qsTranslate("HicsFileManager", "Pinned to Favorites") :
-                                qsTranslate("HicsFileManager", "Pin to Favorites")
+                text: checked ? qsTranslate("HicsFileManager", "Pinned to Favorites") : qsTranslate(
+                                    "HicsFileManager", "Pin to Favorites")
                 symbol: checked ? "bookmark" : "bookmark_add"
             }
             ToolbarButton {

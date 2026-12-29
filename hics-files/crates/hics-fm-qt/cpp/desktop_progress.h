@@ -51,6 +51,8 @@ private Q_SLOTS:
     void invoked(uint id, const QString& key);
     void closed(uint id, uint reason);
 private:
+    void ensureOwnerWatch();
+    bool watchingOwner = false;
     void publish();
     void notify();
     void launcher(bool visible);

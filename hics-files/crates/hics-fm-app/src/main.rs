@@ -41,10 +41,9 @@ fn main() -> ExitCode {
     {
         return ExitCode::FAILURE;
     }
-    if let Some(ok) =
-        hics_fm_qt::archive_process().or_else(hics_fm_qt::document_process).or_else(|| {
-            hics_fm_qt::index_process(hics_fm_qt::SearchPaths::from_environment().ok().as_ref())
-        })
+    if let Some(ok) = hics_fm_qt::archive_process()
+        .or_else(hics_fm_qt::document_process)
+        .or_else(hics_fm_qt::index_process_from_environment)
     {
         return if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
@@ -162,7 +161,13 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err("FileChooser service takes no arguments".into());
     }
     let smoke = argument.into_iter().chain(args).any(|arg| arg == "--smoke-test");
-    let cpus = if provider { 2 } else { std::thread::available_parallelism()?.get() };
+    let cpus = if provider {
+        2
+    } else {
+        let available = std::thread::available_parallelism()?;
+        hics_fm_qt::initialize_pools(available);
+        available.get()
+    };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(cpus)
         .max_blocking_threads(hics_fm_qt::blocking_limit())
@@ -220,6 +225,7 @@ fn run_session(
     }
     let mut frame = hics_fm_qt::presentation_signal().ok_or("missing presentation signal")?;
     let (stop, mut shutdown) = tokio::sync::oneshot::channel::<()>();
+    let cleanup = hics_fm_qt::cleanup_abandoned_extractions();
     let mut observers = runtime.spawn(async move {
         // The binding outlives run_gui, so early exit must also wake this wait.
         tokio::select! {
@@ -237,7 +243,7 @@ fn run_session(
             }
         };
         // Finish a started configuration read even if the GUI exits during setup.
-        let (watch, (), ()) = tokio::join!(places, hics_fm_qt::cleanup_abandoned_extractions(), async {
+        let (watch, (), ()) = tokio::join!(places, cleanup, async {
             tokio::select! {
                 _ = &mut shutdown => {},
                 () = hics_fm_qt::monitor_mounts() => { // Sender drop also ends observation during unwinding.

@@ -402,6 +402,13 @@ pub(crate) mod qobject {
         #[cxx_name = "openDirectory"]
         fn open_directory(self: Pin<&mut FolderModel>, path: &QString) -> bool;
         #[qinvokable]
+        #[cxx_name = "openResolvedDirectory"]
+        fn open_resolved_directory(
+            self: Pin<&mut FolderModel>,
+            path: &QString,
+            elapsed_ms: i32,
+        ) -> bool;
+        #[qinvokable]
         #[cxx_name = "previewRows"]
         fn preview_rows(self: Pin<&mut FolderModel>, rows: &QString);
         #[qinvokable]
@@ -652,6 +659,14 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "goForward"]
         fn go_forward(self: Pin<&mut FolderModel>);
+        /// The model history used by goBack/goForward, with the current cursor index.
+        #[qinvokable]
+        #[cxx_name = "historyJson"]
+        fn history_json(self: &FolderModel) -> QString;
+        /// Seek to a retained visit and list it through the normal navigation path.
+        #[qinvokable]
+        #[cxx_name = "goHistory"]
+        fn go_history(self: Pin<&mut FolderModel>, index: i32) -> bool;
         #[qinvokable]
         #[cxx_name = "selectRow"]
         fn select_row(self: Pin<&mut FolderModel>, row: i32, modifiers: i32);
@@ -793,6 +808,10 @@ pub(crate) mod qobject {
         fn reorder_rows(self: Pin<&mut FolderModel>, identities: &[u64]) -> bool;
         #[inherit]
         fn clear_rows(self: Pin<&mut FolderModel>, directory_changed: bool);
+        #[inherit]
+        fn arm_listing_feedback(self: Pin<&mut FolderModel>, elapsed_ms: i32);
+        #[inherit]
+        fn stop_listing_feedback(self: Pin<&mut FolderModel>);
         #[inherit]
         fn update_rows(self: Pin<&mut FolderModel>, updates: &[RowInsertion]) -> bool;
         #[inherit]
@@ -976,7 +995,7 @@ pub struct FolderModelRust {
     watch_serial: u64,
     watch_gate: watch_model::WatchGate,
     watch_cancellation: CancellationToken,
-    refresh_pending: bool,
+    refresh_pending: refresh::Pending,
     pub(crate) metadata_window: Option<window::Request>,
     refresh_serial: u64,
     entry_serial: u64,

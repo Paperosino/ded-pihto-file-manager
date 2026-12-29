@@ -2,6 +2,7 @@
 """Check canonical formatting and exact AST/catalog equivalence for the ordinary slice."""
 import argparse
 import os
+import re
 from pathlib import Path
 import subprocess as sp
 import tempfile
@@ -11,13 +12,27 @@ ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", type=Path, default=ROOT / "qml/Hics/Files")
 parser.add_argument("--before", type=Path, help="original pre-format component directory")
+parser.add_argument("--all", action="store_true", help="compare every production component")
 args = parser.parse_args()
 qt = Path(os.environ.get("QT_BIN_DIR", "/usr/lib/qt6/bin"))
 files = ("EmptyState.qml", "ToolbarButton.qml", "MaterialIcon.qml", "MenuPlate.qml", "HicsMenuItem.qml", "Motion.qml", "Theme.qml")
 
 
+if args.all:
+    def components(directory):
+        return sorted(p.name for p in directory.glob("*.qml"))
+    files = components(ROOT / "qml/Hics/Files")
+    if not files or any(components(d) != files for d in (args.source, args.before) if d):
+        parser.error("component inventory differs from the production module")
+
+
 def ast(path):
-    tree = ET.fromstring(sp.check_output([qt / "qmldom", "--dump-ast", path], stderr=sp.DEVNULL, timeout=30))
+    raw = sp.check_output([qt / "qmldom", "--dump-ast", path], stderr=sp.DEVNULL, timeout=30)
+    # qmldom emits XML-like attributes with C escapes and raw < and &.
+    # Encode bytes losslessly, including even/odd runs of backslashes.
+    # Fail on malformed markup instead of dropping nodes via recovery.
+    raw = re.sub(rb'="((?:[^"\\]|\\.)*)"', lambda m: b'="' + m[1].hex().encode() + b'"', raw)
+    tree = ET.fromstring(raw)
     def shape(node):
         # Do not normalize object/JS order, token values, names or statements.
         attrs = tuple(sorted((k, v) for k, v in node.attrib.items() if not k.endswith("Token")))

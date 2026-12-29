@@ -58,7 +58,10 @@ impl qobject::FolderModel {
     }
 
     pub fn primary_folder_uri(&self) -> QString {
-        QString::from(crate::view_store::primary_folder().as_str())
+        match crate::view_store::fresh_window_target() {
+            Some(folder) => QString::from(folder),
+            None => QString::from(crate::view_store::primary_folder().as_str()),
+        }
     }
 
     pub fn saved_tabs(&self) -> QString {
@@ -98,6 +101,11 @@ impl qobject::FolderModel {
             }
             return;
         };
+        // A fresh window has an explicit target, not a stale saved directory.
+        if crate::view_store::fresh_window_target() == Some(original.as_str()) {
+            self.start_listing(original);
+            return;
+        }
         // This entry point is used only for the initial pane. A navigation
         // accepted during lookup supersedes it, even if it goes to the same URI.
         let generation = self.rust().generation;
@@ -190,7 +198,7 @@ impl qobject::FolderModel {
             || state.refreshing
             || state.sorting
             || state.projecting
-            || state.refresh_pending
+            || state.refresh_pending != refresh::Pending::Idle
         {
             return -1;
         }
@@ -280,7 +288,15 @@ impl qobject::FolderModel {
         self.as_mut().sync_selection_context();
     }
     #[must_use = "check whether the requested location was accepted"]
-    pub fn open_directory(mut self: Pin<&mut Self>, path: &QString) -> bool {
+    pub fn open_directory(self: Pin<&mut Self>, path: &QString) -> bool {
+        self.open_resolved_directory(path, 0)
+    }
+    #[must_use = "check whether the resolved location was accepted"]
+    pub fn open_resolved_directory(
+        mut self: Pin<&mut Self>,
+        path: &QString,
+        elapsed_ms: i32,
+    ) -> bool {
         let text = path.to_string();
         let parsed = if text.starts_with("file://")
             || text.starts_with("archive://")
@@ -292,7 +308,8 @@ impl qobject::FolderModel {
         };
         match parsed {
             Ok(uri) => {
-                self.start_listing(uri);
+                self.as_mut().arm_listing_feedback(elapsed_ms);
+                self.begin_listing(uri);
                 true
             },
             Err(error) => {

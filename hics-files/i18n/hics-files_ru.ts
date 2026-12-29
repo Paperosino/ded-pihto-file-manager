@@ -1507,6 +1507,18 @@
             <translation>Открывать папки в отдельных окнах</translation>
         </message>
         <message>
+            <source>Queue links in other panel</source>
+            <translation>Поставить создание ссылок в другой панели в очередь</translation>
+        </message>
+        <message>
+            <source>Queue move to other panel</source>
+            <translation>Поставить перемещение в другую панель в очередь</translation>
+        </message>
+        <message>
+            <source>Queue copy to other panel</source>
+            <translation>Поставить копирование в другую панель в очередь</translation>
+        </message>
+        <message>
             <source>Copy to other panel</source>
             <translation>Копировать в другую панель</translation>
         </message>
@@ -1641,6 +1653,10 @@
         <message>
             <source>Open in new window</source>
             <translation>Открыть в новом окне</translation>
+        </message>
+        <message>
+            <source>Open folder in background or preview file in a tab</source>
+            <translation>Открыть папку в фоне или просмотреть файл во вкладке</translation>
         </message>
         <message>
             <source>Open in new tab</source>
@@ -2628,6 +2644,58 @@
         <message>
             <source>Next match</source>
             <translation>Следующее совпадение</translation>
+        </message>
+        <message>
+            <source>Application menu</source>
+            <translation>Меню приложения</translation>
+        </message>
+        <message>
+            <source>Edit</source>
+            <translation>Правка</translation>
+        </message>
+        <message>
+            <source>View</source>
+            <translation>Вид</translation>
+        </message>
+        <message>
+            <source>Go</source>
+            <translation>Переход</translation>
+        </message>
+        <message>
+            <source>Help</source>
+            <translation>Справка</translation>
+        </message>
+        <message>
+            <source>Navigation history</source>
+            <translation>История навигации</translation>
+        </message>
+        <message>
+            <source>No navigation history</source>
+            <translation>Нет истории навигации</translation>
+        </message>
+        <message>
+            <source>Element help</source>
+            <translation>Справка по элементу</translation>
+        </message>
+        <message>
+            <source>No focused control</source>
+            <translation>Нет элемента в фокусе</translation>
+        </message>
+        <message>
+            <source>Accessible name</source>
+            <translation>Доступное имя</translation>
+        </message>
+        <message>
+            <source>No accessible name</source>
+            <translation>Нет доступного имени</translation>
+        </message>
+        <message>
+            <source>Accessible description</source>
+            <translation>Доступное описание</translation>
+        </message>
+        <message>
+            <source>No accessible description</source>
+            <translation>Нет доступного описания</translation>
         </message>
     </context>
     <context>

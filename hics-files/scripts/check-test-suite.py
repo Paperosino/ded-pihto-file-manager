@@ -999,4 +999,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--early"]:
+        problems = check_file_sizes() + check_assertion_messages()
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        sys.exit(int(bool(problems)))
     sys.exit(main())

@@ -16,10 +16,24 @@ import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as archive:
     archive.writestr("inside.txt", "archived\n")
 PY
-g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/surfaces.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for mode in 12 13 14 15 16 17 18 19 20 21 22; do
-    mkdir "$base/$mode" "$base/$mode"/{config,state,data,cache}
-    python3 -B scripts/view_profile.py "$base/$mode/config"
+probe=surfaces
+modes=(12 13 14 15 16 17 18 19 20 21 22)
+if [[ ${3:-} == bookmarks ]]; then
+    probe=bookmarks
+    modes=(edit reopen)
+fi
+g++ -shared -fPIC -o "$base/probe.so" "qa/keyboard/$probe.cpp" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+for mode in "${modes[@]}"; do
+    profile=$mode
+    if [[ $mode == reopen ]]; then
+        profile=edit
+    else
+        mkdir "$base/$mode" "$base/$mode"/{config,state,data,cache}
+        python3 -B scripts/view_profile.py "$base/$mode/config"
+    fi
+    if [[ $mode == edit ]]; then
+        python3 -B qa/keyboard/bookmarks.py "$base" prepare
+    fi
     if [[ $mode == 19 ]]; then
         python3 -B - "$base/home/child/nested.txt" "$base/19-tags-before" <<'PY'
 import os, sys
@@ -46,12 +60,16 @@ TOML
         --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
         --ro-bind "$app" /app --ro-bind "$base/probe.so" /probe.so --bind "$base" /work \
         --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
-        /usr/bin/env -i HOME=/work/home CASE="$mode" XDG_STATE_HOME=/work/"$mode"/state \
-        XDG_CACHE_HOME=/work/"$mode"/cache XDG_CONFIG_HOME=/work/"$mode"/config XDG_DATA_HOME=/work/"$mode"/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
+        /usr/bin/env -i HOME=/work/home CASE="$mode" XDG_STATE_HOME=/work/"$profile"/state \
+        XDG_CACHE_HOME=/work/"$profile"/cache XDG_CONFIG_HOME=/work/"$profile"/config XDG_DATA_HOME=/work/"$profile"/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
         PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app 9>&- \
         >"$base/$mode.log" 2>&1 || { tail -20 "$base/$mode.log" >&2; exit 1; }
     if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$mode.log" >&2; then
         exit 1
+    fi
+    if [[ $probe == bookmarks ]]; then
+        python3 -B qa/keyboard/bookmarks.py "$base" "$mode"
+        continue
     fi
     if [[ $mode == 12 ]]; then
         grep -E "^PASS properties Tab " "$base/$mode.log"

@@ -10,6 +10,18 @@ mod admission;
 use admission::{Admission, current};
 pub(super) type WatchGate = admission::WatchGate;
 
+fn mechanism_name(mechanism: WatchMechanism) -> &'static str {
+    match mechanism {
+        WatchMechanism::Inotify => "inotify",
+        WatchMechanism::Polling => "polling",
+        _ => "unknown",
+    }
+}
+
+fn mechanism_change(reported: &mut WatchMechanism, next: WatchMechanism) -> Option<&'static str> {
+    (std::mem::replace(reported, next) != next).then(|| mechanism_name(next))
+}
+
 impl qobject::FolderModel {
     fn watch_hint(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().watch_gate.pending = true;
@@ -17,7 +29,7 @@ impl qobject::FolderModel {
     }
 
     pub(super) fn admit_refresh(mut self: Pin<&mut Self>) -> bool {
-        let explicit = self.rust().refresh_pending;
+        let explicit = self.rust().refresh_pending != refresh::Pending::Idle;
         let decision = self.as_mut().rust_mut().watch_gate.admit(Instant::now(), explicit);
         let Admission::Schedule(at) = decision else {
             return decision == Admission::Start;
@@ -126,21 +138,24 @@ impl qobject::FolderModel {
             let mechanism = stream.mechanism();
             let (mut state, mut access) = *activity.borrow_and_update();
             stream.set_poll_state(state);
-            // Registration and the initial listing may race; request a post-registration read.
+            // Timestamp registration before queueing. Qt may already be admitting
+            // the full metadata pass by the time it receives this callback.
+            let registered = Instant::now();
             let started = token.clone();
             let (ack, received) = tokio::sync::oneshot::channel();
             if qt
                 .queue(move |mut model| {
                     crate::require_gui_thread();
                     if current(started.is_cancelled(), model.rust().watch_serial, serial) {
-                        model.as_mut().set_watch_mechanism(QString::from(match mechanism {
-                            WatchMechanism::Inotify => "inotify",
-                            WatchMechanism::Polling => "polling",
- _ => "unknown",
-                        }));
+                        let name = mechanism_name(mechanism);
+                        model.as_mut().set_watch_mechanism(QString::from(name));
+                        if !current(started.is_cancelled(), model.rust().watch_serial, serial) {
+                            return;
+                        }
                         model.as_mut().set_watching(true);
                         if current(started.is_cancelled(), model.rust().watch_serial, serial) {
-                            model.as_mut().watch_hint();
+                            model.as_mut().rust_mut().watch_gate.registered(registered);
+                            model.as_mut().flush_refresh();
                         }
                     }
                     if ack.send(()).is_err() { tracing::debug!(target:"hics_files", component="watch_model", "Request closed before reply"); }
@@ -157,6 +172,7 @@ impl qobject::FolderModel {
             if !admission::may_advance(delivered, false) {
                 return;
             }
+            let mut reported = mechanism;
             loop {
                 let next = tokio::select! {
                     biased;
@@ -186,6 +202,9 @@ impl qobject::FolderModel {
                     continue;
                 }
                 let current_mechanism = stream.mechanism();
+                // Only convert a changed mechanism to QString on the GUI thread.
+                // The worker waits for this callback before reading another event.
+                let changed = mechanism_change(&mut reported, current_mechanism);
                 let ended = matches!(event, Ok(WatchEvent::Unmounted))
                     || event.is_err()
                     || (current_mechanism != WatchMechanism::Polling
@@ -200,13 +219,12 @@ impl qobject::FolderModel {
                     .queue(move |mut model| {
                         crate::require_gui_thread();
                         if current(active.is_cancelled(), model.rust().watch_serial, serial) {
-                            model.as_mut().set_watch_mechanism(QString::from(
-                                match current_mechanism {
-                                    WatchMechanism::Inotify => "inotify",
-                                    WatchMechanism::Polling => "polling",
- _ => "unknown",
-                                },
-                            ));
+                            if let Some(name) = changed {
+                                model.as_mut().set_watch_mechanism(QString::from(name));
+                                if !current(active.is_cancelled(), model.rust().watch_serial, serial) {
+                                    return;
+                                }
+                            }
                             if matches!(event, Ok(WatchEvent::Unmounted)) {
                                 model.as_mut().set_listing_failure(QString::from("disconnected"));
                                 model.as_mut().set_volume_read_only(true);
@@ -252,6 +270,50 @@ impl qobject::FolderModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copy_burst_reports_only_mechanism_transitions() {
+        use WatchMechanism::{Inotify, Polling};
+        let mut reported = Inotify;
+        for _ in 0..5000 {
+            assert_eq!(mechanism_change(&mut reported, Inotify), None);
+        }
+        assert_eq!(mechanism_change(&mut reported, Polling), Some("polling"));
+        assert_eq!(mechanism_change(&mut reported, Polling), None);
+        assert_eq!(mechanism_change(&mut reported, Inotify), Some("inotify"));
+    }
+
+    #[test]
+    fn registration_covered_only_by_a_later_successful_read() {
+        let start = Instant::now();
+        let scan = start + Duration::from_millis(1);
+        let done = scan + Duration::from_millis(1);
+        for late in [false, true] {
+            for event in [false, true] {
+                let mut gate = WatchGate::default();
+                assert_eq!(gate.admit(scan, true), Admission::Start);
+                if !late {
+                    gate.registered(start);
+                    assert!(gate.needs_read(), "failed read must retain the barrier");
+                }
+                gate.pending = event;
+                gate.applied(done);
+                if late {
+                    gate.registered(start);
+                }
+                assert_eq!(gate.needs_read(), event);
+            }
+        }
+        for registered in [scan, done] {
+            let mut gate = WatchGate::default();
+            assert_eq!(gate.admit(scan, true), Admission::Start);
+            gate.registered(registered);
+            gate.applied(done);
+            assert!(gate.needs_read(), "registration must precede the read");
+            assert_eq!(gate.admit(done + Duration::from_secs(1), false), Admission::Start);
+            assert!(!gate.needs_read(), "barrier must be consumed once");
+        }
+    }
 
     #[test]
     fn bursts_during_slow_listing_admit_one_follow_up_per_window() {

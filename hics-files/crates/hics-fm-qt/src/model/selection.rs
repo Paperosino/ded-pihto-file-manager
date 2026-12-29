@@ -190,6 +190,26 @@ impl qobject::FolderModel {
             self.start_listing(uri);
         }
     }
+    /// The active history, shared with goBack/goForward, in visit order.
+    pub fn history_json(&self) -> QString {
+        let history = &self.rust().history;
+        QString::from(
+            &serde_json::json!({
+                "items": history.visits().iter().map(Uri::as_str).collect::<Vec<_>>(),
+                "at": history.cursor(),
+            })
+            .to_string(),
+        )
+    }
+    /// Seek to a retained visit and start listing it through the normal navigation path.
+    pub fn go_history(mut self: Pin<&mut Self>, index: i32) -> bool {
+        let Ok(index) = usize::try_from(index) else { return false };
+        let Some(uri) = self.as_mut().rust_mut().history.seek(index) else {
+            return false;
+        };
+        self.start_listing(uri);
+        true
+    }
     pub fn select_row(mut self: Pin<&mut Self>, row: i32, modifiers: i32) {
         if self.rust().busy || self.rust().projecting {
             return;
@@ -382,20 +402,7 @@ impl qobject::FolderModel {
                 if crate::trash_model::panic_probe_enabled() {
                     std::panic::resume_unwind(Box::new("private payload"));
                 }
-                let glob = hics_fm_core::NameGlob::compile(&pattern, sensitive).map_err(|_| 1)?;
-                let mut matches = Vec::new();
-                for (encoded, id) in &order {
-                    if cancel.is_cancelled() {
-                        return Err(2);
-                    }
-                    let uri = Uri::parse(encoded).map_err(|_| 2)?;
-                    let bytes = crate::model::local_uri_bytes(&uri).map_err(|_| 2)?;
-                    let name = bytes.rsplit(|b| *b == b'/').next().ok_or(2)?;
-                    if glob.matches(&String::from_utf8_lossy(name)).map_err(|_| 2)? {
-                        matches.push((encoded.clone(), *id));
-                    }
-                }
-                Ok(matches)
+                pattern_matches(&order, &pattern, sensitive, || cancel.is_cancelled())
             })
             .unwrap_or(Err(2));
             if cancel.is_cancelled() {
@@ -784,6 +791,31 @@ impl qobject::FolderModel {
     }
 }
 
+fn pattern_matches(
+    order: &[(String, hics_fm_vfs::LocalIdentity)],
+    pattern: &str,
+    sensitive: bool,
+    mut cancelled: impl FnMut() -> bool,
+) -> Result<Vec<(String, hics_fm_vfs::LocalIdentity)>, i32> {
+    if cancelled() {
+        return Err(2);
+    }
+    let glob = hics_fm_core::NameGlob::compile(pattern, sensitive).map_err(|_| 1)?;
+    let mut matches = Vec::new();
+    for (encoded, id) in order {
+        if cancelled() {
+            return Err(2);
+        }
+        let uri = Uri::parse(encoded).map_err(|_| 2)?;
+        let bytes = crate::model::local_uri_bytes(&uri).map_err(|_| 2)?;
+        let name = bytes.rsplit(|b| *b == b'/').next().ok_or(2)?;
+        if glob.matches(&String::from_utf8_lossy(name)).map_err(|_| 2)? {
+            matches.push((encoded.clone(), *id));
+        }
+    }
+    if cancelled() { Err(2) } else { Ok(matches) }
+}
+
 // PERF: scripts/view-perf.py, startup and Ctrl+T. BatchText::project initializes
 // every Qt row unselected. Until the first role write, an empty projection
 // needs no row scan. After that, even a cleared Rust selection can correspond
@@ -810,6 +842,30 @@ fn visible_selection_ids(selection: &Selection, rows: &BTreeMap<EntryId, i32>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancelled_pattern_never_returns_a_partial_selection() {
+        let identity = hics_fm_vfs::LocalIdentity {
+            device_major: 1,
+            device_minor: 0,
+            inode: 1,
+            mount_id: None,
+            birth: None,
+        };
+        let order = vec![("file:///a".to_owned(), identity), ("file:///b".to_owned(), identity)];
+        for stop in 0..=3 {
+            let mut checks = 0;
+            let result = pattern_matches(&order, "*", false, || {
+                checks += 1;
+                checks > stop
+            });
+            assert_eq!(result, Err(2), "checkpoint {stop}");
+            assert_eq!(checks, stop + 1);
+        }
+        assert_eq!(pattern_matches(&order, "[z-a]", false, || true), Err(2));
+        assert_eq!(pattern_matches(&order, "[z-a]", false, || false), Err(1));
+        assert_eq!(pattern_matches(&order, "*", false, || false), Ok(order));
+    }
 
     #[test]
     fn pristine_selection_skips_rows_but_reused_rows_are_cleared() {

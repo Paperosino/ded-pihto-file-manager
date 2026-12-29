@@ -24,6 +24,14 @@ void closeProgress(const QString& owner, uint id)
 namespace hics {
 DesktopProgress::DesktopProgress(QObject* parent) : QObject(parent)
 {
+    timer.setSingleShot(true);
+    timer.setTimerType(Qt::PreciseTimer);
+    connect(&timer, &QTimer::timeout, this, &DesktopProgress::publish);
+}
+
+void DesktopProgress::ensureOwnerWatch()
+{
+    if (watchingOwner) return;
     // A daemon can relinquish its name without disconnecting. Its numeric IDs
     // and action authority must not survive the handoff, even during lookup.
     auto* watcher = new QDBusServiceWatcher(service, QDBusConnection::sessionBus(),
@@ -38,17 +46,15 @@ DesktopProgress::DesktopProgress(QObject* parent) : QObject(parent)
             id = 0;
             // Keep the dock and cadence alive. The next tick resolves the new owner.
         });
-    timer.setSingleShot(true);
-    timer.setTimerType(Qt::PreciseTimer);
-    connect(&timer, &QTimer::timeout, this, &DesktopProgress::publish);
+    watchingOwner = true;
 }
 
 DesktopProgress::~DesktopProgress() { finish(); invalidateCompletion(); }
 
 void DesktopProgress::retireCompletion()
 {
-    auto bus = QDBusConnection::sessionBus();
     if (!completionOwner.isEmpty()) {
+        auto bus = QDBusConnection::sessionBus();
         bus.disconnect(completionOwner, path, service, "ActionInvoked", this, SLOT(invoked(uint,QString)));
         bus.disconnect(completionOwner, path, service, "NotificationClosed", this, SLOT(closed(uint,uint)));
     }
@@ -84,6 +90,7 @@ void DesktopProgress::complete(const QString& title, const QString& body, const 
     invalidateCompletion();
     auto bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return;
+    ensureOwnerWatch();
     auto lookup = QDBusMessage::createMethodCall("org.freedesktop.DBus", "/org/freedesktop/DBus",
                                                  "org.freedesktop.DBus", "GetNameOwner");
     lookup << service;
@@ -159,6 +166,7 @@ void DesktopProgress::publish()
     timer.start(550);
     if (pending) return;
     if (owner.isEmpty()) {
+        ensureOwnerWatch();
         auto lookup = QDBusMessage::createMethodCall("org.freedesktop.DBus", "/org/freedesktop/DBus",
                                                      "org.freedesktop.DBus", "GetNameOwner");
         lookup << service;

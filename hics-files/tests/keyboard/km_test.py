@@ -10,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "qa/keyboard"))
 import km
+import command_effects
 import keymap
 import required
 from hicsatspi.keys import EXPECTED
@@ -110,10 +111,15 @@ class Results(unittest.TestCase):
                     if name == "surfaces/12":
                         marker = "".join(f"PASS properties Tab {i} moved inside dialog\n"
                                          for i in range(1, 4)) + marker
-                    file.write_text(marker)
+                    existing = file.read_text().splitlines() if file.exists() else []
+                    if marker.splitlines()[-1] not in existing:
+                        file.write_text("\n".join([*existing, marker]) + "\n")
                     lines.append(marker)
             if suite == "keyboard-extended":
-                lines.append(keymap.qt_marker(keymap.manifest()))
+                columns = run / suite / "history-columns/preview.log"
+                columns.parent.mkdir()
+                columns.write_text("PASS history columns cancel seek forward back focus\n")
+                lines.extend((command_effects.MARKER, keymap.qt_marker(keymap.manifest())))
             log = run / ("script_" + suite + ".log")
             log.write_text("\n".join(lines))
             steps["script:" + suite] = dict(status="PASS", exit=0,
@@ -122,6 +128,33 @@ class Results(unittest.TestCase):
         data = dict(binary=hashlib.sha256(self.app.read_bytes()).hexdigest(), steps=steps)
         diag.write_text(json.dumps(data))
         required.check(run, "run1", self.app)
+        log = run / "script_keyboard-extended.log"
+        original = log.read_text()
+        marker = command_effects.MARKER
+        for replacement in ("", marker + "\n" + marker, marker):
+            log.write_text(original.replace(marker, replacement))
+            steps["script:keyboard-extended"]["log"] = hashlib.sha256(log.read_bytes()).hexdigest()
+            diag.write_text(json.dumps(data))
+            if replacement == marker:
+                required.check(run, "run1", self.app)
+            else:
+                with self.assertRaisesRegex(ValueError, "command effect"):
+                    required.check(run, "run1", self.app)
+        history = run / "keyboard-extended/history/preview.log"
+        for path in (history, columns):
+            saved = path.read_text()
+            for bad in (saved * 2, saved.replace("cancel seek", "cancel only")):
+                path.write_text(bad)
+                with self.assertRaises(ValueError):
+                    required.check(run, "run1", self.app)
+            path.write_text(saved)
+        saved = history.read_text()
+        old = saved.replace("cancel Go forward back", "navigation")
+        self.assertNotEqual(old, saved)
+        history.write_text(old)
+        with self.assertRaisesRegex(ValueError, "87: expected one"):
+            required.check(run, "run1", self.app)
+        history.write_text(saved)
         surface = run / "keyboard-routes/surfaces/12.log"
         complete = surface.read_text()
         surface.write_text(complete.replace("Tab 2", "Tab 3"))

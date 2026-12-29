@@ -61,27 +61,23 @@ Dialog {
             return qsTr("Preparing preview…");
         return folderPreview.count ? "" : qsTranslate("FolderPlaceholder", "Empty folder");
     }
-    readonly property string bodyText: directory ? folderMessage() :
-                                                   (preview.busy || (preview.kind === "image"
-                                                                     && image.status
-                                                                     === Image.Loading)
-                                                    || quickView.mediaLoading) ? qsTr(
-                                                                                     "Preparing preview…") :
-                                                                                 preview.kind
-                                                                                 === "text"
-                                                                                 ? preview.text :
-                                                                                   preview.kind
-                                                                                   === "image" ? (
-                                                                                                     imageFailed
-                                                                                                     ? qsTr("The image could not be decoded.") :
-                                                                                                       qsTr("Image preview")) :
-                                                                                                 (preview.kind
-                                                                                                  === "audio"
-                                                                                                  || preview.kind
-                                                                                                  === "video")
-                                                                                                 ? entryName :
-                                                                                                   errorText(
-                                                                                                       preview.errorCode)
+    readonly property string bodyText: directory ? folderMessage() : (preview.busy || (preview.kind
+                                                                                       === "image"
+                                                                                       && image.status
+                                                                                       === Image.Loading)
+                                                                      || quickView.mediaLoading)
+                                                   ? qsTr("Preparing preview…") : preview.kind
+                                                     === "text" ? preview.text : preview.kind
+                                                                  === "image" ? (imageFailed ? qsTr(
+                                                                                                   "The image could not be decoded.") :
+                                                                                               qsTr("Image preview")) :
+                                                                                (preview.kind
+                                                                                 === "audio"
+                                                                                 || preview.kind
+                                                                                 === "video")
+                                                                                ? entryName :
+                                                                                  errorText(
+                                                                                      preview.errorCode)
     signal openRequested(string uri, string name)
     /// Reported once the dialog is open: whether the keyboard focus really moved inside
     /// it. The probe and the accessibility bridge use this instead of reading focus
@@ -418,15 +414,16 @@ Dialog {
             Label {
                 objectName: "quickViewBody"
                 anchors.fill: parent
-                visible: quickView.directory ? !contents.visible : preview.busy || image.status === Image.Loading
-                         || quickView.imageFailed || quickView.mediaLoading || (preview.kind
-                                                                                !== "image"
-                                                                                && preview.kind
-                                                                                !== "text"
-                                                                                && preview.kind
-                                                                                !== "audio"
-                                                                                && preview.kind
-                                                                                !== "video")
+                visible: quickView.directory ? !contents.visible : preview.busy || image.status
+                                               === Image.Loading || quickView.imageFailed
+                                               || quickView.mediaLoading || (preview.kind
+                                                                             !== "image"
+                                                                             && preview.kind
+                                                                             !== "text"
+                                                                             && preview.kind
+                                                                             !== "audio"
+                                                                             && preview.kind
+                                                                             !== "video")
                 text: quickView.bodyText
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap

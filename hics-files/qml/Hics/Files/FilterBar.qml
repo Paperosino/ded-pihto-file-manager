@@ -200,7 +200,8 @@ Item {
                     bar.draftPending = true;
                     debounce.restart();
                 }
-                Keys.onEscapePressed: if (!inputMethodComposing) bar.close()
+                Keys.onEscapePressed: if (!inputMethodComposing)
+                                          bar.close()
                 objectName: "filterNeedle"
                 activeFocusOnTab: true
                 KeyNavigation.tab: caseButton

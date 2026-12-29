@@ -26,40 +26,49 @@ pub(crate) struct ReportPages {
 }
 impl ReportPages {
     pub(crate) fn new(archive: Arc<Value>) -> Self {
-        let mut all = Vec::new();
-        let mut problems = Vec::new();
+        let mut pages = Self::empty(archive);
+        pages.populate(&|| false);
+        pages
+    }
+    fn empty(archive: Arc<Value>) -> Self {
+        Self { archive, all: Vec::new(), problems: Vec::new(), cache: Mutex::default() }
+    }
+    pub(crate) fn new_until(archive: Arc<Value>, cancelled: &dyn Fn() -> bool) -> Option<Self> {
+        let mut pages = Self::empty(archive);
+        pages.populate(cancelled).then_some(pages)
+    }
+    fn populate(&mut self, cancelled: &dyn Fn() -> bool) -> bool {
         let mut processed = HashSet::new();
-        if let Some(results) = archive.get("results").and_then(|v| v.as_array()) {
+        if let Some(results) = self.archive.get("results").and_then(|v| v.as_array()) {
             for (index, result) in results.iter().enumerate() {
-                all.push(Row::Result(index));
+                if cancelled() {
+                    return false;
+                }
+                self.all.push(Row::Result(index));
                 if result.get("status").and_then(Value::as_str) != Some("ok") {
-                    problems.push(Row::Result(index));
+                    self.problems.push(Row::Result(index));
                 }
                 if let Some(uri) = result.get("uri").and_then(|v| v.as_str()) {
                     processed.insert(uri);
                 }
             }
         }
-        if let Some(requested) = archive.get("requestedSources").and_then(|v| v.as_array()) {
+        if let Some(requested) = self.archive.get("requestedSources").and_then(|v| v.as_array()) {
             for (index, uri) in requested.iter().enumerate() {
+                if cancelled() {
+                    return false;
+                }
                 if uri.as_str().is_some_and(|uri| !processed.contains(uri)) {
-                    all.push(Row::Unprocessed(index));
-                    problems.push(Row::Unprocessed(index));
+                    self.all.push(Row::Unprocessed(index));
+                    self.problems.push(Row::Unprocessed(index));
                 }
             }
         }
-        drop(processed);
-        Self { archive, all, problems, cache: Mutex::default() }
+        !cancelled()
     }
-    pub(crate) fn page(&self, page: i32, only_problems: bool) -> Result<String, String> {
-        let indices = if only_problems { &self.problems } else { &self.all };
-        self.render(
-            page,
-            only_problems,
-            "",
-            indices,
-            &crate::model::message("report_unprocessed", &[]).to_string(),
-        )
+    #[cfg(test)]
+    fn page(&self, page: i32, only_problems: bool) -> Result<String, String> {
+        self.search(page, only_problems, "", &CancellationToken::new())
     }
     pub(crate) fn search(
         &self,
@@ -71,12 +80,16 @@ impl ReportPages {
         if cancellation.is_cancelled() {
             return Err(crate::model::message("report_cancelled", &[]).to_string());
         }
+        let unprocessed = crate::model::message("report_unprocessed", &[]).to_string();
+        let candidates = if only_problems { &self.problems } else { &self.all };
+        if query.is_empty() {
+            return self.render(page, only_problems, query, candidates, &unprocessed, cancellation);
+        }
         let needle = crate::search_text::prepare(query)
             .map_err(|error| {
                 crate::model::message("report_query", &[&error.to_string()]).to_string()
             })?
             .folded;
-        let unprocessed = crate::model::message("report_unprocessed", &[]).to_string();
         let cached = self
             .cache
             .lock()
@@ -92,9 +105,8 @@ impl ReportPages {
             if cancellation.is_cancelled() {
                 return Err(crate::model::message("report_cancelled", &[]).to_string());
             }
-            return self.render(page, only_problems, query, &rows, &unprocessed);
+            return self.render(page, only_problems, query, &rows, &unprocessed, cancellation);
         }
-        let candidates = if only_problems { &self.problems } else { &self.all };
         let mut matches = Vec::new();
         for &row in candidates {
             if cancellation.is_cancelled() {
@@ -113,7 +125,7 @@ impl ReportPages {
             problems: only_problems,
             rows: matches.clone(),
         });
-        self.render(page, only_problems, query, &matches, &unprocessed)
+        self.render(page, only_problems, query, &matches, &unprocessed, cancellation)
     }
     fn matches(
         &self,
@@ -217,6 +229,7 @@ impl ReportPages {
         query: &str,
         indices: &[Row],
         unprocessed: &str,
+        cancellation: &CancellationToken,
     ) -> Result<String, String> {
         let page = usize::try_from(page)
             .map_err(|_| crate::model::message("report_number", &[]).to_string())?;
@@ -224,11 +237,12 @@ impl ReportPages {
         if page >= pages {
             return Err(crate::model::message("report_unavailable", &[]).to_string());
         }
-        let rows: Vec<Value> = indices
-            .iter()
-            .skip(page * PAGE_SIZE)
-            .take(PAGE_SIZE)
-            .map(|row| match row {
+        let mut rows = Vec::with_capacity(PAGE_SIZE);
+        for row in indices.iter().skip(page * PAGE_SIZE).take(PAGE_SIZE) {
+            if cancellation.is_cancelled() {
+                return Err(crate::model::message("report_cancelled", &[]).to_string());
+            }
+            rows.push(match row {
                 Row::Result(index) => {
                     let original = self
                         .archive
@@ -263,8 +277,11 @@ impl ReportPages {
                     let name = unprocessed_name(uri);
                     json!({"uri":uri,"name":name,"status":"unprocessed","detail":unprocessed})
                 },
-            })
-            .collect();
+            });
+        }
+        if cancellation.is_cancelled() {
+            return Err(crate::model::message("report_cancelled", &[]).to_string());
+        }
         Ok(json!({"page":page,"pages":pages,"count":indices.len(),"problems":only_problems,"query":query,"rows":rows}).to_string())
     }
 }
@@ -283,6 +300,41 @@ fn unprocessed_name(uri: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cancelled_report_index_discards_processed_and_unprocessed_rows() {
+        let archive = Arc::new(json!({
+            "results": [{"uri": "file:///a", "status": "ok"}],
+            "requestedSources": ["file:///a", "file:///b"]
+        }));
+        for stop in 1..=4 {
+            let count = std::cell::Cell::new(0);
+            let pages = ReportPages::new_until(archive.clone(), &|| {
+                count.set(count.get() + 1);
+                count.get() == stop
+            });
+            assert!(pages.is_none(), "partial index at {stop}");
+            assert_eq!(count.get(), stop);
+        }
+        assert_eq!(ReportPages::new_until(archive, &|| false).map(|p| p.all.len()), Some(2));
+    }
+
+    #[test]
+    fn cancelled_report_page_never_returns_plain_or_cached_rows() -> Result<(), String> {
+        let pages = ReportPages::new(Arc::new(json!({"results":[{"name":"file","status":"ok"}]})));
+        let token = CancellationToken::new();
+        let plain = pages.search(0, false, "", &token)?;
+        let cached = pages.search(0, false, "file", &token)?;
+        token.cancel();
+        for query in ["", "file"] {
+            let result = pages.search(0, false, query, &token);
+            assert!(result.is_err(), "cancelled page returned for {query:?}");
+        }
+        let retry = CancellationToken::new();
+        assert_eq!(pages.search(0, false, "", &retry)?, plain);
+        assert_eq!(pages.search(0, false, "file", &retry)?, cached);
+        Ok(())
+    }
+
     #[test]
     fn later_pages_filters_unprocessed_and_raw_details_remain_exact()
     -> Result<(), Box<dyn std::error::Error>> {

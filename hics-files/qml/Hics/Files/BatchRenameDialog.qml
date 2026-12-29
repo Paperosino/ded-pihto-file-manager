@@ -35,7 +35,8 @@ Dialog {
                                                                        {})
     readonly property var rows: report.rows || []
     readonly property bool canSubmit: !initializing && !composing && !renameModel.busy
-                                      && renameModel.canApply && !!sourceOwner && sourceOwner.writableLocation
+                                      && renameModel.canApply && !!sourceOwner
+                                      && sourceOwner.writableLocation
                                       && sourceOwner.activeDirectoryModel.location === sourceFolder
     function describeIssue(reason) {
         switch (reason) {
@@ -322,7 +323,8 @@ Dialog {
                                           cancelPaste()
                     onTextChanged: dialog.updatePreview()
                     objectName: "batchRenamePattern"
-                    onAccepted: if (!inputMethodComposing) dialog.submit()
+                    onAccepted: if (!inputMethodComposing)
+                                    dialog.submit()
                     Layout.fillWidth: true
                     visible: mode.currentIndex === 0
                     text: dialog.defaultPatternTemplate

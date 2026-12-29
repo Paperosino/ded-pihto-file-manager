@@ -37,7 +37,7 @@ impl qobject::FolderModel {
             state.generation = next;
             state.cancellation.cancel();
             state.refresh_cancellation.cancel();
-            state.refresh_pending = false;
+            state.refresh_pending = refresh::Pending::Idle;
             state.metadata_window = None;
             state.selection_observation = None;
             state.entry_serial = 0;
@@ -50,6 +50,9 @@ impl qobject::FolderModel {
         }
         // Signal handlers may synchronously start a different location.
         self.as_mut().set_listing_active(false);
+        if self.rust().generation == next {
+            self.as_mut().stop_listing_feedback();
+        }
         if self.rust().generation != next {
             return;
         }
@@ -94,6 +97,9 @@ impl qobject::FolderModel {
         if self.rust().generation == generation {
             self.as_mut().set_listing_active(false);
             if self.rust().generation == generation {
+                self.as_mut().stop_listing_feedback();
+            }
+            if self.rust().generation == generation {
                 self.set_busy(false);
             }
         }
@@ -101,10 +107,15 @@ impl qobject::FolderModel {
 
     pub(super) fn resume_listing(mut self: Pin<&mut Self>, uri: Uri, projection: bool) {
         self.as_mut().rust_mut().loading_projection = projection;
-        self.as_mut().start_listing(uri);
+        // A deferred navigation keeps the deadline of the original request.
+        self.as_mut().begin_listing(uri);
         self.as_mut().rust_mut().loading_projection = false;
     }
     pub(super) fn start_listing(mut self: Pin<&mut Self>, uri: Uri) {
+        self.as_mut().arm_listing_feedback(0);
+        self.begin_listing(uri);
+    }
+    pub(super) fn begin_listing(mut self: Pin<&mut Self>, uri: Uri) {
         self.as_mut().rust_mut().metadata_window = None;
         self.rust().filter_cancel.cancel();
         if !self.rust().tabs.switching {
@@ -156,7 +167,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().cancellation = context.cancellation.clone();
         self.as_mut().rust_mut().generation = generation;
         self.rust().refresh_cancellation.cancel();
-        self.as_mut().rust_mut().refresh_pending = false;
+        self.as_mut().rust_mut().refresh_pending = refresh::Pending::Idle;
         self.as_mut().rust_mut().watch_gate = Default::default();
         self.as_mut().set_manual_refresh_active(false);
         self.as_mut().set_refreshing(false);
@@ -251,9 +262,11 @@ impl qobject::FolderModel {
             }
             let order = format!("{sort:?}");
             let ticket = view_cache::generation();
+            // The preview and its immediate miss share one scheduling decision.
+            // A subsequent refresh always resolves the mount again.
+            let mount = collection::listing_mount(&uri).await;
             let cached = if changed_folder && !uri.is_virtual() {
-                let remote = hics_fm_vfs::mounts::listing_kind(&uri).await.is_some();
-                view_cache::preview(&uri, &order, remote, false)
+                view_cache::preview(&uri, &order, mount.is_some(), false)
             } else {
                 None
             };
@@ -266,6 +279,7 @@ impl qobject::FolderModel {
                     context.child(),
                     sort,
                     show_hidden,
+                    mount,
                     Arc::clone(&mime_rows),
                 )
                 .await;
@@ -455,7 +469,8 @@ impl qobject::FolderModel {
                             if provisional {
                                 model.as_mut().finish_listing(generation);
                                 if model.rust().generation == generation {
-                                    model.as_mut().rust_mut().refresh_pending = true;
+                                    model.as_mut().rust_mut().refresh_pending =
+                                        refresh::Pending::Required;
                                     model.flush_refresh();
                                 }
                                 return;
@@ -495,7 +510,8 @@ impl qobject::FolderModel {
                             }
                             model.as_mut().publish_pending_created(generation);
                             if deferred && model.rust().generation == generation {
-                                model.as_mut().rust_mut().refresh_pending = true;
+                                model.as_mut().rust_mut().refresh_pending =
+                                    refresh::Pending::Required;
                                 model.flush_refresh();
                             }
                         }
@@ -523,7 +539,7 @@ impl qobject::FolderModel {
                             // Polls queued while the first batch was stalled must not
                             // immediately disable Retry with another background scan.
                             if failure == "timeout" && model.rust().entries.is_empty() {
-                                model.as_mut().rust_mut().refresh_pending = false;
+                                model.as_mut().rust_mut().refresh_pending = refresh::Pending::Idle;
                                 model.as_mut().stop_watching();
                                 if model.rust().generation != generation {
                                     return;
@@ -678,11 +694,36 @@ fn project_visible<T>(
 }
 
 #[cfg(test)]
+#[test]
+fn projection_preserves_offsets_across_hidden_and_folded_rows() {
+    for show_hidden in [true, false] {
+        let mut rows = vec![1, 2, 3];
+        let backing = rows.as_ptr();
+        let mut visible = vec![2];
+        let mut positions = BTreeMap::from([(EntryId(99), 0)]);
+        project_visible(
+            &mut rows,
+            vec![(EntryId(1), true, false), (EntryId(2), false, true), (EntryId(3), false, false)],
+            show_hidden,
+            5,
+            &mut visible,
+            &mut positions,
+        );
+        assert_eq!(rows.as_ptr(), backing, "worker allocation replaced");
+        assert_eq!(rows, if show_hidden { vec![1, 3] } else { vec![3] });
+        assert_eq!(visible, if show_hidden { vec![2, 5, 7] } else { vec![2, 7] });
+        assert_eq!(positions.get(&EntryId(3)), Some(&if show_hidden { 2 } else { 1 }));
+        assert_eq!(positions.get(&EntryId(2)), None);
+        assert_eq!(positions.get(&EntryId(99)), Some(&0));
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn listing_transfers_single_batch_and_preserves_delivery_boundaries() {
-        for total in [0, 1, 1024, 1025, 2048, 2049] {
+        for total in [0, 1, 1024, 1025, 2048, 2049, 10_000] {
             let rows: Vec<_> = (0..total).collect();
             let backing = rows.as_ptr();
             let mut published = Vec::new();
@@ -698,34 +739,6 @@ mod tests {
             if (1..=1024).contains(&total) {
                 assert_eq!(published.as_ptr(), backing);
             }
-        }
-    }
-
-    #[test]
-    fn projection_preserves_offsets_across_hidden_and_folded_rows() {
-        for show_hidden in [true, false] {
-            let mut rows = vec![1, 2, 3];
-            let backing = rows.as_ptr();
-            let mut visible = vec![2];
-            let mut positions = BTreeMap::from([(EntryId(99), 0)]);
-            project_visible(
-                &mut rows,
-                vec![
-                    (EntryId(1), true, false),
-                    (EntryId(2), false, true),
-                    (EntryId(3), false, false),
-                ],
-                show_hidden,
-                5,
-                &mut visible,
-                &mut positions,
-            );
-            assert_eq!(rows.as_ptr(), backing, "worker allocation replaced");
-            assert_eq!(rows, if show_hidden { vec![1, 3] } else { vec![3] });
-            assert_eq!(visible, if show_hidden { vec![2, 5, 7] } else { vec![2, 7] });
-            assert_eq!(positions.get(&EntryId(3)), Some(&if show_hidden { 2 } else { 1 }));
-            assert_eq!(positions.get(&EntryId(2)), None);
-            assert_eq!(positions.get(&EntryId(99)), Some(&0));
         }
     }
 }

@@ -52,6 +52,9 @@ mod qobject {
         /// Re-read the trash.
         #[qinvokable]
         fn refresh(self: Pin<&mut TrashModel>);
+        #[qinvokable]
+        #[cxx_name = "cancelListing"]
+        fn cancel_listing(self: Pin<&mut TrashModel>);
         /// Restore one entry to its recorded path, or to `alternative` when that is occupied.
         #[qinvokable]
         fn restore(self: Pin<&mut TrashModel>, name: &QString, alternative: &QString);
@@ -89,6 +92,7 @@ pub(crate) static LATE_PROGRESS: std::sync::atomic::AtomicU8 = std::sync::atomic
 pub struct TrashModelRust {
     displayed: Displayed,
     lifetime: CancellationToken,
+    listing: Option<CancellationToken>,
     entries: QString,
     problems: QString,
     error: QString,
@@ -129,26 +133,6 @@ impl Drop for TrashModelRust {
 }
 
 impl qobject::TrashModel {
-    /// Run one job on the blocking pool, then reload the snapshot.
-    fn run_job<F>(self: Pin<&mut Self>, job: F)
-    where
-        F: FnOnce() -> Result<(), String> + Send + 'static,
-    {
-        self.start_job(
-            async move {
-                tokio::time::timeout(
-                    std::time::Duration::from_secs(2),
-                    tokio::task::spawn_blocking(job),
-                )
-                .await
-                .map_err(|_| "blocking timeout".to_string())?
-                .map_err(|error| blocking_failure("trash.refresh", error))?
-                .map(|()| None)
-            },
-            Job::Refresh,
-        );
-    }
-
     fn start_job<F>(mut self: Pin<&mut Self>, job: F, kind: Job)
     where
         F: std::future::Future<Output = Result<Option<String>, String>> + Send + 'static,
@@ -159,6 +143,10 @@ impl qobject::TrashModel {
         let Some(runtime) = crate::runtime_handle() else {
             return;
         };
+        let read = self.rust().lifetime.child_token();
+        if matches!(kind, Job::Refresh) {
+            self.as_mut().rust_mut().listing = Some(read.clone());
+        }
         self.as_mut().set_busy(true);
         self.as_mut().set_error(QString::default());
         self.as_mut().set_purge_cancelled(false);
@@ -181,7 +169,7 @@ impl qobject::TrashModel {
         }
         let qt = self.qt_thread();
         let fallback = self.qt_thread();
-        let lifetime = self.rust().lifetime.clone();
+        let fallback_read = read.clone();
         let work = async move {
             let outcome = job.await;
             if restoring {
@@ -193,9 +181,13 @@ impl qobject::TrashModel {
                     model.as_mut().set_restore_stopping(false);
                 }));
             }
-            let (snapshot, total) = read_panel(&lifetime).await;
+            let (snapshot, total) = read_panel(&read).await;
             crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
                 crate::require_gui_thread();
+                if read.is_cancelled() {
+                    return;
+                }
+                model.as_mut().rust_mut().listing = None;
                 let restored = outcome.as_ref().ok().and_then(Option::as_ref).map(QString::from);
                 if let Err(message) = outcome.as_ref().and(snapshot.as_ref()) {
                     model.as_mut().set_error(QString::from(message));
@@ -219,6 +211,10 @@ impl qobject::TrashModel {
             if crate::worker::recover_worker("trash.job", work).await.is_err() {
                 crate::delivery(fallback.queue(move |mut model| {
                     crate::require_gui_thread();
+                    if fallback_read.is_cancelled() {
+                        return;
+                    }
+                    model.as_mut().rust_mut().listing = None;
                     model.as_mut().set_error(QString::from("trash_worker_failed"));
                     model.as_mut().set_restore_cancelled(false);
                     model.as_mut().set_restore_stopping(false);
@@ -233,7 +229,16 @@ impl qobject::TrashModel {
 
     /// Re-read the trash without changing it.
     pub fn refresh(self: Pin<&mut Self>) {
-        self.run_job(|| Ok(()));
+        self.start_job(async { Ok(None) }, Job::Refresh);
+    }
+
+    /// Only a standalone listing is disposable. A restore or purge must
+    /// deliver its receipt and reconcile the displayed records.
+    pub fn cancel_listing(mut self: Pin<&mut Self>) {
+        if let Some(read) = self.as_mut().rust_mut().listing.take() {
+            read.cancel();
+            self.set_busy(false);
+        }
     }
 
     /// Restore one entry. An empty `alternative` means "use the recorded path".
@@ -398,13 +403,19 @@ fn display_key(entry: &trash::TrashEntry) -> String {
     entry_key(entry, payload)
 }
 
-fn snapshot(view: trash::PanelEntries) -> Result<Snapshot, String> {
+fn snapshot(view: trash::PanelEntries, stop: &CancellationToken) -> Result<Snapshot, String> {
+    if stop.is_cancelled() {
+        return Err("cancelled".into());
+    }
     if view.rows.is_empty() && view.problems.is_empty() && trash::home_trash().is_none() {
         return Err(crate::model::message("trash_home_missing", &[]).to_string());
     }
     let mut rows = Vec::with_capacity(view.rows.len());
     let mut displayed = std::collections::HashMap::with_capacity(view.rows.len());
     for row in view.rows {
+        if stop.is_cancelled() {
+            return Err("cancelled".into());
+        }
         let entry = row.entry;
         let key = entry_key(&entry, row.payload);
         if displayed.contains_key(&key) {
@@ -427,6 +438,9 @@ fn snapshot(view: trash::PanelEntries) -> Result<Snapshot, String> {
         }));
         displayed.insert(key, entry);
     }
+    if stop.is_cancelled() {
+        return Err("cancelled".into());
+    }
     Ok(Snapshot {
         entries: serde_json::Value::Array(rows).to_string(),
         problems: serde_json::json!(view.problems).to_string(),
@@ -435,9 +449,12 @@ fn snapshot(view: trash::PanelEntries) -> Result<Snapshot, String> {
 }
 
 async fn read_panel(stop: &CancellationToken) -> (Result<Snapshot, String>, String) {
+    if stop.is_cancelled() {
+        return (Err("cancelled".into()), String::new());
+    }
     #[cfg(test)]
     if panic_probe_enabled() {
-        return (snapshot(trash::PanelEntries::default()), String::new());
+        return (snapshot(trash::PanelEntries::default(), stop), String::new());
     }
     let home_only = std::env::args_os().any(|arg| arg == "--smoke-test");
     let context = || {
@@ -450,10 +467,14 @@ async fn read_panel(stop: &CancellationToken) -> (Result<Snapshot, String>, Stri
         Err(e) => return (Err(e.to_string()), String::new()),
     };
     // Only CPU work is left here. No mount probes on Tokio's blocking pool.
-    let rows = tokio::task::spawn_blocking(move || snapshot(view))
+    let token = stop.clone();
+    let rows = tokio::task::spawn_blocking(move || snapshot(view, &token))
         .await
         .map_err(|error| blocking_failure("trash.snapshot", error))
         .and_then(|v| v);
+    if rows.is_err() || stop.is_cancelled() {
+        return (rows, String::new());
+    }
     (rows, total_text(trash::panel_size(home_only, context()).await))
 }
 
@@ -685,6 +706,25 @@ pub(crate) fn panic_probe_enabled() -> bool {
 #[cfg(test)]
 mod tests {
     use super::alternative_path;
+
+    #[tokio::test]
+    async fn cancelled_trash_listing_skips_io_and_allows_new_snapshot() -> Result<(), String> {
+        use super::{CancellationToken, job_context, read_panel, snapshot, trash};
+
+        let lifetime = CancellationToken::new();
+        let read = lifetime.child_token();
+        let work = job_context(&read);
+        let fixture = || trash::PanelEntries { rows: vec![], problems: vec!["fixture".into()] };
+        read.cancel();
+        assert!(work.cancellation.is_cancelled(), "listing worker kept its live token");
+        let (rows, size) = read_panel(&read).await;
+        assert_eq!(rows.err().as_deref(), Some("cancelled"));
+        assert!(size.is_empty(), "cancelled listing returned a total");
+        assert!(snapshot(fixture(), &read).is_err(), "late snapshot survived cancellation");
+        let retry = snapshot(fixture(), &lifetime.child_token())?;
+        assert_eq!(retry.problems, r#"["fixture"]"#);
+        Ok(())
+    }
 
     #[tokio::test]
     async fn confirmed_snapshot_rejects_replaced_pairs() -> Result<(), Box<dyn std::error::Error>> {

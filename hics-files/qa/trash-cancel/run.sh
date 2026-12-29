@@ -8,6 +8,7 @@ base=$(realpath -m "$2")
 mkdir "$base"
 case "$(findmnt -no FSTYPE -T "$base")" in tmpfs|ramfs|"") exit 1 ;; esac
 export TMPDIR="$base"
+sha256sum -- "$app" > "$base/app.sha256"
 cc -std=c11 -Wall -Wextra -Werror -fPIC -shared qa/trash-cancel/hold.c -o "$base/hold.so" -ldl
 for mode in 1 2; do
     fixture="$base/$mode"
@@ -47,3 +48,4 @@ PYTHON
     if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$fixture/probe.log" >&2; then exit 1; fi
     echo "PASS purge cancellation mode $mode"
 done
+sha256sum --check --status "$base/app.sha256"

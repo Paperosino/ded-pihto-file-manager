@@ -127,8 +127,8 @@ QtObject {
                                                                                   64]
 
     // Keep fixed control sizes independent from the number of file zoom steps.
-    readonly property list<int> fileRowHeights: compactRows ? [36, 36, 40, 44, 44, 56] :
-                                                             [44, 44, 48, 50, 52, 64]
+    readonly property list<int> fileRowHeights: compactRows ? [36, 36, 40, 44, 44, 56] : [44, 44, 48,
+                                                                                          50, 52, 64]
     // Legacy tab codes 3 and 4 must still restore 48 and 64 pixels.
     readonly property list<int> tabZoomCodes: [0, 1, 2, 40, 3, 4]
     // Gallery supporting pane policy shared by adaptive composition.

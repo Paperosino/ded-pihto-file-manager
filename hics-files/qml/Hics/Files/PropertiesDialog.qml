@@ -75,8 +75,9 @@ Dialog {
                     color: Theme.onPrimaryContainer
                     wrapMode: Text.Wrap
                     Accessible.role: Accessible.StaticText
-                    text: metadata.stoppingSave ? qsTr("Cancellation requested. Waiting for the result…")
-                                                : qsTr("Applying permissions…")
+                    text: metadata.stoppingSave ? qsTr(
+                                                      "Cancellation requested. Waiting for the result…") :
+                                                  qsTr("Applying permissions…")
                 }
                 ToolbarButton {
                     objectName: "cancelPermissionsSave"
@@ -89,7 +90,26 @@ Dialog {
         }
     }
 
+    property string pendingUsageUri: ""
+
+    function showUsageFor(uri, name) {
+        showFor(uri, name);
+        pendingUsageUri = uri;
+        Qt.callLater(startPendingUsage);
+    }
+
+    function startPendingUsage() {
+        if (!pendingUsageUri || !opened || metadata.busy)
+            return;
+        const uri = pendingUsageUri;
+        pendingUsageUri = "";
+        if (uri === metadata.requestedUri && metadata.kind === 1 && !metadata.cloudFolder &&
+                !metadata.error.length && !metadata.measuring)
+            metadata.measure();
+    }
+
     function showFor(uri, name) {
+        pendingUsageUri = "";
         showRegions = false;
         showNameBytes = false;
         usageRevealPending = false;
@@ -107,7 +127,10 @@ Dialog {
         annotationLoader.active = true;
         aclLoader.active = true;
     }
-    onAboutToHide: octalPaste.invalidateScope()
+    onAboutToHide: {
+        pendingUsageUri = "";
+        octalPaste.invalidateScope();
+    }
     onClosed: {
         octalPaste.invalidateScope();
         extensions.close();
@@ -118,7 +141,10 @@ Dialog {
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
     }
-    onOpened: closeButton.forceActiveFocus()
+    onOpened: {
+        closeButton.forceActiveFocus();
+        Qt.callLater(startPendingUsage);
+    }
 
     anchors.centerIn: parent
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -249,7 +275,17 @@ Dialog {
                             wrapText: true
                             visible: metadata.kind === 2
                             enabled: metadata.typeDetectionAvailable && !metadata.busy &&
-                                     !metadata.typeDetecting
+                                     !metadata.typeDetecting && !metadata.saving &&
+                                     !metadata.aclSaving
+                        }
+                        ToolbarButton {
+                            onClicked: metadata.cancelTypeDetection()
+                            objectName: "cancelTypeDetection"
+                            visible: metadata.typeDetecting
+                            Layout.alignment: Qt.AlignBottom
+                            text: qsTr("Cancel")
+                            compact: true
+                            symbol: "close"
                         }
                     }
                     Label {
@@ -499,10 +535,11 @@ Dialog {
                         symbol: "edit"
                         wrapText: true
                         Layout.maximumWidth: parent.width
-                        visible: metadata.ownershipIdentity.length > 0 && !metadata.cloudFolder
-                                 && (metadata.kind === 1 || metadata.kind === 2)
+                        visible: metadata.ownershipIdentity.length > 0 && !metadata.cloudFolder && (
+                                     metadata.kind === 1 || metadata.kind === 2)
                         enabled: !metadata.busy && !metadata.saving && !metadata.aclSaving
-                                 && metadata.annotationStatus !== 1 && !ownershipLoader.item?.pending
+                                 && metadata.annotationStatus !== 1 && !ownershipLoader.item
+                                 ?.pending
                     }
                     PropertyField {
                         Layout.fillWidth: true
@@ -638,7 +675,9 @@ Dialog {
                                                              permissionBit.modelData)
 
                                     Accessible.checkable: true
-                                    Accessible.checked: (metadata.mode & (1 << permissionBit.modelData)) !== 0
+                                    Accessible.checked: (metadata.mode & (1
+                                                                          << permissionBit.modelData))
+                                                        !== 0
                                     Accessible.name: permissionGrid.permissionName(
                                                          permissionBit.modelData)
                                     // A screen reader hears the bit as a checkbox with its current
@@ -665,8 +704,8 @@ Dialog {
                                                   ? Theme.focusStrokeWidth :
                                                     permissionBitMouse.hovered
                                                     ? Theme.focusStrokeWidth : 0
-                                    color: permissionBit.Accessible.checked ? Theme.primaryContainer :
-                                                                   Theme.surfaceContainer
+                                    color: permissionBit.Accessible.checked
+                                           ? Theme.primaryContainer : Theme.surfaceContainer
                                     enabled: !metadata.saving
                                     objectName: "permissionBit" + permissionBit.modelData
                                     radius: Theme.radiusSmall
@@ -1299,8 +1338,8 @@ Dialog {
         Label {
             width: parent.width
             visible: text.length > 0 && !dialog.aclDialog?.visible
-            text: !metadata.modeEditable && metadata.modeError.length ? metadata.modeError
-                                                                     : metadata.aclError
+            text: !metadata.modeEditable && metadata.modeError.length ? metadata.modeError :
+                                                                        metadata.aclError
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.error
@@ -1320,6 +1359,10 @@ Dialog {
         id: metadata
 
         objectName: "propertiesModel"
+        onBusyChanged: {
+            if (!busy && dialog.pendingUsageUri)
+                Qt.callLater(dialog.startPendingUsage);
+        }
     }
     // Keep each editor alive after first use. Pending writes and focus restoration
     // must survive closing the parent while an editor is active.

@@ -1,0 +1,100 @@
+"""Cross-check product frames and held-operation traces on one application build."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def timing(log, *, listing=False):
+    traces = [line for line in log.splitlines() if line.startswith("UX003 ")]
+    require(len(traces) == 1, f"expected one frame measurement, got {traces}")
+    match = re.fullmatch(r"UX003 ready_ns=(\d+) frame_ns=(\d+)", traces[0])
+    require(match, f"malformed trace {traces}")
+    ready, frame = map(int, match.groups())
+    require(0 < ready <= frame <= 200_000_000, f"invalid order or late frame {traces}")
+    if listing:
+        require(ready >= 175_000_000, f"early listing controls {traces}")
+    return ready, frame
+
+
+def png(path):
+    from PIL import Image
+    with Image.open(path) as image:
+        require(image.format == "PNG", path)
+        image.verify()
+
+
+def alternate_capture(app, run, locale, selected):
+    py = [sys.executable, "-B"]
+    subprocess.run([*py, "scripts/visual/run.py", "--binary", app, "--output", run,
+                    "--locale", locale, "--cases", "TRASH", "VIEWS"], check=True)
+    subprocess.run([*py, "scripts/visual/audit.py", run], check=True)
+    subprocess.run([*py, "scripts/visual/product.py", run, "--mode", selected], check=True)
+    policy = json.loads((run / "policy.json").read_text())
+    require(policy["status"] == "PASS" and policy["mode"] == selected, run)
+
+
+def verify(app, root, alternate=None, selected=None):
+    with app.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    for locale in ((alternate,) if alternate else ("ru", "en")):
+        run = root / ("ux-" + locale if alternate else locale)
+        if alternate:
+            require(selected, "missing visual policy mode")
+            alternate_capture(app, run, locale, selected)
+        manifest = json.loads((run / "run.json").read_text())
+        require(manifest["locale"] == locale and manifest["binary"] == digest, run)
+        for case in ("TRASH", "VIEWS"):
+            folder = run / case / "frames"
+            frames = list(folder.glob("*.json"))
+            code = manifest["cases"][case]
+            require(type(code) is int and code == 0 and frames, folder)
+            for path in frames:
+                require(json.loads(path.read_text()), path)
+                png(path.with_suffix(".png"))
+        if alternate:
+            print("UX003 alternate", locale, digest)
+    for name, modes in (("listing-cancel", (1, 2, 3, 4)), ("trash-cancel", (1, 2)),
+                        ("mounted-cancel", (1, 2, 5))):
+        base = root / name
+        require((base / "app.sha256").read_text().split()[0] == digest, base)
+        for mode in modes:
+            work = base / str(mode)
+            for marker in ("blocked", "release", "released"):
+                require((work / marker).is_file(), work / marker)
+            log = (work / "probe.log").read_text()
+            if name == "mounted-cancel":
+                require((work / "retried").is_file(), work / "retried")
+            if name == "trash-cancel":
+                expected = "PASS purge cancel after first pair"
+                png(work / "output.png.progress.png")
+            else:
+                expected = {1: "PASS listing cancel and retry", 2: "PASS listing cancel and retry",
+                            3: "PASS F5 cancel retained snapshot", 4: "PASS F5 cancel retained snapshot",
+                            5: "PASS listing timeout and retry"}[mode]
+                png(work / "output.png.loading.png")
+                png(work / "output.png.cancelled.png")
+            require(log.splitlines().count(expected) == 1, work)
+            png(work / "output.png")
+            print(f"UX003 {name}/{mode}", *timing(log, listing=name != "trash-cancel"))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--listing-log":
+        print("listing ready and frame (ns)", *timing(Path(sys.argv[2]).read_text(), listing=True))
+    else:
+        parser = argparse.ArgumentParser()
+        parser.add_argument("app", type=Path)
+        parser.add_argument("root", type=Path)
+        parser.add_argument("--alternate", choices=("ru", "en"))
+        parser.add_argument("--mode")
+        args = parser.parse_args()
+        verify(args.app, args.root, args.alternate, args.mode)

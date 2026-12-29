@@ -7,6 +7,10 @@ import Hics.Native
 
 Rectangle {
     id: row
+    // A view change can retire the delegate before its asynchronous children
+    // finish incubating. Cancel them while the delegate context is still valid.
+    property bool disposing: false
+    Component.onDestruction: disposing = true
     required property var controller
     required property string name
     required property string entryUri
@@ -138,7 +142,7 @@ Rectangle {
     Loader {
         asynchronous: true
         anchors.fill: parent
-        active: row.isSelected || pointer.hovered || row.focusedRow
+        active: !row.disposing && (row.isSelected || pointer.hovered || row.focusedRow)
         sourceComponent: Rectangle {
             radius: Theme.radiusSmall
             color: row.isSelected ? Theme.primaryContainer : pointer.hovered
@@ -191,7 +195,7 @@ Rectangle {
             anchors.centerIn: iconSlot
             width: Math.max(24, iconSlot.width)
             height: Math.min(width, row.height)
-            active: !row.controller.icons && (pointer.hovered || row.isSelected)
+            active: !row.disposing && !row.controller.icons && (pointer.hovered || row.isSelected)
                     && row.controller.inlineRenameUri !== row.entryUri
             sourceComponent: Rectangle {
                 objectName: "rowSelectionBox"
@@ -298,18 +302,20 @@ Rectangle {
             gap: row.controller.columnGap
             // The name role is an isolated display string. Do not split off a lone PDI.
             function suffix(display: string): string {
-                const name = display.startsWith("\u2068") && display.endsWith("\u2069")
-                    ? display.slice(1, -1) : display;
+                const name = display.startsWith("\u2068") && display.endsWith("\u2069") ? display.slice(
+                                                                                              1, -1) : display;
                 const dot = name.lastIndexOf(".");
-                return dot > 0 && dot < name.length - 1 ? "\u2068" + name.slice(dot + 1) + "\u2069" : "";
+                return dot > 0 && dot < name.length - 1 ? "\u2068" + name.slice(dot + 1) + "\u2069" :
+                                                          "";
             }
             values: row.controller.providerActive ? ({
-                size: Format.dataSizeText(row.sizeBytes),
-                modified: timeCell.text,
-                type: typeSlot.text,
-                extension: row.isDirectory ? "" : suffix(row.name),
-                uri: row.entryUri
-            }) : ({})
+                                                         size: Format.dataSizeText(row.sizeBytes),
+                                                         modified: timeCell.text,
+                                                         type: typeSlot.text,
+                                                         extension: row.isDirectory ? "" : suffix(
+                                                                                          row.name),
+                                                         uri: row.entryUri
+                                                     }) : ({})
         }
         Label {
             id: sizeCell
@@ -403,11 +409,12 @@ Rectangle {
             id: detailsLoader
             readonly property ListView viewport: row.ListView.view
             asynchronous: true
-            active: !row.controller.icons && (row.controller.showOwners
-                                              || row.controller.showTargets
-                                              || row.controller.propertyWidth > 0) && !!viewport
-                    && row.visible && row.y + row.height > viewport.contentY && row.y
-                    < viewport.contentY + viewport.height
+            active: !row.disposing && !row.controller.icons && (row.controller.showOwners
+                                                                || row.controller.showTargets
+                                                                || row.controller.propertyWidth
+                                                                > 0) && !!viewport && row.visible
+                    && row.y + row.height > viewport.contentY && row.y < viewport.contentY
+                    + viewport.height
             sourceComponent: Component {
                 DetailColumns {
                     id: details
@@ -463,13 +470,17 @@ Rectangle {
     // slot while hovered or selected. Neither slot changes layout or input.
     Loader {
         id: thumbnail
-        readonly property Flickable viewport: row.controller.icons ? row.GridView.view : row.ListView.view
+        readonly property Flickable viewport: row.controller.icons ? row.GridView.view :
+                                                                     row.ListView.view
         readonly property real iconLeft: parent?.parent ? row.x + parent.x + parent.parent.x : 0
-        readonly property bool wanted: row.visible && row.index >= 0 && !!viewport && row.kindId === "file"
-                && row.entryUri.startsWith("file:") && /[.](png|jpe?g|gif|bmp|webp)$/i.test(row.entryUri)
-                && !!parent && viewport.width > 0 && viewport.height > 0
-                && iconLeft + parent.width > viewport.contentX && iconLeft < viewport.contentX + viewport.width
-                && row.y + row.height > viewport.contentY && row.y < viewport.contentY + viewport.height
+        readonly property bool wanted: !row.disposing && row.visible && row.index >= 0 && !
+                                       !viewport && row.kindId === "file" && row.entryUri.startsWith(
+                                           "file:") && /[.](png|jpe?g|gif|bmp|webp)$/i.test(
+                                           row.entryUri) && !!parent && viewport.width > 0
+                                       && viewport.height > 0 && iconLeft + parent.width
+                                       > viewport.contentX && iconLeft < viewport.contentX
+                                       + viewport.width && row.y + row.height > viewport.contentY
+                                       && row.y < viewport.contentY + viewport.height
         asynchronous: true
         // Loader can defer deletion and detach bindings during unloading.
         // Release the worker lease while the old item is still addressable.
@@ -486,8 +497,7 @@ Rectangle {
                 id: thumbnailSlot
                 readonly property bool ready: picture.ready
                 // Reused delegates must drop old pixels even for edits at the same URI.
-                readonly property string generation: JSON.stringify([row.entryUri,
-                                                                     row.sizeBytes,
+                readonly property string generation: JSON.stringify([row.entryUri, row.sizeBytes,
                                                                      row.modified,
                                                                      row.modifiedNsec])
                 property bool initialized: false
@@ -520,7 +530,8 @@ Rectangle {
                 Timer {
                     id: settle
                     onTriggered: if (thumbnail.wanted)
-                                     cached.inspectRowThumbnail(row.entryUri, thumbnailSlot.generation)
+                                     cached.inspectRowThumbnail(row.entryUri,
+                                                                thumbnailSlot.generation)
                     interval: 80
                 }
                 ThumbnailItem {
@@ -538,7 +549,7 @@ Rectangle {
                     textureKey: thumbnail.wanted && cached.requestedUri === row.entryUri
                                 ? cached.imageSource : ""
                     thumbClass: Math.min(256, Math.max(1, Math.ceil(Math.max(width, height)
-                                                                  * Screen.devicePixelRatio)))
+                                                                    * Screen.devicePixelRatio)))
                     Accessible.ignored: true
                     // A zero-opacity item is culled before it can synchronize its
                     // first texture. An empty node paints no pixels while waiting.
@@ -601,8 +612,8 @@ Rectangle {
             Layout.preferredWidth: 0
             // A clip node per caption splits otherwise compatible atlas and
             // glyph batches. Keep clipping for marked text and tight bounds.
-            clip: highlighted.length > 0 || contentWidth + font.pixelSize > width
-                  || contentHeight > height
+            clip: highlighted.length > 0 || contentWidth + font.pixelSize > width || contentHeight
+                  > height
         }
         Label {
             objectName: "cutVisualBadge"
@@ -712,7 +723,8 @@ Rectangle {
         readonly property real trailingX: Math.max(0, Math.min(row.width, row.controller.width)
                                                    - width - Theme.rowInset)
         asynchronous: true
-        active: row.toolsReady && !row.controller.icons && row.width > width + Theme.touchTargetSize
+        active: !row.disposing && row.toolsReady && !row.controller.icons && row.width > width
+                + Theme.touchTargetSize
         width: edge * (row.isDirectory ? 2 : 3)
         height: edge
         anchors.verticalCenter: parent.verticalCenter
@@ -763,7 +775,7 @@ Rectangle {
     }
     Loader {
         asynchronous: true
-        active: row.peek && !row.overTools && hicsPreferences.hoverPreview
+        active: !row.disposing && row.peek && !row.overTools && hicsPreferences.hoverPreview
         sourceComponent: Item {
             function showPreview() {
                 cached.inspectCached(row.entryUri);

@@ -1507,6 +1507,18 @@
             <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕš íń šéṕáŕáţé ŵíńđóŵš···········</translation>
         </message>
         <message>
+            <source>Queue links in other panel</source>
+            <translation>Ĥíĉš Fíĺéš: Qúéúé ĺíńķš íń óţĥéŕ ṕáńéĺ·········</translation>
+        </message>
+        <message>
+            <source>Queue move to other panel</source>
+            <translation>Ĥíĉš Fíĺéš: Qúéúé móṽé ţó óţĥéŕ ṕáńéĺ········</translation>
+        </message>
+        <message>
+            <source>Queue copy to other panel</source>
+            <translation>Ĥíĉš Fíĺéš: Qúéúé ĉóṕý ţó óţĥéŕ ṕáńéĺ········</translation>
+        </message>
+        <message>
             <source>Copy to other panel</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţó óţĥéŕ ṕáńéĺ······</translation>
         </message>
@@ -1641,6 +1653,10 @@
         <message>
             <source>Open in new window</source>
             <translation>Ĥíĉš Fíĺéš: Óṕéń íń ńéŵ ŵíńđóŵ······</translation>
+        </message>
+        <message>
+            <source>Open folder in background or preview file in a tab</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕ íń ƀáĉķĝŕóúńđ óŕ ṕŕéṽíéŵ ƒíĺé íń á ţáƀ·················</translation>
         </message>
         <message>
             <source>Open in new tab</source>
@@ -2628,6 +2644,58 @@
         <message>
             <source>Next match</source>
             <translation>Ĥíĉš Fíĺéš: Ńéẋţ máţĉĥ···</translation>
+        </message>
+        <message>
+            <source>Application menu</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺíĉáţíóń méńú·····</translation>
+        </message>
+        <message>
+            <source>Edit</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ·</translation>
+        </message>
+        <message>
+            <source>View</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽíéŵ·</translation>
+        </message>
+        <message>
+            <source>Go</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝó</translation>
+        </message>
+        <message>
+            <source>Help</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥéĺṕ·</translation>
+        </message>
+        <message>
+            <source>Navigation history</source>
+            <translation>Ĥíĉš Fíĺéš: Ńáṽíĝáţíóń ĥíšţóŕý······</translation>
+        </message>
+        <message>
+            <source>No navigation history</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ńáṽíĝáţíóń ĥíšţóŕý·······</translation>
+        </message>
+        <message>
+            <source>Element help</source>
+            <translation>Ĥíĉš Fíĺéš: Éĺéméńţ ĥéĺṕ····</translation>
+        </message>
+        <message>
+            <source>No focused control</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ƒóĉúšéđ ĉóńţŕóĺ······</translation>
+        </message>
+        <message>
+            <source>Accessible name</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéššíƀĺé ńámé·····</translation>
+        </message>
+        <message>
+            <source>No accessible name</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó áĉĉéššíƀĺé ńámé······</translation>
+        </message>
+        <message>
+            <source>Accessible description</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéššíƀĺé đéšĉŕíṕţíóń·······</translation>
+        </message>
+        <message>
+            <source>No accessible description</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó áĉĉéššíƀĺé đéšĉŕíṕţíóń········</translation>
         </message>
     </context>
     <context>

@@ -18,7 +18,7 @@ Dialog {
     property bool stopping: false
     property string uri
     property string identity
-    signal refreshRequested()
+    signal refreshRequested
 
     function reveal(item) {
         if (!opened || !item.visible)
@@ -29,7 +29,7 @@ Dialog {
             view.contentY = Math.max(0, top - Theme.spaceS);
         else if (top + item.height > view.contentY + view.height)
             view.contentY = Math.max(0, Math.min(view.contentHeight, top + item.height
-                                                + Theme.spaceS) - view.height);
+                                                 + Theme.spaceS) - view.height);
     }
     function dismiss() {
         if (pending) {
@@ -139,7 +139,8 @@ Dialog {
                 text: qsTr("Current owner and group: %1").arg(editor.metadata.owner)
             }
             Note {
-                text: qsTr("You may lose access. Special permissions and file capabilities may be cleared. Stopping does not undo changes.")
+                text: qsTr(
+                          "You may lose access. Special permissions and file capabilities may be cleared. Stopping does not undo changes.")
                 padding: Theme.spaceM
                 color: Theme.mOnErrorContainer
                 background: Rectangle {
@@ -253,8 +254,8 @@ Dialog {
             wrapText: true
             visible: editor.editing
             enabled: editor.editing && uid.valid && gid.valid && !uidPaste.busy && !gidPaste.busy
-                     && editor.uri === editor.metadata.requestedUri
-                     && editor.identity === editor.metadata.ownershipIdentity
+                     && editor.uri === editor.metadata.requestedUri && editor.identity
+                     === editor.metadata.ownershipIdentity
         }
     }
     Connections {
@@ -300,8 +301,8 @@ Dialog {
     }
     component AccountField: TextField {
         id: field
-        readonly property bool valid: /^[1-9][0-9]{0,9}$/.test(text) && Number(text) < 4294967295
-                                      && !inputMethodComposing
+        readonly property bool valid: /^[1-9][0-9]{0,9}$/.test(text) && Number(text) < 4294967295 &&
+                                      !inputMethodComposing
         onActiveFocusChanged: if (activeFocus)
                                   Qt.callLater(editor.reveal, field)
         visible: editor.prepared

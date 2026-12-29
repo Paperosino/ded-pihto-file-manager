@@ -48,24 +48,31 @@ FocusScope {
 
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
-    readonly property bool contextMenuVisible: !!hoverMenuLoader.item?.opened || !!entryMenu.item?.opened
-                                               || !!treeMenu.item?.opened || !!backgroundMenu.item?.opened
+    readonly property bool contextMenuVisible: !!hoverMenuLoader.item?.opened || !!entryMenu.item
+                                               ?.opened || !!treeMenu.item?.opened || !
+                                               !backgroundMenu.item?.opened
     // Pointer handlers below a popup must remain inert through enter and exit,
     // before `opened` becomes true and after it becomes false.
-    readonly property bool contextMenuShowing: !!hoverMenuLoader.item?.visible || !!entryMenu.item?.visible
-                                               || !!treeMenu.item?.visible || !!backgroundMenu.item?.visible
+    readonly property bool contextMenuShowing: !!hoverMenuLoader.item?.visible || !!entryMenu.item
+                                               ?.visible || !!treeMenu.item?.visible || !
+                                               !backgroundMenu.item?.visible
     property bool newFolderEditing: false
     property bool newFileMode: false
     property string templateKey: ""
     property string groupingSnapshot: ""
-    readonly property bool canGroupSelection: localTemplateTarget && !treeActive && selectionCount > 0
-                                              && !activeDirectoryModel.busy && !activeDirectoryModel.trashing
-                                              && !activeDirectoryModel.creatingDirectory
-                                              && !activeDirectoryModel.volumeReadOnly && !newFolderEditing
+    readonly property bool canGroupSelection: localTemplateTarget && !treeActive && selectionCount
+                                              > 0 && !activeDirectoryModel.busy &&
+                                              !activeDirectoryModel.trashing &&
+                                              !activeDirectoryModel.creatingDirectory &&
+                                              !activeDirectoryModel.volumeReadOnly &&
+                                              !newFolderEditing
     // Shortcuts bypass menus. Always check the owning pane or column.
-    readonly property bool writableLocation: !!activeDirectoryModel && !activeDirectoryModel.volumeReadOnly
-    readonly property bool localTemplateTarget: !!activeDirectoryModel &&
-        activeDirectoryModel.localDestination(activeLocation).startsWith(activeDirectoryModel.rootLocation())
+    readonly property bool writableLocation: !!activeDirectoryModel &&
+                                             !activeDirectoryModel.volumeReadOnly
+    readonly property bool localTemplateTarget: !!activeDirectoryModel
+                                                && activeDirectoryModel.localDestination(
+                                                    activeLocation).startsWith(
+                                                    activeDirectoryModel.rootLocation())
     property bool renamingEntry: false
     property string renameTargetUri: ""
     property string entryEditSourceSnapshot: ""
@@ -208,11 +215,17 @@ FocusScope {
     // Give surplus space to Name in detailsNameWidth. Shrink the default
     // Type column only when Name has reached its readable minimum.
     readonly property bool compactColumns: width < Theme.scaled(660)
-    readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : (compactColumns ? 144 : 156)
-    readonly property int sizeColumnWidth: columnWidths[1] > 0 ? columnWidths[1] : (compactColumns ? 72 : 90)
-    readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : (compactColumns ? 108 : 140)
-    readonly property int typeColumnWidth: columnWidths[3] > 0 ? columnWidths[3] :
-        Math.max(Theme.scaled(64), Math.min(150, Math.floor(width - otherColumnsWidth - nameColumnWidth)))
+    readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : (compactColumns
+                                                                                    ? 144 : 156)
+    readonly property int sizeColumnWidth: columnWidths[1] > 0 ? columnWidths[1] : (compactColumns
+                                                                                    ? 72 : 90)
+    readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : (
+                                                                         compactColumns ? 108 : 140)
+    readonly property int typeColumnWidth: columnWidths[3] > 0 ? columnWidths[3] : Math.max(
+                                                                     Theme.scaled(64), Math.min(150,
+                                                                                                Math.floor(
+                                                                                                    width - otherColumnsWidth
+                                                                                                    - nameColumnWidth)))
     /// Gap between the columns of the header and of every row.
     readonly property int columnGap: Theme.rowInset
     readonly property int resizeGap: Math.max(columnGap, Theme.touchTargetSize)
@@ -222,7 +235,8 @@ FocusScope {
     /// Ctrl+4 tree). A single mode value rather than a flag per view: with a flag per view
     /// two of them can be true at once and the loader has to pick arbitrarily.
     property string mode: "list"
-    readonly property var provider: directoryModel ? JSON.parse(directoryModel.viewProviderJson() || "null") : null
+    readonly property var provider: directoryModel ? JSON.parse(directoryModel.viewProviderJson()
+                                                                || "null") : null
     property bool useProvider: false
     readonly property bool providerActive: useProvider && mode === "list" && !!provider
     readonly property int providerWidth: Theme.scaled(144)
@@ -310,14 +324,16 @@ FocusScope {
     property int detailRevision: 0
     readonly property int ownerWidth: showOwners ? 156 : 0
     readonly property int targetWidth: showTargets ? 260 : 0
-    readonly property real fixedColumnsWidth: providerActive ? rowIconWidth + columnGap + 2 * Theme.rowInset
-        + (providerColumns.length - 1) * (providerWidth + columnGap) : otherColumnsWidth + typeColumnWidth
+    readonly property real fixedColumnsWidth: providerActive ? rowIconWidth + columnGap + 2
+                                                               * Theme.rowInset + (
+                                                                   providerColumns.length - 1) * (
+                                                                   providerWidth + columnGap) :
+                                                               otherColumnsWidth + typeColumnWidth
     readonly property real otherColumnsWidth: sizeColumnWidth + modifiedColumnWidth + propertyWidth
                                               + (propertyWidth ? columnGap : 0) + ownerWidth
                                               + targetWidth + (showOwners ? columnGap : 0) + (
-                                                  showTargets ? columnGap : 0)
-                                              + rowIconWidth + 3 * columnGap + resizeGap + 2
-                                              * Theme.rowInset
+                                                  showTargets ? columnGap : 0) + rowIconWidth + 3
+                                              * columnGap + resizeGap + 2 * Theme.rowInset
     // Distribute the extra space once. Independent RowLayouts can otherwise
     // allocate different slack to a label and its header while resizing.
     readonly property real detailsNameWidth: Math.max(nameColumnWidth, Math.floor(width
@@ -704,7 +720,11 @@ FocusScope {
             const owner = activeDirectoryModel;
             owner.selectAll();
             if (owner.selectedCount > 1 && owner.selectedCount === owner.count)
-                explicitAll = { owner: owner, revision: owner.selectionRevision, location: owner.location };
+                explicitAll = {
+                    owner: owner,
+                    revision: owner.selectionRevision,
+                    location: owner.location
+                };
         }
     }
     function invertVisibleSelection() {
@@ -834,7 +854,10 @@ FocusScope {
             }
     }
     property var pendingPublication: null
-    function stagePublished(directory, sources, onSelected) {
+    function stagePublished(directory, sources) {
+        return stagePublishedWithCallback(directory, sources, null);
+    }
+    function stagePublishedWithCallback(directory, sources, onSelected) {
         const owner = activeDirectoryModel;
         if (!owner || !visible || owner.canonicalLocation(directory) !== owner.canonicalLocation(
                     activeLocation))
@@ -927,11 +950,10 @@ FocusScope {
             open();
         }
         function current() {
-            return !!owner && owner === root.activeDirectoryModel && !root.treeActive
-                    && root.writableLocation && !owner.busy && !owner.refreshing && !owner.trashing
-                    && !owner.creatingDirectory && owner.location === directory
-                    && owner.selectionRevision === revision && owner.count === total
-                    && owner.selectedCount === total;
+            return !!owner && owner === root.activeDirectoryModel && !root.treeActive && root.writableLocation &&
+                    !owner.busy && !owner.refreshing && !owner.trashing && !owner.creatingDirectory
+                    && owner.location === directory && owner.selectionRevision === revision
+                    && owner.count === total && owner.selectedCount === total;
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -974,7 +996,8 @@ FocusScope {
                     text: qsTr("Move to trash")
                     enabled: trashAll.current()
                     onClicked: {
-                        if (trashAll.current() && trashAll.owner.selectedSourcesJson() === trashAll.snapshot)
+                        if (trashAll.current() && trashAll.owner.selectedSourcesJson()
+                                === trashAll.snapshot)
                             trashAll.owner.trashSelection();
                         trashAll.close();
                     }
@@ -1003,9 +1026,9 @@ FocusScope {
         closeContextMenus();
         if (tree)
             owner.trashTreeSources(sources);
-        else if (explicitAll && explicitAll.owner === owner && explicitAll.location === owner.location
-                 && explicitAll.revision === owner.selectionRevision && selectionCount > 1
-                 && owner.selectedCount === owner.count)
+        else if (explicitAll && explicitAll.owner === owner && explicitAll.location
+                 === owner.location && explicitAll.revision === owner.selectionRevision
+                 && selectionCount > 1 && owner.selectedCount === owner.count)
             trashAll.ask(owner);
         else
             owner.trashSelection();
@@ -1372,8 +1395,8 @@ FocusScope {
             symbol: "create_new_folder"
             objectName: "backgroundCreateFolderAction"
             text: qsTr("Create folder")
-            enabled: root.writableLocation && !root.activeDirectoryModel.busy
-                     && !root.activeDirectoryModel.creatingDirectory
+            enabled: root.writableLocation && !root.activeDirectoryModel.busy &&
+                     !root.activeDirectoryModel.creatingDirectory
         }
         HicsMenuItem {
             onTriggered: root.beginNewFile()
@@ -1382,8 +1405,8 @@ FocusScope {
             objectName: "createFileAction"
             text: qsTr("Create file")
             symbol: "note_add"
-            enabled: root.writableLocation && !root.activeDirectoryModel.busy
-                     && !root.activeDirectoryModel.creatingDirectory
+            enabled: root.writableLocation && !root.activeDirectoryModel.busy &&
+                     !root.activeDirectoryModel.creatingDirectory
         }
         HicsMenuItem {
             onTriggered: root.chooseTemplate()
@@ -1391,8 +1414,8 @@ FocusScope {
             objectName: "createTemplateAction"
             text: qsTr("Create from template…")
             symbol: "note_add"
-            enabled: root.writableLocation && !root.activeDirectoryModel.busy
-                     && !root.activeDirectoryModel.creatingDirectory && root.localTemplateTarget
+            enabled: root.writableLocation && !root.activeDirectoryModel.busy &&
+                     !root.activeDirectoryModel.creatingDirectory && root.localTemplateTarget
         }
     }
     TapHandler {
@@ -1563,8 +1586,7 @@ FocusScope {
             symbol: "drive_file_move"
             objectName: "moveToAction"
             text: qsTr("Move to…")
-            enabled: root.writableLocation
-                     && root.activeDirectoryModel.selectedCount > 0 &&
+            enabled: root.writableLocation && root.activeDirectoryModel.selectedCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
         HicsMenu {
@@ -1587,8 +1609,7 @@ FocusScope {
                 commands: root.contextCommands
                 symbol: "create_new_folder"
                 text: qsTr("Create folder")
-                enabled: root.writableLocation &&
-                         !root.activeDirectoryModel.busy &&
+                enabled: root.writableLocation && !root.activeDirectoryModel.busy &&
                          !root.activeDirectoryModel.creatingDirectory
             }
             HicsMenuItem {
@@ -1646,8 +1667,7 @@ FocusScope {
             symbol: "delete"
             objectName: "trashAction"
             text: qsTr("Move to trash")
-            enabled: root.writableLocation
-                     && root.activeDirectoryModel.selectedCount > 0 &&
+            enabled: root.writableLocation && root.activeDirectoryModel.selectedCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
         HicsMenuItem {
@@ -1659,8 +1679,7 @@ FocusScope {
             // Permanent removal is never the default action (REQ-OPS-062): it asks
             // for explicit confirmation and lists the objects.
             text: qsTr("Delete permanently…")
-            enabled: root.writableLocation
-                     && root.activeDirectoryModel.selectedCount > 0 &&
+            enabled: root.writableLocation && root.activeDirectoryModel.selectedCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
         MenuSeparator {}
@@ -1936,7 +1955,8 @@ FocusScope {
         const owner = directoryModel;
         const pending = pendingReturn;
         const pane = returnViewport();
-        if (!pending || !pane || owner !== activeDirectoryModel || owner.busy || owner.refreshing || owner.sorting)
+        if (!pending || !pane || owner !== activeDirectoryModel || owner.busy || owner.refreshing
+                || owner.sorting)
             return;
         pendingReturn = null;
         const saved = pending.receipt;
@@ -2131,7 +2151,8 @@ FocusScope {
     property var keyboardSetRevision: null
     function moveCursor(target, modifiers) {
         if (keyboardSetRevision !== null) {
-            if (modifiers === Qt.NoModifier && keyboardSetRevision === activeDirectoryModel.selectionRevision)
+            if (modifiers === Qt.NoModifier && keyboardSetRevision
+                    === activeDirectoryModel.selectionRevision)
                 modifiers = Qt.ControlModifier;
             else
                 keyboardSetRevision = null;
@@ -2493,14 +2514,6 @@ FocusScope {
             readonly property var owner: root.activeDirectoryModel
             readonly property bool manual: owner?.manualRefreshActive === true
             readonly property bool loading: manual || owner?.listingActive === true
-            property bool delayed: false
-            function arm() {
-                delayed = false;
-                if (loading)
-                    listingDelay.restart();
-                else
-                    listingDelay.stop();
-            }
             function cancel() {
                 const target = owner;
                 const refresh = manual;
@@ -2515,22 +2528,13 @@ FocusScope {
                 else if (!refresh && target.listingActive)
                     target.cancelListing();
             }
-            onOwnerChanged: arm()
-            onManualChanged: arm()
-            onLoadingChanged: arm()
-            Timer {
-                id: listingDelay
-                // REQ-UX-003: operation threshold, unaffected by reduced motion.
-                interval: 200
-                onTriggered: listingProgress.delayed = listingProgress.loading
-            }
             anchors.top: parent.top
             anchors.topMargin: root.headerOffset
             anchors.left: parent.left
             anchors.right: parent.right
-            visible: loading && delayed
-            height: visible ? Math.max(cancelListingButton.implicitHeight, listingText.implicitHeight)
-                              + Theme.spaceXS * 2 : 0
+            visible: loading && owner?.listingFeedbackDue === true
+            height: visible ? Math.max(cancelListingButton.implicitHeight,
+                                       listingText.implicitHeight) + Theme.spaceXS * 2 : 0
             color: Theme.surfaceContainerHigh
             radius: Theme.radiusMedium
             BusyIndicator {
@@ -2553,9 +2557,11 @@ FocusScope {
                 anchors.rightMargin: Theme.spaceXS
                 anchors.verticalCenter: parent.verticalCenter
                 // Manual refresh keeps the previous snapshot until publication.
-                text: listingProgress.manual ? qsTranslate("HicsFileManager", "Refreshing folder…")
-                    //: %1 is the number of entries received so far. The total is unknown.
-                    : qsTr("Loading folder · %1").arg(Format.number(listingProgress.owner?.count ?? 0))
+                text: listingProgress.manual ? qsTranslate("HicsFileManager", "Refreshing folder…") :
+                                               //: %1 is the number of entries received so far. The total is unknown.
+                                               qsTr("Loading folder · %1").arg(Format.number(
+                                                                                   listingProgress.owner
+                                                                                   ?.count ?? 0))
                 color: Theme.onSurface
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
@@ -2591,7 +2597,7 @@ FocusScope {
             anchors.fill: parent
             anchors.topMargin: (root.newFolderEditing && !root.renamingEntry
                                 ? creationEditor.height + Theme.small : 0) + root.headerOffset
-                                + listingProgress.height
+                               + listingProgress.height
             enabled: !root.newFolderEditing || root.renamingEntry
             sourceComponent: root.galleryActive ? galleryViewComponent : (root.columnsActive
                                                                           ? columnsViewComponent : (
@@ -2608,8 +2614,8 @@ FocusScope {
             host: root.Window.window
             ownerView: root
             viewport: loader.item
-            enabled: root.dropAvailable && (root.bandAvailable || !!root.readyTreeItem) && !root.newFolderEditing &&
-                     !root.externalModalOpen && !root.contextMenuShowing
+            enabled: root.dropAvailable && (root.bandAvailable || !!root.readyTreeItem) &&
+                     !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
         }
         Label {
             objectName: "dropMimeLabel"
@@ -2660,6 +2666,12 @@ FocusScope {
             onQuickViewRequested: row => root.quickViewRequested(row)
             onPropertiesRequested: row => root.propertiesRequested(row)
             onContextMenuRequested: (row, sceneX, sceneY) => {
+                // Gallery right-click already selects the card. Menu can arrive
+                // with a cursor outside the selection, just like Shift+F10.
+                if (!root.activeDirectoryModel.isRowSelected(row)) {
+                    root.showKeyboardContext();
+                    return;
+                }
                 const point = root.mapFromItem(null, sceneX, sceneY);
                 root.showContext(row, true, point.x, point.y);
             }
@@ -2962,8 +2974,7 @@ FocusScope {
             anchors.top: parent.top
             anchors.topMargin: loader.y
             width: root.bandAvailable && loader.item ? loader.item.backgroundWidth : parent.width
-            height: root.bandAvailable && loader.item ? loader.item.backgroundHeight :
-                                                        loader.height
+            height: root.bandAvailable && loader.item ? loader.item.backgroundHeight : loader.height
             DragHandler {
                 id: backgroundDrag
                 // Qt 6.12 sets active=false before emitting grabChanged. Finish here,
@@ -3038,8 +3049,8 @@ FocusScope {
                 dragThreshold: Qt.styleHints.startDragDistance
                 // Allow takeover once background movement exceeds the system threshold.
                 grabPermissions: PointerHandler.CanTakeOverFromAnything
-                enabled: root.bandAvailable && root.activeDirectoryModel.count > 0
-                         && !root.contextMenuShowing && !root.externalModalOpen
+                enabled: root.bandAvailable && root.activeDirectoryModel.count > 0 &&
+                         !root.contextMenuShowing && !root.externalModalOpen
             }
         }
         Rectangle {
@@ -3107,11 +3118,21 @@ FocusScope {
             return false;
         // Virtual keyboards may lack a scan code. Keep physical layout authoritative.
         const scan = event.nativeScanCode || ({
-            [Qt.Key_H]: 43, [Qt.Key_J]: 44, [Qt.Key_K]: 45, [Qt.Key_L]: 46,
-            [Qt.Key_G]: 42, [Qt.Key_R]: 27, [Qt.Key_D]: 40, [Qt.Key_Y]: 29,
-            [Qt.Key_Z]: 52, [Qt.Key_U]: 32, [Qt.Key_P]: 33, [Qt.Key_V]: 55,
-            [Qt.Key_N]: 49, [Qt.Key_Slash]: 61
-        })[event.key];
+                                                  [Qt.Key_H]: 43,
+                                                  [Qt.Key_J]: 44,
+                                                  [Qt.Key_K]: 45,
+                                                  [Qt.Key_L]: 46,
+                                                  [Qt.Key_G]: 42,
+                                                  [Qt.Key_R]: 27,
+                                                  [Qt.Key_D]: 40,
+                                                  [Qt.Key_Y]: 29,
+                                                  [Qt.Key_Z]: 52,
+                                                  [Qt.Key_U]: 32,
+                                                  [Qt.Key_P]: 33,
+                                                  [Qt.Key_V]: 55,
+                                                  [Qt.Key_N]: 49,
+                                                  [Qt.Key_Slash]: 61
+                                              })[event.key];
         if (event.key === Qt.Key_Shift)
             return false;
         const shift = !!(event.modifiers & Qt.ShiftModifier);
@@ -3199,10 +3220,9 @@ FocusScope {
     }
     function addressGesture(event) {
         const host = root.Window.window;
-        return typeInput.activeFocus && host && !host.anyModalOpen && !root.newFolderEditing
-                && !typeInput.inputMethodComposing && event.key === Qt.Key_L
-                && event.modifiers === Qt.ControlModifier
-                && host.keysFor("address", ["Ctrl+L"]).includes("Ctrl+L");
+        return typeInput.activeFocus && host && !host.anyModalOpen && !root.newFolderEditing &&
+                !typeInput.inputMethodComposing && event.key === Qt.Key_L && event.modifiers
+                === Qt.ControlModifier && host.keysFor("address", ["Ctrl+L"]).includes("Ctrl+L");
     }
     Keys.onPressed: event => {
         const hostWindow = root.Window.window;
@@ -3349,7 +3369,8 @@ FocusScope {
             event.accepted = true;
             return;
         }
-        if (![Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Control, Qt.Key_Space].includes(event.key))
+        if (![Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Control, Qt.Key_Space].includes(
+                    event.key))
             keyboardSetRevision = null;
         if (arrowRepeat.consume(event)) {
             event.accepted = true;
@@ -3425,8 +3446,8 @@ FocusScope {
             break;
         case Qt.Key_H:
             // K-14: both chords use the same persistent folder setting.
-            if (event.modifiers !== Qt.ControlModifier &&
-                    event.modifiers !== (Qt.ControlModifier | Qt.ShiftModifier))
+            if (event.modifiers !== Qt.ControlModifier && event.modifiers !== (Qt.ControlModifier
+                                                                               | Qt.ShiftModifier))
                 return;
             if (event.isAutoRepeat) {
                 event.accepted = true;
@@ -3699,6 +3720,19 @@ FocusScope {
         }
     }
     function showKeyboardContext() {
+        if (switching || externalModalOpen || newFolderEditing || activeDirectoryModel.busy)
+            return;
+        // The palette and remapped shortcuts bypass FolderTree.handleKey.
+        // Flat row numbers cannot address children of expanded directories.
+        if (treeActive) {
+            if (readyTreeItem?.rows.length)
+                readyTreeItem.keyboardContext();
+            else if (readyTreeItem)
+                showContext(-1, false, 0, 0);
+            return;
+        }
+        if ((columnsActive || galleryActive) && !loader.item)
+            return;
         const projected = columnsActive || galleryActive ? loader.item.currentIndex : cursorRow;
         let target = Math.max(0, projected);
         if (activeDirectoryModel.selectedCount && !activeDirectoryModel.isRowSelected(target)) {
@@ -3898,8 +3932,9 @@ FocusScope {
         if (!writableLocation || !pasteEnabled)
             return;
         closeContextMenus();
-        pasteModes.popup(Math.max(0, (width - pasteModes.width) / 2),
-                         Math.max(0, (height - pasteModes.height) / 2));
+        pasteModes.popup(Math.max(0, (width - pasteModes.width) / 2), Math.max(0, (height
+                                                                                   - pasteModes.height)
+                                                                               / 2));
         pasteModes.currentIndex = 0;
         pasteModes.itemAt(0).forceActiveFocus(Qt.ShortcutFocusReason);
     }
@@ -4294,13 +4329,13 @@ FocusScope {
     }
     function chooseTemplate() {
         const owner = activeDirectoryModel;
-        if (!owner || owner.busy || owner.creatingDirectory || newFolderEditing ||
-                externalModalOpen || owner.volumeReadOnly || !localTemplateTarget)
+        if (!owner || owner.busy || owner.creatingDirectory || newFolderEditing
+                || externalModalOpen || owner.volumeReadOnly || !localTemplateTarget)
             return;
         const picker = templatePickerFactory.createObject(root, {
-            owner: owner,
-            directory: owner.location
-        });
+                                                              owner: owner,
+                                                              directory: owner.location
+                                                          });
         if (picker)
             picker.open();
     }
@@ -4310,10 +4345,13 @@ FocusScope {
         required property string directory
         property string key: ""
         property string suggested: ""
-        readonly property var catalog: owner && owner.templateChoices.length ?
-                                               JSON.parse(owner.templateChoices) : ({state: "loading"})
-        readonly property bool validScope: owner && owner === root.activeDirectoryModel &&
-                                           owner.location === directory && root.visible
+        readonly property var catalog: owner && owner.templateChoices.length ? JSON.parse(
+                                                                                   owner.templateChoices) :
+                                                                               ({
+                                                                                    state: "loading"
+                                                                                })
+        readonly property bool validScope: owner && owner === root.activeDirectoryModel
+                                           && owner.location === directory && root.visible
         onValidScopeChanged: if (!validScope && visible)
                                  close()
         onAboutToShow: owner.loadTemplates()
@@ -4325,7 +4363,7 @@ FocusScope {
         }
         onClosed: {
             if (validScope && key.length)
-                root.beginCreation(true, key, suggested);
+                root.beginCreationWithTemplate(true, key, suggested);
             else if (validScope)
                 root.forceActiveFocus();
             destroy();
@@ -4398,7 +4436,8 @@ FocusScope {
                         case "limit":
                             return qsTr("The templates folder contains more than 4096 entries.");
                         default:
-                            return qsTr("Add a regular file to your Templates folder to use it here.");
+                            return qsTr(
+                                        "Add a regular file to your Templates folder to use it here.");
                         }
                     }
                     textFormat: Text.PlainText
@@ -4420,22 +4459,26 @@ FocusScope {
         }
     }
     function beginNewFolder() {
-        beginCreation(false);
+        beginCreationWithTemplate(false);
     }
     function beginNewFile() {
-        beginCreation(true);
+        beginCreationWithTemplate(true);
     }
     function beginGroupSelection() {
         if (!canGroupSelection)
             return;
         const captured = selectionSourcesJson();
         if (!captured || captured === "[]") {
-            transferProblem(qsTranslate("HicsFileManager", "The selection could not be captured. Select the files again."));
+            transferProblem(qsTranslate("HicsFileManager",
+                                        "The selection could not be captured. Select the files again."));
             return;
         }
-        beginCreation(false, "", "", captured);
+        beginCreationWithTemplate(false, "", "", captured);
     }
-    function beginCreation(file, key = "", suggested = "", group = "") {
+    function beginCreation(file) {
+        return beginCreationWithTemplate(file);
+    }
+    function beginCreationWithTemplate(file, key = "", suggested = "", group = "") {
         if (!writableLocation)
             return;
         const owner = activeDirectoryModel;
@@ -4619,7 +4662,7 @@ FocusScope {
         cancelPendingOpen(false);
     }
     onNewFolderEditingChanged: if (!newFolderEditing) {
-        groupingSnapshot = "";
+                                   groupingSnapshot = "";
                                    newFileMode = false;
                                    ++entryEditGeneration;
                                    outsideRenamePress = null;

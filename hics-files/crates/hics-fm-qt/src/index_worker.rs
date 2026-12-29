@@ -17,11 +17,24 @@ pub(super) type Request = Option<(String, Option<String>, bool)>;
 
 /// Dispatch internal index jobs before starting Qt or the shared runtime.
 pub fn index_process(paths: Option<&crate::SearchPaths>) -> Option<bool> {
-    let mut args = std::env::args_os().skip(1);
+    dispatch(std::env::args_os().skip(1), || paths.is_some_and(|p| work(p).is_ok()))
+}
+
+/// Resolve the standalone search profile only for a valid worker invocation.
+pub fn index_process_from_environment() -> Option<bool> {
+    dispatch(std::env::args_os().skip(1), || {
+        crate::SearchPaths::from_environment().is_ok_and(|paths| work(&paths).is_ok())
+    })
+}
+
+fn dispatch(
+    mut args: impl Iterator<Item = std::ffi::OsString>,
+    run: impl FnOnce() -> bool,
+) -> Option<bool> {
     if args.next().is_none_or(|a| a != FLAG) {
         return None;
     }
-    Some(args.next().is_none() && paths.is_some_and(|p| work(p).is_ok()))
+    Some(args.next().is_none() && run())
 }
 
 fn work(paths: &crate::SearchPaths) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -178,6 +191,24 @@ async fn finish_worker(child: &mut tokio::process::Child, token: &CancellationTo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_valid_index_worker_resolves_profile() {
+        for (args, expected) in [
+            (vec![], None),
+            (vec!["--smoke-test"], None),
+            (vec![FLAG, "extra"], Some(false)),
+            (vec![FLAG], Some(true)),
+        ] {
+            let mut called = false;
+            let result = dispatch(args.into_iter().map(std::ffi::OsString::from), || {
+                called = true;
+                true
+            });
+            assert_eq!(result, expected);
+            assert_eq!(called, expected == Some(true));
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn cancellation_interrupts_exit_grace() -> Result<(), Box<dyn std::error::Error>> {
         let mut child =

@@ -12,7 +12,8 @@ pub(crate) struct Saved {
     pub path: PathBuf,
     pub durability_warning: Option<String>,
 }
-struct Limited<W> {
+struct Limited<'a, W> {
+    cancelled: &'a dyn Fn() -> bool,
     writer: W,
     remaining: usize,
 }
@@ -22,8 +23,9 @@ pub(crate) struct Loaded {
     pub summary: String,
     pub path: PathBuf,
 }
-impl<W: Write> Write for Limited<W> {
+impl<W: Write> Write for Limited<'_, W> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        checkpoint(self.cancelled)?;
         if bytes.len() > self.remaining {
             return Err(io::Error::other(crate::model::message("report_limit", &[]).to_string()));
         }
@@ -32,15 +34,37 @@ impl<W: Write> Write for Limited<W> {
         Ok(written)
     }
     fn flush(&mut self) -> io::Result<()> {
+        checkpoint(self.cancelled)?;
         self.writer.flush()
     }
 }
+fn checkpoint(cancelled: &dyn Fn() -> bool) -> io::Result<()> {
+    if cancelled() {
+        // Interrupted would make write_all retry an already cancelled request.
+        return Err(io::Error::other(
+            crate::model::message("operation_cancelled", &[]).to_string(),
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
 pub(crate) fn save(report: &Value, directory: &Path) -> io::Result<Saved> {
+    save_until(report, directory, &|| false)
+}
+
+pub(crate) fn save_until(
+    report: &Value,
+    directory: &Path,
+    cancelled: &dyn Fn() -> bool,
+) -> io::Result<Saved> {
+    checkpoint(cancelled)?;
     match DirBuilder::new().recursive(true).mode(0o700).create(directory) {
         Ok(()) => {},
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {},
         Err(error) => return Err(error),
     }
+    checkpoint(cancelled)?;
     let metadata = fs::symlink_metadata(directory)?;
     if !metadata.is_dir()
         || metadata.file_type().is_symlink()
@@ -51,18 +75,22 @@ pub(crate) fn save(report: &Value, directory: &Path) -> io::Result<Saved> {
             crate::model::message("report_private", &[]).to_string(),
         ));
     }
+    checkpoint(cancelled)?;
     let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
     {
-        let mut writer = Limited {
-            writer: BufWriter::with_capacity(64 * 1024, temporary.as_file_mut()),
-            remaining: MAX_BYTES,
-        };
+        let mut writer = BufWriter::with_capacity(
+            64 * 1024,
+            Limited { writer: temporary.as_file_mut(), remaining: MAX_BYTES, cancelled },
+        );
         serde_json::to_writer_pretty(&mut writer, report).map_err(io::Error::other)?;
         writer.write_all(b"\n")?;
         writer.flush()?;
     }
+    checkpoint(cancelled)?;
     temporary.as_file().sync_all()?;
     let path = directory.join("last-copy-report.json");
+    // After publication report the actual durability result even if cancellation arrives.
+    checkpoint(cancelled)?;
     temporary.persist(&path).map_err(|error| error.error)?;
     let durability_warning =
         File::open(directory).and_then(|file| file.sync_all()).err().map(|error| error.to_string());
@@ -71,9 +99,34 @@ pub(crate) fn save(report: &Value, directory: &Path) -> io::Result<Saved> {
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
+#[cfg(test)]
+pub(crate) fn load(directory: &Path) -> io::Result<Option<Loaded>> {
+    load_until(directory, &|| false)
+}
+
+struct CheckedReader<'a> {
+    file: io::Take<File>,
+    stopped: bool,
+    cancelled: &'a dyn Fn() -> bool,
+}
+
+impl Read for CheckedReader<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        // A decoder may read again while locating an error. Cancellation is
+        // terminal for this load, even if the callback is an edge trigger.
+        self.stopped = self.stopped || (self.cancelled)();
+        checkpoint(&|| self.stopped)?;
+        self.file.read(buf)
+    }
+}
+
 /// Open a private direct directory and its fixed leaf without following leaf symlinks.
 /// O_NONBLOCK prevents a replaced FIFO from blocking before metadata validation.
-pub(crate) fn load(directory: &Path) -> io::Result<Option<Loaded>> {
+pub(crate) fn load_until(
+    directory: &Path,
+    cancelled: &dyn Fn() -> bool,
+) -> io::Result<Option<Loaded>> {
+    checkpoint(cancelled)?;
     let dir = match fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
@@ -89,6 +142,7 @@ pub(crate) fn load(directory: &Path) -> io::Result<Option<Loaded>> {
     if metadata.uid() != uid || metadata.permissions().mode() & 0o077 != 0 {
         return Err(invalid(&crate::model::message("report_owner", &[]).to_string()));
     }
+    checkpoint(cancelled)?;
     let file = match hics_fm_backend_local::linux::open_report(&dir, c"last-copy-report.json") {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -101,16 +155,23 @@ pub(crate) fn load(directory: &Path) -> io::Result<Option<Loaded>> {
     if metadata.len() > MAX_BYTES as u64 {
         return Err(invalid(&crate::model::message("report_size", &[]).to_string()));
     }
-    let mut bytes = Vec::new();
-    file.take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes)?;
-    if bytes.len() > MAX_BYTES {
+    let mut input =
+        CheckedReader { file: file.take(MAX_BYTES as u64 + 1), stopped: false, cancelled };
+    let reader = io::BufReader::with_capacity(64 * 1024, &mut input);
+    let report: Value = serde_json::from_reader(reader).map_err(io::Error::other)?;
+    if input.file.limit() == 0 {
         return Err(invalid(&crate::model::message("report_size", &[]).to_string()));
     }
-    let report: Value = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
-    let summary = validate(&report)?;
+    checkpoint(cancelled)?;
+    let summary = validate_until(&report, cancelled)?;
+    checkpoint(cancelled)?;
     Ok(Some(Loaded { report, summary, path: directory.join("last-copy-report.json") }))
 }
+#[cfg(test)]
 fn validate(report: &Value) -> io::Result<String> {
+    validate_until(report, &|| false)
+}
+fn validate_until(report: &Value, cancelled: &dyn Fn() -> bool) -> io::Result<String> {
     use hics_fm_core::Uri;
     use std::collections::HashSet;
     if report.get("format").and_then(Value::as_str) != Some("hics-copy-report")
@@ -141,6 +202,7 @@ fn validate(report: &Value) -> io::Result<String> {
     };
     let mut sources = HashSet::new();
     for source in requested {
+        checkpoint(cancelled)?;
         if !sources.insert(canonical(source)?) {
             return Err(invalid(&crate::model::message("report_duplicate", &[]).to_string()));
         }
@@ -149,6 +211,7 @@ fn validate(report: &Value) -> io::Result<String> {
     let (mut copied, mut failed, mut warnings) = (0_u64, 0_u64, 0_u64);
     let mut step_count = 0_usize;
     for row in rows {
+        checkpoint(cancelled)?;
         let uri = canonical(row.get("uri").unwrap_or(&Value::Null))?;
         if !sources.contains(&uri) || !processed.insert(uri) {
             return Err(invalid(&crate::model::message("report_mismatch", &[]).to_string()));
@@ -205,6 +268,7 @@ fn validate(report: &Value) -> io::Result<String> {
                 return Err(invalid(&crate::model::message("report_many_steps", &[]).to_string()));
             }
             for step in steps {
+                checkpoint(cancelled)?;
                 canonical(step.get("targetUri").unwrap_or(&Value::Null))?;
                 let id = step.get("operationId").and_then(|v| v.as_str()).ok_or_else(|| {
                     invalid(&crate::model::message("report_missing_id", &[]).to_string())
@@ -279,6 +343,64 @@ mod tests {
                 {"uri":"file:///source/cancelled","name":"cancelled","detail":"cancelled","status":"cancelled"}],
             "summary":{"phase":4,"total":3,"processed":2,"copied":1,"failed":0,"warnings":1,"unprocessed":1,"error":"cancelled"}})
     }
+    #[test]
+    fn report_reader_retry_after_cancellation_cannot_advance_file() -> io::Result<()> {
+        use std::{cell::Cell, io::Seek};
+        let mut file = tempfile::tempfile()?;
+        file.write_all(b"firstsecond")?;
+        file.rewind()?;
+        let checks = Cell::new(0);
+        let cancelled = || {
+            checks.set(checks.get() + 1);
+            checks.get() == 2
+        };
+        let mut reader =
+            CheckedReader { file: file.take(11), stopped: false, cancelled: &cancelled };
+        let mut bytes = [0; 5];
+        reader.read_exact(&mut bytes)?;
+        assert_eq!(&bytes, b"first");
+        for attempt in 1..=2 {
+            let result = reader.read(&mut bytes);
+            assert_eq!(
+                reader.file.get_mut().stream_position()?,
+                5,
+                "advanced on attempt {attempt}"
+            );
+            assert_eq!(reader.file.limit(), 6);
+            assert_eq!(&bytes, b"first");
+            assert!(result.is_err(), "cancelled read succeeded on attempt {attempt}");
+        }
+        assert_eq!(checks.get(), 2);
+        Ok(())
+    }
+    #[test]
+    fn report_load_cancellation_stops_read_validation_and_allows_retry()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let directory = root.path().join("reports");
+        let mut report = valid_report();
+        report["padding"] = json!("x".repeat(150_000));
+        let saved = save(&report, &directory)?;
+        let bytes = fs::read(&saved.path)?;
+        let count = std::cell::Cell::new(0);
+        let hit = |stop| {
+            count.set(count.get() + 1);
+            count.get() == stop
+        };
+        let loaded = load_until(&directory, &|| hit(0))?.ok_or("missing")?;
+        assert_eq!(loaded.report, report);
+        let total = count.get();
+        assert!(total >= 13, "missing block or row checkpoints");
+        for stop in 1..=total {
+            count.set(0);
+            assert!(load_until(&directory, &|| hit(stop)).is_err(), "published at step {stop}");
+            assert_eq!(count.get(), stop, "continued after cancellation");
+        }
+        assert_eq!(fs::read(saved.path)?, bytes);
+        assert_eq!(load(&directory)?.ok_or("missing retry")?.report, report);
+        Ok(())
+    }
+
     #[test]
     fn load_roundtrip_preserves_raw_records_and_sanitizes_summary()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -456,6 +578,39 @@ mod tests {
         assert_eq!(fs::read_dir(directory)?.count(), 1);
         Ok(())
     }
+    #[test]
+    fn report_export_cancellation_preserves_previous_snapshot()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::cell::Cell;
+
+        let root = tempfile::tempdir()?;
+        let directory = root.path().join("reports");
+        let saved = save(&json!({"old":true}), &directory)?;
+        let before = fs::read(&saved.path)?;
+        let report = json!({"new":"x".repeat(128 * 1024)});
+        let checks = Cell::new(0);
+        let reference = root.path().join("reference");
+        save_until(&report, &reference, &|| {
+            checks.set(checks.get() + 1);
+            false
+        })?;
+        let total = checks.get();
+        assert!(total >= 6, "missing export checkpoints: {total}");
+        for stop in 1..=total {
+            checks.set(0);
+            let result = save_until(&report, &directory, &|| {
+                checks.set(checks.get() + 1);
+                checks.get() >= stop
+            });
+            assert!(result.is_err(), "published at cancellation checkpoint {stop}");
+            assert_eq!(fs::read(&saved.path)?, before);
+            assert_eq!(fs::read_dir(&directory)?.count(), 1);
+        }
+        save(&report, &directory)?;
+        assert_eq!(serde_json::from_slice::<Value>(&fs::read(saved.path)?)?, report);
+        Ok(())
+    }
+
     #[test]
     fn unsafe_directory_and_failed_budget_never_replace_previous_report()
     -> Result<(), Box<dyn std::error::Error>> {

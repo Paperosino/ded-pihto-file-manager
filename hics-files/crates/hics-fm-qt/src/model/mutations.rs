@@ -689,7 +689,7 @@ impl qobject::FolderModel {
                 }
                 if model.rust().generation == generation && (done > 0 || source_may_have_changed) {
                     if model.rust().busy || model.rust().refreshing {
-                        model.as_mut().rust_mut().refresh_pending = true;
+                        model.as_mut().rust_mut().refresh_pending = refresh::Pending::Required;
                     } else {
                         model.as_mut().refresh();
                     }
@@ -756,7 +756,7 @@ impl qobject::FolderModel {
                 // A namespace change may have completed before the worker failed.
                 if model.rust().generation == generation {
                     if model.rust().busy || model.rust().refreshing {
-                        model.as_mut().rust_mut().refresh_pending = true;
+                        model.as_mut().rust_mut().refresh_pending = refresh::Pending::Required;
                     } else {
                         model.as_mut().refresh();
                     }

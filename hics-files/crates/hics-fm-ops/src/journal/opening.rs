@@ -1,29 +1,51 @@
 //! Opening for journal.
 use super::*;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Access {
+    Create,
+    Existing,
+    Snapshot,
+    Startup,
+}
+
 impl Journal {
     /// Open an existing parent directory and an owner-only, no-follow journal file.
     /// Takes an exclusive nonblocking advisory lock for this descriptor's lifetime.
     /// # Errors: returns an error when the operation fails.
     #[must_use = "handle the opened resource or propagate the failure"]
     pub fn open(path: &Path, limits: Limits) -> Result<Self, JournalError> {
-        Self::open_mode(path, limits, true, true)
+        Self::open_mode(path, limits, Access::Create)
     }
     /// # Errors: returns an error when the operation fails.
     /// Inspect an existing journal under exclusive ownership checks without creating or appending.
     pub fn open_existing(path: &Path, limits: Limits) -> Result<Self, JournalError> {
-        Self::open_mode(path, limits, false, true)
+        Self::open_mode(path, limits, Access::Existing)
     }
     /// # Errors: returns an error when the operation fails.
     pub(crate) fn open_snapshot(path: &Path, limits: Limits) -> Result<Self, JournalError> {
-        Self::open_mode(path, limits, false, false)
+        Self::open_mode(path, limits, Access::Snapshot)
     }
-    fn open_mode(
+    // Keep the exclusive lock from replay through candidate selection. Only
+    // grant write access after the same parent barrier as a normal reopen.
+    pub(crate) fn open_startup(
         path: &Path,
         limits: Limits,
-        create: bool,
-        write_access: bool,
-    ) -> Result<Self, JournalError> {
+        select: impl FnOnce(&Self) -> Vec<OpId>,
+    ) -> Result<(Self, Vec<OpId>), JournalError> {
+        let mut journal = Self::open_mode(path, limits, Access::Startup)?;
+        let candidates = select(&journal);
+        if !candidates.is_empty() {
+            check_named_file(&journal.file, &journal.directory, &journal.name)?;
+            journal.directory.sync_all()?;
+            journal.read_only = false;
+        }
+        Ok((journal, candidates))
+    }
+
+    fn open_mode(path: &Path, limits: Limits, access: Access) -> Result<Self, JournalError> {
+        let create = access == Access::Create;
+        let write_access = access != Access::Snapshot;
         if !path.is_absolute()
             || limits.record_bytes == 0
             || limits.record_bytes > limits.bytes
@@ -76,10 +98,11 @@ impl Journal {
         // After flock the name must still identify the descriptor we locked.
         check_named_file(&file, &directory, &name)?;
         // Also sync on reopen: a prior creation may have failed its directory sync.
-        if write_access {
+        let read_only = matches!(access, Access::Snapshot | Access::Startup);
+        if !read_only {
             directory.sync_all()?;
         }
-        file.seek(SeekFrom::Start(0))?;
+        // open_leaf returns a fresh descriptor. O_APPEND only positions writes.
         let mut bytes = Vec::new();
         (&mut file)
             .take(u64::try_from(limits.bytes).map_err(|_| JournalError::Capacity)? + 1)
@@ -102,7 +125,7 @@ impl Journal {
             pending_storage: std::collections::BTreeSet::new(),
             tail_offset: None,
             poisoned: false,
-            read_only: !write_access,
+            read_only,
             reservations: BTreeMap::new(),
         };
         let mut offset = 0;
@@ -161,4 +184,50 @@ pub(super) fn check_named_file(
         return Err(JournalError::UnsafeFile);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_rechecks_name_before_cleanup() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("journal");
+        let replacement = root.path().join("replacement");
+        drop(Journal::open(&path, Limits::default())?);
+        drop(Journal::open(&replacement, Limits::default())?);
+        let candidate = OpId::new()?;
+        let mut swapped = None;
+        let result = Journal::open_startup(&path, Limits::default(), |_| {
+            swapped = Some(std::fs::rename(&replacement, &path));
+            vec![candidate]
+        });
+        swapped.ok_or("selection did not run")??;
+        assert!(
+            matches!(result, Err(JournalError::UnsafeFile)),
+            "startup authorized cleanup on a displaced journal descriptor"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn idle_startup_is_exclusive_and_read_only() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("journal");
+        drop(Journal::open(&path, Limits::default())?);
+        let (mut idle, _) = Journal::open_startup(&path, Limits::default(), |_| Vec::new())?;
+        assert!(
+            matches!(idle.sync_for_recovery(), Err(JournalError::ReadOnly)),
+            "idle startup must not authorize writes without the directory barrier"
+        );
+        assert!(
+            matches!(Journal::open_snapshot(&path, Limits::default()),
+                Err(JournalError::Io(e)) if e.kind() == std::io::ErrorKind::WouldBlock),
+            "candidate selection lost exclusive ownership"
+        );
+        drop(idle);
+        Journal::open_existing(&path, Limits::default())?.sync_for_recovery()?;
+        Ok(())
+    }
 }

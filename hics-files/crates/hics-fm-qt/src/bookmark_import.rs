@@ -40,7 +40,12 @@ impl Import {
         Ok(())
     }
 
+    #[cfg(test)]
     fn xbel(&mut self, data: &[u8]) -> io::Result<()> {
+        self.xbel_until(data, &|| Ok(()))
+    }
+
+    fn xbel_until(&mut self, data: &[u8], check: &dyn Fn() -> io::Result<()>) -> io::Result<()> {
         let mut reader = Reader::from_reader(data);
         reader.config_mut().expand_empty_elements = true;
         let mut depth = 0usize;
@@ -50,6 +55,7 @@ impl Import {
         let mut in_title = false;
         let malformed = || invalid("invalid places XBEL");
         loop {
+            check()?;
             match reader.read_event().map_err(|_| malformed())? {
                 Event::Start(node) => {
                     depth += 1;
@@ -115,13 +121,15 @@ impl Import {
     }
 }
 
-pub(super) fn read(config: &Path) -> io::Result<Import> {
+pub(super) fn read(config: &Path, check: &dyn Fn() -> io::Result<()>) -> io::Result<Import> {
+    check()?;
     let mut import = Import::default();
     if let Some(data) =
         crate::view_store::read_bounded(&config.join("gtk-3.0/bookmarks"), MAX_BYTES)?
     {
         for line in std::str::from_utf8(&data).map_err(|_| invalid("invalid GTK encoding"))?.lines()
         {
+            check()?;
             if line.trim().is_empty() || line.starts_with('#') {
                 continue;
             }
@@ -129,6 +137,7 @@ pub(super) fn read(config: &Path) -> io::Result<Import> {
             import.push(href, title)?;
         }
     }
+    check()?;
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(std::path::PathBuf::from)
         .filter(|p| p.is_absolute())
@@ -141,7 +150,7 @@ pub(super) fn read(config: &Path) -> io::Result<Import> {
         .ok_or_else(|| invalid("missing data directory"))?;
     if let Some(data) = crate::view_store::read_bounded(&base.join("user-places.xbel"), MAX_BYTES)?
     {
-        import.xbel(&data)?;
+        import.xbel_until(&data, check)?;
     }
     Ok(import)
 }
@@ -149,6 +158,29 @@ pub(super) fn read(config: &Path) -> io::Result<Import> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancelled_xbel_import_stops_between_records() -> io::Result<()> {
+        let data = br#"<xbel><bookmark href="file:///one"/><bookmark href="file:///two"/></xbel>"#;
+        let mut partial = Import::default();
+        let calls = std::cell::Cell::new(0);
+        let result = partial.xbel_until(data, &|| {
+            calls.set(calls.get() + 1);
+            if calls.get() == 4 {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            Ok(())
+        });
+        assert!(
+            matches!(result, Err(e) if e.kind() == io::ErrorKind::Interrupted),
+            "XBEL import continued past the first bookmark"
+        );
+        assert_eq!(partial.rows.len(), 1);
+        let mut fresh = Import::default();
+        fresh.xbel(data)?;
+        assert_eq!(fresh.rows.len(), 2);
+        Ok(())
+    }
 
     #[test]
     fn plain_doctype_empty_bookmark_and_encoded_leaf() -> io::Result<()> {

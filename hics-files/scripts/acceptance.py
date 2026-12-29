@@ -3,6 +3,7 @@
 import argparse
 import acceptance_cache as cachelib
 import grid_draw_oracle
+import cancel_admission
 import json
 import view_perf_oracle
 import os
@@ -63,8 +64,8 @@ def audit_keymap(stage, text):
     expected = {
         "script:keyboard-routes": ["PASS §13 application routes 105 106"],
         "script:keyboard-extended": [
-            "PASS §13 application routes 4 14 15 28 29 67 104 112",
-            "PASS §13 isolated Qt rows=87, keys=95, separate application rows=10, exceptions=29"],
+            "PASS §13 application routes 4 14 15 28 29 39 67 86 87 104 112",
+            "PASS §13 isolated Qt rows=95, keys=103, separate application rows=13, exceptions=18"],
     }
     if stage in expected:
         actual = [line for line in text.splitlines() if line.startswith("PASS §13")]
@@ -438,6 +439,19 @@ def audit_script(stage,text):
         exact_lines(text,["PASS F01 median threshold and verified profiles"])
     elif stage=="script:grouped-copy":
         exact_lines(text,["PASS automatic 401 files in 7 windows","PASS confirmed Undo removed 401 targets and preserved all originals"])
+    elif stage=="script:copy-mounts":
+        lines=text.splitlines()
+        for marker in ("verified OPS mixed sources vfat ntfs3", "verified vfat with two individual copies",
+                       "verified ntfs3 with two individual copies",
+                       "test native_sources_decline_before_local_prefix_and_resume_per_file ... ok",
+                       "test mixed_mounts_fall_back_to_individual_source_observations ... ok",
+                       "PASS copy_mounts_native ext4 vfat ntfs3"):
+            require(lines.count(marker)==1, f"missing or duplicate guest result: {marker}")
+        summaries=[line for line in lines if line.startswith("test result:")]
+        require(len(summaries)==2 and all(line.startswith("test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured;")
+                                           for line in summaries), "missing native or engine result")
+        require(not any(line.startswith(("SKIPPED ", "FAIL ", "FAIL:")) for line in lines),
+                "failed or skipped native mount probe")
     elif stage=="script:slow-copy":
         exact_lines(text,["INJECT destination fstatfs 12ms","PASS monotonic progress on slow destination",
                           "PASS confirmed Undo removed 401 targets and preserved all originals"])
@@ -1367,6 +1381,8 @@ def audit_script(stage,text):
              "REQ-UX-008","REQ-UX-025","REQ-VIEW-114")
         for key in ids:
             require(re.search(rf"^PASS {key}\b",text,re.M),f"keyboard/a11y missing PASS for {key}")
+    elif stage in cancel_admission.STAGES:
+        cancel_admission.audit(stage, text)
     else:
         raise ValueError(f"no evidence contract for {stage}")
 
@@ -1466,6 +1482,7 @@ def commands(out,binary,cases,selected,base):
     cargo=["--workspace","--locked","--offline"]
     visual=out/"visual"
     return {
+        **cancel_admission.commands(out, binary, cases, selected),
         "requirements":PY+["scripts/check-requirements.py"],
         "format":["cargo","fmt","--all","--","--check"],
         "clippy":["cargo","clippy",*cargo,"--all-targets","--","-D","warnings"],
@@ -1561,6 +1578,7 @@ def commands(out,binary,cases,selected,base):
         "script:view-perf":PY+["scripts/view-perf.py",binary,"--quick"],
         "script:copy-perf":PY+["scripts/test-copy-perf.py"],
         "script:grouped-copy":["bash","qa/folder-state/layout.sh",binary,out/"grouped-copy","grouped"],
+        "script:copy-mounts":PY+["scripts/copy_mounts_accept.py"],
         "script:slow-copy":["bash","qa/folder-state/layout.sh",binary,out/"slow-copy","slow"],
         "script:desktop-progress":PY+["scripts/test-desktop-progress.py",binary],
         "script:restore-notice":["bash","qa/folder-state/layout.sh",binary,out/"restore-notice","restore"],
@@ -1790,7 +1808,7 @@ def run_stage(argv,log,env):
             # A guest nested under the batch lock must inherit its open file
             # description. Never pass an unrelated descriptor to a stage.
             inherit = ()
-            if "scripts/test-mounted-network.sh" in argv:
+            if any(name in argv for name in ("scripts/test-mounted-network.sh", "scripts/copy_mounts_accept.py")):
                 try:
                     if Path("/proc/self/fd/9").samefile("/var/tmp/dpfm/qa.lock"):
                         inherit = (9,)
@@ -1895,6 +1913,11 @@ def execute(out,plans,selected,base,cache=None):
                     code=cache.capture(out,cases,pair,"en" if "OWNER" in cases else "ru",
                                        cmd,log,env,run_stage)
                 else:
+                    if stage == "clippy" and any("workspace" in p["stages"] for p in plans.values()):
+                        # Fail before rebuilding Qt. The workspace gate still runs all checks.
+                        early = out / "early-source.log"
+                        if run_stage(PY + ["scripts/check-test-suite.py", "--early"], early, env):
+                            raise ValueError(f"source checks failed before clippy, see {early}")
                     code=run_stage(cmd,log,env)
                 require(code==0,f"{stage}: exit {code}, see {log}")
                 if stage=="build":

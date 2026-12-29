@@ -16,10 +16,18 @@ Dialog {
     readonly property bool confirming: confirmEmpty.visible || purgeDialog.visible
                                        || conflictDialog.visible
     readonly property string accessibleName: qsTr("Trash")
-    readonly property string displayedError: trashModel.error === "trash_worker_failed"
-                                             ? qsTr("Trash operation failed. Refresh to check the result.")
-                                             : trashModel.error
+    readonly property string displayedError: trashModel.error === "trash_worker_failed" ? qsTr(
+                                                                                              "Trash operation failed. Refresh to check the result.") :
+                                                                                          trashModel.error
+    readonly property string clearTrashReason: trashModel.busy || trashModel.restoreActive
+                                               || trashModel.purgeActive || confirming ? qsTranslate(
+                                                                                             "HicsFileManager",
+                                                                                             "Wait for the current operation to finish") :
+                                                                                         trashModel.count
+                                                                                         > 0 ? "" :
+                                                                                               qsTr("The trash is empty.")
     property Item returnFocusItem
+    property var dispatcher: null
 
     readonly property var entries: {
         try {
@@ -82,6 +90,16 @@ Dialog {
             closeButton.forceActiveFocus();
         }
     }
+    function clearTrash() {
+        if (!opened) {
+            open();
+            return true;
+        }
+        if (clearTrashReason.length)
+            return false;
+        confirmEmpty.open();
+        return true;
+    }
     function focusNeighbourAfterRemoval(index) {
         if (!opened)
             return;
@@ -136,7 +154,10 @@ Dialog {
             panel.listingReady(trashModel.count, panel.displayedError);
         }
     }
-    onAboutToHide: awaitingListing = false
+    onAboutToHide: {
+        awaitingListing = false;
+        trashModel.cancelListing();
+    }
     onOpened: {
         awaitingListing = true;
         trashModel.refresh();
@@ -239,7 +260,8 @@ Dialog {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.space2XL
             Layout.rightMargin: Theme.space2XL
-            visible: trashModel.purgeActive || (!trashModel.busy && trashModel.purgeCancelled && trashModel.purgeTotal > trashModel.purgeDone)
+            visible: trashModel.purgeActive || (!trashModel.busy && trashModel.purgeCancelled
+                                                && trashModel.purgeTotal > trashModel.purgeDone)
             Label {
                 id: purgeProgress
                 objectName: "trashPurgeProgress"
@@ -249,14 +271,18 @@ Dialog {
                 wrapMode: Text.Wrap
                 color: Theme.mOnSurface
                 //: %1 is the number of confirmed deletions and %2 the number originally requested.
-                readonly property string summary: (trashModel.purgeCancelled
-                       //: %1 is the number of confirmed deletions and %2 the number originally requested.
-                       ? (trashModel.purgeActive ? qsTr("Stopping… Deleted %1 of %2")
-                                                 //: %1 is the number of confirmed deletions and %2 the number originally requested.
-                                                 : qsTr("Stopped. Deleted %1 of %2"))
-                       //: %1 is the number of confirmed deletions and %2 the number originally requested.
-                       : qsTr("Deleted %1 of %2")).arg(trashModel.purgeDone).arg(trashModel.purgeTotal)
-                readonly property string notice: qsTr("Cancellation stops before the next item. The current item may still be deleted.")
+                readonly property string summary: (trashModel.purgeCancelled ?
+                                                       //: %1 is the number of confirmed deletions and %2 the number originally requested.
+                                                       (trashModel.purgeActive ? qsTr(
+                                                                                     "Stopping… Deleted %1 of %2") :
+                                                                                 //: %1 is the number of confirmed deletions and %2 the number originally requested.
+                                                                                 qsTr("Stopped. Deleted %1 of %2")) :
+                                                       //: %1 is the number of confirmed deletions and %2 the number originally requested.
+                                                       qsTr("Deleted %1 of %2")).arg(
+                                                      trashModel.purgeDone).arg(
+                                                      trashModel.purgeTotal)
+                readonly property string notice: qsTr(
+                                                     "Cancellation stops before the next item. The current item may still be deleted.")
                 text: trashModel.purgeActive ? [summary, notice].join("\n") : summary
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
@@ -278,8 +304,9 @@ Dialog {
             implicitHeight: restoreRow.implicitHeight + 2 * Theme.spaceS
             radius: Theme.blobLargeRadius
             color: Theme.primaryContainer
-            visible: (trashModel.restoreActive && (panel.showRestoreProgress || trashModel.restoreStopping))
-                     || (!trashModel.busy && trashModel.restoreCancelled)
+            visible: (trashModel.restoreActive && (panel.showRestoreProgress
+                                                   || trashModel.restoreStopping)) || (
+                         !trashModel.busy && trashModel.restoreCancelled)
             RowLayout {
                 id: restoreRow
                 anchors.fill: parent
@@ -300,9 +327,10 @@ Dialog {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: Theme.onPrimaryContainer
-                    text: !trashModel.restoreActive ? qsTr("Restore cancelled.")
-                          : trashModel.restoreStopping ? qsTr("Stopping… The item may still be restored.")
-                          : qsTr("Restoring from Trash…")
+                    text: !trashModel.restoreActive ? qsTr("Restore cancelled.") :
+                                                      trashModel.restoreStopping ? qsTr(
+                                                                                       "Stopping… The item may still be restored.") :
+                                                                                   qsTr("Restoring from Trash…")
                     Accessible.role: Accessible.StaticText
                     Accessible.name: text
                 }
@@ -317,10 +345,15 @@ Dialog {
             }
         }
 
-        BusyIndicator {
-            Layout.alignment: Qt.AlignHCenter
-            running: visible && !Motion.reduced
+        Label {
+            objectName: "trashListingStatus"
+            Layout.fillWidth: true
             visible: trashModel.busy && !trashModel.purgeActive && !trashModel.restoreActive
+            text: qsTranslate("SearchDialog", "Loading…")
+            color: Theme.mOnSurfaceVariant
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.StaticText
         }
 
         ScrollView {
@@ -472,9 +505,14 @@ Dialog {
             }
             ToolbarButton {
                 // Emptying the trash is destructive and needs the confirmation dialog;
-                // toggling a label alone left the action with no effect at all.
+                // arming the confirmation keeps the keyboard and pointer routes on one path.
                 id: emptyButton
-                onClicked: confirmEmpty.open()
+                onClicked: {
+                    if (panel.dispatcher)
+                        panel.dispatcher.dispatch("clearTrash");
+                    else
+                        panel.clearTrash();
+                }
                 objectName: "trashEmptyButton"
                 text: qsTr("Empty the trash…")
                 symbol: "delete_forever"
