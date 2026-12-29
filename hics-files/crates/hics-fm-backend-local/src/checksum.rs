@@ -10,13 +10,15 @@ pub async fn checksum_crc32c(
     expected: LocalIdentity,
     cx: OpContext,
 ) -> Result<u32, VfsError> {
-    crate::blocking::run_read(cx, move |worker| compute(&uri, expected, worker, || {})).await
+    crate::blocking::run_read(cx, move |worker| compute(&uri, expected, worker, |_| {}, || {}))
+        .await
 }
 
 fn compute(
     uri: &Uri,
     expected: LocalIdentity,
     cx: &OpContext,
+    mut after_block: impl FnMut(usize),
     after_read: impl FnOnce(),
 ) -> Result<u32, VfsError> {
     cx.check()?;
@@ -54,6 +56,7 @@ fn compute(
         }
         digest.update(buf.get(..count).ok_or_else(changed)?);
         left -= count as u64;
+        after_block(count);
     }
     cx.check()?;
     if file.read(&mut [0u8; 1]).map_err(error)? != 0 {
@@ -87,15 +90,41 @@ mod tests {
                 .observe(Follow::NoFollow, StatSync::Refresh)?
                 .local_identity
                 .ok_or("identity")?;
-            assert_eq!(compute(&uri, id, &cx, || {})?, expected, "CRC32C {data}");
+            assert_eq!(compute(&uri, id, &cx, |_| {}, || {})?, expected, "CRC32C {data}");
             let stop = OpContext::new(hics_fm_core::DirGeneration(1));
             stop.cancellation.cancel();
             assert!(
-                matches!(compute(&uri, id, &stop, || {}), Err(VfsError::Cancelled)),
+                matches!(compute(&uri, id, &stop, |_| {}, || {}), Err(VfsError::Cancelled)),
                 "cancelled before reading"
             );
             assert_eq!(fs::read(&path)?, data.as_bytes());
         }
+        let data = vec![0x5a; 256 * 1024];
+        fs::write(&path, &data)?;
+        let id = EntryPath::new(uri.local_bytes())?
+            .observe(Follow::NoFollow, StatSync::Refresh)?
+            .local_identity
+            .ok_or("identity")?;
+        let mut blocks = Vec::new();
+        let stop = cx.child();
+        let result = compute(
+            &uri,
+            id,
+            &stop,
+            |count| {
+                blocks.push(count);
+                stop.cancellation.cancel();
+            },
+            || {},
+        );
+        assert!(matches!(result, Err(VfsError::Cancelled)), "mid-stream: {result:?}");
+        assert_eq!(blocks, [128 * 1024], "read past first block after cancellation");
+        assert!(cx.check().is_ok(), "child cancellation escaped to parent");
+        assert_eq!(
+            compute(&uri, id, &cx, |_| {}, || {})?,
+            crc::Crc::<u32>::new(&crc::CRC_32_ISCSI).checksum(&data),
+            "uncancelled control must include both blocks"
+        );
         Ok(())
     }
 
@@ -111,10 +140,16 @@ mod tests {
             .local_identity
             .ok_or("identity")?;
         let saved = dir.path().join("saved");
-        let outcome = compute(&uri, id, &cx, || {
-            assert!(fs::rename(&path, &saved).is_ok(), "retain inode");
-            assert!(fs::write(&path, b"replaced").is_ok(), "replace with same size");
-        });
+        let outcome = compute(
+            &uri,
+            id,
+            &cx,
+            |_| {},
+            || {
+                assert!(fs::rename(&path, &saved).is_ok(), "retain inode");
+                assert!(fs::write(&path, b"replaced").is_ok(), "replace with same size");
+            },
+        );
         assert!(
             matches!(outcome, Err(VfsError::SourceChanged { .. })),
             "replacement cannot inherit digest"
@@ -122,7 +157,7 @@ mod tests {
         fs::remove_file(&path)?;
         std::os::unix::fs::symlink(&saved, &path)?;
         assert!(
-            matches!(compute(&uri, id, &cx, || {}), Err(VfsError::SourceChanged { .. })),
+            matches!(compute(&uri, id, &cx, |_| {}, || {}), Err(VfsError::SourceChanged { .. })),
             "never follow substituted link"
         );
         Ok(())
