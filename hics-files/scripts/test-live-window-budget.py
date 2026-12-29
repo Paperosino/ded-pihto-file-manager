@@ -50,7 +50,7 @@ class CombinedBudget(unittest.TestCase):
             warmups.append(dict(rows=n, navigation=nav, start_ns=start, end_ns=previous))
             for _ in range(30):
                 start = previous + 1
-                row = dict(rows=n, navigation=nav, graphics_api="opengl", platform="wayland",
+                row = dict(rss_kib=81920, final_kib=82432, rows=n, navigation=nav, graphics_api="opengl", platform="wayland",
                            gl_renderer="fixture", output=output, window_dpr=1.0, qt_version=output["qt"],
                            exec_ns=start, first_swap_ns=start + 60_000_000, swap_ms=60, ready_ms=80,
                            quit_requested_ns=start + 300_000_000, exit_observed_ns=start + 310_000_000,

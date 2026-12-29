@@ -25,7 +25,8 @@ class Budgets(unittest.TestCase):
             with self.assertRaises(ValueError):
                 workflow(broken)
 
-    def test_ci_exit_and_artifact(self):
+    @patch.object(runner, "revision", return_value={"sha": "a"*40, "dirty": False})
+    def test_ci_exit_and_artifact(self, revision):
         # Drive main(), not just the arithmetic helper. No measurements are invented in CI.
         runner.disk(Path(os.environ["TMPDIR"]))
         with tempfile.TemporaryDirectory() as tmp:
@@ -34,6 +35,8 @@ class Budgets(unittest.TestCase):
                 with patch.object(runner, "collect", return_value=(BUDGET, [])):
                     runner.main()
                 self.assertEqual({r["verdict"] for r in json.loads(out.read_text())["results"].values()}, {"pass"})
+                runner.verify_candidate(json.loads(out.read_text()), "a"*40)
+                self.assertEqual(revision.call_count, 2)
                 for key in BUDGET:
                     for missing in (False, True):
                         out.unlink()
@@ -49,6 +52,67 @@ class Budgets(unittest.TestCase):
                         self.assertEqual(rows[key]["verdict"], "missing" if missing else "fail")
                         self.assertEqual(sum(r["verdict"] == "pass" for r in rows.values()), 12)
 
+    def test_candidate_rejects_stale_incomplete_or_forged_evidence(self):
+        sha = "a"*40
+        profile = dict(sha=sha, dirty=False)
+        data = dict(runner.report(BUDGET, []), profile=profile)
+        runner.verify_candidate(data, sha)
+        for candidate in (None, sha[:-1], "x"*40, "b"*40):
+            with self.subTest(candidate=candidate), self.assertRaises(ValueError):
+                runner.verify_candidate(data, candidate)
+        for name, value in (("cache", 5.5), ("watch", 2.5), ("ext4-100000", 10000000)):
+            impossible = dict(runner.report(BUDGET | {name: value}, []), profile=profile)
+            with self.assertRaises(ValueError):
+                runner.verify_candidate(impossible, sha)
+        rows = data["results"]
+        for change in (dict(profile=None), dict(profile=dict(profile, dirty=True)),
+                       dict(profile=dict(profile, dirty=0)), dict(errors=["watch failed"]),
+                       dict(tolerance_percent=16), dict(results={}), dict(results=dict(rows, extra={}))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                runner.verify_candidate(dict(data, **change), sha)
+        for fields in (dict(sample=True), dict(sample=None), dict(verdict="fail"),
+                       dict(sample=BUDGET["first"]*2), dict(budget=1)):
+            with patch.dict(rows["first"], fields), self.assertRaises(ValueError):
+                runner.verify_candidate(data, sha)
+
+    def test_verify_candidate_reads_only_existing_report(self):
+        sha = "a"*40
+        data = dict(runner.report(BUDGET, []), profile=dict(sha=sha, dirty=False))
+        with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as tmp:
+            out = Path(tmp)/"candidate.json"
+            args = ["vfs_budgets.py", "--verify-candidate", sha, "--report", str(out)]
+            with patch("sys.argv", args), patch.object(runner, "collect") as collect:
+                with self.assertRaises(ValueError):
+                    runner.main()
+                out.write_text(json.dumps(data))
+                with patch("builtins.print"):
+                    runner.main()
+                self.assertEqual(out.read_text(), json.dumps(data))
+                out.write_text('{"errors":["failed"],' + json.dumps(data)[1:])
+                with self.assertRaisesRegex(ValueError, "duplicate"):
+                    runner.main()
+                collect.assert_not_called()
+
+    def test_revision_requires_a_clean_checkout_for_credit(self):
+        for status, dirty in (("", False), (" M file", True), ("?? new", True)):
+            with patch.object(runner.sp, "check_output", side_effect=["a"*40+"\n", status]):
+                self.assertEqual(runner.revision(), dict(sha="a"*40, dirty=dirty))
+        with patch.object(runner.sp, "check_output", side_effect=OSError):
+            self.assertIsNone(runner.revision())
+
+    def test_changed_checkout_keeps_diagnostics_without_candidate_credit(self):
+        with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as tmp:
+            out = Path(tmp)/"report.json"
+            revisions = [dict(sha=char*40, dirty=False) for char in "ab"]
+            with (patch("sys.argv", ["vfs_budgets.py", "--report", str(out)]),
+                  patch.object(runner, "collect", return_value=(BUDGET, [])),
+                  patch.object(runner, "revision", side_effect=revisions)):
+                runner.main()
+            data = json.loads(out.read_text())
+            self.assertIsNone(data["profile"])
+            with self.assertRaises(ValueError):
+                runner.verify_candidate(data, "a"*40)
+
     def test_workload_routing(self):
         # Distinct sentinels detect swapped modes even with similar limits.
         directory = Path(os.environ["TMPDIR"])
@@ -58,6 +122,7 @@ class Budgets(unittest.TestCase):
             for path in parents.values():
                 path.mkdir()
             env = {"VFS_"+k.upper(): str(v) for k,v in parents.items()}
+            env["CARGO_TARGET_DIR"] = tmp
             def sample(binary, mode, root, *args):
                 self.assertEqual(binary.name, "vfs_budget")
                 if mode == "list":

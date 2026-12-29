@@ -70,10 +70,7 @@ def run(binary, probe, base, count, socket, entries=1, cold=False):
                 if parent.wait(timeout=10):
                     raise RuntimeError("resident did not exit cleanly")
             finally:
-                if parent.poll() is None:
-                    parent.terminate()
-                    parent.wait(timeout=5)
-                reap()
+                stop_parent(parent)
         samples = [dict(first_ms=(r["first"]-r["trigger"])/1e6,
                         ready_ms=(r["ready"]-r["trigger"])/1e6) for r in rows]
         for sample, row in zip(samples, rows, strict=True):
@@ -91,6 +88,19 @@ def check_passes(row):
     if any(type(n) is not int for n in edges) or edges != (2, 2):
         raise ValueError(f"unexpected cold listing/refresh transitions: {edges}")
     return dict(listing_edges=edges[0], refresh_edges=edges[1])
+
+
+def stop_parent(parent):
+    try:
+        if parent.poll() is None:
+            parent.terminate()
+            try:
+                parent.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                parent.kill()
+                parent.wait()
+    finally:
+        reap()
 
 
 def reap():

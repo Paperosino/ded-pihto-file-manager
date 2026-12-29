@@ -14,7 +14,7 @@ def report(index, dpr):
         warmups.append(dict(start_ns=base, end_ns=base + 3 * 10**9, rows=count, navigation=nav))
         for i in range(30):
             start = base + (4+i) * 10**9
-            row = dict(rows=count, navigation=nav, platform="wayland", window_dpr=dpr,
+            row = dict(rss_kib=81920, final_kib=82432, rows=count, navigation=nav, platform="wayland", window_dpr=dpr,
                        qt_version="6.9.3", gl_renderer="NVIDIA GeForce RTX 3080/PCIe/SSE2",
                        graphics_api="opengl", exec_ns=start, first_swap_ns=start+200_000_000,
                        quit_requested_ns=start+700_000_000, exit_observed_ns=start+800_000_000,

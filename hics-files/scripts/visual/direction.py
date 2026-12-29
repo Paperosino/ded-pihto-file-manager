@@ -51,10 +51,18 @@ def check(rows, rtl, copying, image):
     columns = [single(items, key)["box"] for key in HEADERS]
     ordered = columns[::-1] if rtl else columns
     require(all(a[0]+a[2] <= b[0]+.5 for a,b in zip(ordered, ordered[1:])), "column order")
+    centers = None
     for key, header in zip(CELLS, columns):
         require(len(items.get(key, [])) == 3, f"incomplete {key}")
-        for cell in items[key]:
-            require(all(abs(cell["box"][i]-header[i]) <= 1 for i in (0,2)), f"misaligned {key}")
+        boxes = sorted((cell["box"] for cell in items[key]), key=lambda box: box[1])
+        for box in boxes:
+            require(all(abs(box[i]-header[i]) <= 1 for i in (0,2)), f"misaligned {key}")
+        require(all(a[1]+a[3] <= b[1]+.5 for a,b in zip(boxes, boxes[1:])), f"overlap {key}")
+        current = [y+h/2 for _,y,_,h in boxes]
+        if centers is None:
+            centers = current
+        else:
+            require(all(abs(a-b) <= 1 for a,b in zip(centers, current)), f"row alignment {key}")
     place = single(items, "placesButton")["box"]
     require((place[0]+place[2]/2 > image.width/2) == rtl, "places side")
     for key in (("placesButton", "copyPause", "copyCancel") if copying else ("placesButton",)):
@@ -79,6 +87,11 @@ def check(rows, rtl, copying, image):
         require(all(max(abs(a-b) for a,b in zip(sample(t),color)) <= 10
                     for t,color in [(fraction*.7,ink),(fraction+.05,paper),(.95,paper)]),
                 f"progress pixels {key}")
+
+
+def check_progress_probe(output, rtl):
+    markers = [line for line in output.splitlines() if line.startswith(b"PASS: both progress fills rtl=")]
+    require(markers == [f"PASS: both progress fills rtl={int(rtl)}".encode()], "progress probe")
 
 
 def arabic_marker(name):
@@ -109,7 +122,7 @@ def capture(binary, output, locale):
             if result.returncode:
                 sys.stderr.buffer.write(result.stdout)
                 raise RuntimeError(f"{name} smoke failed: {result.returncode}")
-            require(f"PASS: both progress fills rtl={int(rtl)}".encode() in result.stdout, "progress probe")
+            check_progress_probe(result.stdout, rtl)
             if locale == "ar":
                 marker = arabic_marker(name).encode("ascii")
                 require(result.stdout.splitlines().count(marker) == 1, "wrong or forced Arabic locale")

@@ -15,6 +15,43 @@ from policy import decide, mode, stable
 
 
 class PolicyTests(unittest.TestCase):
+    def test_progress_probe_is_one_complete_line(self):
+        from direction import check_progress_probe
+
+        marker = b"PASS: both progress fills rtl=1"
+        check_progress_probe(b"start\n" + marker + b"\n", True)
+        for data in (b"error: " + marker, marker + b"0", marker + b"\n" + marker,
+                     marker + b"\nPASS: both progress fills rtl=0"):
+            with self.assertRaisesRegex(ValueError, "progress probe"):
+                check_progress_probe(data, True)
+
+    def test_direction_requires_three_distinct_aligned_rows(self):
+        from direction import CELLS, HEADERS, check
+
+        def probe(name, x, y):
+            box = [x, y, 50, 20]
+            return dict(probe=name, opacity=1, box=box, visible=box)
+
+        for rtl in (False, True):
+            rows = []
+            for i, (header, cell) in enumerate(zip(HEADERS, CELLS)):
+                x = (2-i if rtl else i)*60
+                rows.append(probe(header, x, 0))
+                rows.extend(probe(cell, x, y) for y in (90, 30, 60))
+            button = probe("placesButton", 240 if rtl else 0, 130)
+            button["box"][3] = 50
+            rows.append(dict(button, named=True, role=43))
+            image = Image.new("RGB", (300, 200))
+            check(rows, rtl, False, image)
+            rows[1]["box"][1] = 95
+            with self.assertRaisesRegex(ValueError, "row alignment"):
+                check(rows, rtl, False, image)
+            for item in rows:
+                if item["probe"] in CELLS:
+                    item["box"][1] = 30
+            with self.assertRaisesRegex(ValueError, "overlap"):
+                check(rows, rtl, False, image)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR", "/var/tmp"))
         self.addCleanup(tmp.cleanup)

@@ -528,7 +528,7 @@ class Oracles(unittest.TestCase):
     def test_warm_renderer_budget_and_complete_frames(self):
         def sample(count, nav):
             return dict(rows=count, navigation=nav, graphics_api="opengl", gl_renderer="llvmpipe",
-                        window_dpr=1.25, platform="wayland", qt_version="6.9.0",
+                        window_dpr=1.25, platform="wayland", qt_version="6.9.0", rss_kib=81920, final_kib=82432,
                         batch_ms=list(range(16, 176, 16)) if nav else [],
                         swap_ms=200, ready_ms=300, input_ms=302, response_ms=332, tab_ms=185 if count else 30, first_content_ms=40)
         rows = [sample(n, nav) for n, nav in ((0, False), (10000, False), (10000, True))
@@ -550,12 +550,22 @@ class Oracles(unittest.TestCase):
                       binary_sha256="a"*64, warmups=warmups, values=values, exceeded=["large_tab_ms"])
         validate = cli.view_perf_oracle.validate_warm
         validate(report)
+        for key in ("rss_kib", "final_kib", "quit_requested_ns", "exit_observed_ns"):
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                validate(report | dict(samples=[{k:v for k,v in rows[0].items() if k != key}, *rows[1:]]))
+        fast = [r | dict(swap_ms=1, first_swap_ns=r["exec_ns"] + 1_000_000) for r in rows]
+        validate(report | dict(samples=fast, values=values | dict(startup_ms=1)))
+        with self.assertRaises(ValueError):
+            validate(report | dict(samples=fast, values=values | dict(startup_ms=True)))
         for change in (dict(binary_sha256=""), dict(warmups=[]),
                        dict(warmups=[dict(warmups[0], end_ns=rows[0]["exec_ns"])] + warmups[1:]),
                        dict(samples=[rows[0], rows[0], *rows[2:]])):
             with self.assertRaises(ValueError):
                 validate(report | change)
-        for change in (dict(window_dpr=1.5), dict(platform="offscreen"), dict(qt_version=""),
+        for change in (dict(rows=False), dict(rows=0.0), dict(rss_kib=0), dict(final_kib=-1),
+                       dict(rss_kib=True), dict(final_kib=1.5), dict(quit_requested_ns=True),
+                       dict(exit_observed_ns=rows[0]["quit_requested_ns"]),
+                       dict(window_dpr=1.5), dict(platform="offscreen"), dict(qt_version=""),
                        dict(first_swap_ns=rows[0]["first_swap_ns"] + 1),
                        dict(response_ns=rows[0]["quit_requested_ns"]), dict(response_ms=300), dict(input_ms=299, response_ms=329),
                        dict(response_ms=333), dict(input_ms=None)):
@@ -568,7 +578,8 @@ class Oracles(unittest.TestCase):
                          dict(values=values | dict(large_tab_ms=40)), dict(quick=False)):
             with self.assertRaises(ValueError):
                 validate(report | mutation)
-        for change in (dict(navigation=False), dict(first_content_ms=195), dict(graphics_api="software"),
+        for change in (dict(batch_ms=None), dict(first_content_ms=True), dict(first_content_ms=1),
+                       dict(tab_ms=None), dict(navigation=False), dict(first_content_ms=195), dict(graphics_api="software"),
                        dict(gl_renderer=""), dict(tab_ms=float("nan"))):
             with self.assertRaises(ValueError):
                 validate(report | dict(samples=rows[:-1]+[rows[-1] | change]))

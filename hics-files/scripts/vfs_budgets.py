@@ -1,7 +1,7 @@
 """Strict REQ-VFS-094 runner. Durations in ns, allocations in bytes, calls per minute."""
 import argparse
 import json
-from vfs_budget_contract import SPEC, parse
+from vfs_budget_contract import ROOT, SPEC, parse
 import math
 import os
 from pathlib import Path
@@ -43,6 +43,41 @@ def verify(samples):
             failed.append(key)
     if failed:
         raise ValueError(f"invalid or above 115%: {failed}")
+
+
+def revision():
+    """Describe the checkout, not the provenance of the separately built binary."""
+    def git(*args):
+        return sp.check_output(["git", "--no-optional-locks", *args], cwd=ROOT,
+                               timeout=15, text=True, stderr=sp.PIPE).strip()
+
+    try:
+        return dict(sha=git("rev-parse", "HEAD"), dirty=bool(git("status", "--porcelain")))
+    except (OSError, sp.SubprocessError, UnicodeError):
+        # Keep diagnostic measurements usable outside a checkout.
+        return None
+
+
+def verify_candidate(data, sha):
+    """Check a decoded VFS report against the independently selected candidate."""
+    if (not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{40}", sha)
+            or not isinstance(data, dict) or data.get("errors") != []):
+        raise ValueError("invalid candidate SHA or VFS collection errors")
+    profile = data.get("profile")
+    if (not isinstance(profile, dict) or profile.get("sha") != sha
+            or profile.get("dirty") is not False):
+        raise ValueError("unverified VFS checkout")
+    rows = data.get("results")
+    if (not isinstance(rows, dict) or rows.keys() != BUDGET.keys()
+            or not all(isinstance(row, dict) for row in rows.values())):
+        raise ValueError("incomplete VFS results")
+    samples = {key: row.get("sample") for key, row in rows.items()}
+    verify(samples)
+    if (samples["first"] > samples["ext4-100000"]
+            or any(type(v) is not int for k, v in samples.items() if k not in ("stat", "read"))):
+        raise ValueError("invalid batch order or fractional VFS counter")
+    if data != dict(report(samples, []), profile=profile):
+        raise ValueError("inconsistent VFS budget, verdict or tolerance")
 
 
 def filesystem(path):
@@ -167,13 +202,25 @@ def collect():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--verify-candidate", metavar="SHA",
+                        help="read an existing --report and verify all budgets for this checkout SHA")
     args = parser.parse_args()
     if parse(SPEC.read_text()) != BUDGET:
         raise ValueError("§13.1 budget drift")
+    if args.verify_candidate is not None:
+        from major_gate import load_report
+        if not args.report:
+            parser.error("--verify-candidate requires --report")
+        verify_candidate(load_report(args.report), args.verify_candidate)
+        print("Verified 13 VFS budgets for checkout", args.verify_candidate)
+        return
+    before = revision() if args.report else None
     samples, errors = collect()
     if args.report:
+        data = report(samples, errors)
+        data["profile"] = before if before == revision() else None
         with args.report.open("x") as out:
-            json.dump(report(samples, errors), out, indent=2, allow_nan=False)
+            json.dump(data, out, indent=2, allow_nan=False)
     if errors:
         raise SystemExit("\n".join(errors))
     verify(samples)

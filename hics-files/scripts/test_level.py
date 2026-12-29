@@ -146,6 +146,17 @@ def scenario(args, **kwargs):
         TOTAL["passed"] += 1
 
 
+def smoke(n, scratch, app, verify=lambda: None, inherited=()):
+    flags = ("SORT", "HEADER", "REFRESH", "ROW_FOCUS", "MODALFOCUS", "FILE_TYPES") if n == 5 else (
+        "INPUT", "TYPEAHEAD", "PENDING_OPEN", "GALLERY", "TRASH", "RESTORE", "ACTIVE_PANE")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("HICS_FM_SMOKE_")}
+    for flag in flags:
+        verify()
+        scenario([sys.executable, "-B", "scripts/gui-smoke.py", "--binary", str(app),
+                  "--output", str(scratch / (flag + ".png"))], pass_fds=inherited,
+                 env={**env, "HICS_FM_SMOKE_" + flag: "1"})
+
+
 def level(n, scratch):
     if n == 0:
         core(scratch)
@@ -164,12 +175,7 @@ def level(n, scratch):
     elif n in (5, 6):
         run(["cargo", "build", "--locked", "--offline", "-p", "hics-fm-app"])
         app = Path(os.environ.get("CARGO_TARGET_DIR", "target")) / "debug/hics-fm-app"
-        flags = ("SORT", "HEADER", "REFRESH", "ROW_FOCUS", "MODALFOCUS", "FILE_TYPES") if n == 5 else (
-            "INPUT", "TYPEAHEAD", "PENDING_OPEN", "GALLERY", "TRASH", "RESTORE", "ACTIVE_PANE")
-        env = {k: v for k, v in os.environ.items() if not k.startswith("HICS_FM_SMOKE_")}
-        for flag in flags:
-            scenario([sys.executable, "-B", "scripts/gui-smoke.py", "--binary", str(app),
-                      "--output", str(scratch / (flag + ".png"))], env={**env, "HICS_FM_SMOKE_" + flag: "1"})
+        smoke(n, scratch, app)
     elif n == 7:
         baseline = os.environ.get("HICS_PERF_BASELINE")
         args = ["--check", "--baseline", baseline] if baseline else ["--record"]
@@ -188,7 +194,11 @@ def level(n, scratch):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("level", type=int, choices=range(10))
-    n = parser.parse_args().level
+    parser.add_argument("also", nargs="?", type=int, choices=(5, 6))
+    args = parser.parse_args()
+    n = args.level
+    if args.also and {n, args.also} != {5, 6}:
+        parser.error("only T5 and T6 may share a build")
     os.chdir(ROOT)
     base = Path(os.environ.setdefault("TMPDIR", "/var/tmp/dpfm/tmp")).resolve()
     base.mkdir(parents=True, exist_ok=True)
@@ -196,11 +206,24 @@ def main():
         raise RuntimeError("disk-backed TMPDIR required")
     try:
         with tempfile.TemporaryDirectory(dir=base, prefix=f"T{n}-") as directory:
-            level(n, Path(directory))
+            if args.also:
+                from qt_smoke_batch import dispatch
+                target = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
+                def consume(number, folder, app, verify, inherited):
+                    before = TOTAL.copy()
+                    smoke(number, folder, app, verify, inherited)
+                    delta = TOTAL - before
+                    print(f"T{number} passed={delta['passed']} skipped={delta['skipped']} failed={delta['failed']}")
+                    if not delta["passed"] and not delta["failed"]:
+                        raise RuntimeError(f"T{number} had no passing scenario")
+                dispatch((n, args.also), ROOT, target, Path(directory), run, consume)
+            else:
+                level(n, Path(directory))
     except (OSError, subprocess.CalledProcessError, ValueError, RuntimeError) as error:
         print(error, file=sys.stderr)
         TOTAL["failed"] += 1
-    print(f"T{n} passed={TOTAL['passed']} skipped={TOTAL['skipped']} failed={TOTAL['failed']}")
+    label = f"T{n}+T{args.also}" if args.also else f"T{n}"
+    print(f"{label} passed={TOTAL['passed']} skipped={TOTAL['skipped']} failed={TOTAL['failed']}")
     return 1 if TOTAL["failed"] else 0 if TOTAL["passed"] else 77
 
 

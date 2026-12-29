@@ -219,19 +219,21 @@ def validate_warm(report):
                         or (issued - stamps[0]) / 1e6 != row["input_ms"]
                         or (response - stamps[0]) / 1e6 != row["response_ms"]):
                     raise ValueError("invalid input timeline")
-            if nav:
-                times = row.get("batch_ms", [])
-                if (len(times) != 10 or not all(positive(t) for t in times)
-                        or times[-1] > row["tab_ms"]
-                        or any(b-a < 16 for a,b in zip(times,times[1:]))):
-                    raise ValueError("missing, early or late navigation batch")
-            if (row["rows"] != size or row["navigation"] is not nav
+            if (type(row.get("rows")) is not int or row["rows"] != size or row["navigation"] is not nav
                     or row["graphics_api"] != profile.removeprefix("wayland-")
-                    or not all(positive(row[k]) for k in ("swap_ms", "ready_ms", "tab_ms"))
+                    or not all(positive(row.get(k)) for k in ("swap_ms", "ready_ms", "tab_ms"))
                     or row["swap_ms"] > row["ready_ms"]
-                    or (nav and (not positive(row["first_content_ms"])
+                    or (nav and (not positive(row.get("first_content_ms"))
                                  or row["first_content_ms"] > row["tab_ms"]))):
                 raise ValueError("invalid Wayland frame or renderer")
+            if not all(type(row.get(k)) is int and row[k] > 0 for k in ("rss_kib", "final_kib")):
+                raise ValueError("invalid Wayland RSS")
+            if nav:
+                times = row.get("batch_ms", [])
+                if (not isinstance(times, list) or len(times) != 10 or not all(positive(t) for t in times)
+                        or times[0] > row["first_content_ms"] or times[-1] > row["tab_ms"]
+                        or any(b-a < 16 for a,b in zip(times,times[1:]))):
+                    raise ValueError("missing, early or late navigation batch")
     if profile == "wayland-opengl":
         renderers = {row["gl_renderer"] for row in rows}
         if len(renderers) != 1 or not next(iter(renderers)).strip():
@@ -240,7 +242,7 @@ def validate_warm(report):
         ("startup_ms", 0, "swap_ms"), ("interactive_ms", 0, "response_ms"),
         ("empty_tab_ms", 0, "tab_ms"), ("large_tab_ms", 1, "tab_ms"),
         ("navigation_first_ms", 2, "first_content_ms"), ("navigation_full_ms", 2, "tab_ms"))}
-    if values != report["values"]:
+    if values != report["values"] or not all(positive(v) for v in report["values"].values()):
         raise ValueError("incorrect warm summary")
     limits = dict(startup_ms=400, interactive_ms=400, empty_tab_ms=120, large_tab_ms=120)
     if report["exceeded"] != sorted(k for k in limits if values[k] > limits[k]):
