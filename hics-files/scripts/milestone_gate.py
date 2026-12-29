@@ -116,7 +116,9 @@ def critical_decisions(docs):
     high = {r[0] for r in rows(risks)
             if r[0] in plans and r[1] != plans[r[0]][0] and r[-1] == "9"}
     decisions = {}
-    section = risks.partition("## Решения по рискам с экспозицией 9\n")[2].split("\n## ", 1)[0]
+    heading = "## Решения по рискам с экспозицией 9"
+    require(risks.splitlines().count(heading) == 1, "RISK-004", "missing or duplicate section")
+    section = risks.partition(heading+"\n")[2].split("\n## ", 1)[0]
     for row in rows(section):
         if row[0] == "Дата" or row[0].startswith("---"):
             continue
@@ -129,6 +131,9 @@ def critical_decisions(docs):
         require(status in ("Принят заказчиком", "Снят") and len(reason) >= 30,
                 "RISK-004", risk)
         unique(decisions, risk, (day, status, reason), "RISK-004")
+    # The customer's decision covers this exposure, not a recycled identifier.
+    require(any(row[:2] == ["R-P01", "При глубокой кастомизации основные действия могут стать труднее найти"]
+                for row in rows(risks)), "RISK-004", "R-P01 description changed")
     require(decisions.get("R-P01") == (
         "2026-12-28", "Принят заказчиком",
         "Разрешена глубокая кастомизация уровня Dolphin без количественного лимита и заморозки новых настроек."),
@@ -200,7 +205,7 @@ if __name__ == "__main__":
         print(inventory(docs, registry()))
     else:
         ownership(docs, registry())
-        schedule(docs)
+        critical_decisions(docs)
         if len(sys.argv) > 1:
             base = git("merge-base", sys.argv[1], "HEAD").strip()
             review_changes(spec_at(base), docs)

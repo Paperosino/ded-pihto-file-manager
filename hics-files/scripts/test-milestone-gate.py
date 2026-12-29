@@ -82,6 +82,11 @@ def main():
                docs | {gate.RISK: docs[gate.RISK].replace(decision, invalid_decision)})
     escalated = docs[gate.RISK].replace("| 2 | 3 | 6 |", "| 3 | 3 | 9 |", 1)
     reject("RISK-004", gate.critical_decisions, docs | {gate.RISK: escalated})
+    for stale in (
+        docs[gate.RISK] + "\n## Решения по рискам с экспозицией 9\n",
+        docs[gate.RISK].replace("| R-P01 | При глубокой кастомизации", "| R-P01 | Другой риск"),
+    ):
+        reject("RISK-004", gate.critical_decisions, docs | {gate.RISK: stale})
     print("PASS RISK-004 decisions", *sorted(decisions))
     changed = docs | {"new.md": "decision"}
     reject("RISK-003", gate.review_changes, docs, changed)

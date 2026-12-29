@@ -139,6 +139,15 @@ semantics_preserved=true
     reject("ENG-184",gate.validate,pr|{"head":{"sha":"c"*40}},{REQ},issues,paths,[],TODAY,STAMP)
     reject("TEST-160",gate.validate,pr|{"labels":[{"name":"stage-close"}]},
            {REQ},issues,paths,[],TODAY,STAMP)
+    docs = gate.delivery.documents()
+    risk = gate.delivery.RISK
+    stale = docs | {risk: docs[risk] + "\n## Решения по рискам с экспозицией 9\n"}
+    for tag in ("stage-start", "stage-close"):
+        # Isolate stage review from the independent benchmark proof gate.
+        with patch.object(gate, "milestone"), patch.object(gate.delivery, "spec_at", return_value=stale) as fetch:
+            reject("RISK-004", gate.validate, pr | {"labels": [{"name": tag}]},
+                   {REQ}, issues, paths, [], TODAY, STAMP)
+            fetch.assert_called_once_with(pr["head"]["sha"])
     reject("ENG-183",gate.validate,pr,{REQ},issues,paths,[],TODAY,"2026-01-01T00:00:00Z")
     with tempfile.TemporaryDirectory() as td:
         root=Path(td)

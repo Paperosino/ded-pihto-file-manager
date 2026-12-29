@@ -177,7 +177,9 @@ def validate(pr, registry, issues, paths, lines, today, first):
     if closing:
         milestone(card.get("stage", {}), paths, records)
     if closing or starting:
-        delivery.stage_review(card, delivery.schedule(delivery.spec_at(pr["head"]["sha"])), proof, closing)
+        docs = delivery.spec_at(pr["head"]["sha"])
+        delivery.critical_decisions(docs)
+        delivery.stage_review(card, delivery.schedule(docs), proof, closing)
     if "spike" in tags:
         delivery.check_spike(git("merge-base", pr["base"]["sha"], pr["head"]["sha"]).strip(),
                              pr["head"]["sha"], paths)
