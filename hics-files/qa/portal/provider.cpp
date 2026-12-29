@@ -127,13 +127,45 @@ static bool hasName(QQuickItem *item, const QString &name) {
     return false;
 }
 
-static bool click(QQuickWindow *window, QQuickItem *item) {
+#ifdef KEYBOARD_ONLY
+static bool activate(QQuickWindow *window, QQuickItem *item) {
+    if (!item || !item->isEnabled() || !item->isVisible()) return false;
+    const bool row = item->objectName().startsWith("portalPickerRow");
+    auto *target = row ? findItem(window->contentItem(), "portalPickerFolderList") : item;
+    if (!target || !target->isEnabled()) return false;
+    for (int step = 0; step < 32 && !target->hasActiveFocus(); ++step)
+        QTest::keyClick(window, Qt::Key_Tab);
+    if (!target->hasActiveFocus()) {
+        fprintf(stderr, "FAIL Tab target %s\n", qPrintable(target->objectName()));
+        QCoreApplication::exit(81);
+        return false;
+    }
+    if (row) {
+        const int index = item->property("index").toInt();
+        for (int step = 0; step < 8; ++step) {
+            const int pos = target->property("currentIndex").toInt();
+            if (pos == index) break;
+            QTest::keyClick(window, pos < index ? Qt::Key_Down : Qt::Key_Up);
+        }
+        if (!target->hasActiveFocus() || target->property("currentItem").value<QQuickItem *>() != item) {
+            fprintf(stderr, "FAIL cursor at row %d\n", index);
+            QCoreApplication::exit(82);
+            return false;
+        }
+    }
+    QTest::keyClick(window, Qt::Key_Space);
+    return true;
+}
+#else
+static bool activate(QQuickWindow *window, QQuickItem *item) {
     if (!item || !item->isEnabled()) return false;
     auto point = item->mapToScene(item->boundingRect().center()).toPoint();
     QTest::mouseMove(window, point);
     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
     return true;
 }
+
+#endif
 
 static void drive() {
     auto *timer = new QTimer(qApp);
@@ -168,7 +200,7 @@ static void drive() {
                     if (!row) continue;
                     const QString name = title == "directory" ? "Shared" :
                         (activated ? "other.txt" : "request #1.txt");
-                    if (hasName(row, name) && click(w, row)) {
+                    if (hasName(row, name) && activate(w, row)) {
                         ++activated;
                         break;
                     }
@@ -191,7 +223,7 @@ static void drive() {
                 if (!activated) {
                     if (consent->property("checked").toBool() || confirm->isEnabled())
                         qFatal("Save path consent was not explicit");
-                    activated = click(w, consent);
+                    activated = activate(w, consent);
                     return;
                 }
             }
@@ -199,7 +231,7 @@ static void drive() {
             if (!w->grabWindow().save(output)) qFatal("Cannot save picker frame");
             finished = title;
             if (title == "cancel") QTest::keyClick(w, Qt::Key_Escape);
-            else click(w, confirm);
+            else activate(w, confirm);
             return;
         }
     });

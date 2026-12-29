@@ -8,11 +8,12 @@ import unittest
 
 SOURCE = Path(__file__).with_name("actions-extended.py")
 probe = runpy.run_path(str(SOURCE))
-DELAY = '10.010000 execve("/usr/bin/dirname", ["/usr/bin/dirname", "--", "60"], 0xaaa /* 0 vars */) = 0\n'
-PRINT = (r'12.110000 execve("/usr/bin/printf", ["/usr/bin/printf", "%s\n", "--%s", '
-         r'"/work/home/report $HOME ; #.txt", "file:///work/home/report%20%24HOME%20%3B%20%23.txt"], '
-         '0xbbb /* 0 vars */) = 0\n')
-WAIT = '12.003000 wait4(21, [{WIFSIGNALED(s) && WTERMSIG(s) == SIGKILL}], WNOHANG, NULL) = 21\n'
+EXEC = "execve(0x556f6748fa60, 0x556f67490030, 0x556f67491980) = 0\n"
+DELAY = "10.010000 " + EXEC + "12.002000 +++ killed by SIGKILL +++\n"
+PRINT = "12.110000 " + EXEC
+WAIT = "12.003000 wait4(21, 0x7fee763ea828, WNOHANG, NULL) = 21\n"
+FORMAT = b"/usr/bin/printf\x000\0/usr/bin/printf\0%s\\n\0--%s\0/work/home/report $HOME ; #.txt\0" \
+         b"file:///work/home/report%20%24HOME%20%3B%20%23.txt\0"
 
 
 class Evidence(unittest.TestCase):
@@ -25,6 +26,10 @@ class Evidence(unittest.TestCase):
         trace = self.root / "trace"
         trace.mkdir()
         (trace / "calls.10").write_text('9.400000 execve("/app", ["/app"], 0xff /* 9 vars */) = 0\n')
+        (trace / "entry.10").write_bytes(b"/app\x001\0/app\0")
+        (trace / "entry.21").write_bytes(b"/usr/bin/dirname\x000\0/usr/bin/dirname\0--\00060\0")
+        self.entry = trace / "entry.22"
+        self.entry.write_bytes(FORMAT)
         self.delay = trace / "calls.21"
         self.wait = trace / "calls.11"
         self.printed = trace / "calls.22"
@@ -48,21 +53,52 @@ class Evidence(unittest.TestCase):
         self.assertFalse(any(s in cpp for s in ("forceActiveFocus", "mouseClick", "extensionRequest(")))
 
     def test_argv(self):
-        for bad in (PRINT.replace("report $HOME", 'report", "$HOME'), PRINT.replace("%3B", ";"),
-                    PRINT.replace("0 vars", "1 var"), PRINT.replace("12.110000", "10.000000"),
-                    PRINT.replace("printf", "sh"), PRINT + PRINT, ""):
+        for bad in (FORMAT.replace(b"report $HOME", b"report\0$HOME"), FORMAT.replace(b"%3B", b";"),
+                    FORMAT.replace(b"\x000\0", b"\x001\0"), FORMAT.replace(b"\\n", b"\n"),
+                    FORMAT.replace(b"printf", b"sh"), FORMAT + b"\0"):
+            self.entry.write_bytes(bad)
+            with self.assertRaises(ValueError):
+                self.verify()
+        self.entry.unlink()
+        with self.assertRaises(ValueError):
+            self.verify()
+        self.entry.write_bytes(FORMAT)
+        for bad in (PRINT.replace("12.110000", "10.000000"), PRINT + PRINT, ""):
             self.printed.write_text(bad)
             with self.assertRaises(ValueError):
                 self.verify()
 
+    def test_extra_child(self):
+        trace = self.root / "trace"
+        (trace / "calls.24").write_text("9.510000 " + EXEC)
+        entry = trace / "entry.24"
+        worker = b"/proc/self/exe\x001\0/proc/self/exe\0--hics-index-worker\0"
+        entry.write_bytes(worker)
+        self.verify()
+        for bad in (worker + b"extra\0", FORMAT, worker.replace(b"index", b"other")):
+            entry.write_bytes(bad)
+            with self.assertRaises(ValueError):
+                self.verify()
+        (trace / "calls.24").unlink()
+        with self.assertRaisesRegex(ValueError, "untraced"):
+            self.verify()
+
+    def test_delay_environment_and_argv(self):
+        entry = self.root / "trace/entry.21"
+        original = entry.read_bytes()
+        for bad in (original.replace(b"60", b"1"), original.replace(b"\x000\0", b"\x001\0")):
+            entry.write_bytes(bad)
+            with self.assertRaises(ValueError):
+                self.verify()
+
     def test_timeout(self):
-        for bad in ("", WAIT.replace("21", "22"), WAIT.replace("SIGKILL", "SIGTERM"),
+        for bad in ("", WAIT.replace("21", "22"), WAIT.replace("WNOHANG", "WIFEXITED"),
                     WAIT.replace("= 21", "= 0"), WAIT.replace("12.003000", "12.100000")):
             self.wait.write_text(bad)
             with self.assertRaises(ValueError):
                 self.verify()
         self.wait.write_text(WAIT)
-        for bad in (DELAY.replace('"60"', '"1"'), DELAY.replace("10.010000", "9.999000"), DELAY * 2):
+        for bad in (DELAY.replace("SIGKILL", "SIGTERM"), DELAY.replace("10.010000", "9.999000"), DELAY * 2):
             self.delay.write_text(bad)
             with self.assertRaises(ValueError):
                 self.verify()

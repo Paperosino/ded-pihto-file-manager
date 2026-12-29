@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Install an unrelated GIO client only in a clean, private Flatpak profile.
 set -euo pipefail
+driver_flags=()
+case ${3-} in
+    --keyboard) driver_flags=(-DKEYBOARD_ONLY) ;;
+    "") ;;
+    *) echo "expected optional --keyboard" >&2; exit 2 ;;
+esac
 binary=$(realpath "$1")
 out=$(realpath -m "$2")
 qa=$(realpath qa/portal)
@@ -12,7 +18,7 @@ trap 'rm -rf -- "$root"' EXIT
 cd "$root"
 mkdir home run data state config cache portals stage stage/files stage/files/bin data/applications
 export TMPDIR="$root/run"
-g++ -std=c++17 -fPIC -shared "$qa/provider.cpp" -o driver.so $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+g++ -std=c++17 "${driver_flags[@]}" -fPIC -shared "$qa/provider.cpp" -o driver.so $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 g++ -std=c++17 -DCLIENT "$qa/provider.cpp" -o stage/files/bin/choose $(pkg-config --cflags --libs gio-2.0)
 env=(env -i HOME="$root/home" PATH=/usr/bin LANG=ru_RU.UTF-8 XDG_RUNTIME_DIR="$root/run"
      XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache" XDG_DATA_HOME="$root/data"
@@ -42,3 +48,6 @@ timeout -k 5 80 unshare --user --map-current-user --mount --propagation private 
 ' _ "$qa" "$binary" "$out"
 for frame in file directory cancel save multiple; do test -s "$out/$frame.png"; done
 echo 'PASS HICS provider external Flatpak open directory cancel'
+if (( ${#driver_flags[@]} )); then
+    echo 'PASS external Flatpak keyboard file directory cancel save multiple'
+fi

@@ -1,5 +1,4 @@
 """Audit the private process trace independently of the QML result labels."""
-import json
 from pathlib import Path
 import re
 import sys
@@ -64,6 +63,8 @@ def verify(base):
     calls = {}
     app = None
     waits = []
+    killed = {}
+    entries = {int(p.suffix[1:]): p for p in (base / "trace").glob("entry.*")}
     for path in (base / "trace").glob("calls.*"):
         pid = int(path.suffix[1:])
         for line in path.read_text().splitlines():
@@ -73,33 +74,45 @@ def verify(base):
                 continue
             seconds, fraction, syscall = match.groups()
             stamp = int(seconds) * 1_000_000 + int(fraction)
+            if syscall == "+++ killed by SIGKILL +++":
+                killed[pid] = stamp
             if syscall.startswith(("wait4(", "waitid(")):
                 waits.append((stamp, syscall))
             if not syscall.startswith(("execve(", "execveat(")):
                 continue
-            if syscall.startswith('execve("/app", '):
-                check(app is None and syscall.endswith("= 0") and stamp < delay, "unexpected app launch")
+            check(syscall.startswith("execve(") and syscall.endswith("= 0") and pid in entries,
+                  f"unexpected execution or missing entry for {pid}: {syscall}")
+            program, env, *argv, end = entries.pop(pid).read_bytes().decode().split("\0")
+            check(not end and argv and argv[0] == program, f"invalid process entry for {pid}")
+            if program == "/app":
+                check(app is None and argv == ["/app"] and env == "1" and stamp < delay,
+                      "unexpected app launch")
                 app = pid
                 continue
-            # Only the two approved helpers may run in this isolated app.
-            call = re.fullmatch(r'execve\("(/usr/bin/(?:dirname|printf))", (\[.*\]), '
-                                r'(?:0x[0-9a-f]+ /\* 0 vars \*/|NULL)\) += 0', syscall)
-            check(call, f"unexpected execution or inherited environment: {syscall}")
-            program, argv = call.groups()
+            if program == "/proc/self/exe" and argv == [program, "--hics-index-worker"]:
+                check(env == "1" and stamp < delay, "unexpected index worker")
+                continue
+            check(program in ("/usr/bin/dirname", "/usr/bin/printf") and env == "0",
+                  f"unexpected execution or inherited environment: {program} pid={pid}")
             check(program not in calls, f"duplicate execution: {program}")
-            calls[program] = (pid, stamp, json.loads(argv))
+            calls[program] = (pid, stamp, argv)
+    check(not entries, "untraced process entry")
     check(set(calls) == {"/usr/bin/dirname", "/usr/bin/printf"}, "missing execution")
     slow, started, argv = calls["/usr/bin/dirname"]
     check(delay <= started < timeout and argv == ["/usr/bin/dirname", "--", "60"], "wrong delay process")
     fast, printed, argv = calls["/usr/bin/printf"]
     check(app is not None and len({app, fast, slow}) == 3 and inspect <= printed < result,
           "unexpected process identity or early invocation")
-    check(argv == ["/usr/bin/printf", "%s\n", "--%s", PATH, "file://" + quote(PATH)],
+    check(argv == ["/usr/bin/printf", "%s\\n", "--%s", PATH, "file://" + quote(PATH)],
           "wrong argument boundaries or URI encoding")
-    reaped = re.compile(rf'wait4\({slow}, \[\{{WIFSIGNALED\(s\) && WTERMSIG\(s\) == SIGKILL\}}\], .*\) += {slow}$')
+    # NotDumpable hides the status pointer. Require the independent death
+    # event in the child's trace AND a completed wait returning that PID.
+    reaped = re.compile(rf"wait4\({slow}, .*, .*\) += {slow}$")
+    check(started < killed.get(slow, 0) <= timeout, "missing SIGKILL for delay process")
+
     def collected(call):
         if reaped.fullmatch(call):
-            return True
+            return "WIF" not in call or "WTERMSIG(s) == SIGKILL" in call
         return (call.startswith("waitid(") and "si_code=CLD_KILLED," in call
                 and f"si_pid={slow}," in call and "si_status=SIGKILL" in call
                 and "WEXITED" in call and "WNOWAIT" not in call and call.endswith("= 0"))
