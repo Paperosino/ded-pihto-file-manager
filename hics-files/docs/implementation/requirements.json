@@ -31572,9 +31572,13 @@
         "qa/cancel-routes/ux.py",
         "qa/ux-preview/check.py",
         "qa/ux-owner/check.py",
-        "qa/template-cancel/run.sh"
+        "qa/template-cancel/run.sh",
+        "docs/implementation/CANCELLATION_MATRIX.md",
+        "qa/namespace-cancel/run.sh",
+        "qa/batch-cancel/run.sh",
+        "qa/extract-progress/run.py"
       ],
-      "remaining": "MIME normal/reduced после отмены возвращают 712 (cf439, application.cpp:9317). При создании папки NewFolderEditor блокирует отмену. Подтвердить первый кадр и отмену при открытии и распаковке архива, исполнении массового переименования, монтировании и удалённых операциях помимо DAVS. Затем единая приёмка по матрице UX-003."
+      "remaining": "Подтвердить первый кадр при открытии архива, монтировании и удалённых операциях помимо DAVS. Затем единая приёмка по матрице UX-003, включая пробы редактора, применения пакета и распаковки."
     },
     {
       "id": "REQ-UX-004",

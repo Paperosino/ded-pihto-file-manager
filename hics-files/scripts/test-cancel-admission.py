@@ -23,6 +23,48 @@ def frame_log():
 
 
 class Admission(unittest.TestCase):
+    def test_batch_and_extract_proof(self):
+        extract = []
+        for flag, mode in enumerate(("normal", "reduced")):
+            extract += [
+                f"extract-{mode} UX003 archive extract ready_ns=1 frame_ns=200000000",
+                f"extract-{mode} HOLD archive extract after_sync_ns=200000001 reduced={flag}",
+                f"extract-{mode} PASS archive extract sync-held UI-stop unpublished undo-bytes",
+            ]
+        extract.append("PASS extract-progress 2/2 real-sync cancelled before publication")
+        batch = ["UX003 batch-apply button ready_ns=1 frame_ns=200000000",
+                 "PASS batch apply button staged=1 restored=1 published=0"]
+        for stage, lines in (("script:extract-progress", extract), ("script:batch-cancel", batch)):
+            self.assertIn(stage, contract.plan(UX, {"criteria": []}, [])["stages"])
+            text = "\n".join(lines)
+            acceptance.audit_script(stage, text)
+            for line in lines:
+                for replacement in ("", line + "\n" + line):
+                    with self.assertRaises(ValueError):
+                        acceptance.audit_script(stage, text.replace(line, replacement, 1))
+            with self.assertRaises(ValueError):
+                acceptance.audit_script(stage, text.replace("frame_ns=200000000", "frame_ns=200000001"))
+
+    def test_namespace_cancellation(self):
+        stage = "script:namespace-cancel"
+        self.assertIn(stage, contract.plan(UX, {"criteria": []}, [])["stages"])
+        lines = []
+        for route in ("mkdir", "create", "rename"):
+            for mode in ("button", "escape"):
+                lines += [f"UX003 {route} {mode} ready_ns=99 frame_ns=200000000",
+                          f"PASS namespace {route} {mode} held cancel retry"]
+        text = "\n".join(lines)
+        acceptance.audit_script(stage, text)
+        for prefix in (lines[0], lines[-1], "held cancel retry", "ready_ns=99", "frame_ns=200000000"):
+            for replacement in ("", "invalid-" + prefix):
+                with self.assertRaises(ValueError):
+                    acceptance.audit_script(stage, text.replace(prefix, replacement, 1))
+
+        for invalid in ("ready_ns=0 frame_ns=1", "ready_ns=2 frame_ns=1",
+                        "ready_ns=99 frame_ns=200000001"):
+            with self.assertRaises(ValueError):
+                acceptance.audit_script(stage, text.replace("ready_ns=99 frame_ns=200000000", invalid, 1))
+
     def test_preview_requires_control_and_both_interruption_routes(self):
         stage = "script:quickview-progress"
         self.assertIn(stage, contract.plan(UX, {"criteria": []}, [])["stages"])

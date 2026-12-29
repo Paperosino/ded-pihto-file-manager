@@ -4755,8 +4755,10 @@ FocusScope {
             creationEditor.focusName();
     }
     function cancelNewFolder() {
-        if (entryEditOwner && entryEditOwner.creatingDirectory)
+        if (entryEditOwner && entryEditOwner.creatingDirectory) {
+            entryEditOwner.cancelNamespaceEdit();
             return;
+        }
         const next = renameAdvance;
         if (next)
             next.cancelled = true;

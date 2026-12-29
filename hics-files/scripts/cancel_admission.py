@@ -213,7 +213,7 @@ PRODUCT = (
     "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock",
     "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
     "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
-    "script:report-operations", "script:mime-normal", "script:mime-reduced",
+    "script:batch-cancel", "script:extract-progress", "script:namespace-cancel", "script:report-operations", "script:mime-normal", "script:mime-reduced",
     "rust:hics-fm-qt:properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work",
     "script:search-cancel-frame",
     "script:settings-stop",
@@ -265,6 +265,9 @@ def commands(out, binary, cases, selected):
         "script:recent-progress": ["bash", "qa/recent-progress/run.sh", binary, out/"recent-progress"],
         "script:templates-progress": ["bash", "qa/template-cancel/run.sh", binary, out/"templates-progress"],
         "script:restore-progress": ["bash", "qa/restore-progress/run.sh", binary, out/"restore-progress"],
+        "script:batch-cancel": ["bash", "qa/batch-cancel/run.sh", binary, out/"batch-cancel"],
+        "script:extract-progress": [*py, "qa/extract-progress/run.py", binary, out/"extract-progress"],
+        "script:namespace-cancel": ["bash", "qa/namespace-cancel/run.sh", binary, out/"namespace-cancel"],
         "script:permissions-progress": ["bash", "qa/permissions-progress/run.sh", binary, out/"permissions-progress"],
         "script:cancel-connect": [*cargo, "hics-fm-storage", "--features", "network-acceptance", "--lib",
                                   "--", "--exact", "--show-output", *CONNECT],
@@ -324,7 +327,7 @@ SPECIAL_TESTS = {
     "script:cancel-create-file": (PUBLICATION,),
     "script:cancel-mkdir": (PUBLICATION,),
 }
-STAGES = {"script:places-progress", "script:report-operations", "script:mime-normal", "script:mime-reduced",
+STAGES = {"script:places-progress", "script:batch-cancel", "script:extract-progress", "script:namespace-cancel", "script:report-operations", "script:mime-normal", "script:mime-reduced",
           "script:search-cancel-frame", "script:settings-stop", "script:archive-progress", "script:network-connect-button", "script:network-connect-escape", "script:quickview-progress", *MARKERS, *SPECIAL_TESTS, "script:report-cancel", "script:ux-cancel-frames"}
 
 
@@ -414,6 +417,30 @@ def audit(stage, text):
         require(lines, "no places evidence")
         check = runpy.run_path(str(Path(__file__).resolve().parents[1] / "qa/places-progress/check.py"))
         check["verify_summary"](lines)
+    elif stage == "script:batch-cancel":
+        rows = [s for s in lines if s.startswith(("UX003 ", "PASS batch "))]
+        require(len(rows) == 2 and rows[-1] == "PASS batch apply button staged=1 restored=1 published=0",
+                "expected batch rollback before publication")
+        frame_deadline(rows[0], "UX003 batch-apply button")
+    elif stage == "script:extract-progress":
+        rows = [s for s in lines if s.startswith(("extract-", "PASS extract-progress"))]
+        require(len(rows) == 7 and rows[-1] == "PASS extract-progress 2/2 real-sync cancelled before publication",
+                "expected complete extract proof")
+        for reduced, motion in enumerate(("normal", "reduced")):
+            prefix = f"extract-{motion}"
+            frame_deadline(rows.pop(0), f"{prefix} UX003 archive extract")
+            hold = re.fullmatch(rf"{prefix} HOLD archive extract after_sync_ns=([0-9]+) reduced={reduced}", rows.pop(0))
+            require(hold and int(hold[1]) > 200_000_000, f"invalid sync hold {prefix}")
+            require(rows.pop(0) == f"{prefix} PASS archive extract sync-held UI-stop unpublished undo-bytes",
+                    f"incomplete extract stop {prefix}")
+    elif stage == "script:namespace-cancel":
+        events = [line for line in lines if line.startswith(("UX003 ", "PASS namespace "))]
+        require(len(events) == 12, "expected six namespace frame/result pairs")
+        for route in ("mkdir", "create", "rename"):
+            for mode in ("button", "escape"):
+                frame_deadline(events.pop(0), f"UX003 {route} {mode}")
+                require(events.pop(0) == f"PASS namespace {route} {mode} held cancel retry",
+                        f"missing namespace cancellation and retry: {route} {mode}")
     elif stage in ("script:mime-normal", "script:mime-reduced"):
         event, = values("PASS UX-003 MIME progress_ns=")
         stamp = re.fullmatch(r"([0-9]+) cancel stale-rejected sibling-crc32c retry-png", event)

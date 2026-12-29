@@ -397,17 +397,14 @@ Rectangle {
                         event.accepted = false;
                         return;
                     }
-                    if (!editor.directoryModel.creatingDirectory)
-                        editor.cancelRequested();
+                    editor.cancelRequested();
                     event.accepted = true;
                 }
                 objectName: "newFolderName"
                 Layout.fillWidth: true
                 Layout.minimumWidth: editor.renameMode ? 0 : Theme.scaled(100)
                 implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-                enabled: editor.renameMode || !editor.directoryModel.creatingDirectory
-                readOnly: editor.renameMode && (editor.directoryModel.creatingDirectory
-                                                || editor.continuationPending)
+                readOnly: editor.directoryModel.creatingDirectory || editor.continuationPending
                 selectByMouse: true
                 ContextMenu.menu: HicsMenu {
                     objectName: "renameTextContextMenu"
@@ -579,13 +576,13 @@ Rectangle {
         }
         ToolbarButton {
             onClicked: editor.cancelRequested()
+            Keys.onEscapePressed: editor.cancelRequested()
             objectName: "createFolderCancel"
             text: editor.renameMode ? qsTr("Discard rename") : editor.fileMode ? qsTr(
                                                                                      "Discard file creation") :
                                                                                  qsTr("Discard folder creation")
             symbol: "close"
             compact: true
-            enabled: !editor.directoryModel.creatingDirectory
         }
     }
     ScrollView {
@@ -691,6 +688,7 @@ Rectangle {
             Label {
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
+                objectName: "namespaceEditProgress"
                 visible: (editor.directoryModel.creatingDirectory || editor.continuationPending) &&
                          !editor.directoryModel.creationError.length
                 text: editor.renameMode ? qsTr("Renaming…") : editor.fileMode ? qsTr(

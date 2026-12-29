@@ -175,6 +175,9 @@ pub(crate) mod qobject {
         #[cxx_name = "renameEntry"]
         fn rename_entry(self: Pin<&mut FolderModel>, name: &QString);
         #[qinvokable]
+        #[cxx_name = "cancelNamespaceEdit"]
+        fn cancel_namespace_edit(self: Pin<&mut FolderModel>);
+        #[qinvokable]
         #[cxx_name = "createDirectory"]
         fn create_directory(self: Pin<&mut FolderModel>, name: &QString);
         #[qinvokable]

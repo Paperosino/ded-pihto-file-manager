@@ -1,6 +1,13 @@
 //! namespace edits module for model.
 use super::*;
 impl qobject::FolderModel {
+    pub fn cancel_namespace_edit(self: Pin<&mut Self>) {
+        // Only the worker may decide whether the commit already won.
+        if self.rust().creating_directory {
+            self.rust().creation_cancellation.cancel();
+        }
+    }
+
     pub fn clear_creation_error(mut self: Pin<&mut Self>) {
         if !self.rust().creating_directory {
             self.as_mut().rust_mut().rename_target = None;
@@ -238,6 +245,9 @@ impl qobject::FolderModel {
                 }
                 let error =
                     match &result {
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::Cancelled)) => {
+                            message(codes::OPERATION_CANCELLED, &[])
+                        },
                         Err(hics_fm_ops::OperationError::Backend(VfsError::ReadOnly {
                             ..
                         })) => message("copy_readonly", &[]),

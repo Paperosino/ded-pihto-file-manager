@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-UX-003",
   "spec": "| REQ-UX-003 | Любая операция длительностью > 200 мс MUST показывать прогресс и MUST быть отменяемой. | MUST |",
-  "build": "aa5e1298 · Linux x86_64 · Qt offscreen software · диагностика cf432; cf434 7b25cddc APP f21ef2bb; cf438 APP 52441b7d",
-  "review": "Раздельная диагностика. Сохранены результаты cf432 на прежнем снимке. Проверены 11 журналов через audit_script. Общий протокол не выпускался.",
+  "build": "aa5e1298 · Linux x86_64 · Qt offscreen software · диагностика cf432; cf434 7b25cddc APP f21ef2bb; cf438 APP 52441b7d; локальные ns84, batch88, extract88, mime92 APP c98f9b60",
+  "review": "Раздельная диагностика. Сохранены результаты cf432 на прежнем снимке. Проверены 11 журналов через audit_script. Общий протокол не выпускался. Пробы отмены редактора, применения пакета, распаковки и MIME прошли отдельно. См. CANCELLATION_MATRIX.md.",
   "criteria": [
     {
       "condition": "Отмена очистки",
@@ -98,7 +98,7 @@
       "condition": "Корзина, права, ACL и определение MIME",
       "route": "Открыть корзину, запросить MIME, отменить каждый запрос отдельно. Для прав проверить остановку до записи и после неё, включая ACL.",
       "expected": "Видимая отмена и прогресс к 200 мс, подтверждение реального результата, соседнее чтение продолжается.",
-      "observed": "cf436 код 701. После изменения пробы cf439 mime-normal и mime-reduced достигли кадра за 13,45 и 10,50 мс, затем оба вернули 712.",
+      "observed": "cf436 код 701. После изменения пробы cf439 mime-normal и mime-reduced достигли кадра за 13,45 и 10,50 мс, затем оба вернули 712. На c98f9b60 оба режима прошли, первый кадр 11,78 и 14,43 мс, CRC32C сохранён, повтор распознал PNG.",
       "check": "gui:TRASH, gui:MIME, gui:PERMISSIONS, gui:ACL и script:permissions-progress. Поздняя отмена не доказывает остановку до записи.",
       "probes": [
         "gui:TRASH",
@@ -112,8 +112,8 @@
         "script:mime-reduced",
         "rust:hics-fm-qt:properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work"
       ],
-      "verdict": "FAIL",
-      "reason": "application.cpp:9317, не выполнено составное условие после отмены MIME. Конкретный член условия не установлен."
+      "verdict": "NOT RUN",
+      "reason": "Осталось совместно подтвердить корзину, права и ACL на текущей сборке."
     },
     {
       "condition": "Восстановление из корзины до возврата чтения",
@@ -223,16 +223,17 @@
       "condition": "Копирование и архивы",
       "route": "Длительная передача, открытие архива и прерывание обработки",
       "expected": "Измерить первый кадр каждого действия, остановить через UI, проверить отсутствие незавершённой публикации.",
-      "observed": "cf436 long-cancel 6,66 мс, 336/514. lead434 и lead437 остановились на AES, lead438 после 1b28e439 прошёл 8/8 создания и добавления.",
+      "observed": "cf436 long-cancel 6,66 мс, 336/514. lead434 и lead437 остановились на AES, lead438 после 1b28e439 прошёл 8/8 создания и добавления. extract88 на c98f9b60, отмена и Undo в обоих режимах, кадры 19,41 и 8,21 мс.",
       "probes": [
         "script:long-cancel",
         "script:archive-interrupt",
         "script:archive-mount",
         "gui:STORAGE",
-        "script:archive-progress"
+        "script:archive-progress",
+        "script:extract-progress"
       ],
       "check": "Для каждого пути дополнить проверку остановки работника измерением интерфейса.",
-      "reason": "Нет полного замера открытия и распаковки с отменой через UI.",
+      "reason": "Подтвердить открытие архива и остальные маршруты в единой приёмке.",
       "verdict": "NOT RUN"
     },
     {
@@ -302,15 +303,18 @@
       "condition": "Полное покрытие требования",
       "route": "Все применимые маршруты",
       "expected": "Сквозное подтверждение каждой операции",
-      "observed": "На fcd6fc10 NewFolderEditor.qml:400,588 блокирует Escape и отмену при creatingDirectory. Вызов creation_cancellation.cancel() найден только при уничтожении модели.",
-      "verdict": "FAIL",
-      "reason": "namespace_edits.rs:197–230 допускает длительное ожидание. Для ExtractionPanel и BatchRenameDialog нет замера кадра с отменой во время исполнения.",
+      "observed": "На c98f9b60 шесть отмен в редакторе с повтором, пакет остановлен после первого шага и восстановлен, при распаковке проверена отмена и Undo.",
+      "verdict": "NOT RUN",
+      "reason": "Нет единой приёмки всех применимых маршрутов, включая ожидание удалённого ресурса.",
       "probes": [
         "script:listing-cancel",
         "script:trash-cancel",
         "gui:TRASH",
         "gui:VIEWS",
-        "script:ux-cancel-frames"
+        "script:ux-cancel-frames",
+        "script:namespace-cancel",
+        "script:batch-cancel",
+        "script:extract-progress"
       ],
       "check": "Проверить все применимые сценарии единого плана REQ-UX-003. Отдельные пробы не покрывают универсальный квантор."
     }
