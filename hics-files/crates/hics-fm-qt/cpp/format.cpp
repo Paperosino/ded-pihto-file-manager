@@ -913,41 +913,60 @@ QString FormatHelper::shortcutSheet(const QVariantList& rows) const {
         QPainter painter(&pdf);
         if (!painter.isActive()) return {};
         const int half = pdf.width()/2;
-        for (int pixels=20; pixels>=12; --pixels) {
+        // A4 at 144 dpi. Keep each action together and never shrink below 9 pt.
+        for (int points = 10; points >= 9; --points) {
             auto font = painter.font();
-            font.setPixelSize(pixels);
+            font.setPointSize(points);
             painter.setFont(font);
             const QFontMetrics metrics(font, &pdf);
+            const int step = metrics.height() + 1;
+            const int width = half - 24;
             QList<QPair<QRect,QString>> lines;
-            int column=0, y=0;
+            int column = 0, y = 0;
             for (const auto &row : rows) {
                 const auto map = row.toMap();
-                const auto keys=map["keys"].toStringList();
+                const auto keys = map["keys"].toStringList();
                 if (keys.isEmpty()) continue;
-                const auto title=map["title"].toString();
-                QStringList group{title};
+                QStringList group;
                 QString line;
-                for (const auto& key : keys) {
-                    const auto candidate=line.isEmpty()?key:line+"   "+key;
-                    if (!line.isEmpty() && metrics.horizontalAdvance(candidate)>half-32) {
+                const auto append = [&](const QString& token) {
+                    const auto candidate = line.isEmpty() ? token : line + "  " + token;
+                    if (!line.isEmpty() && metrics.horizontalAdvance(candidate) > width) {
                         group.append(line);
-                        line=key;
-                    } else line=candidate;
+                        line = token;
+                    } else {
+                        line = candidate;
+                    }
+                };
+                const auto title = map["title"].toString();
+                if (metrics.horizontalAdvance(title) <= width) {
+                    append(title);
+                } else {
+                    for (const auto& word : title.split(' ', Qt::SkipEmptyParts)) append(word);
                 }
+                for (const auto& key : keys) append(key);
                 group.append(line);
-                const int step=metrics.height()+3;
-                const int height=step*int(group.size())+8;
-                if (y+height>pdf.height()){++column;y=0;}
-                for (const auto& text:group) {
-                    if (metrics.horizontalAdvance(text)>half-24) {column=2;break;}
-                    lines.append({QRect(column*half+6,y,half-12,step),text});
-                    y+=step;
+                const auto height = step * group.size();
+                if (y + height > pdf.height()) {
+                    ++column;
+                    y = 0;
                 }
-                y+=8;
-                if (column>1) break;
+                if (column > 1 || height > pdf.height()) {
+                    column = 2;
+                    break;
+                }
+                for (const auto& text : group) {
+                    if (metrics.horizontalAdvance(text) > width) {
+                        column = 2;
+                        break;
+                    }
+                    lines.append({QRect(column * half + 6, y, half - 12, step), text});
+                    y += step;
+                }
+                if (column > 1) break;
             }
-            if (column>1 || lines.isEmpty()) {
-                if (pixels==12) return {};
+            if (column > 1 || lines.isEmpty()) {
+                if (points == 9) return {};
                 continue;
             }
             for (const auto& line : lines)
