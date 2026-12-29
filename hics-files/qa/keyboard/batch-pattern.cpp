@@ -1,6 +1,9 @@
 // REQ-KBD-131 / REQ-OPS-140. Only window keyboard events drive the application.
 #include <QAbstractItemModel>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
@@ -31,6 +34,8 @@ static void exercise(QQuickWindow *window, QQuickItem *view,
                      QAbstractItemModel *folder) {
   const auto mode = qgetenv("CASE");
   const bool regex = mode == "regex";
+  const bool effect = mode == "scope" || mode == "case" ||
+                      mode == "translit" || mode == "conflicts";
   auto *batch = window->findChild<QObject *>("batchRenameModel");
   auto *dialog = window->findChild<QObject *>("batchRenameDialog");
   auto fail = [&](const char *step) {
@@ -44,7 +49,7 @@ static void exercise(QQuickWindow *window, QQuickItem *view,
       qCritical() << batch->property("error") << batch->property("previewJson");
     std::_Exit(EXIT_FAILURE);
   };
-  if ((!regex && mode != "range") || !batch || !dialog ||
+  if ((!effect && !regex && mode != "range") || !batch || !dialog ||
       !batch->property("canRedo").isValid())
     fail("fixture");
   auto wait = [&](auto condition, const char *step) {
@@ -106,48 +111,142 @@ static void exercise(QQuickWindow *window, QQuickItem *view,
   auto *preview = window->findChild<QQuickItem *>("batchRenamePreview");
   if (!apply || !preview)
     fail("controls");
-  if (regex) {
-    reach("batchRenameMode", true);
-    auto *choice = window->activeFocusItem();
-    key(Qt::Key_Down);
-    wait([&] { return choice->property("currentIndex").toInt() == 1 && idle(); },
-         "find and replace");
-    reach("batchRenameFind");
-    type("(");
-    reach("batchRenameReplacement");
-    type("${2}-${1}");
-    key(Qt::Key_Tab);
-    auto *toggle = window->activeFocusItem();
-    if (!toggle || toggle->property("text").toString() != "Regular expression" ||
-        !toggle->property("checked").isValid() || toggle->property("checked").toBool())
-      fail("regex checkbox");
-    key(Qt::Key_Space);
-    wait([&] { return toggle->property("checked").toBool() && idle(); },
-         "enable regex");
+  const QString first = mode == "translit" ? "12-еж.txt" : "12-alpha.txt";
+  const QString second = mode == "translit" ? "34-щука.bin" : "34-bravo.bin";
+  auto plan = [&](const QString &one, const QString &two,
+                  const QString &verdict) {
+    const bool valid = verdict == "Changed";
+    wait(
+        [&] {
+          if (!idle() || undo() || !apply->isVisible() ||
+              apply->isEnabled() != valid ||
+              batch->property("canApply").toBool() != valid ||
+              preview->property("count").toInt() != 2)
+            return false;
+          const auto rows =
+              QJsonDocument::fromJson(
+                  batch->property("previewJson").toString().toUtf8())
+                  .object()
+                  .value("rows")
+                  .toArray();
+          if (rows.size() != 2)
+            return false;
+          for (int i = 0; i < 2; ++i) {
+            const auto row = rows.at(i).toObject();
+            const auto &oldName = i ? second : first;
+            const auto &newName = i ? two : one;
+            if (row.value("old").toString() != oldName ||
+                row.value("new").toString() != newName ||
+                row.value("verdict").toString() != verdict ||
+                (valid && !shows(preview, oldName, newName)))
+              return false;
+          }
+          return true;
+        },
+        "two exact preview rows and Apply state");
+    qInfo() << mode << verdict << one << two;
+  };
+  if (effect) {
+    auto choose = [&](const char *name, int index, bool back = false) {
+      reach(name, back);
+      auto *choice = window->activeFocusItem();
+      key(Qt::Key_Space);
+      key(Qt::Key_Home);
+      for (int i = 0; i < index; ++i)
+        key(Qt::Key_Down);
+      wait(
+          [&] { return choice->property("highlightedIndex").toInt() == index; },
+          "highlight option");
+      key(Qt::Key_Return);
+      wait(
+          [&] {
+            return idle() && choice->property("currentIndex").toInt() == index;
+          },
+          name);
+    };
+    if (mode == "scope") {
+      type("new");
+      plan("new.txt", "new.bin", "Changed");
+      checkpoint("baseline");
+      choose("batchRenameScope", 1, true);
+      plan("12-alpha.new", "34-bravo.new", "Changed");
+    } else if (mode == "conflicts") {
+      type("joined");
+      choose("batchRenameScope", 2, true);
+      plan("joined", "joined", "Conflict");
+      checkpoint("blocked");
+      choose("batchRenameConflicts", 2);
+      plan("joined", "joined", "Excluded");
+      checkpoint("excluded");
+      choose("batchRenameConflicts", 1);
+      plan("joined", "joined (2)", "Changed");
+    } else {
+      choose("batchRenameMode", 3, true);
+      plan(first, second, "Unchanged");
+      checkpoint("baseline");
+      if (mode == "case") {
+        choose("batchRenameCase", 1);
+        plan("12-ALPHA.txt", "34-BRAVO.bin", "Changed");
+      } else {
+        auto translit = [&] {
+          auto *active = window->activeFocusItem();
+          return active && active->property("checked").isValid() &&
+                 active->property("text").toString() == "Transliterate";
+        };
+        for (int i = 0; i < 32 && !translit(); ++i)
+          key(Qt::Key_Tab);
+        if (!translit() ||
+            window->activeFocusItem()->property("checked").toBool())
+          fail("initial Transliterate toggle");
+        key(Qt::Key_Space);
+        wait(
+            [&] {
+              return translit() &&
+                     window->activeFocusItem()->property("checked").toBool();
+            },
+            "enable Transliterate");
+        plan("12-ezh.txt", "34-shchuka.bin", "Changed");
+      }
+    }
   } else {
-    type("{name:6-4}");
+    if (regex) {
+      reach("batchRenameMode", true);
+      auto *choice = window->activeFocusItem();
+      key(Qt::Key_Down);
+      wait([&] { return choice->property("currentIndex").toInt() == 1 && idle(); },
+           "find and replace");
+      reach("batchRenameFind");
+      type("(");
+      reach("batchRenameReplacement");
+      type("${2}-${1}");
+      key(Qt::Key_Tab);
+      auto *toggle = window->activeFocusItem();
+      if (!toggle || toggle->property("text").toString() != "Regular expression" ||
+          !toggle->property("checked").isValid() || toggle->property("checked").toBool())
+        fail("regex checkbox");
+      key(Qt::Key_Space);
+      wait([&] { return toggle->property("checked").toBool() && idle(); },
+           "enable regex");
+    } else {
+      type("{name:6-4}");
+    }
+    wait([&] {
+      return idle() && !apply->isEnabled() && !batch->property("canApply").toBool() &&
+             !undo() && (!batch->property("error").toString().isEmpty() ||
+                         batch->property("previewJson").toString().contains("rename.invalid_range"));
+    }, "invalid expression blocked");
+    checkpoint("invalid");
+    if (regex) {
+      reach("batchRenameFind", true);
+      type("([0-9]+)-([a-z]+)");
+    } else {
+      type("{name:4-6}-{n:03}");
+    }
+    plan(regex ? "alpha-12.txt" : "alp-001.txt",
+         regex ? "bravo-34.bin" : "bra-002.bin", "Changed");
   }
-  wait([&] {
-    return idle() && !apply->isEnabled() && !batch->property("canApply").toBool() &&
-           !undo() && (!batch->property("error").toString().isEmpty() ||
-                       batch->property("previewJson").toString().contains("rename.invalid_range"));
-  }, "invalid expression blocked");
-  checkpoint("invalid");
-  if (regex) {
-    reach("batchRenameFind", true);
-    type("([0-9]+)-([a-z]+)");
-  } else {
-    type("{name:4-6}-{n:03}");
-  }
-  wait([&] {
-    return idle() && !undo() && apply->isEnabled() && apply->isVisible() &&
-           batch->property("canApply").toBool() &&
-           preview->property("count").toInt() == 2 &&
-           shows(preview, "12-alpha.txt", regex ? "alpha-12.txt" : "alp-001.txt") &&
-           shows(preview, "34-bravo.bin", regex ? "bravo-34.bin" : "bra-002.bin");
-  }, "two visible preview rows");
   checkpoint("preview");
-  if (regex) {
+  if (regex || effect) {
     reach("batchRenameApply");
     key(Qt::Key_Space);
   } else {

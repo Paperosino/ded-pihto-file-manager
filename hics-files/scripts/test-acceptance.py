@@ -14,6 +14,44 @@ import acceptance_contract as rules
 
 
 class Acceptance(unittest.TestCase):
+    def test_keyboard_functional_stage(self):
+        stage = "script:keyboard-functional"
+        out, app = Path("results"), Path("bin/hics-fm-app")
+        self.assertEqual(cli.commands(out, app, [], "development", "HEAD")[stage],
+                         ["bash", "qa/keyboard/functional.sh", app, out/"keyboard-functional"])
+        for key in ("REQ-KBD-131", "REQ-KBD-001", "REQ-KBD-133", "REQ-TEST-073"):
+            stages = rules.plan(key, {"criteria": []}, [], strict=False)["stages"]
+            self.assertEqual(stages.count(stage), int(key == "REQ-KBD-131"))
+            if key in ("REQ-KBD-131", "REQ-TEST-073"):
+                self.assertIn("script:keyboard-extended", stages)
+
+    def test_portal_keyboard_stage(self):
+        stage = "script:portal-keyboard"
+        out, app = Path("results"), Path("bin/hics-fm-app")
+        commands = cli.commands(out, app, [], "development", "HEAD")
+        self.assertEqual(commands[stage], ["bash", "qa/portal/provider.sh", app, out/"portal-keyboard", "--keyboard"])
+        self.assertEqual(commands["script:portal-provider"],
+                         ["bash", "qa/portal/provider.sh", app, out/"portal-provider"])
+        for key in ("REQ-KBD-131", "REQ-KBD-001", "REQ-API-022", "REQ-INT-191"):
+            stages = rules.plan(key, {"criteria": []}, [], strict=False)["stages"]
+            self.assertEqual(stages.count(stage), int(key == "REQ-KBD-131"))
+            if key in ("REQ-API-022", "REQ-INT-191"):
+                self.assertIn("script:portal-provider", stages)
+
+    def test_portal_keyboard_evidence(self):
+        stage = "script:portal-keyboard"
+        mouse = ["PASS provider rejects direct sender", "PASS independent client file",
+                 "PASS independent client multiple", "PASS independent client directory",
+                 "PASS independent client cancel", "PASS independent client save",
+                 "PASS HICS provider external Flatpak open directory cancel"]
+        keyboard = "PASS external Flatpak keyboard file directory cancel save multiple"
+        cli.audit_script("script:portal-provider", "\n".join(mouse))
+        cli.audit_script(stage, "\n".join(mouse + [keyboard]))
+        for bad in (mouse, mouse + [keyboard + " extra"], mouse + [keyboard, keyboard],
+                    *(mouse[:i] + mouse[i+1:] + [keyboard] for i in range(len(mouse)))):
+            with self.subTest(log=bad), self.assertRaises(ValueError):
+                cli.audit_script(stage, "\n".join(bad))
+
     @unittest.skipUnless(sys.platform == "linux", "Linux flock and fdinfo")
     def test_guest_detects_closed_parent_lease(self):
         check = """import acceptance, sys

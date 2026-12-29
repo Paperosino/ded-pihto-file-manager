@@ -10,9 +10,23 @@ INPUT = ("12-alpha.txt", "34-bravo.bin")
 OUTPUT = {
     "range": ("alp-001.txt", "bra-002.bin"),
     "regex": ("alpha-12.txt", "bravo-34.bin"),
+    "scope": ("12-alpha.new", "34-bravo.new"),
+    "case": ("12-ALPHA.txt", "34-BRAVO.bin"),
+    "translit": ("12-ezh.txt", "34-shchuka.bin"),
+    "conflicts": ("joined", "joined (2)"),
 }
 DATA = (b"alpha\x00\xff\n", b"bravo\n\x00")
-STAGES = ("invalid", "preview", "applied", "restored")
+
+
+def inputs(case):
+    return ("12-еж.txt", "34-щука.bin") if case == "translit" else INPUT
+
+
+def stages(case):
+    if case == "conflicts":
+        return ("blocked", "excluded", "preview", "applied", "restored")
+    first = "invalid" if case in ("range", "regex") else "baseline"
+    return (first, "preview", "applied", "restored")
 
 
 def inventory(home, names):
@@ -50,21 +64,21 @@ def batch(records, pairs, undo_of):
 
 
 def verify(home, journal, case, before, stage, forward):
-    names = OUTPUT[case] if stage == "applied" else INPUT
+    names = OUTPUT[case] if stage == "applied" else inputs(case)
     if inventory(home, names) != before:
         raise ValueError(f"{stage} replaced an original inode")
     try:
         raw = journal.read_bytes()
     except FileNotFoundError:
         raw = b""
-    if stage in ("invalid", "preview"):
+    if stage in stages(case)[:-2]:
         if raw:
             raise ValueError(f"{stage} wrote a journal before confirmation")
         return b""
     if not raw.endswith(b"\n"):
         raise ValueError("missing or torn journal")
     pairs = {((home / a).as_uri(), (home / b).as_uri())
-             for a, b in zip(INPUT, OUTPUT[case], strict=True)}
+             for a, b in zip(inputs(case), OUTPUT[case], strict=True)}
     records = [json.loads(line) for line in raw.splitlines()]
     if stage == "applied":
         batch(records, pairs, None)
@@ -79,10 +93,11 @@ def verify(home, journal, case, before, stage, forward):
 def exercise(case):
     home = Path("/work/home")
     journal = Path("/work/state/hics-fm/undo.jsonl")
-    for name, payload in zip(INPUT, DATA, strict=True):
+    sequence = stages(case)
+    for name, payload in zip(inputs(case), DATA, strict=True):
         with (home / name).open("xb") as stream:
             stream.write(payload)
-    before = inventory(home, INPUT)
+    before = inventory(home, inputs(case))
     forward = restored = b""
     index = 0
     with subprocess.Popen(["/app"], env={**os.environ, "LD_PRELOAD": "/probe.so"},
@@ -92,10 +107,14 @@ def exercise(case):
                 sys.stderr.buffer.write(line)
                 if not line.startswith(b"CHECK "):
                     continue
-                if index >= len(STAGES) or line != f"CHECK {STAGES[index]}\n".encode():
+                if index >= len(sequence) or line != f"CHECK {sequence[index]}\n".encode():
                     raise ValueError(f"unexpected checkpoint {line!r}")
-                stage = STAGES[index]
+                stage = sequence[index]
                 receipt = verify(home, journal, case, before, stage, forward)
+                # Retain the checked mapping even after Undo restores the directory.
+                names = OUTPUT[case] if stage == "applied" else inputs(case)
+                print("DISK", stage, json.dumps(dict(zip(names, before, strict=True)),
+                                                 ensure_ascii=False), file=sys.stderr)
                 if stage == "applied":
                     forward = receipt
                 elif stage == "restored":
@@ -103,7 +122,7 @@ def exercise(case):
                 index += 1
                 app.stdin.write(b"+")
                 app.stdin.flush()
-            if app.wait() or index != len(STAGES):
+            if app.wait() or index != len(sequence):
                 raise RuntimeError(f"incomplete {case} run at {index}, exit={app.returncode}")
         finally:
             if app.poll() is None:

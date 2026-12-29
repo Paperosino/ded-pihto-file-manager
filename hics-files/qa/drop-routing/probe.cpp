@@ -26,7 +26,13 @@ static void capture() {
     const bool stale = mode == "stale";
     const bool web = mode == "http" || mode == "https" || mode == "mixed" ||
                      mode == "credentials";
-    bool trash = !stale && !web && mode != "same" && mode != "cross";
+    // The historical ctrl/shift/link cases deliberately target Trash.
+    const bool paired = mode == "file-copy" || mode == "file-move" ||
+                        mode == "file-link";
+    const bool trash =
+        !paired && !stale && !web && mode != "same" && mode != "cross";
+    const QString expected =
+        paired ? mode.mid(5) : (mode == "same" ? "move" : "copy");
     const QUrl link((mode == "http" ? "http" : "https") +
                     QString("://example.invalid/a%20b?q=123"));
     for (auto *win : QGuiApplication::allWindows()) {
@@ -63,9 +69,11 @@ static void capture() {
       const Qt::DropActions actions =
           Qt::CopyAction | Qt::MoveAction | Qt::LinkAction;
       Qt::KeyboardModifiers mods;
-      if (mode == "ctrl" || mode == "link")
+      if (mode == "ctrl" || mode == "link" || mode == "file-copy" ||
+          mode == "file-link")
         mods |= Qt::ControlModifier;
-      if (mode == "shift" || mode == "link")
+      if (mode == "shift" || mode == "link" || mode == "file-move" ||
+          mode == "file-link")
         mods |= Qt::ShiftModifier;
       if (step == 0) {
         mime.setUrls({QUrl::fromLocalFile(qEnvironmentVariable("SRC"))});
@@ -96,8 +104,7 @@ static void capture() {
           return;
         }
         if (!web && !trash &&
-            area->property("mode").toString() !=
-                (mode == "same" ? "move" : "copy")) {
+            area->property("mode").toString() != expected) {
           fprintf(stderr, "unexpected mode %s\n",
                   qPrintable(area->property("mode").toString()));
           std::exit(5);
@@ -116,6 +123,8 @@ static void capture() {
           fprintf(stderr, "rejected %s\n", qPrintable(mode));
           std::exit(7);
         }
+        if (paired)
+          qInfo() << "FileDrop accepted CopyAction, requested" << expected;
         ++step;
         return;
       }
@@ -170,6 +179,12 @@ static void capture() {
       auto dst =
           trash ? qEnvironmentVariable("D") + "/data/Trash/files/payload.txt"
                 : QDir::homePath() + "/payload.txt";
+      if (paired) {
+        if (w->property("transferJobsIdle").toBool() && QFileInfo::exists(dst) &&
+            model->property("count").toInt() == 2)
+          QCoreApplication::quit();
+        return;
+      }
       if (!model->property("trashing").toBool() && QFileInfo::exists(dst) &&
           (mode == "cross" ||
            !QFileInfo::exists(qEnvironmentVariable("SRC")))) {

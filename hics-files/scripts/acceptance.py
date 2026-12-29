@@ -867,10 +867,13 @@ def audit_script(stage,text):
         exact_lines(text,["PASS smart folder sidebar scope sort and copy"])
     elif stage=="script:provider-contract":
         exact_lines(text,["PASS provider contract Close reuse owner change unsupported options"])
-    elif stage=="script:portal-provider":
+    elif stage in ("script:portal-provider","script:portal-keyboard"):
         exact_lines(text,["PASS provider rejects direct sender","PASS independent client file",
                           "PASS independent client multiple","PASS independent client directory","PASS independent client cancel",
                           "PASS independent client save","PASS HICS provider external Flatpak open directory cancel"])
+        if stage=="script:portal-keyboard":
+            marker="PASS external Flatpak keyboard file directory cancel save multiple"
+            require(text.splitlines().count(marker)==1,"missing or duplicate Flatpak keyboard evidence")
     elif stage=="script:portal-install":
         exact_lines(text,["PASS optional FileChooser service installation","PASS cold activation and bus shutdown"])
     elif stage=="script:portal-frontend":
@@ -1758,6 +1761,7 @@ def commands(out,binary,cases,selected,base):
         "script:flatpak":PY+["qa/portal/flatpak.py",str(binary),str(out/"flatpak")],
         "script:smart-folder":["bash","qa/smart-folder/run.sh",binary,out/"smart-folder"],
         "script:provider-contract":PY+["qa/portal/provider-contract.py",binary,out/"provider-contract"],
+        "script:portal-keyboard":["bash","qa/portal/provider.sh",binary,out/"portal-keyboard","--keyboard"],
         "script:portal-provider":["bash","qa/portal/provider.sh",binary,out/"portal-provider"],
         "script:portal-install":["bash","qa/portal/provider-install.sh",binary,out/"portal-install"],
         "script:portal-frontend":["bash","qa/portal/frontend.sh",binary,out/"portal-frontend"],
