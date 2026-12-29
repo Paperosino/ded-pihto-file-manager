@@ -440,13 +440,35 @@ impl qobject::CopyJob {
             self.as_mut().set_snapshot(QString::from(&error.encode(true)));
             return;
         };
+        let resolutions = if let Some(decision) = &policy.decision {
+            let Some(selected) = self
+                .rust()
+                .observed_conflicts
+                .as_ref()
+                .filter(|_| links == LinkMode::None)
+                .and_then(|scan| scan.resolve(&sources, &target, decision))
+            else {
+                let error = Report::failure(crate::model::message("job_changed", &[]).to_string());
+                self.as_mut().set_snapshot(QString::from(&error.encode(true)));
+                return;
+            };
+            selected
+        } else {
+            BTreeMap::new()
+        };
         let confirmed = self.as_mut().rust_mut().space_prompt.take().filter(|prompt| {
             allow_low_space
                 && prompt.sources == sources
                 && prompt.target == target
                 && prompt.policy == policy
+                && prompt.observations == resolutions
                 && prompt.mode == links
         });
+        if allow_low_space && policy.decision.is_some() && confirmed.is_none() {
+            let error = Report::failure(crate::model::message("job_changed", &[]).to_string());
+            self.as_mut().set_snapshot(QString::from(&error.encode(true)));
+            return;
+        }
         let allow_low_space = confirmed.is_some();
         context.direct_copy_confirmed = confirmed.is_some_and(|p| p.short);
         context.destination_guard = guard;
@@ -573,7 +595,12 @@ impl qobject::CopyJob {
                         .collect();
                     match crate::operations::engine().await {
                         Ok(engine) => {
-                            let undo_context = OpContext::new(context.generation);
+                            let mut undo_context = OpContext::new(context.generation);
+                            if matches!(links, LinkMode::None | LinkMode::Portal) {
+                                let rows = Arc::new(hics_fm_vfs::CopyPublications::default());
+                                context.copy_publications = Some(rows.clone());
+                                undo_context.copy_publications = Some(rows);
+                            }
                             let mut report = if links == LinkMode::Symbolic {
                                 link_batch::run(
                                     engine,
@@ -598,6 +625,7 @@ impl qobject::CopyJob {
                                     target,
                                     context,
                                     BatchOptions {
+                                        resolutions: resolutions.clone(),
                                         allow_low_space,
                                         keep_both,
                                         exceptions: policy.exceptions.clone(),
@@ -608,7 +636,14 @@ impl qobject::CopyJob {
                                 )
                                 .await
                             };
-                            if !report.created_targets.is_empty() {
+                            // Copy-batch Undo removes creations. It cannot reverse an
+                            // exchange, including one in a mixed selection.
+                            if !report.created_targets.is_empty()
+                                && !policy
+                                    .decision
+                                    .as_ref()
+                                    .is_some_and(|d| d.action == Resolution::Replace)
+                            {
                                 let entries = report
                                     .created_targets
                                     .iter()
@@ -679,6 +714,7 @@ impl qobject::CopyJob {
                 sources,
                 target: target.clone(),
                 policy,
+                observations: resolutions,
                 mode: links,
                 short: report.space_warning_kind == "short",
             });

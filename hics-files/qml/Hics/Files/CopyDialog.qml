@@ -175,6 +175,8 @@ Dialog {
                             report.phase === 6, keepBoth.checked);
         else
             job.start(sourcesJson, path.text, report.phase === 6, keepBoth.checked);
+        if (!job.busy)
+            conflictActions.request = "";
     }
     function showFor(sources, initialTarget, locked) {
         if (!job.busy && !destination.creatingDirectory) {
@@ -188,6 +190,7 @@ Dialog {
             linkMode = false;
             waitingForScan = false;
             exceptions = [];
+            conflictActions.request = "";
             creatingTarget = false;
             keepBoth.checked = false;
             destination.clearCreationError();
@@ -239,6 +242,7 @@ Dialog {
             submitWithPolicy(true);
     }
     function showComparison(index) {
+        applyToAll.checked = false;
         pairIndex = index;
         job.compareConflict(index < 0 ? "" : sourcesJson, path.text, index < 0 ? -1 :
                                                                                  conflicts[index]);
@@ -272,6 +276,7 @@ Dialog {
     onVisibleChanged: Qt.callLater(refreshConflicts)
     onSourcesJsonChanged: {
         exceptions = [];
+        conflictActions.request = "";
         Qt.callLater(refreshConflicts);
     }
     onAboutToHide: {
@@ -558,7 +563,7 @@ Dialog {
                     text: !dialog.pairKeepBoth && dialog.linkMode ? qsTr(
                                                                         "The existing item will stay unchanged. No link will be created.") :
                                                                     !dialog.pairKeepBoth ? qsTr(
-                                                                                               "The existing item will stay unchanged. This copy will be skipped.") :
+                                                                                               "The default action skips this copy and leaves the existing item unchanged.") :
                                                                                            //: %1 is the proposed filename, including its extension.
                                                                                            dialog.pair
                                                                                            && dialog.pair.candidate
@@ -572,6 +577,115 @@ Dialog {
                     color: Theme.primary
                     wrapMode: Text.Wrap
                 }
+                GridLayout {
+                    id: conflictActions
+                    property string request: ""
+                    readonly property bool folders: !!dialog.pair && dialog.pair.left.kind
+                                                    === "folder" && dialog.pair.right.kind
+                                                    === "folder"
+                    function run(action: string) {
+                        if (!visible || !enabled || dialog.currentSource < 0)
+                            return;
+                        const indices = applyToAll.visible && applyToAll.checked ? dialog.conflicts :
+                                                                                   [dialog.currentSource];
+                        request = JSON.stringify({
+                                                     action: action,
+                                                     indices: indices
+                                                 });
+                        dialog.submit();
+                    }
+                    function reveal(button) {
+                        const flick = scroll.contentItem;
+                        const item = height <= flick.height ? conflictActions : button;
+                        const top = item.mapToItem(flick.contentItem, 0, 0).y;
+                        if (top < flick.contentY)
+                            flick.contentY = top;
+                        else if (top + item.height > flick.contentY + flick.height)
+                            flick.contentY = Math.max(0, top + item.height - flick.height);
+                    }
+                    onVisibleChanged: if (!visible && applyToAll)
+                                          applyToAll.checked = false
+                    Layout.fillWidth: true
+                    columns: width < Theme.scaled(480) ? 1 : 2
+                    columnSpacing: Theme.small
+                    rowSpacing: Theme.small
+                    visible: !!dialog.pair && dialog.currentSource >= 0 && !dialog.creatingLinks &&
+                             !dialog.portalImport && dialog.report.phase === 0 && !keepBoth.checked
+                             && !dialog.exceptions.length && (folders || (dialog.pair.left.kind
+                                                                          === "file"
+                                                                          && dialog.pair.right.kind
+                                                                          === "file"))
+                    enabled: startButton.enabled && !dialog.pasteBusy
+                    Label {
+                        id: conflictHint
+                        Layout.columnSpan: conflictActions.columns
+                        Layout.fillWidth: true
+                        objectName: "copyConflictHint"
+                        text: {
+                            if (!applyToAll.checked)
+                                return conflictActions.folders ? qsTr(
+                                                                     "Start copying now. Replace keeps the old folder under a backup name beside the copy. Merge keeps existing files and adds new ones.") :
+                                                                 qsTr("Replace starts copying now and keeps the old file under a backup name beside the copy.");
+                            const replacement = qsTr(
+                                      "Choose Replace to replace all matching file pairs and entire folder pairs. Old files and folders stay beside the copies under backup names. Links and mismatched types are skipped. There is no Undo.");
+                            if (!conflictActions.folders)
+                                return replacement;
+                            //: %1 explains the Replace action for all conflicts.
+                            return qsTr(
+                                        "%1\nMerge combines all folder pairs and adds only missing entries. File conflicts, links in conflict and mismatched types are skipped.").arg(
+                                        replacement);
+                        }
+                        color: Theme.mOnSurfaceVariant
+                        wrapMode: Text.Wrap
+                    }
+                    ToolbarButton {
+                        id: applyToAll
+                        onActiveFocusChanged: if (activeFocus)
+                                                  conflictActions.reveal(applyToAll)
+                        objectName: "copyApplyToAll"
+                        Layout.columnSpan: conflictActions.columns
+                        Layout.fillWidth: true
+                        visible: dialog.conflictsLeft > 1
+                        checkable: true
+                        symbol: checked ? "check" : ""
+                        wrapText: true
+                        text: qsTr("Apply to all conflicts")
+                        Accessible.description: conflictHint.text
+                    }
+                    Label {
+                        Layout.columnSpan: conflictActions.columns
+                        Layout.fillWidth: true
+                        visible: applyToAll.visible && !applyToAll.checked
+                        text: qsTr(
+                                  "Only this conflict will be resolved. Other conflicts will be skipped.")
+                        color: Theme.mOnSurfaceVariant
+                        wrapMode: Text.Wrap
+                    }
+                    ToolbarButton {
+                        id: replaceAction
+                        onActiveFocusChanged: if (activeFocus)
+                                                  conflictActions.reveal(replaceAction)
+                        onClicked: conflictActions.run("replace")
+                        objectName: "copyReplace"
+                        Layout.fillWidth: true
+                        destructive: true
+                        wrapText: true
+                        text: qsTr("Replace")
+                        Accessible.description: conflictHint.text
+                    }
+                    ToolbarButton {
+                        id: mergeAction
+                        onActiveFocusChanged: if (activeFocus)
+                                                  conflictActions.reveal(mergeAction)
+                        onClicked: conflictActions.run("merge")
+                        objectName: "copyMerge"
+                        Layout.fillWidth: true
+                        visible: conflictActions.folders
+                        wrapText: true
+                        text: qsTr("Merge")
+                        Accessible.description: conflictHint.text
+                    }
+                }
             }
             Label {
                 text: qsTr("Destination folder")
@@ -583,6 +697,7 @@ Dialog {
                     id: path
                     onTextChanged: {
                         dialog.exceptions = [];
+                        conflictActions.request = "";
                         Qt.callLater(dialog.refreshConflicts);
                     }
                     onTextEdited: dialog.pathEdited = true
@@ -1371,10 +1486,15 @@ Dialog {
         id: job
         onDirectoryChanged: directory => dialog.directoryChanged(directory)
         onEntriesPublished: (directory, sources) => dialog.entriesPublished(directory, sources)
-        onBusyChanged: if (!busy && dialog.visible)
-                           Qt.callLater(dialog.refreshConflicts)
+        onBusyChanged: if (!busy) {
+                           // Continue must resubmit exactly the policy that triggered the space prompt.
+                           if (dialog.report.phase !== 6)
+                               conflictActions.request = "";
+                           if (dialog.visible)
+                               Qt.callLater(dialog.refreshConflicts);
+                       }
         objectName: "copyJob"
-        conflictExceptions: JSON.stringify(dialog.exceptions)
+        conflictExceptions: conflictActions.request || JSON.stringify(dialog.exceptions)
     }
     FolderModel {
         id: destination

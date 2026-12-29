@@ -11,12 +11,19 @@ qt = Path("crates/hics-fm-qt")
 rust = (qt / "src/copy_batch.rs").read_text()
 fixture_check(not re.search("[А-Яа-яЁё]", rust), invariant="batch copy contains a literal Russian message")
 keys = set(re.findall(r'"(copy_[a-z_]+)"', rust))
-messages = dict(re.findall(r'QLatin1String\("(copy_[a-z_]+)"\)\) return tr\("([^"]+)"\)',
-                           (qt / "cpp/messages.cpp").read_text()))
+controller = (qt / "src/copy_controller.rs").read_text()
+keys.update(re.findall(r'message\(\s*"(copy_[a-z_]+)"', controller))
+bridge = (qt / "cpp/messages.cpp").read_text()
+messages = dict(re.findall(r'QLatin1String\("(copy_[a-z_]+)"\)\)\s*return tr\("([^"]+)"\)', bridge))
+contexts = {}
+for key, context, source in re.findall(
+        r'QLatin1String\("(copy_[a-z_]+)"\)\)\s*return QCoreApplication::translate\("([^"]+)", "([^"]+)"\)',
+        bridge):
+    contexts[key] = context
+    messages[key] = source
 assert keys == messages.keys() and len(keys) >= 32, keys.symmetric_difference(messages)
 # Exercise all report, selection and refresh diagnostics through the same ABI.
-bridge = (qt / "cpp/messages.cpp").read_text()
-sources = ("copy_job", "copy_sources", "paste_job", "report_store", "report_pages",
+sources = ("copy_job", "copy_controller", "copy_sources", "paste_job", "report_store", "report_pages",
            "refresh", "watch_model", "model", "model/mutations", "trash_model",
            "operations", "recovery", "activation", "batch_rename", "model/navigation", "model/ordering",
            "model/type_ahead", "model/namespace_edits")
@@ -62,13 +69,13 @@ int main(int argc, char **argv) {
                     "-o", binary, *flags], check=True)
     for lang in ("ru", "en", "qps-ploc"):
         ts = Path(f"i18n/hics-files_{lang}.ts")
-        catalog = {m.findtext("source"): m.findtext("translation") for m in
-                   ET.parse(ts).findall("./context[name='hics']/message")}
+        catalog = {(ctx.findtext("name"), m.findtext("source")): m.findtext("translation")
+                   for ctx in ET.parse(ts).findall("./context") for m in ctx.findall("message")}
         rows = subprocess.check_output([binary, ts.with_suffix(".qm"), sample, *messages], text=True)
         for key, row in zip(messages, rows.splitlines(), strict=True):
             actual = bytes.fromhex(row).decode()
-            expected = catalog[messages[key]].replace("%2", "17").replace("%1", sample)
+            expected = catalog[contexts.get(key, "hics"), messages[key]].replace("%2", "17").replace("%1", sample)
             assert actual == expected and actual, (lang, key, actual, expected)
-            if key.startswith("copy_renamed"):
+            if key.startswith("copy_renamed") or key == "copy_backup":
                 assert "\u2068" + sample + "\u2069" in actual, (lang, key, actual)
         print("PASS", lang, len(messages), "localized messages")

@@ -36,6 +36,13 @@ fn validate_targets<'a>(
             return Err(JournalError::Invalid("duplicate copy batch target"));
         }
         if Uri::parse(&entry.target).is_err()
+            || entry.identity.copy_undo.as_ref().is_some_and(|guard| {
+                guard.parent.inode == 0
+                    || guard.parent.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000)
+                    || guard
+                        .version
+                        .is_some_and(|(_, m, c)| m.nsec >= 1_000_000_000 || c.nsec >= 1_000_000_000)
+            })
             || entry.identity.object.inode == 0
             || entry.identity.object.birth.is_some_and(|(_, n)| n >= 1_000_000_000)
         {

@@ -163,6 +163,8 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("copy_done")) return tr("Copied");
     //: %1 is the final filename. Preserve surrounding bidi isolates.
     if (key == QLatin1String("copy_renamed")) return tr("Copied as ⁨%1⁩").arg(arguments);
+    //: %1 is the backup filename. Preserve surrounding bidi isolates.
+    if (key == QLatin1String("copy_backup")) return tr("Backup: ⁨%1⁩").arg(arguments);
     //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("copy_stopped")) return tr("Operations stopped. Some files may have been copied. Check the log before retrying. %1").arg(arguments);
     if (key == QLatin1String("copy_empty_copy")) return tr("The copy returned no results.");

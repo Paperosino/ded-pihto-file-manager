@@ -1,25 +1,75 @@
 //! One durable Undo record for a completed local copy batch.
 use super::*;
 use crate::journal::CopyBatchEntry;
+use hics_fm_vfs::{CopyUndoGuard, CopyUndoLink, LocalIdentity};
 use std::collections::HashSet;
+
+// Directory entries may have different mount/birth observations. Never
+// treat that as evidence that the underlying inodes are independent.
+fn inode(id: LocalIdentity) -> (u32, u32, u64) {
+    (id.device_major, id.device_minor, id.inode)
+}
+
+async fn parent_identity(
+    engine: &OperationEngine,
+    target: &Uri,
+    context: &OpContext,
+) -> Result<LocalIdentity, OperationError> {
+    let parent =
+        Uri::from_absolute_bytes(validated_parent(target)?).map_err(|e| invalid(&e.to_string()))?;
+    let row = engine
+        .0
+        .backend
+        .stat(&parent, Follow::NoFollow, StatSync::Refresh, context.child())
+        .await?;
+    row.local_identity
+        .filter(|_| row.kind == EntryKind::Directory)
+        .ok_or_else(|| VfsError::SourceChanged { uri: parent }.into())
+}
 
 impl OperationEngine {
     /// # Errors: returns an error when the operation fails.
     /// Persist the single copy-batch Undo record after a successful batch.
     pub async fn remember_copy_batch(
         &self,
-        entries: Vec<CopyBatchEntry>,
+        mut entries: Vec<CopyBatchEntry>,
         context: OpContext,
     ) -> Result<OpId, OperationError> {
         context.check()?;
         if entries.is_empty() || entries.len() > 10_000 {
             return Err(invalid("copy batch requires 1..10000 entries"));
         }
+        if context.copy_publications.is_some() {
+            let mut seen = HashSet::with_capacity(entries.len());
+            if entries.iter().any(|entry| !seen.insert(inode(entry.identity.local()))) {
+                return Err(invalid("copy Undo requires independent published inodes"));
+            }
+        }
         let mut targets = HashSet::with_capacity(entries.len());
-        for entry in &entries {
+        for entry in &mut entries {
             context.check()?;
-            Uri::parse(&entry.target).map_err(|e| invalid(&e.to_string()))?;
-            if !targets.insert(&entry.target) {
+            let target = Uri::parse(&entry.target).map_err(|e| invalid(&e.to_string()))?;
+            if !target.is_local() {
+                return Err(invalid("local copy undo required"));
+            }
+            let expected = entry.identity.local();
+            let guard = if let Some(rows) = &context.copy_publications {
+                rows.guard(&target, expected)
+            } else {
+                // Explicit standalone registrations have no copy job to observe.
+                let parent = parent_identity(self, &target, &context).await?;
+                let row = self
+                    .0
+                    .backend
+                    .stat(&target, Follow::NoFollow, StatSync::Refresh, context.child())
+                    .await?;
+                CopyUndoGuard::capture(parent, &row).filter(|_| {
+                    row.local_identity.is_some_and(|id| expected.matches_observation(id))
+                })
+            }
+            .ok_or_else(|| VfsError::SourceChanged { uri: target })?;
+            entry.identity.copy_undo = Some(Box::new(guard));
+            if !targets.insert(entry.target.clone()) {
                 return Err(invalid("duplicate copy batch target"));
             }
         }
@@ -38,7 +88,19 @@ impl OperationEngine {
     pub async fn latest_copy_batch(
         &self,
     ) -> Result<Option<(OpId, Vec<CopyBatchEntry>)>, OperationError> {
-        self.journal(|journal| Ok(journal.last_copy_batch()?)).await
+        self.journal(|journal| {
+            let Some((id, mut entries)) = journal.last_copy_batch()? else { return Ok(None) };
+            // Legacy identity-only records remain readable, but cannot prove
+            // that the contents are still the ones published by this job.
+            if entries.iter().any(|e| e.identity.copy_undo.is_none()) {
+                return Ok(None);
+            }
+            for entry in &mut entries {
+                entry.identity.copy_undo = None;
+            }
+            Ok(Some((id, entries)))
+        })
+        .await
     }
 
     /// # Errors: returns an error when the operation fails.
@@ -62,32 +124,78 @@ impl OperationEngine {
             .await?;
         // A replaced ancestor must stop the whole plan before a single child
         // is removed. Recheck at execution too, then let rmdir reject arrivals.
+        let mut counts = BTreeMap::new();
+        for entry in &entries {
+            let id = entry.identity.local();
+            let (original, count) = counts.entry(inode(id)).or_insert((id, 0u32));
+            if *original != id {
+                return Err(invalid("inconsistent hardlink observations"));
+            }
+            *count += 1;
+        }
         let mut plan = Vec::with_capacity(entries.len());
         for entry in entries {
             context.check()?;
             let source = Uri::parse(&entry.target).map_err(|e| invalid(&e.to_string()))?;
             let expected = entry.identity.local();
+            let guard = entry.identity.copy_undo.ok_or_else(|| invalid("missing copy version"))?;
+            if !source.is_local()
+                || !guard
+                    .parent
+                    .matches_observation(parent_identity(self, &source, &context).await?)
+            {
+                return Err(VfsError::SourceChanged { uri: source }.into());
+            }
             let stat = self
                 .0
                 .backend
                 .stat(&source, Follow::NoFollow, StatSync::Refresh, context.child())
                 .await?;
-            if !stat.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
+            if !guard.matches(&stat)
+                || !stat.local_identity.is_some_and(|actual| expected.matches_observation(actual))
+            {
                 return Err(VfsError::SourceChanged { uri: source }.into());
             }
+            let key = inode(expected);
+            let aliases = counts.get(&key).ok_or_else(|| invalid("missing copy identity"))?.1;
+            let links = if aliases > 1 {
+                // Explicit link creation leaves an original name outside Undo.
+                // A copied group with no surviving name must fail as a whole.
+                if stat.kind != EntryKind::File || stat.nlink.is_none_or(|n| n <= aliases) {
+                    return Err(VfsError::SourceChanged { uri: source }.into());
+                }
+                stat.nlink
+            } else {
+                None
+            };
             let depth = source.local_bytes().iter().filter(|b| **b == b'/').count();
             let mutation = if stat.kind == EntryKind::Directory {
                 Mutation::RemoveEmptyDirectory { source, expected }
             } else {
                 Mutation::DeletePermanent { source, expected }
             };
-            plan.push((std::cmp::Reverse(depth), mutation));
+            plan.push((std::cmp::Reverse(depth), mutation, *guard, key, links));
         }
-        plan.sort_by_key(|(depth, _)| *depth);
+        plan.sort_by_key(|(depth, ..)| *depth);
         let mut receipts = Vec::with_capacity(plan.len());
-        for (_, mutation) in plan {
+        let mut previous = BTreeMap::<_, Arc<CopyUndoLink>>::new();
+        for (_, mutation, mut guard, key, links) in plan {
             context.check()?;
-            let receipt = self.execute(mutation, context.child()).await?;
+            let mut removal = context.child();
+            if let Some(mut before) = links {
+                if let Some(link) = previous.get(&key) {
+                    let Some((_, _, changed)) = &mut guard.version else {
+                        return Err(invalid("missing hardlink version"));
+                    };
+                    *changed = *link.after.get().ok_or_else(|| invalid("unverified unlink"))?;
+                    before = link.before - 1;
+                }
+                let link = Arc::new(CopyUndoLink { before, after: Default::default() });
+                removal.copy_undo_link = Some(link.clone());
+                previous.insert(key, link);
+            }
+            removal.copy_undo = Some(guard);
+            let receipt = self.execute(mutation, removal).await?;
             receipts.push(receipt);
         }
         Ok(receipts)
@@ -118,8 +226,174 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn paired_window_rotation_restores_group_undo_after_restart() -> TestResult {
+    async fn hardlink_copy_undo_keeps_external_original() -> TestResult {
         use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("original");
+        fs::write(&source, b"keep")?;
+        let backend = Arc::new(LocalBackend);
+        let path = root.path().join("state/undo.jsonl");
+        let engine = OperationEngine::open(&path, backend.clone(), Limits::default()).await?;
+        let mut entries = Vec::new();
+        for name in ["first", "second", "third"] {
+            let created = root.path().join(name);
+            fs::hard_link(&source, &created)?;
+            let target = uri(&created)?;
+            let identity = backend
+                .stat(&target, Follow::NoFollow, StatSync::Refresh, context())
+                .await?
+                .local_identity
+                .ok_or("no hardlink identity")?;
+            entries.push(CopyBatchEntry { target: target.to_string(), identity: identity.into() });
+        }
+        let group = engine.remember_copy_batch(entries, context()).await?;
+        drop(engine);
+        let reopened = OperationEngine::open(&path, backend, Limits::default()).await?;
+        let removed = reopened.undo_copy_batch(group, context()).await?;
+        assert_eq!(removed.len(), 3, "link count or ctime was not advanced after unlink");
+        for name in ["first", "second", "third"] {
+            hics_fm_test_fs::assert_absent!(root.path().join(name), "created hardlink remains");
+        }
+        assert_eq!(fs::metadata(&source)?.nlink(), 1, "unexpected link count after Undo");
+        assert_eq!(fs::read(source)?, b"keep", "external source changed");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn merge_undo_refuses_in_place_edit_before_registration() -> TestResult {
+        use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir()?;
+        let dst = root.path().join("merged");
+        fs::create_dir(&dst)?;
+        let backend = Arc::new(LocalBackend);
+        let path = root.path().join("state/undo.jsonl");
+        let engine = OperationEngine::open(&path, backend.clone(), Limits::default()).await?;
+        let mut job = context();
+        job.copy_publications = Some(Arc::new(hics_fm_vfs::CopyPublications::default()));
+        let mut entries = Vec::new();
+        for name in ["first", "edited"] {
+            let from = root.path().join(name);
+            fs::write(&from, b"copy")?;
+            let source = uri(&from)?;
+            let target = uri(&dst.join(name))?;
+            let mut options = CopyFileOptions::private_data();
+            options.expected_source = backend
+                .stat(&source, Follow::NoFollow, StatSync::Refresh, context())
+                .await?
+                .local_identity;
+            options.expected_target_parent = backend
+                .stat(&uri(&dst)?, Follow::NoFollow, StatSync::Refresh, context())
+                .await?
+                .local_identity;
+            let receipt =
+                engine.execute(Mutation::CopyFile { source, target, options }, job.child()).await?;
+            let id = receipt.copied.and_then(|r| r.published_identity).ok_or("no publication")?;
+            entries
+                .push(CopyBatchEntry { target: receipt.target.to_string(), identity: id.into() });
+        }
+        let edited = dst.join("edited");
+        let inode = fs::metadata(&edited)?.ino();
+        fs::write(&edited, b"user")?;
+        fs::File::options().write(true).open(&edited)?.set_modified(std::time::UNIX_EPOCH)?;
+        assert_eq!(fs::metadata(&edited)?.ino(), inode, "fixture replaced the inode");
+        let group = engine.remember_copy_batch(entries, job).await?;
+        drop(engine);
+        let reopened = OperationEngine::open(&path, backend, Limits::default()).await?;
+        assert!(
+            matches!(
+                reopened.undo_copy_batch(group, context()).await,
+                Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+            ),
+            "edited copy authorized deletion after restart"
+        );
+        assert_eq!(fs::read(dst.join("first"))?, b"copy", "partial deletion before preflight");
+        assert_eq!(fs::read(edited)?, b"user", "in-place edit lost");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn merge_undo_refuses_swapped_parent_with_same_hardlink() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let dst = root.path().join("merged");
+        let other = root.path().join("other");
+        fs::create_dir(&dst)?;
+        fs::create_dir(&other)?;
+        let child = dst.join("file");
+        fs::write(&child, b"copy")?;
+        fs::hard_link(&child, other.join("file"))?;
+        let target = uri(&child)?;
+        let backend = Arc::new(LocalBackend);
+        let before = backend.stat(&target, Follow::NoFollow, StatSync::Refresh, context()).await?;
+        let id = before.local_identity.ok_or("no child identity")?;
+        let path = root.path().join("state/undo.jsonl");
+        let engine = OperationEngine::open(&path, backend.clone(), Limits::default()).await?;
+        let entries = vec![CopyBatchEntry { target: target.to_string(), identity: id.into() }];
+        let group = engine.remember_copy_batch(entries, context()).await?;
+        drop(engine);
+        let saved = root.path().join("saved");
+        fs::rename(&dst, &saved)?;
+        fs::rename(&other, &dst)?;
+        let after = backend.stat(&target, Follow::NoFollow, StatSync::Refresh, context()).await?;
+        assert_eq!(after.local_identity, Some(id), "fixture changed the hardlink identity");
+        assert_eq!(after.ctime, before.ctime, "fixture changed the leaf version");
+        let reopened = OperationEngine::open(&path, backend, Limits::default()).await?;
+        assert!(
+            matches!(
+                reopened.undo_copy_batch(group, context()).await,
+                Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+            ),
+            "unchanged hardlink in substituted parent authorized deletion"
+        );
+        assert_eq!(fs::read(child)?, b"copy", "foreign hardlink removed");
+        assert_eq!(fs::read(saved.join("file"))?, b"copy", "original target removed");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn merge_undo_legacy_group_replays_without_delete_authority() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let file = root.path().join("old");
+        fs::write(&file, b"keep")?;
+        let target = uri(&file)?;
+        let backend = Arc::new(LocalBackend);
+        let row = backend.stat(&target, Follow::NoFollow, StatSync::Refresh, context()).await?;
+        let id = row.local_identity.ok_or("no legacy file identity")?;
+        let path = root.path().join("undo.jsonl");
+        let mut journal = Journal::open(&path, Limits::default())?;
+        let op = OpId::new()?;
+        journal.append_copy(
+            op,
+            vec![CopyBatchEntry { target: target.to_string(), identity: id.into() }],
+        )?;
+        drop(journal);
+        let before = fs::read(&path)?;
+        let engine = OperationEngine::open(&path, backend, Limits::default()).await?;
+        assert!(engine.latest_copy_batch().await?.is_none(), "unsafe legacy offer");
+        assert!(engine.undo_copy_batch(op, context()).await.is_err(), "legacy deletion allowed");
+        assert_eq!(fs::read(file)?, b"keep", "legacy target deleted");
+        assert_eq!(fs::read(path)?, before, "legacy journal rewritten");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn paired_window_rotation_restores_group_undo_after_restart() -> TestResult {
+        paired_rotation(None).await
+    }
+
+    #[tokio::test]
+    async fn window_publications_survive_rotation_and_protect_edits() -> TestResult {
+        paired_rotation(Some(false)).await?;
+        paired_rotation(Some(true)).await
+    }
+
+    async fn paired_rotation(edit_before_registration: Option<bool>) -> TestResult {
+        use std::os::unix::fs::MetadataExt;
+        // Match CopyJob's per-job observations. A standalone registration
+        // uses the original path without a publication map.
+        let mut job = context();
+        if edit_before_registration.is_some() {
+            job.copy_publications = Some(Arc::new(hics_fm_vfs::CopyPublications::default()));
+        }
 
         let root = tempfile::tempdir()?;
         let dst = root.path().join("out");
@@ -138,7 +412,7 @@ mod tests {
         let mut entries = Vec::new();
         let mut ids = Vec::new();
         for names in [["a", "b"], ["c", "d"]] {
-            let mut ctx = context();
+            let mut ctx = job.child();
             ctx.batch_directory = Some((uri(&dst)?, Arc::new(fs::File::open(&dst)?)));
             let mut requests = Vec::new();
             for name in names {
@@ -177,7 +451,20 @@ mod tests {
             assert_eq!(paired, ids.len(), "window {names:?} fell back to separate writes");
         }
         assert_ne!(fs::metadata(&log)?.ino(), original_inode, "second window did not rotate");
-        let group = engine.remember_copy_batch(entries.clone(), context()).await?;
+        let edited = edit_before_registration == Some(true);
+        if edited {
+            // The individual commit for a has already rotated out. Make the
+            // same-size edit deterministic even on coarse timestamp filesystems.
+            let file = dst.join("a");
+            let before = fs::metadata(&file)?;
+            fs::write(&file, b"!")?;
+            fs::File::open(&file)?.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(42))?;
+            let after = fs::metadata(&file)?;
+            assert_eq!(before.ino(), after.ino(), "fixture replaced the inode");
+            assert_eq!(before.len(), after.len(), "fixture changed file length");
+            assert_ne!(before.modified()?, after.modified()?, "fixture did not change mtime");
+        }
+        let group = engine.remember_copy_batch(entries.clone(), job.child()).await?;
         assert!(engine.drain(Duration::from_secs(2)).await, "copy writer did not drain");
         drop(engine);
 
@@ -193,6 +480,25 @@ mod tests {
             Some((group, entries)),
             "restart lost the group or the target whose individual receipt expired"
         );
+        if edited {
+            assert!(
+                matches!(
+                    reopened.undo_copy_batch(group, context()).await,
+                    Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+                ),
+                "stale group must be rejected before the first removal"
+            );
+            for name in ["a", "b", "c", "d"] {
+                let expected = if name == "a" { "!" } else { name };
+                assert_eq!(fs::read(dst.join(name))?, expected.as_bytes(), "changed target {name}");
+                assert_eq!(
+                    fs::read(root.path().join(name))?,
+                    name.as_bytes(),
+                    "changed source {name}"
+                );
+            }
+            return Ok(());
+        }
         let undone = reopened.undo_copy_batch(group, context()).await?;
         assert_eq!(undone.len(), 4, "Undo skipped a rotated copy");
         for name in ["a", "b", "c", "d"] {

@@ -3,6 +3,8 @@ use super::*;
 
 #[path = "copy_dispatch.rs"]
 mod dispatch;
+#[path = "copy_resolution.rs"]
+mod resolution;
 #[path = "copy_window.rs"]
 mod window;
 use window::{Group, Window};
@@ -97,6 +99,16 @@ pub(super) async fn run_batch(
     let mut group = Vec::new().into_iter();
     let mut next_group = 0;
     let mut metadata_window = Window::new();
+    // A replacement backup must not claim any input's intended basename,
+    // including names which do not yet exist at the destination.
+    let mut reserved = std::collections::BTreeSet::new();
+    if batch.resolutions.values().any(|(action, _)| *action == Resolution::Replace) {
+        for input in &sources {
+            if let Some(leaf) = input.uri.local_bytes().rsplit(|b| *b == b'/').next() {
+                reserved.insert(leaf.to_vec());
+            }
+        }
+    }
     for (index, captured) in sources.iter().enumerate() {
         let source = &captured.uri;
         if context.check().is_err() {
@@ -286,7 +298,8 @@ pub(super) async fn run_batch(
         .filter_map(|m| m.as_ref().ok())
         .filter(|m| {
             m.kind == EntryKind::File
-                && m.local_identity.is_none_or(|id| estimated.insert(link_key(id)))
+                && (!batch.resolutions.is_empty()
+                    || m.local_identity.is_none_or(|id| estimated.insert(link_key(id))))
         })
         .map(|m| m.size)
         .collect();
@@ -398,8 +411,12 @@ pub(super) async fn run_batch(
     // honest report instead of a run of identical failures.
     let mut published = BTreeMap::<_, (Uri, Option<hics_fm_vfs::LocalIdentity>, _)>::new();
     let mut context = context;
-    let mut groups =
-        Group::new(report.total > 1 && !batch.allow_low_space && mounts.lookup(&target).is_none());
+    let mut groups = Group::new(
+        batch.resolutions.is_empty()
+            && report.total > 1
+            && !batch.allow_low_space
+            && mounts.lookup(&target).is_none(),
+    );
     let mut pending = std::collections::VecDeque::new();
     let mut next_dispatch = 0;
     let mut recent = std::collections::VecDeque::new();
@@ -432,11 +449,12 @@ pub(super) async fn run_batch(
             .and_then(|m| m.local_identity)
             .map(link_key);
         let sibling = group.and_then(|key| published.get(&key)).cloned();
-        let next_needed = if batch.hardlinks || sibling.is_some() {
-            0
-        } else {
-            metadata.as_ref().ok().and_then(|value| value.size).map_or(0, u128::from)
-        };
+        let next_needed =
+            if batch.hardlinks || (sibling.is_some() && !batch.resolutions.contains_key(&index)) {
+                0
+            } else {
+                metadata.as_ref().ok().and_then(|value| value.size).map_or(0, u128::from)
+            };
         // Drain every returned receipt before observing a later cancellation,
         // mount change or shortage. The group checked space before each mutation.
         if completed.is_none() {
@@ -549,6 +567,10 @@ pub(super) async fn run_batch(
         report.current_is_tree = metadata.kind == EntryKind::Directory;
         let tree = trees.remove(source.as_str());
         let mut tree_receipts = Vec::new();
+        let decision = batch.resolutions.get(&index).copied();
+        let replacing = matches!(decision, Some((Resolution::Replace, _)));
+        let merging = matches!(decision, Some((Resolution::Merge, _)));
+        let mut backup = None;
         let mut submitted = 0;
         let result = if let Some(result) = completed {
             transfer = Arc::clone(&idle_transfer);
@@ -559,6 +581,31 @@ pub(super) async fn run_batch(
             copy_context.copy_progress = Some(Arc::clone(&transfer));
             let pause_handle = context.copy_pause.clone();
             let copying = async {
+                if let Some((action, observed)) = decision {
+                    if mounts.lookup(&target).is_some()
+                        || mounts.lookup(&source).is_some()
+                        || batch.hardlinks
+                        || batch.symbolic_links
+                    {
+                        return Err(
+                            VfsError::DestinationChanged { uri: destination.clone() }.into()
+                        );
+                    }
+                    return resolution::Pair {
+                        reserved: &reserved,
+                        source: &source,
+                        source_info: &metadata,
+                        destination: &destination,
+                        parent: &target,
+                        parent_id: target_identity,
+                        observed,
+                        tree: tree.as_ref(),
+                        options,
+                        max_name_bytes,
+                    }
+                    .execute(action, engine, backend, copy_context, &mut tree_receipts, &mut backup)
+                    .await;
+                }
                 if batch.hardlinks {
                     let id = metadata
                         .local_identity
@@ -570,7 +617,7 @@ pub(super) async fn run_batch(
                             source.clone(),
                             destination.clone(),
                             NamedCopy::Hardlink(id, target_identity),
-                            ConflictNaming { keep_both, max_name_bytes },
+                            ConflictNaming { reserved: None, keep_both, max_name_bytes },
                             copy_context,
                         )
                         .await
@@ -579,6 +626,7 @@ pub(super) async fn run_batch(
                 }
                 if !keep_both
                     && batch.exceptions.is_empty()
+                    && batch.resolutions.is_empty()
                     && !batch.allow_low_space
                     && sibling.is_none()
                     && index >= next_dispatch
@@ -618,7 +666,7 @@ pub(super) async fn run_batch(
                         plan,
                         destination.clone(),
                         options,
-                        ConflictNaming { keep_both, max_name_bytes },
+                        ConflictNaming { reserved: None, keep_both, max_name_bytes },
                         copy_context,
                     )
                     .await
@@ -661,7 +709,7 @@ pub(super) async fn run_batch(
                             first,
                             destination.clone(),
                             NamedCopy::Hardlink(id, target_identity),
-                            ConflictNaming { keep_both, max_name_bytes },
+                            ConflictNaming { reserved: None, keep_both, max_name_bytes },
                             copy_context,
                         )
                         .await
@@ -676,7 +724,7 @@ pub(super) async fn run_batch(
                         source.clone(),
                         destination.clone(),
                         symlink_options,
-                        ConflictNaming { keep_both, max_name_bytes },
+                        ConflictNaming { reserved: None, keep_both, max_name_bytes },
                         copy_context,
                     )
                     .await
@@ -687,7 +735,7 @@ pub(super) async fn run_batch(
                         source.clone(),
                         destination.clone(),
                         options,
-                        ConflictNaming { keep_both, max_name_bytes },
+                        ConflictNaming { reserved: None, keep_both, max_name_bytes },
                         copy_context,
                     )
                     .await
@@ -732,17 +780,60 @@ pub(super) async fn run_batch(
             report.window_items += submitted;
         }
         report.changed |= !tree_receipts.is_empty();
-        report.bytes += tree_receipts
+        if decision.is_some() {
+            let direct = tree_receipts
+                .iter()
+                .filter(|r| r.copied.is_some_and(|c| c.safety == hics_fm_vfs::CopySafety::Direct))
+                .count();
+            if direct > 0 {
+                report.copy_safety = "direct".into();
+                report.direct_copies += direct;
+            }
+        }
+        let tree_bytes = tree_receipts
             .iter()
             .filter_map(|r| r.copied)
             .map(|r| u128::from(r.logical_bytes))
             .sum::<u128>();
+        report.bytes += tree_bytes;
         report.transfer =
             if tree.is_some() { CopyProgressSnapshot::default() } else { transfer.snapshot() };
         report.estimate = Estimate::default();
         report.pause = PauseStatus::Running;
         match result {
             Ok(receipt) => {
+                if let Some(backup) = backup {
+                    // Staging receipts refer to a name now occupied by the old
+                    // object. They must never authorize removal by batch Undo.
+                    report.copied += 1;
+                    let name = EntryName::new(
+                        backup
+                            .local_bytes()
+                            .rsplit(|b| *b == b'/')
+                            .next()
+                            .unwrap_or_default()
+                            .to_vec(),
+                    )
+                    .map(|name| name.display_one_line().into_owned())
+                    .unwrap_or_else(|_| backup.to_string());
+                    let warnings = tree_receipts.iter().any(receipt_has_warnings);
+                    report.warnings += usize::from(warnings);
+                    let mut detail = copy_text("copy_backup", &[&name]);
+                    if warnings {
+                        detail = format!("{} · {detail}", copy_text("copy_done_metadata", &[]));
+                    }
+                    report.committed(
+                        &source,
+                        if warnings { "warning" } else { "ok" },
+                        detail,
+                        &receipt,
+                    );
+                    if let Some(row) = report.rows.last_mut() {
+                        row["backupUri"] = json!(backup.as_str());
+                    }
+                    report.completed_steps(&tree_receipts, false);
+                    continue;
+                }
                 if let (Some(key), Some(copy)) = (group, receipt.copied) {
                     published.insert(
                         key,
@@ -753,7 +844,7 @@ pub(super) async fn run_batch(
                         ),
                     );
                 }
-                if receipt.copied.is_some() && created_identity(&receipt).is_some() {
+                if !merging && receipt.copied.is_some() && created_identity(&receipt).is_some() {
                     if recent.len() == hics_fm_ops::Limits::default().operations {
                         recent.pop_front();
                     }
@@ -772,7 +863,10 @@ pub(super) async fn run_batch(
                 // REQ-OPS-955/951: the report has to say which mode actually ran, per item.
                 // A direct copy is not hidden behind an aggregate count: the user needs to
                 // know which files could have been left incomplete.
-                if receipt.copied.is_some_and(|copy| copy.safety == hics_fm_vfs::CopySafety::Direct)
+                if !merging
+                    && receipt
+                        .copied
+                        .is_some_and(|copy| copy.safety == hics_fm_vfs::CopySafety::Direct)
                 {
                     report.copy_safety = "direct".into();
                     report.direct_copies += 1;
@@ -782,7 +876,7 @@ pub(super) async fn run_batch(
                     bytes.rsplit(|b| *b == b'/').next().unwrap_or_default(),
                 );
                 let detail = |plain, renamed| {
-                    if receipt.target == destination {
+                    if merging || receipt.target == destination {
                         copy_text(plain, &[])
                     } else {
                         copy_text(renamed, &[&name])
@@ -793,16 +887,23 @@ pub(super) async fn run_batch(
                     if warnings {
                         report.warnings += 1;
                     }
-                    report.committed(
-                        &source,
-                        if warnings { "warning" } else { "ok" },
-                        if warnings {
-                            detail("copy_done_metadata", "copy_renamed_metadata")
-                        } else {
-                            detail("copy_done", "copy_renamed")
-                        },
-                        &receipt,
-                    );
+                    let status = if warnings { "warning" } else { "ok" };
+                    let description = if warnings {
+                        detail("copy_done_metadata", "copy_renamed_metadata")
+                    } else {
+                        detail("copy_done", "copy_renamed")
+                    };
+                    if merging {
+                        // The last child is not the reused destination directory.
+                        // Child operation IDs belong in completedSteps only.
+                        report.item(&source, status, description);
+                        if let Some(row) = report.rows.last_mut() {
+                            row["targetUri"] = json!(destination.as_str());
+                            row["logicalBytes"] = json!(tree_bytes.to_string());
+                        }
+                    } else {
+                        report.committed(&source, status, description, &receipt);
+                    }
                     report.completed_steps(&tree_receipts, false);
                     continue;
                 }
@@ -853,6 +954,11 @@ pub(super) async fn run_batch(
                     error,
                     OperationError::Backend(VfsError::Cancelled | VfsError::Timeout)
                 );
+                for item in tree_receipts.iter().filter(|_| !replacing) {
+                    if let Some(identity) = created_identity(item) {
+                        report.created_targets.push((item.target.to_string(), identity));
+                    }
+                }
                 if cancelled && !fatal {
                     report.item(&source, "cancelled", error_message(&error));
                     report.completed_steps(&tree_receipts, false);
@@ -862,7 +968,7 @@ pub(super) async fn run_batch(
                 report.failed += 1;
                 // Keep v1 failed (all unsuccessful items) for existing report readers.
                 let skipped = !keep_both
-                    && tree_receipts.is_empty()
+                    && (merging || tree_receipts.is_empty())
                     && matches!(&error, OperationError::Backend(VfsError::Io { source, .. })
                         if source.kind() == std::io::ErrorKind::AlreadyExists);
                 if skipped {
@@ -873,11 +979,6 @@ pub(super) async fn run_batch(
                     if skipped { "skipped" } else { "error" },
                     error_message(&error),
                 );
-                for item in &tree_receipts {
-                    if let Some(identity) = created_identity(item) {
-                        report.created_targets.push((item.target.to_string(), identity));
-                    }
-                }
                 report.completed_steps(&tree_receipts, error.nfs_metadata_denied());
                 if let OperationError::Uncertain { op, .. } = &error {
                     if let Some(actual) = transfer.direct_path() {
@@ -947,7 +1048,7 @@ pub(super) async fn copy_with_policy(
     source: Uri,
     destination: Uri,
     options: CopyFileOptions,
-    naming: ConflictNaming,
+    naming: ConflictNaming<'_>,
     context: OpContext,
 ) -> Result<hics_fm_ops::Receipt, OperationError> {
     single_receipt(
@@ -962,7 +1063,7 @@ async fn copy_link_with_policy(
     source: Uri,
     destination: Uri,
     options: SymlinkCopyOptions,
-    naming: ConflictNaming,
+    naming: ConflictNaming<'_>,
     context: OpContext,
 ) -> Result<hics_fm_ops::Receipt, OperationError> {
     single_receipt(
@@ -977,7 +1078,7 @@ async fn copy_tree_with_policy(
     plan: &TreePlan,
     destination: Uri,
     options: CopyFileOptions,
-    naming: ConflictNaming,
+    naming: ConflictNaming<'_>,
     context: OpContext,
 ) -> Result<Vec<hics_fm_ops::Receipt>, hics_fm_ops::TreeCopyError> {
     copy_named(
@@ -1004,7 +1105,7 @@ async fn copy_named(
     source: Uri,
     destination: Uri,
     request: NamedCopy<'_>,
-    naming: ConflictNaming,
+    naming: ConflictNaming<'_>,
     context: OpContext,
 ) -> Result<Vec<hics_fm_ops::Receipt>, hics_fm_ops::TreeCopyError> {
     let mut completed = Vec::new();
@@ -1020,7 +1121,8 @@ async fn copy_named(
         let name = EntryName::new(leaf.to_vec())
             .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
         let prefix = prefix.to_vec();
-        for number in 1..=10_000 {
+        let first = if naming.reserved.is_some() { 2 } else { 1 };
+        for number in first..=10_000 {
             context.copy_step().await?;
             let candidate = if number == 1 {
                 destination.clone()
@@ -1028,6 +1130,9 @@ async fn copy_named(
                 let name = name
                     .numbered(number, naming.max_name_bytes)
                     .ok_or_else(|| VfsError::InvalidInput(copy_text("copy_name_limit", &[])))?;
+                if naming.reserved.is_some_and(|set| set.contains(name.as_bytes())) {
+                    continue;
+                }
                 let mut bytes = prefix.clone();
                 bytes.extend_from_slice(name.as_bytes());
                 Uri::from_absolute_bytes(&bytes)

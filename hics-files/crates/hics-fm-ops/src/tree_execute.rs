@@ -5,7 +5,7 @@ use hics_fm_vfs::{
     CopyFileOptions, DirectoryMetadataOptions, EntryKind, Follow, LocalIdentity, OpContext,
     StatSync, SymlinkCopyOptions, VfsBackend, VfsError,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A stopped tree retains successful per-step receipts; no implicit cleanup/rollback.
 #[derive(Debug, thiserror::Error)]
@@ -131,13 +131,18 @@ fn targets(plan: &TreePlan, target: Uri) -> Result<Vec<Uri>, VfsError> {
     }
     Ok(targets)
 }
+pub(crate) struct Destination {
+    pub(crate) expected_parent: LocalIdentity,
+    pub(crate) merge_root: Option<LocalIdentity>,
+}
+
 /// # Errors: returns an error when the operation fails.
 pub(crate) async fn execute(
     engine: &OperationEngine,
     backend: &dyn VfsBackend,
     plan: &TreePlan,
     target: Uri,
-    expected_parent: LocalIdentity,
+    Destination { expected_parent, merge_root }: Destination,
     policy: CopyFileOptions,
     context: OpContext,
 ) -> Result<Vec<Receipt>, TreeCopyError> {
@@ -154,6 +159,9 @@ pub(crate) async fn execute(
             }
         }
         plan.check_destination(backend, &root_parent, expected_parent, context.child()).await?;
+        let mut reused = BTreeSet::new();
+        let mut blocked = BTreeSet::new();
+        let mut first_collision = None;
         let mut created = vec![None; plan.entries.len()];
         let mut linked: BTreeMap<_, (Uri, LocalIdentity)> = BTreeMap::new();
         for step in &plan.steps {
@@ -163,6 +171,17 @@ pub(crate) async fn execute(
             | TreeStep::FinalizeDirectory(i)) = *step;
             let node = plan.entries.get(i).ok_or_else(|| invalid("missing step"))?;
             let destination = targets.get(i).ok_or_else(|| invalid("missing target"))?;
+            // Never probe descendants of a collision (in particular, a destination
+            // symlink). Reused directories are parents only, never metadata targets.
+            if node.parent.is_some_and(|p| blocked.contains(&p)) {
+                blocked.insert(i);
+                continue;
+            }
+            if matches!(step, TreeStep::FinalizeDirectory(_))
+                && (blocked.contains(&i) || reused.contains(&i))
+            {
+                continue;
+            }
             let source_id =
                 node.entry.local_identity.ok_or_else(|| invalid("source identity unavailable"))?;
             let parent_id = match node.parent {
@@ -185,6 +204,47 @@ pub(crate) async fn execute(
                 || !observed.local_identity.is_some_and(|id| source_id.matches_observation(id))
             {
                 return Err(VfsError::SourceChanged { uri: node.source.clone() }.into());
+            }
+            if let Some(expected) =
+                merge_root.filter(|_| !matches!(step, TreeStep::FinalizeDirectory(_)))
+            {
+                let current = backend
+                    .stat(destination, Follow::NoFollow, StatSync::Refresh, context.child())
+                    .await;
+                match current {
+                    Ok(entry)
+                        if entry.kind == EntryKind::Directory
+                            && node.entry.kind == EntryKind::Directory =>
+                    {
+                        let identity = entry.local_identity.ok_or_else(|| {
+                            VfsError::DestinationChanged { uri: destination.clone() }
+                        })?;
+                        if i == 0 && !expected.matches_observation(identity) {
+                            return Err(
+                                VfsError::DestinationChanged { uri: destination.clone() }.into()
+                            );
+                        }
+                        plan.check_destination(backend, destination, identity, context.child())
+                            .await?;
+                        *created.get_mut(i).ok_or_else(|| invalid("missing parent slot"))? =
+                            Some(identity);
+                        reused.insert(i);
+                        continue;
+                    },
+                    Ok(_) | Err(VfsError::NotFound { .. }) if i == 0 => {
+                        return Err(
+                            VfsError::DestinationChanged { uri: destination.clone() }.into()
+                        );
+                    },
+                    Ok(_) => {
+                        first_collision.get_or_insert_with(|| destination.clone());
+                        blocked.insert(i);
+                        continue;
+                    },
+                    // The checked no-replace mutation remains authoritative after a miss.
+                    Err(VfsError::NotFound { .. }) => {},
+                    Err(error) => return Err(error.into()),
+                }
             }
             let mutation = match *step {
                 TreeStep::CreateDirectory(_) => Mutation::MkdirChecked {
@@ -257,6 +317,13 @@ pub(crate) async fn execute(
                 );
             }
             completed.push(receipt);
+        }
+        if merge_root.is_some() && (first_collision.is_some() || completed.is_empty()) {
+            return Err(VfsError::Io {
+                source: std::io::ErrorKind::AlreadyExists.into(),
+                uri: first_collision.or_else(|| targets.first().cloned()),
+            }
+            .into());
         }
         Ok(())
     }

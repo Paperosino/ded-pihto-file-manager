@@ -124,6 +124,7 @@ use crate::transfer_estimate::{Estimate, TransferEstimate, UPDATE_PERIOD};
 #[cfg(test)]
 use batch::{copy_with_policy, estimate_bytes};
 use batch::{error_message, run_batch};
+use conflicts::{ConflictPolicy, Resolution};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
@@ -158,6 +159,7 @@ pub struct CopyJobRust {
     hardlink_scanned: QString,
     link_request: Option<(String, String, Uri, hics_fm_vfs::LocalIdentity)>,
     conflict_rows: QString,
+    observed_conflicts: Option<Arc<conflicts::Scan>>,
     conflict_detail: QString,
     detail_probe: CancellationToken,
     probe: CancellationToken,
@@ -239,17 +241,14 @@ struct SpacePrompt {
     sources: String,
     target: String,
     policy: ConflictPolicy,
+    observations: BTreeMap<usize, (Resolution, conflicts::Observation)>,
     mode: LinkMode,
     short: bool,
 }
 
-#[derive(PartialEq, Eq)]
-struct ConflictPolicy {
-    keep_both: bool,
-    exceptions: std::collections::BTreeSet<usize>,
-}
 #[derive(Clone, Default)]
 struct BatchOptions {
+    resolutions: BTreeMap<usize, (Resolution, conflicts::Observation)>,
     exceptions: std::collections::BTreeSet<usize>,
     hardlinks: bool,
     symbolic_links: bool,
@@ -257,7 +256,8 @@ struct BatchOptions {
     keep_both: bool,
 }
 #[derive(Clone, Copy)]
-struct ConflictNaming {
+struct ConflictNaming<'a> {
+    reserved: Option<&'a std::collections::BTreeSet<Vec<u8>>>,
     keep_both: bool,
     max_name_bytes: usize,
 }
@@ -437,7 +437,10 @@ impl Report {
             if receipts.is_empty() {
                 return;
             }
-            if matches!(row.get("status").and_then(|v| v.as_str()), Some("error" | "cancelled")) {
+            if matches!(
+                row.get("status").and_then(|v| v.as_str()),
+                Some("error" | "cancelled" | "skipped")
+            ) {
                 let detail = row.get("detail").and_then(|v| v.as_str()).unwrap_or_default();
                 row.insert(
                     "detail".into(),
@@ -463,22 +466,6 @@ impl Report {
             fields.insert("detail".into(), Value::String(detail));
         }
         self.rows.push(row);
-    }
-}
-impl ConflictPolicy {
-    fn decode(keep_both: bool, encoded: &str) -> Option<Self> {
-        if encoded.len() > 65536 {
-            return None;
-        }
-        let exceptions: std::collections::BTreeSet<usize> = if encoded.is_empty() {
-            Default::default()
-        } else {
-            serde_json::from_str(encoded).ok()?
-        };
-        if exceptions.last().is_some_and(|index| *index >= 10000) {
-            return None;
-        }
-        Some(Self { keep_both, exceptions })
     }
 }
 // Prepared off the GUI thread from all results, independent of preview and paging.
@@ -837,7 +824,7 @@ mod tests {
             uri(&source)?,
             uri(&target)?,
             options,
-            ConflictNaming { keep_both: true, max_name_bytes: 255 },
+            ConflictNaming { keep_both: true, max_name_bytes: 255, reserved: None },
             OpContext::new(DirGeneration(2)),
         )
         .await?;

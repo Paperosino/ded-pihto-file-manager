@@ -4,6 +4,7 @@ use hics_fm_vfs::LocalIdentity;
 
 pub(super) enum MoveMode {
     Ordinary,
+    Exchange { original: LocalIdentity, parent: LocalIdentity },
     Forward,
     Selection(Option<OpId>, usize),
     Inverse { op: OpId, parents: [ObjectIdentity; 2] },
@@ -251,6 +252,38 @@ impl OperationEngine {
         .await
     }
 
+    /// Atomically publish a completed staging object and preserve its displaced
+    /// sibling under the staging name. This is not a reversible ordinary move.
+    ///
+    /// # Errors
+    /// Returns an error on changed identities, unsupported atomic exchange, or
+    /// uncertain publication. Never delete either name in response to failure.
+    pub async fn exchange_checked(
+        &self,
+        staged: Uri,
+        target: Uri,
+        expected_staged: LocalIdentity,
+        expected_target: LocalIdentity,
+        expected_parent: LocalIdentity,
+        context: OpContext,
+    ) -> Result<Receipt, OperationError> {
+        if staged == target
+            || !staged.is_local()
+            || !target.is_local()
+            || expected_staged.matches_observation(expected_target)
+        {
+            return Err(
+                VfsError::InvalidInput("exchange requires distinct local items".into()).into()
+            );
+        }
+        self.execute_mode(
+            Mutation::Rename { source: staged, target, expected_source: Some(expected_staged) },
+            context,
+            MoveMode::Exchange { original: expected_target, parent: expected_parent },
+        )
+        .await
+    }
+
     /// # Errors: returns an error when the operation fails.
     /// Invert only the exact offered operation. No path from the UI is trusted.
     pub async fn undo_move(
@@ -370,6 +403,13 @@ impl OperationEngine {
         }
         cx.rename_source_guard = Some((from.clone(), a));
         cx.destination_guard = Some((to.clone(), b));
+        if let MoveMode::Exchange { parent, .. } = mode {
+            if from != to || !parent.matches_observation(a) || a != b {
+                return Err(VfsError::DestinationChanged { uri: to });
+            }
+            // An exchange does not create an empty slot for no-replace Undo.
+            return Ok(None);
+        }
         if let MoveMode::Inverse { parents, .. } = mode {
             let [src, dst] = parents;
             let [now_src, now_dst] = current;

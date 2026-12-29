@@ -1,4 +1,5 @@
-//! Atomic no-clobber rename using pinned parent descriptors.
+//! Atomic no-clobber rename and sibling exchange using pinned parent descriptors.
+mod exchange;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{OpContext, RenameFlags, VfsError};
 use std::os::fd::AsRawFd;
@@ -68,6 +69,14 @@ pub(super) fn perform(
     context.check()?;
     let native_flags = match flags {
         RenameFlags::NoReplace | RenameFlags::NoReplaceChecked { .. } => libc::RENAME_NOREPLACE,
+        RenameFlags::ExchangeChecked { expected_source, expected_target, expected_parent } => {
+            let pair = exchange::Pair {
+                staged: expected_source,
+                original: expected_target,
+                parent: expected_parent,
+            };
+            return pair.publish(&from, &to, context, observe, authorize);
+        },
         _ => return Err(VfsError::Unsupported { op: "rename policy", scheme: "file" }),
     };
     let (source_parent, source_name) = crate::namespace::split(&from)?;
@@ -225,6 +234,197 @@ mod tests {
 
     fn fixture_error(source: io::Error) -> VfsError {
         VfsError::Io { source, uri: None }
+    }
+
+    #[test]
+    fn exchange_detects_same_inode_writes_in_files_and_nested_trees() -> Test {
+        for tree in [false, true] {
+            for late in [false, true] {
+                let root = tempfile::tempdir()?;
+                let src = root.path().join("backup");
+                let dst = root.path().join("current");
+                let data = |path: &Path| {
+                    if tree { path.join("nested/data") } else { path.to_owned() }
+                };
+                if tree {
+                    fs::create_dir_all(src.join("nested"))?;
+                    fs::create_dir_all(dst.join("nested"))?;
+                }
+                fs::write(data(&src), b"copy")?;
+                fs::write(data(&dst), b"original")?;
+                let written = id(&data(&src))?;
+                let flags = RenameFlags::ExchangeChecked {
+                    expected_source: id(&src)?,
+                    expected_target: id(&dst)?,
+                    expected_parent: id(root.path())?,
+                };
+                let mut race = Ok(());
+                let result = perform(
+                    uri(&src)?,
+                    uri(&dst)?,
+                    flags,
+                    &OpContext::new(DirGeneration(1)),
+                    |step| {
+                        if late && step == Step::NameChecked {
+                            race = fs::write(data(&src), b"fake");
+                        }
+                    },
+                    false,
+                    || {
+                        if !late {
+                            fs::write(data(&src), b"fake").map_err(fixture_error)?;
+                        }
+                        Ok(())
+                    },
+                );
+                race?;
+                let (modified, preserved) = if late {
+                    assert!(
+                        matches!(result, Err(VfsError::Published { .. })),
+                        "late write requires uncertain publication, tree={tree}: {result:?}"
+                    );
+                    (&dst, &src)
+                } else {
+                    assert!(
+                        matches!(result, Err(VfsError::SourceChanged { .. })),
+                        "authorized a changed copy, tree={tree}: {result:?}"
+                    );
+                    (&src, &dst)
+                };
+                assert_eq!(id(&data(modified))?, written, "writer changed inode");
+                assert_eq!(fs::read(data(modified))?, b"fake");
+                assert_eq!(fs::read(data(preserved))?, b"original");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn exchange_guard_checks_prepared_bytes_and_membership_before_publication() -> Test {
+        use crate::tests::protected::stat;
+        use hics_fm_vfs::exchange::{Guard, Prepared, Version};
+        use std::{collections::BTreeMap, sync::Arc};
+
+        for case in ["clean", "edited", "extra", "removed", "redirected"] {
+            let root = tempfile::tempdir()?;
+            let src = root.path().join("backup");
+            let dst = root.path().join("current");
+            let original = root.path().join("input");
+            fs::create_dir(&src)?;
+            fs::create_dir(&dst)?;
+            fs::write(&original, b"copy")?;
+            fs::write(dst.join("old"), b"original")?;
+            let leaf = src.join("leaf");
+            fs::write(&leaf, b"copy")?;
+            if case == "edited" {
+                // Capture matching metadata *after* tampering. The source bytes
+                // still have to match, even on a coarse timestamp filesystem.
+                fs::write(&leaf, b"fake")?;
+            }
+            if case == "extra" {
+                fs::write(src.join("extra"), b"unexpected")?;
+            }
+            let capture = |path: &Path| -> Test<Version> {
+                Version::capture(&stat(path)?).ok_or_else(|| "missing version".into())
+            };
+            let file = Prepared {
+                version: capture(&leaf)?,
+                source: Some((uri(&original)?, id(&original)?)),
+            };
+            if case == "removed" || case == "redirected" {
+                fs::remove_file(&leaf)?;
+                if case == "redirected" {
+                    symlink("../input", &leaf)?;
+                }
+            }
+            let directory = Prepared { version: capture(&src)?, source: None };
+            let guard = Guard {
+                original: capture(&dst)?,
+                staged: BTreeMap::from([(Vec::new(), directory), (b"leaf".to_vec(), file)]),
+            };
+            let mut cx = OpContext::new(DirGeneration(1));
+            cx.exchange_guard = Some(Arc::new(guard));
+            let result = perform(
+                uri(&src)?,
+                uri(&dst)?,
+                RenameFlags::ExchangeChecked {
+                    expected_source: id(&src)?,
+                    expected_target: id(&dst)?,
+                    expected_parent: id(root.path())?,
+                },
+                &cx.child(),
+                |_| {},
+                false,
+                || Ok(()),
+            );
+            if case == "clean" {
+                assert!(result?, "prepared directory was not exchanged");
+                assert_eq!(fs::read(dst.join("leaf"))?, b"copy");
+                assert_eq!(fs::read(src.join("old"))?, b"original");
+            } else {
+                assert!(
+                    matches!(result, Err(VfsError::SourceChanged { .. })),
+                    "unexpected exchange for {case}: {result:?}"
+                );
+                assert_eq!(fs::read(dst.join("old"))?, b"original");
+                assert!(src.is_dir(), "lost staging directory for {case}");
+            }
+            assert_eq!(fs::read(&original)?, b"copy");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn exchange_rechecks_target_after_permission_and_reports_last_instant_substitution() -> Test {
+        for late in [false, true] {
+            let root = tempfile::tempdir()?;
+            let src = root.path().join("backup");
+            let dst = root.path().join("current");
+            let saved = root.path().join("saved");
+            fs::write(&src, b"copy")?;
+            fs::write(&dst, b"original")?;
+            let flags = RenameFlags::ExchangeChecked {
+                expected_source: id(&src)?,
+                expected_target: id(&dst)?,
+                expected_parent: id(root.path())?,
+            };
+            let substitute = || -> io::Result<()> {
+                fs::rename(&dst, &saved)?;
+                symlink("saved", &dst)
+            };
+            let mut race = Ok(());
+            let result = perform(
+                uri(&src)?,
+                uri(&dst)?,
+                flags,
+                &OpContext::new(DirGeneration(1)),
+                |step| {
+                    if late && step == Step::NameChecked {
+                        race = substitute();
+                    }
+                },
+                false,
+                || if late { Ok(()) } else { substitute().map_err(fixture_error) },
+            );
+            race?;
+            assert_eq!(fs::read(&saved)?, b"original", "lost original, late={late}");
+            if late {
+                assert!(
+                    matches!(result, Err(VfsError::Published { .. })),
+                    "late substitution mistook exchange for clean success or rollback: {result:?}"
+                );
+                assert_eq!(fs::read_link(&src)?, Path::new("saved"), "lost foreign link");
+                assert_eq!(fs::read(&dst)?, b"copy", "lost published copy");
+            } else {
+                assert!(
+                    matches!(result, Err(VfsError::DestinationChanged { .. })),
+                    "changed target must stop exchange: {result:?}"
+                );
+                assert_eq!(fs::read_link(&dst)?, Path::new("saved"), "overwrote foreign link");
+                assert_eq!(fs::read(&src)?, b"copy", "lost staged copy");
+            }
+        }
+        Ok(())
     }
 
     #[test]

@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 pub struct BatchIdentity {
     pub(crate) object: ObjectIdentity,
     mount_id: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) copy_undo: Option<Box<hics_fm_vfs::CopyUndoGuard>>,
 }
 /// Bounded durable plan row; names are evidence, never permission to delete.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -28,7 +30,7 @@ pub struct PersistedEntry {
 }
 impl From<LocalIdentity> for BatchIdentity {
     fn from(id: LocalIdentity) -> Self {
-        Self { object: id.into(), mount_id: id.mount_id }
+        Self { object: id.into(), mount_id: id.mount_id, copy_undo: None }
     }
 }
 impl BatchIdentity {

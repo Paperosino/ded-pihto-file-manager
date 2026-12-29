@@ -63,6 +63,8 @@ pub enum MutationKind {
     Mkdir,
     /// Exclusive creation of one empty regular file.
     CreateFile,
+    /// Atomic publication preserving the original at the staging name.
+    Exchange,
     /// Atomic no-clobber rename.
     Rename,
     /// Atomic publication of one complete regular-file copy.
@@ -232,6 +234,10 @@ pub struct Event {
     /// Explicit retirement intent, valid only on a version-two rename Begin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retirement: Option<RetirementIntent>,
+    /// Original destination and parent of a same-directory atomic exchange.
+    /// Observation only. Does not confer permission to undo or delete.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exchange: Option<Box<[ObjectIdentity; 2]>>,
     /// Both parent identities for reversible moves. Ordinary renames, inverses,
     /// retirement claims and old records never acquire this authority.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -386,37 +392,7 @@ impl OpId {
         Ok(Self(ulid::Ulid::from_parts(millis, u128::from_be_bytes(random))))
     }
 }
-impl MutationKind {
-    /// Whether a completed operation of this kind may be assumed whole (REQ-OPS-950).
-    /// Recovery reads this instead of trusting the target name: the unsafe kind means the
-    /// object must be re-verified before anything depends on its contents.
-    #[must_use]
-    pub fn is_unsafe(self) -> bool {
-        matches!(self, MutationKind::CopyFileUnsafe)
-    }
-    /// The stable name used in reports (REQ-OPS-955).
-    #[must_use]
-    pub fn report_name(self) -> &'static str {
-        match self {
-            MutationKind::Trash => "trash",
-            MutationKind::RestoreTrash => "restore-trash",
-            MutationKind::Permissions => "permissions",
-            MutationKind::Acl => "acl",
-            MutationKind::UserMetadata => "user-metadata",
-            MutationKind::Storage => "storage",
-            MutationKind::DeletePermanent => "delete-permanent-irreversible",
-            MutationKind::BatchRename => "batch-rename",
-            MutationKind::CopySymlink => "copy-symlink",
-            MutationKind::DirectoryMetadata => "directory-metadata",
-            MutationKind::Hardlink => "hardlink",
-            MutationKind::Mkdir => "mkdir",
-            MutationKind::CreateFile => "create-file",
-            MutationKind::Rename => "rename",
-            MutationKind::CopyFile => "copy",
-            MutationKind::CopyFileUnsafe => "copy-unsafe",
-        }
-    }
-}
+mod kind;
 mod retention;
 impl Event {
     /// # Errors: returns an error when the operation fails.
@@ -439,6 +415,7 @@ impl Event {
             trash_chain: None,
             trash_anchors: None,
             move_parents: None,
+            exchange: None,
             copy_method: None,
             archive_source: None,
             archive_declared: None,

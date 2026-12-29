@@ -161,6 +161,29 @@ impl Journal {
                 return Err(JournalError::Invalid("invalid trash anchors"));
             }
         }
+        match (&event.kind, &event.exchange) {
+            (
+                EventKind::Begin {
+                    kind: MutationKind::Exchange,
+                    source: Some(source),
+                    target,
+                    observed: Some(new),
+                    ..
+                },
+                Some(anchors),
+            ) if event.v == 1
+                && event.retirement.is_none()
+                && source != target
+                && new.inode != 0
+                && *new != anchors[0]
+                && anchors.iter().all(|id| {
+                    id.inode != 0 && id.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)
+                }) => {},
+            (EventKind::Begin { kind: MutationKind::Exchange, .. }, _) | (_, Some(_)) => {
+                return Err(JournalError::Invalid("invalid exchange anchors"));
+            },
+            _ => {},
+        }
         if let Some(parents) = &event.move_parents {
             if event.v != 1
                 || event.retirement.is_some()

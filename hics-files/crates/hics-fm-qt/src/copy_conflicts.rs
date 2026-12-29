@@ -1,6 +1,97 @@
-//! Advisory preflight only. The engine still enforces no-replace at publication.
+//! Advisory conflict list and observations for explicit, checked conflict decisions.
 use super::*;
 use std::collections::HashSet;
+
+#[derive(Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Resolution {
+    Replace,
+    Merge,
+}
+
+#[derive(PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Decision {
+    pub(super) action: Resolution,
+    pub(super) indices: std::collections::BTreeSet<usize>,
+}
+
+#[derive(PartialEq, Eq)]
+pub(super) struct ConflictPolicy {
+    pub(super) decision: Option<Decision>,
+    pub(super) keep_both: bool,
+    pub(super) exceptions: std::collections::BTreeSet<usize>,
+}
+impl ConflictPolicy {
+    pub(super) fn decode(keep_both: bool, encoded: &str) -> Option<Self> {
+        if encoded.len() > 65536 {
+            return None;
+        }
+        if encoded.trim_start().starts_with('{') {
+            let decision: Decision = serde_json::from_str(encoded).ok()?;
+            if keep_both || decision.indices.is_empty() || decision.indices.last()? >= &10000 {
+                return None;
+            }
+            return Some(Self {
+                decision: Some(decision),
+                keep_both,
+                exceptions: Default::default(),
+            });
+        }
+        let exceptions: std::collections::BTreeSet<usize> = if encoded.is_empty() {
+            Default::default()
+        } else {
+            serde_json::from_str(encoded).ok()?
+        };
+        if exceptions.last().is_some_and(|index| *index >= 10000) {
+            return None;
+        }
+        Some(Self { keep_both, exceptions, decision: None })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Observation {
+    pub(super) identity: hics_fm_vfs::LocalIdentity,
+    pub(super) kind: EntryKind,
+    size: Option<u64>,
+    modified: Option<hics_fm_vfs::Timestamp>,
+    changed: Option<hics_fm_vfs::Timestamp>,
+}
+impl Observation {
+    pub(super) fn capture(info: &hics_fm_vfs::StatxLike) -> Option<Self> {
+        Some(Self {
+            identity: info.local_identity?,
+            kind: info.kind,
+            size: info.size,
+            modified: info.mtime,
+            changed: info.ctime,
+        })
+    }
+}
+
+pub(super) struct Scan {
+    sources: String,
+    target: String,
+    observed: BTreeMap<usize, Observation>,
+}
+impl Scan {
+    pub(super) fn resolve(
+        &self,
+        sources: &str,
+        target: &str,
+        decision: &Decision,
+    ) -> Option<BTreeMap<usize, (Resolution, Observation)>> {
+        if self.sources != sources || self.target != target {
+            return None;
+        }
+        decision
+            .indices
+            .iter()
+            .map(|&index| Some((index, (decision.action, *self.observed.get(&index)?))))
+            .collect()
+    }
+}
 
 impl qobject::CopyJob {
     pub fn inspect_conflicts(
@@ -10,6 +101,7 @@ impl qobject::CopyJob {
         check_links: bool,
     ) {
         self.rust().probe.cancel();
+        self.as_mut().rust_mut().observed_conflicts = None;
         self.as_mut().rust_mut().link_request = None;
         self.as_mut().set_hardlink_ready(false);
         self.as_mut().set_hardlink_scanned(QString::default());
@@ -28,14 +120,21 @@ impl qobject::CopyJob {
             let mut ctx = OpContext::new(DirGeneration(0));
             ctx.cancellation = token.clone();
             ctx.deadline = Some(Instant::now() + std::time::Duration::from_secs(10));
-            let rows =
-                crate::worker::recover_worker("copy.conflicts", conflicts(&sources, &target, &ctx))
-                    .await
-                    .unwrap_or_default();
+            let mut observed = BTreeMap::new();
+            let rows = crate::worker::recover_worker(
+                "copy.conflicts",
+                scan(&sources, &target, &ctx, Some(&mut observed)),
+            )
+            .await
+            .unwrap_or_default();
+            let snapshot = rows.as_ref().map(|_| {
+                Arc::new(Scan { sources: sources.clone(), target: target.clone(), observed })
+            });
             let rows_token = token.clone();
             crate::delivery(qt_rows.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !rows_token.is_cancelled() {
+                    model.as_mut().rust_mut().observed_conflicts = snapshot;
                     model.as_mut().set_conflict_rows(QString::from(
                         &rows.map_or_else(|| "null".into(), |v| json!(v).to_string()),
                     ));
@@ -107,6 +206,15 @@ pub(crate) async fn conflicts(
     target: &str,
     context: &OpContext,
 ) -> Option<Vec<usize>> {
+    scan(sources, target, context, None).await
+}
+
+async fn scan(
+    sources: &str,
+    target: &str,
+    context: &OpContext,
+    mut observed: Option<&mut BTreeMap<usize, Observation>>,
+) -> Option<Vec<usize>> {
     context.check().ok()?;
     let (sources, dir) = parse_request_for_copy(sources, target, true).ok()?;
     let mut seen = HashSet::new();
@@ -125,7 +233,14 @@ pub(crate) async fn conflicts(
         bytes.extend_from_slice(leaf);
         let uri = Uri::from_absolute_bytes(&bytes).ok()?;
         match LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, context.child()).await {
-            Ok(_) => conflicts.push(i),
+            Ok(info) => {
+                if let (Some(map), Some(identity)) =
+                    (observed.as_deref_mut(), Observation::capture(&info))
+                {
+                    map.insert(i, identity);
+                }
+                conflicts.push(i);
+            },
             Err(VfsError::NotFound { .. }) => {},
             Err(_) => return None,
         }
@@ -332,6 +447,176 @@ mod tests {
                 ConflictPolicy::decode(false, &" ".repeat(65537)).is_none(),
                 "oversized policy accepted"
             );
+        }
+
+        #[test]
+        fn reject_ambiguous_or_unbounded_conflict_decisions() {
+            for raw in [
+                r#"{"action":"replace","indices":[]}"#,
+                r#"{"action":"merge","indices":[10000]}"#,
+                r#"{"action":"remove","indices":[0]}"#,
+                r#"{"action":"replace","indices":[0],"all":true}"#,
+            ] {
+                assert!(
+                    ConflictPolicy::decode(false, raw).is_none(),
+                    "accepted invalid decision {raw}"
+                );
+            }
+            assert!(
+                ConflictPolicy::decode(true, r#"{"action":"replace","indices":[0]}"#).is_none(),
+                "Keep both cannot silently authorize exchange"
+            );
+        }
+
+        #[tokio::test]
+        async fn replace_pair_preserves_neighbour_and_rejects_stale_observation()
+        -> Result<(), Box<dyn Error>> {
+            use std::fs;
+            use std::os::unix::fs::MetadataExt;
+            let root = tempfile::tempdir()?;
+            let dir = root.path().join("destination");
+            fs::create_dir(&dir)?;
+            let target = uri(&dir)?;
+            let ctx = || OpContext::new(DirGeneration(1));
+            let engine = engine(root.path()).await?;
+            let mut input = Vec::new();
+            for name in ["file", "other"] {
+                let file = root.path().join(name);
+                fs::write(&file, b"new")?;
+                fs::write(dir.join(name), b"previous")?;
+                input.push(uri(&file)?);
+            }
+            let previous = fs::metadata(dir.join("file"))?.ino();
+            let sources = capture_sources(input.clone()).await;
+            let encoded = copy_sources::encode(&sources)?;
+            let mut observed = BTreeMap::new();
+            let rows = scan(&encoded, target.as_str(), &ctx(), Some(&mut observed)).await;
+            assert_eq!(rows, Some(vec![0, 1]), "expected both original collisions");
+            let snapshot = Scan { sources: encoded.clone(), target: target.to_string(), observed };
+            let options = |index: usize| -> Result<BatchOptions, Box<dyn Error>> {
+                let raw = json!({"action":"replace","indices":[index]}).to_string();
+                let decision = ConflictPolicy::decode(false, &raw)
+                    .and_then(|policy| policy.decision)
+                    .ok_or("decision")?;
+                assert!(
+                    snapshot.resolve(&encoded, "/elsewhere", &decision).is_none(),
+                    "a changed destination reused the decision"
+                );
+                let resolutions =
+                    snapshot.resolve(&encoded, target.as_str(), &decision).ok_or("scan")?;
+                Ok(BatchOptions { resolutions, ..BatchOptions::default() })
+            };
+            let report = run_batch(
+                &engine,
+                &LocalBackend,
+                sources,
+                target.clone(),
+                ctx(),
+                options(0)?,
+                &mut |_| {},
+            )
+            .await;
+            assert_eq!(
+                (report.copied, report.skipped),
+                (1, 1),
+                "unexpected pair result {}",
+                report.error
+            );
+            assert!(
+                report.created_targets.is_empty(),
+                "a replacement cannot be undone by removing its backup"
+            );
+            assert_eq!(fs::read(dir.join("file"))?, b"new", "selected destination unchanged");
+            assert_eq!(
+                fs::metadata(dir.join("file (2)"))?.ino(),
+                previous,
+                "lost pre-existing inode"
+            );
+            assert_eq!(fs::read(dir.join("other"))?, b"previous", "another collision was replaced");
+            fs::write(dir.join("other"), b"modified since inspection")?;
+            let report = run_batch(
+                &engine,
+                &LocalBackend,
+                capture_sources(input).await,
+                target.clone(),
+                ctx(),
+                options(1)?,
+                &mut |_| {},
+            )
+            .await;
+            assert_eq!(report.phase, 5, "stale observation was not fatal");
+            assert_eq!(
+                fs::read(dir.join("other"))?,
+                b"modified since inspection",
+                "stale selection replaced new data"
+            );
+            assert_eq!(fs::read_dir(&dir)?.count(), 3, "unexpected staging after refusal");
+            Ok(())
+        }
+
+        #[tokio::test]
+        async fn backup_avoids_later_source_and_merge_reports_the_directory()
+        -> Result<(), Box<dyn Error>> {
+            use std::fs;
+            let root = tempfile::tempdir()?;
+            let dir = root.path().join("destination");
+            fs::create_dir(&dir)?;
+            let target = uri(&dir)?;
+            let ctx = || OpContext::new(DirGeneration(1));
+            let engine = engine(root.path()).await?;
+            let file = root.path().join("a.txt");
+            let next = root.path().join("a (2).txt");
+            fs::write(&file, b"new")?;
+            fs::write(&next, b"second")?;
+            fs::write(dir.join("a.txt"), b"original")?;
+            let folder = root.path().join("folder");
+            let preserved = dir.join("folder");
+            fs::create_dir(&folder)?;
+            fs::create_dir(&preserved)?;
+            fs::write(preserved.join("existing"), b"keep")?;
+            fs::write(folder.join("x"), b"abc")?;
+            fs::write(folder.join("y"), b"defgh")?;
+            for (action, input) in [
+                (Resolution::Replace, vec![uri(&file)?, uri(&next)?]),
+                (Resolution::Merge, vec![uri(&folder)?]),
+            ] {
+                let sources = capture_sources(input).await;
+                let encoded = copy_sources::encode(&sources)?;
+                let mut observed = BTreeMap::new();
+                assert_eq!(
+                    scan(&encoded, target.as_str(), &ctx(), Some(&mut observed)).await,
+                    Some(vec![0]),
+                );
+                let resolutions =
+                    BTreeMap::from([(0, (action, observed.remove(&0).ok_or("no observation")?))]);
+                let report = run_batch(
+                    &engine,
+                    &LocalBackend,
+                    sources,
+                    target.clone(),
+                    ctx(),
+                    BatchOptions { resolutions, ..BatchOptions::default() },
+                    &mut |_| {},
+                )
+                .await;
+                assert_eq!(report.failed, 0, "{}", report.error);
+                if action == Resolution::Replace {
+                    assert_eq!(report.copied, 2);
+                    assert_eq!(fs::read(dir.join("a.txt"))?, b"new");
+                    assert_eq!(fs::read(dir.join("a (2).txt"))?, b"second");
+                    assert_eq!(fs::read(dir.join("a (3).txt"))?, b"original");
+                } else {
+                    let row = report.rows.first().ok_or("missing folder row")?;
+                    assert_eq!(row["targetUri"], uri(&preserved)?.as_str());
+                    assert_eq!(row["logicalBytes"], "8");
+                    assert!(row.get("operationId").is_none(), "child id leaked into folder");
+                    assert_eq!(report.created_targets.len(), 2);
+                    assert_eq!(fs::read(preserved.join("existing"))?, b"keep");
+                    assert_eq!(fs::read(preserved.join("x"))?, b"abc");
+                    assert_eq!(fs::read(preserved.join("y"))?, b"defgh");
+                }
+            }
+            Ok(())
         }
 
         #[tokio::test]

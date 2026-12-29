@@ -253,8 +253,8 @@
             <translation>Ĥíĉš Fíĺéš: Óţĥéŕ·</translation>
         </message>
         <message>
-            <source>The existing item will stay unchanged. This copy will be skipped.</source>
-            <translation>Ĥíĉš Fíĺéš: Ţĥé éẋíšţíńĝ íţém ŵíĺĺ šţáý úńĉĥáńĝéđ. Ţĥíš ĉóṕý ŵíĺĺ ƀé šķíṕṕéđ.······················</translation>
+            <source>The default action skips this copy and leaves the existing item unchanged.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéƒáúĺţ áĉţíóń šķíṕš ţĥíš ĉóṕý áńđ ĺéáṽéš ţĥé éẋíšţíńĝ íţém úńĉĥáńĝéđ.·························</translation>
         </message>
         <message>
             <source>The existing item will stay unchanged. No link will be created.</source>
@@ -499,6 +499,41 @@
         <message>
             <source>Minimize</source>
             <translation>Ĥíĉš Fíĺéš: Míńímížé··</translation>
+        </message>
+        <message>
+            <source>Start copying now. Replace keeps the old folder under a backup name beside the copy. Merge keeps existing files and adds new ones.</source>
+            <translation>Ĥíĉš Fíĺéš: Šţáŕţ ĉóṕýíńĝ ńóŵ. Ŕéṕĺáĉé ķééṕš ţĥé óĺđ ƒóĺđéŕ úńđéŕ á ƀáĉķúṕ ńámé ƀéšíđé ţĥé ĉóṕý. Méŕĝé ķééṕš éẋíšţíńĝ ƒíĺéš áńđ áđđš ńéŵ óńéš.·············································</translation>
+        </message>
+        <message>
+            <source>Replace starts copying now and keeps the old file under a backup name beside the copy.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé šţáŕţš ĉóṕýíńĝ ńóŵ áńđ ķééṕš ţĥé óĺđ ƒíĺé úńđéŕ á ƀáĉķúṕ ńámé ƀéšíđé ţĥé ĉóṕý.······························</translation>
+        </message>
+        <message>
+            <source>Choose Replace to replace all matching file pairs and entire folder pairs. Old files and folders stay beside the copies under backup names. Links and mismatched types are skipped. There is no Undo.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé Ŕéṕĺáĉé ţó ŕéṕĺáĉé áĺĺ máţĉĥíńĝ ƒíĺé ṕáíŕš áńđ éńţíŕé ƒóĺđéŕ ṕáíŕš. Óĺđ ƒíĺéš áńđ ƒóĺđéŕš šţáý ƀéšíđé ţĥé ĉóṕíéš úńđéŕ ƀáĉķúṕ ńáméš. Ĺíńķš áńđ míšmáţĉĥéđ ţýṕéš áŕé šķíṕṕéđ. Ţĥéŕé íš ńó Úńđó.····································································</translation>
+        </message>
+        <message>
+            <source>%1
+Merge combines all folder pairs and adds only missing entries. File conflicts, links in conflict and mismatched types are skipped.</source>
+            <extracomment>%1 explains the Replace action for all conflicts.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1
+Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺý míššíńĝ éńţŕíéš. Ƒíĺé ĉóńƒĺíĉţš, ĺíńķš íń ĉóńƒĺíĉţ áńđ míšmáţĉĥéđ ţýṕéš áŕé šķíṕṕéđ.··············································</translation>
+        </message>
+        <message>
+            <source>Apply to all conflicts</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý ţó áĺĺ ĉóńƒĺíĉţš·······</translation>
+        </message>
+        <message>
+            <source>Only this conflict will be resolved. Other conflicts will be skipped.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥíš ĉóńƒĺíĉţ ŵíĺĺ ƀé ŕéšóĺṽéđ. Óţĥéŕ ĉóńƒĺíĉţš ŵíĺĺ ƀé šķíṕṕéđ.························</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé··</translation>
+        </message>
+        <message>
+            <source>Merge</source>
+            <translation>Ĥíĉš Fíĺéš: Méŕĝé·</translation>
         </message>
         <message>
             <source>Keep both for all conflicts</source>
@@ -1694,10 +1729,6 @@
         <message>
             <source>Paste into folder</source>
             <translation>Ĥíĉš Fíĺéš: Ṕášţé íńţó ƒóĺđéŕ·····</translation>
-        </message>
-        <message>
-            <source>Select one folder</source>
-            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ óńé ƒóĺđéŕ·····</translation>
         </message>
         <message>
             <source>Maximum icon size</source>
@@ -4799,6 +4830,11 @@ Last observed location: %2
             <source>Hard link created as ⁨%1⁩</source>
             <extracomment>%1 is the new file name selected to avoid a conflict.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ĥáŕđ ĺíńķ ĉŕéáţéđ áš ⁨%1⁩········</translation>
+        </message>
+        <message>
+            <source>Backup: ⁨%1⁩</source>
+            <extracomment>%1 is the backup filename. Preserve surrounding bidi isolates.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķúṕ: ⁨%1⁩····</translation>
         </message>
         <message>
             <source>Copied as ⁨%1⁩</source>

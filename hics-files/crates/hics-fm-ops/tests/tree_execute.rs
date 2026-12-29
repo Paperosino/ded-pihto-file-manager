@@ -32,6 +32,85 @@ fn policy() -> CopyFileOptions {
     p
 }
 #[tokio::test]
+async fn hardlink_copy_undo_declines_before_removing_either_name()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::create_dir(&source)?;
+    std::fs::write(source.join("a"), b"original")?;
+    std::fs::hard_link(source.join("a"), source.join("b"))?;
+    let backend = Arc::new(LocalBackend);
+    let plan = plan_tree(
+        backend.clone(),
+        uri(&source)?,
+        id(&source).await?,
+        TreeLimits::default(),
+        context(),
+    )
+    .await?;
+    let path = root.path().join("state/log");
+    let engine = OperationEngine::open(&path, backend.clone(), Limits::default()).await?;
+    let mut job = context();
+    job.copy_publications = Some(Arc::new(hics_fm_vfs::CopyPublications::default()));
+    let results = engine
+        .copy_tree(&plan, uri(&target)?, id(root.path()).await?, policy(), job.child())
+        .await?;
+    let mut entries = Vec::new();
+    for receipt in results {
+        if let Some(identity) =
+            receipt.linked_file.or_else(|| receipt.copied.and_then(|r| r.published_identity))
+        {
+            entries.push(hics_fm_ops::CopyBatchEntry {
+                target: receipt.target.to_string(),
+                identity: identity.into(),
+            });
+        }
+    }
+    assert_eq!(entries.len(), 2, "expected two published regular names");
+    assert_eq!(id(&target.join("a")).await?, id(&target.join("b")).await?, "copy lost alias");
+    let before = std::fs::read(&path)?;
+    assert!(
+        matches!(
+            engine.remember_copy_batch(entries.clone(), job).await,
+            Err(hics_fm_ops::OperationError::Backend(hics_fm_vfs::VfsError::InvalidInput(_)))
+        ),
+        "ordinary copy offered Undo after creating an alias of its own output"
+    );
+    assert_eq!(std::fs::read(&path)?, before, "declined group appended an Undo offer");
+
+    // A group registered separately by a previous caller may already exist.
+    // Even an unrelated first item must survive rejection of the whole plan.
+    let other = target.join("other");
+    std::fs::write(&other, b"keep")?;
+    entries.insert(
+        0,
+        hics_fm_ops::CopyBatchEntry {
+            target: uri(&other)?.to_string(),
+            identity: id(&other).await?.into(),
+        },
+    );
+    let group = engine.remember_copy_batch(entries, context()).await?;
+    drop(engine);
+    let reopened = OperationEngine::open(&path, backend, Limits::default()).await?;
+    let recorded = std::fs::read(&path)?;
+    assert!(
+        matches!(
+            reopened.undo_copy_batch(group, context()).await,
+            Err(hics_fm_ops::OperationError::Backend(hics_fm_vfs::VfsError::SourceChanged { .. }))
+        ),
+        "Undo attempted to consume every hardlink"
+    );
+    assert_eq!(std::fs::read(&path)?, recorded, "rejected plan started deleting");
+    assert_eq!(std::fs::read(other)?, b"keep", "Undo ran before checking the whole plan");
+    for name in ["a", "b"] {
+        assert_eq!(std::fs::read(target.join(name))?, b"original", "lost copied name {name}");
+        assert_eq!(std::fs::read(source.join(name))?, b"original", "lost source name {name}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn nested_raw_links_metadata_and_journal_are_preserved()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
@@ -178,5 +257,154 @@ async fn source_replacement_stops_after_root_without_rollback()
     );
     hics_fm_test_fs::assert_absent!(target.join("file"));
     assert_eq!(std::fs::read(source.join("file"))?, b"victim");
+    Ok(())
+}
+
+#[tokio::test]
+async fn merge_only_journals_new_children_and_preserves_existing_directory_modes()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::create_dir_all(source.join("shared/new"))?;
+    std::fs::create_dir_all(target.join("shared"))?;
+    std::fs::set_permissions(source.join("shared"), std::fs::Permissions::from_mode(0o750))?;
+    std::fs::set_permissions(target.join("shared"), std::fs::Permissions::from_mode(0o700))?;
+    std::fs::write(source.join("shared/new/item"), b"new")?;
+    std::fs::write(target.join("shared/kept"), b"old")?;
+    let plan = plan_tree(
+        Arc::new(LocalBackend),
+        uri(&source)?,
+        id(&source).await?,
+        TreeLimits::default(),
+        context(),
+    )
+    .await?;
+    let engine = OperationEngine::open(
+        root.path().join("state/log"),
+        Arc::new(LocalBackend),
+        Limits::default(),
+    )
+    .await?;
+    let shared = target.join("shared");
+    let before = id(&shared).await?;
+    let mut job = context();
+    job.copy_publications = Some(Arc::new(hics_fm_vfs::CopyPublications::default()));
+    let receipts = engine
+        .merge_tree(
+            &plan,
+            uri(&target)?,
+            id(root.path()).await?,
+            id(&target).await?,
+            policy(),
+            job.child(),
+        )
+        .await?;
+    assert_eq!(id(&shared).await?, before, "merge replaced the shared directory");
+    assert_eq!(
+        std::fs::metadata(&shared)?.mode() & 0o777,
+        0o700,
+        "merge chmod on shared directory"
+    );
+    assert_eq!(std::fs::read(shared.join("kept"))?, b"old", "unrelated target changed");
+    assert_eq!(std::fs::read(shared.join("new/item"))?, b"new", "nested file not published");
+    let published = receipts.iter().map(|r| r.target.clone()).collect::<Vec<_>>();
+    assert_eq!(
+        published,
+        vec![uri(&shared.join("new"))?, uri(&shared.join("new/item"))?, uri(&shared.join("new"))?],
+        "only creation, file copy and metadata on the new directory belong in the journal"
+    );
+    let entries = receipts
+        .iter()
+        .filter_map(|receipt| {
+            let identity = receipt
+                .created_directory
+                .or_else(|| receipt.copied.and_then(|c| c.published_identity))?;
+            Some(hics_fm_ops::CopyBatchEntry {
+                target: receipt.target.to_string(),
+                identity: identity.into(),
+            })
+        })
+        .collect();
+    let op = engine.remember_copy_batch(entries, job).await?;
+    drop(engine);
+    let reopened = OperationEngine::open(
+        root.path().join("state/log"),
+        Arc::new(LocalBackend),
+        Limits::default(),
+    )
+    .await?;
+    let undone = reopened.undo_copy_batch(op, context()).await?;
+    assert_eq!(undone.len(), 2, "undo must remove only the new child and new directory");
+    hics_fm_test_fs::assert_absent!(shared.join("new"));
+    assert_eq!(id(&shared).await?, before, "undo removed a preexisting directory");
+    assert_eq!(std::fs::read(shared.join("kept"))?, b"old", "undo damaged unrelated content");
+    Ok(())
+}
+
+#[tokio::test]
+async fn merge_rejects_replaced_root_and_skips_symlink_subtrees_and_colliding_files()
+-> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_ops::OperationError;
+    use hics_fm_vfs::VfsError;
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    let outside = root.path().join("outside");
+    std::fs::create_dir_all(source.join("link"))?;
+    std::fs::create_dir(&target)?;
+    let old = id(&target).await?;
+    std::fs::rename(&target, &outside)?;
+    std::fs::create_dir(&target)?;
+    symlink(&outside, target.join("link"))?;
+    std::fs::write(source.join("link/forbidden"), b"stop")?;
+    std::fs::write(source.join("existing"), b"incoming")?;
+    std::fs::write(target.join("existing"), b"retained")?;
+    std::fs::write(source.join("fresh"), b"published")?;
+    let plan = plan_tree(
+        Arc::new(LocalBackend),
+        uri(&source)?,
+        id(&source).await?,
+        TreeLimits::default(),
+        context(),
+    )
+    .await?;
+    let engine = OperationEngine::open(
+        root.path().join("state/log"),
+        Arc::new(LocalBackend),
+        Limits::default(),
+    )
+    .await?;
+    let parent = id(root.path()).await?;
+    let rejected = engine
+        .merge_tree(&plan, uri(&target)?, parent, old, policy(), context())
+        .await
+        .err()
+        .ok_or("replaced target accepted")?;
+    assert!(
+        matches!(&rejected.error, OperationError::Backend(VfsError::DestinationChanged { .. })),
+        "stale merge root should reject before mutation, got {rejected:?}"
+    );
+    assert!(rejected.completed.is_empty(), "unexpected stale-root receipts {rejected:?}");
+    hics_fm_test_fs::assert_absent!(target.join("fresh"));
+    let partial = engine
+        .merge_tree(&plan, uri(&target)?, parent, id(&target).await?, policy(), context())
+        .await
+        .err()
+        .ok_or("nested conflict silently accepted")?;
+    assert!(
+        matches!(&partial.error, OperationError::Backend(VfsError::Io{source,..}) if source.kind() == std::io::ErrorKind::AlreadyExists),
+        "expected a visible conflict, got {partial:?}"
+    );
+    assert_eq!(partial.completed.len(), 1, "only the fresh sibling should have a receipt");
+    assert_eq!(
+        partial.completed.first().map(|r| r.target.clone()),
+        Some(uri(&target.join("fresh"))?),
+        "incorrect retained publication"
+    );
+    assert_eq!(std::fs::read(target.join("fresh"))?, b"published", "independent sibling skipped");
+    assert_eq!(std::fs::read(target.join("existing"))?, b"retained", "file collision overwritten");
+    assert_eq!(std::fs::read_link(target.join("link"))?, outside, "link collision overwritten");
+    hics_fm_test_fs::assert_absent!(outside.join("forbidden"));
     Ok(())
 }

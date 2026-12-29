@@ -4,6 +4,8 @@
 #include <QClipboard>
 #include <QFile>
 #include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMimeData>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -45,8 +47,8 @@ static void run(QQuickWindow *window, QQuickItem *view,
   };
   if (!journal || !journal->property("canUndo").isValid())
     fail("Missing batchRenameModel.canUndo");
-  auto wait = [&](auto condition, const char *label) {
-    if (!QTest::qWaitFor(condition, 10000))
+  auto wait = [&](auto condition, const char *label, int timeout = 10000) {
+    if (!QTest::qWaitFor(condition, timeout))
       fail(label);
   };
   auto key = [&](Qt::Key k, Qt::KeyboardModifiers m = Qt::NoModifier) {
@@ -71,10 +73,21 @@ static void run(QQuickWindow *window, QQuickItem *view,
                (mode == "move" || mode == "rename" || mode == "trash") &&
            journal->property("createUndo").toBool() == (mode == "create");
   };
-  const bool conflict = mode == "replace" || mode == "merge";
-  const QString name = mode == "merge" ? "bundle" : "a.txt";
+  const bool mixed = mode == "mixed-replace" || mode == "mixed-merge";
+  const bool merge = mode == "merge" || mode == "mixed-merge";
+  const bool all = mode == "replace-all" || mixed;
+  const int count = mixed ? 2 : (all ? 100 : 1);
+  const bool folderPair = mode == "merge" || mode == "replace-folder";
+  const bool conflict = all || mode == "replace" || folderPair;
+  const QString name = folderPair ? "bundle" : "a.txt";
   auto select = [&] {
     key(Qt::Key_Home);
+    if (all) {
+      ctrl(Qt::Key_A);
+      wait([&] { return view->property("selectionCount").toInt() == count; },
+           "all source rows selected");
+      return;
+    }
     wait(
         [&] {
           const auto role = folder->roleNames().key("entryUri", -1);
@@ -91,6 +104,8 @@ static void run(QQuickWindow *window, QQuickItem *view,
     wait(
         [&] {
           auto *data = QGuiApplication::clipboard()->mimeData();
+          if (all)
+            return data && data->urls().size() == count;
           return data &&
                  data->urls() ==
                      QList<QUrl>{QUrl::fromLocalFile("/work/home/" + name)};
@@ -122,7 +137,7 @@ static void run(QQuickWindow *window, QQuickItem *view,
   } else if (stage == "apply") {
     wait(
         [&] {
-          return ready() && folder->rowCount() == 1 &&
+          return ready() && folder->rowCount() == count &&
                  !journal->property("canUndo").toBool();
         },
         "fresh profile");
@@ -149,11 +164,11 @@ static void run(QQuickWindow *window, QQuickItem *view,
       wait(
           [&] {
             return dialog && dialog->property("opened").toBool() &&
-                   dialog->property("conflictsLeft").toInt() == 1;
+                   dialog->property("conflictsLeft").toInt() == count;
           },
           "collision");
-      const auto target = mode == "replace" ? QStringLiteral("Replace")
-                                            : QStringLiteral("Merge");
+      const auto target =
+          merge ? QStringLiteral("Merge") : QStringLiteral("Replace");
       auto seek = [&](const QString &label) {
         for (int i = 0; i < 40; ++i) {
           auto *item = window->activeFocusItem();
@@ -171,7 +186,7 @@ static void run(QQuickWindow *window, QQuickItem *view,
         }
         return false;
       };
-      if (!seek(target)) {
+      if (all || !seek(target)) {
         if (!seek("Compare"))
           fail("Comparison button was unreachable in the conflict dialog");
         key(Qt::Key_Space);
@@ -180,9 +195,61 @@ static void run(QQuickWindow *window, QQuickItem *view,
               auto *decision =
                   window->findChild<QQuickItem *>("copyPairDecision");
               return dialog->property("comparing").toBool() && decision &&
-                     decision->isVisible();
+                     decision->isVisible() &&
+                     dialog->property("comparisonState").toString() !=
+                         "inactive";
             },
             "comparison details and decision controls loaded");
+        if (all) {
+          auto *toggle = window->findChild<QQuickItem *>("copyApplyToAll");
+          auto *hint = window->findChild<QQuickItem *>("copyConflictHint");
+          auto *mergeButton = window->findChild<QQuickItem *>("copyMerge");
+          if (!toggle || !hint || !mergeButton)
+            fail("Missing scope controls");
+          auto enableAll = [&] {
+            if (!seek("Apply to all conflicts") ||
+                window->activeFocusItem() != toggle)
+              fail("Missing Apply to all conflicts");
+            if (toggle->property("checked").toBool())
+              fail("All-conflicts scope leaked across pairs");
+            key(Qt::Key_Space);
+            const auto text = hint->property("text").toString();
+            if (!toggle->property("checked").toBool() || !hint->isVisible() ||
+                !text.contains("file pairs") ||
+                !text.contains("entire folder pairs") ||
+                !text.contains("backup names") || !text.contains("no Undo"))
+              fail("Missing all-conflicts replacement disclosure");
+            if (mergeButton->isVisible() &&
+                (!text.contains("Merge combines all folder pairs") ||
+                 !text.contains("File conflicts, links in conflict and "
+                                "mismatched types are skipped")))
+              fail("Missing merge exclusions");
+          };
+          enableAll();
+          if (mixed) {
+            // Exercise the reset in both directions regardless of folder
+            // sorting.
+            auto changePair = [&](bool next) {
+              const bool wasFolder = mergeButton->isVisible();
+              if (!seek(next ? "Next" : "Previous"))
+                fail("Missing comparison navigation");
+              key(Qt::Key_Space);
+              wait(
+                  [&] {
+                    return dialog->property("pairIndex").toInt() ==
+                               (next ? 1 : 0) &&
+                           toggle->isVisible() &&
+                           mergeButton->isVisible() != wasFolder;
+                  },
+                  "other conflict type loaded");
+              enableAll();
+            };
+            changePair(true);
+            changePair(false);
+            if (mergeButton->isVisible() != merge)
+              changePair(true);
+          }
+        }
         if (!seek(target)) {
           fprintf(
               stderr,
@@ -200,7 +267,26 @@ static void run(QQuickWindow *window, QQuickItem *view,
             return job && job->property("hasReport").toBool() &&
                    !job->property("busy").toBool();
           },
-          "completed conflict action");
+          "completed conflict action", all ? 75000 : 10000);
+      auto *job = window->findChild<QObject *>("copyJob");
+      const auto report =
+          QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8())
+              .object();
+      const int skipped = mixed && merge ? 1 : 0;
+      if (!job->property("canUndo").isValid() ||
+          report.value("phase").toInt() != 3 ||
+          report.value("copied").toInt() != count - skipped ||
+          report.value("skipped").toInt(-1) != skipped ||
+          report.value("errors").toInt(-1) != 0 ||
+          report.value("failed").toInt(-1) != skipped ||
+          job->property("canUndo").toBool() != merge) {
+        fprintf(stderr, "copy phase=%d copied=%d failed=%d undo=%d error=%s\n",
+                report.value("phase").toInt(), report.value("copied").toInt(),
+                report.value("failed").toInt(),
+                job->property("canUndo").toBool(),
+                qPrintable(report.value("error").toString()));
+        fail("Wrong conflict outcome or unsafe Undo offer");
+      }
     } else {
       wait(ready, "view settled after mutation");
       wait(offered, "committed journal offer");

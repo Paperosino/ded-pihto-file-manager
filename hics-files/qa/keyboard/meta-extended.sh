@@ -8,8 +8,9 @@ suite=${3:-restart}
 case "$suite" in
     restart) cases=(move rename create trash) ;;
     rename) cases=(rename); suite=restart ;;
-    conflicts) cases=(replace merge) ;;
-    *) echo "expected restart, rename or conflicts" >&2; exit 2 ;;
+    conflicts) cases=(replace merge replace-folder replace-all mixed-replace mixed-merge) ;;
+    mixed) cases=(mixed-replace mixed-merge); suite=conflicts ;;
+    *) echo "expected restart, rename, conflicts or mixed" >&2; exit 2 ;;
 esac
 mkdir "$base"
 export TMPDIR="$base"

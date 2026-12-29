@@ -253,8 +253,8 @@
             <translation>Другой тип</translation>
         </message>
         <message>
-            <source>The existing item will stay unchanged. This copy will be skipped.</source>
-            <translation>Существующий объект останется без изменений. Эта копия не будет создана.</translation>
+            <source>The default action skips this copy and leaves the existing item unchanged.</source>
+            <translation>По умолчанию эта копия будет пропущена. Существующий объект останется без изменений.</translation>
         </message>
         <message>
             <source>The existing item will stay unchanged. No link will be created.</source>
@@ -499,6 +499,41 @@
         <message>
             <source>Minimize</source>
             <translation>Свернуть</translation>
+        </message>
+        <message>
+            <source>Start copying now. Replace keeps the old folder under a backup name beside the copy. Merge keeps existing files and adds new ones.</source>
+            <translation>Копирование начнётся сразу. При замене прежняя папка останется рядом под резервным именем. Команда «Дополнить» добавит новые файлы и сохранит существующие.</translation>
+        </message>
+        <message>
+            <source>Replace starts copying now and keeps the old file under a backup name beside the copy.</source>
+            <translation>При замене копирование начнётся сразу. Прежний файл останется рядом под резервным именем.</translation>
+        </message>
+        <message>
+            <source>Choose Replace to replace all matching file pairs and entire folder pairs. Old files and folders stay beside the copies under backup names. Links and mismatched types are skipped. There is no Undo.</source>
+            <translation>Команда «Заменить» сразу заменит файлы файлами и папки папками целиком во всех конфликтах. Прежние файлы и папки останутся рядом под резервными именами. Ссылки и пары разных типов будут пропущены. Отменить замену нельзя.</translation>
+        </message>
+        <message>
+            <source>%1
+Merge combines all folder pairs and adds only missing entries. File conflicts, links in conflict and mismatched types are skipped.</source>
+            <extracomment>%1 explains the Replace action for all conflicts.</extracomment>
+            <translation>%1
+Команда «Дополнить» объединит все пары папок и добавит только недостающие объекты. Конфликты файлов и ссылок, а также пары разных типов будут пропущены.</translation>
+        </message>
+        <message>
+            <source>Apply to all conflicts</source>
+            <translation>Применить ко всем конфликтам</translation>
+        </message>
+        <message>
+            <source>Only this conflict will be resolved. Other conflicts will be skipped.</source>
+            <translation>Будет разрешён только этот конфликт. Остальные конфликты будут пропущены.</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Заменить</translation>
+        </message>
+        <message>
+            <source>Merge</source>
+            <translation>Дополнить</translation>
         </message>
         <message>
             <source>Keep both for all conflicts</source>
@@ -1694,10 +1729,6 @@
         <message>
             <source>Paste into folder</source>
             <translation>Вставить в папку</translation>
-        </message>
-        <message>
-            <source>Select one folder</source>
-            <translation>Выберите одну папку</translation>
         </message>
         <message>
             <source>Maximum icon size</source>
@@ -4799,6 +4830,11 @@ Last observed location: %2
             <source>Hard link created as ⁨%1⁩</source>
             <extracomment>%1 is the new file name selected to avoid a conflict.</extracomment>
             <translation>Жёсткая ссылка создана под именем ⁨%1⁩</translation>
+        </message>
+        <message>
+            <source>Backup: ⁨%1⁩</source>
+            <extracomment>%1 is the backup filename. Preserve surrounding bidi isolates.</extracomment>
+            <translation>Резервная копия: ⁨%1⁩</translation>
         </message>
         <message>
             <source>Copied as ⁨%1⁩</source>

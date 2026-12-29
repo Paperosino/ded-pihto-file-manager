@@ -60,7 +60,7 @@ pub struct PermissionChange {
 }
 
 /// Unix timestamp, preserving subsecond precision.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Timestamp {
     /// Seconds since the Unix epoch; negative values are valid.
     pub sec: i64,

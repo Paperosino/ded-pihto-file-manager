@@ -184,3 +184,101 @@ async fn backend_rechecks_after_begin_and_logs_abort_instead_of_commit()
     hics_fm_test_fs::assert_absent!(target);
     Ok(())
 }
+
+#[tokio::test]
+async fn exchange_keeps_original_and_never_grants_move_undo()
+-> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_ops::{Journal, MutationKind};
+    for directory in [false, true] {
+        let temp = tempfile::tempdir()?;
+        let staged = temp.path().join("backup");
+        let target = temp.path().join("target");
+        let journal = temp.path().join("journal");
+        let content = |path: &Path| if directory { path.join("data") } else { path.to_owned() };
+        if directory {
+            std::fs::create_dir(&staged)?;
+            std::fs::create_dir(&target)?;
+        }
+        std::fs::write(content(&staged), b"complete copy")?;
+        std::fs::write(content(&target), b"previous")?;
+        let new = observed(&staged).await?;
+        let old = observed(&target).await?;
+        let parent = observed(temp.path()).await?;
+        let engine =
+            OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default())
+                .await?;
+        engine.exchange_checked(uri(&staged)?, uri(&target)?, new, old, parent, context()).await?;
+        assert_eq!(observed(&target).await?, new, "published inode at {target:?}");
+        assert_eq!(observed(&staged).await?, old, "displaced inode at {staged:?}");
+        assert_eq!(std::fs::read(content(&target))?, b"complete copy", "copy at {target:?}");
+        assert_eq!(std::fs::read(content(&staged))?, b"previous", "backup at {staged:?}");
+        assert_eq!(engine.undo_state().await?.undo, None, "exchange offered live move Undo");
+        assert!(engine.drain(Duration::from_secs(2)).await, "exchange did not drain");
+        drop(engine);
+        let text = std::fs::read_to_string(&journal)?;
+        let events =
+            text.lines().map(serde_json::from_str::<Event>).collect::<Result<Vec<_>, _>>()?;
+        assert_eq!(events.len(), 3, "missing exchange events in {journal:?}");
+        assert!(
+            matches!(events[0].kind, EventKind::Begin { kind: MutationKind::Exchange, .. }),
+            "missing exchange intent in {journal:?}"
+        );
+        assert_eq!(
+            events[0].exchange.as_deref(),
+            Some(&[old.into(), parent.into()]),
+            "missing original identity or parent in {journal:?}"
+        );
+        assert!(
+            matches!(events[2].kind, EventKind::Commit { items: 1, .. }),
+            "missing exchange commit in {journal:?}"
+        );
+        assert_eq!(Journal::undo_state(&journal)?.undo, None, "exchange offered Undo on restart");
+        let interrupted = temp.path().join("interrupted");
+        Journal::open(&interrupted, Limits::default())?.append(events[0].clone())?;
+        assert_eq!(
+            Journal::undo_state(&interrupted)?.undo,
+            None,
+            "interrupted exchange granted Undo"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn exchange_rejects_stale_destination_and_keeps_staging()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let staged = temp.path().join("backup");
+    let target = temp.path().join("target");
+    let saved = temp.path().join("retained");
+    std::fs::write(&staged, b"copy")?;
+    std::fs::write(&target, b"previous")?;
+    let old = observed(&target).await?;
+    std::fs::rename(&target, &saved)?;
+    std::fs::write(&target, b"unexpected")?;
+    let engine = OperationEngine::open(
+        temp.path().join("journal"),
+        Arc::new(LocalBackend),
+        Limits::default(),
+    )
+    .await?;
+    let outcome = engine
+        .exchange_checked(
+            uri(&staged)?,
+            uri(&target)?,
+            observed(&staged).await?,
+            old,
+            observed(temp.path()).await?,
+            context(),
+        )
+        .await;
+    assert!(
+        matches!(outcome, Err(OperationError::Backend(VfsError::DestinationChanged { .. }))),
+        "stale target not rejected before exchange: {outcome:?}"
+    );
+    assert_eq!(std::fs::read(&target)?, b"unexpected", "foreign object changed");
+    assert_eq!(std::fs::read(&staged)?, b"copy", "staging object changed");
+    assert_eq!(std::fs::read(&saved)?, b"previous", "previous object changed");
+    assert!(engine.recovery_report().await?.pending.is_empty(), "refusal left pending intent");
+    Ok(())
+}

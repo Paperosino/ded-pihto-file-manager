@@ -71,6 +71,9 @@ pub(crate) async fn dispatch(
     .await?;
     if done {
         Ok(())
+    } else if context.copy_undo_link.is_some() {
+        // A separate process cannot return the pinned post-unlink observation.
+        Err(VfsError::SourceChanged { uri })
     } else {
         crate::mounted_read::remove::request(uri, expected, context, directory).await
     }
@@ -101,7 +104,7 @@ pub(crate) fn perform(
 ) -> Result<(), VfsError> {
     context.check()?;
     let (_, name) = namespace::split(uri)?;
-    if let Some(parent_id) = context.creation_parent {
+    if let Some(parent_id) = context.copy_undo.map(|g| g.parent).or(context.creation_parent) {
         let current = super::stat_at(dir.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
             .map_err(|e| VfsError::from_io(e, uri))?;
         if !current.local_identity.is_some_and(|id| parent_id.matches_observation(id)) {
@@ -125,6 +128,12 @@ pub(crate) fn perform(
         let current =
             super::stat_at(file.as_raw_fd(), component, Follow::NoFollow, StatSync::Refresh)
                 .map_err(|e| VfsError::from_io(e, uri))?;
+        if context.copy_undo_link.as_ref().is_some_and(|link| {
+            link.before < 2 || current.nlink != Some(link.before) || current.kind != EntryKind::File
+        }) || context.copy_undo.is_some_and(|guard| !guard.matches(&current))
+        {
+            return Err(VfsError::SourceChanged { uri: uri.clone() });
+        }
         if context.creation_parent.is_some()
             && !directory
             && (current.kind != EntryKind::File || current.size != Some(0))
@@ -158,6 +167,24 @@ pub(crate) fn perform(
     // kernel rejects nonempty directories including late arrivals.
     if unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), flags) } != 0 {
         return Err(denied(io::Error::last_os_error(), &pin, uri));
+    }
+    if let (Some(link), Some((size, modified, _))) =
+        (&context.copy_undo_link, context.copy_undo.and_then(|guard| guard.version))
+    {
+        // Never learn a replacement identity by looking up another name.
+        // On any ambiguity leave the cell empty, prohibiting the next unlink.
+        if let Ok(after) = super::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        {
+            if after.local_identity == Some(required)
+                && after.nlink == link.before.checked_sub(1)
+                && after.size == Some(size)
+                && after.mtime == Some(modified)
+            {
+                if let Some(changed) = after.ctime {
+                    let _ = link.after.set(changed);
+                }
+            }
+        }
     }
     observe(Step::Committed);
     Ok(())
@@ -284,6 +311,43 @@ mod tests {
         let removed = work.path().join("old");
         hics_fm_test_fs::assert_absent!(removed, "purge left the selected directory: {removed:?}");
         assert_eq!(fs::read(other.join("keep"))?, b"untouched");
+        Ok(())
+    }
+
+    #[test]
+    fn copy_undo_rechecks_after_authorization() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("item");
+        fs::write(&path, b"copy")?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
+        let stat = |path: &std::path::Path| {
+            super::super::stat_at(
+                libc::AT_FDCWD,
+                path.as_os_str().as_encoded_bytes(),
+                Follow::NoFollow,
+                StatSync::Refresh,
+            )
+        };
+        let parent = stat(root.path())?.local_identity.ok_or("no parent")?;
+        let leaf = stat(&path)?;
+        let expected = leaf.local_identity.ok_or("no child")?;
+        let mut context = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(0));
+        let guard = hics_fm_vfs::CopyUndoGuard::capture(parent, &leaf).ok_or("no version")?;
+        context.copy_undo = Some(guard);
+        let result = perform(
+            &uri,
+            expected,
+            &context,
+            false,
+            File::open(root.path())?,
+            |_| {},
+            || fs::write(&path, b"changed").map_err(|e| VfsError::from_io(e, &uri)),
+        );
+        assert!(
+            matches!(result, Err(VfsError::SourceChanged { .. })),
+            "final name observation ignored a change after pinning"
+        );
+        assert_eq!(fs::read(path)?, b"changed", "late user edit lost");
         Ok(())
     }
 

@@ -252,8 +252,8 @@
             <translation>Other</translation>
         </message>
         <message>
-            <source>The existing item will stay unchanged. This copy will be skipped.</source>
-            <translation>The existing item will stay unchanged. This copy will be skipped.</translation>
+            <source>The default action skips this copy and leaves the existing item unchanged.</source>
+            <translation>The default action skips this copy and leaves the existing item unchanged.</translation>
         </message>
         <message>
             <source>The existing item will stay unchanged. No link will be created.</source>
@@ -495,6 +495,41 @@
         <message>
             <source>Minimize</source>
             <translation>Minimize</translation>
+        </message>
+        <message>
+            <source>Start copying now. Replace keeps the old folder under a backup name beside the copy. Merge keeps existing files and adds new ones.</source>
+            <translation>Start copying now. Replace keeps the old folder under a backup name beside the copy. Merge keeps existing files and adds new ones.</translation>
+        </message>
+        <message>
+            <source>Replace starts copying now and keeps the old file under a backup name beside the copy.</source>
+            <translation>Replace starts copying now and keeps the old file under a backup name beside the copy.</translation>
+        </message>
+        <message>
+            <source>Choose Replace to replace all matching file pairs and entire folder pairs. Old files and folders stay beside the copies under backup names. Links and mismatched types are skipped. There is no Undo.</source>
+            <translation>Choose Replace to replace all matching file pairs and entire folder pairs. Old files and folders stay beside the copies under backup names. Links and mismatched types are skipped. There is no Undo.</translation>
+        </message>
+        <message>
+            <source>%1
+Merge combines all folder pairs and adds only missing entries. File conflicts, links in conflict and mismatched types are skipped.</source>
+            <extracomment>%1 explains the Replace action for all conflicts.</extracomment>
+            <translation>%1
+Merge combines all folder pairs and adds only missing entries. File conflicts, links in conflict and mismatched types are skipped.</translation>
+        </message>
+        <message>
+            <source>Apply to all conflicts</source>
+            <translation>Apply to all conflicts</translation>
+        </message>
+        <message>
+            <source>Only this conflict will be resolved. Other conflicts will be skipped.</source>
+            <translation>Only this conflict will be resolved. Other conflicts will be skipped.</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Replace</translation>
+        </message>
+        <message>
+            <source>Merge</source>
+            <translation>Merge</translation>
         </message>
         <message>
             <source>Keep both for all conflicts</source>
@@ -1681,10 +1716,6 @@
         <message>
             <source>Paste into folder</source>
             <translation>Paste into folder</translation>
-        </message>
-        <message>
-            <source>Select one folder</source>
-            <translation>Select one folder</translation>
         </message>
         <message>
             <source>Maximum icon size</source>
@@ -4766,6 +4797,11 @@ Last observed location: %2
             <source>Hard link created as ⁨%1⁩</source>
             <extracomment>%1 is the new file name selected to avoid a conflict.</extracomment>
             <translation>Hard link created as ⁨%1⁩</translation>
+        </message>
+        <message>
+            <source>Backup: ⁨%1⁩</source>
+            <extracomment>%1 is the backup filename. Preserve surrounding bidi isolates.</extracomment>
+            <translation>Backup: ⁨%1⁩</translation>
         </message>
         <message>
             <source>Copied as ⁨%1⁩</source>

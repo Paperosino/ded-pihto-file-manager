@@ -24,6 +24,8 @@ mod storage;
 pub use storage::{StorageAttempt, StorageOutcome};
 mod copy_batch_undo;
 mod copy_metadata;
+mod copy_tree;
+use copy_metadata::ambiguous_backend_error;
 mod copy_window;
 mod extraction_undo;
 mod startup;
@@ -280,29 +282,6 @@ impl Drop for CancelOnDrop {
     }
 }
 impl OperationEngine {
-    /// # Errors: returns an error when the operation fails.
-    /// Execute a prepared tree sequentially with per-step durable receipts.
-    /// A failure retains successful steps; no automatic cleanup, overwrite or resume.
-    pub async fn copy_tree(
-        &self,
-        plan: &crate::TreePlan,
-        target: Uri,
-        expected_parent: hics_fm_vfs::LocalIdentity,
-        policy: CopyFileOptions,
-        context: OpContext,
-    ) -> Result<Vec<Receipt>, crate::TreeCopyError> {
-        crate::tree_execute::execute(
-            self,
-            self.0.backend.as_ref(),
-            plan,
-            target,
-            expected_parent,
-            policy,
-            context,
-        )
-        .await
-    }
-
     /// Create private state parents and open/replay the journal off-thread.
     /// Pending/torn history prevents namespace changes; no recovery cleanup is performed.
     /// # Errors: returns an error when the operation fails.
@@ -506,6 +485,10 @@ impl OperationEngine {
             },
             _ => None,
         };
+        let exchange = match mode {
+            MoveMode::Exchange { original, parent } => Some((original, parent)),
+            _ => None,
+        };
         let (source, mut target, kind) = match &mutation {
             Mutation::Trash { source, .. } => {
                 (Some(source.clone()), source.clone(), MutationKind::Trash)
@@ -556,7 +539,9 @@ impl OperationEngine {
                 (Some(source.clone()), target.clone(), MutationKind::Hardlink)
             },
             Mutation::Rename { source, target, .. } => {
-                (Some(source.clone()), target.clone(), MutationKind::Rename)
+                let kind =
+                    if exchange.is_some() { MutationKind::Exchange } else { MutationKind::Rename };
+                (Some(source.clone()), target.clone(), kind)
             },
             Mutation::CopyFile { source, target, .. } => {
                 (Some(source.clone()), target.clone(), MutationKind::CopyFile)
@@ -758,6 +743,12 @@ impl OperationEngine {
             _ => None,
         };
         let before = source_metadata.map(identity).transpose()?;
+        let publication_parent = match &mutation {
+            Mutation::CopyFile { options, .. } => options.expected_target_parent,
+            Mutation::CopySymlink { options, .. } => Some(options.expected_parent),
+            Mutation::MkdirChecked { expected_parent, .. } => Some(*expected_parent),
+            _ => None,
+        };
         let copy_policy = match &mutation {
             Mutation::CopyFile { options, .. } => Some(crate::CopyPolicy::from(*options)),
             _ => None,
@@ -817,6 +808,8 @@ impl OperationEngine {
                     begin.archive_declared = archive_declared;
                     begin.permission_modes = permission_modes;
                     begin.move_parents = move_parents.map(Box::new);
+                    begin.exchange =
+                        exchange.map(|(old, parent)| Box::new([old.into(), parent.into()]));
                     begin.trash_chain = trash_chain;
                     let step = Event::new(
                         op,
@@ -1045,7 +1038,16 @@ impl OperationEngine {
                         .rename(
                             &source,
                             &target,
-                            RenameFlags::NoReplaceChecked { expected_source },
+                            match exchange {
+                                Some((expected_target, expected_parent)) => {
+                                    RenameFlags::ExchangeChecked {
+                                        expected_source,
+                                        expected_target,
+                                        expected_parent,
+                                    }
+                                },
+                                None => RenameFlags::NoReplaceChecked { expected_source },
+                            },
                             context.child(),
                         )
                         .await
@@ -1256,7 +1258,7 @@ impl OperationEngine {
                             ));
                         }
                     }
-                    if kind == MutationKind::Rename
+                    if matches!(kind, MutationKind::Rename | MutationKind::Exchange)
                         && !expected_source.is_some_and(|expected| {
                             metadata
                                 .local_identity
@@ -1266,6 +1268,11 @@ impl OperationEngine {
                         return Err(VfsError::InvalidInput(
                             "renamed source identity changed before observation".into(),
                         ));
+                    }
+                    if let (Some(rows), Some(parent)) =
+                        (&context.copy_publications, publication_parent)
+                    {
+                        rows.record(&target, parent, &metadata);
                     }
                     identity(metadata)
                 })
@@ -1280,6 +1287,7 @@ impl OperationEngine {
                 | MutationKind::UserMetadata
                 | MutationKind::RestoreTrash
                 | MutationKind::Rename
+                | MutationKind::Exchange
                 | MutationKind::Hardlink
                 | MutationKind::BatchRename => observed != before,
                 MutationKind::CopyFile
@@ -1447,43 +1455,5 @@ async fn wait<T>(context: &OpContext, future: impl Future<Output = T>) -> Result
         _ = context.cancellation.cancelled() => Err(VfsError::Cancelled),
         _ = async { match context.deadline { Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await, None => std::future::pending().await } } => Err(VfsError::Timeout),
         result = future => Ok(result),
-    }
-}
-
-fn ambiguous_backend_error(error: &VfsError) -> bool {
-    match error {
-        VfsError::Cancelled
-        | VfsError::Timeout
-        | VfsError::PermissionDenied { .. }
-        | VfsError::NfsMetadataDenied { .. }
-        | VfsError::NotFound { .. }
-        | VfsError::InvalidInput(_)
-        | VfsError::Unsupported { .. }
-        | VfsError::SourceChanged { .. }
-        | VfsError::NoSpace { .. }
-        | VfsError::ReadOnly { .. }
-        | VfsError::NameTooLong { .. }
-        | VfsError::DestinationChanged { .. } => false,
-        VfsError::Io { source, .. } => !matches!(
-            source.raw_os_error(),
-            Some(
-                libc::EEXIST
-                    | libc::EMLINK
-                    | libc::EACCES
-                    | libc::EPERM
-                    | libc::ENOENT
-                    | libc::EROFS
-                    | libc::ENOSPC
-                    | libc::EDQUOT
-                    | libc::EXDEV
-                    | libc::ENAMETOOLONG
-                    | libc::ENOTDIR
-                    | libc::EISDIR
-                    | libc::ENOTEMPTY
-                    | libc::EINVAL
-                    | libc::ELOOP
-            )
-        ),
-        _ => true,
     }
 }

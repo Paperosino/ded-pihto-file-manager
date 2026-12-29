@@ -28,6 +28,44 @@ pub(super) fn recovery_detail(error: &VfsError) -> String {
     error.to_string()
 }
 
+pub(super) fn ambiguous_backend_error(error: &VfsError) -> bool {
+    match error {
+        VfsError::Cancelled
+        | VfsError::Timeout
+        | VfsError::PermissionDenied { .. }
+        | VfsError::NfsMetadataDenied { .. }
+        | VfsError::NotFound { .. }
+        | VfsError::InvalidInput(_)
+        | VfsError::Unsupported { .. }
+        | VfsError::SourceChanged { .. }
+        | VfsError::NoSpace { .. }
+        | VfsError::ReadOnly { .. }
+        | VfsError::NameTooLong { .. }
+        | VfsError::DestinationChanged { .. } => false,
+        VfsError::Io { source, .. } => !matches!(
+            source.raw_os_error(),
+            Some(
+                libc::EEXIST
+                    | libc::EMLINK
+                    | libc::EACCES
+                    | libc::EPERM
+                    | libc::ENOENT
+                    | libc::EROFS
+                    | libc::ENOSPC
+                    | libc::EDQUOT
+                    | libc::EXDEV
+                    | libc::ENAMETOOLONG
+                    | libc::ENOTDIR
+                    | libc::EISDIR
+                    | libc::ENOTEMPTY
+                    | libc::EINVAL
+                    | libc::ELOOP
+            )
+        ),
+        _ => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

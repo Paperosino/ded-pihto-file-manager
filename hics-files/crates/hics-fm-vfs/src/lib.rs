@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod child_guard;
+pub mod exchange;
 pub mod publication;
 pub mod resolution;
 pub mod spawner;
@@ -46,6 +47,8 @@ use hics_fm_core::{DirGeneration, EntryId, EntryName, Uri};
 mod pause;
 use tokio::{sync::mpsc, task::JoinHandle};
 mod copy;
+mod copy_undo;
+pub use copy_undo::{CopyPublications, CopyUndoGuard, CopyUndoLink};
 use tokio_util::sync::CancellationToken;
 mod batch;
 /// Kernel-unique mount identity for file observations, distinct from mountinfo row IDs.
@@ -254,7 +257,9 @@ pub enum EntryKind {
 /// Device/inode may be reused after unlink. Birth time strengthens reconciliation when
 /// supported, but this observation is not an authorization token or an open file handle.
 /// Hard links share this identity; directory-entry identity must also include the raw name.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(
+    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize,
+)]
 pub struct LocalIdentity {
     /// Kernel device major number.
     pub device_major: u32,
@@ -390,6 +395,8 @@ pub struct OpContext {
     pub destination_guard: Option<(Uri, LocalIdentity)>,
     /// If present, verify the pinned source directory before a checked rename.
     pub rename_source_guard: Option<(Uri, LocalIdentity)>,
+    /// One prepared replacement and its original target, checked before exchange.
+    pub exchange_guard: Option<std::sync::Arc<exchange::Guard>>,
     /// Read-only, request-scoped portal grants. Missing entries must fail closed.
     pub portal_sources: Option<std::sync::Arc<std::collections::HashMap<Uri, std::fs::File>>>,
     /// Shared open directory for a bounded local copy group. Consumers must check
@@ -397,6 +404,12 @@ pub struct OpContext {
     pub batch_directory: Option<(Uri, std::sync::Arc<std::fs::File>)>,
     /// Creation undo only. Require the original parent and an empty child.
     pub creation_parent: Option<LocalIdentity>,
+    /// Publication observations shared only by children of this copy job.
+    pub copy_publications: Option<std::sync::Arc<CopyPublications>>,
+    /// Exact parent and file version required for a copy Undo removal.
+    pub copy_undo: Option<CopyUndoGuard>,
+    /// Per-unlink observations for a group of hard-link names.
+    pub copy_undo_link: Option<std::sync::Arc<CopyUndoLink>>,
     /// Cooperative pause shared by one copy job and its child scopes.
     pub copy_pause: Option<std::sync::Arc<CopyPause>>,
 }
@@ -419,6 +432,15 @@ pub struct DirStream {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum RenameFlags {
+    /// Swap two existing siblings, retaining both. No unlink or rename fallback.
+    ExchangeChecked {
+        /// Completed staging object.
+        expected_source: LocalIdentity,
+        /// Original item selected by the user.
+        expected_target: LocalIdentity,
+        /// Directory captured during preflight.
+        expected_parent: LocalIdentity,
+    },
     /// Never overwrite any existing destination entry, including a dangling symlink.
     NoReplace,
     /// No-clobber rename with a captured source precondition. The backend must reject
@@ -1112,9 +1134,13 @@ impl OpContext {
             copy_progress: None,
             destination_guard: None,
             rename_source_guard: None,
+            exchange_guard: None,
             portal_sources: None,
             batch_directory: None,
             creation_parent: None,
+            copy_publications: None,
+            copy_undo: None,
+            copy_undo_link: None,
             copy_pause: None,
         }
     }
@@ -1131,9 +1157,13 @@ impl OpContext {
             copy_progress: self.copy_progress.clone(),
             destination_guard: self.destination_guard.clone(),
             rename_source_guard: self.rename_source_guard.clone(),
+            exchange_guard: self.exchange_guard.clone(),
             portal_sources: self.portal_sources.clone(),
             batch_directory: self.batch_directory.clone(),
             creation_parent: self.creation_parent,
+            copy_publications: self.copy_publications.clone(),
+            copy_undo: self.copy_undo,
+            copy_undo_link: self.copy_undo_link.clone(),
             copy_pause: self.copy_pause.clone(),
         }
     }
