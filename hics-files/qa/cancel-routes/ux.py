@@ -25,6 +25,17 @@ def timing(log, *, listing=False):
     return ready, frame
 
 
+def action_evidence(work, name, mode, log):
+    operation = "trash" if name == "trash-cancel" else "refresh" if mode in (3, 4) else "listing"
+    action = {1: "button", 2: "escape", 3: "button", 4: "escape", 5: "timeout"}[mode]
+    events = [line for line in log.splitlines() if line.startswith("CANCEL_ACTION ")]
+    require(events == [f"CANCEL_ACTION {operation} {action}"], f"{work}: unexpected action {events}")
+    if operation == "refresh":
+        for marker in ("retry-armed", "retry-blocked", "retry-release", "retry-released"):
+            require((work / marker).is_file(), work / marker)
+        require(log.splitlines().count("PASS F5 retry read after cancellation") == 1, work)
+
+
 def png(path):
     from PIL import Image
     with Image.open(path) as image:
@@ -71,6 +82,7 @@ def verify(app, root, alternate=None, selected=None):
             for marker in ("blocked", "release", "released"):
                 require((work / marker).is_file(), work / marker)
             log = (work / "probe.log").read_text()
+            action_evidence(work, name, mode, log)
             if name == "mounted-cancel":
                 require((work / "retried").is_file(), work / "retried")
             if name == "trash-cancel":

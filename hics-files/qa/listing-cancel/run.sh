@@ -76,6 +76,10 @@ for mode in "${modes[@]}"; do
         grep -Fxq 'PASS listing timeout and retry' "$fixture/probe.log"
     elif ((mode >= 3)); then
         printf 'tenth file' | cmp - "$fixture/home/file10.txt"
+        for marker in retry-armed retry-blocked retry-release retry-released; do
+            test -f "$fixture/$marker"
+        done
+        grep -Fxq 'PASS F5 retry read after cancellation' "$fixture/probe.log"
         grep -Fxq 'PASS F5 cancel retained snapshot' "$fixture/probe.log"
     else
         grep -Fxq 'PASS listing cancel and retry' "$fixture/probe.log"

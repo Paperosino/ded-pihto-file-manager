@@ -147,12 +147,18 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
         qInfo() << "listing progress ms" << m_listingClock.elapsed();
         ++m_listingStage;
         if (automatic) {
+            std::fprintf(stderr, "CANCEL_ACTION listing timeout\n");
             view->setProperty("_lastListingTick", m_listingClock.elapsed());
             break;
         }
         m_listingClock.restart();
-        if (mode == 1 || mode == 3) click(cancel);
-        else key(Qt::Key_Escape);
+        if (mode == 1 || mode == 3) {
+            click(cancel);
+            std::fprintf(stderr, "CANCEL_ACTION %s button\n", manual ? "refresh" : "listing");
+        } else {
+            key(Qt::Key_Escape);
+            std::fprintf(stderr, "CANCEL_ACTION %s escape\n", manual ? "refresh" : "listing");
+        }
         break;
     }
     case 2: {
@@ -203,8 +209,12 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             if (m_listingClock.elapsed() < 500) break;
             if (!window->grabWindow().save(m_output)) { fail("F5 screenshot"); return; }
             std::fprintf(stderr, "PASS F5 cancel retained snapshot\n");
-            finishSmoke(0);
-            return;
+            QFile arm("/work/retry-armed");
+            if (!arm.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("arm retry"); return; }
+            m_listingStage = 6;
+            m_listingClock.restart();
+            key(Qt::Key_F5);
+            break;
         }
         if (busy || active || panel || rows->rowCount() || failure != expectedFailure || !retry
             || !retry->isEnabled() || !location.endsWith("/folder")) {
@@ -221,6 +231,24 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL"
             fail("retry did not publish the fixture"); return;
         }
         std::fprintf(stderr, "%s\n", automatic ? "PASS listing timeout and retry" : "PASS listing cancel and retry");
+        finishSmoke(0);
+        return;
+    case 6: {
+        if (m_listingClock.elapsed() > 2500) { fail("second F5 did not read directory"); return; }
+        if (!QFileInfo::exists("/work/retry-blocked")) break;
+        if (!refreshing || !updating || QFileInfo::exists("/work/retry-released")) {
+            fail("second read is not a manual refresh"); return;
+        }
+        QFile release("/work/retry-release");
+        if (!release.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("release retry"); return; }
+        ++m_listingStage;
+        break;
+    }
+    case 7:
+        if (m_listingClock.elapsed() > 5000) { fail("second F5 did not settle"); return; }
+        if (refreshing || updating || panel || model->property("sorting").toBool()) break;
+        if (!QFileInfo::exists("/work/retry-released")) { fail("premature F5 completion"); return; }
+        std::fprintf(stderr, "PASS F5 retry read after cancellation\n");
         finishSmoke(0);
         return;
     default:

@@ -65,11 +65,13 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_PURGE_CANCEL"))
         ++m_purgeStage;
         if (mode == 1) {
             if (!click("trashPurgeStop")) { fail("stop unavailable"); return; }
+            std::fprintf(stderr, "CANCEL_ACTION trash button\n");
         } else {
             for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
                 QKeyEvent key(type, Qt::Key_Escape, Qt::NoModifier);
                 QCoreApplication::sendEvent(window, &key);
             }
+            std::fprintf(stderr, "CANCEL_ACTION trash escape\n");
         }
         break;
     case 4:
