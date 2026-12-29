@@ -164,11 +164,10 @@ impl Browser {
             // Retain the admission until the worker is actually reaped.
             tokio::select! {
                 () = end.cancelled() => {
-                    if !matches!(tokio::time::timeout(Duration::from_secs(1), child.wait()).await, Ok(Ok(_))) {
-                        if let Err(error) = child.kill().await {
+                    if !matches!(tokio::time::timeout(Duration::from_secs(1), child.wait()).await, Ok(Ok(_)))
+                        && let Err(error) = child.kill().await {
                             tracing::warn!(target:"hics_files", reason=?error.kind(), "Camera worker termination failed");
                         }
-                    }
                 },
                 result = child.wait() => {
                     changed.cancel();

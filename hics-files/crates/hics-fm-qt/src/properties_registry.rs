@@ -61,10 +61,10 @@ impl Summary {
                 *n = n.saturating_add(delta);
             }
         }
-        if let Names(types) = self.0.entry(Types).or_insert_with(|| Names(BTreeSet::new())) {
-            if !types.contains(mime) {
-                types.insert(mime.to_owned());
-            }
+        if let Names(types) = self.0.entry(Types).or_insert_with(|| Names(BTreeSet::new()))
+            && !types.contains(mime)
+        {
+            types.insert(mime.to_owned());
         }
         if let Some(sec) = seconds {
             for (id, order) in

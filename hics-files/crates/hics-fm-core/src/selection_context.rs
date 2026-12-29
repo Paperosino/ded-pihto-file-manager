@@ -335,10 +335,10 @@ impl<I: Clone + Eq> SelectionContext<I> {
         }
         let before = self.current.clone();
         migrate(&mut self.current, from, to, identity);
-        if let Some((epoch, state, _)) = &mut self.preview {
-            if *epoch == self.epoch {
-                migrate(state, from, to, identity);
-            }
+        if let Some((epoch, state, _)) = &mut self.preview
+            && *epoch == self.epoch
+        {
+            migrate(state, from, to, identity);
         }
         self.changed(before);
     }
@@ -396,24 +396,25 @@ impl<I: Clone + Eq> SelectionContext<I> {
                     scope.admitted.insert(destination, stamp);
                 }
             }
-            if scope.anchor == captured.anchor && scope.anchor_admitted == captured.anchor_admitted
+            if scope.anchor == captured.anchor
+                && scope.anchor_admitted == captured.anchor_admitted
+                && let Some(mapped) = scope.anchor.as_deref().and_then(remap)
             {
-                if let Some(mapped) = scope.anchor.as_deref().and_then(remap) {
-                    scope.anchor = Some(mapped);
-                }
+                scope.anchor = Some(mapped);
             }
-            if scope.lead == captured.lead && scope.lead_admitted == captured.lead_admitted {
-                if let Some(mapped) = scope.lead.as_deref().and_then(remap) {
-                    scope.lead = Some(mapped);
-                }
+            if scope.lead == captured.lead
+                && scope.lead_admitted == captured.lead_admitted
+                && let Some(mapped) = scope.lead.as_deref().and_then(remap)
+            {
+                scope.lead = Some(mapped);
             }
         };
         let before = self.current.clone();
         migrate(&mut self.current, &admission.current);
-        if let Some((epoch, state, _)) = &mut self.preview {
-            if *epoch == self.epoch {
-                migrate(state, admission.preview.as_ref().unwrap_or(&admission.current));
-            }
+        if let Some((epoch, state, _)) = &mut self.preview
+            && *epoch == self.epoch
+        {
+            migrate(state, admission.preview.as_ref().unwrap_or(&admission.current));
         }
         self.changed(before);
     }
@@ -434,12 +435,13 @@ impl<I: Clone + Eq> SelectionContext<I> {
     /// Commit a preview, or restore its reconciled base on cancellation.
     /// A navigation scope change invalidates the transaction, so late cancellation is inert.
     pub fn finish_preview(&mut self, commit: bool) {
-        if let Some((epoch, state, _)) = self.preview.take() {
-            if !commit && epoch == self.epoch {
-                let before = self.current.clone();
-                self.current = state;
-                self.changed(before);
-            }
+        if let Some((epoch, state, _)) = self.preview.take()
+            && !commit
+            && epoch == self.epoch
+        {
+            let before = self.current.clone();
+            self.current = state;
+            self.changed(before);
         }
     }
     /// Issue removal authority at request admission, shared across attached projections.
@@ -493,10 +495,10 @@ impl<I: Clone + Eq> SelectionContext<I> {
         let anchor = self.current.anchor.is_some();
         let lead = self.current.lead.is_some();
         Self::reconcile_scope(&mut self.current, observation, &observed);
-        if let Some((epoch, preview, _)) = &mut self.preview {
-            if *epoch == self.epoch {
-                Self::reconcile_scope(preview, observation, &observed);
-            }
+        if let Some((epoch, preview, _)) = &mut self.preview
+            && *epoch == self.epoch
+        {
+            Self::reconcile_scope(preview, observation, &observed);
         }
         let removed_anchor = anchor && self.current.anchor.is_none();
         let removed_lead = lead && self.current.lead.is_none();
@@ -674,7 +676,7 @@ mod tests {
         let b = item("file:///b/y", 2);
         context.select_all(&[a.clone(), b.clone()]);
         context.begin_preview(false);
-        context.select_all(&[a.clone()]);
+        context.select_all(std::slice::from_ref(&a));
         context.finish_preview(false);
         assert!(context.contains(&b.0, &2), "second identity lost selection at b");
         assert_eq!(context.lead(), Some(b.0.as_str()));
@@ -687,11 +689,11 @@ mod tests {
         let hidden = item("file:///a/hidden", 1);
         let first = item("file:///a/first", 2);
         let last = item("file:///a/last", 3);
-        context.select_all(&[hidden.clone()]);
+        context.select_all(std::slice::from_ref(&hidden));
         assert!(context.begin_preview(true), "preview admission unexpectedly refused");
-        context.select_all(&[first.clone()]);
+        context.select_all(std::slice::from_ref(&first));
         assert!(context.contains(&hidden.0, &1), "preview lost hidden selection");
-        context.select_all(&[last.clone()]);
+        context.select_all(std::slice::from_ref(&last));
         assert!(context.contains(&hidden.0, &1), "preview update removed hidden identity 1");
         assert_eq!(context.receipt(&first.0), None);
         assert!(context.contains(&last.0, &3), "range preview missing last identity 3");
@@ -708,7 +710,7 @@ mod tests {
         let mut context = SelectionContext::default();
         let a = item("file:///a/x", 1);
         let b = item("file:///a/y", 2);
-        context.select_all(&[a.clone()]);
+        context.select_all(std::slice::from_ref(&a));
         let observation = context.begin_observation("file:///a");
         context.select(&b, 1, &[a.clone(), b.clone()]);
         context.finish_observation(&observation, &[], true);
@@ -814,7 +816,7 @@ mod tests {
     -> Result<(), crate::UriError> {
         let mut context = SelectionContext::default();
         let source = item("file:///a/old%FF", 1);
-        context.select_all(&[source.clone()]);
+        context.select_all(std::slice::from_ref(&source));
         let token = context.begin_rename();
         context.clear();
         context.select_all(&[source]);
@@ -835,7 +837,7 @@ mod tests {
         rename(&mut context, &token, false)?;
         assert!(context.contains(&destination.0, &1), "destination missing first identity");
         assert_eq!(context.len(), 1);
-        context.select_all(&[source.clone()]);
+        context.select_all(std::slice::from_ref(&source));
         let token = context.begin_rename();
         context.select(&destination, 1, &[source, destination.clone()]);
         rename(&mut context, &token, false)?;

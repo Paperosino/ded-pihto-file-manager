@@ -200,10 +200,10 @@ fn execute(
         None
     };
     let observed = observation.as_ref().and_then(crate::namespace::CopyObservation::identity);
-    if let Some(expected) = options.expected_source {
-        if observed != Some(expected) {
-            return Err(VfsError::SourceChanged { uri: from.clone() });
-        }
+    if let Some(expected) = options.expected_source
+        && observed != Some(expected)
+    {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
     }
     let initial = pinned.metadata().map_err(|e| VfsError::from_io(e, from))?;
     if !initial.is_file() {
@@ -438,14 +438,13 @@ fn execute(
                     (position, size)
                 };
                 // A seek completed the gap even if the following data read stalls.
-                if start > position {
-                    if let Some(progress) = &context.copy_progress {
-                        progress.advance_extent(
-                            u64::try_from(start)
-                                .map_err(|e| VfsError::InvalidInput(e.to_string()))?,
-                            0,
-                        );
-                    }
+                if start > position
+                    && let Some(progress) = &context.copy_progress
+                {
+                    progress.advance_extent(
+                        u64::try_from(start).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
+                        0,
+                    );
                 }
                 method = paths
                     .transfer(&source, &output, start, end, context, &mut checkpoint)

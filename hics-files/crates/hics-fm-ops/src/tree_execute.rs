@@ -118,12 +118,11 @@ fn targets(plan: &TreePlan, target: Uri) -> Result<Vec<Uri>, VfsError> {
             },
             _ => return Err(invalid("invalid tree step order")),
         }
-        if *status == 2 {
-            if let Some(p) = node.parent {
-                let count = unfinished.get_mut(p).ok_or_else(|| invalid("missing parent"))?;
-                *count =
-                    count.checked_sub(1).ok_or_else(|| invalid("duplicate child completion"))?;
-            }
+        if *status == 2
+            && let Some(p) = node.parent
+        {
+            let count = unfinished.get_mut(p).ok_or_else(|| invalid("missing parent"))?;
+            *count = count.checked_sub(1).ok_or_else(|| invalid("duplicate child completion"))?;
         }
     }
     if states.iter().any(|s| *s != 2) {

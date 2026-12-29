@@ -97,15 +97,13 @@ impl Store {
         };
         if let Some(snapshot) =
             data.strip_prefix(HEADER).and_then(|v| postcard::from_bytes::<Vec<Snapshot>>(v).ok())
+            && snapshot.len() <= 8
+            && snapshot.iter().all(|dir| {
+                dir.items.len() <= MAX_ITEMS
+                    && dir.items.iter().all(|i| super::native::component("file", &i.label))
+            })
         {
-            if snapshot.len() <= 8
-                && snapshot.iter().all(|dir| {
-                    dir.items.len() <= MAX_ITEMS
-                        && dir.items.iter().all(|i| super::native::component("file", &i.label))
-                })
-            {
-                return Ok(snapshot);
-            }
+            return Ok(snapshot);
         }
         self.clear(p)?;
         Err(crate::StorageError::NoSnapshot)

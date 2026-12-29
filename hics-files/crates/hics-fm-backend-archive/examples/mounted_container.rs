@@ -17,16 +17,15 @@ fn cx() -> OpContext {
 }
 fn main() -> Result<()> {
     let ready = std::env::var_os(READY);
-    if let Some(path) = &ready {
-        if std::env::args_os().nth(1).as_deref()
+    if let Some(path) = &ready
+        && std::env::args_os().nth(1).as_deref()
             == Some(std::ffi::OsStr::new("--internal-hics-archive-mounted"))
-        {
-            let mut socket = UnixStream::connect(path)?;
-            socket.write_all(&std::process::id().to_be_bytes())?;
-            // No reads and no EOF until the supervisor actually kills us.
-            loop {
-                std::thread::park();
-            }
+    {
+        let mut socket = UnixStream::connect(path)?;
+        socket.write_all(&std::process::id().to_be_bytes())?;
+        // No reads and no EOF until the supervisor actually kills us.
+        loop {
+            std::thread::park();
         }
     }
     if let Some(ok) = archive_process() {

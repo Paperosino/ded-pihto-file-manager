@@ -301,10 +301,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Ok(entries) = std::fs::read_dir("cpp") {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().is_some_and(|extension| extension == "inc") {
-                if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
-                    println!("cargo:rerun-if-changed=cpp/{name}");
-                }
+            if path.extension().is_some_and(|extension| extension == "inc")
+                && let Some(name) = path.file_name().and_then(|name| name.to_str())
+            {
+                println!("cargo:rerun-if-changed=cpp/{name}");
             }
         }
     }
@@ -327,7 +327,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let wayland = pkg_config::Config::new().atleast_version("1.20").probe("wayland-client")?;
     compile_blob_shaders()?;
     let ui_cache = qml_cache::generate()?;
-    let mut preview_build = Ok(());
     let builder =
         cxx_qt_build::CxxQtBuilder::new_qml_module(cxx_qt_build::QmlModule::new("Hics.Files"))
             .qt_module("Quick")
@@ -388,61 +387,87 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let args = cxx_qt_build::MocArguments::default().include_paths(menu_includes.clone());
         native_moc.push(native_qt.moc().compile(Path::new(header), args).cpp);
     }
-    // SAFETY: add this crate's C++ inputs and flags before build(), without
-    // compiling or replacing the builder owned by CXX-Qt.
-    let builder = unsafe {
-        builder.cc_builder(|cc| {
-            cc.files(&native_moc);
-            if let Some(unit) = &ui_cache {
-                cc.define("HICS_UI_CACHE", None).file(unit);
-            }
-            if test_models {
-                cc.define("HICS_MODEL_TESTER", None);
-            }
-            for path in &menu_includes {
-                cc.include(path);
-            }
-            for path in &filename_icu.include_paths {
-                cc.include(path);
-            }
-            for path in &wayland.include_paths {
-                cc.include(path);
-            }
-            cc.cpp(true)
-                .std("c++23")
-                .include("cpp")
-                .file("cpp/folder_model_shim.cpp")
-                .file("cpp/application.cpp")
-                .file("cpp/preview_texture.cpp")
-                .file("cpp/thumbnail_item.cpp")
-                .file("cpp/virtual_rows.cpp")
-                .file("cpp/menu_control.cpp")
-                .file("cpp/passive_tap_observer.cpp")
-                .file("cpp/filename_paste_policy.cpp")
-                .file("cpp/palette.cpp")
-                .file("cpp/ownership_client.cpp")
-                .file("../hics-fm-hics/cpp/shell_palette.cpp")
-                .file("cpp/desktop_progress.cpp")
-                .file("cpp/portal_client.cpp")
-                .file("cpp/portal_provider.cpp")
-                .file("cpp/clipboard_reader.cpp")
-                .file("cpp/clipboard_barrier.cpp")
-                .file("cpp/filename_clipboard_reader.cpp")
-                .file("cpp/filename_clipboard_stream.cpp")
-                .file("cpp/clipboard_intent.cpp")
-                .file("cpp/messages.cpp")
-                .file("cpp/format.cpp")
-                .include("cpp/blobs")
-                .file("cpp/blobs/blobgroup.cpp")
-                .file("cpp/blobs/blobshape.cpp")
-                .file("cpp/blobs/blobmaterial.cpp")
-                .file("cpp/blobs/blobinvertedrect.cpp")
-                .file("cpp/blob_raster.cpp");
-            preview_build = compile_preview_helper(cc.get_compiler().to_command());
-        })
-    };
-    preview_build?;
-    builder.build();
+    // CXX-Qt owns its generated bridge. Compile our handwritten sources
+    // separately so their flags cannot mutate the bridge compiler.
+    builder.include_dir("cpp").build();
+    let mut modules = vec![
+        "Core",
+        "Gui",
+        "Qml",
+        "Quick",
+        "WaylandClient",
+        "QuickTemplates2",
+        "Concurrent",
+        "DBus",
+    ];
+    if test_models {
+        modules.push("Test");
+    }
+    let sdk = qt_build_utils::QtBuild::new(modules.into_iter().map(String::from).collect())?;
+    let mut cc = Default::default();
+    sdk.cargo_link_libraries(&mut cc);
+    let name = std::env::var("CARGO_PKG_NAME")?;
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR")?);
+    // CXX-Qt 0.10 names the exported header root by crate for CMake only.
+    let generated = match (
+        std::env::var_os(format!("CXX_QT_EXPORT_CRATE_{name}")),
+        std::env::var_os("CXX_QT_EXPORT_DIR"),
+    ) {
+        (Some(_), Some(dir)) => std::path::PathBuf::from(dir).join("crates").join(&name),
+        _ => out.join("cxxqtbuild"),
+    }
+    .join("include");
+    cc.include("cpp")
+        .includes(sdk.include_paths())
+        .include(&generated)
+        .include(generated.join(name));
+    cc.files(&native_moc);
+    if let Some(unit) = &ui_cache {
+        cc.define("HICS_UI_CACHE", None).file(unit);
+    }
+    if test_models {
+        cc.define("HICS_MODEL_TESTER", None);
+    }
+    for path in &menu_includes {
+        cc.include(path);
+    }
+    for path in &filename_icu.include_paths {
+        cc.include(path);
+    }
+    for path in &wayland.include_paths {
+        cc.include(path);
+    }
+    cc.cpp(true)
+        .std("c++23")
+        .file("cpp/folder_model_shim.cpp")
+        .file("cpp/application.cpp")
+        .file("cpp/preview_texture.cpp")
+        .file("cpp/thumbnail_item.cpp")
+        .file("cpp/virtual_rows.cpp")
+        .file("cpp/menu_control.cpp")
+        .file("cpp/passive_tap_observer.cpp")
+        .file("cpp/filename_paste_policy.cpp")
+        .file("cpp/palette.cpp")
+        .file("cpp/ownership_client.cpp")
+        .file("../hics-fm-hics/cpp/shell_palette.cpp")
+        .file("cpp/desktop_progress.cpp")
+        .file("cpp/portal_client.cpp")
+        .file("cpp/portal_provider.cpp")
+        .file("cpp/clipboard_reader.cpp")
+        .file("cpp/clipboard_barrier.cpp")
+        .file("cpp/filename_clipboard_reader.cpp")
+        .file("cpp/filename_clipboard_stream.cpp")
+        .file("cpp/clipboard_intent.cpp")
+        .file("cpp/messages.cpp")
+        .file("cpp/format.cpp")
+        .include("cpp/blobs")
+        .file("cpp/blobs/blobgroup.cpp")
+        .file("cpp/blobs/blobshape.cpp")
+        .file("cpp/blobs/blobmaterial.cpp")
+        .file("cpp/blobs/blobinvertedrect.cpp")
+        .file("cpp/blob_raster.cpp");
+    compile_preview_helper(cc.get_compiler().to_command())?;
+    cc.try_compile("hics_fm_native")?;
     println!("cargo:rerun-if-env-changed=HICS_FM_QML_TOOLING");
     if let Some(destination) = std::env::var_os("HICS_FM_QML_TOOLING") {
         for script in ["check-qml-type-inventory.py", "qml_tooling.py"] {

@@ -215,10 +215,10 @@ impl MimeCache {
                 };
                 if let Some(parent) =
                     word(&self.bytes, offset).and_then(|value| text(&self.bytes, value as usize))
+                    && !parent.is_empty()
+                    && !result.contains(&parent)
                 {
-                    if !parent.is_empty() && !result.contains(&parent) {
-                        result.push(parent);
-                    }
+                    result.push(parent);
                 }
             }
         }
@@ -289,10 +289,10 @@ impl MimeCache {
     /// types must override the system's (§12.1).
     pub fn load() -> Result<Self, CacheError> {
         for path in search_paths() {
-            if let Ok(bytes) = source::read_cache(&path) {
-                if let Ok(cache) = Self::parse(bytes) {
-                    return Ok(cache);
-                }
+            if let Ok(bytes) = source::read_cache(&path)
+                && let Ok(cache) = Self::parse(bytes)
+            {
+                return Ok(cache);
             }
         }
         Err(CacheError::Format("mime.no_cache"))
@@ -353,10 +353,10 @@ impl MimeCache {
         for (i, character) in characters.enumerate() {
             let Some(next) = self.find_child(node, u32::from(character)) else { break };
             node = next;
-            if let Some(candidate) = self.leaf_below(node, i + 2, sensitive, hint) {
-                if best.is_none_or(|old| candidate.rank >= old.rank) {
-                    best = Some(candidate);
-                }
+            if let Some(candidate) = self.leaf_below(node, i + 2, sensitive, hint)
+                && best.is_none_or(|old| candidate.rank >= old.rank)
+            {
+                best = Some(candidate);
             }
         }
         best
@@ -509,7 +509,7 @@ fn word(bytes: &[u8], offset: usize) -> Option<u32> {
 /// The counters in a damaged mime.cache are untrusted 32-bit values. A loop must be
 /// limited by the bytes present in the cache, not by the value supplied by the file.
 fn table_capacity(bytes: &[u8], offset: usize, stride: usize) -> usize {
-    let start = offset.checked_add(4).unwrap_or(usize::MAX);
+    let start = offset.saturating_add(4);
     bytes.len().saturating_sub(start) / stride
 }
 
@@ -786,21 +786,22 @@ pub fn resolve(
     name: &str,
     content: Option<&[u8]>,
 ) -> String {
-    if cache.is_some() && matches!(kind, ObjectKind::File) {
-        if let Some(bytes) = content {
-            let (gio, _) = gio::content_type_guess(Some(name), bytes);
-            let gio = gio.to_string();
-            if gio == "application/x-pkcs12" {
-                return "application/pkcs12".into();
-            }
-            if gio == "application/pkix-cert" {
-                let custom = resolve_custom(cache, kind, name, content);
-                if custom != "application/pkix-cert" {
-                    return custom;
-                }
-            }
-            return gio;
+    if cache.is_some()
+        && matches!(kind, ObjectKind::File)
+        && let Some(bytes) = content
+    {
+        let (gio, _) = gio::content_type_guess(Some(name), bytes);
+        let gio = gio.to_string();
+        if gio == "application/x-pkcs12" {
+            return "application/pkcs12".into();
         }
+        if gio == "application/pkix-cert" {
+            let custom = resolve_custom(cache, kind, name, content);
+            if custom != "application/pkix-cert" {
+                return custom;
+            }
+        }
+        return gio;
     }
     resolve_custom(cache, kind, name, content)
 }
@@ -830,13 +831,12 @@ fn resolve_custom(
         None => lookup_name(None, name).map(|mime| (mime, false)),
     };
     let by_content = content.and_then(|bytes| cache.and_then(|db| db.by_magic(bytes)));
-    if let (Some((_, true)), Some(magic), Some(db)) = (&candidate, &by_content, cache) {
-        if db
+    if let (Some((_, true)), Some(magic), Some(db)) = (&candidate, &by_content, cache)
+        && db
             .suffix_choice(name, &name.to_lowercase(), Some(magic))
             .is_some_and(|(mime, _)| mime == magic)
-        {
-            return magic.clone();
-        }
+    {
+        return magic.clone();
     }
     let by_name = candidate.map(|(mime, _)| mime);
     let standard = match (by_name, by_content) {
@@ -859,10 +859,10 @@ fn resolve_custom(
         (None, Some(content_type)) => content_type,
         (None, None) => text_or_binary(content).to_owned(),
     };
-    if standard == "text/plain" {
-        if let Some(script) = content.and_then(shebang_env) {
-            return script.into();
-        }
+    if standard == "text/plain"
+        && let Some(script) = content.and_then(shebang_env)
+    {
+        return script.into();
     }
     standard
 }

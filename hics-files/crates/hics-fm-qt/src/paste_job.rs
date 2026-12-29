@@ -250,10 +250,10 @@ impl qobject::PasteJob {
     }
 
     pub fn resolve_move(mut self: Pin<&mut Self>, proceed: bool) {
-        if let Some(reply) = self.as_mut().rust_mut().decision.take() {
-            if reply.send(proceed).is_err() {
-                tracing::debug!(target:"hics_files", component="paste_job", "Request closed before reply");
-            }
+        if let Some(reply) = self.as_mut().rust_mut().decision.take()
+            && reply.send(proceed).is_err()
+        {
+            tracing::debug!(target:"hics_files", component="paste_job", "Request closed before reply");
         }
     }
     pub fn cancel(mut self: Pin<&mut Self>) {
@@ -372,12 +372,11 @@ impl qobject::PasteJob {
                         Err(_) if context.check().is_ok() => Source { uri, expected: None },
                         Err(error) => return Err(error),
                     };
-                    if let Some(items) = &pinned {
-                        if !items.get(sources.len()).and_then(|item|item.expected).zip(captured.expected)
+                    if let Some(items) = &pinned
+                        && !items.get(sources.len()).and_then(|item|item.expected).zip(captured.expected)
                             .is_some_and(|(a,b)|a.matches_observation(b)) {
                             return Err(crate::model::message("copy_source_identity", &[]).to_string());
                         }
-                    }
                     sources.push(captured);
                 }
                 if !cut {
@@ -544,11 +543,10 @@ impl qobject::PasteJob {
                         }
                         for source in changed {
                             let bytes = source.local_bytes();
-                            if let Some(parent_bytes) = bytes.iter().rposition(|b|*b == b'/').and_then(|n|bytes.get(..n.max(1))) {
-                                if let Ok(parent) = Uri::from_absolute_bytes(parent_bytes) {
+                            if let Some(parent_bytes) = bytes.iter().rposition(|b|*b == b'/').and_then(|n|bytes.get(..n.max(1)))
+                                && let Ok(parent) = Uri::from_absolute_bytes(parent_bytes) {
                                     job.as_mut().directory_changed(&QString::from(parent.as_str()));
                                 }
-                            }
                         }
                     },
                     Err(error) => job.as_mut().set_snapshot(QString::from(&admission_failure(error,requested))),

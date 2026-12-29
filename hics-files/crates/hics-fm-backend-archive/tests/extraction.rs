@@ -182,7 +182,7 @@ fn small_zip_progress_is_in_order_and_never_precedes_or_batches_publication() ->
         let data = fs::read(stage.join(&name))?;
         assert_eq!(data.len(), 4096, "incomplete entry {i}");
         let marker = u16::try_from(i).map_err(std::io::Error::other)?.to_le_bytes();
-        assert!(data.chunks_exact(2).all(|pair| pair == marker), "wrong bytes at {i}");
+        assert!(data.as_chunks::<2>().0.iter().all(|pair| *pair == marker), "wrong bytes at {i}");
         expected.insert(name.into());
         assert_eq!(visible_names(&stage)?, expected, "publication ahead of progress at {i}");
         Ok(())

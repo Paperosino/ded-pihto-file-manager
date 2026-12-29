@@ -154,14 +154,13 @@ fn byte_pattern(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut escaped = false;
     while !bytes.is_empty() {
-        if let [b'\\', b'x', hi, lo, rest @ ..] = bytes {
-            if let (Some(h), Some(l)) = (char::from(*hi).to_digit(16), char::from(*lo).to_digit(16))
-            {
-                out.push(u8::try_from(h * 16 + l).ok()?);
-                bytes = rest;
-                escaped = true;
-                continue;
-            }
+        if let [b'\\', b'x', hi, lo, rest @ ..] = bytes
+            && let (Some(h), Some(l)) = (char::from(*hi).to_digit(16), char::from(*lo).to_digit(16))
+        {
+            out.push(u8::try_from(h * 16 + l).ok()?);
+            bytes = rest;
+            escaped = true;
+            continue;
         }
         let (&byte, tail) = bytes.split_first()?;
         out.push(byte);
@@ -1045,7 +1044,7 @@ mod tests {
             let calls = std::cell::Cell::new(0usize);
             run(&base.join("root"), "resume", Some(&cache), true, || {
                 calls.set(calls.get() + 1);
-                if calls.get() % 64 == 0
+                if calls.get().is_multiple_of(64)
                     && Index::open_in_dir(cache.join("catalog-v3"))
                         .and_then(|i| i.load_metas())
                         .is_ok_and(|m| m.payload.is_some())

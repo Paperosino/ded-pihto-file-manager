@@ -430,10 +430,10 @@ fn table(
     native: Option<Reader>,
     procfs: impl FnOnce() -> std::io::Result<Vec<u8>>,
 ) -> std::io::Result<Vec<u8>> {
-    if let Some(reader) = native {
-        if let Ok(bytes) = reader() {
-            return Ok(bytes);
-        }
+    if let Some(reader) = native
+        && let Ok(bytes) = reader()
+    {
+        return Ok(bytes);
     }
     if let Some(deadline) = cache.next_proc_read {
         wait_for_read(deadline)?;

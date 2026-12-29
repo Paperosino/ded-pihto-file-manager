@@ -65,6 +65,8 @@ public:
     void update_selection(::rust::Slice<const SelectionChange> changes);
     void append_rows(::rust::Slice<const UiRow> rows);
 signals:
+    // Commit the shared editor draft before copying the filter to another model.
+    void filterFlushRequested();
     void listingFeedbackDueChanged();
     void countChanged();
     void clipboardChanged();

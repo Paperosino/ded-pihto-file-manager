@@ -317,9 +317,9 @@ impl qobject::PreviewModel {
             // Dropping an obsolete callback also drops its unpublished ticket.
             let mut result = result;
             let mut ticket = None;
-            if mode != PreviewMode::Prefetch {
-                if let Ok((reply, _)) = &mut result {
-                    if let Ok(Prepared::Image(data) | Prepared::EnlargedThumbnail(data)) = &mut reply.prepared {
+            if mode != PreviewMode::Prefetch
+                && let Ok((reply, _)) = &mut result
+                    && let Ok(Prepared::Image(data) | Prepared::EnlargedThumbnail(data)) = &mut reply.prepared {
                         let encoded = std::mem::take(data);
                         let publish = tokio::task::spawn_blocking(move || {
                             let id = qobject::publish_preview(&QString::from(&encoded));
@@ -339,8 +339,6 @@ impl qobject::PreviewModel {
                             }
                         }
                     }
-                }
-            }
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !accept_reply(generation, model.rust().generation, &cancellation) {
@@ -487,12 +485,12 @@ fn helper_path() -> Result<PathBuf, &'static str> {
         }
         return Err("helper_unavailable");
     }
-    if cfg!(debug_assertions) {
-        if let Some(path) = option_env!("HICS_FM_PREVIEW_HELPER_DEV") {
-            let path = PathBuf::from(path);
-            if path.is_absolute() && path.is_file() {
-                return Ok(path);
-            }
+    if cfg!(debug_assertions)
+        && let Some(path) = option_env!("HICS_FM_PREVIEW_HELPER_DEV")
+    {
+        let path = PathBuf::from(path);
+        if path.is_absolute() && path.is_file() {
+            return Ok(path);
         }
     }
     Err("helper_unavailable")
@@ -527,10 +525,10 @@ fn prepare(
     if thumbnail && before.len() == 0 {
         return Err("unsupported");
     }
-    if mode == PreviewMode::Playback {
-        if let Some(media) = media_preview(&file, uri, &before, cancellation, deadline)? {
-            return Ok(PreparedReply { prepared: Ok(media), isolation: "mediaplayer".to_owned() });
-        }
+    if mode == PreviewMode::Playback
+        && let Some(media) = media_preview(&file, uri, &before, cancellation, deadline)?
+    {
+        return Ok(PreparedReply { prepared: Ok(media), isolation: "mediaplayer".to_owned() });
     }
     let helper = helper_path()?;
     let sandbox = bwrap_available(cancellation, deadline)?;
@@ -801,10 +799,10 @@ fn bwrap_available(
                 || error.contains("unshare user namespace");
             return if namespace_denied { Ok(false) } else { Err("sandbox_failed") };
         }
-        if let Err(e) = hics_fm_backend_local::linux::wait_readable(None, 10) {
-            if e.kind() != io::ErrorKind::Interrupted {
-                return Err("sandbox_failed");
-            }
+        if let Err(e) = hics_fm_backend_local::linux::wait_readable(None, 10)
+            && e.kind() != io::ErrorKind::Interrupted
+        {
+            return Err("sandbox_failed");
         }
     }
 }

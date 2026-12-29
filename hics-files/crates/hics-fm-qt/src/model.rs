@@ -770,10 +770,6 @@ pub(crate) mod qobject {
         #[qsignal]
         #[cxx_name = "leavingDirectory"]
         fn leaving_directory(self: Pin<&mut FolderModel>);
-        /// Ask the current editor to commit its draft before another model copies it.
-        #[qsignal]
-        #[cxx_name = "filterFlushRequested"]
-        fn filter_flush_requested(self: Pin<&mut FolderModel>);
         #[qsignal]
         #[cxx_name = "filterAboutToApply"]
         fn filter_about_to_apply(self: Pin<&mut FolderModel>);

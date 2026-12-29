@@ -217,10 +217,10 @@ pub fn parse_file_clipboard(
         let data = offer.text.ok_or(FileClipboardError::Empty)?;
         parse_text(data)?
     };
-    if let Some((other, _)) = &gnome {
-        if uris.iter().collect::<HashSet<_>>() != other.iter().collect::<HashSet<_>>() {
-            return Err(FileClipboardError::Conflict);
-        }
+    if let Some((other, _)) = &gnome
+        && uris.iter().collect::<HashSet<_>>() != other.iter().collect::<HashSet<_>>()
+    {
+        return Err(FileClipboardError::Conflict);
     }
     FileClipboard::from_uris(
         uris,

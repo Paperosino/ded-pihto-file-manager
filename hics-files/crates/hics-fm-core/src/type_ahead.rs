@@ -132,11 +132,11 @@ pub fn type_ahead_find(
     let mut best = None;
     let mut best_rank = None;
     for row in type_ahead_rows(names.len(), current, reverse, include_current) {
-        if let Some(rank) = type_ahead_rank(*names.get(row)?, query) {
-            if best_rank.is_none_or(|previous| rank > previous) {
-                best = Some(row);
-                best_rank = Some(rank);
-            }
+        if let Some(rank) = type_ahead_rank(*names.get(row)?, query)
+            && best_rank.is_none_or(|previous| rank > previous)
+        {
+            best = Some(row);
+            best_rank = Some(rank);
         }
     }
     best

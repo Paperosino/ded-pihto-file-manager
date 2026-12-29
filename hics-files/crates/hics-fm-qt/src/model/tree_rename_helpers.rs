@@ -53,7 +53,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let uri = Uri::from_absolute_bytes(b"/root/nested/raw-\xff\n")?;
         let source = crate::copy_sources::Source { uri: uri.clone(), expected: Some(identity()) };
-        let encoded = crate::copy_sources::encode(&[source.clone()])?;
+        let encoded = crate::copy_sources::encode(std::slice::from_ref(&source))?;
         let (decoded, expected, parent, name) = tree_rename_source(&encoded).ok_or("source")?;
         assert_eq!(decoded, uri);
         assert_eq!(expected, identity());

@@ -274,11 +274,11 @@ impl SizeTally {
     /// the total while wrongly counting a link only overstates it for links that exist.
     pub fn add(&mut self, identity: Option<(u64, u64)>, allocated: u64, logical: u64) {
         self.entries = self.entries.saturating_add(1);
-        if let Some(key) = identity {
-            if !self.seen.insert(key) {
-                self.duplicates = self.duplicates.saturating_add(1);
-                return;
-            }
+        if let Some(key) = identity
+            && !self.seen.insert(key)
+        {
+            self.duplicates = self.duplicates.saturating_add(1);
+            return;
         }
         self.allocated = self.allocated.saturating_add(allocated);
         self.logical = self.logical.saturating_add(logical);

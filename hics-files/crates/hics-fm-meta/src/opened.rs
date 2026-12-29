@@ -126,14 +126,14 @@ fn record_with_writer(
         .map(|(raw, _)| raw.parse::<u128>().map_err(|_| Error::Invalid("invalid last opening")))
         .transpose()?;
     let last = cached_last.into_iter().chain(read_portable_at(file)?).max();
-    if let Some(last) = last {
-        if now.saturating_sub(last) < 60_000_000_000 {
-            if previous != base {
-                cache::put(&tx, &meta, COUNT, &base.to_string(), false)?;
-                tx.commit()?;
-            }
-            return Ok(false);
+    if let Some(last) = last
+        && now.saturating_sub(last) < 60_000_000_000
+    {
+        if previous != base {
+            cache::put(&tx, &meta, COUNT, &base.to_string(), false)?;
+            tx.commit()?;
         }
+        return Ok(false);
     }
     let count = base.saturating_add(1);
     // Writing the xattr changes ctime on filesystems without birth time; the

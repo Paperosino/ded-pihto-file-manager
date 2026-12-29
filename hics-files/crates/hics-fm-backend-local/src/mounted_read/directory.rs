@@ -155,8 +155,8 @@ fn read_keys(input: &io::Stdin, mut count: usize) -> io::Result<HashSet<Key>> {
         if peer.recv(&mut buf)? != rows * 16 {
             return Err(invalid());
         }
-        for row in buf[..rows * 16].chunks_exact(16) {
-            let mut r = row;
+        for row in buf[..rows * 16].as_chunks::<16>().0 {
+            let mut r = row.as_slice();
             use std::io::Read;
             let mut major = [0; 4];
             let mut minor = [0; 4];

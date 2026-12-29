@@ -203,11 +203,11 @@ pub(super) fn serve_acl(input: &io::Stdin, out: &mut impl Write) -> io::Result<(
     };
     out.write_all(&[0; 4])?;
     // Empty ACL and mode projection carry distinct information.
-    if value.entries.is_empty() {
-        if let (Some(u), Some(g), Some(o)) = (value.owner, value.group, value.other) {
-            out.write_all(&[1])?;
-            return out.write_all(&((u << 6) | (g << 3) | o).to_le_bytes());
-        }
+    if value.entries.is_empty()
+        && let (Some(u), Some(g), Some(o)) = (value.owner, value.group, value.other)
+    {
+        out.write_all(&[1])?;
+        return out.write_all(&((u << 6) | (g << 3) | o).to_le_bytes());
     }
     out.write_all(&[0])?;
     out.write_all(&access::encode(value.entries.to_vec())?)

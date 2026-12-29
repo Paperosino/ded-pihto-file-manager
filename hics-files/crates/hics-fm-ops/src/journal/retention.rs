@@ -77,8 +77,8 @@ impl Journal {
         self.reservations.is_empty()
             && self.image.is_some()
             && self.events.len() == self.states.len() * 3
-            && self.events.chunks_exact(3).all(|group| {
-                let [first, step, commit] = group else { return false };
+            && self.events.as_chunks::<3>().0.iter().all(|group| {
+                let [first, step, commit] = group;
                 group.iter().all(|e| e.op == first.op && e.v == 1 && e.retirement.is_none())
                     && matches!(first.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
                     && matches!(step.kind, EventKind::StepDone { unsafe_direct: false, .. })

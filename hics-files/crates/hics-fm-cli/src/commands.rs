@@ -251,13 +251,12 @@ async fn files(
         && kind == "copy"
         && total > 1
         && plans.iter().all(|(src, _)| src.is_local())
+        && let Some(directory) = dst.filter(Uri::is_local)
     {
-        if let Some(directory) = dst.filter(Uri::is_local) {
-            group.batch_directory =
-                hics_fm_backend_local::batch_directory(directory.clone(), ctx.child())
-                    .await
-                    .map(|fd| (directory, fd));
-        }
+        group.batch_directory =
+            hics_fm_backend_local::batch_directory(directory.clone(), ctx.child())
+                .await
+                .map(|fd| (directory, fd));
     }
     let mut done = 0usize;
     for (index, (source, plan)) in plans.into_iter().enumerate() {

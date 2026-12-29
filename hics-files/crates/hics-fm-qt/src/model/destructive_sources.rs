@@ -178,7 +178,7 @@ mod tests {
             "conflicting identities for one URI passed admission"
         );
         assert_eq!(
-            strict_tree_sources(&crate::copy_sources::encode(&[source.clone()])?)?,
+            strict_tree_sources(&crate::copy_sources::encode(std::slice::from_ref(&source))?)?,
             vec![source]
         );
         Ok(())

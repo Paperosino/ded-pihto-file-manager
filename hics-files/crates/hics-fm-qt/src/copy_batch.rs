@@ -139,33 +139,30 @@ pub(super) async fn run_batch(
                 .map(|item| item.uri.clone())
                 .collect::<Vec<_>>();
             next_group = index + siblings.len();
-            if siblings.len() > 1 {
-                if let Some(request) =
+            if siblings.len() > 1
+                && let Some(request) =
                     backend.stat_siblings(&siblings, StatSync::Refresh, 64, context.child())
-                {
-                    let started = Instant::now();
-                    match preflight_step(&context, || request, &mut report, &mut last, progress)
-                        .await
-                    {
-                        Err(VfsError::SourceChanged { .. }) => {
-                            report.phase = 5;
-                            report.error = copy_text("copy_source_identity", &[]);
-                            return report;
-                        },
-                        Ok(rows) if rows.len() == siblings.len() => {
-                            metadata_window.observe(
-                                rows.len(),
-                                started.elapsed(),
-                                rows.iter().any(Result::is_err),
-                            );
-                            group = rows.into_iter();
-                        },
-                        Err(VfsError::Cancelled | VfsError::Timeout) => {
-                            report.phase = 4;
-                            return report;
-                        },
-                        _ => metadata_window.observe(siblings.len(), started.elapsed(), true),
-                    }
+            {
+                let started = Instant::now();
+                match preflight_step(&context, || request, &mut report, &mut last, progress).await {
+                    Err(VfsError::SourceChanged { .. }) => {
+                        report.phase = 5;
+                        report.error = copy_text("copy_source_identity", &[]);
+                        return report;
+                    },
+                    Ok(rows) if rows.len() == siblings.len() => {
+                        metadata_window.observe(
+                            rows.len(),
+                            started.elapsed(),
+                            rows.iter().any(Result::is_err),
+                        );
+                        group = rows.into_iter();
+                    },
+                    Err(VfsError::Cancelled | VfsError::Timeout) => {
+                        report.phase = 4;
+                        return report;
+                    },
+                    _ => metadata_window.observe(siblings.len(), started.elapsed(), true),
                 }
             }
         }
@@ -215,47 +212,47 @@ pub(super) async fn run_batch(
             }
             Ok(metadata)
         });
-        if let Ok(m) = &metadata {
-            if m.kind == EntryKind::Directory {
-                let planned = preflight_step(
-                    &context,
-                    || {
-                        mounts.preflight(source, &context, |ctx| async move {
-                            plan_tree_ref(
-                                backend,
-                                source.clone(),
-                                m.local_identity.ok_or_else(|| {
-                                    VfsError::InvalidInput(copy_text("copy_folder_identity", &[]))
-                                })?,
-                                TreeLimits::default(),
-                                ctx,
-                            )
-                            .await
-                        })
-                    },
-                    &mut report,
-                    &mut last,
-                    progress,
-                )
-                .await;
-                match planned {
-                    Ok(plan) => {
-                        tree_entries += plan.entries.len();
-                        tree_uri_bytes +=
-                            plan.entries.iter().map(|n| n.source.as_str().len()).sum::<usize>();
-                        if tree_entries > 100_000 || tree_uri_bytes > 16 * 1024 * 1024 {
-                            report.phase = 5;
-                            report.error = copy_text("copy_limit", &[]);
-                            return report;
-                        }
-                        trees.insert(source.to_string(), plan);
-                    },
-                    Err(VfsError::Cancelled | VfsError::Timeout) => {
-                        report.phase = 4;
+        if let Ok(m) = &metadata
+            && m.kind == EntryKind::Directory
+        {
+            let planned = preflight_step(
+                &context,
+                || {
+                    mounts.preflight(source, &context, |ctx| async move {
+                        plan_tree_ref(
+                            backend,
+                            source.clone(),
+                            m.local_identity.ok_or_else(|| {
+                                VfsError::InvalidInput(copy_text("copy_folder_identity", &[]))
+                            })?,
+                            TreeLimits::default(),
+                            ctx,
+                        )
+                        .await
+                    })
+                },
+                &mut report,
+                &mut last,
+                progress,
+            )
+            .await;
+            match planned {
+                Ok(plan) => {
+                    tree_entries += plan.entries.len();
+                    tree_uri_bytes +=
+                        plan.entries.iter().map(|n| n.source.as_str().len()).sum::<usize>();
+                    if tree_entries > 100_000 || tree_uri_bytes > 16 * 1024 * 1024 {
+                        report.phase = 5;
+                        report.error = copy_text("copy_limit", &[]);
                         return report;
-                    },
-                    Err(error) => metadata = Err(error),
-                }
+                    }
+                    trees.insert(source.to_string(), plan);
+                },
+                Err(VfsError::Cancelled | VfsError::Timeout) => {
+                    report.phase = 4;
+                    return report;
+                },
+                Err(error) => metadata = Err(error),
             }
         }
         preflight.push(metadata);

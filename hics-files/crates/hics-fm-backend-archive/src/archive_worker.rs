@@ -144,10 +144,10 @@ impl Drop for MemberPipe {
     fn drop(&mut self) {
         if let Some(mut child) = self.child.take() {
             drop(child.stdout.take());
-            if let Err(error) = child.kill() {
-                if error.kind() != io::ErrorKind::InvalidInput {
-                    tracing::warn!(target: "hics_files", component = "archive_worker", kind = ?error.kind(), errno = error.raw_os_error(), "worker termination failed");
-                }
+            if let Err(error) = child.kill()
+                && error.kind() != io::ErrorKind::InvalidInput
+            {
+                tracing::warn!(target: "hics_files", component = "archive_worker", kind = ?error.kind(), errno = error.raw_os_error(), "worker termination failed");
             }
             if let Err(error) = child.wait() {
                 tracing::warn!(target: "hics_files", component = "archive_worker", kind = ?error.kind(), errno = error.raw_os_error(), "worker wait failed");
@@ -476,10 +476,10 @@ fn run(
 
 fn finish_worker(child: &mut std::process::Child, result: Result<()>) -> Result<()> {
     if let Err(error) = result {
-        if let Err(kill) = child.kill() {
-            if kill.kind() != io::ErrorKind::InvalidInput {
-                return Err(kill.into());
-            }
+        if let Err(kill) = child.kill()
+            && kill.kind() != io::ErrorKind::InvalidInput
+        {
+            return Err(kill.into());
         }
         child.wait()?;
         return Err(error);

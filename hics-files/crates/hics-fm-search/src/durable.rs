@@ -620,10 +620,10 @@ fn document(
     } else {
         doc.add_bytes(schema.get_field("listing")?, &serde_json::to_vec(&Listing::from(m))?);
     }
-    if let Some(cache) = scratch.filter(|_| m.is_file()) {
-        if let Some(text) = content::text(cache, root_fd, p.strip_prefix(root)?, m, cancel)? {
-            doc.add_text(body, text);
-        }
+    if let Some(cache) = scratch.filter(|_| m.is_file())
+        && let Some(text) = content::text(cache, root_fd, p.strip_prefix(root)?, m, cancel)?
+    {
+        doc.add_text(body, text);
     }
 
     doc.add_bytes(schema.get_field("parent")?, p.parent().ok_or("parent")?.as_os_str().as_bytes());
@@ -890,7 +890,7 @@ mod tests {
         fn payload(id: u32) -> [u8; 1024] {
             let mut state = u64::from(id) + 1;
             let mut data = [0; 1024];
-            for chunk in data.chunks_exact_mut(8) {
+            for chunk in data.as_chunks_mut::<8>().0 {
                 state ^= state << 13;
                 state ^= state >> 7;
                 state ^= state << 17;

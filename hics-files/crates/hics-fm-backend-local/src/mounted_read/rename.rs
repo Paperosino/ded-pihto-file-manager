@@ -23,15 +23,15 @@ pub(crate) async fn request(
         RenameFlags::NoReplaceChecked { expected_source } => Some(expected_source),
         _ => return Err(VfsError::Unsupported { op: "rename policy", scheme: "file" }),
     };
-    if let Some((path, _)) = &cx.rename_source_guard {
-        if path != &parent(&from)? {
-            return Err(VfsError::SourceChanged { uri: from });
-        }
+    if let Some((path, _)) = &cx.rename_source_guard
+        && path != &parent(&from)?
+    {
+        return Err(VfsError::SourceChanged { uri: from });
     }
-    if let Some((path, _)) = &cx.destination_guard {
-        if path != &parent(&to)? {
-            return Err(VfsError::DestinationChanged { uri: to });
-        }
+    if let Some((path, _)) = &cx.destination_guard
+        && path != &parent(&to)?
+    {
+        return Err(VfsError::DestinationChanged { uri: to });
     }
     if to.local_bytes().len() >= 4096 {
         return Err(VfsError::from_io(io::Error::from_raw_os_error(libc::ENAMETOOLONG), &to));

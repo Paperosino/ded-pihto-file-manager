@@ -749,10 +749,10 @@ mod tests {
             let to = uri(&target)?;
             let worker = tokio::task::spawn_blocking(move || {
                 copy_inner(&from, &to, options(), roomy(), &context, |point| {
-                    if matches!(point, Checkpoint::BeforePublish) {
-                        if let Some(pause) = &context.copy_pause {
-                            pause.request(true);
-                        }
+                    if matches!(point, Checkpoint::BeforePublish)
+                        && let Some(pause) = &context.copy_pause
+                    {
+                        pause.request(true);
                     }
                 })
             });
@@ -824,10 +824,10 @@ mod tests {
         let (finished, completion) = tokio::sync::oneshot::channel();
         let operation = crate::blocking::run_mutation(context, move |context| {
             let result = copy_inner(&from, &to, options(), roomy(), context, |point| {
-                if matches!(point, Checkpoint::BeforePublish) {
-                    if let Some(pause) = &context.copy_pause {
-                        pause.request(true);
-                    }
+                if matches!(point, Checkpoint::BeforePublish)
+                    && let Some(pause) = &context.copy_pause
+                {
+                    pause.request(true);
                 }
             });
             let _ = finished.send(matches!(result, Err(VfsError::Cancelled)));
@@ -1389,10 +1389,10 @@ mod tests {
         let to = uri(&target)?;
         let worker = tokio::task::spawn_blocking(move || {
             copy_inner(&from, &to, options(), roomy(), &context, |point| {
-                if point == Checkpoint::BeforePublish {
-                    if let Some(pause) = &context.copy_pause {
-                        pause.request(true);
-                    }
+                if point == Checkpoint::BeforePublish
+                    && let Some(pause) = &context.copy_pause
+                {
+                    pause.request(true);
                 }
             })
         });

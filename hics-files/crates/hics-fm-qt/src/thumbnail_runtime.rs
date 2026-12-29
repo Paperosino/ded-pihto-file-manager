@@ -163,10 +163,10 @@ fn encode_l2(
                 if cancel.is_cancelled() || Instant::now() >= deadline {
                     return None;
                 }
-                if let Some(bytes) = run_l2_encoder(args, png, cancel, deadline) {
-                    if ThumbnailCache::l2_container_matches(codec, &bytes) {
-                        return Some(bytes);
-                    }
+                if let Some(bytes) = run_l2_encoder(args, png, cancel, deadline)
+                    && ThumbnailCache::l2_container_matches(codec, &bytes)
+                {
+                    return Some(bytes);
                 }
             }
             None
@@ -393,13 +393,11 @@ fn prepare_at(
     let touch = || {
         if let (Some((_, root)), Some(cache)) = (roots, &private) {
             let path = cache.path_for(SizeClass::Large, uri.as_str());
-            if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
-                if let Err(e) = hics_fm_meta::touch_thumbnail(root, name) {
-                    if matches!(e,hics_fm_meta::Error::Io(ref err) if err.raw_os_error()==Some(libc::ENOSPC))
-                    {
-                        report_full("private/index");
-                    }
-                }
+            if let Some(name) = path.file_name().and_then(|s| s.to_str())
+                && let Err(e) = hics_fm_meta::touch_thumbnail(root, name)
+                && matches!(e,hics_fm_meta::Error::Io(ref err) if err.raw_os_error()==Some(libc::ENOSPC))
+            {
+                report_full("private/index");
             }
         }
     };
@@ -444,23 +442,22 @@ fn prepare_at(
         );
         if let Ok(output) = result {
             let (isolation, payload) = isolation_header(&output)?;
-            if let Some(png) = payload.strip_prefix(b"P\n") {
-                if dimensions(png).is_some_and(|(w, h)| w.max(h) <= 256)
-                    && expected.is_none_or(|dims| fits_source(png, dims))
-                {
-                    let prepared = parse_reply(payload.to_vec())?;
-                    check_current(file, uri, before, cancel, deadline)?;
-                    if let Some(size) = expected.filter(|_| {
-                        matches!(meta.mime_type.as_str(), "image/jpeg" | "image/png" | "image/bmp")
-                    }) {
-                        super::inspector::remember(fingerprint(before), size);
-                    }
-                    stats.cache_hits.fetch_add(1, Ordering::Relaxed);
-                    return Ok(Some(PreparedReply {
-                        prepared: Ok(prepared),
-                        isolation: isolation.to_owned(),
-                    }));
+            if let Some(png) = payload.strip_prefix(b"P\n")
+                && dimensions(png).is_some_and(|(w, h)| w.max(h) <= 256)
+                && expected.is_none_or(|dims| fits_source(png, dims))
+            {
+                let prepared = parse_reply(payload.to_vec())?;
+                check_current(file, uri, before, cancel, deadline)?;
+                if let Some(size) = expected.filter(|_| {
+                    matches!(meta.mime_type.as_str(), "image/jpeg" | "image/png" | "image/bmp")
+                }) {
+                    super::inspector::remember(fingerprint(before), size);
                 }
+                stats.cache_hits.fetch_add(1, Ordering::Relaxed);
+                return Ok(Some(PreparedReply {
+                    prepared: Ok(prepared),
+                    isolation: isolation.to_owned(),
+                }));
             }
         }
         // Corrupt cache data never falls through to QML's decoder.
@@ -499,44 +496,38 @@ fn prepare_at(
         (None, false, false)
     };
     let local_some = local.is_some() || local_bad;
-    if let Some(bytes) = local.as_deref() {
-        if let Some(reply) = decode_cached(bytes)? {
-            // Old private PNG entries are migrated to the selected codec after a
-            // successful sandbox decode. Never migrate during a cache-only hover.
-            if legacy_hit && !cache_only {
-                if let Some((width, height)) = dimensions(bytes) {
-                    let lossless = ThumbnailCache::l2_is_lossless(&meta.mime_type, uri.as_str());
-                    if let Some(encoded) = encode_l2(l2_codec, lossless, bytes, cancel, deadline) {
-                        if let Some((_guard, session)) = admit() {
-                            cache_result(
-                                "private/large",
-                                session.replace_l2(
-                                    l2_codec,
-                                    &encoded,
-                                    &meta,
-                                    &identity,
-                                    (width, height),
-                                ),
-                            );
-                        }
-                    }
-                }
+    if let Some(bytes) = local.as_deref()
+        && let Some(reply) = decode_cached(bytes)?
+    {
+        // Old private PNG entries are migrated to the selected codec after a
+        // successful sandbox decode. Never migrate during a cache-only hover.
+        if legacy_hit
+            && !cache_only
+            && let Some((width, height)) = dimensions(bytes)
+        {
+            let lossless = ThumbnailCache::l2_is_lossless(&meta.mime_type, uri.as_str());
+            if let Some(encoded) = encode_l2(l2_codec, lossless, bytes, cancel, deadline)
+                && let Some((_guard, session)) = admit()
+            {
+                cache_result(
+                    "private/large",
+                    session.replace_l2(l2_codec, &encoded, &meta, &identity, (width, height)),
+                );
             }
-            return Ok(reply);
         }
+        return Ok(reply);
     }
     // A shared TMS entry is independent of private admission: accept it even on
     // coarse filesystems or when the admission lock/session is unavailable. A
     // corrupt private entry is not silently replaced by a stale shared copy.
-    if !refresh && !local_some {
-        if let Some(bytes) = shared
+    if !refresh
+        && !local_some
+        && let Some(bytes) = shared
             .as_ref()
             .and_then(|cache| cache.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten())
-        {
-            if let Some(reply) = decode_cached(&bytes)? {
-                return Ok(reply);
-            }
-        }
+        && let Some(reply) = decode_cached(&bytes)?
+    {
+        return Ok(reply);
     }
     if cache_only {
         return Err("cache_miss");
@@ -663,11 +654,9 @@ fn prepare_at(
             if (policy.write_all_classes || source.0.max(source.1) < 256)
                 && fits_source(small, source)
                 && dimensions(small).is_some_and(|(w, h)| w.max(h) <= 128)
+                && let Some(bytes) = annotate_thumbnail(small, &meta, &identity, source.0, source.1)
             {
-                if let Some(bytes) = annotate_thumbnail(small, &meta, &identity, source.0, source.1)
-                {
-                    publish_shared(cache, SizeClass::Normal, &bytes, &meta);
-                }
+                publish_shared(cache, SizeClass::Normal, &bytes, &meta);
             }
         }
         // The shared TMS copy above is PNG. Encode only the private L2 raster,
@@ -690,15 +679,14 @@ fn prepare_at(
                 .and_then(|(_, root)| hics_fm_meta::thumbnail_recency(root).ok())
                 .unwrap_or_default();
             let session = session.with_usage(usage);
-            if let (Some(encoded), Some((width, height))) = (l2_bytes, dimensions(png)) {
-                if cache_result(
+            if let (Some(encoded), Some((width, height))) = (l2_bytes, dimensions(png))
+                && cache_result(
                     "private/large",
                     session.replace_l2(l2_codec, &encoded, &meta, &identity, (width, height)),
                 )
                 .is_some()
-                {
-                    touch();
-                }
+            {
+                touch();
             }
         }
     }

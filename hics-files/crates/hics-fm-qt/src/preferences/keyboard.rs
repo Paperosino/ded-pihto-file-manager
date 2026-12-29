@@ -126,7 +126,7 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
     if op == "print" {
         if !data.starts_with("25504446")
             || data.len() > 4194304
-            || data.len() % 2 != 0
+            || !data.len().is_multiple_of(2)
             || !data.is_ascii()
         {
             return Err(invalid());

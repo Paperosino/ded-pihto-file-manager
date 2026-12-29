@@ -145,13 +145,12 @@ async fn monitor_bus() {
     let watch = async move {
         while let Some(message) = receive(&mut stream).await {
             let handler = POLICY.borrow().clone();
-            if let Some(notice) = handler {
-                if let Some(event) = arrival(&message) {
-                    if let Err(error) = requests.try_send((event, notice)) {
-                        let (_, failed) = error.into_inner();
-                        failed();
-                    }
-                }
+            if let Some(notice) = handler
+                && let Some(event) = arrival(&message)
+                && let Err(error) = requests.try_send((event, notice))
+            {
+                let (_, failed) = error.into_inner();
+                failed();
             }
             let _snapshot = hics_fm_vfs::mounts::MountPlan::load().await;
         }

@@ -209,11 +209,11 @@ fn append(dir: &File, local: Option<&Source>, line: &[u8]) -> Result<()> {
         if current.nlink() != 1 || stamp(&current) != stamp(&source.before) {
             return Err(HostKey);
         }
-        let mut last = [b'\n'];
+        let mut last = *b"\n";
         if current.len() != 0 {
             source.file.read_exact_at(&mut last, current.len() - 1).map_err(|_| HostKey)?;
         }
-        (file, last != [b'\n'], current.len())
+        (file, last != *b"\n", current.len())
     } else {
         // If another writer created the file after the trust check, refuse.
         let file =

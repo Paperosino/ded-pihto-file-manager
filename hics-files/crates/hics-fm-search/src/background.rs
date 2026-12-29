@@ -3,10 +3,10 @@ use super::*;
 
 fn paused() -> bool {
     let load = hics_fm_vfs::resolution::load_average();
-    if let (Ok(load), Ok(cpus)) = (load, std::thread::available_parallelism()) {
-        if load > cpus.get() as f64 {
-            return true;
-        }
+    if let (Ok(load), Ok(cpus)) = (load, std::thread::available_parallelism())
+        && load > cpus.get() as f64
+    {
+        return true;
     }
     on_battery()
 }

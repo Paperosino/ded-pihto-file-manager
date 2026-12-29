@@ -29,7 +29,9 @@ impl RetirementReview {
                 Ok((outcome, actual, anchor)) => match self.retained_recorded(actual, anchor).await
                 {
                     Ok(_) => Ok(outcome),
-                    Err(error) => Err(RetirementExecutionError::Journal { outcome, error }),
+                    Err(error) => {
+                        Err(RetirementExecutionError::Journal { outcome, error: Box::new(error) })
+                    },
                 },
                 Err(error) => {
                     drop(self);

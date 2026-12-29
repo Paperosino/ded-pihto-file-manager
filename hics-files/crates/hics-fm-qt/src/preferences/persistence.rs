@@ -229,10 +229,10 @@ pub(super) fn save_setting_until(
                 backup_in(transaction.directory(), &bytes)
                     .map_err(|error| Failure::new("write", error))?;
                 let mut repaired = DocumentMut::new();
-                if let Ok(text) = std::str::from_utf8(&bytes) {
-                    if let Ok(old) = text.parse::<DocumentMut>() {
-                        preserve_unknown(&old, &mut repaired)?;
-                    }
+                if let Ok(text) = std::str::from_utf8(&bytes)
+                    && let Ok(old) = text.parse::<DocumentMut>()
+                {
+                    preserve_unknown(&old, &mut repaired)?;
                 }
                 repaired
             },
@@ -243,10 +243,9 @@ pub(super) fn save_setting_until(
     }
     if let Some(previous) =
         document.get(section).and_then(|table| table.get(key)).and_then(toml_edit::Item::as_value)
+        && let Some(next) = setting.as_value_mut()
     {
-        if let Some(next) = setting.as_value_mut() {
-            *next.decor_mut() = previous.decor().clone();
-        }
+        *next.decor_mut() = previous.decor().clone();
     }
     let table = settings_table(&mut document, &[section])?;
     table.insert(key, setting);

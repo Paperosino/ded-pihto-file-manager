@@ -402,9 +402,14 @@ mod tests {
             measure(false)?;
             measure(true)?;
             let mut samples = [[0u128; 8]; 2];
-            for i in 0..8 {
-                for full in [i % 2 != 0, i % 2 == 0] {
-                    samples[usize::from(full)][i] = measure(full)?;
+            let [basic, extended] = &mut samples;
+            for (i, (short, full)) in basic.iter_mut().zip(extended).enumerate() {
+                if i % 2 == 0 {
+                    *short = measure(false)?;
+                    *full = measure(true)?;
+                } else {
+                    *full = measure(true)?;
+                    *short = measure(false)?;
                 }
             }
             for (path, mut timings) in ["basic", "basic+birth+mount"].into_iter().zip(samples) {

@@ -189,8 +189,8 @@ impl qobject::FolderModel {
                     }).map_err(|error| hics_fm_ops::StageError::Writer(hics_fm_vfs::WorkerCause::new(error)))?;
                     Ok(())
                 }).await?;
-                if !temporary {
-                    if let Ok(stat) = LocalBackend
+                if !temporary
+                    && let Ok(stat) = LocalBackend
                         .stat(
                             &receipt.target,
                             hics_fm_vfs::Follow::NoFollow,
@@ -198,16 +198,12 @@ impl qobject::FolderModel {
                             verify,
                         )
                         .await
-                    {
-                        if stat.kind == EntryKind::Directory {
-                            undo = stat
-                                .local_identity
-                                .and_then(|id| {
-                                    published_source(receipt.target, receipt.observed, id)
-                                })
-                                .map(|source| (receipt.op, source));
-                        }
-                    }
+                    && stat.kind == EntryKind::Directory
+                {
+                    undo = stat
+                        .local_identity
+                        .and_then(|id| published_source(receipt.target, receipt.observed, id))
+                        .map(|source| (receipt.op, source));
                 }
                 Ok(true)
             };

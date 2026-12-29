@@ -153,10 +153,10 @@ fn detect_entry(
     let cache = hics_fm_backend_local::MimeCache::shared();
     let name = entry.name.display_one_line();
     if let Some(db) = cache {
-        if let Some((mime, tied)) = db.name_match(&name) {
-            if !resolve_ties || !tied {
-                return Ok(mime);
-            }
+        if let Some((mime, tied)) = db.name_match(&name)
+            && (!resolve_ties || !tied)
+        {
+            return Ok(mime);
         }
     } else if let Some(mime) = hics_fm_backend_local::mime_by_name(&name) {
         return Ok(mime);

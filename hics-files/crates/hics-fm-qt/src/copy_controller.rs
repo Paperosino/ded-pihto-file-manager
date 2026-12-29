@@ -382,18 +382,19 @@ impl qobject::CopyJob {
         }
         let request = self.as_mut().rust_mut().link_request.take();
         self.as_mut().set_hardlink_ready(false);
-        if let Some((old_sources, old_target, dir, identity)) = request {
-            if old_sources == sources.to_string() && old_target == target.to_string() {
-                self.start_inner(
-                    sources,
-                    target,
-                    false,
-                    keep_both,
-                    Some((dir, identity)),
-                    LinkMode::Hard,
-                );
-                return;
-            }
+        if let Some((old_sources, old_target, dir, identity)) = request
+            && old_sources == sources.to_string()
+            && old_target == target.to_string()
+        {
+            self.start_inner(
+                sources,
+                target,
+                false,
+                keep_both,
+                Some((dir, identity)),
+                LinkMode::Hard,
+            );
+            return;
         }
         let failure = Report::failure(crate::model::message("job_changed", &[]).to_string());
         self.as_mut().set_snapshot(QString::from(&failure.encode(true)));

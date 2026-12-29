@@ -303,10 +303,10 @@ impl qobject::BatchRenameModel {
                 }
                 let pending = model.as_mut().rust_mut().pending.take();
                 model.as_mut().publish();
-                if let Some(spec) = pending {
-                    if model.rust().error.to_string().is_empty() {
-                        model.preview(QString::from(&spec));
-                    }
+                if let Some(spec) = pending
+                    && model.rust().error.to_string().is_empty()
+                {
+                    model.preview(QString::from(&spec));
                 }
             }));
         });

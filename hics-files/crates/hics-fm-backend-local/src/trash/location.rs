@@ -51,10 +51,10 @@ pub fn install_data_home(path: impl AsRef<std::path::Path>) -> Result<(), VfsErr
     if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
         return Err(invalid("invalid trash data directory"));
     }
-    if let Err(other) = DATA_HOME.set(path) {
-        if DATA_HOME.get() != Some(&other) {
-            return Err(invalid("trash data directory already selected"));
-        }
+    if let Err(other) = DATA_HOME.set(path)
+        && DATA_HOME.get() != Some(&other)
+    {
+        return Err(invalid("trash data directory already selected"));
     }
     Ok(())
 }

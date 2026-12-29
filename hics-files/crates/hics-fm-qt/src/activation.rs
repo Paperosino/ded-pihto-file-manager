@@ -160,8 +160,8 @@ impl qobject::FileActivation {
             (self.as_mut().rust_mut().recent.take(), crate::runtime_handle())
         {
             runtime.spawn_blocking(move || {
-                if let (Some(file), Some(profile)) = (file, crate::qt_profile::current()) {
-                    if hics_fm_meta::record_open(
+                if let (Some(file), Some(profile)) = (file, crate::qt_profile::current())
+                    && hics_fm_meta::record_open(
                         &profile.search.cache_root().join("hics-fm"),
                         &file,
                     )
@@ -169,7 +169,6 @@ impl qobject::FileActivation {
                     {
                         tracing::warn!(target: "hics_files", component = "activation", "hics-fm: cannot record local open count");
                     }
-                }
                 if hics_fm_search::history_enabled(&uri)
                     && hics_fm_search::record_recent(&uri).is_err()
                 {
@@ -204,10 +203,10 @@ impl qobject::FileActivation {
         }
     }
     pub fn choose_action(self: Pin<&mut Self>, index: i32, action: i32) {
-        if let Ok(i) = usize::try_from(action) {
-            if index >= 0 {
-                self.choose(index, false, Some(i));
-            }
+        if let Ok(i) = usize::try_from(action)
+            && index >= 0
+        {
+            self.choose(index, false, Some(i));
         }
     }
     pub fn choose_application(self: Pin<&mut Self>, index: i32, remember: bool) {

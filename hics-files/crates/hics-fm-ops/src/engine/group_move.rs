@@ -97,10 +97,10 @@ impl OperationEngine {
         let Some(dest) = stat.local_identity.filter(|_| stat.kind == EntryKind::Directory) else {
             return Err(VfsError::DestinationChanged { uri: directory.clone() }.into());
         };
-        if let Some((path, id)) = &context.destination_guard {
-            if path != directory || !id.matches_observation(dest) {
-                return Err(VfsError::DestinationChanged { uri: directory.clone() }.into());
-            }
+        if let Some((path, id)) = &context.destination_guard
+            && (path != directory || !id.matches_observation(dest))
+        {
+            return Err(VfsError::DestinationChanged { uri: directory.clone() }.into());
         }
         let mut entries = Vec::with_capacity(sources.len());
         for (source, id) in sources {

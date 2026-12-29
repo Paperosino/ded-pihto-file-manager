@@ -239,10 +239,10 @@ fn reap(dir: &Root) -> std::io::Result<()> {
 
 /// Reap empty directories left after libfuse released a dead bridge.
 pub fn cleanup() {
-    if let Err(error) = root(true).and_then(|dir| reap(&dir)) {
-        if error.kind() != std::io::ErrorKind::NotFound {
-            tracing::warn!(kind = ?error.kind(), "bridge cleanup failed");
-        }
+    if let Err(error) = root(true).and_then(|dir| reap(&dir))
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        tracing::warn!(kind = ?error.kind(), "bridge cleanup failed");
     }
 }
 

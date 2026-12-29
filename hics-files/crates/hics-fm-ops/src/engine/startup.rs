@@ -129,10 +129,10 @@ fn expired_candidates(journal: &Journal, cutoff: Duration) -> Vec<OpId> {
     let mut paths = BTreeMap::new();
     for event in journal.events() {
         if let EventKind::Begin { kind, target, source, .. } = &event.kind {
-            if let Some(source) = source {
-                if journal.state(event.op) != Some(crate::State::Aborted) {
-                    paths.remove(source);
-                }
+            if let Some(source) = source
+                && journal.state(event.op) != Some(crate::State::Aborted)
+            {
+                paths.remove(source);
             }
             if *kind == MutationKind::Mkdir
                 && Duration::from_millis(event.op.0.timestamp_ms()) < cutoff

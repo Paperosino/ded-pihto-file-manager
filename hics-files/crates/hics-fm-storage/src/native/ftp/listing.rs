@@ -18,14 +18,15 @@ pub(super) fn parse(line: &str, mlsd: bool) -> Option<(String, bool)> {
         return (dir || facts.split(',').any(|s| s == "r")).then(|| (name.to_owned(), dir));
     }
     // VMS names carry a version. Keep it on RETR, strip .DIR;version on CWD.
-    if let Some((name, version)) = line.split_whitespace().next()?.rsplit_once(';') {
-        if version.parse::<u32>().is_ok() && !name.is_empty() {
-            return Some(if let Some(folder) = name.strip_suffix(".DIR") {
-                (folder.to_owned(), true)
-            } else {
-                (format!("{name};{version}"), false)
-            });
-        }
+    if let Some((name, version)) = line.split_whitespace().next()?.rsplit_once(';')
+        && version.parse::<u32>().is_ok()
+        && !name.is_empty()
+    {
+        return Some(if let Some(folder) = name.strip_suffix(".DIR") {
+            (folder.to_owned(), true)
+        } else {
+            (format!("{name};{version}"), false)
+        });
     }
     // A name-only NLST fallback must not turn a malformed LIST line into a file.
     use suppaftp::list::ListParser;

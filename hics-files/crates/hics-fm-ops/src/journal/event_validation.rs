@@ -19,10 +19,9 @@ impl Journal {
         if event.v == 1
             && event.retirement.is_none()
             && matches!(event.kind, EventKind::StepDone { .. } | EventKind::Commit { .. })
+            && let Some(begin) = self.window_begin(event.op)
         {
-            if let Some(begin) = self.window_begin(event.op) {
-                return std::slice::from_ref(begin);
-            }
+            return std::slice::from_ref(begin);
         }
         self.validation_history(event)
     }
@@ -139,8 +138,8 @@ impl Journal {
             },
             _ => {},
         }
-        if let Some(anchors) = &event.trash_anchors {
-            if anchors
+        if let Some(anchors) = &event.trash_anchors
+            && (anchors
                 .iter()
                 .any(|a| a.inode == 0 || a.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
                 || !matches!(
@@ -156,10 +155,9 @@ impl Journal {
                 || !self.events.iter().rev().any(|e| {
                     e.op == event.op
                         && matches!(e.kind, EventKind::Begin { kind: MutationKind::Trash, .. })
-                })
-            {
-                return Err(JournalError::Invalid("invalid trash anchors"));
-            }
+                }))
+        {
+            return Err(JournalError::Invalid("invalid trash anchors"));
         }
         match (&event.kind, &event.exchange) {
             (
@@ -184,14 +182,13 @@ impl Journal {
             },
             _ => {},
         }
-        if let Some(parents) = &event.move_parents {
-            if event.v != 1
+        if let Some(parents) = &event.move_parents
+            && (event.v != 1
                 || event.retirement.is_some()
                 || parents.iter().any(|id| id.inode == 0)
-                || !matches!(&event.kind,EventKind::Begin{kind:MutationKind::Rename,source:Some(source),target,observed:Some(_),..} if source!=target)
-            {
-                return Err(JournalError::Invalid("invalid move anchors"));
-            }
+                || !matches!(&event.kind,EventKind::Begin{kind:MutationKind::Rename,source:Some(source),target,observed:Some(_),..} if source!=target))
+        {
+            return Err(JournalError::Invalid("invalid move anchors"));
         }
         crate::journal_copy_batch::valid(event, self.limits.record_bytes)?;
         let text_fields = match &event.kind {
@@ -232,16 +229,16 @@ impl Journal {
         {
             return Err(JournalError::Invalid("batch not ready or wrong version"));
         }
-        if let (Some(begin), EventKind::Commit { items, .. }) = (batch, &event.kind) {
-            if let EventKind::BatchBegin { count, .. } = begin.kind {
-                let steps = self
-                    .events
-                    .iter()
-                    .filter(|e| e.op == event.op && matches!(e.kind, EventKind::StepDone { .. }))
-                    .count() as u64;
-                if *items != count || steps != count * 2 {
-                    return Err(JournalError::Invalid("incomplete batch commit"));
-                }
+        if let (Some(begin), EventKind::Commit { items, .. }) = (batch, &event.kind)
+            && let EventKind::BatchBegin { count, .. } = begin.kind
+        {
+            let steps = self
+                .events
+                .iter()
+                .filter(|e| e.op == event.op && matches!(e.kind, EventKind::StepDone { .. }))
+                .count() as u64;
+            if *items != count || steps != count * 2 {
+                return Err(JournalError::Invalid("incomplete batch commit"));
             }
         }
         if !crate::journal_retirement::retirement_event_valid(history, event) || event.op.0.is_nil()
@@ -258,8 +255,8 @@ impl Journal {
         };
         match &event.kind {
             EventKind::BatchBegin { count, undo_of, folder_of } => {
-                if let Some(id) = folder_of {
-                    if undo_of.is_some()
+                if let Some(id) = folder_of
+                    && (undo_of.is_some()
                         || self.events.last().is_none_or(|e| e.op != *id)
                         || self.state(*id) != Some(State::Committed)
                         || !self.events.iter().any(|e| {
@@ -272,10 +269,9 @@ impl Journal {
                                         ..
                                     }
                                 )
-                        })
-                    {
-                        return Err(JournalError::Invalid("missing checked group directory"));
-                    }
+                        }))
+                {
+                    return Err(JournalError::Invalid("missing checked group directory"));
                 }
                 if *count == 0 || *count > 10_000 || self.states.contains_key(&event.op) {
                     return Err(JournalError::Invalid("invalid batch begin"));
@@ -283,13 +279,12 @@ impl Journal {
                 if self.states.len() >= self.limits.operations {
                     return Err(JournalError::Capacity);
                 }
-                if let Some(original) = undo_of {
-                    if self.state(*original) != Some(State::Committed)
+                if let Some(original) = undo_of
+                    && (self.state(*original) != Some(State::Committed)
                         || !self.events.iter().any(|e| e.op == *original && matches!(e.kind, EventKind::BatchBegin { .. }))
-                        || self.events.iter().any(|e| matches!(e.kind, EventKind::BatchBegin { undo_of: Some(id), .. } if id == *original) && self.state(e.op) != Some(State::RolledBack)) {
+                        || self.events.iter().any(|e| matches!(e.kind, EventKind::BatchBegin { undo_of: Some(id), .. } if id == *original) && self.state(e.op) != Some(State::RolledBack))) {
                         return Err(JournalError::Invalid("batch undo unavailable"));
                     }
-                }
             },
             EventKind::BatchPlan { index, entry } => {
                 if let Some(id) = self.folder_creation(event.op) {
@@ -420,36 +415,32 @@ impl Journal {
                 if (*kind == MutationKind::CopySymlink) != symlink.is_some() {
                     return Err(JournalError::Invalid("symlink policy/kind mismatch"));
                 }
-                if let Some(policy) = symlink {
-                    if !policy.valid()
+                if let Some(policy) = symlink
+                    && (!policy.valid()
                         || observed.is_none()
                         || observed
-                            .is_some_and(|id| id.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
-                    {
-                        return Err(JournalError::Invalid(
-                            "invalid symlink metadata/source policy",
-                        ));
-                    }
+                            .is_some_and(|id| id.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000)))
+                {
+                    return Err(JournalError::Invalid("invalid symlink metadata/source policy"));
                 }
                 if (*kind == MutationKind::DirectoryMetadata) != directory_metadata.is_some() {
                     return Err(JournalError::Invalid("directory metadata policy/kind mismatch"));
                 }
-                if let Some(policy) = directory_metadata {
-                    if !policy.valid()
+                if let Some(policy) = directory_metadata
+                    && (!policy.valid()
                         || observed.is_none()
                         || observed
-                            .is_some_and(|id| id.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
-                    {
-                        return Err(JournalError::Invalid(
-                            "invalid directory metadata policy/source observation",
-                        ));
-                    }
+                            .is_some_and(|id| id.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000)))
+                {
+                    return Err(JournalError::Invalid(
+                        "invalid directory metadata policy/source observation",
+                    ));
                 }
                 if (*kind == MutationKind::Hardlink) != hardlink.is_some() {
                     return Err(JournalError::Invalid("hardlink policy/kind mismatch"));
                 }
-                if let Some(policy) = hardlink {
-                    if observed.is_none()
+                if let Some(policy) = hardlink
+                    && (observed.is_none()
                         || !policy.strict_durability
                         || policy
                             .expected_parent
@@ -457,38 +448,35 @@ impl Journal {
                             .is_some_and(|(_, nsec)| nsec >= 1_000_000_000)
                         || observed.is_some_and(|id| {
                             id.birth.is_some_and(|(_, nsec)| nsec >= 1_000_000_000)
-                        })
-                    {
-                        return Err(JournalError::Invalid(
-                            "invalid hardlink identity/durability policy",
-                        ));
-                    }
+                        }))
+                {
+                    return Err(JournalError::Invalid(
+                        "invalid hardlink identity/durability policy",
+                    ));
                 }
                 if (*kind == MutationKind::CreateFile) != create_file.is_some() {
                     return Err(JournalError::Invalid("create_file policy/kind mismatch"));
                 }
-                if let Some(policy) = create_file {
-                    if policy.mode & !0o777 != 0
+                if let Some(policy) = create_file
+                    && (policy.mode & !0o777 != 0
                         || !policy.strict_durability
                         || observed.is_some()
-                        || policy.expected_parent.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000)
-                    {
-                        return Err(JournalError::Invalid("invalid create_file policy"));
-                    }
+                        || policy.expected_parent.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
+                {
+                    return Err(JournalError::Invalid("invalid create_file policy"));
                 }
-                if let Some(policy) = mkdir {
-                    if *kind != MutationKind::Mkdir
+                if let Some(policy) = mkdir
+                    && (*kind != MutationKind::Mkdir
                         || policy.mode & !0o777 != 0
                         || !policy.strict_durability
                         || policy
                             .expected_parent
                             .birth
-                            .is_some_and(|(_, nsec)| nsec >= 1_000_000_000)
-                    {
-                        return Err(JournalError::Invalid(
-                            "mkdir policy/kind mismatch or invalid policy",
-                        ));
-                    }
+                            .is_some_and(|(_, nsec)| nsec >= 1_000_000_000))
+                {
+                    return Err(JournalError::Invalid(
+                        "mkdir policy/kind mismatch or invalid policy",
+                    ));
                 }
                 if let Some(source) = source {
                     uri(source)?;
@@ -561,20 +549,19 @@ impl Journal {
                 }
                 if let EventKind::Commit { warnings: Some(warnings), .. } = kind {
                     let policy = history.iter().find_map(|previous| {
-                        if previous.op == event.op {
-                            if let EventKind::Begin { copy, directory_metadata, symlink, .. } =
+                        if previous.op == event.op
+                            && let EventKind::Begin { copy, directory_metadata, symlink, .. } =
                                 &previous.kind
-                            {
-                                return Some(
-                                    copy.is_some_and(|policy| {
-                                        policy.allow_metadata_warnings && policy.preserve_xattrs
-                                    }) || directory_metadata.as_ref().is_some_and(|policy| {
-                                        policy.allow_metadata_warnings && policy.preserve_xattrs
-                                    }) || symlink.as_ref().is_some_and(|policy| {
-                                        policy.allow_metadata_warnings && policy.preserve_xattrs
-                                    }),
-                                );
-                            }
+                        {
+                            return Some(
+                                copy.is_some_and(|policy| {
+                                    policy.allow_metadata_warnings && policy.preserve_xattrs
+                                }) || directory_metadata.as_ref().is_some_and(|policy| {
+                                    policy.allow_metadata_warnings && policy.preserve_xattrs
+                                }) || symlink.as_ref().is_some_and(|policy| {
+                                    policy.allow_metadata_warnings && policy.preserve_xattrs
+                                }),
+                            );
                         }
                         None
                     });

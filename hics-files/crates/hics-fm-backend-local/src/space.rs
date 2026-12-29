@@ -78,8 +78,8 @@ fn from_wire(bytes: &[u8]) -> Result<FilesystemSpace, VfsError> {
         return Err(bad());
     }
     let mut values = [0; 5];
-    for (out, word) in values.iter_mut().zip(bytes.chunks_exact(8)) {
-        *out = u64::from_le_bytes(word.try_into().map_err(|_| bad())?);
+    for (out, word) in values.iter_mut().zip(bytes.as_chunks::<8>().0) {
+        *out = u64::from_le_bytes(*word);
     }
     decode(values)
 }

@@ -24,12 +24,11 @@ pub(crate) enum Step {
 }
 
 pub(crate) fn denied(error: io::Error, pin: &File, uri: &Uri) -> VfsError {
-    if error.raw_os_error() == Some(libc::EPERM) {
-        if let Ok(s) = super::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh) {
-            if let Err(protected) = preflight(s.attributes, s.attributes_mask, uri) {
-                return protected;
-            }
-        }
+    if error.raw_os_error() == Some(libc::EPERM)
+        && let Ok(s) = super::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        && let Err(protected) = preflight(s.attributes, s.attributes_mask, uri)
+    {
+        return protected;
     }
     VfsError::from_io(error, uri)
 }
@@ -177,21 +176,18 @@ pub(crate) fn perform(
         // Never learn a replacement identity by looking up another name.
         // On any ambiguity leave the cell empty, prohibiting the next unlink.
         if let Ok(after) = super::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+            && after.local_identity == Some(required)
+            && after.nlink == link.before.checked_sub(1)
+            && after.size == Some(size)
+            && after.mtime == Some(modified)
+            && let Some(changed) = after.ctime
         {
-            if after.local_identity == Some(required)
-                && after.nlink == link.before.checked_sub(1)
-                && after.size == Some(size)
-                && after.mtime == Some(modified)
-            {
-                if let Some(changed) = after.ctime {
-                    // The unlink already succeeded. Never let a reused observation
-                    // authorize the next removal in a hardlink group.
-                    link.after.set(changed).map_err(|_| VfsError::Published {
-                        uri: uri.clone(),
-                        source: io::Error::other("duplicate hardlink unlink observation"),
-                    })?;
-                }
-            }
+            // The unlink already succeeded. Never let a reused observation
+            // authorize the next removal in a hardlink group.
+            link.after.set(changed).map_err(|_| VfsError::Published {
+                uri: uri.clone(),
+                source: io::Error::other("duplicate hardlink unlink observation"),
+            })?;
         }
     }
     observe(Step::Committed);

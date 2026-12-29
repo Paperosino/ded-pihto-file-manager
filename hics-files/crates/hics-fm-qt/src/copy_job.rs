@@ -375,10 +375,11 @@ impl Report {
     fn progress_snapshot(&self, estimate: &mut TransferEstimate, now: Instant) -> Value {
         let mut snapshot = self.snapshot_value(false);
         let eta = estimate.observe(self.batch_sample(), now).eta_seconds;
-        if self.total > 1 && self.processed > 0 {
-            if let Some(fields) = snapshot.as_object_mut() {
-                fields.insert("batchEtaSeconds".into(), json!(eta));
-            }
+        if self.total > 1
+            && self.processed > 0
+            && let Some(fields) = snapshot.as_object_mut()
+        {
+            fields.insert("batchEtaSeconds".into(), json!(eta));
         }
         snapshot
     }

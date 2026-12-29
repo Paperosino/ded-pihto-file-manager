@@ -53,10 +53,10 @@ impl EntryName {
         self.present(true)
     }
     fn present(&self, editor: bool) -> Cow<'_, str> {
-        if let Ok(text) = std::str::from_utf8(self.as_bytes()) {
-            if !needs_text_escaping(text) {
-                return Cow::Borrowed(text);
-            }
+        if let Ok(text) = std::str::from_utf8(self.as_bytes())
+            && !needs_text_escaping(text)
+        {
+            return Cow::Borrowed(text);
         }
         // Writes below target String. Formatting scalar values into it is infallible.
         let mut out = String::new();

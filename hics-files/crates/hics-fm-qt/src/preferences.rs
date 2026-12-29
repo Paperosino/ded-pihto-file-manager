@@ -972,10 +972,10 @@ fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
         ));
     };
     let document = decode(&bytes).map_err(|error| {
-        if error.code == "version" {
-            if let Err(reason) = backup_in(&parent, &bytes) {
-                return Failure::new("backup", reason);
-            }
+        if error.code == "version"
+            && let Err(reason) = backup_in(&parent, &bytes)
+        {
+            return Failure::new("backup", reason);
         }
         error
     })?;

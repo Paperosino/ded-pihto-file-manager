@@ -317,16 +317,15 @@ fn scan(plan: Plan, context: &OpContext) -> Job<Scan> {
     let stop = cx.cancellation.clone().drop_guard();
     let worker = crate::blocking::run(cx.clone(), move || {
         let mut scan = Scan::default();
-        if plan.budget > 0 {
-            if let Ok(permit) = plan.slots.clone().try_acquire_owned() {
-                match instance(&plan.root) {
-                    Ok(fd) => {
-                        scan.native =
-                            Some(Native { fd, wd: -1, _permit: permit, marks: Vec::new() })
-                    },
-                    Err(e) if fallback_error(&e) => (),
-                    Err(e) => return Err(e),
-                }
+        if plan.budget > 0
+            && let Ok(permit) = plan.slots.clone().try_acquire_owned()
+        {
+            match instance(&plan.root) {
+                Ok(fd) => {
+                    scan.native = Some(Native { fd, wd: -1, _permit: permit, marks: Vec::new() })
+                },
+                Err(e) if fallback_error(&e) => (),
+                Err(e) => return Err(e),
             }
         }
         let root = CString::new(plan.root.local_bytes())

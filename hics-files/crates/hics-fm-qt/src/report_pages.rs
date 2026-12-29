@@ -150,10 +150,10 @@ impl ReportPages {
             if contains(text)? {
                 return Ok(true);
             }
-            if let Ok(uri) = Uri::parse(text) {
-                if let Ok(path) = std::str::from_utf8(uri.local_bytes()) {
-                    return contains(path);
-                }
+            if let Ok(uri) = Uri::parse(text)
+                && let Ok(path) = std::str::from_utf8(uri.local_bytes())
+            {
+                return contains(path);
             }
             Ok(false)
         };
@@ -164,17 +164,17 @@ impl ReportPages {
                         crate::model::message("report_unavailable", &[]).to_string()
                     })?;
                 for key in ["name", "operationId"] {
-                    if let Some(text) = row.get(key).and_then(Value::as_str) {
-                        if contains(text)? {
-                            return Ok(true);
-                        }
+                    if let Some(text) = row.get(key).and_then(Value::as_str)
+                        && contains(text)?
+                    {
+                        return Ok(true);
                     }
                 }
                 for key in ["uri", "targetUri"] {
-                    if let Some(text) = row.get(key).and_then(Value::as_str) {
-                        if uri_matches(text)? {
-                            return Ok(true);
-                        }
+                    if let Some(text) = row.get(key).and_then(Value::as_str)
+                        && uri_matches(text)?
+                    {
+                        return Ok(true);
                     }
                 }
                 for (key, text) in [
@@ -194,15 +194,15 @@ impl ReportPages {
                 }
                 if let Some(steps) = row.get("completedSteps").and_then(|v| v.as_array()) {
                     for step in steps {
-                        if let Some(text) = step.get("targetUri").and_then(|v| v.as_str()) {
-                            if uri_matches(text)? {
-                                return Ok(true);
-                            }
+                        if let Some(text) = step.get("targetUri").and_then(|v| v.as_str())
+                            && uri_matches(text)?
+                        {
+                            return Ok(true);
                         }
-                        if let Some(text) = step.get("operationId").and_then(|v| v.as_str()) {
-                            if contains(text)? {
-                                return Ok(true);
-                            }
+                        if let Some(text) = step.get("operationId").and_then(|v| v.as_str())
+                            && contains(text)?
+                        {
+                            return Ok(true);
                         }
                     }
                 }

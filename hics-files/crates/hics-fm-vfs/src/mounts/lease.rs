@@ -138,16 +138,16 @@ impl PinnedLease {
 
 impl Drop for PinnedLease {
     fn drop(&mut self) {
-        if let Some(name) = self.path.file_name() {
-            if let Err(error) = release_at(
+        if let Some(name) = self.path.file_name()
+            && let Err(error) = release_at(
                 &self.root.dir,
                 name,
                 self.marker.as_ref(),
                 &self.lock,
                 Some(&self.mount),
-            ) {
-                tracing::warn!(kind = ?error.kind(), errno = error.raw_os_error(), "mount lease cleanup deferred");
-            }
+            )
+        {
+            tracing::warn!(kind = ?error.kind(), errno = error.raw_os_error(), "mount lease cleanup deferred");
         }
     }
 }

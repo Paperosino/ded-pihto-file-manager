@@ -175,10 +175,10 @@ pub(crate) fn perform(
     if !matches!(observed.kind, hics_fm_vfs::EntryKind::File | hics_fm_vfs::EntryKind::Directory) {
         return Err(failure(PermissionFailure::Unsupported));
     }
-    if let Some((selected, _)) = selected {
-        if !observed.local_identity.is_some_and(|id| selected.matches_observation(id)) {
-            return Err(failure(PermissionFailure::Changed));
-        }
+    if let Some((selected, _)) = selected
+        && !observed.local_identity.is_some_and(|id| selected.matches_observation(id))
+    {
+        return Err(failure(PermissionFailure::Changed));
     }
     crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, uri)?;
     let current = observed.mode.ok_or_else(|| failure(PermissionFailure::Changed))?;

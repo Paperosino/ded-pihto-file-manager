@@ -451,10 +451,10 @@ fn reap<T>(
         .and_then(decode);
     let status = child.wait()?;
     if status.code() != Some(i32::from(SUCCESS)) {
-        if let Some(reader) = recovery {
-            if let Err(error) = reclaim::run(reader) {
-                tracing::warn!(kind=?error.kind(),"interrupted copy cleanup failed");
-            }
+        if let Some(reader) = recovery
+            && let Err(error) = reclaim::run(reader)
+        {
+            tracing::warn!(kind=?error.kind(),"interrupted copy cleanup failed");
         }
         return Err(io::ErrorKind::BrokenPipe.into());
     }

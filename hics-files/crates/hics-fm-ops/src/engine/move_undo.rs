@@ -396,10 +396,10 @@ impl OperationEngine {
         let (from, a) = self.move_parent(source, cx).await?;
         let (to, b) = self.move_parent(target, cx).await?;
         let current = [a.into(), b.into()];
-        if let Some((parent, id)) = &cx.destination_guard {
-            if parent != &to || !id.matches_observation(b) {
-                return Err(VfsError::DestinationChanged { uri: to });
-            }
+        if let Some((parent, id)) = &cx.destination_guard
+            && (parent != &to || !id.matches_observation(b))
+        {
+            return Err(VfsError::DestinationChanged { uri: to });
         }
         cx.rename_source_guard = Some((from.clone(), a));
         cx.destination_guard = Some((to.clone(), b));

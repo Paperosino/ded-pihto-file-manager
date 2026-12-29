@@ -832,10 +832,10 @@ async fn download_dav(
             }
             send(get, user, password).await?
         };
-        if let (Some(tag), Some(actual)) = (&row.etag, response.headers().get("etag")) {
-            if actual.as_bytes() != tag.as_bytes() {
-                return Err(crate::StorageError::Changed);
-            }
+        if let (Some(tag), Some(actual)) = (&row.etag, response.headers().get("etag"))
+            && actual.as_bytes() != tag.as_bytes()
+        {
+            return Err(crate::StorageError::Changed);
         }
         match response.status().as_u16() {
             200 if total.is_none() => total = response.content_length(),
@@ -852,10 +852,10 @@ async fn download_dav(
             412 => return Err(crate::StorageError::Changed),
             _ => return Err(crate::StorageError::Connection),
         }
-        if let (Some(size), Some(length)) = (total, response.content_length()) {
-            if size.checked_sub(offset) != Some(length) {
-                return Err(crate::StorageError::Changed);
-            }
+        if let (Some(size), Some(length)) = (total, response.content_length())
+            && size.checked_sub(offset) != Some(length)
+        {
+            return Err(crate::StorageError::Changed);
         }
         loop {
             match response.chunk().await {

@@ -76,10 +76,9 @@ impl Drop for Session {
         // The unreaped leader pins its PID. Include any decoder grandchildren.
         if let Some(pid) =
             self.child.id().and_then(|v| i32::try_from(v).ok()).and_then(Pid::from_raw)
+            && let Err(error) = kill_process_group(pid, Signal::KILL)
         {
-            if let Err(error) = kill_process_group(pid, Signal::KILL) {
-                tracing::debug!(?error, "archive worker group already gone");
-            }
+            tracing::debug!(?error, "archive worker group already gone");
         }
         // Tokio kill_on_drop also reaps the direct child asynchronously.
     }

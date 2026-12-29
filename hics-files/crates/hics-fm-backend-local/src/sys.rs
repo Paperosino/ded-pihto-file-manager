@@ -36,12 +36,11 @@ mod tests {
             FLAGS.set(value);
         }
         pub(crate) fn with_flags(mut value: libc::statx) -> libc::statx {
-            if let Some((major, minor, ino, flag)) = FLAGS.get() {
-                if (major, minor, ino) == (value.stx_dev_major, value.stx_dev_minor, value.stx_ino)
-                {
-                    value.stx_attributes_mask |= flag;
-                    value.stx_attributes |= flag;
-                }
+            if let Some((major, minor, ino, flag)) = FLAGS.get()
+                && (major, minor, ino) == (value.stx_dev_major, value.stx_dev_minor, value.stx_ino)
+            {
+                value.stx_attributes_mask |= flag;
+                value.stx_attributes |= flag;
             }
             value
         }

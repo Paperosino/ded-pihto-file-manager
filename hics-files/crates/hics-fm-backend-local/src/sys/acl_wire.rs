@@ -96,10 +96,7 @@ pub(crate) fn decode(bytes: &[u8]) -> io::Result<Vec<AclEntry>> {
         return Err(io::Error::other("ACL value has too many entries"));
     }
     let mut entries = Vec::with_capacity(count);
-    for chunk in body.chunks_exact(8) {
-        let [a, b, c, d, e, f, g, h] = *chunk else {
-            return Err(io::Error::other("short ACL entry"));
-        };
+    for &[a, b, c, d, e, f, g, h] in body.as_chunks::<8>().0 {
         let tag = u16::from_le_bytes([a, b]);
         // The top permission bits carry no meaning here; the kernel masks to `rwx`.
         let permissions = u16::from_le_bytes([c, d]) & 0o7;

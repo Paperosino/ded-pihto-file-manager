@@ -34,10 +34,10 @@ pub(crate) fn search(
                 prepare(&display).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
             unicode.as_match_text()
         };
-        if let Some(rank) = type_ahead_rank(key, query.as_match_text()) {
-            if best.as_ref().is_none_or(|(previous, _)| rank > *previous) {
-                best = Some((rank, entry));
-            }
+        if let Some(rank) = type_ahead_rank(key, query.as_match_text())
+            && best.as_ref().is_none_or(|(previous, _)| rank > *previous)
+        {
+            best = Some((rank, entry));
         }
     }
     context.check()?;

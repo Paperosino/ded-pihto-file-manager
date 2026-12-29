@@ -16,10 +16,10 @@ impl Kill {
 
 impl Drop for Kill {
     fn drop(&mut self) {
-        if let Err(e) = pidfd_send_signal(&self.0, Signal::KILL) {
-            if e != Errno::SRCH {
-                tracing::warn!(target:"hics_files", component="child_guard", errno=e.raw_os_error(), "worker kill failed");
-            }
+        if let Err(e) = pidfd_send_signal(&self.0, Signal::KILL)
+            && e != Errno::SRCH
+        {
+            tracing::warn!(target:"hics_files", component="child_guard", errno=e.raw_os_error(), "worker kill failed");
         }
     }
 }

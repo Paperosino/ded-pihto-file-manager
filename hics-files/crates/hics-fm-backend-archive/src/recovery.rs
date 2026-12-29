@@ -94,7 +94,7 @@ fn from_offsets(
     ctx: Option<&OpContext>,
 ) -> Result<(Vec<Record>, u64)> {
     if offsets.is_empty()
-        || offsets.len() % 8 != 0
+        || !offsets.len().is_multiple_of(8)
         || offsets.len() as u64 > MAX_ARCHIVE_CONFIGURED_ENTRIES * 8
     {
         return invalid("invalid recovery offset table");
@@ -103,12 +103,11 @@ fn from_offsets(
     let mut seen = std::collections::BTreeSet::new();
     let mut next = 0;
     let mut index_bytes = 0;
-    for bytes in offsets.chunks_exact(8) {
+    for &bytes in offsets.as_chunks::<8>().0 {
         if let Some(cx) = ctx {
             cx.check()?;
         }
-        let at =
-            u64::from_le_bytes(bytes.try_into().map_err(|_| Error::Invalid("invalid offset"))?);
+        let at = u64::from_le_bytes(bytes);
         if at < next || len.saturating_sub(at) < 30 {
             return invalid("invalid recovery offset");
         }

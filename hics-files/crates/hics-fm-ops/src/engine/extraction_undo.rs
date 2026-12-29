@@ -248,10 +248,11 @@ fn lookup(journal: &Journal, op: OpId) -> Option<Stage> {
     // A published or previously trashed stage cannot be offered again, even if
     // someone moves the original inode back to its old staging name.
     for event in events {
-        if let EventKind::Begin { source: Some(source), .. } = &event.kind {
-            if source == target && journal.state(event.op) != Some(crate::State::Aborted) {
-                return None;
-            }
+        if let EventKind::Begin { source: Some(source), .. } = &event.kind
+            && source == target
+            && journal.state(event.op) != Some(crate::State::Aborted)
+        {
+            return None;
         }
     }
     Some(Stage { uri, parent: policy.expected_parent, directory: *directory })

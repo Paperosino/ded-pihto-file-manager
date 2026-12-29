@@ -396,7 +396,9 @@ mod tests {
                 disposition: RetirementDisposition::RetainedChanged,
                 detail: "retained after source-parent rename".to_owned(),
             },
-            error: hics_fm_ops::OperationError::Worker("injected fsync failure".to_owned()),
+            error: Box::new(hics_fm_ops::OperationError::Worker(
+                "injected fsync failure".to_owned(),
+            )),
         };
         let failure = retirement_failure(&source, &target, recovery.clone(), error);
         let known = failure.recovery.ok_or("missing recovery")?;

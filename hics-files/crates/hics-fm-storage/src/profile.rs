@@ -74,10 +74,10 @@ impl StoragePaths {
     /// # Errors: returns an error when the operation fails.
     /// Select once per process. Never redirect a pending transfer or trust database.
     pub fn install(self) -> Result<()> {
-        if let Err(other) = PROFILE.set(self) {
-            if PROFILE.get() != Some(&other) {
-                return Err(StorageError::Profile);
-            }
+        if let Err(other) = PROFILE.set(self)
+            && PROFILE.get() != Some(&other)
+        {
+            return Err(StorageError::Profile);
         }
         Ok(())
     }

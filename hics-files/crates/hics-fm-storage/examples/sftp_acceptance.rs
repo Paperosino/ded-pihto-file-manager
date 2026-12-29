@@ -89,16 +89,13 @@ impl server::Handler for TestPeer {
         name: &str,
         session: &mut Session,
     ) -> std::result::Result<(), Self::Error> {
-        if name == "sftp" {
-            if let Some(ch) = self.0.take() {
-                session.channel_success(id)?;
-                russh_sftp::server::run(
-                    ch.into_stream(),
-                    Listing::new(session.handle(), &mut self.2),
-                )
+        if name == "sftp"
+            && let Some(ch) = self.0.take()
+        {
+            session.channel_success(id)?;
+            russh_sftp::server::run(ch.into_stream(), Listing::new(session.handle(), &mut self.2))
                 .await;
-                return Ok(());
-            }
+            return Ok(());
         }
         session.channel_failure(id)?;
         Ok(())
@@ -123,10 +120,10 @@ impl Listing {
         if (80..=83).contains(&read_case) {
             files.insert("/docs/target.txt".into(), b"previous".to_vec());
         }
-        if let Ok(mut saved) = SAVED.lock() {
-            if let Some((path, bytes)) = saved.take() {
-                files.insert(path, bytes);
-            }
+        if let Ok(mut saved) = SAVED.lock()
+            && let Some((path, bytes)) = saved.take()
+        {
+            files.insert(path, bytes);
         }
         let files = Arc::new(tokio::sync::Mutex::new(files));
         *namespace = Some(files.clone());

@@ -511,10 +511,10 @@ impl NameHighlights {
                 Matcher::Subsequence(s) => {
                     let mut chars = key.char_indices();
                     for c in s.chars() {
-                        if let Some((i, _)) = chars.find(|(_, b)| *b == c) {
-                            if let Some(span) = hit.get_mut(i..i + c.len_utf8()) {
-                                span.fill(true)
-                            }
+                        if let Some((i, _)) = chars.find(|(_, b)| *b == c)
+                            && let Some(span) = hit.get_mut(i..i + c.len_utf8())
+                        {
+                            span.fill(true)
                         }
                     }
                 },

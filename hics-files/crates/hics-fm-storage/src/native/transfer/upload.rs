@@ -35,10 +35,10 @@ impl Cleanup {
     }
     /// # Errors: returns an error when the operation fails.
     pub(super) async fn finish<T>(mut self, result: Result<T>) -> Result<T> {
-        if let Some(req) = self.0.take() {
-            if result.is_err() {
-                remove(req).await?;
-            }
+        if let Some(req) = self.0.take()
+            && result.is_err()
+        {
+            remove(req).await?;
         }
         result
     }
@@ -172,17 +172,18 @@ pub(super) async fn stage_file(
         .filter_map(|v| v.to_str().ok())
         .collect::<Vec<_>>()
         .join(",");
-    if options.status().is_success() && size > PART {
-        if let Some(root) = upload_root(&base, &dav) {
-            match send(client.request(Method::OPTIONS, root.clone()), user, password).await {
-                Ok(check) if check.status().is_success() && check.headers().contains_key("dav") => {
-                    return chunks(client, user, password, (&root, tmp), src, stamp, retries)
-                        .await
-                        .map(|reply| validator(&reply));
-                },
-                Ok(_) | Err(crate::StorageError::MissingFolder) => {},
-                Err(e) => return Err(e),
-            }
+    if options.status().is_success()
+        && size > PART
+        && let Some(root) = upload_root(&base, &dav)
+    {
+        match send(client.request(Method::OPTIONS, root.clone()), user, password).await {
+            Ok(check) if check.status().is_success() && check.headers().contains_key("dav") => {
+                return chunks(client, user, password, (&root, tmp), src, stamp, retries)
+                    .await
+                    .map(|reply| validator(&reply));
+            },
+            Ok(_) | Err(crate::StorageError::MissingFolder) => {},
+            Err(e) => return Err(e),
         }
     }
     loop {

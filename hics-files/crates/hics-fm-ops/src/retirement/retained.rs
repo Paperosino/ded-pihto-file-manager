@@ -165,7 +165,10 @@ impl OperationEngine {
                             .await;
                         match persisted {
                             Ok(()) => Ok(outcome),
-                            Err(error) => Err(RetirementExecutionError::Journal { outcome, error }),
+                            Err(error) => Err(RetirementExecutionError::Journal {
+                                outcome,
+                                error: Box::new(error),
+                            }),
                         }
                     }
                 },
@@ -401,7 +404,10 @@ impl OperationEngine {
                             .await;
                         match persisted {
                             Ok(()) => Ok(outcome),
-                            Err(error) => Err(RetirementExecutionError::Journal { outcome, error }),
+                            Err(error) => Err(RetirementExecutionError::Journal {
+                                outcome,
+                                error: Box::new(error),
+                            }),
                         }
                     }
                 },

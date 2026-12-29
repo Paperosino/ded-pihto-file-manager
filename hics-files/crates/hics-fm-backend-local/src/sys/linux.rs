@@ -116,12 +116,12 @@ pub fn wait_readable(
 }
 /// Stop an unreaped helper started as its own group leader. The owner must wait.
 pub fn stop_child_group(child: &std::process::Child) {
-    if let Ok(pid) = i32::try_from(child.id()) {
-        if pid > 1 {
-            // SAFETY: scalar PID, never 0 or the broadcast sentinel -1.
-            unsafe {
-                libc::kill(-pid, libc::SIGKILL);
-            }
+    if let Ok(pid) = i32::try_from(child.id())
+        && pid > 1
+    {
+        // SAFETY: scalar PID, never 0 or the broadcast sentinel -1.
+        unsafe {
+            libc::kill(-pid, libc::SIGKILL);
         }
     }
 }

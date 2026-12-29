@@ -148,10 +148,10 @@ pub(super) fn decode_selection(text: &str, documents: bool) -> Result<Vec<Source
         let uri = hics_fm_vfs::transfer_uri(&uri_text)
             .map_err(|_| crate::model::message("source_uri", &[]).to_string())?;
         let captured = identity(field_value(&record, "identity")?)?;
-        if let Some(previous) = expected.insert(uri.to_string(), captured) {
-            if previous != captured {
-                return Err(crate::model::message("source_conflict", &[]).to_string());
-            }
+        if let Some(previous) = expected.insert(uri.to_string(), captured)
+            && previous != captured
+        {
+            return Err(crate::model::message("source_conflict", &[]).to_string());
         }
         uris.push(uri);
     }
@@ -287,7 +287,7 @@ mod tests {
             uri: Uri::parse("file:///missing").map_err(|error| error.to_string())?,
             expected: None,
         };
-        assert_eq!(decode(&encode(&[missing.clone()])?)?, vec![missing]);
+        assert_eq!(decode(&encode(std::slice::from_ref(&missing))?)?, vec![missing]);
         Ok(())
     }
     #[test]

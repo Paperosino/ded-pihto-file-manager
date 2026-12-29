@@ -209,10 +209,8 @@ impl Snapshot {
         })
     }
     fn apply_acls(&self, target: &File, uri: &Uri, default_first: bool) -> Result<(), VfsError> {
-        if default_first {
-            if let Some(acl) = &self.default_acl {
-                acl.apply(target).map_err(|e| write_error(e, uri, || nfs_target(target)))?;
-            }
+        if default_first && let Some(acl) = &self.default_acl {
+            acl.apply(target).map_err(|e| write_error(e, uri, || nfs_target(target)))?;
         }
         if let Some(acl) = &self.acl {
             let source_extended = acl.is_extended().map_err(|e| metadata_error(e, uri))?;
@@ -236,10 +234,8 @@ impl Snapshot {
                 acl.apply(target).map_err(|e| write_error(e, uri, || nfs_target(target)))?;
             }
         }
-        if !default_first {
-            if let Some(acl) = &self.default_acl {
-                acl.apply(target).map_err(|e| write_error(e, uri, || nfs_target(target)))?;
-            }
+        if !default_first && let Some(acl) = &self.default_acl {
+            acl.apply(target).map_err(|e| write_error(e, uri, || nfs_target(target)))?;
         }
         Ok(())
     }

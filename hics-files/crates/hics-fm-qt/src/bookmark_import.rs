@@ -98,10 +98,10 @@ impl Import {
                     if depth == 3 {
                         in_title = false;
                     }
-                    if depth == 2 {
-                        if let Some(uri) = pending.take() {
-                            self.push(&uri, &title)?;
-                        }
+                    if depth == 2
+                        && let Some(uri) = pending.take()
+                    {
+                        self.push(&uri, &title)?;
                     }
                     depth = depth.checked_sub(1).ok_or_else(malformed)?;
                 },

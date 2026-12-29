@@ -240,13 +240,13 @@ pub fn tag_colors(path: &Path, tags: &[Value]) -> Result<Vec<Value>> {
     let mut colors = std::collections::BTreeMap::new();
     if let Some(table) = document.get("tags").and_then(toml_edit::Item::as_table_like) {
         for (name, entry) in table.iter() {
-            if let Some(color) = entry.get("color").and_then(toml_edit::Item::as_str) {
-                if matches!(
+            if let Some(color) = entry.get("color").and_then(toml_edit::Item::as_str)
+                && matches!(
                     color,
                     "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray" | "pink"
-                ) {
-                    colors.insert(codec::key(name), color);
-                }
+                )
+            {
+                colors.insert(codec::key(name), color);
             }
         }
     }

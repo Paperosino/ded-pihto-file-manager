@@ -111,10 +111,10 @@ pub(super) fn label(record: &Record, legacy: &'static Encoding) -> (String, &'st
     if let Some(name) = &record.unicode {
         return (name.clone(), "unicode-path");
     }
-    if record.flags & (1 << 11) != 0 || legacy == encoding_rs::UTF_8 || record.path.is_ascii() {
-        if let Ok(name) = std::str::from_utf8(&record.path) {
-            return (name.to_owned(), "UTF-8");
-        }
+    if (record.flags & (1 << 11) != 0 || legacy == encoding_rs::UTF_8 || record.path.is_ascii())
+        && let Ok(name) = std::str::from_utf8(&record.path)
+    {
+        return (name.to_owned(), "UTF-8");
     }
     (legacy.decode_without_bom_handling(&record.path).0.into_owned(), legacy.name())
 }

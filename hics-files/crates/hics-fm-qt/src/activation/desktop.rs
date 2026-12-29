@@ -256,10 +256,10 @@ fn trusted(path: &Path) -> bool {
 
 async fn reap(pid: rustix::process::Pid) {
     use rustix::process::{PidfdFlags, WaitOptions, pidfd_open, waitpid};
-    if let Ok(fd) = pidfd_open(pid, PidfdFlags::empty()) {
-        if let Ok(signal) = hics_fm_backend_local::ReactorFd::new(fd) {
-            let _ready = signal.readable().await;
-        }
+    if let Ok(fd) = pidfd_open(pid, PidfdFlags::empty())
+        && let Ok(signal) = hics_fm_backend_local::ReactorFd::new(fd)
+    {
+        let _ready = signal.readable().await;
     }
     loop {
         match waitpid(Some(pid), WaitOptions::NOHANG) {

@@ -69,10 +69,8 @@ impl TreeDeleteSelectionIntent {
             }
         } else if context.is_empty() {
             context.clear();
-            if !cancelled {
-                if let Some(successor) = successor {
-                    context.select(&successor, 0, &[]);
-                }
+            if !cancelled && let Some(successor) = successor {
+                context.select(&successor, 0, &[]);
             }
         } else {
             // REQ-A11Y-017: the removed lead hands focus to the next surviving selected

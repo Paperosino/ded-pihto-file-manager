@@ -149,10 +149,10 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
                     .events()
                     .iter()
                     .filter_map(|e| {
-                        if e.op == event.op {
-                            if let EventKind::BatchPlan { entry, .. } = &e.kind {
-                                return Some(entry.clone());
-                            }
+                        if e.op == event.op
+                            && let EventKind::BatchPlan { entry, .. } = &e.kind
+                        {
+                            return Some(entry.clone());
                         }
                         None
                     })

@@ -410,12 +410,12 @@ async fn collect_once(
             let values = if batch_mime || presorted {
                 Default::default()
             } else if uri.is_virtual() {
-                if uri.is_archive() {
-                    if let Some(first) = entries.first().and_then(|e| e.archive_names.as_ref()) {
-                        let mode = crate::view_store::archive_encoding(&first.key, None);
-                        for e in &mut entries {
-                            hics_fm_backend_archive::select_encoding(e, mode);
-                        }
+                if uri.is_archive()
+                    && let Some(first) = entries.first().and_then(|e| e.archive_names.as_ref())
+                {
+                    let mode = crate::view_store::archive_encoding(&first.key, None);
+                    for e in &mut entries {
+                        hics_fm_backend_archive::select_encoding(e, mode);
                     }
                 }
                 for entry in &entries {

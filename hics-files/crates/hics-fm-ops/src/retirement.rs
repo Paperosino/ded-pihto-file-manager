@@ -95,7 +95,7 @@ pub enum RetirementExecutionError<T> {
         /// A journal failure must not erase this result or imply source rollback.
         outcome: T,
         /// Error persisting the observation; the durable intent remains review-required.
-        error: OperationError,
+        error: Box<OperationError>,
     },
     /// Owned supervisor failed; marker remains review-required.
     Worker(String),
@@ -183,7 +183,7 @@ impl<T: std::fmt::Debug + 'static> std::error::Error for RetirementExecutionErro
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Backend(error) => Some(error),
-            Self::Journal { error, .. } => Some(error),
+            Self::Journal { error, .. } => Some(error.as_ref()),
             Self::WorkerFailure { source, .. } => Some(&**source),
             Self::Worker(_) => None,
         }

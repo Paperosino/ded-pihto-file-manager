@@ -433,11 +433,11 @@ impl Event {
 impl Drop for Journal {
     fn drop(&mut self) {
         // Only the owner may unlock. A fork can retain a duplicate after close.
-        if self.owner_pid == std::process::id() {
-            if let Err(error) = rustix::fs::flock(&self.file, rustix::fs::FlockOperation::Unlock) {
-                // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
-                writeln!(std::io::stderr().lock(), "journal unlock failed: {error}").ok();
-            }
+        if self.owner_pid == std::process::id()
+            && let Err(error) = rustix::fs::flock(&self.file, rustix::fs::FlockOperation::Unlock)
+        {
+            // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+            writeln!(std::io::stderr().lock(), "journal unlock failed: {error}").ok();
         }
     }
 }

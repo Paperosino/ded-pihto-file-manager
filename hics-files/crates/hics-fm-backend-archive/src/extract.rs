@@ -92,11 +92,9 @@ impl Planner {
             let label = segments.next().ok_or(Error::Invalid("inconsistent name depth"))?;
             original = join(&original, part);
             let directory = original.len() != raw.len() || member.is_none();
-            if directory {
-                if let Some(resolved) = self.directories.get(&original) {
-                    parent.clone_from(resolved);
-                    continue;
-                }
+            if directory && let Some(resolved) = self.directories.get(&original) {
+                parent.clone_from(resolved);
+                continue;
             }
             let mut path = join(&parent, label);
             let renamed = self.used.contains(&path);
@@ -505,10 +503,10 @@ impl Extraction {
             };
             self.archive.check()?;
             set_time(&file, modified)?;
-            if self.preserve_suid {
-                if let Some(mode) = mode_bits {
-                    fs::fchmod(&file, Mode::from_raw_mode(mode & 0o7777))?;
-                }
+            if self.preserve_suid
+                && let Some(mode) = mode_bits
+            {
+                fs::fchmod(&file, Mode::from_raw_mode(mode & 0o7777))?;
             }
             file.sync_all()?;
             ctx.check()?;

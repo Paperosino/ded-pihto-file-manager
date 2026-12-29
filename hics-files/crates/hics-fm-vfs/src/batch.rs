@@ -53,18 +53,18 @@ async fn schedule<T: Send + 'static>(
     let context = context.child();
     let _cancel_on_drop = context.cancellation.clone().drop_guard();
     let count = uris.len();
-    if follow == Follow::NoFollow && concurrency.get() > 1 {
-        if let Some(request) =
+    if follow == Follow::NoFollow
+        && concurrency.get() > 1
+        && let Some(request) =
             backend.stat_siblings(&uris, sync, concurrency.get(), context.child())
-        {
-            match request.await {
-                Ok(rows) if rows.len() == count => {
-                    context.check()?;
-                    return rows.into_iter().map(classify).collect();
-                },
-                Err(e @ (VfsError::Cancelled | VfsError::Timeout)) => return Err(e),
-                _ => context.check()?,
-            }
+    {
+        match request.await {
+            Ok(rows) if rows.len() == count => {
+                context.check()?;
+                return rows.into_iter().map(classify).collect();
+            },
+            Err(e @ (VfsError::Cancelled | VfsError::Timeout)) => return Err(e),
+            _ => context.check()?,
         }
     }
     let mut pending = uris.into_iter().enumerate();

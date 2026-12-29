@@ -75,10 +75,9 @@ pub(super) async fn run(
     for row in &mut report.rows {
         if let Some(original) =
             row.get("uri").and_then(|v| v.as_str()).and_then(|uri| names.get(uri))
+            && let Some(uri) = row.get_mut("uri")
         {
-            if let Some(uri) = row.get_mut("uri") {
-                *uri = json!(original);
-            }
+            *uri = json!(original);
         }
     }
     tokio::task::spawn_blocking(move || drop(guard)).await.ok();

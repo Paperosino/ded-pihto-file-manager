@@ -201,8 +201,8 @@ impl OperationEngine {
                 if let Some(probe) =
                     engine.0.backend.stat_siblings(&sources, StatSync::Refresh, 64, ctx.child())
                 {
-                    if let Ok(rows) = wait(&ctx, probe).await? {
-                        if rows.len() == requests.len()
+                    if let Ok(rows) = wait(&ctx, probe).await?
+                        && rows.len() == requests.len()
                             && rows.iter().zip(&requests).all(|(row, r)| {
                                 row.as_ref().is_ok_and(|m| {
                                     m.kind == EntryKind::File
@@ -216,7 +216,6 @@ impl OperationEngine {
                                 .sources
                                 .extend(sources.into_iter().zip(rows.into_iter().flatten()));
                         }
-                    }
                     ctx.copy_step().await?;
                 }
             }
@@ -280,11 +279,10 @@ impl OperationEngine {
                         return Err(error);
                     }
                     for slot in &mut results {
-                        if let Ok(receipt) = slot {
-                            if deferred.contains(&receipt.op) {
+                        if let Ok(receipt) = slot
+                            && deferred.contains(&receipt.op) {
                                 *slot = Err(engine.uncertain(receipt.op, error.to_string()));
                             }
-                        }
                     }
                 }
             }

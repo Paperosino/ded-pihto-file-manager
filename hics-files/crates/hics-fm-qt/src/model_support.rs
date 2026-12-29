@@ -66,14 +66,12 @@ pub(crate) fn desktop_row_indices(
         if wanted.is_empty() {
             break;
         }
-        if let Some(entry) = entries.get(*index) {
-            if let Ok(uri) = entry.resolve_uri(parent) {
-                if let Some(request) = wanted.remove(uri.as_str()) {
-                    if let Some(slot) = rows.get_mut(request) {
-                        *slot = i32::try_from(row).unwrap_or(-1);
-                    }
-                }
-            }
+        if let Some(entry) = entries.get(*index)
+            && let Ok(uri) = entry.resolve_uri(parent)
+            && let Some(request) = wanted.remove(uri.as_str())
+            && let Some(slot) = rows.get_mut(request)
+        {
+            *slot = i32::try_from(row).unwrap_or(-1);
         }
     }
     rows

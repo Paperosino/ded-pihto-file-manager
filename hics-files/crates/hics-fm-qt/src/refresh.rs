@@ -102,13 +102,14 @@ impl qobject::FolderModel {
         // A watcher can still turn a queued F5 into a required scan. Keep only
         // the timestamp until admission, never an invisible timer for that scan.
         hics_fm_vfs::view_cache::invalidate();
-        if !self.rust().watching && !self.rust().watch_error.to_string().is_empty() {
-            if let Some(uri) = self.rust().uri.clone() {
-                let generation = self.rust().generation;
-                self.as_mut().start_watching(uri);
-                if self.rust().generation != generation {
-                    return;
-                }
+        if !self.rust().watching
+            && !self.rust().watch_error.to_string().is_empty()
+            && let Some(uri) = self.rust().uri.clone()
+        {
+            let generation = self.rust().generation;
+            self.as_mut().start_watching(uri);
+            if self.rust().generation != generation {
+                return;
             }
         }
         let pending = self.rust().refresh_pending.request(requested);
@@ -749,14 +750,20 @@ mod tests {
     -> Result<(), VfsError> {
         let original = entry(1, b".hidden-\xff", Some(10))?;
         let name = original.name.clone();
-        let (unchanged, _) =
-            reconcile(&[original.clone()], vec![entry(8, b".hidden-\xff", Some(10))?], 1)?;
+        let (unchanged, _) = reconcile(
+            std::slice::from_ref(&original),
+            vec![entry(8, b".hidden-\xff", Some(10))?],
+            1,
+        )?;
         assert!(
             rename_draft_present(&unchanged, EntryId(1), &name),
             "unchanged row lost draft for {name:?}"
         );
-        let (replaced, _) =
-            reconcile(&[original.clone()], vec![entry(8, b".hidden-\xff", Some(11))?], 1)?;
+        let (replaced, _) = reconcile(
+            std::slice::from_ref(&original),
+            vec![entry(8, b".hidden-\xff", Some(11))?],
+            1,
+        )?;
         assert!(
             !rename_draft_present(&replaced, EntryId(1), &name),
             "replacement inherited stale rename draft"

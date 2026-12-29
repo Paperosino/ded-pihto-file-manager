@@ -62,9 +62,8 @@ where
             _=ctx.cancellation.cancelled()=>return Err(VfsError::Cancelled),
             _=deadline=>return Err(VfsError::Timeout),
             result=rx.changed()=>{
-                if result.is_ok(){
-                    if let Some(value)=rx.borrow().clone(){ return Ok(value); }
-                }
+                if result.is_ok()
+                    && let Some(value)=rx.borrow().clone(){ return Ok(value); }
                 // Failure or cancellation belongs to its original caller only.
             }
         }

@@ -391,23 +391,23 @@ impl Browser {
                 _ => {},
             }
         }
-        if let Some((url, user, password)) = save {
-            if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {
-                view.as_object_mut()
-                    .ok_or(crate::StorageError::Invalid)?
-                    .insert("warning".into(), json!("vault"));
-            }
+        if let Some((url, user, password)) = save
+            && auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err()
+        {
+            view.as_object_mut()
+                .ok_or(crate::StorageError::Invalid)?
+                .insert("warning".into(), json!("vault"));
         }
         Ok((browser, view))
     }
     /// Reopen an expired idle connection on demand. Never replay a mutation.
     async fn ensure_live(&mut self) -> Result<()> {
         #[cfg(feature = "native-sftp")]
-        if let Transport::Sftp { connection, session, login } = &mut self.transport {
-            if connection.is_closed() {
-                let url = self.stack.last().ok_or(crate::StorageError::Changed)?;
-                (*connection, *session) = login.open(url).await?;
-            }
+        if let Transport::Sftp { connection, session, login } = &mut self.transport
+            && connection.is_closed()
+        {
+            let url = self.stack.last().ok_or(crate::StorageError::Changed)?;
+            (*connection, *session) = login.open(url).await?;
         }
         Ok(())
     }
@@ -731,11 +731,10 @@ impl Browser {
                 "skipped":skipped,"back":back,"available":quota.available.map(|v|v.to_string()),
                 "used":quota.used.map(|v|v.to_string())});
             view.as_object_mut()?.insert("items".into(),Value::Array(items));
-            if let Some(path)=relative {
-                if super::places::record(&profile.0,&profile.1,&path,&view).is_err(){
+            if let Some(path)=relative
+                && super::places::record(&profile.0,&profile.1,&path,&view).is_err(){
                     view.as_object_mut()?.insert("warning".into(),json!("profile"));
                 }
-            }
             Some((rows,url,view))
         }))
         .await

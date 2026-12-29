@@ -495,10 +495,10 @@ impl CopyProgress {
     /// Advance logical coverage monotonically within this attempt, bounded by its size.
     pub fn advance_to(&self, logical_bytes: u64) {
         let mut state = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if state.stage == CopyStage::Data {
-            if let Some(total) = state.total_bytes {
-                state.logical_bytes = state.logical_bytes.max(logical_bytes.min(total));
-            }
+        if state.stage == CopyStage::Data
+            && let Some(total) = state.total_bytes
+        {
+            state.logical_bytes = state.logical_bytes.max(logical_bytes.min(total));
         }
     }
     /// Advance past one non-overlapping chunk, including any holes before

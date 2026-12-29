@@ -158,12 +158,9 @@ fn relevant(bytes: &[u8], names: &BTreeMap<i32, Vec<Vec<u8>>>) -> io::Result<boo
     while !rest.is_empty() {
         let (header, tail) =
             rest.split_at_checked(16).ok_or_else(|| io::Error::other("short inotify header"))?;
-        let mut words = header.chunks_exact(4);
+        let mut words = header.as_chunks::<4>().0.iter();
         let mut word = || -> io::Result<[u8; 4]> {
-            words
-                .next()
-                .and_then(|w| w.try_into().ok())
-                .ok_or_else(|| io::Error::other("short inotify word"))
+            words.next().copied().ok_or_else(|| io::Error::other("short inotify word"))
         };
         let wd = i32::from_ne_bytes(word()?);
         let mask = u32::from_ne_bytes(word()?);

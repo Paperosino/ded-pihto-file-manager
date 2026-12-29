@@ -362,12 +362,9 @@ fn decode(bytes: &[u8], wd: i32) -> Result<Decoded, VfsError> {
         let header = bytes
             .get(offset..offset + 16)
             .ok_or_else(|| VfsError::InvalidInput("truncated inotify header".into()))?;
-        let mut words = header.chunks_exact(4);
+        let mut words = header.as_chunks::<4>().0.iter();
         let mut word = || {
-            words
-                .next()
-                .and_then(|v| v.try_into().ok())
-                .ok_or_else(|| VfsError::InvalidInput("short inotify word".into()))
+            words.next().copied().ok_or_else(|| VfsError::InvalidInput("short inotify word".into()))
         };
         let record_wd = i32::from_ne_bytes(word()?);
         let mask = u32::from_ne_bytes(word()?);

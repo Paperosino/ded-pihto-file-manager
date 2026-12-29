@@ -99,10 +99,11 @@ impl qobject::FolderModel {
 
     /// Recreate the observation, watcher and token even when retrying the same URI.
     pub fn retry_listing(mut self: Pin<&mut Self>) {
-        if !self.rust().busy && self.rust().retryable_listing() {
-            if let Some(uri) = self.rust().uri.clone() {
-                self.as_mut().start_listing(uri);
-            }
+        if !self.rust().busy
+            && self.rust().retryable_listing()
+            && let Some(uri) = self.rust().uri.clone()
+        {
+            self.as_mut().start_listing(uri);
         }
     }
 

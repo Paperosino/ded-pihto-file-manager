@@ -655,10 +655,9 @@ impl OperationEngine {
         if let Mutation::PurgeTrash { expected, .. }
         | Mutation::Trash { expected, .. }
         | Mutation::RestoreTrash { expected, .. } = &mutation
+            && !expected_source.is_some_and(|actual| expected.matches_observation(actual))
         {
-            if !expected_source.is_some_and(|actual| expected.matches_observation(actual)) {
-                return Err(VfsError::SourceChanged { uri: target.clone() }.into());
-            }
+            return Err(VfsError::SourceChanged { uri: target.clone() }.into());
         }
         if let Mutation::RemoveEmptyDirectory { source, expected }
         | Mutation::DeletePermanent { source, expected } = &mutation
@@ -679,25 +678,26 @@ impl OperationEngine {
                 return Err(VfsError::SourceChanged { uri: source.clone() }.into());
             }
         }
-        if let Mutation::Rename { source, expected_source: Some(expected), .. } = &mutation {
-            if !expected_source.is_some_and(|actual| expected.matches_observation(actual)) {
-                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
-            }
+        if let Mutation::Rename { source, expected_source: Some(expected), .. } = &mutation
+            && !expected_source.is_some_and(|actual| expected.matches_observation(actual))
+        {
+            return Err(VfsError::SourceChanged { uri: source.clone() }.into());
         }
-        if let Mutation::CopyFile { source, options, .. } = &mutation {
-            if options.expected_source.is_some() && options.expected_source != expected_source {
-                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
-            }
+        if let Mutation::CopyFile { source, options, .. } = &mutation
+            && options.expected_source.is_some()
+            && options.expected_source != expected_source
+        {
+            return Err(VfsError::SourceChanged { uri: source.clone() }.into());
         }
-        if let Mutation::Hardlink { source, expected_source: expected, .. } = &mutation {
-            if !source_metadata.as_ref().is_some_and(|metadata| {
+        if let Mutation::Hardlink { source, expected_source: expected, .. } = &mutation
+            && !source_metadata.as_ref().is_some_and(|metadata| {
                 metadata.kind == EntryKind::File
                     && metadata
                         .local_identity
                         .is_some_and(|actual| expected.matches_observation(actual))
-            }) {
-                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
-            }
+            })
+        {
+            return Err(VfsError::SourceChanged { uri: source.clone() }.into());
         }
         let hardlink_policy = match &mutation {
             Mutation::Hardlink { expected_source, expected_parent, .. } => {
@@ -710,16 +710,16 @@ impl OperationEngine {
             },
             _ => None,
         };
-        if let Mutation::DirectoryMetadata { source, options, .. } = &mutation {
-            if !source_metadata.as_ref().is_some_and(|metadata| {
+        if let Mutation::DirectoryMetadata { source, options, .. } = &mutation
+            && !source_metadata.as_ref().is_some_and(|metadata| {
                 metadata.kind == EntryKind::Directory
                     && metadata
                         .local_identity
                         .is_some_and(|id| options.expected_source.matches_observation(id))
                     && options.source_ctime.is_none_or(|stamp| metadata.ctime == Some(stamp))
-            }) {
-                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
-            }
+            })
+        {
+            return Err(VfsError::SourceChanged { uri: source.clone() }.into());
         }
         let directory_metadata_policy = match &mutation {
             Mutation::DirectoryMetadata { options, .. } => {
@@ -727,16 +727,16 @@ impl OperationEngine {
             },
             _ => None,
         };
-        if let Mutation::CopySymlink { source, options, .. } = &mutation {
-            if !source_metadata.as_ref().is_some_and(|meta| {
+        if let Mutation::CopySymlink { source, options, .. } = &mutation
+            && !source_metadata.as_ref().is_some_and(|meta| {
                 meta.kind == EntryKind::Symlink
                     && meta
                         .local_identity
                         .is_some_and(|id| options.expected_source.matches_observation(id))
                     && options.source_ctime.is_none_or(|t| meta.ctime == Some(t))
-            }) {
-                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
-            }
+            })
+        {
+            return Err(VfsError::SourceChanged { uri: source.clone() }.into());
         }
         let symlink_policy = match &mutation {
             Mutation::CopySymlink { options, .. } => Some(crate::SymlinkCopyPolicy::from(*options)),
@@ -1159,22 +1159,20 @@ impl OperationEngine {
                 .stat(&target, Follow::NoFollow, StatSync::Refresh, observation)
                 .await
                 .and_then(|metadata| {
-                    if let Some((change, _)) = &permissions {
-                        if metadata.mode.map(|b| b & 0o7777) != Some(change.applied) {
-                            return Err(VfsError::SourceChanged { uri: target.clone() });
-                        }
+                    if let Some((change, _)) = &permissions
+                        && metadata.mode.map(|b| b & 0o7777) != Some(change.applied)
+                    {
+                        return Err(VfsError::SourceChanged { uri: target.clone() });
                     }
-                    if let Some(copy) = copied {
-                        if metadata.kind != EntryKind::File
+                    if let Some(copy) = copied
+                        && (metadata.kind != EntryKind::File
                             || metadata.size != Some(copy.logical_bytes)
                             || copy.published_identity.is_none()
-                            || metadata.local_identity != copy.published_identity
-                        {
-                            return Err(VfsError::InvalidInput(
-                                "published copy identity/type/size changed before observation"
-                                    .into(),
-                            ));
-                        }
+                            || metadata.local_identity != copy.published_identity)
+                    {
+                        return Err(VfsError::InvalidInput(
+                            "published copy identity/type/size changed before observation".into(),
+                        ));
                     }
                     if let Some(receipt) = copied_symlink {
                         if metadata.kind != EntryKind::Symlink
@@ -1188,16 +1186,16 @@ impl OperationEngine {
                                     .into(),
                             ));
                         }
-                        if let Some(policy) = symlink_policy {
-                            if policy.atime.is_some_and(|(sec, nsec)| {
+                        if let Some(policy) = symlink_policy
+                            && (policy.atime.is_some_and(|(sec, nsec)| {
                                 metadata.atime != Some(hics_fm_vfs::Timestamp { sec, nsec })
                             }) || policy.mtime.is_some_and(|(sec, nsec)| {
                                 metadata.mtime != Some(hics_fm_vfs::Timestamp { sec, nsec })
-                            }) {
-                                return Err(VfsError::InvalidInput(
-                                    "symlink times changed before observation".into(),
-                                ));
-                            }
+                            }))
+                        {
+                            return Err(VfsError::InvalidInput(
+                                "symlink times changed before observation".into(),
+                            ));
                         }
                     }
                     if let Some(receipt) = applied_metadata {
@@ -1210,53 +1208,50 @@ impl OperationEngine {
                                 "directory metadata target changed before observation".into(),
                             ));
                         }
-                        if let Some(policy) = directory_metadata_policy {
-                            if policy.mode.is_some_and(|m| {
+                        if let Some(policy) = directory_metadata_policy
+                            && (policy.mode.is_some_and(|m| {
                                 metadata.mode.map(|value| value & 0o7777) != Some(m)
                             }) || policy.atime.is_some_and(|(sec, nsec)| {
                                 metadata.atime != Some(hics_fm_vfs::Timestamp { sec, nsec })
                             }) || policy.mtime.is_some_and(|(sec, nsec)| {
                                 metadata.mtime != Some(hics_fm_vfs::Timestamp { sec, nsec })
-                            }) {
-                                return Err(VfsError::InvalidInput(
-                                    "directory metadata changed before observation".into(),
-                                ));
-                            }
-                        }
-                    }
-                    if let Some(expected) = linked_file {
-                        if metadata.kind != EntryKind::File
-                            || !metadata
-                                .local_identity
-                                .is_some_and(|actual| expected.matches_observation(actual))
+                            }))
                         {
                             return Err(VfsError::InvalidInput(
-                                "hard link identity changed before observation".into(),
+                                "directory metadata changed before observation".into(),
                             ));
                         }
                     }
-                    if let Some(expected) = created_file {
-                        if metadata.kind != EntryKind::File
+                    if let Some(expected) = linked_file
+                        && (metadata.kind != EntryKind::File
+                            || !metadata
+                                .local_identity
+                                .is_some_and(|actual| expected.matches_observation(actual)))
+                    {
+                        return Err(VfsError::InvalidInput(
+                            "hard link identity changed before observation".into(),
+                        ));
+                    }
+                    if let Some(expected) = created_file
+                        && (metadata.kind != EntryKind::File
                             || metadata.size != Some(0)
                             || !metadata
                                 .local_identity
-                                .is_some_and(|actual| expected.matches_observation(actual))
-                        {
-                            return Err(VfsError::InvalidInput(
-                                "created file identity/type/size changed before observation".into(),
-                            ));
-                        }
+                                .is_some_and(|actual| expected.matches_observation(actual)))
+                    {
+                        return Err(VfsError::InvalidInput(
+                            "created file identity/type/size changed before observation".into(),
+                        ));
                     }
-                    if let Some(expected) = created_directory {
-                        if metadata.kind != EntryKind::Directory
+                    if let Some(expected) = created_directory
+                        && (metadata.kind != EntryKind::Directory
                             || !metadata
                                 .local_identity
-                                .is_some_and(|actual| expected.matches_observation(actual))
-                        {
-                            return Err(VfsError::InvalidInput(
-                                "created directory identity changed before observation".into(),
-                            ));
-                        }
+                                .is_some_and(|actual| expected.matches_observation(actual)))
+                    {
+                        return Err(VfsError::InvalidInput(
+                            "created directory identity changed before observation".into(),
+                        ));
                     }
                     if matches!(kind, MutationKind::Rename | MutationKind::Exchange)
                         && !expected_source.is_some_and(|expected| {
@@ -1387,10 +1382,11 @@ impl OperationEngine {
         {
             return Err(self.uncertain(op, error.to_string()));
         }
-        if defer_commit && !needs_recovery {
-            if let Some(slot) = pending_commit {
-                slot.deferred.push(op);
-            }
+        if defer_commit
+            && !needs_recovery
+            && let Some(slot) = pending_commit
+        {
+            slot.deferred.push(op);
         }
         match after {
             Ok(observed) if !changed_identity => Ok(Receipt {

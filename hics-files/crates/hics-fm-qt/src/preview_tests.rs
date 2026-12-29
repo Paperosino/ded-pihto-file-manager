@@ -254,7 +254,7 @@ fn real_thumbnail_scales_raster_and_does_not_read_text_payload()
     bmp[22..26].copy_from_slice(&height.to_le_bytes());
     bmp[26..28].copy_from_slice(&1_u16.to_le_bytes());
     bmp[28..30].copy_from_slice(&24_u16.to_le_bytes());
-    for pixel in bmp[54..].chunks_exact_mut(3) {
+    for pixel in bmp[54..].as_chunks_mut::<3>().0 {
         pixel.copy_from_slice(&[30, 80, 160]);
     }
     std::fs::write(&path, bmp)?;

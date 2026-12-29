@@ -81,16 +81,17 @@ fn parse(data: &[u8], cancel: &impl Fn() -> bool) -> Result<String> {
                 }
             },
             Ok(Event::End(tag)) => {
-                if depth == 2 && tag.name().as_ref() == "bookmark" {
-                    if let Some((uri, time)) = candidate.take() {
-                        let path = PathBuf::from(std::ffi::OsStr::from_bytes(uri.local_bytes()));
-                        if path.file_name().is_some() {
-                            let old = records.entry(path).or_insert(None);
-                            *old = (*old).max(time);
-                            if records.len() > MAX_ROWS {
-                                limited = true;
-                                break;
-                            }
+                if depth == 2
+                    && tag.name().as_ref() == "bookmark"
+                    && let Some((uri, time)) = candidate.take()
+                {
+                    let path = PathBuf::from(std::ffi::OsStr::from_bytes(uri.local_bytes()));
+                    if path.file_name().is_some() {
+                        let old = records.entry(path).or_insert(None);
+                        *old = (*old).max(time);
+                        if records.len() > MAX_ROWS {
+                            limited = true;
+                            break;
                         }
                     }
                 }

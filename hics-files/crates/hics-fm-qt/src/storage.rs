@@ -300,30 +300,26 @@ impl qobject::StorageModel {
         {
             return QString::default();
         }
-        if let (Some(key), Some(page)) = (&state.gvfs_current, &state.gvfs_page) {
-            if state.browser.is_none()
-                && page.get("id").and_then(|v| v.as_str()) == Some(key.as_str())
-            {
-                let Some(dir) = page.get("directory").and_then(|v| v.as_str()) else {
-                    return QString::default();
-                };
-                if index == -1 {
-                    return QString::from(dir);
-                }
-                let Ok(row) = usize::try_from(index) else { return QString::default() };
-                let Some(item) = page.get("items").and_then(|v| v.get(row)) else {
-                    return QString::default();
-                };
-                let Some(leaf) = item.get("leaf").and_then(|v| v.as_str()) else {
-                    return QString::default();
-                };
-                let suffix = if item.get("folder").and_then(|v| v.as_bool()) == Some(true) {
-                    "/"
-                } else {
-                    ""
-                };
-                return QString::from(format!("{dir}{leaf}{suffix}").as_str());
+        if let (Some(key), Some(page)) = (&state.gvfs_current, &state.gvfs_page)
+            && state.browser.is_none()
+            && page.get("id").and_then(|v| v.as_str()) == Some(key.as_str())
+        {
+            let Some(dir) = page.get("directory").and_then(|v| v.as_str()) else {
+                return QString::default();
+            };
+            if index == -1 {
+                return QString::from(dir);
             }
+            let Ok(row) = usize::try_from(index) else { return QString::default() };
+            let Some(item) = page.get("items").and_then(|v| v.get(row)) else {
+                return QString::default();
+            };
+            let Some(leaf) = item.get("leaf").and_then(|v| v.as_str()) else {
+                return QString::default();
+            };
+            let suffix =
+                if item.get("folder").and_then(|v| v.as_bool()) == Some(true) { "/" } else { "" };
+            return QString::from(format!("{dir}{leaf}{suffix}").as_str());
         }
         state
             .browser
@@ -341,30 +337,29 @@ impl qobject::StorageModel {
             self.set_preview(QString::default());
             return;
         }
-        if let (Some(key), Some(page)) = (&self.rust().gvfs_current, &self.rust().gvfs_page) {
-            if self.rust().browser.is_none()
-                && page.get("id").and_then(|v| v.as_str()) == Some(key.as_str())
-            {
-                let Some(mut parts) = page.get("parts").and_then(|v| v.as_array()).cloned() else {
-                    return;
-                };
-                if index == -1 {
-                    if parts.pop().is_none() {
-                        return;
-                    }
-                } else {
-                    let Ok(row) = usize::try_from(index) else { return };
-                    let Some(item) = page.get("items").and_then(|v| v.get(row)) else { return };
-                    if item.get("folder").and_then(|v| v.as_bool()) != Some(true) {
-                        return;
-                    }
-                    let Some(raw) = item.get("raw") else { return };
-                    parts.push(raw.clone());
-                }
-                let input = serde_json::json!({"id":key,"parts":parts}).to_string();
-                self.request(QString::from("gvfsOpen"), QString::from(input.as_str()));
+        if let (Some(key), Some(page)) = (&self.rust().gvfs_current, &self.rust().gvfs_page)
+            && self.rust().browser.is_none()
+            && page.get("id").and_then(|v| v.as_str()) == Some(key.as_str())
+        {
+            let Some(mut parts) = page.get("parts").and_then(|v| v.as_array()).cloned() else {
                 return;
+            };
+            if index == -1 {
+                if parts.pop().is_none() {
+                    return;
+                }
+            } else {
+                let Ok(row) = usize::try_from(index) else { return };
+                let Some(item) = page.get("items").and_then(|v| v.get(row)) else { return };
+                if item.get("folder").and_then(|v| v.as_bool()) != Some(true) {
+                    return;
+                }
+                let Some(raw) = item.get("raw") else { return };
+                parts.push(raw.clone());
             }
+            let input = serde_json::json!({"id":key,"parts":parts}).to_string();
+            self.request(QString::from("gvfsOpen"), QString::from(input.as_str()));
+            return;
         }
         self.remote_task(Task::Visit(index));
     }
@@ -643,8 +638,8 @@ impl qobject::StorageModel {
                 if let Some(hics_fm_vfs::VfsError::Protocol{scheme,reason})=cause {
                     model.as_mut().set_protocol_reason(QString::from(&format!("{scheme} {reason}")));
                 }
-                if let Ok(value)=&result {
-                    if let Some(path)=value.get("bridgePath").and_then(|v| v.as_str()){
+                if let Ok(value)=&result
+                    && let Some(path)=value.get("bridgePath").and_then(|v| v.as_str()){
                         model.as_mut().set_bridge_path(QString::from(path));
                         if let Some(remote)=browser.as_ref().filter(|_| !path.is_empty()){
                             let end=remote.export_ended();
@@ -660,7 +655,6 @@ impl qobject::StorageModel {
                             });
                         }
                     }
-                }
                 if let Some(expiry)=browser.as_ref().and_then(|b|b.camera_expiry()){
                     let current=token.clone();
                     let thread=model.qt_thread();

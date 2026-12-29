@@ -152,11 +152,11 @@ pub(crate) fn decode(bytes: &[u8]) -> io::Result<CapabilitySet> {
             return Err(io::Error::other("capability value has an unsupported revision or length"));
         },
     };
-    let mut fields = bytes.chunks_exact(4).skip(1);
+    let mut fields = bytes.as_chunks::<4>().0.iter().skip(1);
     let mut word = || -> io::Result<u64> {
         fields
             .next()
-            .and_then(|b| b.try_into().ok())
+            .copied()
             .map(u32::from_le_bytes)
             .map(u64::from)
             .ok_or_else(|| io::Error::other("missing capability word"))
@@ -181,11 +181,11 @@ mod tests {
 
     fn hex(text: &str) -> io::Result<Vec<u8>> {
         let compact: String = text.split_whitespace().collect();
-        if compact.len() % 2 != 0 {
+        if !compact.len().is_multiple_of(2) {
             return Err(io::Error::other("test hex fixture has an odd digit count"));
         }
         let mut bytes = Vec::new();
-        for pair in compact.as_bytes().chunks_exact(2) {
+        for pair in compact.as_bytes().as_chunks::<2>().0 {
             let part = std::str::from_utf8(pair).map_err(io::Error::other)?;
             let byte = u8::from_str_radix(part, 16).map_err(io::Error::other)?;
             bytes.push(byte);

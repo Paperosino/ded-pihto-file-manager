@@ -113,7 +113,9 @@ pub fn saved_id(uri: &Uri) -> Option<String> {
     }
     let bytes = encoded
         .as_bytes()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
         .collect::<Option<Vec<_>>>()?;
     let id = String::from_utf8(bytes).ok()?;

@@ -47,10 +47,10 @@ pub(super) fn acquire_slot<'a>(
             Err(std::sync::TryLockError::Poisoned(err)) => return Ok(err.into_inner()),
             Err(std::sync::TryLockError::WouldBlock) => {
                 let ms = u16::try_from(remaining.as_millis().clamp(1, 10)).unwrap_or(10);
-                if let Err(e) = hics_fm_backend_local::linux::wait_readable(None, ms) {
-                    if e.kind() != io::ErrorKind::Interrupted {
-                        return Err("helper_failed");
-                    }
+                if let Err(e) = hics_fm_backend_local::linux::wait_readable(None, ms)
+                    && e.kind() != io::ErrorKind::Interrupted
+                {
+                    return Err("helper_failed");
                 }
             },
         }
@@ -199,27 +199,24 @@ pub(super) fn run_helper_observed(
                 return Err("timeout");
             }
         }
-        if eof {
-            if let Some(status) = guard.child.try_wait().map_err(|_| "helper_failed")? {
-                guard.reaped = true;
-                let output = transport::collect(
-                    result_file,
-                    if sniff {
-                        324
-                    } else if arguments.first().is_some_and(|arg| arg.starts_with("--thumbnail")) {
-                        MAX_THUMB_OUTPUT
-                    } else {
-                        MAX_OUTPUT
-                    },
-                )?;
-                let declared_error = output.starts_with(b"E:")
-                    || isolation_header(&output)
-                        .is_ok_and(|(_, payload)| payload.starts_with(b"E:"));
-                if status.success() || declared_error {
-                    return Ok(output);
-                }
-                return Err("helper_failed");
+        if eof && let Some(status) = guard.child.try_wait().map_err(|_| "helper_failed")? {
+            guard.reaped = true;
+            let output = transport::collect(
+                result_file,
+                if sniff {
+                    324
+                } else if arguments.first().is_some_and(|arg| arg.starts_with("--thumbnail")) {
+                    MAX_THUMB_OUTPUT
+                } else {
+                    MAX_OUTPUT
+                },
+            )?;
+            let declared_error = output.starts_with(b"E:")
+                || isolation_header(&output).is_ok_and(|(_, payload)| payload.starts_with(b"E:"));
+            if status.success() || declared_error {
+                return Ok(output);
             }
+            return Err("helper_failed");
         }
         // Keep the child unreaped until its diagnostics reaches EOF; its PID cannot be reused
         // while the group still needs timeout/cancellation cleanup.
@@ -228,10 +225,9 @@ pub(super) fn run_helper_observed(
             .max(1);
         if let Err(e) =
             hics_fm_backend_local::linux::wait_readable((!eof).then_some(&diagnostics), timeout)
+            && e.kind() != io::ErrorKind::Interrupted
         {
-            if e.kind() != io::ErrorKind::Interrupted {
-                return Err("helper_failed");
-            }
+            return Err("helper_failed");
         }
     }
 }

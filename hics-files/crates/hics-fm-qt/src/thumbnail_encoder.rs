@@ -58,10 +58,10 @@ pub(super) fn exchange(
                 Err(_) => break,
             }
         }
-        if let Err(error) = hics_fm_backend_local::linux::wait_readable(None, 5) {
-            if error.kind() != io::ErrorKind::Interrupted {
-                break;
-            }
+        if let Err(error) = hics_fm_backend_local::linux::wait_readable(None, 5)
+            && error.kind() != io::ErrorKind::Interrupted
+        {
+            break;
         }
     }
     drop(guard);

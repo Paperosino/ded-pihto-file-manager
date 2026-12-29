@@ -142,19 +142,16 @@ pub(crate) fn perform(
                 "hard link target identity changed after publication",
             ));
         }
-        if let (Some(rows), Some(before)) = (&context.copy_publications, &before) {
-            if let Ok(after) =
+        if let (Some(rows), Some(before)) = (&context.copy_publications, &before)
+            && let Ok(after) =
                 crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
-            {
-                if after.local_identity == actual.local_identity
-                    && after.ctime == actual.ctime
-                    && after.mtime == actual.mtime
-                    && after.size == actual.size
-                    && after.nlink == actual.nlink
-                {
-                    rows.record_link(&from, &to, expected_parent, before, &after);
-                }
-            }
+            && after.local_identity == actual.local_identity
+            && after.ctime == actual.ctime
+            && after.mtime == actual.mtime
+            && after.size == actual.size
+            && after.nlink == actual.nlink
+        {
+            rows.record_link(&from, &to, expected_parent, before, &after);
         }
         Ok(identity)
     };

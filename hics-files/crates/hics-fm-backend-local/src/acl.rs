@@ -137,11 +137,9 @@ mod tests {
             .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
         file.write_all(b"plain")
             .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
-        match access_acl(&file, &context())? {
-            // Either the filesystem does not store ACLs (`None`: we did not look) or it
-            // answers with an ACL that grants nothing beyond the mode.
-            Some(acl) => assert!(!acl.extended, "a freshly written file with no ACL is minimal"),
-            None => {},
+        // A filesystem without ACL support may return None.
+        if let Some(acl) = access_acl(&file, &context())? {
+            assert!(!acl.extended, "a freshly written file with no ACL is minimal");
         }
         // A symlink is never followed by the caller, but the attribute lookup through the
         // held descriptor must describe the link itself and not fail on it.

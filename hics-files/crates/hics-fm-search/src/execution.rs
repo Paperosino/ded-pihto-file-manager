@@ -158,14 +158,12 @@ pub(super) fn run(
                 };
                 let mut row = hit(p, &m)?;
                 presentation::explain(&mut row, "", Some(score))?;
-                if rows.len() < 20 {
-                    if let Some(text) = content::read_verified(cache, file, relative, &m, &cancel)?
-                    {
-                        row.as_object_mut().ok_or("invalid search hit")?.insert(
-                            "snippet".into(),
-                            Json::String(content::snippet(&text, &needle)),
-                        );
-                    }
+                if rows.len() < 20
+                    && let Some(text) = content::read_verified(cache, file, relative, &m, &cancel)?
+                {
+                    row.as_object_mut()
+                        .ok_or("invalid search hit")?
+                        .insert("snippet".into(), Json::String(content::snippet(&text, &needle)));
                 }
                 rows.push((path, row));
             } else {

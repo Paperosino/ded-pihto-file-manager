@@ -45,7 +45,7 @@ async fn remote_attempts_share_an_id_and_never_grant_a_local_inverse() -> Result
     let journal = Journal::open(&path, Limits::default())?;
     assert_eq!(journal.events().len(), 36);
     assert_eq!(journal.unresolved().count(), 0);
-    for group in journal.events()[..30].chunks_exact(3) {
+    for group in journal.events()[..30].as_chunks::<3>().0 {
         assert!(
             group.iter().all(|e| e.op == group[0].op),
             "checkpoint and commit must share the ULID"

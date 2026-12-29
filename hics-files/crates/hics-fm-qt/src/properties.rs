@@ -356,6 +356,7 @@ impl qobject::PropertiesModel {
             let held = probe && result.is_ok();
             if held {
                 crate::delivery(qt.queue(move |mut model| {
+                    crate::require_gui_thread();
                     model.as_mut().set_mime_probe_phase(1);
                 }));
                 let _ =
@@ -1426,10 +1427,10 @@ pub(crate) fn read_user_fields(
         )
         .ok();
     }
-    if let Some(tags) = own.get("values").and_then(|v| v.get("tags")).and_then(|v| v.as_array()) {
-        if let Ok(colors) = hics_fm_meta::own::tag_colors(&config.join("hics-fm/tags.toml"), tags) {
-            own.as_object_mut()?.insert("tagColors".into(), serde_json::Value::Array(colors));
-        }
+    if let Some(tags) = own.get("values").and_then(|v| v.get("tags")).and_then(|v| v.as_array())
+        && let Ok(colors) = hics_fm_meta::own::tag_colors(&config.join("hics-fm/tags.toml"), tags)
+    {
+        own.as_object_mut()?.insert("tagColors".into(), serde_json::Value::Array(colors));
     }
     serde_json::to_vec(&own).ok()
 }

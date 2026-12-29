@@ -172,11 +172,10 @@ where
             biased;
             () = cx.cancellation.cancelled() => (),
             () = wait_deadline(cx.deadline) => (),
-            result = work => if let Err(error) = result {
-                if sender.send(Err(error)).await.is_err() {
+            result = work => if let Err(error) = result
+                && sender.send(Err(error)).await.is_err() {
                     tracing::debug!(target:"hics_files", "Prepared stream closed before error delivery");
-                }
-            },
+                },
         }
     });
     Ok(DirStream::new(receiver, stream, worker))

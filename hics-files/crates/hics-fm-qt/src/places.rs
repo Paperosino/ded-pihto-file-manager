@@ -321,12 +321,11 @@ impl qobject::PlacesModel {
                             model.as_mut().rust_mut().section_error = mask.is_err();
                             model.as_mut().section_error_changed();
                         }
-                        if let Ok(bits) = mask {
-                            if bits != model.rust().collapsed {
+                        if let Ok(bits) = mask
+                            && bits != model.rust().collapsed {
                                 model.as_mut().rust_mut().collapsed = bits;
                                 model.as_mut().collapsed_changed();
                             }
-                        }
                         let Some((entries, saved_error)) = entries else {
                             model.as_mut().set_busy(false);
                             if model.rust().dirty {
@@ -499,13 +498,12 @@ fn system_rows(home: Option<&[u8]>, body: &[u8], locale: &[u8]) -> Vec<Value> {
         for line in body.split(|byte| *byte == b'\n') {
             let mut pair = line.splitn(2, |byte| *byte == b'=');
             let (Some(key_name), Some(assignment)) = (pair.next(), pair.next()) else { continue };
-            if key_name.trim_ascii() == key.as_bytes() {
-                if let Some(value) = view_store::user_dir_value(assignment, Some(home))
+            if key_name.trim_ascii() == key.as_bytes()
+                && let Some(value) = view_store::user_dir_value(assignment, Some(home))
                     .filter(|value| view_store::path_uri(value).is_some())
-                {
-                    path = value;
-                    configured = true;
-                }
+            {
+                path = value;
+                configured = true;
             }
         }
         let Some(uri) = view_store::path_uri(&path) else { continue };

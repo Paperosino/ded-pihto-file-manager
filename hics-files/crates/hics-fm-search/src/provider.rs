@@ -126,15 +126,15 @@ fn merge(
     let mut extra = Vec::new();
     // Intersect candidates with our own visibility and exclusion policy.
     let scan = walk(None, root, true, cancel, None, 32, |p, m, _| {
-        if let Some(rank) = wanted.remove(p) {
-            if visible(&folder, p.strip_prefix(root)?, &m.into()) {
-                let mut row = hit(p, m)?;
-                presentation::explain(&mut row, "", None)?;
-                let fields = row.as_object_mut().ok_or("missing provider row")?;
-                fields.insert("provider".into(), json!("Nautilus"));
-                fields.insert("providerRank".into(), json!(rank + 1));
-                extra.push((rank, row));
-            }
+        if let Some(rank) = wanted.remove(p)
+            && visible(&folder, p.strip_prefix(root)?, &m.into())
+        {
+            let mut row = hit(p, m)?;
+            presentation::explain(&mut row, "", None)?;
+            let fields = row.as_object_mut().ok_or("missing provider row")?;
+            fields.insert("provider".into(), json!("Nautilus"));
+            fields.insert("providerRank".into(), json!(rank + 1));
+            extra.push((rank, row));
         }
         Ok(true)
     })?;

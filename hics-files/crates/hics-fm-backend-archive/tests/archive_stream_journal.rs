@@ -269,10 +269,10 @@ impl StreamRead for GatedReader {
                     .map_err(|_| VfsError::Worker("test read log poisoned".into()))?;
                 log.push((start, max_length, returned));
             }
-            if let Some(gate) = gate {
-                if gate.matches(start, end) {
-                    gate.stop_at(gate.at, &cx).await?;
-                }
+            if let Some(gate) = gate
+                && gate.matches(start, end)
+            {
+                gate.stop_at(gate.at, &cx).await?;
             }
             Ok(data)
         })

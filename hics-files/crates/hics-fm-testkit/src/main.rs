@@ -41,7 +41,7 @@ impl TreeGen {
     fn fill(self, index: usize, buf: &mut [u8]) -> Result<()> {
         // SplitMix64 produces repeatable, distinct blocks even on a compressing filesystem.
         let mut x = self.seed.wrapping_add(u64::try_from(index)?.rotate_left(32));
-        for word in buf.chunks_exact_mut(8) {
+        for word in buf.as_chunks_mut::<8>().0 {
             x = x.wrapping_add(0x9e3779b97f4a7c15);
             let mut z = x;
             z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);

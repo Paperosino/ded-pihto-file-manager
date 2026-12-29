@@ -78,10 +78,9 @@ pub(super) fn start_listing(
                     producer_remote.store(false, std::sync::atomic::Ordering::Release);
                 }
             }),
-        ) {
-            if send(Err(error)).is_err() {
-                tracing::debug!(target:"hics_files", "Directory stream closed before error delivery");
-            }
+        ) && send(Err(error)).is_err()
+        {
+            tracing::debug!(target:"hics_files", "Directory stream closed before error delivery");
         }
     });
     Ok(DirStream::new(receiver, stream_context, worker)

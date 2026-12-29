@@ -9,19 +9,17 @@ pub(super) fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
     if document.get("version").and_then(toml_edit::Item::as_integer) != Some(1) {
         return Err(Failure::new("version", "unsupported or missing config version"));
     }
-    if let Some(section) = document.get("storage") {
-        if section.as_table_like().is_none()
-            || section.get("auto_mount_removable").is_some_and(|v| v.as_bool().is_none())
-        {
-            return Err(Failure::new("invalid", "storage.auto_mount_removable must be a boolean"));
-        }
+    if let Some(section) = document.get("storage")
+        && (section.as_table_like().is_none()
+            || section.get("auto_mount_removable").is_some_and(|v| v.as_bool().is_none()))
+    {
+        return Err(Failure::new("invalid", "storage.auto_mount_removable must be a boolean"));
     }
-    if let Some(section) = document.get("telemetry") {
-        if section.as_table_like().is_none()
-            || section.get("enabled").is_some_and(|v| v.as_bool().is_none())
-        {
-            return Err(Failure::new("invalid", "telemetry.enabled must be a boolean"));
-        }
+    if let Some(section) = document.get("telemetry")
+        && (section.as_table_like().is_none()
+            || section.get("enabled").is_some_and(|v| v.as_bool().is_none()))
+    {
+        return Err(Failure::new("invalid", "telemetry.enabled must be a boolean"));
     }
     if let Some(ops) = document.get("ops") {
         if ops.as_table_like().is_none() {

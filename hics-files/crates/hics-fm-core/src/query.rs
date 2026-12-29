@@ -757,7 +757,7 @@ mod tests {
         // Narrow the search first: a hang is a loop in the parser, so the test timeout
         // reports which input it was. Run with `--exact` and a short timeout.
         // A small brute-force over byte combinations that exercise every branch.
-        let alphabet = [b'(', b')', b'"', b'-', b':', b'|', b' ', b'a', b'0', b'9'];
+        let alphabet = *b"()\"-:| a09";
         for first in alphabet {
             for second in alphabet {
                 for third in alphabet {

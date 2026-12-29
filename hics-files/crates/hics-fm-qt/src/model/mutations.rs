@@ -129,13 +129,12 @@ impl qobject::FolderModel {
                 let Some((source, path, expected)) = group.first() else { continue };
                 processed =
                     processed.saturating_add(i32::try_from(group.len()).unwrap_or(i32::MAX));
-                if tree {
-                    if let Err(error) =
+                if tree
+                    && let Err(error) =
                         preflight_tree_trash(&group, generation, &cancellation).await
-                    {
-                        failures.push(format!("{}: {error}", path.display()));
-                        continue;
-                    }
+                {
+                    failures.push(format!("{}: {error}", path.display()));
+                    continue;
                 }
                 // Publication is an ordinary rename. A later reversible action
                 // owns Ctrl+Z even if the UI has not yet received its offer.
@@ -218,13 +217,11 @@ impl qobject::FolderModel {
                     if let Ok(metadata) = backend
                         .stat(&parsed, hics_fm_vfs::Follow::NoFollow, StatSync::Refresh, context)
                         .await
-                    {
-                        if let Some(receipt) =
+                        && let Some(receipt) =
                             validated_tree_successor((uri, expected), metadata.local_identity)
-                        {
-                            successor = Some(receipt);
-                            break;
-                        }
+                    {
+                        successor = Some(receipt);
+                        break;
                     }
                 }
             }
@@ -336,13 +333,12 @@ impl qobject::FolderModel {
                         context,
                     )
                     .await
+                    && metadata.kind == EntryKind::Directory
                 {
-                    if metadata.kind == EntryKind::Directory {
-                        has_directory = true;
-                        processed = 1;
-                        failures.push(crate::model::message("folder_trash_only", &[]).to_string());
-                        break;
-                    }
+                    has_directory = true;
+                    processed = 1;
+                    failures.push(crate::model::message("folder_trash_only", &[]).to_string());
+                    break;
                 }
             }
             for source in targets.into_iter().filter(|_| !has_directory) {
@@ -417,13 +413,11 @@ impl qobject::FolderModel {
                             context,
                         )
                         .await
-                    {
-                        if let Some(receipt) =
+                        && let Some(receipt) =
                             validated_tree_successor((uri, expected), metadata.local_identity)
-                        {
-                            successor = Some(receipt);
-                            break;
-                        }
+                    {
+                        successor = Some(receipt);
+                        break;
                     }
                 }
             }

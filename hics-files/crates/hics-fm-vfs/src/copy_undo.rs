@@ -45,10 +45,10 @@ impl CopyPublications {
     pub fn record(&self, target: &Uri, parent: LocalIdentity, stat: &StatxLike) {
         let Ok(mut rows) = self.0.lock() else { return };
         rows.remove(target);
-        if rows.len() < 10_000 {
-            if let Some(pair) = stat.local_identity.zip(CopyUndoGuard::capture(parent, stat)) {
-                rows.insert(target.clone(), pair);
-            }
+        if rows.len() < 10_000
+            && let Some(pair) = stat.local_identity.zip(CopyUndoGuard::capture(parent, stat))
+        {
+            rows.insert(target.clone(), pair);
         }
     }
 

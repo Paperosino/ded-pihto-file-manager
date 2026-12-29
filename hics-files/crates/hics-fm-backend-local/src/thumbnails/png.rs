@@ -127,7 +127,7 @@ fn inspect(bytes: &[u8], preview: bool) -> Option<Vec<(&str, &str)>> {
                     || idat
                     || matches!(color, 0 | 4)
                     || length == 0
-                    || length % 3 != 0
+                    || !length.is_multiple_of(3)
                     || length > 768
                 {
                     return None;

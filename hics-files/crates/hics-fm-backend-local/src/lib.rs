@@ -1201,7 +1201,7 @@ mod tests {
             (
                 |_, buf: &mut [u8]| {
                     let mut bytes = 0;
-                    for record in buf.chunks_exact_mut(32) {
+                    for record in buf.as_chunks_mut::<32>().0 {
                         if produced == limit {
                             break;
                         }

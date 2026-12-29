@@ -143,13 +143,13 @@ fn actions(data: &[u8]) -> Checked<&[u8]> {
     }
     let count = number::<2>(data, 60)?;
     let table = data.get(number::<8>(data, 40)?..).and_then(|t| t.get(..count * 64)).ok_or(BAD)?;
-    let strings = table.chunks_exact(64).nth(number::<2>(data, 62)?).ok_or(BAD)?;
+    let strings = table.as_chunks::<64>().0.get(number::<2>(data, 62)?).ok_or(BAD)?;
     if number::<4>(strings, 4)? != 3 {
         return Err(BAD);
     }
     let names = section(data, strings)?;
     let mut found = None;
-    for row in table.chunks_exact(64) {
+    for row in table.as_chunks::<64>().0 {
         if names.get(number::<4>(row, 0)?..).ok_or(BAD)?.starts_with(b".hics.actions\0") {
             if found.is_some() || number::<4>(row, 4)? != 1 || number::<8>(row, 8)? != 2 {
                 return Err(BAD);
