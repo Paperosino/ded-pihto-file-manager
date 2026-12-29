@@ -1,4 +1,4 @@
-//! Small Linux inotify syscall boundary for the application user-directory observer.
+//! Linux inotify boundary for pinned directories and mount notifications.
 use std::os::unix::ffi::OsStrExt;
 use std::{
     io,
@@ -11,13 +11,25 @@ use std::{
 pub(crate) struct PrivateCwd(std::marker::PhantomData<std::rc::Rc<()>>);
 
 impl PrivateCwd {
+    fn enter(&self, dir: &std::fs::File) -> io::Result<()> {
+        Ok(rustix::process::fchdir(dir)?)
+    }
+
     pub(crate) fn mark(&self, fd: &OwnedFd, dir: &std::fs::File, mask: u32) -> io::Result<i32> {
-        // SAFETY: this thread unshared CLONE_FS and borrows a live descriptor.
-        if unsafe { libc::fchdir(dir.as_raw_fd()) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
+        self.enter(dir)?;
         add_mask(fd, c".", mask)
     }
+}
+
+/// The task directory belongs to the calling snapshot, not this worker.
+pub(crate) fn mountinfo(task: &std::fs::File) -> io::Result<OwnedFd> {
+    isolated(|cwd| {
+        let cwd = cwd.ok_or_else(|| io::Error::from_raw_os_error(libc::EOPNOTSUPP))?;
+        cwd.enter(task)?;
+        let fd = open()?;
+        add_mask(&fd, c"mountinfo", libc::IN_MODIFY | libc::IN_ATTRIB | libc::IN_DONT_FOLLOW)?;
+        Ok(fd)
+    })?
 }
 
 /// Create a nonblocking observer.
@@ -91,6 +103,40 @@ pub(crate) fn isolated<T: Send>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mountinfo_events_stay_with_the_pinned_task() -> io::Result<()> {
+        use std::{fs, io::Write, os::unix::fs::PermissionsExt};
+        let temp = tempfile::tempdir()?;
+        let task = temp.path().join("task");
+        let retained = temp.path().join("retained");
+        fs::create_dir(&task)?;
+        fs::write(task.join("mountinfo"), b"old")?;
+        let pin =
+            crate::namespace::entry(task.as_os_str().as_bytes(), libc::O_DIRECTORY | libc::O_PATH)?;
+        fs::rename(&task, &retained)?;
+        fs::create_dir(&task)?;
+        fs::write(task.join("mountinfo"), b"foreign")?;
+        let before = std::env::current_dir()?;
+        let watch = mountinfo(&pin)?;
+        assert_eq!(std::env::current_dir()?, before);
+        drop(pin);
+        fs::write(task.join("mountinfo"), b"replacement")?;
+        let mut bytes = [0; 4096];
+        assert_eq!(
+            read(&watch, &mut bytes).err().map(|e| e.kind()),
+            Some(io::ErrorKind::WouldBlock)
+        );
+
+        let file = retained.join("mountinfo");
+        let mut buffer = [std::mem::MaybeUninit::uninit(); 4096];
+        let mut events = rustix::fs::inotify::Reader::new(watch, &mut buffer);
+        fs::OpenOptions::new().append(true).open(&file)?.write_all(b"changed")?;
+        assert_ne!(events.next()?.events().bits() & libc::IN_MODIFY, 0);
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o400))?;
+        assert_ne!(events.next()?.events().bits() & libc::IN_ATTRIB, 0);
+        Ok(())
+    }
 
     #[test]
     fn application_watch_accepts_alias_but_rejects_descriptor_redirect() -> io::Result<()> {

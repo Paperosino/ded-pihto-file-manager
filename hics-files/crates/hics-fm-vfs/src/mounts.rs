@@ -29,6 +29,7 @@ static ISSUES: std::sync::Mutex<std::collections::BTreeMap<u64, MountIssue>> =
 static CACHE: Mutex<Cache> =
     Mutex::new(Cache { current: None, retired: None, next_proc_read: None });
 static NATIVE: std::sync::OnceLock<Reader> = std::sync::OnceLock::new();
+static MOUNT_WATCH: std::sync::OnceLock<MountWatch> = std::sync::OnceLock::new();
 static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static REMOVALS: std::sync::LazyLock<tokio::sync::broadcast::Sender<VolumeRemoved>> =
     std::sync::LazyLock::new(|| tokio::sync::broadcast::channel(32).0);
@@ -77,6 +78,7 @@ struct Cache {
 }
 
 type Reader = fn() -> std::io::Result<Vec<u8>>;
+type MountWatch = fn(&File) -> std::io::Result<std::os::fd::OwnedFd>;
 
 #[derive(PartialEq, Eq, Debug)]
 enum Change {
@@ -102,21 +104,12 @@ pub struct VolumeWatch {
 }
 impl Monitor {
     fn new(task: &File) -> std::io::Result<Self> {
-        use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
+        let epoch = epoch();
         let file = mount_file(task, c"mounts")?;
-        // inotify accepts only a path. This fixed spelling supplies an optional
-        // hint, never table data. POLLPRI is armed on the pinned file first.
-        let watch =
-            inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK).ok().and_then(|fd| {
-                inotify::add_watch(
-                    &fd,
-                    "/proc/self/mountinfo",
-                    WatchFlags::MODIFY | WatchFlags::ATTRIB,
-                )
-                .ok()?;
-                Some(fd)
-            });
-        Ok(Self { file, watch, epoch: epoch() })
+        // Arm POLLPRI first. Only the local backend can isolate a thread's cwd
+        // for the optional inotify hint without changing the caller's cwd.
+        let watch = MOUNT_WATCH.get().and_then(|install| install(task).ok());
+        Ok(Self { file, watch, epoch })
     }
     fn changed(&self) -> std::io::Result<Change> {
         use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -393,6 +386,15 @@ fn wait_for_read(deadline: std::time::Instant) -> std::io::Result<()> {
     }
     Ok(())
 }
+/// Register the mountinfo observer before the first snapshot. The observer
+/// receives the verified proc task directory, never a path to resolve again.
+pub fn install_mount_watch(install: MountWatch) {
+    if MOUNT_WATCH.set(install).is_ok() {
+        // A snapshot taken before backend startup must acquire the observer too.
+        EPOCH.fetch_add(1, std::sync::atomic::Ordering::Release);
+    }
+}
+
 /// Wire the local backend before workers start. Only the first registration is used.
 pub fn install_reader(reader: Reader) {
     NATIVE.get_or_init(|| reader);

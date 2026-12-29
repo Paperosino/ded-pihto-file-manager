@@ -21,9 +21,21 @@ fi
 trace() {
     local expected=$1
     shift
-    strace -f -ttt -s 256 -e open,openat,openat2,inotify_add_watch,ppoll "$@" -o "$out/trace" "$bin" --exact mounts::tests::mount_cache_stable_lookup_loop >"$out/result"
-    grep -Fxq 'test mounts::tests::mount_cache_stable_lookup_loop ... ok' "$out/result"
-    grep -q '1 passed' "$out/result"
+    local -a test=("$bin" --exact mounts::tests::mount_cache_stable_lookup_loop)
+    local marker='test mounts::tests::mount_cache_stable_lookup_loop ... ok'
+    if [[ ${1:-} == watch ]]; then
+        shift
+        test=("$volume" denied)
+        marker='PASS stable 10000'
+    fi
+    strace -f -ttt -s 256 -e open,openat,openat2,inotify_add_watch,ppoll,listmount,unshare,fchdir "$@" -o "$out/trace" "${test[@]}" >"$out/result"
+    grep -Fxq "$marker" "$out/result"
+    if [[ $marker == test* ]]; then
+        grep -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' "$out/result"
+    else
+        grep -q 'listmount(.*ENOSYS.*INJECTED' "$out/trace"
+        grep -q 'ppoll(.*POLLPRI' "$out/trace"
+    fi
     python3 -B - "$out/trace" "$expected" <<'PYTHON'
 from decimal import Decimal
 from pathlib import Path
@@ -86,9 +98,21 @@ with open(sys.argv[1]) as log:
         sys.exit("missing mount monitor pollfd")
 PYTHON
 )
-# A failed optional watch must not disable POLLPRI or force a fresh table per lookup.
-trace 1 -e inject=inotify_add_watch:error=ENOSPC:when=1
-grep -q 'inotify_add_watch(.*"/proc/self/mountinfo".*ENOSPC.*INJECTED' "$out/trace"
+# Only the backend installs a watch provider. Force its procfs reader too.
+volume=${2:-}
+if [[ -z "$volume" ]]; then
+    volume=$(cargo build --offline --locked -p hics-fm-backend-local --example volume_check --message-format=json |
+        python3 -Bc 'import json,sys
+paths = [m["executable"] for m in map(json.loads,sys.stdin)
+         if m.get("executable") and m["target"]["name"] == "volume_check"]
+if len(paths) != 1: sys.exit("expected one volume_check example")
+print(paths[0])')
+fi
+trace 1 watch -e inject=listmount:error=ENOSYS -e inject=inotify_add_watch:error=ENOSPC:when=1
+grep -q 'inotify_add_watch(.*"mountinfo".*ENOSPC.*INJECTED' "$out/trace"
+trace 1 watch -e inject=listmount:error=ENOSYS -e inject=unshare:error=EPERM:when=1
+grep -q 'unshare(CLONE_FS).*EPERM.*INJECTED' "$out/trace"
+if grep -Eq 'fchdir\(|inotify_add_watch\(' "$out/trace"; then exit 1; fi
 # Change between reading and publishing, then two invalidations during lookup.
 trace 4 -e "inject=ppoll:retval=1:poke_exit=@arg1=$ready:when=1..9000+4000"
 [[ $(grep -c 'ppoll(.*INJECTED' "$out/trace") == 3 ]]

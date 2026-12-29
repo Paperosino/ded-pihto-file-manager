@@ -777,6 +777,7 @@ impl LocalBackend {
 }
 /// Register the Linux syscall provider before the first VFS snapshot. No I/O here.
 pub fn install_mount_reader() {
+    hics_fm_vfs::mounts::install_mount_watch(sys::inotify::mountinfo);
     hics_fm_vfs::mounts::install_reader(sys::mount_table::enumerate);
 }
 
