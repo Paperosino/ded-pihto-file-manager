@@ -162,6 +162,14 @@ class Admission(unittest.TestCase):
                 "successes:", *("    " + name for name in profile.CONNECT), summary(3)]
         log = "\n".join(rows)
         profile.audit(stage, log)
+        suffix = "\n[stderr] " + repr(b"    Finished test\n") + "\n[stderr] " + repr(b"    Running tests\n")
+        profile.audit(stage, log + suffix)
+        for bad in (log + "\n[stderr] bad", log + "\n[stderr] b'unclosed",
+                    log + suffix + "\n" + summary(3), log + "\n[stderr] b'a' b'b'",
+                    log.replace(summary(3), "[stderr] " + repr(summary(3).encode())),
+                    log.replace(summary(1), summary(1) + suffix)):
+            with self.assertRaises(ValueError):
+                profile.audit(stage, bad)
         for index, row in enumerate(rows):
             for replacement in ([], [row, row]):
                 with self.subTest(index=index, row=row, replacement=replacement), self.assertRaises(ValueError):

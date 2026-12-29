@@ -1,4 +1,5 @@
 """Additional mandatory probes for REQ-ENG-065 and REQ-UX-003 only."""
+import ast
 import re
 import sys
 
@@ -311,6 +312,19 @@ def audit_connect(lines):
     # tests/network/leave.rs prints the isolated libtest child's stdout.
     # Only its own stdout section may contain a second successful leave test.
     lines = [line for line in lines if line]
+    # acceptance.stage_stderr appends repr(bytes) after the complete libtest
+    # stdout. Never let a diagnostic supply a test name or a missing summary.
+    while lines and lines[-1].startswith("[stderr] "):
+        encoded = lines.pop().removeprefix("[stderr] ")
+        require(encoded.startswith(("b'", 'b"')), "cancel-connect: invalid stderr prefix")
+        try:
+            fragment = ast.literal_eval(encoded)
+        except (ValueError, SyntaxError) as error:
+            raise ValueError("cancel-connect: malformed stderr") from error
+        require(isinstance(fragment, bytes) and repr(fragment) == encoded,
+                "cancel-connect: invalid stderr encoding")
+    require(not any(line.startswith("[stderr] ") for line in lines),
+            "cancel-connect: interleaved stderr")
     sections = [i for i, line in enumerate(lines) if line == "successes:"]
     require(len(sections) == 2, "cancel-connect: missing or duplicate stdout boundary")
     start, end = sections
