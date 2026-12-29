@@ -1,4 +1,4 @@
-# REQ-KBD-131 · §8.2 · восемь дополнительных наборов
+# REQ-KBD-131 · §8.2 · девять дополнительных наборов
 
 Запуск из hics-files под общей блокировкой QA на чистой интеграционной ревизии.
 Зафиксировать SHA ревизии и контрольную сумму APP вместе с результатом.
@@ -16,15 +16,16 @@ bash qa/keyboard/functional.sh "$APP" "$OUT"
 | Набор | Сверенная ревизия | Режимы или проверки | Строк PASS |
 |---|---|---|---:|
 | places-extended | 7d596491 | порядок, панель мест, импорт и фильтр | 5 |
+| view-restore | 551775f7 | настройка и повторный запуск | 2 |
 | ops-extended | 7d596491 | dismiss, cancel-name, second, partial | 4 |
 | storage-auth | ec4a7f60 | FTP, FTPS, SSH agent, фокус Connect и возврат | 5 |
 | search-extended | 30a6343d | empty, range, rating, image, content | 5 |
-| meta-extended | 80af4fff | restart (move, rename, create, trash), conflicts (replace, merge) | 4 + 2 |
-| archive-extended | 6117c61d | zip, tar.zst, 7z, rar4, rar5, cancel, confirm, extract, temporary, undo | 10 |
+| meta-extended | 551775f7 | restart (move, rename, create, trash), conflicts (replace, merge, replace-folder, replace-all, mixed-replace, mixed-merge) | 4 + 6 |
+| archive-extended | 551775f7 | zip, tar.zst, 7z, rar4, rar5, cancel, confirm, extract, temporary, undo, undo-replaced | 11 |
 | actions-extended | e2f8d2e7 | отмена, тайм-аут, повтор, сверка argv и завершения процесса | 4 |
 | remap-extended | dff6c02b | transfer, reset, restart с общей итоговой строкой | 1 |
 
-Девять последовательных запусков получают отдельные каталоги в OUT.
+Десять последовательных запусков получают отдельные каталоги в OUT.
 Имена совпадают с наборами, для meta-extended добавляется суффикс
 -restart или -conflicts. Рядом сохраняются stdout (.log), stderr (.stderr)
 и общий exits.tsv с кодами дочерних процессов.
@@ -33,8 +34,8 @@ bash qa/keyboard/functional.sh "$APP" "$OUT"
 включая 77 при блокировке. Даже при нулевом коде проверяются каталог,
 точное содержимое stdout и отсутствие маркеров результата в stderr.
 Пропуск, повтор, перестановка или лишняя строка в stdout дают код 1.
-Только после сверки всех 40 строк выводится единственная строка
-`PASS keyboard functional 8 suites`. Проверять и код обёртки, и эту строку.
+Только после сверки всех 47 строк выводится единственная строка
+`PASS keyboard functional 9 suites`. Проверять и код обёртки, и эту строку.
 
 Локальная проверка оркестрации с временными подставными сценариями
 не запускает Qt и не подтверждает приёмку продукта.

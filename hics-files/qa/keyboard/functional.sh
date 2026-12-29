@@ -44,6 +44,7 @@ run_suite places-extended '' \
     'PASS places hide and return to list' \
     'PASS GTK and KDE import twice with duplicates and skips' \
     'PASS empty filter escape and imported label navigation'
+run_suite view-restore '' "PASS keyboard view-restore "{configure,restart}" columns mode zoom sort filter and disk evidence"
 run_suite ops-extended '' "PASS keyboard ops "{dismiss,cancel-name,second,partial}" and disk evidence"
 run_suite storage-auth '' \
     'PASS keyboard FTP anonymous clears credentials' \
@@ -53,13 +54,13 @@ run_suite storage-auth '' \
     'PASS keyboard storage focus restored'
 run_suite search-extended '' "PASS extended "{empty,range,rating,image,content}
 run_suite meta-extended restart "PASS keyboard restart "{move,rename,create,trash}" and disk evidence"
-run_suite meta-extended conflicts "PASS keyboard conflicts "{replace,merge}" and disk evidence"
+run_suite meta-extended conflicts "PASS keyboard conflicts "{replace,merge,replace-folder,replace-all,mixed-replace,mixed-merge}" and disk evidence"
 run_suite archive-extended '' \
-    "PASS keyboard archive "{zip,tar.zst,7z,rar4,rar5,cancel,confirm,extract,temporary,undo}" and disk evidence"
+    "PASS keyboard archive "{zip,tar.zst,7z,rar4,rar5,cancel,confirm,extract,temporary,undo,undo-replaced}" and disk evidence"
 run_suite actions-extended '' \
     'PASS extensions cancel before consent and return focus' \
     'PASS extensions responsive during timeout' \
     'PASS extensions typed argv after timeout and return to files' \
     'PASS actions trace exact argv and reaped timeout before recovery'
 run_suite remap-extended '' 'PASS keyboard conflict transfer, retained alias, reset and restart'
-echo 'PASS keyboard functional 8 suites'
+echo 'PASS keyboard functional 9 suites'

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 WRAPPER = Path(__file__).with_name("functional.sh")
-MARKER = "PASS keyboard functional 8 suites\n"
+MARKER = "PASS keyboard functional 9 suites\n"
 
 
 def evidence(group, modes):
@@ -21,6 +21,8 @@ EXPECTED = {
         "PASS GTK and KDE import twice with duplicates and skips",
         "PASS empty filter escape and imported label navigation",
     ],
+    "view-restore": [f"PASS keyboard view-restore {phase} columns mode zoom sort filter and disk evidence"
+                     for phase in ("configure", "restart")],
     "ops-extended": evidence("ops", "dismiss cancel-name second partial"),
     "storage-auth": [
         "PASS keyboard FTP anonymous clears credentials",
@@ -31,8 +33,8 @@ EXPECTED = {
     ],
     "search-extended": ["PASS extended " + mode for mode in "empty range rating image content".split()],
     "meta-extended-restart": evidence("restart", "move rename create trash"),
-    "meta-extended-conflicts": evidence("conflicts", "replace merge"),
-    "archive-extended": evidence("archive", "zip tar.zst 7z rar4 rar5 cancel confirm extract temporary undo"),
+    "meta-extended-conflicts": evidence("conflicts", "replace merge replace-folder replace-all mixed-replace mixed-merge"),
+    "archive-extended": evidence("archive", "zip tar.zst 7z rar4 rar5 cancel confirm extract temporary undo undo-replaced"),
     "actions-extended": [
         "PASS extensions cancel before consent and return focus",
         "PASS extensions responsive during timeout",
@@ -94,7 +96,22 @@ class Functional(unittest.TestCase):
         for label, lines in EXPECTED.items():
             self.assertEqual((self.out / f"{label}.log").read_text().splitlines(), lines)
         self.invoke(1)
-        self.assertEqual(len((self.root / "invocations").read_text().splitlines()), 9)
+        self.assertEqual(len((self.root / "invocations").read_text().splitlines()), len(EXPECTED))
+
+    def test_incomplete_view_restore(self):
+        lines = EXPECTED["view-restore"][:1]
+        (self.root / "view-restore.expected").write_text("\n".join(lines) + "\n")
+        self.invoke(1)
+
+    def test_incomplete_archive_extended(self):
+        lines = EXPECTED["archive-extended"][:10]
+        (self.root / "archive-extended.expected").write_text("\n".join(lines) + "\n")
+        self.invoke(1)
+
+    def test_incomplete_meta_extended_conflicts(self):
+        lines = EXPECTED["meta-extended-conflicts"][:2]
+        (self.root / "meta-extended-conflicts.expected").write_text("\n".join(lines) + "\n")
+        self.invoke(1)
 
     def test_missing_ssh_step(self):
         path = self.root / "storage-auth.expected"
