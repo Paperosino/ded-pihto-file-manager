@@ -80,6 +80,7 @@ pub struct SearchModelRust {
     suspended: bool,
     sleeping: bool,
     usage: QString,
+    save_token: CancellationToken,
     usage_token: CancellationToken,
     snapshot: QString,
     pages: Vec<String>,
@@ -88,12 +89,13 @@ pub struct SearchModelRust {
 impl Drop for SearchModelRust {
     fn drop(&mut self) {
         self.token.cancel();
+        self.save_token.cancel();
         self.usage_token.cancel();
     }
 }
 
 impl qobject::SearchModel {
-    fn save_to_places(self: Pin<&mut Self>, root: QString, query: QString, name: QString) {
+    fn save_to_places(mut self: Pin<&mut Self>, root: QString, query: QString, name: QString) {
         if *self.saving() {
             return;
         }
@@ -105,11 +107,14 @@ impl qobject::SearchModel {
         };
         let qt = self.qt_thread();
         let (root, query, name) = (root.to_string(), query.to_string(), name.to_string());
+        // Saving may start after a completed or cancelled query.
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().save_token = token.clone();
         self.set_saving(true);
         runtime.spawn(async move {
             // Keep terminal delivery alive even if the blocking writer unwinds.
             let success = match tokio::task::spawn_blocking(move || {
-                save_definition(&paths, &root, query, name)
+                save_definition(&paths, &root, query, name, &token)
             }).await {
                 Ok(result) => result.is_some(),
                 Err(_) => {
@@ -220,18 +225,25 @@ impl qobject::SearchModel {
             // A stalled mount must not consume unbounded worker slots or delay
             // the search index. A running stat retains its permit until it exits.
             static SLOTS:tokio::sync::Semaphore=tokio::sync::Semaphore::const_new(2);
-            let worker=token.clone();
+            let request_token=token.child_token();
+            let worker=request_token.clone();
             let request=async move{
                 let permit=SLOTS.acquire().await.ok()?;
                 runtime.spawn_blocking(move||{
                     let _permit=permit;
                     if worker.is_cancelled(){return None}
-                    hics_fm_search::recent_target(&address).ok()
+                    hics_fm_search::recent_target_until(&address, || worker.is_cancelled()).ok()
                 }).await.ok().flatten()
             };
             let result=tokio::select!{
                 _=token.cancelled()=>return,
-                value=tokio::time::timeout(std::time::Duration::from_millis(200),request)=>value.ok().flatten(),
+                value=tokio::time::timeout(std::time::Duration::from_millis(200),request)=>match value {
+                    Ok(target) => target,
+                    Err(_) => {
+                        request_token.cancel();
+                        None
+                    }
+                },
             };
             crate::delivery(qt.queue(move|mut model|{ crate::require_gui_thread();
                 if token.is_cancelled(){return}
@@ -251,6 +263,7 @@ impl qobject::SearchModel {
     fn cancel(mut self: Pin<&mut Self>) {
         self.rust().token.cancel();
         self.rust().usage_token.cancel();
+        self.rust().save_token.cancel();
         if self.usage().to_string() == "pending" {
             self.as_mut().set_usage(QString::default());
         }
@@ -407,7 +420,7 @@ impl qobject::SearchModel {
             } else {
                 let worker = token.clone();
                 let cleared = tokio::task::spawn_blocking(move || {
-                    !worker.is_cancelled() && hics_fm_search::clear_index(&paths).is_ok()
+                    hics_fm_search::clear_index_until(&paths, || worker.is_cancelled()).is_ok()
                 })
                 .await;
                 if token.is_cancelled() {
@@ -439,8 +452,9 @@ fn save_definition(
     root: &str,
     query: String,
     name: String,
+    token: &CancellationToken,
 ) -> Option<()> {
-    use hics_fm_search::saved::{SavedSearch, update};
+    use hics_fm_search::saved::SavedSearch;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     let uri = hics_fm_core::Uri::parse(root).ok()?;
@@ -455,7 +469,7 @@ fn save_definition(
         show_in_places: true,
     };
     // update validates the complete record and rejects an existing identifier.
-    update(paths, &row.id, Some(&row)).ok()
+    hics_fm_search::saved::update_until(paths, &row.id, Some(&row), || token.is_cancelled()).ok()
 }
 
 pub(crate) async fn drained(timeout: std::time::Duration) -> bool {
@@ -510,6 +524,25 @@ mod tests {
             super::drained(Duration::from_secs(1)).await,
             "shutdown remained blocked after release"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn cancelled_definition_is_not_published_and_a_fresh_save_works()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let config = temp.path().join("config");
+        let paths = hics_fm_search::SearchPaths::new(&config, temp.path().join("cache"))?;
+        let save = |token| {
+            super::save_definition(&paths, "file:///work", "needle".into(), "Pinned".into(), token)
+        };
+        let cancelled = super::CancellationToken::new();
+        cancelled.cancel();
+        assert!(save(&cancelled).is_none(), "cancelled save reported success");
+        assert!(!config.join("hics-fm/searches.toml").exists(), "cancelled save wrote a file");
+        assert!(save(&super::CancellationToken::new()).is_some(), "fresh retry failed");
+        let data = std::fs::read_to_string(config.join("hics-fm/searches.toml"))?;
+        assert_eq!(data.matches("needle").count(), 1);
         Ok(())
     }
 
