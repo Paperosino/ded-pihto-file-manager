@@ -1,6 +1,8 @@
 <RCC><qresource prefix="/hics/files">
 <file alias="HicsFileManager.qml">Hics/Files/HicsFileManager.qml</file>
+<file alias="TerminalKeys.js">Hics/Files/TerminalKeys.js</file>
 <file alias="TokenValues.js">Hics/Files/TokenValues.js</file>
+<file alias="TerminalPanel.qml">Hics/Files/TerminalPanel.qml</file>
 <file alias="Theme.qml">Hics/Files/Theme.qml</file>
 <file alias="DurationText.qml">Hics/Files/DurationText.qml</file>
 <file alias="ExtractionPanel.qml">Hics/Files/ExtractionPanel.qml</file>

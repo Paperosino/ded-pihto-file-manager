@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import "TerminalKeys.js" as TerminalKeys
 import Hics.Native
 
 ApplicationWindow {
@@ -227,7 +228,7 @@ ApplicationWindow {
         "newFile": "view.new_file",
         "newFolder": "view.new_folder"
     }
-    readonly property var configuredKeys: JSON.parse(hicsPreferences.bindingsJson)
+    readonly property var configuredKeys: TerminalKeys.migrate(JSON.parse(hicsPreferences.bindingsJson), Format)
     readonly property bool orthodoxLayout: configuredKeys._scheme === "orthodox"
     function observeUserInput() {
         ++inputIntentRevision;
@@ -1363,6 +1364,12 @@ ApplicationWindow {
     }
     function keysFor(action, defaults) {
         const keys = configuredKeys[action];
+        // A hand-edited profile may bypass the editor's conflict check.
+        if (action === "view.terminal" && configuredKeys.terminalPanel !== undefined) {
+            const panel = Array.from(Format.portableKeys(configuredKeys.terminalPanel, ["Ctrl+Alt+T"]));
+            return Array.from(Format.portableKeys(keys ?? defaults, defaults)).filter(
+                        key => !panel.some(other => keyEditor.identity(other) === keyEditor.identity(key)));
+        }
         if (action === "refreshThumbnails" && keys === undefined &&
                 Object.values(configuredKeys).some(list => Array.isArray(list) &&
                     list.some(key => keyEditor.identity(key) === keyEditor.identity("Ctrl+Alt+R"))))
@@ -5514,6 +5521,73 @@ ApplicationWindow {
             }
         }
         Loader {
+            id: terminalHost
+            property Component plugin: null
+            property string directory: ""
+            readonly property var toggleKeys: window.keysFor("terminalPanel", ["Ctrl+Alt+T"])
+            function hidePanel() {
+                const restore = activeFocus;
+                visible = false;
+                if (restore && !window.anyModalOpen)
+                    window.activeFileView.focusContent();
+            }
+            function releaseSession() {
+                hidePanel();
+                sourceComponent = null;
+            }
+            function toggle() {
+                if (visible) {
+                    hidePanel();
+                    return;
+                }
+                if (item) {
+                    visible = true;
+                    item.resume();
+                    return;
+                }
+                const model = window.activeFolder;
+                const uri = model.localDestination(window.activeFileView.activeLocation);
+                const localRoot = model.rootLocation();
+                let path = "";
+                if (!model.busy && !model.error.length && localRoot.endsWith("/") && uri.startsWith(localRoot)) {
+                    try {
+                        path = decodeURIComponent(uri.slice(localRoot.length - 1));
+                    } catch (error) {
+                        path = "";
+                    }
+                }
+                // QMLTermWidget 2.0 expands environment variables in its initial directory.
+                if (!path.startsWith("/") || path.includes("$") || path.includes(String.fromCharCode(0))) {
+                    trashErrorBanner.show(qsTr("Choose a local folder with a readable path without a dollar sign."));
+                    return;
+                }
+                if (!plugin)
+                    plugin = Qt.createComponent(Qt.resolvedUrl("TerminalPanel.qml"));
+                if (plugin.status !== Component.Ready) {
+                    trashErrorBanner.show(qsTr("The terminal panel requires QMLTermWidget 2.0 for Qt 6."));
+                    return;
+                }
+                directory = path;
+                sourceComponent = plugin;
+            }
+            onLoaded: {
+                item.toggleKeys = Qt.binding(() => terminalHost.toggleKeys);
+                visible = true;
+                if (!item.start(directory)) {
+                    trashErrorBanner.show(qsTr("Could not start the terminal shell."));
+                    Qt.callLater(terminalHost.releaseSession);
+                }
+            }
+            visible: false
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(Theme.scaled(320), window.height / 3)
+            Connections {
+                function onHideRequested() { terminalHost.hidePanel(); }
+                function onSessionEnded() { Qt.callLater(terminalHost.releaseSession); }
+                target: terminalHost.item
+            }
+        }
+        Loader {
             id: previewBelow
             active: sidePreview.shown && sidePreview.below
             visible: active
@@ -6705,8 +6779,17 @@ ApplicationWindow {
                  !activeFileView.typeAheadText.length
     }
     Shortcut {
+        onActivated: registry.dispatch("terminalPanel")
+        sequences: terminalHost.toggleKeys
+        autoRepeat: false
+        enabled: !terminalHost.activeFocus && !window.anyModalOpen &&
+                 (terminalHost.visible || (activeFileView.activeFocus && !folder.busy &&
+                  !folder.creatingDirectory && !activeFileView.newFolderEditing &&
+                  !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length))
+    }
+    Shortcut {
         onActivated: registry.dispatch("showTerminal")
-        sequences: window.keysFor("view.terminal", ["Shift+F4", "Ctrl+Alt+T"])
+        sequences: window.keysFor("view.terminal", ["Shift+F4"])
         autoRepeat: false
         enabled: activeFileView.activeFocus && !window.anyModalOpen && !folder.busy &&
                  !folder.creatingDirectory && !activeFileView.newFolderEditing &&
@@ -7219,7 +7302,9 @@ ApplicationWindow {
                 ["Ctrl+Shift+Tab", "Ctrl+PgUp"], busy, () => window.previousTab()), action(
                 "contextMenu", qsTr("Selection"), "folder_special", ["Shift+F10", "Menu"], "", () => activeFileView.showKeyboardContext(
                                                                                                          )), action(
-                "showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4", "Ctrl+Alt+T"], "",
+                "terminalPanel", qsTr("Toggle terminal panel"), "terminal", ["Ctrl+Alt+T"], "",
+                () => terminalHost.toggle()), action(
+                "showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4"], "",
                 () => shellBridge.showInTerminal(activeFileView.activeLocation)), action("trash",
                                                                                          qsTr("Move to Trash"),
                                                                                          "delete", ["Delete",

@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import "TerminalKeys.js" as TerminalKeys
 
 Dialog {
     id: editor
@@ -136,6 +137,7 @@ Dialog {
                 return qsTr("Invalid shortcut profile");
             p.bindings[id] = keys;
         }
+        TerminalKeys.migrate(p.bindings, Format);
         for (const action of entries) {
             if (action.binding)
                 owners.set(action.binding, action);
@@ -169,6 +171,9 @@ Dialog {
     }
     function apply(p) {
         resetState();
+        // An edit to the external command must not look like a legacy import.
+        if (p.bindings["view.terminal"] !== undefined && p.bindings.terminalPanel === undefined)
+            p.bindings.terminalPanel = ["Ctrl+Alt+T"];
         message = issue(p);
         if (!message)
             request("apply", JSON.stringify(p));

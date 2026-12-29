@@ -68,3 +68,4 @@ PropertyColumnDialog 1.0 PropertyColumnDialog.qml
 DurationText 1.0 DurationText.qml
 MenuOption 1.0 MenuOption.qml
 MenuPlate 1.0 MenuPlate.qml
+TerminalPanel 1.0 TerminalPanel.qml

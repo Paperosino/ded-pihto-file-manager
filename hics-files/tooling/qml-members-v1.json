@@ -1,5 +1,5 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "types": {
     "AccessibilityHost": [
       "1 forceLayout() var",
@@ -1822,6 +1822,14 @@
       "property offered bool",
       "property returnFocusItem FileView",
       "property saving bool"
+    ],
+    "TerminalPanel": [
+      "0 hideRequested() var",
+      "0 sessionEnded() var",
+      "1 resume() var",
+      "1 start(string) bool",
+      "base FocusScope",
+      "property toggleKeys var"
     ],
     "TextPasteMenu": [
       "base HicsMenu",

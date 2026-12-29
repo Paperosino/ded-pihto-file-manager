@@ -227,7 +227,8 @@ def main():
     print("PASS TEST-075")
     print("PASS I18N-009")
     files = sorted(QML.glob("*.qml"))
-    require(len(files) == 67, f"expected 67 production QML files, found {len(files)}")
+    require(len(files) >= 67 and {path.stem for path in files} == set(base["types"]),
+            "production QML files differ from reviewed member inventory")
     for path in files:
         formatted = sp.check_output([QT/"qmlformat", "-s", "qmlformat.ini", str(path)], timeout=30)
         require(formatted == path.read_bytes(), f"{path}: not qmlformat canonical")

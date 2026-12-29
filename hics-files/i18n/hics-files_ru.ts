@@ -2124,6 +2124,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Группировать по</translation>
         </message>
         <message>
+            <source>Choose a local folder with a readable path without a dollar sign.</source>
+            <translation>Выберите локальную папку с читаемым путём без знака доллара.</translation>
+        </message>
+        <message>
+            <source>The terminal panel requires QMLTermWidget 2.0 for Qt 6.</source>
+            <translation>Для панели терминала нужен QMLTermWidget 2.0 для Qt 6.</translation>
+        </message>
+        <message>
+            <source>Could not start the terminal shell.</source>
+            <translation>Не удалось запустить командную оболочку терминала.</translation>
+        </message>
+        <message>
             <source>No grouping</source>
             <translation>Без группировки</translation>
         </message>
@@ -2769,6 +2781,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Regenerate visible thumbnails</source>
             <translation>Пересчитать видимые миниатюры</translation>
+        </message>
+        <message>
+            <source>Toggle terminal panel</source>
+            <translation>Показать или скрыть панель терминала</translation>
         </message>
         <message>
             <source>Accessible name</source>
@@ -8304,6 +8320,17 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Apply</source>
             <translation>Применить</translation>
+        </message>
+    </context>
+    <context>
+        <name>TerminalPanel</name>
+        <message>
+            <source>Terminal panel</source>
+            <translation>Панель терминала</translation>
+        </message>
+        <message>
+            <source>Hide terminal</source>
+            <translation>Скрыть терминал</translation>
         </message>
     </context>
 </TS>

@@ -74,6 +74,7 @@ Hics.Files 1.0 SearchModel rust
 Hics.Files 1.0 SelectionMark qml
 Hics.Files 1.0 StorageDialog qml
 Hics.Files 1.0 StorageModel rust
+Hics.Files 1.0 TerminalPanel qml
 Hics.Files 1.0 TextPasteMenu qml
 Hics.Files 1.0 TextPasteStatus qml
 Hics.Files 1.0 Theme singleton

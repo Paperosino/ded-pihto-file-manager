@@ -212,6 +212,33 @@ class Oracles(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     cli.audit_extended_controls(bad)
 
+    def test_qml_inventory_rejects_replaced_component_and_stale_report(self):
+        import runpy
+        inventory = runpy.run_path("scripts/check-qml-order.py")["production_files"]
+        count = len(inventory(Path(".")))
+        marker = f"PASS qml order files={count} categories=1..9"
+        cli.audit_script("script:qml-order", marker)
+        for text in (marker + "\n" + marker, marker.replace(str(count), str(count - 1))):
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:qml-order", text)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tooling").mkdir()
+            (root / "qml/Hics/Files").mkdir(parents=True)
+            names = [f"Case{n}" for n in range(68)]
+            (root / "tooling/qml-members-v1.json").write_text(
+                json.dumps({"types": dict.fromkeys(names, [])}))
+            paths = [Path("Hics/Files") / (name + ".qml") for name in names]
+            for path in paths:
+                (root / "qml" / path).touch()
+            qrc = root / "qml/ui.qrc"
+            qrc.write_text("<RCC>" + "".join(f"<file>{path}</file>" for path in paths) + "</RCC>")
+            self.assertEqual(len(inventory(root)), 68)
+            (root / "qml" / paths[0]).rename(root / "qml/Hics/Files/Other.qml")
+            qrc.write_text(qrc.read_text().replace("Case0.qml", "Other.qml"))
+            with self.assertRaises(SystemExit):
+                inventory(root)
+
     def test_keymap_requires_both_routes_and_isolated_keys(self):
         previous = ("PASS §13 application routes 4 14 15 28 29 67 104 112\n"
                     "PASS §13 isolated Qt rows=87, keys=95, separate application rows=10, exceptions=29")

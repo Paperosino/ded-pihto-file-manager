@@ -2124,6 +2124,18 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ ƀý··</translation>
         </message>
         <message>
+            <source>Choose a local folder with a readable path without a dollar sign.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á ĺóĉáĺ ƒóĺđéŕ ŵíţĥ á ŕéáđáƀĺé ṕáţĥ ŵíţĥóúţ á đóĺĺáŕ šíĝń.······················</translation>
+        </message>
+        <message>
+            <source>The terminal panel requires QMLTermWidget 2.0 for Qt 6.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ţéŕmíńáĺ ṕáńéĺ ŕéqúíŕéš QMĹŢéŕmŴíđĝéţ 2.0 ƒóŕ Qţ 6.···················</translation>
+        </message>
+        <message>
+            <source>Could not start the terminal shell.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šţáŕţ ţĥé ţéŕmíńáĺ šĥéĺĺ.············</translation>
+        </message>
+        <message>
             <source>No grouping</source>
             <translation>Ĥíĉš Fíĺéš: Ńó ĝŕóúṕíńĝ···</translation>
         </message>
@@ -2769,6 +2781,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Regenerate visible thumbnails</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéĝéńéŕáţé ṽíšíƀĺé ţĥúmƀńáíĺš··········</translation>
+        </message>
+        <message>
+            <source>Toggle terminal panel</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóĝĝĺé ţéŕmíńáĺ ṕáńéĺ·······</translation>
         </message>
         <message>
             <source>Accessible name</source>
@@ -8304,6 +8320,17 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Apply</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+    </context>
+    <context>
+        <name>TerminalPanel</name>
+        <message>
+            <source>Terminal panel</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéŕmíńáĺ ṕáńéĺ····</translation>
+        </message>
+        <message>
+            <source>Hide terminal</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé ţéŕmíńáĺ····</translation>
         </message>
     </context>
 </TS>

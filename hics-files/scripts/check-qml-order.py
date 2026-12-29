@@ -2,6 +2,7 @@
 """Check all nine §29.5.2 QML member-order categories for all production components."""
 from pathlib import Path
 import re
+import json
 import subprocess
 import sys
 import tempfile
@@ -80,9 +81,12 @@ def production_files(root):
     files = sorted((qml / "Hics/Files").rglob("*.qml"))
     packaged = sorted(qml / name for name in etree.parse(str(qml / "ui.qrc")).xpath("//file/text()")
                       if name.endswith(".qml"))
-    if files != packaged or len(files) != 67:
-        raise SystemExit(f"expected 67 matching QML files, disk={len(files)}, "
-                         f"ui.qrc={len(packaged)}, difference={sorted(set(files) ^ set(packaged))}")
+    inventory = json.loads((root / "tooling/qml-members-v1.json").read_text())["types"]
+    expected = sorted(qml / "Hics/Files" / (name + ".qml") for name in inventory)
+    if len(expected) < 67 or files != packaged or files != expected:
+        raise SystemExit(f"QML inventory mismatch: contract={len(expected)}, disk={len(files)}, "
+                         f"ui.qrc={len(packaged)}, disk vs contract={sorted(set(files) ^ set(expected))}, "
+                         f"disk vs package={sorted(set(files) ^ set(packaged))}")
     return files
 
 
