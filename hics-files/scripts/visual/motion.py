@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 
 os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
-                  QT_QUICK_CONTROLS_STYLE="Basic")
+                  QT_QUICK_CONTROLS_STYLE="Basic", QT_QUICK_CONTROLS_HOVER_ENABLED="1")
 from PySide6.QtCore import QPoint, Qt, QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
@@ -23,6 +23,8 @@ ApplicationWindow {
     readonly property Item plate: action.background.item
     readonly property bool painted: plate !== null && plate.visible &&
         plate.width > 0 && plate.height > 0 && plate.children.length > 0
+    readonly property bool actionHovered: action.hovered
+    readonly property bool canHover: action.hoverEnabled
     property real radius: painted ? plate.radius : -1
     property real layer: painted ? plate.children[0].opacity : -1
     property real currentX: action.x
@@ -97,6 +99,17 @@ def main():
     if not window.property("painted"):
         raise RuntimeError("no visible toolbar background or state layer")
     point = QPoint(85,50)
+    # A synthetic press alone need not generate a hover enter on Qt offscreen.
+    # Measure M02 only once the real hover transition has settled.
+    if not window.property("canHover"):
+        raise RuntimeError("Qt controls hover disabled for pointer scenario")
+    QTest.mouseMove(window, QPoint(5, 5))
+    QTest.mouseMove(window, point)
+    limit = time.monotonic() + 1
+    while not (window.property("actionHovered") and abs(window.property("layer") - .08) < .001):
+        if time.monotonic() >= limit:
+            raise RuntimeError("toolbar hover failed to settle before press")
+        QTest.qWait(8)
     report = {}
     errors = []
     duration = window.property("duration")
@@ -119,7 +132,7 @@ def main():
             pixel = image.pixelColor(round((window.property("currentX") + 20) * scale),
                                      round(52 * scale))
             light = (.2126 * pixel.red() + .7152 * pixel.green() + .0722 * pixel.blue())
-            row = dict(light=round(light, 2), peerX=window.property("peerX"), peerHeight=window.property("peerHeight"),
+            row = dict(hovered=window.property("actionHovered"), light=round(light, 2), peerX=window.property("peerX"), peerHeight=window.property("peerHeight"),
                        ms=round(elapsed,2),radius=window.property("radius"),
                        layer=window.property("layer"),x=window.property("currentX"))
             frames.append(row)
@@ -128,6 +141,8 @@ def main():
             QTest.qWait(8)
         # Independently check the two channels converge before their M02 deadline.
         expected = .1 if name == "press" else .08
+        if name == "release" and not frames[-1]["hovered"]:
+            errors.append("release lost hover inside toolbar button")
         if abs(frames[-1]["layer"]-expected) > .005:
             errors.append(name+" incorrect state-layer endpoint")
         if not args.reduced:
