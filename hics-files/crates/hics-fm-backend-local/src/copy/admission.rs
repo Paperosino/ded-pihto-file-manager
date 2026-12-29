@@ -2,8 +2,8 @@
 use super::*;
 
 impl crate::LocalBackend {
-    /// Copy at most 64 independent regular files with private data defaults in one
-    /// blocking job. Low-level VFS operation, without an operation journal or Undo.
+    /// Admit at most 64 independent regular files in a bounded read-only probe,
+    /// then issue one mutation job with private data defaults, without journal or Undo.
     /// The caller must handle the returned prefix, including the first failed item.
     /// An empty prefix declines the entire window before any file is published.
     ///
@@ -33,25 +33,32 @@ impl crate::LocalBackend {
             if !from.is_local() || !to.is_local() || from == to {
                 return Ok(Vec::new());
             }
-            let Ok((parent, name)) = crate::namespace::split_entry(to) else {
+            let Ok((parent, target)) = targets::Destination::split(to) else {
                 return Ok(Vec::new());
             };
             if parent != directory.local_bytes() {
                 return Ok(Vec::new());
             }
-            let name =
-                CString::new(name).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-            files.push((from.clone(), to.clone(), name));
+            files.push((from.clone(), target));
         }
-        if !targets::unique(files.iter().map(|(_, _, name)| name.as_bytes())) {
+        if !targets::unique(files.iter().map(|(_, target)| target.name())) {
+            return Ok(Vec::new());
+        }
+        // An eligible destination says nothing about a FAT, NTFS or stalled
+        // source later in the window. Decline before publishing any prefix.
+        // This advisory probe never replaces the live checks in the worker.
+        context.check()?;
+        let sources = files.iter().map(|(from, _)| from.clone()).collect();
+        if !crate::batch_readable(sources, context.child()).await {
+            context.check()?;
             return Ok(Vec::new());
         }
         crate::blocking::run_mutation(context, move |cx| {
             if crate::mounted_read::registered() {
                 let paths: Vec<_> =
-                    files.iter().flat_map(|(from, to, _)| [from.clone(), to.clone()]).collect();
+                    files.iter().flat_map(|(from, to)| [from.clone(), to.uri().clone()]).collect();
                 if crate::mounted_read::isolate(&paths)
-                    || files.iter().any(|(from, _, _)| !local_path(from.local_bytes()))
+                    || files.iter().any(|(from, _)| !local_path(from.local_bytes()))
                 {
                     return Ok(Vec::new());
                 }

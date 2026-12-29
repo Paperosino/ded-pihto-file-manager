@@ -23,6 +23,7 @@ pub const FIRST_BATCH: std::time::Duration = std::time::Duration::from_secs(5);
 pub const ACTIVE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
 /// Background attribute revalidation interval.
 pub const BACKGROUND_TTL: std::time::Duration = std::time::Duration::from_secs(30);
+const MAX_MOUNT_TABLE: u64 = 8 * 1024 * 1024;
 static ISSUES: std::sync::Mutex<std::collections::BTreeMap<u64, MountIssue>> =
     std::sync::Mutex::new(std::collections::BTreeMap::new());
 static CACHE: Mutex<Cache> =
@@ -100,8 +101,11 @@ pub struct VolumeWatch {
     events: tokio::sync::broadcast::Receiver<VolumeRemoved>,
 }
 impl Monitor {
-    fn new() -> std::io::Result<Self> {
+    fn new(task: &File) -> std::io::Result<Self> {
         use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
+        let file = mount_file(task, c"mounts")?;
+        // inotify accepts only a path. This fixed spelling supplies an optional
+        // hint, never table data. POLLPRI is armed on the pinned file first.
         let watch =
             inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK).ok().and_then(|fd| {
                 inotify::add_watch(
@@ -112,7 +116,7 @@ impl Monitor {
                 .ok()?;
                 Some(fd)
             });
-        Ok(Self { file: File::open("/proc/self/mounts")?, watch, epoch: epoch() })
+        Ok(Self { file, watch, epoch: epoch() })
     }
     fn changed(&self) -> std::io::Result<Change> {
         use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -436,9 +440,19 @@ fn table(
     bytes
 }
 
-fn read_procfs() -> std::io::Result<Vec<u8>> {
+fn mount_file(task: &File, name: &std::ffi::CStr) -> std::io::Result<File> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
+    let resolve = ResolveFlags::BENEATH
+        | ResolveFlags::NO_MAGICLINKS
+        | ResolveFlags::NO_SYMLINKS
+        | ResolveFlags::NO_XDEV;
+    Ok(crate::resolution::retry(|| openat2(task, name, flags, Mode::empty(), resolve))?.into())
+}
+
+fn read_procfs(task: &File) -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    File::open("/proc/self/mountinfo")?.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+    mount_file(task, c"mountinfo")?.take(MAX_MOUNT_TABLE + 1).read_to_end(&mut bytes)?;
     Ok(bytes)
 }
 /// Observe losses from completed mount snapshots. A lagged consumer must reload.
@@ -472,11 +486,13 @@ fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
         cache.retired = Some(previous.plan.1);
         discard_observations();
     }
-    const MAX: u64 = 8 * 1024 * 1024;
     for _ in 0..3 {
-        let monitor = Monitor::new()?;
-        let bytes = table(&mut cache, NATIVE.get().copied(), read_procfs)?;
-        if bytes.len() as u64 > MAX || !bytes.ends_with(b"\n") {
+        // Keep a single anchor for this generation. The native reader can
+        // satisfy the request without ever opening the fallback table.
+        let task = crate::resolution::proc_directory(c"self")?;
+        let monitor = Monitor::new(&task)?;
+        let bytes = table(&mut cache, NATIVE.get().copied(), || read_procfs(&task))?;
+        if bytes.len() as u64 > MAX_MOUNT_TABLE || !bytes.ends_with(b"\n") {
             return Err(std::io::Error::other("incomplete mount table"));
         }
         let plan = MountPlan::read(bytes.as_slice())?;
@@ -614,6 +630,25 @@ mod tests {
         assert_eq!(plan.lookup(&uri(b"/share/cache2/file")?), Some((MountedKind::Smb, 12)));
         Ok(())
     }
+    #[test]
+    fn mount_tables_use_one_proc_task_and_refuse_redirects() -> std::io::Result<()> {
+        let task = crate::resolution::proc_directory(c"self")?;
+        let monitor = Monitor::new(&task)?;
+        let bytes = read_procfs(&task)?;
+        assert!(
+            bytes.ends_with(b"\n") && bytes.len() as u64 <= MAX_MOUNT_TABLE,
+            "incomplete table"
+        );
+        assert!(!MountPlan::read(bytes.as_slice())?.0.is_empty(), "empty mount table");
+        assert_eq!(rustix::fs::fstatfs(&monitor.file)?.f_type, libc::PROC_SUPER_MAGIC);
+        for (name, code) in [(c"cwd", libc::ELOOP), (c"not-a-mount-table", libc::ENOENT)] {
+            assert_eq!(mount_file(&task, name).err().and_then(|e| e.raw_os_error()), Some(code));
+        }
+        let no_watch = Monitor { watch: None, epoch: epoch().wrapping_sub(1), ..monitor };
+        assert_ne!(no_watch.changed()?, Change::Stable, "lost invalidation without inotify");
+        Ok(())
+    }
+
     #[test]
     fn native_refresh_preserves_procfs_throttle() -> std::io::Result<()> {
         use std::time::{Duration, Instant};

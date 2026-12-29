@@ -29,12 +29,17 @@ fn source_path_moved(from: &Uri, expected: &Metadata) -> bool {
 pub(super) fn source_unchanged(from: &Uri, before: &Metadata, after: &Metadata) -> bool {
     unchanged(before, after) || (same_file_times(before, after) && source_path_moved(from, before))
 }
-fn same_content_fields(before: &Metadata, synced: &hics_fm_vfs::StatxLike) -> bool {
+pub(super) fn same_inode(before: &Metadata, synced: &hics_fm_vfs::StatxLike) -> bool {
     synced.local_identity.is_some_and(|id| {
         id.device_major == libc::major(before.dev())
             && id.device_minor == libc::minor(before.dev())
             && id.inode == before.ino()
-    }) && synced.size == Some(before.size())
+    })
+}
+
+fn same_content_fields(before: &Metadata, synced: &hics_fm_vfs::StatxLike) -> bool {
+    same_inode(before, synced)
+        && synced.size == Some(before.size())
         && synced.mtime.is_some_and(|time| {
             time.sec == before.mtime() && i64::from(time.nsec) == before.mtime_nsec()
         })

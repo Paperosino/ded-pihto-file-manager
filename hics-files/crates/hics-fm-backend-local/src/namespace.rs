@@ -141,24 +141,6 @@ impl ProcDirectory {
         rustix::path::DecInt::from_fd(file)
     }
 
-    // inotify accepts only a pathname. Check the kernel-generated link
-    // itself below the pinned table before handing off its numeric name.
-    pub(crate) fn watch_path(&self, dir: &File) -> io::Result<CString> {
-        use rustix::fs::{Mode, OFlags, ResolveFlags};
-        let name = Self::component(dir);
-        let link = confined(
-            self.descriptors()?,
-            name.as_str(),
-            OFlags::PATH | OFlags::NOFOLLOW,
-            Mode::empty(),
-            ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
-        )?;
-        if !File::from(link).metadata()?.is_symlink() || !dir.metadata()?.is_dir() {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
-        CString::new(format!("/proc/thread-self/fd/{}", name.as_str())).map_err(io::Error::other)
-    }
-
     pub(crate) fn publish(&self, file: &File, parent: &File, name: &CStr) -> io::Result<()> {
         use rustix::fs::{AtFlags, linkat};
         linkat(self.descriptors()?, Self::component(file), parent, name, AtFlags::SYMLINK_FOLLOW)?;
@@ -178,29 +160,51 @@ impl ProcDirectory {
         if original.kind != rustix::fs::FileType::RegularFile {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        let file = self.open_numeric(pin, writable)?;
-        if &PinIdentity::read(&file)? != original {
-            return Err(io::Error::from_raw_os_error(libc::ESTALE));
-        }
-        Ok(file)
+        verify_reopened(self.open_numeric(pin, writable)?, original)
     }
 
     fn open_numeric(&self, pin: &File, writable: bool) -> io::Result<File> {
-        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-        let name = Self::component(pin);
-        let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
-        let descriptors = self.descriptors()?;
-        let file = File::from(retry_resolution(|| {
-            openat2(
-                descriptors,
-                name.as_c_str(),
-                access | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY,
-                Mode::empty(),
-                ResolveFlags::empty(),
-            )
-        })?);
-        Ok(file)
+        // Even a direct reopen must reject a table inherited after fork.
+        self.descriptors()?;
+        open_admitted(pin, writable, Some(self))
     }
+}
+
+fn verify_reopened(file: File, original: &PinIdentity) -> io::Result<File> {
+    if &PinIdentity::read(&file)? != original {
+        return Err(io::Error::from_raw_os_error(libc::ESTALE));
+    }
+    Ok(file)
+}
+
+fn open_admitted(pin: &File, writable: bool, table: Option<&ProcDirectory>) -> io::Result<File> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+    match hics_fm_vfs::resolution::open_empty_path(pin, writable) {
+        Ok(file) => return Ok(file),
+        Err(rustix::io::Errno::INVAL) => {},
+        Err(error) => return Err(error.into()),
+    }
+
+    // Only kernels without empty-path reopen need the numeric procfs lookup.
+    let owned;
+    let table = if let Some(table) = table {
+        table
+    } else {
+        owned = ProcDirectory::open()?;
+        &owned
+    };
+    let descriptors = table.descriptors()?;
+    let (name, _link) = hics_fm_vfs::resolution::descriptor_link(descriptors, pin)?;
+    let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
+    Ok(File::from(retry_resolution(|| {
+        openat2(
+            descriptors,
+            name.as_c_str(),
+            access | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY,
+            Mode::empty(),
+            ResolveFlags::empty(),
+        )
+    })?))
 }
 
 impl<'a> ProcPin<'a> {
@@ -446,8 +450,7 @@ pub(crate) fn nonce() -> io::Result<[u8; 16]> {
 }
 
 /// Obtain a fresh file description without resolving the caller's pathname twice.
-/// Directory pins need no procfs. Linux has no AT_EMPTY_PATH for reopening a
-/// regular O_PATH fd: only the generated numeric component can be a magic link.
+/// Directory pins use dot. Regular pins need procfs only on older kernels.
 pub(crate) fn reopen_pin(pin: &File, writable: bool) -> io::Result<File> {
     let original = PinIdentity::read(pin)?;
     if original.kind == rustix::fs::FileType::Directory && !writable {
@@ -456,7 +459,7 @@ pub(crate) fn reopen_pin(pin: &File, writable: bool) -> io::Result<File> {
     if original.kind != rustix::fs::FileType::RegularFile {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    ProcDirectory::open()?.reopen_checked(pin, writable, &original)
+    verify_reopened(open_admitted(pin, writable, None)?, &original)
 }
 
 #[cfg(test)]
@@ -509,25 +512,6 @@ mod tests {
     }
 
     #[test]
-    fn watch_path_rejects_regular_targets_and_substituted_entries() -> io::Result<()> {
-        let root = tempfile::tempdir()?;
-        let dir = File::open(root.path())?;
-        let mut table = ProcDirectory::open()?;
-        assert!(
-            table.watch_path(&tempfile::tempfile()?).is_err(),
-            "a regular file must be rejected as a directory watch target"
-        );
-        table.watch_path(&dir)?;
-        fs::write(root.path().join(ProcDirectory::component(&dir)), b"foreign")?;
-        table.fd = dir.try_clone()?.into();
-        assert!(
-            table.watch_path(&dir).is_err(),
-            "a substituted entry must invalidate the watch path"
-        );
-        Ok(())
-    }
-
-    #[test]
     fn proc_directory_belongs_to_the_worker_and_rejects_stale_ownership() -> io::Result<()> {
         use std::os::unix::fs::MetadataExt;
         let root = tempfile::tempdir()?;
@@ -543,7 +527,6 @@ mod tests {
         // forking a multithreaded test runner.
         pinned.directory.process = 0;
         for result in [
-            pinned.directory.watch_path(&parent).map(|_| ()),
             pinned.path().map(|_| ()),
             pinned.publish(&parent, c"copy"),
             pinned.directory.reopen_regular(&file, false).map(|_| ()),
@@ -617,6 +600,17 @@ mod tests {
         let descriptors = ProcDirectory::open()?;
         let result = descriptors.reopen_checked(&file, true, &identity);
         assert_eq!(result.err().and_then(|e| e.raw_os_error()), Some(libc::ESTALE));
+        Ok(())
+    }
+
+    #[test]
+    fn fallback_rejects_numeric_symlink_outside_procfs() -> io::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let fake = File::open(temp.path())?;
+        let pin = tempfile::tempfile()?;
+        symlink("target", temp.path().join(ProcDirectory::component(&pin)))?;
+        let result = hics_fm_vfs::resolution::descriptor_link(&fake, &pin);
+        assert_eq!(result.err().map(|e| e.kind()), Some(io::ErrorKind::InvalidData));
         Ok(())
     }
 

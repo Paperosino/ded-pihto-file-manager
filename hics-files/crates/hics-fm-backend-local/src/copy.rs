@@ -27,6 +27,7 @@ mod admission;
 pub(crate) use buffered::write_chunk;
 use buffered::{invalid_buffer, stream_sparse_tail};
 mod privilege;
+mod reopen;
 mod source_check;
 mod targets;
 use transfer::TransferPaths;

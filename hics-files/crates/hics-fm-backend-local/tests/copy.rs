@@ -381,3 +381,41 @@ async fn portal_copy_uses_only_the_granted_inode() -> TestResult {
     hics_fm_test_fs::assert_absent!(other, "unexpected ungranted publication");
     Ok(())
 }
+
+/// REQ-SEC-061. Metadata warnings cannot turn a denied publication into success.
+#[tokio::test]
+async fn copy_owner_policy_respects_directory_permissions() -> TestResult {
+    assert_ne!(hics_fm_backend_local::linux::effective_uid(), 0, "ordinary account required");
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    let directory = root.path().join("etc");
+    std::fs::create_dir(&directory)?;
+    let sentinel = directory.join("existing");
+    let target = directory.join("new");
+    std::fs::write(&sentinel, b"unchanged")?;
+    std::fs::write(&source, b"payload")?;
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_owner = true;
+    options.allow_metadata_warnings = true;
+    std::fs::set_permissions(&directory, Permissions::from_mode(0o555))?;
+    let denied = LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await;
+    let mode = directory.metadata()?.mode() & 0o7777;
+    std::fs::set_permissions(&directory, Permissions::from_mode(0o700))?;
+    assert_eq!(mode, 0o555);
+    assert!(matches!(denied, Err(VfsError::PermissionDenied { .. })), "{denied:?}");
+    hics_fm_test_fs::assert_absent!(target);
+    assert_eq!(std::fs::read(&sentinel)?, b"unchanged");
+    assert_eq!(std::fs::read_dir(&directory)?.count(), 1);
+
+    let receipt =
+        LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
+    assert!(
+        !receipt.warnings.owner_denied,
+        "copy into writable directory reported owner denial for {target:?}"
+    );
+    assert_eq!(target.metadata()?.uid(), source.metadata()?.uid());
+    assert_eq!(std::fs::read(target)?, b"payload");
+    assert_eq!(std::fs::read(sentinel)?, b"unchanged");
+    assert_eq!(std::fs::read_dir(directory)?.count(), 2);
+    Ok(())
+}

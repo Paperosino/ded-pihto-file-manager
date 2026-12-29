@@ -1,7 +1,7 @@
 //! Two-phase rename of portable tags below a user-selected local directory.
 //! Only individual inode changes are atomic. Callers journal each admission.
 use crate::{Error, Result, cache, codec, file};
-use rustix::fs::{self, Mode, OFlags, ResolveFlags};
+use rustix::fs::{self, OFlags, ResolveFlags};
 use std::{
     collections::HashSet,
     ffi::OsStr,
@@ -12,10 +12,7 @@ use std::{
 
 const FIELD: &str = "user.xdg.tags";
 const LIMIT: usize = 100_000;
-const FLAGS: ResolveFlags = ResolveFlags::NO_MAGICLINKS
-    .union(ResolveFlags::NO_SYMLINKS)
-    .union(ResolveFlags::NO_XDEV)
-    .union(ResolveFlags::BENEATH);
+const FLAGS: ResolveFlags = file::WALK.union(ResolveFlags::NO_XDEV);
 type Stamp = (u64, u64, i64, i64);
 
 struct Change {
@@ -27,6 +24,7 @@ struct Change {
 /// Frozen candidate set. Never generated from the limited UI projection.
 pub struct Plan {
     path: PathBuf,
+    target: file::Target<'static>,
     root: File,
     changes: Vec<Change>,
     scanned: usize,
@@ -48,9 +46,11 @@ impl Plan {
             return Err(Error::Invalid("identical tag names"));
         }
         let old = codec::key(old);
+        let target = file::Target::new(path)?.into_owned();
         let mut plan = Self {
             path: path.to_owned(),
-            root: directory(path)?,
+            root: target.directory()?,
+            target,
             changes: Vec::new(),
             scanned: 0,
             skipped: 0,
@@ -59,15 +59,8 @@ impl Plan {
         let mut queue = vec![PathBuf::from(".")];
         let mut budget = 32_usize * 1024 * 1024;
         while let Some(folder) = queue.pop() {
-            let dir = hics_fm_vfs::resolution::retry(|| {
-                fs::openat2(
-                    &plan.root,
-                    &folder,
-                    OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC,
-                    Mode::empty(),
-                    FLAGS,
-                )
-            })?;
+            let dir =
+                file::open_at(&plan.root, &folder, OFlags::DIRECTORY | OFlags::RDONLY, FLAGS)?;
             for entry in fs::Dir::read_from(&dir)? {
                 let entry = entry?;
                 let name = entry.file_name().to_bytes();
@@ -105,7 +98,7 @@ impl Plan {
                         .ok_or(Error::Invalid("tag plan too large"))?;
                     queue.push(relative.clone());
                 }
-                let pinned = file::reopen(held)?;
+                let pinned = file::reopen(&plan.root, &relative, held, FLAGS)?;
                 let Some(before) = file::read(&pinned, FIELD)? else { continue };
                 let Some(after) = replacement(&before, &old, new)? else { continue };
                 budget = budget
@@ -129,17 +122,10 @@ impl Plan {
     pub fn paths(&self) -> impl ExactSizeIterator<Item = PathBuf> + '_ {
         self.changes.iter().map(|item| self.path.join(&item.relative))
     }
-    fn verify_root(&self) -> Result<()> {
-        let current = directory(&self.path)?.metadata()?;
-        let root = self.root.metadata()?;
-        if (root.dev(), root.ino()) != (current.dev(), current.ino()) {
-            return Err(Error::Conflict);
-        }
-        Ok(())
-    }
     fn check(&self, item: &Change) -> Result<File> {
-        self.verify_root()?;
-        let pinned = file::reopen(child(&self.root, &item.relative)?)?;
+        self.target.confirm(&self.root)?;
+        let held = child(&self.root, &item.relative)?;
+        let pinned = file::reopen(&self.root, &item.relative, held, FLAGS)?;
         if stamp(&pinned.metadata()?) != item.expected
             || file::read(&pinned, FIELD)?.as_ref() != Some(&item.before)
         {
@@ -175,7 +161,7 @@ impl Plan {
         self.check(item)?;
         file::write(&file, FIELD, Some(&item.before), &item.after)?;
         let verify = || -> Result<()> {
-            self.verify_root()?;
+            self.target.confirm(&self.root)?;
             let after = file.metadata()?;
             let named = child(&self.root, &item.relative)?.metadata()?;
             if stamp(&named) != stamp(&after) {
@@ -197,22 +183,8 @@ fn stamp(m: &Metadata) -> Stamp {
     (m.dev(), m.ino(), m.ctime(), m.ctime_nsec())
 }
 
-fn directory(path: &Path) -> Result<File> {
-    if !path.is_absolute() || path.components().any(|c| c == std::path::Component::ParentDir) {
-        return Err(Error::Invalid("absolute directory without parent traversal required"));
-    }
-    Ok(hics_fm_vfs::resolution::endpoint(path, OFlags::DIRECTORY | OFlags::RDONLY)?)
-}
 fn child(dir: &File, relative: &Path) -> Result<File> {
-    Ok(File::from(hics_fm_vfs::resolution::retry(|| {
-        fs::openat2(
-            dir,
-            relative,
-            OFlags::PATH | OFlags::CLOEXEC | OFlags::NOFOLLOW,
-            Mode::empty(),
-            FLAGS,
-        )
-    })?))
+    file::open_at(dir, relative, OFlags::PATH, FLAGS)
 }
 /// Keep unrelated tokens byte-for-byte, including whitespace and backslashes.
 fn replacement(raw: &str, old: &str, new: &str) -> Result<Option<String>> {

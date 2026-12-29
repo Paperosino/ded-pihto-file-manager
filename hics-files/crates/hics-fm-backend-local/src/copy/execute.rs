@@ -1,9 +1,10 @@
 use super::*;
+use std::ffi::CStr;
 
 struct WindowTarget<'a> {
     root: &'a File,
     parent: &'a [u8],
-    name: CString,
+    name: &'a CStr,
     fd: &'a File,
     identity: hics_fm_vfs::LocalIdentity,
     descriptors: &'a mut Option<crate::namespace::ProcDirectory>,
@@ -43,7 +44,7 @@ fn window_source(root: &File, from: &Uri, context: &OpContext) -> Result<File, V
 }
 
 pub(super) fn private_window(
-    files: Vec<(Uri, Uri, CString)>,
+    files: Vec<(Uri, targets::Destination)>,
     context: &OpContext,
     mut checkpoint: impl FnMut(Checkpoint),
 ) -> Result<Vec<Result<CopyReceipt, VfsError>>, VfsError> {
@@ -61,7 +62,18 @@ pub(super) fn private_window(
     let mut results = Vec::with_capacity(files.len());
     let root = crate::namespace::open(b"/", parent)?;
     let mut descriptors = None;
-    for (from, to, name) in files {
+    let mut component = Vec::with_capacity(256);
+    for (from, to) in files {
+        component.clear();
+        component.extend_from_slice(to.name());
+        component.push(0);
+        let name = match CStr::from_bytes_with_nul(&component) {
+            Ok(name) => name,
+            Err(error) => {
+                results.push(Err(VfsError::InvalidInput(error.to_string())));
+                break;
+            },
+        };
         // Only this window derives its expectation from this same live handle.
         // Its inode and mount stay pinned across renames. The path does not.
         let target = WindowTarget {
@@ -74,7 +86,7 @@ pub(super) fn private_window(
         };
         let result = execute(
             &from,
-            &to,
+            to.uri(),
             CopyFileOptions::private_data(),
             None,
             context,
@@ -161,13 +173,15 @@ fn execute(
     }
     let root = window.as_ref().map(|target| target.root);
     let mut single = None;
+    let owned_name;
     let (target_parent, target_name, verified, slot) = match window {
         Some(target) => {
             (target.parent, target.name, Some((target.fd, target.identity)), target.descriptors)
         },
         None => {
             let (parent, name) = crate::namespace::split(to)?;
-            (parent, name, None, &mut single)
+            owned_name = name;
+            (parent, owned_name.as_c_str(), None, &mut single)
         },
     };
     let pinned = match root {
@@ -219,20 +233,8 @@ fn execute(
         .map_err(|_| VfsError::InvalidInput("file exceeds signed offset range".into()))?;
     checkpoint(Checkpoint::SourcePinned);
     context.blocking_copy_step()?;
-    // This trusted proc path reopens the already pinned regular inode, not the user path.
-    // Open lazily to keep cancellation and per-file failure ordering. The
-    // window never caches a numeric component, source path or source identity.
-    let descriptors = match slot {
-        Some(dir) => dir,
-        None => slot.insert(
-            crate::namespace::ProcDirectory::open().map_err(|e| VfsError::from_io(e, from))?,
-        ),
-    };
-    let (source, fresh) = match observation {
-        Some(checked) => checked.reopen(descriptors, same_local_mount),
-        None => descriptors.reopen_regular(&pinned, false).map(|file| (file, None)),
-    }
-    .map_err(|e| VfsError::from_io(e, from))?;
+    let (source, fresh) = reopen::source(&pinned, &initial, observation, same_local_mount, slot)
+        .map_err(|e| VfsError::from_io(e, from))?;
     checkpoint(Checkpoint::SourceOpened);
     context.check()?;
     // REQ-META-042: never reuse the pin or a cached observation. Only a
@@ -293,7 +295,7 @@ fn execute(
             crate::space_mode::for_space(initial.size(), space)
         },
     };
-    let map_target = |e| crate::name_policy::leaf_error(e, target, target_name.as_bytes(), to);
+    let map_target = |e| crate::name_policy::leaf_error(e, target, target_name.to_bytes(), to);
     let owned_sync;
     let sync_directory = if options.strict_durability && shared.is_some() {
         Some(target)
@@ -320,7 +322,7 @@ fn execute(
         context.check()?;
         opened(
             target,
-            &target_name,
+            target_name,
             libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC,
             0o600,
         )
@@ -474,25 +476,32 @@ fn execute(
         }
         checkpoint(Checkpoint::DataComplete);
         context.blocking_copy_step()?;
-        // A regular-looking stream can report size zero while yielding data (some
-        // virtual/FUSE files). Never publish a truncated fixed-size snapshot as success.
-        let mut trailing = [0; 1];
-        loop {
-            context.blocking_copy_step()?;
-            match source.read_at(&mut trailing, initial.size()) {
-                Ok(0) => break,
-                Ok(_) => return Err(VfsError::SourceChanged { uri: from.clone() }),
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {},
-                Err(error) => return Err(VfsError::from_io(error, from)),
+        // A whole-file clone on the same admitted native mount preserves EOF.
+        // verify_private_stage checks its untruncated length below, and the
+        // source size is rechecked both here and before publication. Keep the
+        // byte probe for streams (including FUSE) and all other transfers.
+        if !(private_stage && same_local_mount && cloned) {
+            let mut trailing = [0; 1];
+            loop {
+                context.blocking_copy_step()?;
+                match source.read_at(&mut trailing, initial.size()) {
+                    Ok(0) => break,
+                    Ok(_) => return Err(VfsError::SourceChanged { uri: from.clone() }),
+                    Err(error) if error.kind() == io::ErrorKind::Interrupted => {},
+                    Err(error) => return Err(VfsError::from_io(error, from)),
+                }
             }
         }
-        if !source_unchanged(
-            from,
-            before,
-            &source.metadata().map_err(|e| VfsError::from_io(e, from))?,
-        ) {
-            return Err(VfsError::SourceChanged { uri: from.clone() });
-        }
+        let check_source = || {
+            let current = source.metadata().map_err(|e| VfsError::from_io(e, from))?;
+            if !source_unchanged(from, before, &current) {
+                return Err(VfsError::SourceChanged { uri: from.clone() });
+            }
+            Ok(())
+        };
+        // A later rename can explain a ctime change after a writer restores
+        // size and mtime. Reject changes visible now, even for private clones.
+        check_source()?;
         // Ownership is applied before xattrs/ACL and before the final mode. `chown`
         // clears S_ISUID/S_ISGID and may clear capability xattrs, so it must precede
         // both the final chmod and the metadata snapshot publication (REQ-META-057/075).
@@ -535,13 +544,7 @@ fn execute(
         warnings.owner_denied |= owner_denied;
         warnings.nfs_server_denied |= owner_denied && crate::copy_metadata::nfs_target(&output);
         warnings.special_bits_cleared |= special_bits_cleared;
-        if !source_unchanged(
-            from,
-            before,
-            &source.metadata().map_err(|e| VfsError::from_io(e, from))?,
-        ) {
-            return Err(VfsError::SourceChanged { uri: from.clone() });
-        }
+        check_source()?;
         let observed = if private_stage {
             let snapshot = verify_private_stage(&output, initial.size(), |permissions| {
                 output.set_permissions(permissions)
@@ -657,10 +660,10 @@ fn execute(
         // A deadline or cancellation observed here still precedes publication.
         context.check()?;
         verify_parent()?;
-        let via_proc = || descriptors.publish(&output, target, &target_name);
+        let mut via_proc = || reopen::table(slot)?.publish(&output, target, target_name);
         if named_stage.is_none() {
             use rustix::fs::{AtFlags, linkat};
-            let link = linkat(&output, c"", target, target_name.as_c_str(), AtFlags::EMPTY_PATH);
+            let link = linkat(&output, c"", target, target_name, AtFlags::EMPTY_PATH);
             finish_anonymous_link(link, via_proc)
         } else {
             via_proc()
@@ -818,9 +821,16 @@ mod tests {
     }
 
     #[test]
-    fn private_window_stops_at_open_without_publishing_changed_or_cancelled_sources()
+    fn private_window_stops_without_publishing_changed_or_cancelled_sources()
     -> Result<(), Box<dyn std::error::Error>> {
-        for cancel in [false, true] {
+        for (point, cancel) in [
+            (Checkpoint::SourceOpened, false),
+            (Checkpoint::SourceOpened, true),
+            (Checkpoint::DataComplete, false),
+            (Checkpoint::DataComplete, true),
+            (Checkpoint::MetadataApplied, false),
+            (Checkpoint::MetadataApplied, true),
+        ] {
             let root = tempfile::tempdir()?;
             let dst = root.path().join("dst");
             let src = root.path().join("source");
@@ -829,11 +839,13 @@ mod tests {
             let mut context = OpContext::new(hics_fm_core::DirGeneration(1));
             context.batch_directory = Some((uri(&dst)?, Arc::new(File::open(&dst)?)));
             let to = uri(&dst.join("target"))?;
-            let (_, leaf) = crate::namespace::split(&to)?;
+            let (_, target) = targets::Destination::split(&to)?;
             let mut triggered = false;
+            let mut reached_mode = false;
             let mut change = Ok(());
-            let results = private_window(vec![(uri(&src)?, to, leaf)], &context, |step| {
-                if step == Checkpoint::SourceOpened {
+            let results = private_window(vec![(uri(&src)?, target)], &context, |step| {
+                reached_mode |= step == Checkpoint::ModeApplied;
+                if step == point {
                     triggered = true;
                     if cancel {
                         context.cancellation.cancel();
@@ -843,25 +855,63 @@ mod tests {
                 }
             })?;
             change?;
-            assert!(triggered, "the copy must reach the open hook");
+            assert!(triggered, "the copy must reach {point:?}");
+            assert!(!reached_mode, "the copy must stop before mode verification");
             if cancel {
                 assert!(
                     matches!(results.as_slice(), [Err(VfsError::Cancelled)]),
-                    "cancellation at open must yield one cancelled result"
+                    "cancellation at {point:?} must yield one cancelled result"
                 );
                 assert_eq!(fs::read(&src)?, b"before");
             } else {
                 assert!(
                     matches!(results.as_slice(), [Err(VfsError::SourceChanged { .. })]),
-                    "a source change at open must yield one source change error"
+                    "a source change at {point:?} must yield one source change error"
                 );
                 assert_eq!(fs::read(&src)?, b"longer replacement");
             }
             assert!(
                 fs::read_dir(dst)?.next().is_none(),
-                "aborting at open must leave the destination empty"
+                "aborting at {point:?} must leave the destination empty"
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn private_window_rejects_growth_before_rename_can_hide_it()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let dst = root.path().join("dst");
+        let src = root.path().join("source");
+        let moved = root.path().join("moved");
+        fs::create_dir(&dst)?;
+        fs::write(&src, b"before")?;
+        let modified = fs::metadata(&src)?.modified()?;
+        let mut context = OpContext::new(hics_fm_core::DirGeneration(1));
+        context.batch_directory = Some((uri(&dst)?, Arc::new(File::open(&dst)?)));
+        let to = uri(&dst.join("target"))?;
+        let (_, target) = targets::Destination::split(&to)?;
+        let mut change = Ok(());
+        let mut reached_owner = false;
+        let results = private_window(vec![(uri(&src)?, target)], &context, |step| match step {
+            Checkpoint::DataComplete => change = fs::write(&src, b"edited and longer"),
+            Checkpoint::OwnerResolved if change.is_ok() => {
+                reached_owner = true;
+                change = fs::write(&src, b"edited")
+                    .and_then(|()| File::open(&src)?.set_modified(modified))
+                    .and_then(|()| fs::rename(&src, &moved));
+            },
+            _ => {},
+        })?;
+        change?;
+        assert_eq!(fs::read_dir(dst)?.count(), 0, "published a stale clone");
+        assert!(
+            matches!(results.as_slice(), [Err(VfsError::SourceChanged { .. })]),
+            "growth must abort the copy"
+        );
+        assert!(!reached_owner, "source growth escaped the data checkpoint");
+        assert_eq!(fs::read(src)?, b"edited and longer");
         Ok(())
     }
 
@@ -881,8 +931,8 @@ mod tests {
             let src = root.path().join(&name);
             fs::write(&src, [n; 4096])?;
             let to = uri(&dst.join(&name))?;
-            let (_, leaf) = crate::namespace::split(&to)?;
-            files.push((uri(&src)?, to, leaf));
+            let (_, target) = targets::Destination::split(&to)?;
+            files.push((uri(&src)?, target));
         }
         let mut current = 0;
         let mut swap = Ok(());
@@ -930,8 +980,8 @@ mod tests {
             (local.as_path(), "last"),
         ] {
             let to = uri(&dst.join(name))?;
-            let (_, leaf) = crate::namespace::split(&to)?;
-            files.push((uri(src)?, to, leaf));
+            let (_, target) = targets::Destination::split(&to)?;
+            files.push((uri(src)?, target));
         }
         let results = private_window(files, &context, |_| {})?;
         assert!(
@@ -967,8 +1017,8 @@ mod tests {
                 let src = root.path().join(name);
                 fs::write(&src, name)?;
                 let to = uri(&dst.join(name))?;
-                let (_, leaf) = crate::namespace::split(&to)?;
-                files.push((uri(&src)?, to, leaf));
+                let (_, target) = targets::Destination::split(&to)?;
+                files.push((uri(&src)?, target));
             }
             let mut stages = 0;
             let mut replaced = Ok(());

@@ -14,14 +14,6 @@ fn unsupported(e: &Error) -> bool {
 fn stamp(m: &Metadata) -> (i64, i64, u64) {
     (m.ctime(), m.ctime_nsec(), m.size())
 }
-fn confirm(path: &Path, file: &File) -> Result<Metadata> {
-    let held = file.metadata()?;
-    let named = path.symlink_metadata()?;
-    if (held.dev(), held.ino()) != (named.dev(), named.ino()) {
-        return Err(Error::Conflict);
-    }
-    Ok(held)
-}
 /// # Errors: returns an error when the operation fails.
 /// Enumerate extended attribute names without disclosing their values.
 pub fn names(path: &Path) -> Result<Value> {
@@ -92,7 +84,8 @@ fn access(
     snapshot: Option<&Value>,
     admit: impl FnOnce(&Metadata) -> Result<()>,
 ) -> Result<Value> {
-    let file = file::pin(path)?;
+    let target = file::Target::new(path)?;
+    let file = target.pin()?;
     let held = file.metadata()?;
     if expected.is_some_and(|expected| {
         expected != (libc::major(held.dev()), libc::minor(held.dev()), held.ino())
@@ -101,7 +94,7 @@ fn access(
     }
     let mut db = cache::open(dir)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let before = confirm(path, &file)?;
+    let before = target.confirm(&file)?;
     let mut written = false;
     let result = (|| -> Result<Value> {
         let mut values = serde_json::Map::new();
@@ -170,7 +163,7 @@ fn access(
         if pending.is_some() {
             admit(&before)?;
         }
-        if stamp(&confirm(path, &file)?) != stamp(&before) {
+        if stamp(&target.confirm(&file)?) != stamp(&before) {
             return Err(Error::Conflict);
         }
         if let Some((key, old, next, true)) = &pending {
@@ -188,7 +181,7 @@ fn access(
                 Err(e) => return Err(e),
             }
         }
-        let after = confirm(path, &file)?;
+        let after = target.confirm(&file)?;
         if !written && after.created().is_err() && after.ctime_nsec() == 0 && change.is_some() {
             return Err(Error::Invalid("no stable identity for cache-only metadata"));
         }
@@ -209,7 +202,7 @@ fn access(
             }
             cache::put(&tx, &after, key, &text, portable)?;
         }
-        if stamp(&confirm(path, &file)?) != stamp(&after) {
+        if stamp(&target.confirm(&file)?) != stamp(&after) {
             return Err(Error::Conflict);
         }
         tx.commit()?;
@@ -235,14 +228,9 @@ fn access(
 /// # Errors: returns an error when the operation fails.
 /// Resolve tag colors from an explicit TOML file without modifying file attributes.
 pub fn tag_colors(path: &Path, tags: &[Value]) -> Result<Vec<Value>> {
-    use std::{io::Read, os::unix::fs::OpenOptionsExt};
+    use std::io::Read;
     let mut text = String::new();
-    File::options()
-        .read(true)
-        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
-        .open(path)?
-        .take(65537)
-        .read_to_string(&mut text)?;
+    file::pin(path)?.take(65537).read_to_string(&mut text)?;
     if text.len() > 65536 {
         return Err(Error::Invalid("tag palette exceeds 64 KiB"));
     }
@@ -272,9 +260,10 @@ pub fn tag_colors(path: &Path, tags: &[Value]) -> Result<Vec<Value>> {
 /// Read only the portable tags. Keep the descriptor so callers can bind a hit
 /// to the same object without reopening its pathname or populating the cache.
 pub fn portable_tags(path: &Path) -> Result<(File, Vec<String>)> {
-    let file = file::pin(path)?;
+    let target = file::Target::new(path)?;
+    let file = target.pin()?;
     let tags = file::read(&file, "user.xdg.tags")?;
-    confirm(path, &file)?;
+    target.confirm(&file)?;
     Ok((file, tags.as_deref().map(codec::tags).unwrap_or_default()))
 }
 
@@ -312,6 +301,63 @@ mod tests {
     }
 
     use super::*;
+    #[test]
+    fn inspected_edit_rejects_redirect_to_same_inode() -> Result<()> {
+        use std::{fs, os::unix::fs::symlink};
+        let tmp = tempfile::tempdir()?;
+        let cache_dir = tmp.path().join("cache");
+        let parent = tmp.path().join("parent");
+        let moved = tmp.path().join("moved");
+        fs::create_dir(&parent)?;
+        let path = parent.join("selected");
+        fs::write(&path, b"unchanged")?;
+        let held = file::pin(&path)?;
+        let key = "user.hics.comment";
+        file::write(&held, key, None, "before")?;
+        let m = held.metadata()?;
+        let identity = (libc::major(m.dev()), libc::minor(m.dev()), m.ino());
+        let snapshot = inspect(&cache_dir, &path, identity)?;
+        let mut admitted = false;
+        let result =
+            edit_inspected(&cache_dir, &path, ("comment", "after"), identity, &snapshot, |_| {
+                admitted = true;
+                fs::rename(&parent, &moved)?;
+                symlink(&moved, &parent)?;
+                Ok(())
+            });
+        assert!(admitted, "the race must occur during admission");
+        assert!(matches!(result, Err(Error::Conflict)), "redirect accepted: {result:?}");
+        assert_eq!(file::read(&held, key)?.as_deref(), Some("before"));
+        let db = cache::open(&cache_dir)?;
+        assert_eq!(cache::get(&db, &m, key)?, Some(("before".to_owned(), true)));
+        Ok(())
+    }
+
+    #[test]
+    fn palette_refuses_redirected_ancestor_and_leaf() -> Result<()> {
+        use std::{fs, os::unix::fs::symlink};
+        let tmp = tempfile::tempdir()?;
+        let dir = tmp.path().join("config");
+        fs::create_dir(&dir)?;
+        let file = dir.join("tags.toml");
+        fs::write(&file, "[tags.work]\ncolor = 'blue'\n")?;
+        let tags = [json!("work")];
+        assert_eq!(tag_colors(&file, &tags)?, [json!("blue")]);
+        let alias = tmp.path().join("alias");
+        symlink(&dir, &alias)?;
+        assert!(
+            tag_colors(&alias.join("tags.toml"), &tags).is_err(),
+            "palette lookup followed the parent symlink {alias:?}"
+        );
+        let link = dir.join("link");
+        symlink(&file, &link)?;
+        assert!(
+            tag_colors(&link, &tags).is_err(),
+            "palette lookup followed the leaf symlink {link:?}"
+        );
+        Ok(())
+    }
+
     #[test]
     fn replacement_during_admission_does_not_receive_a_tag() -> Result<()> {
         let root = tempfile::tempdir()?;

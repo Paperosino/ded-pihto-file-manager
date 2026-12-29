@@ -5,40 +5,116 @@ use rustix::{
     fs::{self, Mode, OFlags, ResolveFlags, XattrFlags},
     io::Errno,
 };
-use std::{fs::File, path::Path};
+use std::{
+    borrow::Cow,
+    fs::{File, Metadata},
+    os::unix::fs::MetadataExt,
+    path::{Component, Path},
+};
 
-/// # Errors: returns an error when the operation fails.
-pub(crate) fn pin(path: &Path) -> Result<File> {
-    if !path.is_absolute() {
-        return Err(Error::Invalid("absolute path required"));
-    }
-    let held = resolution::endpoint(path, OFlags::PATH | OFlags::NOFOLLOW)?;
-    reopen(held)
+pub(crate) const WALK: ResolveFlags =
+    ResolveFlags::BENEATH.union(ResolveFlags::NO_MAGICLINKS).union(ResolveFlags::NO_SYMLINKS);
+
+/// Keep the namespace entry across admission. A pinned parent alone cannot
+/// detect a redirect of an ancestor back to the original directory.
+pub(crate) struct Target<'a> {
+    root: File,
+    relative: Cow<'a, Path>,
 }
 
-/// # Errors: returns an error when the operation fails.
-pub(crate) fn reopen(held: File) -> Result<File> {
+impl<'a> Target<'a> {
+    pub(crate) fn new(path: &'a Path) -> Result<Self> {
+        let relative =
+            path.strip_prefix("/").map_err(|_| Error::Invalid("absolute path required"))?;
+        if relative.components().any(|c| c == Component::ParentDir) {
+            return Err(Error::Invalid("parent traversal"));
+        }
+        let relative = if relative.as_os_str().is_empty() { Path::new(".") } else { relative };
+        let root = resolution::endpoint(Path::new("/"), OFlags::PATH | OFlags::DIRECTORY)?;
+        Ok(Self { root, relative: Cow::Borrowed(relative) })
+    }
+
+    pub(crate) fn into_owned(self) -> Target<'static> {
+        Target { root: self.root, relative: Cow::Owned(self.relative.into_owned()) }
+    }
+
+    pub(crate) fn directory(&self) -> Result<File> {
+        open_at(&self.root, &self.relative, OFlags::DIRECTORY | OFlags::RDONLY, WALK)
+    }
+
+    fn lookup(&self) -> Result<File> {
+        open_at(&self.root, &self.relative, OFlags::PATH, WALK)
+    }
+
+    pub(crate) fn pin(&self) -> Result<File> {
+        reopen(&self.root, &self.relative, self.lookup()?, WALK)
+    }
+
+    pub(crate) fn confirm(&self, file: &File) -> Result<Metadata> {
+        let named = match self.lookup() {
+            Err(Error::Io(e))
+                if matches!(e.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP)) =>
+            {
+                return Err(Error::Conflict);
+            },
+            other => other?,
+        };
+        same_file(file, &named)
+    }
+}
+
+pub(crate) fn pin(path: &Path) -> Result<File> {
+    Target::new(path)?.pin()
+}
+
+pub(crate) fn same_file(file: &File, named: &File) -> Result<Metadata> {
+    use rustix::fs::{AtFlags, StatxFlags};
+    let mount = |fd: &File| -> Result<u64> {
+        let id = StatxFlags::MNT_ID;
+        let info = fs::statx(fd, c"", AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC, id)?;
+        if info.stx_mask & id.bits() == 0 {
+            return Err(Error::Invalid("missing mount identity"));
+        }
+        Ok(info.stx_mnt_id)
+    };
+    let held = file.metadata()?;
+    let current = named.metadata()?;
+    if held.file_type() != current.file_type()
+        || (held.dev(), held.ino()) != (current.dev(), current.ino())
+        || mount(file)? != mount(named)?
+    {
+        return Err(Error::Conflict);
+    }
+    Ok(held)
+}
+
+pub(crate) fn open_at(dir: &File, name: &Path, flags: OFlags, walk: ResolveFlags) -> Result<File> {
+    Ok(File::from(resolution::retry(|| {
+        fs::openat2(dir, name, flags | OFlags::CLOEXEC | OFlags::NOFOLLOW, Mode::empty(), walk)
+    })?))
+}
+
+// O_PATH cannot service flistxattr. Acquire the readable fd under the same
+// lookup restrictions, retaining the probe until identity has been compared.
+pub(crate) fn reopen(dir: &File, name: &Path, held: File, walk: ResolveFlags) -> Result<File> {
     let meta = held.metadata()?;
-    if !meta.is_file() && !meta.is_dir() {
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY;
+    if meta.is_dir() {
+        return open_at(
+            &held,
+            Path::new("."),
+            flags | OFlags::DIRECTORY,
+            WALK | ResolveFlags::NO_XDEV,
+        );
+    }
+    if !meta.is_file() {
         return Err(Error::Invalid("regular file or directory required"));
     }
-    if meta.is_file() {
-        return Ok(resolution::read_pin(&held)?);
-    }
-    let file = resolution::retry(|| {
-        fs::openat2(
-            &held,
-            c".",
-            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NONBLOCK | OFlags::CLOEXEC,
-            Mode::empty(),
-            ResolveFlags::BENEATH
-                | ResolveFlags::NO_MAGICLINKS
-                | ResolveFlags::NO_SYMLINKS
-                | ResolveFlags::NO_XDEV,
-        )
-    })?;
-    Ok(file.into())
+    let file = open_at(dir, name, flags, walk)?;
+    same_file(&held, &file)?;
+    Ok(file)
 }
+
 /// # Errors: returns an error when the operation fails.
 pub(crate) fn read(file: &File, key: &str) -> Result<Option<String>> {
     let mut buffer = vec![0; 65536];
@@ -123,11 +199,73 @@ mod tests {
             pin(&root.join("../root/original")).is_err(),
             "Pinning must reject parent directory traversal"
         );
-        let held = resolution::endpoint(&path, OFlags::PATH)?;
+        let target = Target::new(&path)?;
+        let held = target.lookup()?;
+        let readable = target.pin()?;
         disk::rename(&path, root.join("saved"))?;
         disk::write(&path, b"replacement")?;
-        assert_eq!(reopen(held)?.metadata()?.ino(), original.metadata()?.ino());
+        assert_eq!(readable.metadata()?.ino(), original.metadata()?.ino());
+        assert!(
+            matches!(target.confirm(&readable), Err(Error::Conflict)),
+            "confirmation missed the replacement at {path:?}"
+        );
+        assert!(
+            matches!(reopen(&target.root, &target.relative, held, WALK), Err(Error::Conflict)),
+            "reopening the pinned inode accepted a replacement at {path:?}"
+        );
         assert_eq!(pin(&root)?.metadata()?.ino(), disk::metadata(root)?.ino());
+        Ok(())
+    }
+
+    #[test]
+    fn xattr_names_stay_on_held_file_and_directory() -> Result<()> {
+        use std::{fs as disk, os::unix::fs::symlink};
+        for directory in [false, true] {
+            let tmp = tempfile::tempdir()?;
+            let path = tmp.path().join("item");
+            let saved = tmp.path().join("saved");
+            if directory {
+                disk::create_dir(&path)?;
+            } else {
+                disk::write(&path, b"original")?;
+            }
+            let held = pin(&path)?;
+            write(&held, "user.hics.marker", None, "before")?;
+            disk::rename(&path, &saved)?;
+            symlink(&saved, &path)?;
+            assert!(crate::names(&path).is_err(), "followed symlink");
+            disk::remove_file(&path)?;
+            disk::write(&path, b"replacement")?;
+            assert!(
+                names(&held)?.iter().any(|key| key == b"user.hics.marker"),
+                "held inode lost its marker after rename to {saved:?} (directory={directory})"
+            );
+            assert_eq!(read(&pin(&path)?, "user.hics.marker")?, None);
+            let dangling = tmp.path().join("dangling");
+            symlink(tmp.path().join("missing"), &dangling)?;
+            assert!(crate::names(&dangling).is_err(), "accepted dangling link");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn proc_descriptor_is_not_a_metadata_path() -> Result<()> {
+        use std::os::fd::AsRawFd;
+        let tmp = tempfile::tempdir()?;
+        let path = tmp.path().join("held");
+        let file = File::options().read(true).write(true).create_new(true).open(&path)?;
+        let alias = format!("/proc/{}/fd/{}", std::process::id(), file.as_raw_fd());
+        let alias = Path::new(&alias);
+        assert!(alias.symlink_metadata()?.is_symlink(), "missing procfs fixture");
+        assert!(
+            crate::names(alias).is_err(),
+            "xattr listing accepted the procfs descriptor {alias:?}"
+        );
+        assert!(
+            crate::edit(tmp.path(), alias, ("comment", "wrong"), |_| Ok(())).is_err(),
+            "comment edit accepted the procfs descriptor {alias:?}"
+        );
+        assert_eq!(read(&file, "user.hics.comment")?, None);
         Ok(())
     }
 

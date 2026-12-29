@@ -1,6 +1,6 @@
 //! Linux shallow inotify, bounded registration and cancellation-aware reactor waits.
 mod recursive;
-use crate::{LocalBackend, namespace::ProcDirectory};
+use crate::{LocalBackend, inotify::PrivateCwd};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{
     OpContext, RescanReason, VfsError, WatchEvent, WatchMode, WatchSubscription, Watcher,
@@ -301,12 +301,11 @@ fn watch_with_budget(
         let native = crate::blocking::run(context.clone(), move || {
             let target = observed;
             let dir = pin_root(&target)?;
-            let proc = ProcDirectory::open().map_err(|e| VfsError::from_io(e, &target))?;
             let mark = recursive::reserve().ok_or_else(|| {
                 VfsError::from_io(io::Error::from_raw_os_error(libc::ENOSPC), &target)
             })?;
             let fd = instance(&target)?;
-            let wd = add(&fd, &proc, &dir, &target)?;
+            let wd = register(&fd, &dir, &target)?;
             Ok(Native { fd, wd, _permit: permit, marks: vec![mark] })
         })
         .await;
@@ -346,17 +345,8 @@ fn pin_root(target: &Uri) -> Result<std::fs::File, VfsError> {
         .map_err(|e| VfsError::from_io(e, target))
 }
 
-// Linux inotify_add_watch has no dirfd or AT_EMPTY_PATH argument. Keep a
-// verified thread-local procfs directory and the actual target descriptor
-// borrowed for the call. Only this decimal fd reaches the path-only API.
-fn add(
-    fd: &OwnedFd,
-    proc: &ProcDirectory,
-    dir: &std::fs::File,
-    target: &Uri,
-) -> Result<i32, VfsError> {
-    let path = proc.watch_path(dir).map_err(|error| VfsError::from_io(error, target))?;
-    crate::inotify::add_mask(fd, &path, MASK).map_err(|error| VfsError::from_io(error, target))
+fn register(fd: &OwnedFd, dir: &std::fs::File, target: &Uri) -> Result<i32, VfsError> {
+    crate::inotify::add_directory(fd, dir, MASK).map_err(|error| VfsError::from_io(error, target))
 }
 fn fallback_error(error: &VfsError) -> bool {
     matches!(error, VfsError::Io { source, .. } if matches!(source.raw_os_error(), Some(libc::ENOSPC | libc::EMFILE | libc::ENFILE | libc::ENOMEM | libc::ENOSYS | libc::EOPNOTSUPP)))
@@ -434,6 +424,25 @@ mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
     use std::os::{fd::AsRawFd, unix::ffi::OsStrExt};
+    fn cwd_identity() -> io::Result<(u64, u64)> {
+        use std::os::unix::fs::MetadataExt;
+        // Observe the calling thread’s directory without deriving any user path from it.
+        let metadata = std::fs::metadata(".")?;
+        Ok((metadata.dev(), metadata.ino()))
+    }
+
+    #[test]
+    fn registration_rejects_regular_file_without_changing_cwd()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let cwd = cwd_identity()?;
+        let target = Uri::from_absolute_bytes(b"/")?;
+        let native = instance(&target)?;
+        let file = tempfile::tempfile()?;
+        assert!(register(&native, &file, &target).is_err(), "watched a regular file");
+        assert_eq!(cwd_identity()?, cwd);
+        Ok(())
+    }
+
     #[test]
     fn registration_observes_pinned_directory_after_name_replacement()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -446,7 +455,9 @@ mod tests {
         std::fs::rename(&initial, &moved)?;
         std::fs::create_dir(&initial)?;
         let native = instance(&target)?;
-        let wd = add(&native, &ProcDirectory::open()?, &dir, &target)?;
+        let cwd = cwd_identity()?;
+        let wd = register(&native, &dir, &target)?;
+        assert_eq!(cwd_identity()?, cwd);
         drop(dir);
         std::fs::write(initial.join("replacement"), b"other")?;
         let mut bytes = [0; 4096];

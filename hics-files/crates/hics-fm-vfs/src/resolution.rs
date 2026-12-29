@@ -1,11 +1,6 @@
 //! Common descriptor operations for local endpoints.
 use rustix::fs::{self, AtFlags, Mode, OFlags, ResolveFlags};
-use std::{
-    fs::File,
-    io,
-    os::{fd::AsRawFd, unix::fs::MetadataExt},
-    path::Path,
-};
+use std::{fs::File, io, os::unix::fs::MetadataExt, path::Path};
 
 const WALK: ResolveFlags = ResolveFlags::BENEATH.union(ResolveFlags::NO_MAGICLINKS);
 const DIR: OFlags = OFlags::PATH.union(OFlags::DIRECTORY).union(OFlags::CLOEXEC);
@@ -21,16 +16,44 @@ pub fn retry<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rustix::io::
     }
     call()
 }
-// Resolve the ordinary "thread-self" symlink inside a verified procfs. NO_XDEV
-// also excludes bind mounts over this process's fd directory.
-fn descriptors() -> io::Result<File> {
+// self and thread-self are ordinary symlinks. Allow those inside procfs,
+// but never cross a bind mount or follow a kernel magic link.
+pub(crate) fn proc_directory(name: &std::ffi::CStr) -> io::Result<File> {
     let proc = endpoint(Path::new("/proc"), DIR | OFlags::NOFOLLOW)?;
     if fs::fstatfs(&proc)?.f_type != libc::PROC_SUPER_MAGIC {
         return Err(io::ErrorKind::InvalidData.into());
     }
     Ok(File::from(retry(|| {
-        fs::openat2(&proc, c"thread-self/fd", DIR, Mode::empty(), WALK | ResolveFlags::NO_XDEV)
+        fs::openat2(&proc, name, DIR, Mode::empty(), WALK | ResolveFlags::NO_XDEV)
     })?))
+}
+
+fn descriptors() -> io::Result<File> {
+    proc_directory(c"thread-self/fd")
+}
+
+/// Pin a numeric link under an already verified thread-local procfs table.
+/// The caller keeps both handles live through any subsequent operation.
+/// # Errors
+/// Rejects mount crossings, non-links and entries outside procfs.
+pub fn descriptor_link(
+    dir: &impl std::os::fd::AsFd,
+    file: &File,
+) -> io::Result<(rustix::path::DecInt, File)> {
+    let name = rustix::path::DecInt::from_fd(file);
+    let link = File::from(retry(|| {
+        fs::openat2(
+            dir,
+            name.as_str(),
+            OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+            WALK | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
+        )
+    })?);
+    if !link.metadata()?.is_symlink() || fs::fstatfs(&link)?.f_type != libc::PROC_SUPER_MAGIC {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok((name, link))
 }
 
 /// Enumerate this task's descriptors under verified procfs.
@@ -55,8 +78,9 @@ pub fn descriptor_entries() -> io::Result<fs::Dir> {
 /// Returns the lookup failure if the descriptor directory is unavailable.
 pub fn path_hint(file: &File) -> io::Result<std::path::PathBuf> {
     use std::{ffi::OsString, os::unix::ffi::OsStringExt};
-    let name = file.as_raw_fd().to_string();
-    let raw = fs::readlinkat(descriptors()?, name.as_str(), Vec::new())?;
+    let dir = descriptors()?;
+    let (_, link) = descriptor_link(&dir, file)?;
+    let raw = fs::readlinkat(&link, c"", Vec::new())?;
     Ok(OsString::from_vec(raw.into_bytes()).into())
 }
 
@@ -69,29 +93,48 @@ fn mount(file: &File) -> io::Result<u64> {
     Ok(value.stx_mnt_id)
 }
 
-// dup shares the original seek position and write access. Only the final
-// kernel-generated decimal component may traverse a magic link. Keep the
-// source borrowed across that lookup and compare identity before handoff.
-#[must_use = "check the decoder input before starting a subprocess"]
-/// Open a separate read cursor.
+/// Open an already admitted pin without any pathname traversal.
+/// The caller must check the allowed file type before opening and compare
+/// the returned identity while the original pin is still borrowed.
 /// # Errors
-/// Rejects non-files, missing procfs and identity changes.
+/// Returns the kernel error. Only EINVAL can mean an unknown O_EMPTYPATH.
+pub fn open_empty_path(file: &File, writable: bool) -> rustix::io::Result<File> {
+    // Linux UAPI asm-generic/fcntl.h. Neither rustix 1.1.6 nor libc 0.2.192
+    // exports O_EMPTYPATH yet. Unknown openat2 flags are never ignored.
+    let empty_path = OFlags::from_bits_retain(1 << 26);
+    let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
+    let flags = access | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY | empty_path;
+    let strict = WALK | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV;
+    retry(|| fs::openat2(file, c"", flags, Mode::empty(), strict)).map(File::from)
+}
+
+fn reopen_readonly(file: &File) -> io::Result<File> {
+    match open_empty_path(file, false) {
+        Ok(input) => return Ok(input),
+        Err(rustix::io::Errno::INVAL) => {},
+        Err(error) => return Err(error.into()),
+    }
+
+    // Linux 6.18 compatibility. dup shares the cursor and may preserve write
+    // access. Never fall back on permission, resolution or resource failures.
+    let dir = descriptors()?;
+    let (name, _link) = descriptor_link(&dir, file)?;
+    let access = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY;
+    Ok(File::from(retry(|| {
+        fs::openat2(&dir, name.as_str(), access, Mode::empty(), ResolveFlags::empty())
+    })?))
+}
+
+#[must_use = "check the decoder input before starting a subprocess"]
+/// Open a separate read cursor, including for an unlinked file.
+/// # Errors
+/// Rejects non-files, reopen failures and identity changes.
 pub fn read_pin(file: &File) -> io::Result<File> {
     let before = file.metadata()?;
     if !before.is_file() {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let dir = descriptors()?;
-    let name = file.as_raw_fd().to_string();
-    let input = File::from(retry(|| {
-        fs::openat2(
-            &dir,
-            name.as_str(),
-            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
-            Mode::empty(),
-            ResolveFlags::empty(),
-        )
-    })?);
+    let input = reopen_readonly(file)?;
     let after = input.metadata()?;
     if !after.is_file()
         || mount(file)? != mount(&input)?
@@ -115,24 +158,35 @@ pub fn link_anonymous(file: &File, parent: &File, leaf: &[u8]) -> io::Result<()>
         Err(error) => return Err(error.into()),
     }
     let dir = descriptors()?;
-    let name = file.as_raw_fd().to_string();
+    let (name, _link) = descriptor_link(&dir, file)?;
     fs::linkat(&dir, name.as_str(), parent, leaf, AtFlags::SYMLINK_FOLLOW)?;
     Ok(())
 }
 
-/// Pin an absolute local path below the namespace root.
-/// # Errors
-/// Rejects relative paths, symlinks, parent traversal and failed lookups.
-pub fn endpoint(path: &Path, flags: OFlags) -> rustix::io::Result<File> {
+// The namespace root is the sole absolute entry. BENEATH applies to
+// every subsequent lookup, including creation after an initial ENOENT.
+fn namespace_root() -> rustix::io::Result<File> {
+    retry(|| {
+        fs::openat2(
+            fs::CWD,
+            c"/",
+            DIR,
+            Mode::empty(),
+            ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
+        )
+    })
+    .map(File::from)
+}
+
+fn below_root(root: &File, path: &Path, flags: OFlags) -> rustix::io::Result<File> {
     let relative = path.strip_prefix("/").map_err(|_| rustix::io::Errno::INVAL)?;
     if relative.components().any(|c| c == std::path::Component::ParentDir) {
         return Err(rustix::io::Errno::INVAL);
     }
-    let root = fs::open("/", DIR, Mode::empty())?;
     let name = if relative.as_os_str().is_empty() { Path::new(".") } else { relative };
     retry(|| {
         fs::openat2(
-            &root,
+            root,
             name,
             flags | OFlags::CLOEXEC,
             Mode::empty(),
@@ -142,24 +196,31 @@ pub fn endpoint(path: &Path, flags: OFlags) -> rustix::io::Result<File> {
     .map(File::from)
 }
 
+/// Pin an absolute local path below the namespace root.
+/// # Errors
+/// Rejects relative paths, symlinks, parent traversal and failed lookups.
+pub fn endpoint(path: &Path, flags: OFlags) -> rustix::io::Result<File> {
+    below_root(&namespace_root()?, path, flags)
+}
+
 /// Pin the state directory, optionally creating missing components with mode 0700.
 /// # Errors
 /// Returns path validation, lookup, creation or parent sync failures.
 pub fn state_directory(path: &Path, create: bool) -> io::Result<File> {
     use std::path::Component;
     let flags = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC;
-    match endpoint(path, flags) {
+    let mut parent = namespace_root()?;
+    match below_root(&parent, path, flags) {
         Ok(dir) => return Ok(dir),
         Err(rustix::io::Errno::NOENT) if create => {},
         Err(e) => return Err(e.into()),
     }
-    // endpoint has already rejected relative inputs and parent traversal.
-    let mut parent = fs::open("/", DIR, Mode::empty())?;
+    // below_root has already rejected relative inputs and parent traversal.
     let resolve = WALK | ResolveFlags::NO_SYMLINKS;
     for part in path.components() {
         let Component::Normal(name) = part else { continue };
         let child = || retry(|| fs::openat2(&parent, name, DIR, Mode::empty(), resolve));
-        parent = match child() {
+        parent = File::from(match child() {
             Err(rustix::io::Errno::NOENT) => {
                 match fs::mkdirat(&parent, name, Mode::RWXU) {
                     Ok(()) => File::from(retry(|| {
@@ -172,7 +233,7 @@ pub fn state_directory(path: &Path, create: bool) -> io::Result<File> {
                 child()?
             },
             result => result?,
-        };
+        });
     }
     Ok(File::from(retry(|| fs::openat2(&parent, c".", flags, Mode::empty(), resolve))?))
 }
@@ -181,6 +242,30 @@ pub fn state_directory(path: &Path, create: bool) -> io::Result<File> {
 mod tests {
     use super::*;
     use rustix::io::Errno;
+    #[test]
+    fn read_pin_opens_path_only_file_with_independent_cursors() -> io::Result<()> {
+        use std::io::{Read, Seek};
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let pin = endpoint(&path, OFlags::PATH)?;
+        let mut reader = read_pin(&pin)?;
+        let mut second = read_pin(&pin)?;
+        let mut byte = [0];
+        reader.read_exact(&mut byte)?;
+        assert_eq!(second.stream_position()?, 0);
+        assert_eq!(reader.stream_position()?, 1);
+        assert_eq!(reader.metadata()?.ino(), pin.metadata()?.ino());
+        Ok(())
+    }
+
+    #[test]
+    fn descriptor_leaf_must_be_a_procfs_link() -> io::Result<()> {
+        let file = File::open(".")?;
+        descriptor_link(&descriptors()?, &file)?;
+        let fake = File::open(".")?;
+        assert!(descriptor_link(&fake, &file).is_err(), "accepted a foreign directory");
+        Ok(())
+    }
+
     #[test]
     fn three_retries_only_for_unstable_resolution() {
         for (error, expected) in

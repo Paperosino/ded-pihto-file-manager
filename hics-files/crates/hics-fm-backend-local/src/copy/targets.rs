@@ -1,4 +1,29 @@
 //! Called only for a bounded window with one validated parent.
+use super::{Uri, VfsError};
+
+// Uri shares immutable storage. Keep the validated suffix with its owner so
+// the worker can borrow the same bytes used for duplicate detection.
+pub(super) struct Destination {
+    uri: Uri,
+    start: usize,
+}
+
+impl Destination {
+    pub(super) fn split(uri: &Uri) -> Result<(&[u8], Self), VfsError> {
+        let (parent, name) = crate::namespace::split_entry(uri)?;
+        let start = uri.local_bytes().len() - name.len();
+        Ok((parent, Self { uri: uri.clone(), start }))
+    }
+
+    pub(super) fn uri(&self) -> &Uri {
+        &self.uri
+    }
+
+    pub(super) fn name(&self) -> &[u8] {
+        &self.uri.local_bytes()[self.start..]
+    }
+}
+
 pub(super) fn unique<'a>(mut leaves: impl Iterator<Item = &'a [u8]> + Clone) -> bool {
     // Strict order proves uniqueness. On an inversion include the entire
     // prefix in the fallback so a later repeat cannot escape detection.

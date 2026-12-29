@@ -1,11 +1,9 @@
 //! Advisory private thumbnail recency. Never grants authority to delete a file.
 //! Call only under private thumbnail session admission, on a blocking worker.
-use crate::{Error, Result};
-use rusqlite::{Connection, OpenFlags};
+use crate::{Error, Result, cache::Index};
+use rusqlite::Connection;
 use std::{
     collections::BTreeMap,
-    fs,
-    os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -53,59 +51,25 @@ pub fn budget(mib: Option<i64>) -> u64 {
 }
 
 fn database(root: &Path) -> Result<Connection> {
-    let owner = rustix::process::geteuid().as_raw();
-    let dir = root.symlink_metadata()?;
-    if !root.is_absolute() || !dir.is_dir() || dir.uid() != owner || dir.mode() & 0o077 != 0 {
-        return Err(Error::Invalid("unsafe thumbnail root"));
-    }
-    let path = root.join("index.sqlite3");
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .truncate(false)
-        .create(true)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(&path)?;
-    for suffix in ["", "-wal", "-shm", "-journal"] {
-        let p = root.join(format!("index.sqlite3{suffix}"));
-        let m = match p.symlink_metadata() {
-            Ok(m) => m,
-            Err(e) if !suffix.is_empty() && e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(e.into()),
-        };
-        if !m.is_file() || m.nlink() != 1 || m.uid() != owner || m.mode() & 0o077 != 0 {
-            return Err(Error::Invalid("unsafe thumbnail index"));
-        }
-    }
-    let open = || -> rusqlite::Result<Connection> {
-        let db = Connection::open_with_flags(
-            &path,
-            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-        )?;
+    let index = Index::thumbnails(root)?;
+    let open = || -> Result<Connection> {
+        let db = index.connect()?;
         db.busy_timeout(Duration::ZERO)?;
         db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
             CREATE TABLE IF NOT EXISTS recent(name TEXT PRIMARY KEY,last_used_ns INTEGER NOT NULL) WITHOUT ROWID;")?;
         Ok(db)
     };
     match open() {
-        Err(e)
+        Err(Error::Database(e))
             if matches!(
                 e.sqlite_error_code(),
                 Some(rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase)
             ) =>
         {
-            // Never remove sidecars or rewrite a database still in use.
-            if ["-wal", "-shm", "-journal"]
-                .iter()
-                .any(|s| root.join(format!("index.sqlite3{s}")).try_exists().unwrap_or(true))
-            {
-                return Err(e.into());
-            }
-            file.set_len(0)?;
-            Ok(open()?)
+            index.reset_thumbnail_index()?;
+            open()
         },
-        other => Ok(other?),
+        other => other,
     }
 }
 fn batch() -> std::sync::MutexGuard<'static, Option<Batch>> {
@@ -156,6 +120,7 @@ pub fn recency(root: &Path) -> Result<BTreeMap<String, i64>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     #[test]
     fn budget_rejects_outliers_and_preserves_endpoints() {
         eprintln!("CHAPTER disk_bytes={}", budget(None));

@@ -64,13 +64,13 @@ impl From<&fs::Metadata> for Stamp {
     }
 }
 impl Scan {
-    fn mark(&mut self, plan: &Plan, proc: &ProcDirectory, dir: &File) -> Result<(), VfsError> {
+    fn mark(&mut self, plan: &Plan, cwd: &PrivateCwd, dir: &File) -> Result<(), VfsError> {
         let Some(native) = &mut self.native else { return Ok(()) };
         if native.marks.len() >= plan.budget {
             return Ok(());
         }
         let Some(permit) = reserve() else { return Ok(()) };
-        match add(&native.fd, proc, dir, &plan.root) {
+        match cwd.mark(&native.fd, dir, MASK).map_err(|e| VfsError::from_io(e, &plan.root)) {
             Ok(_) => native.marks.push(permit),
             Err(error) if fallback_error(&error) => (),
             Err(error) => return Err(error),
@@ -82,7 +82,7 @@ impl Scan {
         &mut self,
         plan: &Plan,
         cx: &OpContext,
-        proc: Option<&ProcDirectory>,
+        cwd: Option<&PrivateCwd>,
         parent: Option<&File>,
         name: CString,
         depth: u8,
@@ -120,15 +120,14 @@ impl Scan {
         }
         self.seen.insert(key);
         let before = self.native.as_ref().map_or(0, |n| n.marks.len());
-        if let Some(proc) = proc {
-            self.mark(plan, proc, &dir)?;
+        if let Some(cwd) = cwd {
+            self.mark(plan, cwd, &dir)?;
         }
         let marked = self.native.as_ref().is_some_and(|n| n.marks.len() > before);
         self.probes.push(Probe { depth, name, key, stamp: (!marked).then(|| Stamp::from(&m)) });
         let checkpoint = self.probes.len();
         if depth < plan.depth {
             // The clone shares an offset with our private, newly opened directory.
-            // Only inotify needs the proc descriptor path, never child lookup.
             use rustix::fs::{Dir, FileType};
             let entries = Dir::new(dir.try_clone().map_err(map)?).map_err(|e| map(e.into()))?;
             for child in entries {
@@ -138,14 +137,7 @@ impl Scan {
                     continue;
                 }
                 if matches!(child.file_type(), FileType::Directory | FileType::Unknown) {
-                    self.visit(
-                        plan,
-                        cx,
-                        proc,
-                        Some(&dir),
-                        child.file_name().to_owned(),
-                        depth + 1,
-                    )?;
+                    self.visit(plan, cx, cwd, Some(&dir), child.file_name().to_owned(), depth + 1)?;
                 }
             }
         }
@@ -339,21 +331,18 @@ fn scan(plan: Plan, context: &OpContext) -> Job<Scan> {
         }
         let root = CString::new(plan.root.local_bytes())
             .map_err(|_| VfsError::InvalidInput("invalid watch root".into()))?;
-        // Validate the procfs anchor once per worker walk. Keep it out of
-        // Scan, which crosses threads, and avoid it entirely for pure polling.
-        let proc = if scan.native.is_some() {
-            match ProcDirectory::open().map_err(|e| VfsError::from_io(e, &plan.root)) {
-                Ok(dir) => Some(dir),
-                Err(e) if fallback_error(&e) => {
-                    scan.native = None;
-                    None
-                },
-                Err(e) => return Err(e),
-            }
+        if scan.native.is_none() {
+            scan.visit(&plan, &cx, None, None, root, 0)?;
         } else {
-            None
-        };
-        scan.visit(&plan, &cx, proc.as_ref(), None, root, 0)?;
+            // One private cwd per walk, never one thread per directory.
+            crate::inotify::isolated(|cwd| {
+                if cwd.is_none() {
+                    scan.native = None;
+                }
+                scan.visit(&plan, &cx, cwd, None, root, 0)
+            })
+            .map_err(|e| VfsError::from_io(e, &plan.root))??;
+        }
         Ok(scan)
     });
     Box::pin(async move {

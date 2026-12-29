@@ -192,7 +192,8 @@
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Фактические замеры",
       "probes": [
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "script:copy-perf"
       ]
     },
     {
@@ -202,10 +203,52 @@
       "expected": "Сохранить отказы при подмене, ≤120 мс и ≤1,5× cp.",
       "observed": "926a06ae. Медиана 5000 проверок одного fd 5,29 → 2,62 мс. Разные файлы в этой пробе не измерялись.",
       "verdict": "NOT RUN",
-      "probes": [],
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::only_local_copy_returns_fresh_reopened_snapshot",
+        "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations",
+        "script:copy-perf"
+      ],
       "basis": "",
       "reason": "Ожидаются совместная release-сборка и сквозные замеры на эталонном стенде."
+    },
+    {
+      "condition": "Выделенная серия 5000 × 4096 байт после проверки всех источников",
+      "expected": "30 попыток без трассировки. В каждой 79 окон и 5000 файлов без отката. Медиана ≤120 мс и ≤1,5× cp без потери половины наносекунды.",
+      "route": "docs/implementation/audits/fast29-batch-admission.md",
+      "check": "На эталонном CI выполнить bench many-small и scripts/check_copy_series.py. script:copy-perf проверяет только логику порогов.",
+      "observed": "Проверка на общей ревизии не выполнена.",
+      "probes": [
+        "script:copy-perf"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Ожидается интеграционная проверка общей сборки. Предыдущие наблюдения не перенесены."
+    },
+    {
+      "condition": "Сырые имена назначения при повторном использовании одного буфера окна",
+      "expected": "После имени в 255 байт однобайтовое имя не наследует хвост. При длине 256 байт ожидается NameTooLong после двух верных публикаций.",
+      "route": "docs/implementation/audits/fast29-batch-admission.md",
+      "check": "copy_window на дисковой ФС с NAME_MAX 255",
+      "observed": "Проверка на общей ревизии не выполнена.",
+      "probes": [
+        "rust:hics-fm-backend-local:private_window_reuses_name_storage_without_suffix_or_truncation",
+        "rust:hics-fm-backend-local:private_window_compares_exact_leaf_bytes_under_one_parent"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Ожидается интеграционная проверка общей сборки. Предыдущие наблюдения не перенесены."
+    },
+    {
+      "condition": "Контроль источника после передачи до возможного переименования",
+      "expected": "Рост обнаружен до OwnerResolved. Отмена и замена в SourceOpened, DataComplete и MetadataApplied не публикуют результат.",
+      "route": "docs/implementation/audits/fast29-batch-admission.md",
+      "check": "Проверить SourceChanged, отсутствие публикации и успешный FICLONE в отдельной трассе Btrfs",
+      "observed": "Проверка на общей ревизии не выполнена.",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_rejects_growth_before_rename_can_hide_it",
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_stops_without_publishing_changed_or_cancelled_sources"
+      ],
+      "verdict": "NOT RUN",
+      "reason": "Ожидается интеграционная проверка общей сборки. Предыдущие наблюдения не перенесены."
     }
   ],
-  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 926a06ae. Дополнено адресной проверкой. Предыдущие замеры и пороги сохранены."
+  "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 926a06ae. Дополнено адресной проверкой. Предыдущие замеры и пороги сохранены. 0f6d85f2. Добавлены критерии copy для интеграции. Результаты прежних сборок сохранены отдельно."
 }

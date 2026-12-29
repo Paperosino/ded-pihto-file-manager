@@ -263,3 +263,65 @@ async fn private_window_compares_exact_leaf_bytes_under_one_parent() -> TestResu
     assert_eq!(fs::read(right)?, b"b");
     Ok(())
 }
+
+#[tokio::test]
+async fn private_window_reuses_name_storage_without_suffix_or_truncation() -> TestResult {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    let root = tempfile::tempdir()?;
+    let (ctx, mut files) = fixture(root.path())?;
+    let dst = root.path().join("out");
+    let long = dst.join(OsStr::from_bytes(&[0xfe; 255]));
+    let short = dst.join(OsStr::from_bytes(b"\xff"));
+    let invalid = dst.join("x".repeat(256));
+    files[0].1 = uri(&long)?;
+    files[1].1 = uri(&short)?;
+    files[2].1 = uri(&invalid)?;
+    let results = LocalBackend.copy_private_window(&files, ctx).await?;
+    assert!(
+        matches!(results.as_slice(), [Ok(_), Ok(_), Err(VfsError::NameTooLong { .. })]),
+        "overlong name must fail after the exact prefix: {results:?}"
+    );
+    assert_eq!(fs::read(long)?, b"a");
+    assert_eq!(fs::read(short)?, b"b");
+    assert_eq!(fs::read_dir(dst)?.count(), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn declined_window_preserves_per_file_progress_and_cancellation() -> TestResult {
+    use hics_fm_vfs::{CopyFileOptions, CopyProgress, CopyStage, VfsBackend};
+    let root = tempfile::tempdir()?;
+    let (mut ctx, files) = fixture(root.path())?;
+    let dst = root.path().join("out");
+    let progress = Arc::new(CopyProgress::default());
+    ctx.copy_progress = Some(progress.clone());
+    fs::write(root.path().join("a"), [0x42; 4096])?;
+    assert!(
+        LocalBackend.copy_private_window(&files, ctx.child()).await?.is_empty(),
+        "a caller observing individual files cannot consume a private window"
+    );
+    assert_eq!(progress.snapshot().attempt, 0);
+    assert_eq!(fs::read_dir(&dst)?.count(), 0);
+    ctx.batch_directory = None;
+    let options = CopyFileOptions::private_data();
+    for ((from, to), (attempt, name, size)) in files.iter().zip([(1, "a", 4096), (2, "b", 1)]) {
+        let receipt = LocalBackend.copy_file(from, to, options, ctx.child()).await?;
+        let observed = progress.snapshot();
+        assert_eq!(observed.attempt, attempt);
+        assert_eq!(observed.total_bytes, Some(size));
+        assert_eq!(observed.logical_bytes, size);
+        assert_eq!(observed.stage, CopyStage::Finalizing);
+        assert_eq!(receipt.logical_bytes, size);
+        assert_eq!(fs::read(dst.join(name))?, fs::read(root.path().join(name))?);
+    }
+    let previous = progress.snapshot();
+    ctx.cancellation.cancel();
+    let (from, to) = &files[2];
+    assert!(
+        matches!(LocalBackend.copy_file(from, to, options, ctx).await, Err(VfsError::Cancelled)),
+        "cancelled suffix must not start a new transfer"
+    );
+    assert_eq!(progress.snapshot(), previous);
+    assert_eq!(fs::read_dir(dst)?.count(), 2);
+    Ok(())
+}
