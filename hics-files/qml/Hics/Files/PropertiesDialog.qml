@@ -130,6 +130,7 @@ Dialog {
         aclLoader.active = true;
     }
     onAboutToHide: {
+        usageRevealPending = false;
         pendingUsageUri = "";
         octalPaste.invalidateScope();
     }
@@ -181,6 +182,18 @@ Dialog {
                 scroll.contentItem.contentY = scroll.contentItem.originY;
             }
             target: metadata
+        }
+        // A nested ColumnLayout can still place the result below the button
+        // after contentHeightChanged. Recheck once with polished geometry.
+        Connections {
+            function onFrameSwapped() {
+                if (dialog.usageRevealPending) {
+                    usageLabel.revealUsage();
+                    dialog.usageRevealPending = false;
+                }
+            }
+            enabled: dialog.opened && dialog.usageRevealPending && usageLabel.visible
+            target: scroll.Window.window
         }
         Connections {
             function onContentHeightChanged() {
@@ -1104,10 +1117,6 @@ Dialog {
                                                          - viewport.height);
                                 target = Math.max(0, Math.min(maximum, target));
                                 viewport.contentY = target;
-                                const afterTop = mapToItem(viewport, 0, 0).y;
-                                const afterBottom = afterTop + height;
-                                if (afterTop >= -0.5 && afterBottom <= viewport.height + 0.5)
-                                    dialog.usageRevealPending = false;
                             }
                             onTextChanged: {
                                 if (usageLabel.text.length && metadata.kind === 1) {
