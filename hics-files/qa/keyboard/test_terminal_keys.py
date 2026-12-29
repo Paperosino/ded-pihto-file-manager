@@ -41,7 +41,7 @@ class TerminalKeys(unittest.TestCase):
             """
             const schemes = ["default"];
             const entries = [{binding:"terminalPanel", defaults:["Ctrl+Alt+T"], title:"panel"},
-                             {binding:"view.terminal", defaults:["Shift+F4"], title:"external"}];
+                             {binding:"view.terminal", defaults:["Shift+F4", "Alt+T"], title:"external"}];
             let message = "", saved = null;
             function resetState() {}
             function request(op, body) { saved = JSON.parse(body).bindings; }
@@ -69,10 +69,19 @@ class TerminalKeys(unittest.TestCase):
                 self.assertEqual(self.run_profile(profile), [expected, "", profile])
 
     def test_default_and_panel_only(self):
-        self.assertEqual(self.run_profile({}), [[["Ctrl+Alt+T"], ["Shift+F4"]], "", {}])
+        self.assertEqual(self.run_profile({}), [[["Ctrl+Alt+T"], ["Shift+F4", "Alt+T"]], "", {}])
         keys, error, profile = self.run_profile({"view.terminal": ["CTRL+ALT+T"]})
         self.assertEqual((keys, error), ([["Ctrl+Alt+T"], []], ""))
         self.assertEqual(profile["view.terminal"], [])
+
+    def test_alternatives_and_mc_thumbnail_owner(self):
+        keys, error, _ = self.run_profile({"terminalPanel": ["Alt+T"]})
+        self.assertEqual(keys, [["Alt+T"], ["Shift+F4"]])
+        self.assertIn("panel · external", error)
+        engine = QJSEngine()
+        result = engine.evaluate(handler("KeyEditor", "function schemeKeys(") +
+                                 '\nschemeKeys("mc", "view.rename", ["F2", "Alt+R"])')
+        self.assertEqual(result.toVariant(), ["Shift+F6", "Alt+R"])
 
     def test_disabled_and_independent_overrides(self):
         for old in ([], ["Shift+F4"]):

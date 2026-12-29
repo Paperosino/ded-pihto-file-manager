@@ -12,6 +12,9 @@ run_probe() {
         cat "$out/$label.log" >&2
         return 1
     }
+    if grep -F 'Binding loop detected for property "actions"' "$out/$label.log" >&2; then
+        return 1
+    fi
     grep -F 'PASS command palette' "$out/$label.log"
 }
 mode=${3:-all}

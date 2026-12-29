@@ -744,14 +744,19 @@ def parse_shortcuts(text: str, window_vars: dict[str, list[str]]):
             if quoted:
                 chords = [quoted.group(1)]
         codes = re.findall(r'registry\.dispatch\(\s*"([^"]+)"\s*\)', block)
-        # A contextual dispatcher owns one binding. Count its default action
-        # only when the false branch agrees with the actual keysFor owner.
-        # The split branch is exercised by split.cpp in both directions.
-        conditional = re.search(
-            r'registry\.dispatch\(window\.splitOpen && window\.defaultPaneChord '
-            r'\? "openOtherPane" : "(\w+)"\)', block)
-        if conditional and raw.startswith(f'window.keysFor("{conditional[1]}",'):
-            codes.append(conditional[1])
+        # Match a single contextual dispatcher, never infer an action from
+        # keysFor alone. Unknown branches must still collide with the registry.
+        flat = " ".join(block.split())
+        if (raw.startswith('window.keysFor("openNewWindow",') and
+                'onActivated: registry.dispatch(window.splitOpen && window.defaultPaneChord '
+                '? "openOtherPane" : "openNewWindow")' in flat):
+            codes.append("openNewWindow")
+        if (raw.startswith('window.keysFor("batchRename",') and
+                'readonly property bool batchContext: activeFileView.activeFocus && '
+                'activeFileView.selectionCount > 1 onActivated: registry.dispatch('
+                'batchContext ? "batchRename" : "hardRefresh")' in flat and
+                '(batchContext || window.configuredKeys.batchRename === undefined)' in flat):
+            codes.append("batchRename")
         # Direct handlers that are not registry.dispatch calls.
         direct = {
             "toggleFullScreen": "fullscreen",
@@ -1773,6 +1778,13 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
 
     # --- REQ-KBD-040: F-key alternatives -------------------------------------
     fkey_failures = fkey_alternative_failures(action_chords)
+    # A registry label alone cannot provide a working alternative.
+    for code in ("rename", "showTerminal"):
+        declared = {chord for action in actions if action["code"] == code for chord in action["keys"]}
+        live = {chord for shortcut in shortcuts if shortcut["codes"] == [code]
+                for chord in shortcut["chords"]}
+        if not has_non_f_alternative(sorted(declared & live)):
+            fkey_failures.append(f"{code}: no common non-F binding in registry and Shortcut")
     fkeys_bound = sorted({
         chord for chords in action_chords.values() for chord in chords if FKEY.search(chord)
     })
@@ -3098,19 +3110,43 @@ def self_tests(report: Report) -> None:
         'onActivated: registry.dispatch(window.splitOpen && window.defaultPaneChord '
         '? "openOtherPane" : "openNewWindow") }'
     )
-    def collisions(source):
+    def collisions(source, code="openNewWindow", chord="Ctrl+Shift+Enter"):
         entries, _, _ = resolve_action_entries(
-            [{"code": "openNewWindow", "keys": ["Ctrl+Shift+Enter"]}],
+            [{"code": code, "keys": [chord]}],
             parse_shortcuts(source, {}))
         return duplicate_bindings(entries)
     report.check(
         "SELF-TEST", "split-shortcut-owner",
-        not collisions(contextual) and bool(collisions(
+        not collisions(contextual) and not collisions(contextual.replace(" ? ", "\n    ? ")) and
+        bool(collisions(contextual.replace('"openOtherPane"', '"extra"'))) and bool(collisions(
             contextual.replace('keysFor("openNewWindow"', 'keysFor("other"'))) and
         bool(collisions(contextual +
                         ' Shortcut { sequence: "Ctrl+Shift+Enter"; onActivated: registry.dispatch("extra") }')),
         "split binding has one owner, mismatched and additional owners fail",
         "split shortcut ownership check is not discriminating",
+    )
+
+    batch = (
+        'Shortcut { readonly property bool batchContext: activeFileView.activeFocus &&\n'
+        '    activeFileView.selectionCount > 1\n'
+        'onActivated: registry.dispatch(batchContext ? "batchRename" : "hardRefresh")\n'
+        'sequences: window.keysFor("batchRename", ["Ctrl+Shift+R"])\n'
+        'enabled: (batchContext || window.configuredKeys.batchRename === undefined) }'
+    )
+    def batch_conflicts(source):
+        return collisions(source, "batchRename", "Ctrl+Shift+R")
+    report.check(
+        "SELF-TEST", "batch-shortcut-owner",
+        not batch_conflicts(batch) and all(batch_conflicts(source) for source in (
+            batch.replace("> 1", "> 0"),
+            batch.replace("activeFileView.activeFocus", "true"),
+            batch.replace('"hardRefresh"', '"extra"'),
+            batch.replace('keysFor("batchRename"', 'keysFor("other"'),
+            batch.replace("=== undefined", "!== undefined"),
+            batch + ' Shortcut { sequence: "Ctrl+Shift+R"; onActivated: registry.dispatch("extra") }',
+        )),
+        "batch selection, default refresh and binding owner must agree; extra owners fail",
+        "batch shortcut ownership check is not discriminating",
     )
 
     # Dialog guard injection: missing onOpened/onClosed and no Escape path.

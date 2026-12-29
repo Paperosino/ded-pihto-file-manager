@@ -48,7 +48,7 @@ Dialog {
         if (name === "nautilus" && id === "filter")
             return ["Ctrl+Alt+F"];
         if (name === "mc" && id === "view.rename")
-            return ["Shift+F6", "Ctrl+Alt+R"];
+            return ["Shift+F6", "Alt+R"];
         if (name === "mc" && id === "focusPrevious")
             return ["Ctrl+Alt+PgUp"];
         if (name === "vim" && id === "filter")

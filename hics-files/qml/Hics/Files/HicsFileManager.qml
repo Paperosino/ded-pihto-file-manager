@@ -6789,7 +6789,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("showTerminal")
-        sequences: window.keysFor("view.terminal", ["Shift+F4"])
+        sequences: window.keysFor("view.terminal", ["Shift+F4", "Alt+T"])
         autoRepeat: false
         enabled: activeFileView.activeFocus && !window.anyModalOpen && !folder.busy &&
                  !folder.creatingDirectory && !activeFileView.newFolderEditing &&
@@ -6854,7 +6854,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("rename")
-        sequences: window.keysFor("view.rename", ["F2"])
+        sequences: window.keysFor("view.rename", ["F2", "Alt+R"])
         autoRepeat: false
         enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus &&
                  !window.anyModalOpen && !folder.busy && !folder.creatingDirectory
@@ -6919,6 +6919,8 @@ ApplicationWindow {
                                                                                        window.switchTab(
                                                                                                    target);
                                                                                }))
+        // Moving focus between palette delegates must not rebuild their own model.
+        readonly property bool helpTargetAvailable: commandPalette.visible || !!window.activeFocusItem
         readonly property int actionCount: actions.length
         readonly property var tree: activeFileView.readyTreeItem
         readonly property var treeRow: tree ? tree.rows[tree.currentIndex] : null
@@ -7039,7 +7041,7 @@ ApplicationWindow {
                               () => window.showHistory()), action("elementHelp", qsTr(
                                                                       "Element help"), "help",
                                                                   ["Ctrl+F1", "Ctrl+Alt+Shift+H"],
-                                                                  window.activeFocusItem ? "" : qsTr(
+                                                                  helpTargetAvailable ? "" : qsTr(
                                                                                                "No focused control"),
                                                                   () => window.showElementHelp()),
             action("palette", qsTr("Command palette…"), "search", ["Ctrl+Shift+P", "Ctrl+K"], "", ()
@@ -7304,7 +7306,7 @@ ApplicationWindow {
                                                                                                          )), action(
                 "terminalPanel", qsTr("Toggle terminal panel"), "terminal", ["Ctrl+Alt+T"], "",
                 () => terminalHost.toggle()), action(
-                "showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4"], "",
+                "showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4", "Alt+T"], "",
                 () => shellBridge.showInTerminal(activeFileView.activeLocation)), action("trash",
                                                                                          qsTr("Move to Trash"),
                                                                                          "delete", ["Delete",
@@ -7314,7 +7316,7 @@ ApplicationWindow {
                 "deletePermanent", qsTr("Delete permanently"), "delete_forever", ["Shift+Delete"],
                 needsSelection, () => activeFileView.permanentDeleteRequested()), action("rename",
                                                                                          qsTr("Rename"),
-                                                                                         "edit", ["F2"],
+                                                                                         "edit", ["F2", "Alt+R"],
                                                                                          needsSelection,
                                                                                          () => activeFileView.beginRename(
                                                                                                    )), action(
