@@ -11,7 +11,7 @@ targets against keyboard routes declared in QML:
 * standard-control activation is reported in a separate STANDARD_CONTROL
   category after checking focusPolicy, activeFocusOnTab and enabled; it is
   never silently mixed into proven keyboard routes;
-* the 3 §13 rows from tests/keyboard/EXCEPTIONS.md are known GAPS, not
+* the remaining §13 rows from tests/keyboard/EXCEPTIONS.md are known GAPS, not
   coverage.  They are printed as GAP EXCEPTION and are not counted as
   approved.
 
@@ -42,7 +42,7 @@ from pathlib import Path
 QML_DIR = Path("qml/Hics/Files")
 EXCEPTIONS_FILE = Path("tests/keyboard/EXCEPTIONS.md")
 EXPECTED_QML_FILES = 67
-EXPECTED_EXCEPTIONS = 3
+EXPECTED_EXCEPTIONS = 1
 
 KEYWORDS = {
     "if", "for", "while", "switch", "catch", "function", "return", "typeof",
@@ -149,9 +149,7 @@ DIALOG_STANDARD_METHODS = {
 # The first entry is used by the self-test; the remaining entries cover the
 # concrete QML spellings found in the current tree.
 EXCEPTION_METHODS: dict[int, tuple[str, ...]] = {
-    45: ("hardRefresh", "reloadHard", "requestHardRefresh", "refreshHard"),
     71: ("terminalPanel", "showTerminal", "toggleTerminal"),
-    118: ("refreshThumbnails", "recalculateThumbnails"),
 }
 
 

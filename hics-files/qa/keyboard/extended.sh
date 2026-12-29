@@ -17,5 +17,7 @@ bash qa/keyboard/routes.sh "$1" "$2/ancestors" ancestors
 bash qa/keyboard/routes.sh "$1" "$2/transfers" transfers
 bash qa/keyboard/ops-extended.sh "$1" "$2/ops-extended" errors
 bash qa/keyboard/create-link.sh "$1" "$2/hard-link" hard
+bash qa/keyboard/hard-reload.sh "$1" "$2/hard-reload" | tee "$2/hard-reload.log"
+bash qa/keyboard/refresh-thumbnails.sh "$1" "$2/refresh-thumbnails" | tee "$2/refresh-thumbnails.log"
 TMPDIR=$(realpath "$2") QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QSG_RENDER_LOOP=basic QML_DISABLE_DISK_CACHE=1 \
     timeout 20 python3 -B qa/keyboard/keymap.py --extended "$2" --qt

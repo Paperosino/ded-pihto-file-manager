@@ -66,8 +66,8 @@ def audit_keymap(stage, text):
     expected = {
         "script:keyboard-routes": ["PASS §13 application routes 105 106"],
         "script:keyboard-extended": [
-            "PASS §13 application routes 4 14 15 28 29 39 60 67 70 86 87 103 104 112 97 107 113 114 116 117 122 76 96 98 99 102",
-            "PASS §13 isolated Qt rows=95, keys=103, separate application rows=28, exceptions=3"],
+            "PASS §13 application routes 4 14 15 28 29 39 60 67 70 86 87 103 104 112 97 107 113 114 116 117 122 76 96 98 99 102 45 118",
+            "PASS §13 isolated Qt rows=95, keys=103, separate application rows=30, exceptions=1"],
     }
     if stage in expected:
         actual = [line for line in text.splitlines() if line.startswith("PASS §13")]
@@ -75,6 +75,8 @@ def audit_keymap(stage, text):
 
 
 EXTENDED_KEYBOARD_MARKERS = (
+    "PASS keyboard 45 hard reload empty single and batch separation",
+    "PASS refresh visible thumbnails with Ctrl+Alt+R",
     "PASS keyboard Ctrl+Alt+L four literal link targets",
     "PASS keyboard copyTo hard link and inode",
     "PASS vim-keys rectangle shrink mark local return",

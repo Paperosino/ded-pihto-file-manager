@@ -77,6 +77,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 42 | Фильтр | `Ctrl+F` | `/` (vim) | окно | 1 | window | filter |
 | 43 | Глобальный поиск | `Ctrl+Shift+F` | — | окно | 1 | window | search |
 | 44 | Обновить | `F5` | `Ctrl+R` | окно | 1 | window | refresh |
+| 45 | Обновить с кэшем | `Ctrl+Shift+R` | — | окно | 1 | route | hard-reload |
 | 46 | Новая вкладка | `Ctrl+T` | — | окно | 1 | window | newTab |
 | 47 | Закрыть вкладку | `Ctrl+W` | `q` | окно | 1 | window | closeTab |
 | 48 | Восстановить вкладку | `Ctrl+Shift+T` | — | окно | 1 | window | restoreTab |
@@ -148,6 +149,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 115 | Открыть родителя в новой вкладке | `Ctrl+Alt+↑` | — | вид | 2 | window | parentTab |
 | 116 | Свернуть/развернуть узел | `Ctrl+Alt+Space` | — | дерево | 2 | route | projections/4 |
 | 117 | Размер папки (расчёт) | `Ctrl+Alt+S` | — | вид, 1 папка | 2 | route | projections/117 |
+| 118 | Пересчитать миниатюры | `Ctrl+Alt+R` | — | вид | 2 | route | refresh-thumbnails |
 | 119 | Перейти в корзину | `Ctrl+Alt+Delete` | — | окно | 1 | window | openTrash |
 | 120 | Переключить тему | `Ctrl+Alt+K` | — | окно | 1 | window | toggleTheme |
 | 121 | Переключить плотность | `Ctrl+Alt+D` | — | окно | 1 | window | toggleDensity |

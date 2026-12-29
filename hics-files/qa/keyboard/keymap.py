@@ -43,11 +43,15 @@ def manifest():
             raise ValueError(f"Changed §13 row {i}: {row}")
     # Moving coverage into EXCEPTIONS requires a deliberate review. A count
     # alone would accept a swap between a tested row and an unrelated gap.
-    approved = {45, 71, 118}
+    approved = {71}
     gaps = {i: reason for i, (_, kind, reason) in cases.items() if kind == "gap"}
+    validate_gaps(gaps, approved)
+    return cases
+
+
+def validate_gaps(gaps, approved):
     if set(gaps) != approved or len(set(gaps.values())) != len(gaps):
         raise ValueError("Review changed §13 exceptions or repeated reasons")
-    return cases
 
 
 def view_source():
@@ -241,6 +245,8 @@ ROUTES = {
     98: ("vim-keys/mark", "vim-keys/vim-keys.log", "PASS vim-keys rectangle shrink mark local return"),
     99: ("vim-keys/jump", "vim-keys/vim-keys.log", "PASS vim-keys rectangle shrink mark local return"),
     102: ("vim-dot", "vim-dot/vim-dot.log", "PASS vim-dot copy rename trash autorepeat undo"),
+    45: ("hard-reload", "hard-reload.log", "PASS keyboard 45 hard reload empty single and batch separation"),
+    118: ("refresh-thumbnails", "refresh-thumbnails.log", "PASS refresh visible thumbnails with Ctrl+Alt+R"),
 }
 
 

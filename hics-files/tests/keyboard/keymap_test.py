@@ -74,9 +74,10 @@ class MapTests(unittest.TestCase):
         self.mutate("EXCEPTIONS.md", lambda s: s.rsplit("|", 2)[0] + "| TODO |")
 
     def test_repeated_exception(self):
-        reasons = [line.split("|")[-2] for line in
-                   (keymap.TESTS / "EXCEPTIONS.md").read_text().splitlines() if "| gap |" in line]
-        self.mutate("EXCEPTIONS.md", lambda s: s.replace(reasons[-1], reasons[0]))
+        # Keep the duplicate-reason check meaningful even with zero or one open gap.
+        keymap.validate_gaps({1: "first", 2: "second"}, {1, 2})
+        with self.assertRaisesRegex(ValueError, "repeated reasons"):
+            keymap.validate_gaps({1: "first", 2: "first"}, {1, 2})
 
     def test_unreviewed_exception(self):
         files = {path: path.read_text() for path in keymap.TESTS.glob("*.md")}
