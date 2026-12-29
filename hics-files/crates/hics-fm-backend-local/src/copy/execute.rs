@@ -102,6 +102,17 @@ pub(super) fn private_window(
     Ok(results)
 }
 
+// A single observation can cover length, mode and publication identity
+// only if no metadata or sync operation remains after the mode check.
+fn private_policy(options: CopyFileOptions) -> bool {
+    !options.preserve_mode
+        && !options.preserve_owner
+        && !options.preserve_times
+        && !options.preserve_xattrs
+        && !options.preserve_acl
+        && !options.strict_durability
+}
+
 // A partial statx mask is never evidence of mode zero or of the correct
 // length. Read both fields together from the still-unpublished descriptor.
 fn private_mode(
@@ -348,10 +359,12 @@ fn execute(
             Err(error) => return Err(map_target(error)),
         }
     };
-    // Window requests always use private_data(): no metadata or sync step
-    // separates the final mode check from the publication identity lookup.
-    // Restrict the shortcut to anonymous files on the admitted local FS.
-    let private_stage = verified.is_some() && !direct && named_stage.is_none();
+    // A single private copy has the same anonymous stage as a window.
+    // Probe the actual output, never infer its filesystem from a batch hint.
+    let private_stage = !direct
+        && named_stage.is_none()
+        && private_policy(options)
+        && (verified.is_some() || crate::sys::batch_filesystem(output.as_raw_fd()));
     let mut data_bytes = 0u64;
     let prepared = (|| -> Result<_, VfsError> {
         if let Some(progress) = &context.copy_progress {
@@ -697,6 +710,50 @@ mod tests {
 
     fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
         Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())
+    }
+
+    #[test]
+    fn private_policy_excludes_metadata_and_sync() {
+        let private = CopyFileOptions::private_data();
+        assert!(private_policy(private), "private copy should verify the anonymous stage");
+        for enable in [
+            (|o: &mut CopyFileOptions| o.preserve_mode = true) as fn(&mut CopyFileOptions),
+            |o| o.preserve_owner = true,
+            |o| o.preserve_times = true,
+            |o| o.preserve_xattrs = true,
+            |o| o.preserve_acl = true,
+            |o| o.strict_durability = true,
+        ] {
+            let mut options = private;
+            enable(&mut options);
+            assert!(!private_policy(options), "unsafe stage reuse for {options:?}");
+        }
+    }
+
+    #[test]
+    fn private_single_verifies_sparse_tail_and_publication_identity()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("input");
+        fs::write(&source, b"payload")?;
+        File::options().write(true).open(&source)?.set_len(131_073)?;
+        let expected = fs::read(&source)?;
+        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+        for (name, reflink) in [("clone", true), ("buffered", false)] {
+            let target = root.path().join(name);
+            let mut options = CopyFileOptions::private_data();
+            options.reflink = reflink;
+            let receipt = copy_inner(&uri(&source)?, &uri(&target)?, options, None, &cx, |_| {})?;
+            let actual = fs::symlink_metadata(&target)?;
+            assert!(actual.is_file(), "wrong output type for {name}");
+            assert_eq!(actual.mode() & 0o7777, 0o600);
+            assert_eq!(receipt.logical_bytes, actual.len());
+            assert_eq!(fs::read(&target)?, expected);
+            let identity = receipt.published_identity.ok_or("missing published inode")?;
+            assert_eq!(identity.inode, actual.ino());
+        }
+        assert_eq!(fs::read(&source)?, expected);
+        Ok(())
     }
 
     #[test]
