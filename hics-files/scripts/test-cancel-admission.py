@@ -123,11 +123,44 @@ class Admission(unittest.TestCase):
                     with self.subTest(stage=stage, marker=marker), self.assertRaises(ValueError):
                         profile.audit(stage, "\n".join(broken))
 
+    def test_connect_isolated_stdout(self):
+        stage = "script:cancel-connect"
+        leave, greeting, listing = profile.CONNECT
+        def summary(count):
+            return (f"test result: ok. {count} passed; 0 failed; 0 ignored; 0 measured; "
+                    "10 filtered out; finished in 0.25s")
+
+        rows = ["running 3 tests", *(f"test {name} ... ok" for name in profile.CONNECT),
+                "successes:", f"---- {listing} stdout ----", "FTP control and data closed in 80µs",
+                f"---- {leave} stdout ----", "running 1 test",
+                *(f"{scheme} zero in-flight and peer closed in 100ms"
+                  for scheme in ("s3", "davs", "smb", "ftps", "ftp")),
+                f"test {leave} ... ok", summary(1),
+                f"---- {greeting} stdout ----", "FTP closed in 30µs",
+                "successes:", *("    " + name for name in profile.CONNECT), summary(3)]
+        log = "\n".join(rows)
+        profile.audit(stage, log)
+        for index, row in enumerate(rows):
+            for replacement in ([], [row, row]):
+                with self.subTest(index=index, row=row, replacement=replacement), self.assertRaises(ValueError):
+                    profile.audit(stage, "\n".join(rows[:index] + replacement + rows[index + 1:]))
+        for bad in (log.replace("100ms", "100001µs", 1), log.replace("80µs", "101ms"),
+                    log.replace("0 ignored", "1 ignored", 1), log.replace(summary(1), summary(3)),
+                    log.replace("smb zero", "s3 zero"), log + "\nSKIPPED probe: EPERM",
+                    log.replace("running 1 test", "running 1 test\nSKIPPED peer"),
+                    log.replace("0 failed", "1 failed"), log.replace("30µs", "nan")):
+            with self.assertRaises(ValueError):
+                profile.audit(stage, bad)
+
     def test_no_skip_even_when_libtest_says_ok(self):
         for stage, tests in profile.SPECIAL_TESTS.items():
             rows = ["test " + name + " ... ok" for name in tests]
             rows.append(f"test result: ok. {len(tests)} passed; 0 failed; 0 ignored; 0 measured")
-            profile.audit(stage, "\n".join(rows))
+            if stage == "script:cancel-connect":
+                with self.assertRaises(ValueError):
+                    profile.audit(stage, "\n".join(rows))
+            else:
+                profile.audit(stage, "\n".join(rows))
             for broken in (rows[1:], rows + ["SKIPPED probe: EPERM"], rows[:-1], rows + rows[:1]):
                 with self.subTest(stage=stage), self.assertRaises(ValueError):
                     profile.audit(stage, "\n".join(broken))

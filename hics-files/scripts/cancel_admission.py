@@ -293,6 +293,50 @@ def duration_ns(value):
     return Decimal(match[1]) * {"ns": 1, "µs": 1000, "ms": 10**6, "s": 10**9}[match[2]]
 
 
+def audit_connect(lines):
+    # tests/network/leave.rs prints the isolated libtest child's stdout.
+    # Only its own stdout section may contain a second successful leave test.
+    lines = [line for line in lines if line]
+    sections = [i for i, line in enumerate(lines) if line == "successes:"]
+    require(len(sections) == 2, "cancel-connect: missing or duplicate stdout boundary")
+    start, end = sections
+    outer = lines[:start]
+    results = [line for line in outer if line.startswith(("running ", "test "))]
+    require(results[:1] == ["running 3 tests"]
+            and sorted(results[1:]) == sorted(f"test {name} ... ok" for name in CONNECT),
+            "cancel-connect: unexpected outer test list")
+    require(sorted(lines[end + 1:-1]) == sorted("    " + name for name in CONNECT),
+            "cancel-connect: incorrect successes list")
+
+    def summary(line, count):
+        require(re.fullmatch(rf"test result: ok\. {count} passed; 0 failed; 0 ignored; 0 measured"
+                             r"; [0-9]+ filtered out; finished in [0-9]+(?:\.[0-9]+)?s", line), line)
+
+    summary(lines[-1], 3)
+    blocks = {}
+    for line in lines[start + 1:end]:
+        header = re.fullmatch(r"---- (.+) stdout ----", line)
+        if header:
+            name = header[1]
+            require(name in CONNECT and name not in blocks, f"unexpected stdout: {name}")
+            blocks[name] = []
+        else:
+            require(blocks, f"unscoped stdout: {line}")
+            blocks[name].append(line)
+    require(set(blocks) == set(CONNECT), "cancel-connect: missing stdout")
+    leave, greeting, listing = CONNECT
+    child = blocks[leave]
+    require(len(child) == 8 and child[0] == "running 1 test" and child[-2] == f"test {leave} ... ok",
+            "cancel-connect: invalid isolated test")
+    summary(child[-1], 1)
+    for protocol, line in zip(("s3", "davs", "smb", "ftps", "ftp"), child[1:-2], strict=True):
+        prefix = f"{protocol} zero in-flight and peer closed in "
+        require(line.startswith(prefix) and duration_ns(line[len(prefix):]) <= 100_000_000, line)
+    for name, prefix in ((greeting, "FTP closed in "), (listing, "FTP control and data closed in ")):
+        line, = blocks[name]
+        require(line.startswith(prefix) and duration_ns(line[len(prefix):]) <= 100_000_000, line)
+
+
 def audit(stage, text):
     require(stage in STAGES, f"unknown cancellation stage {stage}")
     lines = text.splitlines()
@@ -306,7 +350,9 @@ def audit(stage, text):
 
     for marker in MARKERS.get(stage, ()):
         require(lines.count(marker) == 1, f"{stage}: missing or duplicate {marker}")
-    if stage in SPECIAL_TESTS:
+    if stage == "script:cancel-connect":
+        audit_connect(lines)
+    elif stage in SPECIAL_TESTS:
         expected = SPECIAL_TESTS[stage]
         for test in expected:
             require(lines.count(f"test {test} ... ok") == 1, f"{stage}: missing or duplicate test {test}")
