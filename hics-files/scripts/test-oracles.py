@@ -18,6 +18,11 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_governance_catalog_and_cpp_mutations(self):
+        root = Path(__file__).resolve().parents[1]
+        subprocess.run([sys.executable, "-B", "qa/governance/test_eng_038.py",
+                        "--root", str(root)], cwd=root, check=True, timeout=60)
+
     def test_owner_progress_must_prove_held_prompt_and_disk_result(self):
         stage = "script:ownership-kvm-cancel"
         self.assertIn(stage, rules.plan("REQ-UX-003", {"criteria": []}, [])["stages"])

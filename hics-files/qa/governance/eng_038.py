@@ -14,7 +14,7 @@ Checks the real Rust, Qt/QML, C++ and translation catalog sources:
 Nothing is built or executed, no files are written.  ``--root`` may point at
 another checkout.
 
-Usage:  python3 -B qa/governance/acceptance.py [--root DIR] [--skip-self-test]
+Usage:  python3 -B qa/governance/eng_038.py [--root DIR] [--skip-self-test]
 Exit:   0 every check passed, 1 at least one FAIL/GAP, 2 bad arguments.
 """
 from __future__ import annotations
@@ -647,6 +647,29 @@ def qml_literal_cyrillic(text: str) -> list[tuple[int, str]]:
             if has_cyrillic(content)]
 
 
+# Only these complete statements contain non-message Cyrillic data. Keep
+# checking both files, every translation call and any changed literal.
+_CPP_DATA = {
+    "folder_model_shim.cpp":
+        r'static_assert(compactLeaf("\u2068я\u2069", "file:///я", 15).empty());',
+    "font_preview.h":
+        'const QString second = QStringLiteral("Съешь ещё этих мягких булок");',
+}
+
+
+def raw_cpp_cyrillic(filename: str, stripped: str) -> list[tuple[int, str]]:
+    findings = []
+    for pos, content in c_like_literals(stripped):
+        if not has_cyrillic(content):
+            continue
+        start = stripped.rfind("\n", 0, pos) + 1
+        end = stripped.find("\n", pos)
+        statement = stripped[start:end if end >= 0 else None].strip()
+        if statement != _CPP_DATA.get(filename):
+            findings.append((pos, content))
+    return findings
+
+
 def check_qt_qml_no_raw_russian(root: Path, report: Report) -> None:
     findings: list[str] = []
     qml_count = 0
@@ -694,12 +717,11 @@ def check_qt_qml_no_raw_russian(root: Path, report: Report) -> None:
                     findings.append(item)
         if path.name in {"application.cpp", "format.cpp"}:
             continue
-        for position, content in c_like_literals(stripped):
-            if has_cyrillic(content):
-                item = f"{path.relative_to(root)}:{line_of(raw, position)}: {content[:80]!r}"
-                if item not in seen_findings:
-                    seen_findings.add(item)
-                    findings.append(item)
+        for position, content in raw_cpp_cyrillic(path.name, stripped):
+            item = f"{path.relative_to(root)}:{line_of(raw, position)}: {content[:80]!r}"
+            if item not in seen_findings:
+                seen_findings.add(item)
+                findings.append(item)
     quick = read_text(root / "qml" / "Hics" / "Files" / "QuickView.qml")
     gallery = read_text(root / "qml" / "Hics" / "Files" / "GalleryView.qml")
     columns = read_text(root / "qml" / "Hics" / "Files" / "ColumnsView.qml")
@@ -770,20 +792,21 @@ def hics_catalog(path: Path) -> dict[str, tuple[str, dict]] | None:
 
 def check_message_catalog_routing(root: Path, report: Report) -> None:
     model_path = root / "crates" / "hics-fm-qt" / "src" / "model.rs"
-    model = read_text(model_path)
+    model = strip_rust_comments(read_text(model_path))
     codes: dict[str, str] = {}
-    codes_block = re.search(r"pub\(crate\)\s+mod\s+codes\s*\{", model)
-    if codes_block:
-        open_index = model.find("{", codes_block.start())
-        close = find_matching_delimiter(model, open_index)
-        block = model[open_index:close + 1] if close > open_index else ""
-        for name, value in re.findall(
-                r'pub\(crate\)\s+const\s+([A-Z][A-Z0-9_]*)\s*:\s*&str\s*=\s*"([^"]*)"\s*;',
-                block):
-            codes[name] = value
+    module = re.search(
+        r'(?m)^\s*#\[path\s*=\s*"model/codes\.rs"\]\s*pub\(crate\)\s+mod\s+codes\s*;',
+        model)
+    codes_path = model_path.parent / "model" / "codes.rs"
+    block = strip_rust_comments(read_text(codes_path)) if module and codes_path.is_file() else ""
+    declarations = re.findall(r'pub\(crate\)\s+const\b', block)
+    for name, value in re.findall(
+            r'pub\(crate\)\s+const\s+([A-Z][A-Z0-9_]*)\s*:\s*&str\s*=\s*"([^"]*)"\s*;',
+            block):
+        codes[name] = value
     code_values = list(codes.values())
     codes_ok = (
-        len(codes) >= 40
+        len(codes) == len(declarations) >= 40
         and len(set(code_values)) == len(code_values)
         and all(re.fullmatch(r"[a-z0-9_.-]+", value) for value in code_values)
         and not any(has_cyrillic(value) for value in code_values)
@@ -804,8 +827,8 @@ def check_message_catalog_routing(root: Path, report: Report) -> None:
         model))
     messages_path = root / "crates" / "hics-fm-qt" / "cpp" / "messages.cpp"
     messages = read_text(messages_path)
-    stripped_messages = strip_c_like_comments(messages)
-    message_literals = c_like_literals(stripped_messages)
+    messages = strip_c_like_comments(messages)
+    message_literals = c_like_literals(messages)
     cyrillic_messages = [
         (position, content) for position, content in message_literals
         if has_cyrillic(content)
@@ -860,7 +883,7 @@ def check_message_catalog_routing(root: Path, report: Report) -> None:
     report.check(
         "REQ-ENG-038", "error-codes-routed-through-message-catalog",
         ok,
-        f"{len(codes)} stable ASCII error codes in model.rs route through message() "
+        f"{len(codes)} stable ASCII error codes in model/codes.rs route through message() "
         f"and hics_message(QString code, arguments); messages.cpp has "
         f"{len(message_literals)} English source literals and {len(handler_keys)} code "
         f"handlers, every code constant has a handler, Qt translates under context "
