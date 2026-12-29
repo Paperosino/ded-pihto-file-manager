@@ -1,0 +1,1450 @@
+{
+  "id": "REQ-ENG-065",
+  "schema": 2,
+  "sources": "95935f2f0b492c4bb64e15de349464d9a57a63a1d46193f62931c6b8fcfbe1dd",
+  "requirement": "7a49e226b0a66a23a38b2af5602628f117d53d32aa1d57461c90892b09ef1616",
+  "matrix": "36e3870bcfc0187fa65cba2de8b15118fde7ba627be4d1e16689997c666f6f58",
+  "spec": "7b3f0642c71ee8b09ecce133147127ea58c847d62355fea2effa1c8a99d7c0c1",
+  "status": "PASS",
+  "mode": "development",
+  "base": "0786c4759e2de7ef933384a42100546a6a18ca13",
+  "binary": "2dfafc0916e4399cdfd1d1b9908c7f6d3d668e6440ddea3394cbe506fafe94ca",
+  "cli": "403200b0eae4daad483979ed5264aaf137cef0fac0a8f52c393293f7b6c17713",
+  "environment": "5550690d577436a21ebd819a5d97cf87fccd79b2132b2df7d323bdd3a1924bdf",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "96a20e45e77fb0dfa695cb26dc6db1e9f1dd905a42caf677a91fd7ccaff52644"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "435db1dc3c2f04b40ea9c5368e1b1ff551ff46c4bce16c9b92c9343950a4674e",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aa7cbd92f87870b8f04be1c9cadff717f04712704143867589f19a5313177908",
+      "cacheKey": "1904d5b9f4bf9c1eb65abca97d734be3cb00768912a8f9dec5848ed958038177",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ec9c46ac8f65c77265b833ae0aa95d693d8338a1ebcf4eb54a7e4fa57777c803",
+      "cacheKey": "b1c6381c940289fd372bbb80a9af6dd1997ca3c6f7846650bb246bf2d17ec4a3",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9cc2b3dc66cf76e685570fd4d958dad123f7c8f70c314e6463c5877ac236d94b",
+      "cacheKey": "832a5514b77e62876b6b708128d31b66100d8e84f4214f2a1c37b57662038bc8",
+      "reused": false
+    },
+    "rust:hics-fm-api:tests::dropping_live_handles_cancels_only_their_own_scope": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1ac1b9416d0531584a14329efe8c586aea61c457a23ea1a567bb22a6c0b89489",
+      "cacheKey": "549382819d9bf206add2b861acb942cf969a13cba07ba29d3e5dcba3ad09417b",
+      "reused": false
+    },
+    "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8b437f7d421002162932f6422896bed5d273b92fba1115d50ea4995cb4c57cbb",
+      "cacheKey": "616c73d5c832cc49d79930a318343318baf5e3465db5cea7b249b642ddad1e4e",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:backend::tests::cancelled_archive_browse_stops_before_open_list_and_decode": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2815a191f506b55e518ebe0a00a6af064a94171ffd5426f99d1d67dcf781b866",
+      "cacheKey": "c5f6c91fcd5fb6d6c5b9b27f56b9aee5600d7c00855839067e3af91be62121c7",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:backend::tests::streaming_cancelled_finish_publishes_no_evidence_and_poisons": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7b5e4835fd3ccd44dfe6db7622cfd7cf05456ba94c407ed34cdd44f0a8da7877",
+      "cacheKey": "9a9fb5653bc259b987cb345bc37620e154ff4c836ce5e3a143c947fc0767df86",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:backend::tests::streaming_open_honors_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f766568cc6b7195b661c5a942dc4884e58c9d08460adcdae57d17e8eeeb28179",
+      "cacheKey": "6e9c2bf20bd6f8d0f5bcffcecc1730f672e113f7c54fd5b34ab9be189edab06e",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0c67f022df236ececf6d31783ea8328c768c18a07547e4c7cdc520199b0e215d",
+      "cacheKey": "26d1b9077962fa9da886c8196f03a7f485f7d876d9f7ee5a4a87732f6f625442",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:edit::add_cancel::tar_add_cancel_preserves_original_and_retries": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "161d64ed2ab819f4ba9dd4042efb8153d940ea4cab6e7154ed59c64bd263f891",
+      "cacheKey": "ce338c527f997f85ae42c6710948125fdfc23ad1b47a1285a349671ef349a2cc",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:edit::add_cancel::zip_add_cancel_preserves_original_and_retries": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7d745c9400079f5c47eaf99d7a8a5720f934e08a857a95691510d21fa7e3143e",
+      "cacheKey": "10c56b52a6ac1ab71c239bad70c7bd47bdbb4199425a76e96d63e84432fa36c5",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:edit::parallel::tests::changed_second_input_and_cancelled_writer_stop_the_pair": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "02785e617e319cf309627839293d566e5f13f3b3b1ef60c33c35d04ebb1c3cbd",
+      "cacheKey": "86076f5dc99139284c74e45700841c63ab9d161258598005ec99a26ac17e0b25",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:edit::tests::safeguards::archive_creation_cancellation_stops_before_open_and_between_blocks": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1cda9c4e0fb602303f26aa93d8090902a1465af5858245a29c9b31d1d038046e",
+      "cacheKey": "a0cb86d91cec71fd9b01cddbc60f1fda4554ed7e4943136a98d89fa05ca552b2",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:extract::deflate_window::tests::cancellation_after_first_deflate_link_discards_verified_tail": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "01d63038d902198a95455661bc0022b9266487f918012675cc37b47903773f19",
+      "cacheKey": "0b4e81259f80f654c323eaea83432bd56063345e6b217540d57b15b15f4a390a",
+      "reused": false
+    },
+    "rust:hics-fm-backend-gvfs:tests::cancellation_during_ready_poll_discards_result": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1c5666a95bcf3c488cf35bc939e0825c700bbffbbaedb0f7d3cbc958caa4affa",
+      "cacheKey": "94270a9343f53a05aa92f789c0ed1f1b5ef73b95567923fcc308f41344f2aa84",
+      "reused": false
+    },
+    "rust:hics-fm-backend-gvfs:tests::cancellation_in_last_delivery_stops_reply": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a99d20072c3d4b699ef10182cabede205e79cf2ef9e29930653b2aae6df984b6",
+      "cacheKey": "8d43c5cac5aa93bb11400e17ac333a995f5414e97cc3a6c0af86e7c817746770",
+      "reused": false
+    },
+    "rust:hics-fm-backend-gvfs:tests::oversized_callback_is_split_and_cancellation_stops_delivery": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5e6a2f9a18f9b95d250cc9173c482910d1b768c2848a919049b4ee1fa24049d6",
+      "cacheKey": "6e8cd5bfbc89cdd0cd4b3b97777b49bc9108e89762310c1ab73d36340842dc48",
+      "reused": false
+    },
+    "rust:hics-fm-backend-gvfs:tracker::tests::stalled_registration_obeys_deadline_and_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9d75ecd75f807b490143a961381a74607e086a43e67f606c7d83f3848c624138",
+      "cacheKey": "be4d924102defbcd5aef79640b4f5d616f83ec67e42639ed4031f6e92d059eca",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:acl_edit::tests::cancellation_respects_acl_commit_boundary": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "29a3c96cfa636eaefbdad1f2bc7fb5da207ab3746968b6c140b8e89d67f953f0",
+      "cacheKey": "f06a3985e83e0c8e2d59a8933b576d961d1fd71ca0f8fa8d574b257f1b8f8079",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:activation_cancel_and_deadline_prevent_work": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9d2ca67ba0aa5f4b297b9ef43cb3998f0c89c1edec469bbc2a283502e7e3da0d",
+      "cacheKey": "2d5886a13f5a17ca0ad77aaec0b1376e841776a44787ff6d043ff808f520852d",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:blocking::tests::double_cancel_drops_late_value_after_worker_finishes_once": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7cf5ac1a75b2676ed21ec5ef8c0ef1472e6bddd0a7ff673e27e2a5f10d0d74e4",
+      "cacheKey": "ad0c88a2aefbf9061fa43b998b205159a46b701153eb0bd81a3dee119d1e9f6a",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:blocking::tests::mutation::cancellation_after_commit_does_not_hide_success": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b7715796e8eae9abe164383b1b086e2f1a5c23c0adfd71b157626c2c974c402e",
+      "cacheKey": "167c1ce586c22b562800755d380b799487e5605fe9a5e7a5edef210502c2b65e",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:blocking::tests::mutation::cancellation_while_waiting_for_mutation_slot_never_runs_operation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "51a57d45a950dd931f40827d83b7ee1e3f82dc3cea6c14847143d8f633b47383",
+      "cacheKey": "5e27bed7426036e0bc7bc1f8edbf7043e15fb03ee544bcdc773d3580a683d19d",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:cancel_deadline_invalid_acl_policy_and_special_sources_leave_no_target": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "41bcfcebb9ccd061749a790d86bfb2b1127a85776225a68da5cd848c495f6209",
+      "cacheKey": "537fa4a533fa48ec19e1adaeb4d8d74d37f2ff7da35d43ace6016496d24593b9",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:cancellation_and_drop_while_worker_is_queued": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "57eb3e93a0842194963b90185bbe3b34f71c822f9ca127c60377d1e7ad9eae85",
+      "cacheKey": "3b96daa04418dce21e1b58b91536fdef2a08058f5da7c0fd6fc679ccfb428001",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:cancellation_and_expiry_precede_every_local_request": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ec9332857bce0719c3d3da0945cc36391ca60bfe16a16bf9b45adac4fe7d099b",
+      "cacheKey": "f935d2890c7c305dac17e6c58834e0cd0be0e80992757492afb6271ea9223a6e",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "00c2ced25f28a73be6807141a780cfc4730f56b186acd69bf4dfff9c2a794048",
+      "cacheKey": "83553f1b2ae9c7df20f7d76429221d39a96a3b45cf1180245d7b4f8f45dadd9d",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:changed_source_parent_and_cancelled_request_never_publish": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "70d7c5326433d1fbefdc81d3000a8f38d8e36902295b01a64cb2b43e9c642388",
+      "cacheKey": "cb4aeb0255a4d3a299341122246e70bf7ef92f1fa2249deb2baed0fb6877f251",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:checksum::tests::known_vectors_and_cancelled_read": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "854da387eefe9f3d3e9fd5cf3967fb1cc3cb24aa22ef3470470d39d5f85b8eb4",
+      "cacheKey": "b5a8c748225db4b73cf8cedf6c47d67e28891f8a5cef400739aaad6be892f480",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::execute::tests::private_window_stops_without_publishing_changed_or_cancelled_sources": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "357ade260dc5a6437f1a48a592442631bd3a7c1779ab50847fa2bdd15cc4fa9c",
+      "cacheKey": "fd6e484dcbfa72fb949d5c97530afa7ae6d46a312339fe132e85b98e70bf5540",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::blocking_pause_cancellation_acknowledges_within_one_second": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e125113e1a283fc952c77c74e03462166765a59abce2837decc30c0bbc6169dd",
+      "cacheKey": "a3b7877e71a8ad3a0fa4963ae228ee532bc9319c969ca517c98e2ae58d4601b9",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::cancel_tests::direct_cancellation_reports_visible_prefix_at_each_boundary": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2b223de11df5e7f850b59ef1e2cdf23dae6b8508c9b96428e9b2d3922f542458",
+      "cacheKey": "e91dbd273825af3f351ac1506240ec9338bba4d00707f046107a629b84644c18",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::cancel_tests::staged_cancellation_stops_at_each_boundary_without_leaks": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "96cd1dfe50cb64ad545e8aa2eda1b81221ff3560de2635a941ec69bd794ae83f",
+      "cacheKey": "8006a55da256d99c21bcb47b4efec684769344aafb51911cf257c110b6c137e2",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::cancellation_after_publication_returns_actual_success": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "081625c6211e0f603ed1263cfafe2c7069674483b8acccf1b87d435a4c6d739e",
+      "cacheKey": "9e507b0d19ccb578d8aebfd69af380502a38dd5adb500b1726b35eaaf7e01bdc",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::cancellation_before_publication_reclaims_unnamed_inode": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "94a01036c78aa3cd4cfe1ba6b0323c5966f0c5eabed0d38f3f17664820a5ec72",
+      "cacheKey": "84761f55a461bc8a60a6d0b595cc40ba28949a1968fd949cba4d2f7da71e7f86",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b448f0788079598f2fe70bb9bb6dddf9038f2204dfc135c5c6ca1888bc4bf615",
+      "cacheKey": "34383d2f795d17e96099c7ac1ec15f8b682e610a422da689e1d0cbcb8ca67017",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::native_pause_before_publication_resumes_cancels_and_revalidates": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5f9ae2ac21022548c00a8560ec6a6e09ceb9e2ea6bf5c6be57e3dd68c634becd",
+      "cacheKey": "c9404efaea953829a8f3f1daaefccf46fb2a0019ad1c49bc85191ff14d54b985",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::operation_contract::cancel_at_10_50_90": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b8be693453a0d21bf00c4d2df5484ed64940e21a2e391558e73c00af4b87b010",
+      "cacheKey": "7a3ed0f22bbf81f29f235c606f1ab1e1824f9d7ec6919ff03b4e1ec3ced9780e",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy::tests::transfer_tests::cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9d32ccc6b74c3472f0ab6172d0f8fcaaf22722ecfc34bef8778546cbeb42d444",
+      "cacheKey": "fcd37a7568fb2b8589d39cdae9e9d38686ee61e98b9c8556852e012b4150d831",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy_metadata::tests::value_budget_and_cancellation_are_checked_before_allocation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3138355c53739f694c02d17b76de28e34e8c1a0395ea0a3c92eae3d0cf0b5cf1",
+      "cacheKey": "69a7fd2c053bbdf0a4b3bf8c4420f17791cb8b0c976e7e809ce7ae631785bd0d",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy_stream::tests::stream::cancellation_inside_finish_rejects_late_verified_identity": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "96b94f3ffe9304c365ff98abb29a60f4b8827818a9971e964ee4e35a72f41c04",
+      "cacheKey": "61ee476c3966acec4a67e85f6c0114152b44f1db8b4cfe5fdd2d7fff33678ed7",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:copy_stream::tests::stream::cancelled_finish_never_starts_the_verifier": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c0b83880dab9b8d81e98eea741282d9bb95c99616868827c0c1297ec268c96ef",
+      "cacheKey": "0f53ec7884b3aa22d090842f9a645560fcdecde039825fbb0770405e49810d5e",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:directory_metadata::tests::cancellation_after_mode_change_is_published_not_a_false_rollback": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f467cbe76a2f992c5ab08f20afd5b392355e2bfea33f66cb0f3918d9acca2033",
+      "cacheKey": "8b2c59897dc7fc5aa005531b0bb1499184492b4a182b46056d1b43bc902451bb",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:handle::tests::earlier_deadline_and_cancellation_survive_read_limit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cdb6ad02a6432d145054b8f78065faa812618a7fa6546500303dc95fdd989851",
+      "cacheKey": "f410ddd5229706aa6395203f0aacadb11c25d53a4f4fa1bdd8a382823a8110bc",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c24986072506ad5c7b79403a7d6936315cdfb680e8fc1729696aef898bd3d9e4",
+      "cacheKey": "08129ff6c37f7849fa849c28f28d701db677bce7a96d57a875bbf5af6f0daf43",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:metadata::tests::admission_wait_is_cancellable_without_starting_a_worker": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7a461339917ee22aae70ad7b56f3c7bdb188ba75d72b09385186876afd68230a",
+      "cacheKey": "0be684af41b218bf28fc1839972e1f199cde5b8dc87cf15faaf2cebe6dff5b0d",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:metadata_rejects_cancelled_and_expired_contexts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a2ae9e090d8d56417b75aa3f75583e19f2be56537ea2ab177cf5707aba4b99c6",
+      "cacheKey": "e1d0eb60ce704ac2f3ff0ae82ba870599aafe147a1e4dbc07bfe3b165fbf305d",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:mounted_read::open::tests::cancellation_and_expiry_precede_dispatch": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "193edb5a82e4f716702ca2ef3fbc8bc81321b845fb5c8968c35a582a04eefe1f",
+      "cacheKey": "83a083cefda794ea12e67ca93b796d4a4f616bdd322214ef3d5f6546858d0bc8",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:mounted_read::tests::cancellation_reaps_stalled_reader_before_reuse": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ce4cbf4df713905b1b5e06f9299558fc6add41680d87d3475ffa41a82d75f7c9",
+      "cacheKey": "2c78ca6c0673bd43855c595381112b8d11a106582c3ab227f6e581508e6e0cfb",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:move_entry::tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ea07a1c8e9e9c9721975db1a3e5087e501bdd6cdda3dde498cd98cfd18baf562",
+      "cacheKey": "7b1c85a2003ae91a3507ae550fe274443a0d8ab07a5a3a7eb5a931ff412436d0",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:pause_requires_resume_and_cancellation_wakes_before_publication": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ff4f4bfb119967e0d60c3c759379b2d81fd8d233678b25b5f797ed95c9934bc9",
+      "cacheKey": "74f0c5feb879109d6f7db005cfe5beec9a3c82b5ae83706a8bec2ce0b4e74528",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:paused_link_creation_resumes_or_cancels_without_following_any_target": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "89b0eb0958ad5bba94c6cc72208de4bf01e9c90acbc56c81bfa71b938075a474",
+      "cacheKey": "a76afe48dae00e5b156f70a576cb7fab2ba5a6e4ed50821a8d12dcad38801e4b",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:paused_metadata_resume_cancel_and_changed_source_are_distinct": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "506562eaad562be6f91b9ef4d581d9342c7a2bde97750a9d0199f1780b790439",
+      "cacheKey": "89590ba2f25f1aa2ca91a030ac20872b1ea411fc38d08f0e0ccc2ccfe58ee63f",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:poll::tests::directory_stamp_observes_raw_namespace_missing_return_and_paused_cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "45321f1aa6d48341cea1a363d1b5b7bcd404d6d2bc35bd931cd4192db010cfe2",
+      "cacheKey": "09cbb6a473881e8d2f9fbeefd928db02e58053aa9db6e51913a693f3c13367a0",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2dda1c01919755513c7e1ab68ac7f24614be70d4cbdf185a2d8028abd299d71d",
+      "cacheKey": "2fcf5486f65b353474d2466228398bcbdc47c8db7ba69cfae08b79b64f7023d7",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f59f8bda39624776b49a0b8d7fc24cd50feda3752373eaf6e918e0b38f2976cf",
+      "cacheKey": "c8b2437c38779ddada9f2704428114bcad08bdcb5f860372386668c0e84b6648",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:rejects_reserved_leaf_modes_and_cancelled_requests_without_mutation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ff9536157fdde93833b846aea104b773408dd7f4c472c54e22d6572c1e12fd13",
+      "cacheKey": "a534a3359b036066ce6d1e3ffee9cc25bde4b565aa324c658ed57514db24b04e",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:retirement::tests::cancellation_before_claim_leaves_source_and_namespace_intact": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b0a5812b3853f1bed483684c1fd656824b45787e299bed8e1ccad9a2b7a50b89",
+      "cacheKey": "272844695ea9abc0f60cba194f0789f024a5fb73872f6a60326d5b98cb708b9c",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:retirement::tests::explicit_restore_cancellation_after_claim_retains_data_for_review": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "76b2acb616585d6a0b5b1fb13b3c9194f63788a2a68ebdf2fbc4f0a03f6e8804",
+      "cacheKey": "33d13e1fadae7ae18a619b3130f4ca2ad3fd21cb6d5fbaac129f5a3833f73d6d",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:size_walk_cancels_and_never_counts_a_link_target": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "61e1d6b46efd7ae1bb3b59fe2ecca857a6ea7eef0afa9a2400b5b9da182ba30f",
+      "cacheKey": "4075cd6aeee1c6b8c40fd80353cdd99bfb9032cad314769ad8115af7b97dd19c",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:space::tests::directory_space_handles_raw_names_and_refuses_leaf_links_and_cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3f09ad9519ed69f0b0cdefd1dcb3b841dcc6581233c3532fe4f70284fea764d0",
+      "cacheKey": "5b39c4f51ca46b71fd531d5aba0c034f677befa9c4b0c6e883faf396488b8692",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:tests::cancelled_listing_never_sends_another_batch_or_false_completion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "42f738f07eb874686f34be06ee319c28bab4f9fa13a897b23ce7f194d2fe9f15",
+      "cacheKey": "fde43b77469e949c1d7afda9c6d8126c3ae880aa480d786039e01cdd54266d2c",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:tests::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d087c01ec640642277710a7eb5ddbac7a73f8e4aa375b77763f5143cfe559a67",
+      "cacheKey": "d7728e7675f4ef9b1e2c5c2a43e6ecb36e07429081a718ca3d2f2feadc87816d",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:tests::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "416477f3bcf2d5fbb77aec850cb02c53505b9e56026e12b465055e1646bb6c5b",
+      "cacheKey": "77a66b0360fc47845d1affd2a3448d81d657bb65d1dea3a9177c822608771aad",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:trash::tests::info_bounds::cancelled_lookup_and_restore_preserve_both_names": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6b61d1d6a96a4119b12d49357697dbddf3d3f24f488aebdd002d1145ffc0670c",
+      "cacheKey": "927fc3c5c5bd506b69715f679e6b7f0a7658d6e7bcc0a5311e937325577f4dd3",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:watch::tests::deletion_cancellation_and_deadline_are_explicit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2d3fb6bcb7a124489d8fabade0e049ea43311a15dc85443fe47b572cecbdf339",
+      "cacheKey": "8d4c0023be22ee0f7a04d2ab6586186e19b53788073f46b4235d9c64470124e0",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:zero_budget_suspension_resume_and_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ae3593e5a8fe9cae133fe2b286ebb7dfd70b65d668116d5c0bf8eba880411a0e",
+      "cacheKey": "ee433850a9326d07f77a538fd2f7ea0115fbe09658e545fdfb0965390ff23241",
+      "reused": false
+    },
+    "rust:hics-fm-cli:tests::cancelled_read_returns_before_blocking_worker_finishes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "957ea2aa2ff957a18c586fe7628f8a63c65824efa9cde3223fd25abc94ac5125",
+      "cacheKey": "f3ee5df4d61f41edd5b4b1ab854506c3d5d33ee69b53183137eceb0bedef7c91",
+      "reused": false
+    },
+    "rust:hics-fm-core:filter::tests::cancelled_filter_preserves_last_complete_projection": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c36550872150becac65b81771f625fbe5179a50f7a2fa0d502498a890f10f3e",
+      "cacheKey": "ad4a9dc91798d05a15e0dd59e709f474b573e97670d4c0eadf3f35dfbb63016f",
+      "reused": false
+    },
+    "rust:hics-fm-meta:late_conflict_preserves_first_commit_and_cancellation_does_not_write": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "de14fc8ae7b32ac6d3bcd4c31df9495fc8320edc5f9720ccf080d321f05b8fe5",
+      "cacheKey": "d5780c633f0358a48a82cc432766dc5676ddb9353d58bd09d565068244eded1c",
+      "reused": false
+    },
+    "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8e47b8c9c5844f3f47872dcd87693ffe40ec2f142e8dbb9f5fe6202e5028109b",
+      "cacheKey": "ef1b4584bf6f3223736bcf1166666043997c94a3d15d012bcff0f7906d26951e",
+      "reused": false
+    },
+    "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "07c51b8834b088e4a6fce045cd3d96dee7e06947a83a9826dc9485ea3712db57",
+      "cacheKey": "fdebd32aec617702597c34518ec6e5f9532ac211e623532ae2e869d3ae0ba9db",
+      "reused": false
+    },
+    "rust:hics-fm-ops:capacity_and_precancel_prevent_mutation_before_begin": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9b4090ba293cbeec6d840187544f1e2fb9c26f189eb953d5b59ca4daa7b03e0c",
+      "cacheKey": "902fd1e14f8101381832b4d9bf615526067a3110fe5aac3e369cce076e8273bb",
+      "reused": false
+    },
+    "rust:hics-fm-ops:copied_symlink_postpublication_faults_stay_pending_late_cancel_and_allowed_warning_commit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "60544e813a0e35afd8ebb777cdaa1867c57984416590258d3606436a38b54ee3",
+      "cacheKey": "4fe5f101ab2dd3ffbe249942bc08ed33921ed01e878c3656c159ccf1c9e6d5bd",
+      "reused": false
+    },
+    "rust:hics-fm-ops:copy_preconditions_capacity_and_cancel_do_not_publish": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "34d750ed8bfa246b83e878f74862fe1b2fc5391c818beced25c2e0045ac87cc9",
+      "cacheKey": "4158c7e6ba0add408c092b0fb4154c5b3c8553b741d90d6bf32266d21dc5098a",
+      "reused": false
+    },
+    "rust:hics-fm-ops:engine::copy_batch_undo::tests::copy_batch_undo_deletes_only_observed_targets": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f1a66058a1c0b6dd5d7b71bbe689fcaade0f38475742de13ed58d0d4e3a1da4b",
+      "cacheKey": "8ab6dbdbe24e7637e88681b2266494e870d95af63214857f33e63d501f82feff",
+      "reused": false
+    },
+    "rust:hics-fm-ops:engine::retirement::tests::dropped_restore_awaiter_cancels_but_supervisor_persists_unknown": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e8179f1670df4f0bbb38e6a4a5cde0e5a163096d4cce6811cda2ff6612184710",
+      "cacheKey": "c47a8b8aa03b00036da6fbeceb6a584fbde0d8475dcf6cdff91d22b744363cca",
+      "reused": false
+    },
+    "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3f0bf80593c4476af76f7a65f6a8da740a5072109e3776c76845c243b74ccd96",
+      "cacheKey": "ceb6c6d41a979d82ba5cb2cf7856f551d327ab254b6636e50660f3b557ef5c63",
+      "reused": false
+    },
+    "rust:hics-fm-ops:folder_with_selection_rollback_and_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1cdd75d0711939d8f766c8b55bc2fd04e58abc2aa43a960e5ad002693815260d",
+      "cacheKey": "621c878aff8b8749b43b56c2dbba6081c436897b4839abff1c83ea56643bf61a",
+      "reused": false
+    },
+    "rust:hics-fm-ops:hardlink_postpublication_errors_are_pending_late_cancel_commits_and_unsupported_never_copies": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "068d8828e1f3fb10e1e9a3d72aa0c917841b52c3b45e46b72aba3103af4081d7",
+      "cacheKey": "4e05a8dca5802e0ea56f825774919ed87f4c030688f6dee531c75953e3850222",
+      "reused": false
+    },
+    "rust:hics-fm-ops:iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4079432070bff8242521d7078c52db07b58dfec373aae19727e5c5c1745d9433",
+      "cacheKey": "a49bf88b65041778db51816407a8d89b7d5546de9798f8c4c4e8708d578d33e5",
+      "reused": false
+    },
+    "rust:hics-fm-ops:local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a8325843952beca0cc8d08006ea8d39cb9b3522f566059a3cd9f475c47109487",
+      "cacheKey": "29537399f5b14cdd8eb6ed9a1bc8bb073c2c981a1352233b12234a9874d42068",
+      "reused": false
+    },
+    "rust:hics-fm-ops:partial_or_changed_metadata_is_pending_and_late_cancel_or_allowed_warning_commits": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "281cebeffa1550b510b242b0235a522477a20cf314f56a737d865417ca21953d",
+      "cacheKey": "84da8374ceaa988406232b1053ec807775118eedda2e651beb0efbd2a0b33bcf",
+      "reused": false
+    },
+    "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "22bdd3a1d3f74d7ee808f0d0c12822fb56b54249aec9233e2dea882a476808c4",
+      "cacheKey": "ecde3b5d14ab54c7a0048df20cbb058fe1145aeb4781b3df04d466590bda7a5b",
+      "reused": false
+    },
+    "rust:hics-fm-ops:phase_two_failure_and_cancellation_restore_entire_group": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ac23dfe456a27b12c3489cfc926d1f4aeb4ac75f678132b8d979b2e6783aa8d2",
+      "cacheKey": "5b0dbe82945a0cb207abe3f3216a5701c3fc8d5b054dae7042568f6fd3288426",
+      "reused": false
+    },
+    "rust:hics-fm-ops:reject_replaced_name_link_changed_bits_cancel_and_full_journal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9d0905409fee612981060dbacacfcf63cfe2151aacc611415afd99592801da67",
+      "cacheKey": "c4cdd945f06946f702314f2eec3e9f1ce07c17128be987b84b437186bc8e659b",
+      "reused": false
+    },
+    "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ae8aba4fcf823e7b68239fbcfca270a887f54be2e9c85381a778278c6328f4a0",
+      "cacheKey": "1bd7684e2890235eaa373edd6f06d14600cd4275fe0ef7603d4861042d2fb9cf",
+      "reused": false
+    },
+    "rust:hics-fm-ops:review_is_append_only_preserves_objects_and_survives_reopen": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "34b7c7bc518efa67f06e28dce85ae42dd34962e185a51370c05e8ea6b6adbfe2",
+      "cacheKey": "2188503e838a9cb5d582fbf7af3b5cc25b3a2739f718fc79dfc8fabf93adddf3",
+      "reused": false
+    },
+    "rust:hics-fm-qt:batch_rename::tests::cancelled_batch_undo_keeps_receipt_until_worker_finishes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0c3c1248bc3ba0947b7a92bcd1a1ad28b45b16a79bda715faa1b62543a5cb188",
+      "cacheKey": "a93801f408b377073bdb788672eb89268e6e2f53bd05bb770cbda1ff617e4a55",
+      "reused": false
+    },
+    "rust:hics-fm-qt:bookmarks::import::tests::cancelled_gtk_import_stops_between_records": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "45b892c95b0e1ded89888d722565eb8fa8cc8612903b814e4eb1d4e8d4abd5f1",
+      "cacheKey": "c1d8e4c776bc05f57d4d04e82549ce06946861193f23deb618b19abc213232d9",
+      "reused": false
+    },
+    "rust:hics-fm-qt:bookmarks::import::tests::cancelled_xbel_import_stops_between_records": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "568d47b9f55f7915a77e0c10b77cb1da07bdb3be510525e7c03136d3ff406e0e",
+      "cacheKey": "1ba05c5833ec072e8295dbceb706d3dbf0750d7c61359b72e6c93abf899bd531",
+      "reused": false
+    },
+    "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "54573bfa9ffd6f12f03298cbe28b518ac8495171fb67562d73ab6189d56a9e56",
+      "cacheKey": "be509c06a8ba959fe669df8733655ee9a7521f1acf4ef3dbb42bd985b485da46",
+      "reused": false
+    },
+    "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_import_stops_duplicate_only_merge": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f460a27caa1bf66ff4583adefc9f19192ef1354a5703d53fed116af22a55a93f",
+      "cacheKey": "4e3b7808417acf38b5b86b62d70b0aceaad769cb0b66135e9a3817f6269ef9d0",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::conflicts::tests::comparison_previews_without_mutations_and_preserves_links": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a0fcd64f24cb04b38fc151f3d551c4e9afc5b26b996248d73a58a5704aab48cc",
+      "cacheKey": "643f255d9f444bdb62b745c25595f6c5aa2255abff68ad73cfeb6e1947c03739",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::conflicts::tests::duplicate_raw_names_and_dangling_link_are_conflicts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c1474f7aa7cdbd28074fa0a52e4a22c449af8e716cce927765e1c936e112a61f",
+      "cacheKey": "d85f30f42701f04e7807c0a2eb959abd16bd5a33f83381a07e0b90a34e5ccac9",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::controller::tests::cancelled_error_export_already_queued_cannot_replace_retry": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d5ee932074bcd33877e47b80bafeb8df30b26315887c1624cbd938f4814a0ec3",
+      "cacheKey": "953f4167785fa25e08207a9617a57dca82c130879fe3b0dea27a7aa025468c19",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::controller::tests::copy_panic_stops_presentation_and_cancels_children": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f18f319c747bffc78f1d8fa6cf730a3390e6eda71e22c18f72eda09da79cc768",
+      "cacheKey": "b5b2a72117fd227211e839ff4373299fce9058d5effe725a8f2859cb2ab55930",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::controller::tests::normal_copy_stops_presentation_without_cancelling": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "693b45b70fe807798ae7e1f74d0128f338f57832f68288e11b267b7bb2287aa6",
+      "cacheKey": "5f668c4d9438400947b5dea1028611bd586cf6d9f1bf96c30604d5b8be57c272",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::preflight::tests::cancellation_during_last_preflight_is_not_relabelled_as_invalid_selection": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a808c92c3d4d9631f0bedf0630b207d9ebbb97a8db606aeb5463708af7dd76f7",
+      "cacheKey": "079bcb8a258c6c7bbb22821fa99f199c158c5d11028fc825ba9fd05adcb0f6d7",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::preflight::tests::paused_batch_waits_before_begin_and_can_resume_or_cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bce19d4ee84861509e6b9a28fe93c08648095a0a299f32d4f69f1f2dfac2f0b5",
+      "cacheKey": "b6f132cb6042ab7c9fe778c88cabafac761ae6dc66e40f7d69c0ffa2fd759ff4",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::preflight::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e1286da90f3a52ec0316f71ddd1880931e7745dc5a47487ba2a0516c38303c18",
+      "cacheKey": "286d76ce2d8930a1eba80372dafd2e0515ec407bbbe64f5620a826c3a280637e",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::tests::error_export_cancellation_at_completion_discards_last_row_and_summary": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0af6ffef3eb2356009d2baba9ab9b3e7db2dea0f23f8ae009bad296c815abd21",
+      "cacheKey": "c3caba3f6e17e998fdcae813caf02249a3ab61b0f950b757e0a036f88255d3a4",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::tests::error_export_cancelled_between_rows_discards_prefix_and_allows_retry": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ef2bec2470e32d134bc99b147c1069cf0cc55aef3d05bc33a427c944ce1e8408",
+      "cacheKey": "8865cf9e3f4394639bce8564cdf535aef93470287ab68bd742f393ee0e7ce750",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::tests::hardlink_groups_and_cancellation_do_not_publish_unintended_copies": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "578e2fc2aff562134d6c0479ad1a5afd4c3496bc71e03f16b0013dcc228bb22d",
+      "cacheKey": "5709e89633b6f9077c77459072df3fde31d6d2dddfba2bdb2ae808696906fcf3",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::tests::paste_cancelled_before_mutation_preserves_sources_and_destination": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7516bfbb59ad809dff609875c74f6d4625a20e85e224c175dee89b3a24a2bb39",
+      "cacheKey": "62a758c1949a43be21ebdb6b9e563af71e143cd2da3373e3c8506632c18a30f3",
+      "reused": false
+    },
+    "rust:hics-fm-qt:index_search::tests::cancellation_discards_partial_pages": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a33d19c4ab271f9be8d7d2cb6dc9a2d325baa0c9efdee5752e566521d092926a",
+      "cacheKey": "0caa787ff2a50962d1445fbe7ddd42fcfb8a0628f96bb9b7f301e2a56e3706d1",
+      "reused": false
+    },
+    "rust:hics-fm-qt:index_search::tests::cancelled_definition_is_not_published_and_a_fresh_save_works": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "acb83bcad65216cfe799079ee55a876987fe6ff675e270d20e4f7a22cbf1ea48",
+      "cacheKey": "d5cf3d4a26756bb318c5af52472a1c417c3eba6f32dd7af4b3202927db0b6f33",
+      "reused": false
+    },
+    "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c2463acd4bcdd6e29f4faf88b0b7d72753fd9c8ce4b6b1c93104f3381311db06",
+      "cacheKey": "2e3e727f6bc3bd2adf9cd5446827c663bd3fea5625823d0889b21c00604adbb8",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::collection::tests::tree_sources_distinguish_replacement_and_cancelled_listing": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1c08a568d5031450ee3fd0e8803440d5296671d60dd7cdfb34bead5e91bf1425",
+      "cacheKey": "7f28aa8ffdc661f585a863046d66055f06fbfd6d2126a5bf8eb12ea3d3c59761",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::destructive_sources::tests::tree_trash_preflight_refuses_changed_child_symlink_ancestor_and_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c78285344a509b4e9dc8a5e713fc641c1cb7f5c2f874073f3a0c7afc80c5d133",
+      "cacheKey": "cec0eeb67fd8e7187e1f7af0a19c2b828edee2440ab43ba02f60c43edc7f4b79",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::navigation::tests::late_volume_reply_cannot_reenable_mutations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6761fe360446f0f08b47af6d10c49fbbfcfe67d64f5b0d3b2446883886c331ad",
+      "cacheKey": "1ec35f3bc3431d4fd6bb2fec5cd2564fa94a55ba27adb08edfb6e410927a9f86",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::navigation::volume_probe_tests::hard_refresh_stop_retires_volume_worker_and_allows_retry": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "524fb9dd763e8ed0dbdb216f5716730bfd1e65953621c31ab5f028e700e0153c",
+      "cacheKey": "1e0be831a8f43b3ffc3b8cfde054c39b08a6e05cbcefa1944973fe850698a49b",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::ordering::tests::projection::cancelled_projection_stops_sparse_scan_and_discards_tail": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c0ef4e674e66c9fd56d07c0e620105250c7bc0f622825a050a07c8e2ea3bc976",
+      "cacheKey": "4916ff4f8694a8e9a15fad9fe59406434fd3558ecd6473b3afb3d1cc976fe709",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::ordering::tests::projection::cancelled_sort_discards_partial_merge": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1d8b922b41314578fda2b28c81bf1a2edf56d9ec4ad261d5debc6968e849cda3",
+      "cacheKey": "4afce58e82bbac79858bb8240dcc297fb5993f2473e5cd1c7508a29d6b71cedc",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::publication::tests::mkdir_admission_is_cancelled_even_by_external_selection_reconciliation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "15f4efbe10fc339f0409f7e329c9c27ff8d82ac07d029587a02dee65d54ae352",
+      "cacheKey": "e060e688254f07639ff2791c6b12524d7ae0093354a82e231207ca901e9dc7eb",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::refresh::tests::deferred_refresh_preserves_manual_cancel_until_required_work_arrives": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cc38b3622bd3b37035c0a4f864fae25c9fa2c868a9f4adc3f26a4cae574c7e9b",
+      "cacheKey": "f708c1f59c51e78a3287b69c16fdea911fb72942589df7756b358c6cc772aa75",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::refresh::tests::hard_refresh_keeps_space_probe_without_making_required_work_cancellable": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2821199ced6f70bc1d8e0f7d3fcfd4e9c401ae5b89cbe3168817478ebfb240e1",
+      "cacheKey": "81b88e487104754b826046f2737e5483c1f0a3a56f0f8477874b9bc9b6524d46",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::refresh::tests::navigation_revokes_the_previous_refresh_timer_even_with_the_same_serial": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c5860b4ba98ad08a9c49a223aa1c3285b7f1bf184671f580115cfd1c1c68731a",
+      "cacheKey": "9fa20befcaeada819715fc912a0dc195ca6449582b839d747a8e08ba5bfaaf63",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::selection::tests::cancelled_pattern_never_returns_a_partial_selection": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "34999e1c7507fecca125cfafce262450dcb3aa3ef8f80709be32af4d09902caf",
+      "cacheKey": "cfb0c81612cbda6b0d76a6ad76c771925dc9bbf39a617634f7a197c9fcea9a09",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::templates::tests::cancelled_template_picker_stops_stream_and_rejects_late_rows": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ab1716900fea68a7b2c4ce59c4ed8000e7e73e931f2865346b86578488737133",
+      "cacheKey": "cca7f015c1be3cea7bee9550c2d95c038b34157847c1b1e90cc372c93503f262",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::tree_delete::tests::no_success_is_noop_and_cancel_never_selects_successor": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "34dcd86ecbfed9293f0d0c8c9ae1f3867c57674cbd9f079a036afa717b40b30a",
+      "cacheKey": "d4cc6a6485f7beef8173ed50d40171509635d24940c641e8e80c36610e1d0626",
+      "reused": false
+    },
+    "rust:hics-fm-qt:paste_job::tests::cancelled_drop_rejects_pinned_sources_before_delivery": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "63e496bdabe5ca0c3e52b8e951f7da59cc8547c64d88915242ff0d3aa21f2761",
+      "cacheKey": "09a4a50bb5113359a5a8b965ca1d3b60f57031fd3966aeb49be28126dbe0e6d0",
+      "reused": false
+    },
+    "rust:hics-fm-qt:paste_job::tests::paste_lookup_checks_cancellation_when_delivered": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "900a9ab995f64a8030215a6e720fd8f97aa9f31dc849e59d56495b452ebf6fc7",
+      "cacheKey": "4c251c6909bdeed87cf783209d9fe097f687c635a9b93037995a42c9ea5daf5e",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preferences::tests::cancelled_preferences_and_presets_keep_committed_policy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "678a8c1f9ef7dbee46ded65b33674984c084a963a68630f83917ec498e613219",
+      "cacheKey": "475e36fda582aac537a32ccc9b829f25ff199ed3d6f9ec948d4f02a23473b586",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::inspector::tests::cancellation_prevents_a_second_read": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b0d90ff9db874cad8641b673da7972e7bf02da793ed8959b05146105274e3ed8",
+      "cacheKey": "45d796b88164e74c0a7407e9472175b6615227c21e23c89cd4498cd768ac8328",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::tests::helper_failure_missing_executable_and_initial_cancel_are_explicit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e95a18bfd615895bd3ea91845a4388213abf8dd785da9d48f8ce2390fee50960",
+      "cacheKey": "54fc29fa5ddb57755329f55877eabca1d026fc4b0e16b255f8b46c8197e09659",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "00fd64a228c785b842c88b9c65bce207d830f8d28b620750972654846e60fe1f",
+      "cacheKey": "dee2036834cf144cb946d6ef5389c99a49914583acd1e81868cbc8819f9062fb",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::thumbnail_jobs::refresh_tests::refresh_cancel_queued_releases_flight_and_retries": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bfc4a3cc094f60c00d41e0f98a8bbd9b998a29659fd96fda6ac521ed967da012",
+      "cacheKey": "249f90375db6f7ede7ed2277462f9f457c64c675c9e4bfa9e289b87f0d508889",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::thumbnail_jobs::refresh_tests::refresh_cancel_running_reaps_helper_and_discards_late_image": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d5f94de2fbe250d93f3b4634e6b40a023b96035a3ff0995a0f70f4c6b4045603",
+      "cacheKey": "c5cc18fdad90219d5005f784dfb7965eafe80c6fac86c5fca2a7637d7c1d9242",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::thumbnail_jobs::tests::running_work_survives_cancellation_and_serves_late_subscribers": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "20b9da3d23df58506cc64ea052d86a1bab3779d91305ab33c31189fbbf7bceec",
+      "cacheKey": "60c28a141d6b56165bb6c30422fe04bc322f2577b70de7a7c94b730babbfc2fe",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::worker::tests::cancelled_media_wait_does_not_need_decoder_release": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fd538ceac673c731be00d1e795cae0837ecde9ed362530dfd72f36d985ea1b72",
+      "cacheKey": "8429e95d6175d5fcd6868cc7d87354219b9986f35f7ccd77186d0594a5bc1447",
+      "reused": false
+    },
+    "rust:hics-fm-qt:properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "223b2ea96af0dadbd1525548c23a466b5a374e24ab62759956f589fdd82a46e3",
+      "cacheKey": "8220b91bb41be1fca0b20d50f31c978382cd4fc94ce7124104bcc5007b01dea8",
+      "reused": false
+    },
+    "rust:hics-fm-qt:properties::tests::save_panic_after_stop_is_delivered_as_worker_failure": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0d5a0e79286aca833adc512e7c198fe5dfd481739816230e64d2726376863bf8",
+      "cacheKey": "defc92a73f504f03a839268a8b2afde19c6fae8a716fe1121df6fc17d8206d44",
+      "reused": false
+    },
+    "rust:hics-fm-qt:report_pages::tests::cancelled_report_index_discards_processed_and_unprocessed_rows": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "41d23618f31d4007c26042bc300abfed1d26df010f61ab18e902371eee0bfca9",
+      "cacheKey": "804428b4c9ccde63a024689a5a75980526f1391d953a58f6e70359f177924afa",
+      "reused": false
+    },
+    "rust:hics-fm-qt:report_pages::tests::cancelled_report_page_never_returns_plain_or_cached_rows": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8b641dc92c86a55468f68b6f74548fa06879dc8743f66c31ce9481e0c9a7d381",
+      "cacheKey": "358a7ab7d54c431a5caa0c61d84cb299c2daa55d030b6f612ca76752e0c8fe72",
+      "reused": false
+    },
+    "rust:hics-fm-qt:report_pages::tests::empty_and_warning_cancelled_uncertain_results_have_explicit_membership": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "21474867506ebad82317c90a60d132731e6386a7a51d5ff3f60315ab0a37b35d",
+      "cacheKey": "8f3f9a9c50c4229fc4039558f688a8e209d0a67c480e0be86e92c3e1200d6611",
+      "reused": false
+    },
+    "rust:hics-fm-qt:report_store::tests::report_export_cancellation_preserves_previous_snapshot": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1d3d987155109ef62805d067c922fc44b4a5fcc2a9f9a66dc1417a8f8c634cdf",
+      "cacheKey": "bdfad0a880f74ca9e5d039e894d12e0622de18010ff87b8912dd95f41f1968fb",
+      "reused": false
+    },
+    "rust:hics-fm-qt:report_store::tests::report_load_cancellation_stops_read_validation_and_allows_retry": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "893f585d396e6110e22dc2b053194c9cba1ac7cf80d31d4fd5fd63fc2b4d24a8",
+      "cacheKey": "456cd6da4ec81fe514d2d42339581745a4a60686a94d07c574cd02e467cb3961",
+      "reused": false
+    },
+    "rust:hics-fm-qt:report_store::tests::report_reader_retry_after_cancellation_cannot_advance_file": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "831436aa10d405d1461d4a31897f4f3fc502e73176cba7a58b073765c3f53725",
+      "cacheKey": "e66098f3bb52181cf7cd424be94b0c9f452b9e308902754ea58b0940c4653100",
+      "reused": false
+    },
+    "rust:hics-fm-qt:row::tests::mime_worker::replaced_regular_identity_and_cancelled_context_are_rejected": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b88462f2e9a83fbbe5e3dccc607a53f979baefe8ccc194dafe2d6fc403f02aca",
+      "cacheKey": "ffc6e8e9a25673fe00b350c92e87f44fe709b4864a02a182f20e317b9f99c58b",
+      "reused": false
+    },
+    "rust:hics-fm-qt:trash_model::tests::cancelled_alternative_never_returns_a_free_name": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6213206138e6c9b6f71456faf66940495f5ffd720d2957bd3c6e8b072ad21644",
+      "cacheKey": "e239911cf56af2dc0ec3cb160ad995d5d98ec4ad48f6be484f93116c3556844b",
+      "reused": false
+    },
+    "rust:hics-fm-qt:trash_model::tests::cancelled_trash_listing_skips_io_and_allows_new_snapshot": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c84143b3cbe671092222459a3c096f95044ffabefe5f9fa92cf294a2ff8a48c2",
+      "cacheKey": "aaa0e2a083283828c9cdf172c48cc067e3ee0a847f6a853d634b432a8442161c",
+      "reused": false
+    },
+    "rust:hics-fm-qt:trash_model::tests::purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5337d9725655f9c3dd3f72452c028bde0fe90410fbce291aea6cdad1a5075a22",
+      "cacheKey": "bbd38b6092acf396c8aefae27fca886a81285b880fc597165fca4e2284067d0a",
+      "reused": false
+    },
+    "rust:hics-fm-qt:trash_model::tests::restore_cancelled_before_lookup_skips_both_destinations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "719e0eb55d36ffec735a918afe27308ad560af3b134050024407957302e3e56b",
+      "cacheKey": "dbc62815848cd81e3726f4296c8eb874dfab9303599328b687d72b2d644f293e",
+      "reused": false
+    },
+    "rust:hics-fm-qt:type_ahead::tests::cancellation_and_expired_deadline_prevent_search": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7e178cc03fa839d384aaa495c7d3d6e03f828969755f111119aaecd017307416",
+      "cacheKey": "a3de929470554f0e3a8ea565ef8bef05b08085f456b90294072ed3148b042d62",
+      "reused": false
+    },
+    "rust:hics-fm-qt:view_store::important_places_watch::tests::cancellation_awaits_started_read_and_rejects_its_late_result": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a044736a8cdea6791f99659d0bfe94f75ae450c689c20d8b6c859b995a8d1706",
+      "cacheKey": "cddb19d73ae31d0b5177934b43907e291f0546e5a361f59fd3600a26076ae507",
+      "reused": false
+    },
+    "rust:hics-fm-search:documents::tests::large_pdf_has_a_page_budget_and_honours_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "91c5bce888bc0d324c23f7bee4ba5d4673531239e416f833ea25f47eb8c5e698",
+      "cacheKey": "f3470a0bca0606fc3d632c6c514104e811a77278993d2b97dfcd6eb997a3734e",
+      "reused": false
+    },
+    "rust:hics-fm-search:error::tests::preserves_io_source_and_distinguishes_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7441bee04ffbba86b4e5598659cfb3a40d82cd0158f1cdedffb1b9bb9a190135",
+      "cacheKey": "235326cd2fe07e37c3e5eab990ffdfba79f349493989c1afe8606d09d75aa836",
+      "reused": false
+    },
+    "rust:hics-fm-search:execution::output::tests::cancelled_merge_and_output_discard_partial_rows_and_retry": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "508069f75c47fb5339c847bd2e44aa42e46c98bdaa846c16a4bd79644fbda8de",
+      "cacheKey": "629565efd1530a2977f596e773605dd5c34a0cdc94c2ad1e45dde5fb379c048c",
+      "reused": false
+    },
+    "rust:hics-fm-search:execution::tests::branch_depth_bytes_exclusions_and_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a8ffc6f5fd77d6fb4571a8566b9acbebbe4d2d71ee1536c1143162e14b70a9be",
+      "cacheKey": "420888b8c15f3ac8114241a1172ff1894e975647b84c3e3d5d42d7183b79b235",
+      "reused": false
+    },
+    "rust:hics-fm-search:execution::tests::cancelled_index_clear_keeps_unvisited_slots_and_releases_lock": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "15aa94b76951fc7902c8df3da9b03bad2a0e9fb30bfb2fc8258d3c1cda6ed09c",
+      "cacheKey": "cfdcb843f3c0f6d0e8129b0903453bc728e041046a2f0853d43ea4b0968e6de0",
+      "reused": false
+    },
+    "rust:hics-fm-search:execution::tests::marker_cycles_and_cancelled_traversal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4dbe41e450ef572bc630ed61309d6909cd8389175582f9ea94fda807710597ee",
+      "cacheKey": "d3e2f59a9a077b6ec85ad95065d0a7ffaadb3ee3ec65515c1bd0dfb19b50a2a0",
+      "reused": false
+    },
+    "rust:hics-fm-search:execution::tests::unavailable_index_falls_back_only_for_names_and_respects_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1343d2b2932bcfc466ed77e608316fcd95be10b746ad8440b8d53db5b8cbd2fa",
+      "cacheKey": "8abfdce4686431c5d01c2c52458d9532517c6bb92e43da16e0c63987ed4a5991",
+      "reused": false
+    },
+    "rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ae4d877c4064e3c96f6928652968042f6c592d3b88f0f15b02e266bb02e12315",
+      "cacheKey": "7445488811eeef3bbb426ccb843453a75770912924649cf04e7c6dc521244aca",
+      "reused": false
+    },
+    "rust:hics-fm-search:extractor::tests::stalled_child_is_reaped_on_timeout_and_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ed1df807ca075d77c6e7b703cb5a6529f4e6cdc1b39894ef050ee9e56067c190",
+      "cacheKey": "93a79e2593261bbb743c2701cec2665172e8615f38ac875cdcc2d92b3ac761e5",
+      "reused": false
+    },
+    "rust:hics-fm-search:provider::tests::cancellation_interrupts_provider_and_rejects_late_ids": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1bab6c0979b4479479d2dafe0d2bfbe2e952c6a69b0c0cfedb1eb42600cc0bda",
+      "cacheKey": "2e4ba8ff003a20a30ac06530d8feb707088b3d32b3019a1b5b823a36b924195f",
+      "reused": false
+    },
+    "rust:hics-fm-search:recent::tests::cancelled_recent_target_rejects_late_metadata_and_allows_retry": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d257a09232b1594c40d01c3913d218fb8bfd0186186c15be85563a860d9c8195",
+      "cacheKey": "88e8e604907570d2234bf35fc063dee97ac0ce6ed3dcc2f1279079da0430b901",
+      "reused": false
+    },
+    "rust:hics-fm-search:recent::tests::recent_cancellation_stops_before_next_read": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9e61529d95195ee0c7ae9d34ce7ddc1558f10dfa213de78b0a41f9f15f8d4bb5",
+      "cacheKey": "c9bf67f6a4f4942facb48a3ff33bd4402dd63c8074a504f4b84f306b0c61ad58",
+      "reused": false
+    },
+    "rust:hics-fm-search:saved::tests::cancelled_saved_search_preserves_definition_until_publish": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "681ef40153d7d4c1e15fddcd811a05729541362f81c6f591804965455fe9e074",
+      "cacheKey": "66ea6099aa2b523c548bc1a60f95d01a78acaa39915f2bba5fae54f0d833bd11",
+      "reused": false
+    },
+    "rust:hics-fm-search:scope::tests::cancellation_precedes_root_io": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cc5a1c9f9b401c1d852f2f7c9e1d81b995338ef686de9a31a0f8d5274ecbff45",
+      "cacheKey": "1dd8ca008c29daabc5e7288876466b6ceeaf223fc64af1a5e84924e90bfea3fc",
+      "reused": false
+    },
+    "rust:hics-fm-storage:metrics::tests::scoped_metrics_balance_errors_and_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c50a47f67047a6f44e31ea983873685a2f2a60cfe25e20842bedb82ea7f0c5c1",
+      "cacheKey": "bed3150c753f7ca726a5feda7805737ff05d5e1312ca1dd31d2cab3f6e86f652",
+      "reused": false
+    },
+    "rust:hics-fm-storage:native::flow::tests::adaptive_windows_are_bounded_and_cancellation_releases_slots": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7432b44786624f85db688dc4e8d5b1eacd7751ae25b310ee063068d7d2ce1798",
+      "cacheKey": "971aae28fa449ad111ffdaa853b9a7b37cd9a437f417c062ac4cb7d86d55a360",
+      "reused": false
+    },
+    "rust:hics-fm-storage:shares::isolated::tests::cancellation_stops_running_reader_and_returns_budget": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aef33314bac202b71cd026e4275218451817caeda972fb6c50f2324f9e45c9ef",
+      "cacheKey": "fdccad2b19e3894a0079ee924f8e4d000f2f18bea797aa64bcdb12a46d62d473",
+      "reused": false
+    },
+    "rust:hics-fm-storage:shares::isolated::tests::completion_loses_to_cancellation_or_expiry": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e7a1782b480a4832d7a6f0e59c9395f5126af3dbd5eed26700d4b7ae57dc01ea",
+      "cacheKey": "45fec3eeafe8a67941bfc2b5e0c3cc0b7ab3d45bd6c6fa2efa165fb796291b80",
+      "reused": false
+    },
+    "rust:hics-fm-storage:shares::isolated::tests::stall_is_killed_and_reaped_before_budget_is_returned": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a3bbb50008bf7b24260c489c6517db0c159bfb79194ed06c1a4cf7c4cec65f50",
+      "cacheKey": "09a8a832e6ae0683e253df8ef293cbca002529fc5bd54044c054aff9a9f3f786",
+      "reused": false
+    },
+    "rust:hics-fm-storage:tests::finished_gio_request_wins_late_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7fc080032bc9682c20255e5d00a904a369438f43f3c3189da2320faa5153b2ec",
+      "cacheKey": "9195821d921e5c2f95b6ad6e20008e17cfd75b77383c878cd74805b170f937b4",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:abandoned_read_cancels_child_and_close_revokes_clones": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e757225fd9b5fb2eda990c03626f63270a2cf0a84a9fa5829312cf91921461b0",
+      "cacheKey": "1294ef1fa339751396db1bb27b8d8701e707bed44798fdd25941af09b6351d9f",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:batch::tests::parent_cancel_and_deadline_bound_an_uncooperative_backend": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b01f219a6468a6f4514d4985d89bcd532e1bfd9277b51c764461e687af194e6b",
+      "cacheKey": "650d8f587641d221f724b535c1fbe4ebafd260d675afa746b2172718a3d384c0",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:c06_c09_partial_list_cancel_and_replay": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4d76e46aaf43f5a3034d1619cbd25ecf8e9730fe1d9c451f2c27622ede78c677",
+      "cacheKey": "46a7a88c7b67d8ec812740e32e6525ce0a31bec3ddc22b9590113b5041fd9ad2",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:c43_unlink_checked_refuses_unsupported_and_cancelled_requests": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3ebb051762040a088d6547dd15c83217d0422ae56f32cc5e391e7838fc2f78af",
+      "cacheKey": "81b7dccb5c00ac9cb10c53721ed5453a8ca2c078ca9b43a56476bfcf8fa42ff4",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:c47_set_mode_checked_refuses_unsupported_and_cancelled_requests": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5746600d190022eef8c59b9201f1736daf8ffdff4fb6dba2738d81c59f2b3290",
+      "cacheKey": "36eb8ad252b17e5f586354773fa3c619bca294ec57f21d70e7194fed8516fedc",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:c49_set_acl_checked_refuses_unsupported_and_cancelled_requests": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "72be42ccc109fc5b3df7750ade1111951a84aadff9286a13e63da87ebb1d0348",
+      "cacheKey": "cecb5752ecc67a67de6c15c74eee0cfb74ea1bb8e9c1b45f2779dcdc3c0fdb43",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:c50_rmdir_checked_refuses_unsupported_and_cancelled_requests": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9946bda067536a6cee155b2b435b0132053b61f2e0c7507010d8329400a805a3",
+      "cacheKey": "f72d1d2dc387f99ac269e20bb13b01f7c644937ce9eb63b0492beb6e9607b5e5",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:cancel_maps_to_cancelled": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a0351eaa57200625f927142e745c1b8198b2e93e531afb07f13999bd019f95b3",
+      "cacheKey": "0ef0b4616456c3229fec6513b04d3044bebea418d552a0e10872e5f7ac64f1f9",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:cancellation_wins_over_simultaneous_resume_and_timeout": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "febc4202f049eb5253eeaef54690e976ad4a42bac1fab59dd6a7f362c256031d",
+      "cacheKey": "88405fd045111273e2f57580ea3a3b11af745423526075b5893df484f65f2011",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:cancelled_listing_never_publishes_buffered_rows": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2f95bab2fa15e76269112e969ba5c2602b452817c354742f3b7afd2046453616",
+      "cacheKey": "166f1ac12a0ad4e7283ce8c50efcf27bb65793979edd9fd9931c08020af5c0f7",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:mounts::priority::tests::priority_is_local_nested_and_cancellable": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f48a1f3d1f09c277c7801d96740b4912ea65ed01817ebed266dce33f3e21133d",
+      "cacheKey": "4f5aabe2780bae017b6dce146d5cdf0007f3063ba1713fa9e532f0b85c19dd2a",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:pause::tests::acknowledgement_resume_and_cancellation_are_distinct": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "af5171b2997fce8795bcd6dc146167114f4629bc98d39a97e4ad3245147979f4",
+      "cacheKey": "4e678195ab74fdd533635b30e93387fdf9dac55c367d528529e449086a715296",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4528de6ff1d75e51cf2634b8133993756ec991c40f4c32b6cd6aa5c7a313f9a7",
+      "cacheKey": "36ba08efa110c1958fa1f9ac76cdaac2b5d95a0bc344b10a3c627ed1276c284d",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e53b2801ddc615a314a68286ef15f204d5e3a7e34a4045002e8e2602b8242a3",
+      "cacheKey": "9a03d1682d4ae35a951a62952bfff031230323a19e93efafeb53dc47446fda50",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:repeated_ten_thousand_task_cancellation_has_stable_resident_memory": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "43c706abab25a6891764eaccc4a36c6c0ce3c1aff827807d4c1cef259e4c6f8b",
+      "cacheKey": "53938902f57f566547c4cc33605c28d21d0e9af1b8f1f66fd0d510260806db9e",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:tests::first_budget_disarms_after_batch_and_cancel_has_priority": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4bf12bd07ee0509ac90c112dcdb1fad6e69c4f1f4f4b87693af3219dc8c00f11",
+      "cacheKey": "40182781b1eb8c3334cce1bb72064c92338ffe93bcd2644ea52f110436647b98",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:tests::stalled_first_batch_cancels_worker_and_closes_channel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b6439e741100ff94fb2e077cb7ef1976ea8263f817d0f556cd0c2063b4b28ca3",
+      "cacheKey": "bd88439dcc2424cf751d3cd74441461c8800ba8d0755852b2b70cbe7e442075f",
+      "reused": false
+    },
+    "script:archive-interrupt": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ee37b241a0df6c5864745a04352547cebbccc1598c09683fd35112fcfd602790"
+    },
+    "script:archive-mount": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "20251de9c0933baf9a19ebecc97f5f3df96ded494b5bddbfdaacb5fc821f033c"
+    },
+    "script:cancel-connect": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba639b25150e920f3f5e30d215ec20967476c37fbab29fac98505347dfc9e04"
+    },
+    "script:cancel-copy-window": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e045f509757f769492e356f775e487f15e317e62f65bfd9e01d262ec54cb49f"
+    },
+    "script:cancel-create-file": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "66441d37d5db7ac69adaebbe7f76e36aef04bd877fa7edfb3d753589462415c1"
+    },
+    "script:cancel-io": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d80f8ed42fcab6bf054931212b8fd904145774de09f0373b226e774e4b4f8b2c"
+    },
+    "script:cancel-mkdir": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9958b7a7c98073e1030110b3945e0133728d6fed87bb3ed73caf8bee14407d12"
+    },
+    "script:cancel-mtp": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7ebfc3370f51963fe2789562dd9b1fb110b93101517bcbad1a1e1544f1cb22aa"
+    },
+    "script:cancel-nfs": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d9df04711ba029aaf1bdc73eb98152d5629ed6309bfb629e14889375bdd5569c"
+    },
+    "script:cancel-peers": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "68d663c490525c27c9d463c9209374a0f869f9c8a53ef669ba09396eee9a4842"
+    },
+    "script:cancel-pressure": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ad24403538baa3b470a2e2a0823a20b386b1d4fa9e7dfac635e026439221f2e7"
+    },
+    "script:cancel-recent": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4131b4700748951966c4465da2fba5b300717f0f73e65018c616dcdb4d2746e7"
+    },
+    "script:cancel-s3": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a60effd5e9db354b6c3f0ec1ed1f41894ea8c1e18fd19e6d096263965331b80b"
+    },
+    "script:cancel-search": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fd687aba8ee0ac83338d1711161d0b3d7069c32268e725ff828192fd952f2312"
+    },
+    "script:cancel-sftp": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d00216fa1b0b05e67eab2951f38f76fb4ad754bae0db758a531617b26b9ade92"
+    },
+    "script:gvfs-deadline": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "15b86cde9072f05b3e3296ec71adfca221ae58557a6aa71a78b614f1f4ed1f18"
+    },
+    "script:listing-cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "691386894abf65ff5d4e4242745a0b5f6cb2c867e26b5b3456f3d03f1371fa5e"
+    },
+    "script:long-cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d58746bdc144e1c94efa4cda64054cd1aff89ae4ed0126908a97a9bb9db0b330"
+    },
+    "script:model-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8229b18274f4ebb6a3944250e122110edb7b1b0c6877e135dc2d83e695086199"
+    },
+    "script:mount-probe-app": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9bb3732eec8c26cc0628f1e47661af78f09d01034c844c4e0227ae9454e5421a"
+    },
+    "script:mounted-cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bbdc287d3baed827e83c45d66b36c060d5a979a8ffc77d0395f5fd3a962eb5bf"
+    },
+    "script:ownership-kvm-policy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aa52b0e190e91fb8b936699d1d5781e6f25a8995d56d0a7986fd749710450b0b"
+    },
+    "script:permissions-progress": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ba7934dbf176c5d061ee000be888277c857f608480e3745a4a9e2ce10add8f90"
+    },
+    "script:portal-trash": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f19ba4c7ef7305efffac8c213cb7c9c6b39e9df9776c4f1a0e907419211e25a7"
+    },
+    "script:report-cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4f962016d96f4fdf59371f0b6a552dc7a1e36eaffadf0e04e18e6eb0fa3b8438"
+    },
+    "script:restore-progress": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "188d75718b4f01aa044098137fd08c2066df4179ef3d217f81818050a2c1b3d2"
+    },
+    "script:review-cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "46e2417a270923f55e0ba87b17fa1d9527304dc2b55be3cbff6e0a10f9a85093"
+    },
+    "script:trash-cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "29b43d341657ba4fc28941893f381387bbeb94f1ca43b5453b9521a2737fd83f"
+    }
+  },
+  "frames": {}
+}

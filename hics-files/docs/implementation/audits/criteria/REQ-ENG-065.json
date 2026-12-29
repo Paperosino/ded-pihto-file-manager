@@ -1,174 +1,1184 @@
 {
-  "version": 1,
   "id": "REQ-ENG-065",
   "spec": "| REQ-ENG-065 | Каждая долгая задача MUST принимать `CancellationToken` и проверять его на границе шага. | MUST | [05](05-async-runtime.md) §3.5 | тест на отмену для каждой операции |",
-  "build": "4efc18c3",
-  "review": "Проверены точки захвата блокировок и публикации, ограничения отражены в audits/panic-5d0aa1a4.md.",
+  "version": 1,
   "criteria": [
     {
-      "condition": "Отмена фильтра сохраняет последний полный результат",
-      "route": "crates/hics-fm-core/src/filter.rs, crates/hics-fm-qt/src/model/ordering.rs, crates/hics-fm-search/src/durable.rs",
-      "check": "core:filter::tests::cancelled_filter_preserves_last_complete_projection",
-      "expected": "Отмена фильтра сохраняет последний полный результат",
-      "observed": "Предыдущая проекция сохранена, повторная фильтрация успешна.",
+      "condition": "Чтение папки",
+      "expected": "После Stop нет следующего пакета и ложного завершения. Повтор читает новый снимок.",
+      "check": "qa/listing-cancel/run.sh backend-local:cancellation_releases_a_backpressured_producer backend-local:cancelled_listing_never_sends_another_batch_or_false_completion vfs:cancelled_listing_never_publishes_buffered_rows vfs:c06_c09_partial_list_cancel_and_replay",
+      "route": "REQ-VFS-006 REQ-VFS-002 model.busy model.listing_active model.cancel_listing FileView:owner.retryListing FileView:target.cancelListing",
       "probes": [
-        "rust:hics-fm-core:filter::tests::cancelled_filter_preserves_last_complete_projection"
+        "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
+        "rust:hics-fm-backend-local:tests::cancelled_listing_never_sends_another_batch_or_false_completion",
+        "rust:hics-fm-vfs:c06_c09_partial_list_cancel_and_replay",
+        "rust:hics-fm-vfs:cancelled_listing_never_publishes_buffered_rows",
+        "script:listing-cancel",
+        "script:mounted-cancel"
       ],
-      "verdict": "PASS"
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_releases_a_backpressured_producer [76cf60422d2a], cf420 cancelled_listing_never_sends_another_batch_or_false_completion [c903d005e28f], cf420 c06_c09_partial_list_cancel_and_replay [205d3f2fbbdc], cf420 cancelled_listing_never_publishes_buffered_rows [205d3f2fbbdc], cf422 listing-cancel [e4ce7559cf47], cf422 mounted-cancel [d29855254cbf]"
     },
     {
-      "condition": "Отмена подсчёта индекса не публикует часть результата",
-      "route": "crates/hics-fm-core/src/filter.rs, crates/hics-fm-qt/src/model/ordering.rs, crates/hics-fm-search/src/durable.rs",
-      "check": "search:execution::tests::usage_and_purge_owned_staging",
-      "expected": "Отмена подсчёта индекса не публикует часть результата",
-      "observed": "После отмены новый подсчёт совпал с размерами файлов.",
+      "condition": "Ручное обновление",
+      "expected": "Остановка F5 не публикует поздние строки. Смена поколения отзывает старый таймер. Остановить активный Ctrl+Shift+R кнопкой и Escape с пустым и одиночным выделением. Снимок и выделение сохранены. Повтор применён один раз. При остановке владельца ожидающий запрос места завершается с Cancelled до освобождения потока. Повтор читает место. Поздний ответ не изменяет доступность записи.",
+      "check": "qa/listing-cancel/run.sh qt:navigation_revokes_the_previous_refresh_timer_even_with_the_same_serial qt:hard_refresh_stop_retires_volume_worker_and_allows_retry qt:late_volume_reply_cannot_reenable_mutations",
+      "route": "REQ-SEL-029 REQ-KBD-001 model.manual_refresh_active model.cancel_refresh HicsFileManager:folder.requestManualRefresh FileView:target.cancelRefresh HicsFileManager:folder.requestHardRefresh",
       "probes": [
-        "rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging"
+        "rust:hics-fm-qt:model::navigation::tests::late_volume_reply_cannot_reenable_mutations",
+        "rust:hics-fm-qt:model::navigation::volume_probe_tests::hard_refresh_stop_retires_volume_worker_and_allows_retry",
+        "rust:hics-fm-qt:model::refresh::tests::navigation_revokes_the_previous_refresh_timer_even_with_the_same_serial",
+        "script:listing-cancel"
       ],
-      "verdict": "PASS"
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 late_volume_reply_cannot_reenable_mutations [6ed44c384b98], cf420 hard_refresh_stop_retires_volume_worker_and_allows_retry [6ed44c384b98], cf420 navigation_revokes_the_previous_refresh_timer_even_with_the_same_serial [d240ce9a6e96], cf422 listing-cancel [e4ce7559cf47]"
     },
     {
-      "condition": "Остановка чтения XBEL и запроса внешнего поставщика",
-      "route": "REQ-SRC-080, recent.rs и provider.rs",
-      "expected": "После короткого чтения и Interrupted нет нового чтения. Отменённый GIO-запрос не добавляет поздние строки.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
-      "probes": [
-        "rust:hics-fm-search:recent::tests::recent_cancellation_stops_before_next_read",
-        "rust:hics-fm-search:provider::tests::cancellation_interrupts_provider_and_rejects_late_ids"
-      ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
-    },
-    {
-      "condition": "Сохранение поиска, очистка индекса и переход из недавних",
-      "route": "REQ-SEARCH-063, REQ-SEARCH-081, REQ-SRC-081. Проверить также передачу токена из Qt.",
-      "expected": "До публикации сохраняется старый TOML. Отмена между слотами оставляет второй слот для повторного удаления. Поздний stat не открывает цель.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
-      "probes": [
-        "rust:hics-fm-search:saved::tests::cancelled_saved_search_preserves_definition_until_publish",
-        "rust:hics-fm-search:execution::tests::cancelled_index_clear_keeps_unvisited_slots_and_releases_lock",
-        "rust:hics-fm-search:recent::tests::cancelled_recent_target_rejects_late_metadata_and_allows_retry"
-      ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
-    },
-    {
-      "condition": "Отложенный F5, шаблон и корзина",
-      "route": "REQ-SEL-029, REQ-SEL-026, REQ-OPS-061",
-      "expected": "Остановить только ручной запрос. Не опубликовать частичный выбор и не отменить обязательную сверку после мутации.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "condition": "Отложенное обновление и наблюдение",
+      "expected": "Отложенное ручное чтение отменяемо до присоединения обязательной работы. Hard сохраняет запрос места.",
+      "check": "qt:deferred_refresh_preserves_manual_cancel_until_required_work_arrives qt:hard_refresh_keeps_space_probe_without_making_required_work_cancellable",
+      "route": "REQ-VFS-055 REQ-SEL-029 model.refreshing model.watching model.stop_watching FilePicker:picker.stopWatching",
       "probes": [
         "rust:hics-fm-qt:model::refresh::tests::deferred_refresh_preserves_manual_cancel_until_required_work_arrives",
+        "rust:hics-fm-qt:model::refresh::tests::hard_refresh_keeps_space_probe_without_making_required_work_cancellable"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 deferred_refresh_preserves_manual_cancel_until_required_work_arrives [d240ce9a6e96], cf420 hard_refresh_keeps_space_probe_without_making_required_work_cancellable [d240ce9a6e96]"
+    },
+    {
+      "condition": "Сортировка",
+      "expected": "Отброшено частичное слияние. Повтор совпадает с полной сортировкой.",
+      "check": "qt:cancelled_sort_discards_partial_merge",
+      "route": "REQ-VIEW-032 REQ-VIEW-085 model.sorting model.cancel_sort HicsFileManager:folder.cancelSort",
+      "probes": [
+        "rust:hics-fm-qt:model::ordering::tests::projection::cancelled_sort_discards_partial_merge"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_sort_discards_partial_merge [d240ce9a6e96]"
+    },
+    {
+      "condition": "Фильтр",
+      "expected": "Сохранена последняя полная проекция. Частичная выборка не опубликована.",
+      "check": "core:cancelled_filter_preserves_last_complete_projection qt:cancelled_projection_stops_sparse_scan_and_discards_tail",
+      "route": "REQ-SEARCH-008",
+      "probes": [
+        "rust:hics-fm-core:filter::tests::cancelled_filter_preserves_last_complete_projection",
+        "rust:hics-fm-qt:model::ordering::tests::projection::cancelled_projection_stops_sparse_scan_and_discards_tail"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_filter_preserves_last_complete_projection [9a67b6f2fc0c], cf420 cancelled_projection_stops_sparse_scan_and_discards_tail [d240ce9a6e96]"
+    },
+    {
+      "condition": "Быстрый ввод",
+      "expected": "Отмена до запуска исключает поиск.",
+      "check": "qt:cancellation_and_expired_deadline_prevent_search",
+      "route": "REQ-SEARCH-014 model.type_ahead_searching",
+      "probes": [
+        "rust:hics-fm-qt:type_ahead::tests::cancellation_and_expired_deadline_prevent_search"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_and_expired_deadline_prevent_search [400331bf06be]"
+    },
+    {
+      "condition": "Каталог шаблонов",
+      "expected": "Закрытие прекращает поток. Поздние строки не попадают в новый запрос.",
+      "check": "qt:cancelled_template_picker_stops_stream_and_rejects_late_rows",
+      "route": "REQ-OPS-146 model.cancel_templates FileView:owner.loadTemplates FileView:owner.cancelTemplates",
+      "probes": [
+        "rust:hics-fm-qt:model::templates::tests::cancelled_template_picker_stops_stream_and_rejects_late_rows"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_template_picker_stops_stream_and_rejects_late_rows [d240ce9a6e96]"
+    },
+    {
+      "condition": "Выделение по шаблону",
+      "expected": "Частичное выделение не возвращается.",
+      "check": "qt:cancelled_pattern_never_returns_a_partial_selection scripts/model_contracts.py",
+      "route": "REQ-SEL-026 model.cancel_pattern HicsFileManager:source.cancelPattern",
+      "probes": [
         "rust:hics-fm-qt:model::selection::tests::cancelled_pattern_never_returns_a_partial_selection",
-        "rust:hics-fm-qt:trash_model::tests::cancelled_trash_listing_skips_io_and_allows_new_snapshot",
         "script:model-contracts"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_pattern_never_returns_a_partial_selection [d240ce9a6e96], cf422 model-contracts [8229b18274f4]"
     },
     {
-      "condition": "Сохранение и возврат отчёта копирования",
-      "route": "REQ-OPS-005, report_store.rs, report_pages.rs и copy_controller.rs",
-      "expected": "Отменить между блоками, на проверке строк, построении индекса, выдаче страницы и перед публикацией. Оставить прежний файл, исключить устаревшие ответы.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "condition": "Создание папки",
+      "expected": "Смена выделения отзывает допуск до создания.",
+      "check": "qt:mkdir_admission_is_cancelled_even_by_external_selection_reconciliation backend-local:rejects_reserved_leaf_modes_and_cancelled_requests_without_mutation",
+      "route": "REQ-SEL-035 model.creating_directory",
       "probes": [
-        "rust:hics-fm-qt:report_store::tests::report_load_cancellation_stops_read_validation_and_allows_retry",
-        "rust:hics-fm-qt:report_store::tests::report_export_cancellation_preserves_previous_snapshot",
-        "rust:hics-fm-qt:report_pages::tests::cancelled_report_index_discards_processed_and_unprocessed_rows",
+        "rust:hics-fm-backend-local:rejects_reserved_leaf_modes_and_cancelled_requests_without_mutation",
+        "rust:hics-fm-qt:model::publication::tests::mkdir_admission_is_cancelled_even_by_external_selection_reconciliation"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 rejects_reserved_leaf_modes_and_cancelled_requests_without_mutation [c903d005e28f], cf420 mkdir_admission_is_cancelled_even_by_external_selection_reconciliation [d240ce9a6e96]"
+    },
+    {
+      "condition": "Папка с выделением",
+      "expected": "Отмена возвращает исходное расположение выделенных объектов.",
+      "check": "ops:folder_with_selection_rollback_and_cancellation",
+      "route": "REQ-OPS-145",
+      "probes": [
+        "rust:hics-fm-ops:folder_with_selection_rollback_and_cancellation"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 folder_with_selection_rollback_and_cancellation [3fcf2d7e0201]"
+    },
+    {
+      "condition": "В корзину",
+      "expected": "Остановка предварительного обхода не отправляет перенос в корзину.",
+      "check": "qa/portal/trash.sh qt:tree_trash_preflight_refuses_changed_child_symlink_ancestor_and_cancellation",
+      "route": "REQ-OPS-060 model.trashing model.cancel_trash HicsFileManager:selectionStatusModel.cancelTrash",
+      "probes": [
+        "rust:hics-fm-qt:model::destructive_sources::tests::tree_trash_preflight_refuses_changed_child_symlink_ancestor_and_cancellation",
+        "script:portal-trash"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 tree_trash_preflight_refuses_changed_child_symlink_ancestor_and_cancellation [6ed44c384b98], cf424 portal-trash [1061a53fd985]"
+    },
+    {
+      "condition": "Окончательное удаление",
+      "expected": "Отмена до удаления сохраняет исходный объект.",
+      "check": "ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink qt:no_success_is_noop_and_cancel_never_selects_successor backend-local:guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents vfs:c43_unlink_checked_refuses_unsupported_and_cancelled_requests vfs:c50_rmdir_checked_refuses_unsupported_and_cancelled_requests",
+      "route": "REQ-OPS-062",
+      "probes": [
+        "rust:hics-fm-backend-local:tests::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
+        "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
+        "rust:hics-fm-qt:model::tree_delete::tests::no_success_is_noop_and_cancel_never_selects_successor",
+        "rust:hics-fm-vfs:c43_unlink_checked_refuses_unsupported_and_cancelled_requests",
+        "rust:hics-fm-vfs:c50_rmdir_checked_refuses_unsupported_and_cancelled_requests"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents [c903d005e28f], cf420 replacement_directory_cancellation_and_journal_capacity_prevent_unlink [3fcf2d7e0201], cf420 no_success_is_noop_and_cancel_never_selects_successor [d240ce9a6e96], cf420 c43_unlink_checked_refuses_unsupported_and_cancelled_requests [205d3f2fbbdc], cf420 c50_rmdir_checked_refuses_unsupported_and_cancelled_requests [205d3f2fbbdc]"
+    },
+    {
+      "condition": "Чтение корзины",
+      "expected": "Отменённое чтение пропускает ввод-вывод. Новый снимок доступен.",
+      "check": "qt:cancelled_trash_listing_skips_io_and_allows_new_snapshot",
+      "route": "REQ-OPS-061 trash_model.busy trash_model.cancel_listing TrashPanel:trashModel.cancelListing",
+      "probes": [
+        "rust:hics-fm-qt:trash_model::tests::cancelled_trash_listing_skips_io_and_allows_new_snapshot"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_trash_listing_skips_io_and_allows_new_snapshot [400331bf06be]"
+    },
+    {
+      "condition": "Восстановление",
+      "expected": "Остановленный поиск назначения не восстанавливает объект по устаревшему пути.",
+      "check": "qt:restore_cancelled_before_lookup_skips_both_destinations qa/restore-progress/run.sh qt:cancelled_alternative_never_returns_a_free_name backend-local:cancelled_lookup_and_restore_preserve_both_names",
+      "route": "REQ-OPS-065 trash_model.restore_active trash_model.restore_stopping trash_model.cancel_restore TrashPanel:trashModel.cancelRestore",
+      "probes": [
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::cancelled_lookup_and_restore_preserve_both_names",
+        "rust:hics-fm-qt:trash_model::tests::cancelled_alternative_never_returns_a_free_name",
+        "rust:hics-fm-qt:trash_model::tests::restore_cancelled_before_lookup_skips_both_destinations",
+        "script:restore-progress"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_lookup_and_restore_preserve_both_names [c903d005e28f], cf420 cancelled_alternative_never_returns_a_free_name [400331bf06be], cf420 restore_cancelled_before_lookup_skips_both_destinations [400331bf06be], cf422 restore-progress [d798cdbb889b]"
+    },
+    {
+      "condition": "Очистка",
+      "expected": "После текущего шага очистка прекращается. Независимые задачи сохраняются.",
+      "check": "qa/trash-cancel/run.sh qt:purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup",
+      "route": "REQ-OPS-064 trash_model.purge_active trash_model.cancel_purge TrashPanel:trashModel.cancelPurge",
+      "probes": [
+        "rust:hics-fm-qt:trash_model::tests::purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup",
+        "script:trash-cancel"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup [400331bf06be], cf422 trash-cancel [29b43d341657]"
+    },
+    {
+      "condition": "Планирование дерева",
+      "expected": "Частичный план обхода не возвращается.",
+      "check": "ops:iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan qt:tree_sources_distinguish_replacement_and_cancelled_listing ops:local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_cancel backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
+      "route": "REQ-ASY-042",
+      "probes": [
+        "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
+        "rust:hics-fm-ops:iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan",
+        "rust:hics-fm-ops:local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_cancel",
+        "rust:hics-fm-qt:model::collection::tests::tree_sources_distinguish_replacement_and_cancelled_listing"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 rejects_replaced_parent_invalid_budget_and_cancel [c903d005e28f], cf420 iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan [3fcf2d7e0201], cf420 local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_cancel [3fcf2d7e0201], cf420 tree_sources_distinguish_replacement_and_cancelled_listing [6ed44c384b98]"
+    },
+    {
+      "condition": "Копирование и пауза",
+      "expected": "Приостановленное копирование отменяется за секунду, другие задачи продолжаются.",
+      "check": "ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second scripts/test-long-copy.py qt:paused_batch_waits_before_begin_and_can_resume_or_cancel qt:copy_panic_stops_presentation_and_cancels_children qt:normal_copy_stops_presentation_without_cancelling",
+      "route": "REQ-OPS-002 REQ-OPS-120 REQ-OPS-134 copy_job.busy copy_job.cancel CopyDialog:job.cancel",
+      "probes": [
+        "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
+        "rust:hics-fm-qt:copy_job::controller::tests::copy_panic_stops_presentation_and_cancels_children",
+        "rust:hics-fm-qt:copy_job::controller::tests::normal_copy_stops_presentation_without_cancelling",
+        "rust:hics-fm-qt:copy_job::preflight::tests::paused_batch_waits_before_begin_and_can_resume_or_cancel",
+        "script:long-cancel"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 paused_copy_allows_unrelated_work_and_cancels_within_one_second [3fcf2d7e0201], cf420 copy_panic_stops_presentation_and_cancels_children [6ed44c384b98], cf420 normal_copy_stops_presentation_without_cancelling [6ed44c384b98], cf420 paused_batch_waits_before_begin_and_can_resume_or_cancel [6ed44c384b98], cf422 long-cancel [d58746bdc144]"
+    },
+    {
+      "condition": "Перенос в одном томе",
+      "expected": "До rename исходник сохранён. После rename отражено фактическое имя.",
+      "check": "backend-local:guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
+      "route": "REQ-OPS-040",
+      "probes": [
+        "rust:hics-fm-backend-local:tests::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards [c903d005e28f]"
+    },
+    {
+      "condition": "Перенос между томами",
+      "expected": "До публикации сохраняется источник, незавершённая цель отсутствует.",
+      "check": "backend-local:cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+      "route": "REQ-OPS-041",
+      "probes": [
+        "rust:hics-fm-backend-local:move_entry::tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_cross_device_copy_preserves_source_and_publishes_nothing [c903d005e28f]"
+    },
+    {
+      "condition": "Конфликты",
+      "expected": "Отмена прекращает сравнение без изменения конфликтующих файлов.",
+      "check": "qt:duplicate_raw_names_and_dangling_link_are_conflicts qt:comparison_previews_without_mutations_and_preserves_links",
+      "route": "REQ-OPS-104",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::conflicts::tests::comparison_previews_without_mutations_and_preserves_links",
+        "rust:hics-fm-qt:copy_job::conflicts::tests::duplicate_raw_names_and_dangling_link_are_conflicts"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 comparison_previews_without_mutations_and_preserves_links [6ed44c384b98], cf420 duplicate_raw_names_and_dangling_link_are_conflicts [6ed44c384b98]"
+    },
+    {
+      "condition": "Страница отчёта",
+      "expected": "После Stop нет строк из обычной или кэшированной страницы.",
+      "check": "qt:cancelled_report_page_never_returns_plain_or_cached_rows",
+      "route": "REQ-OPS-005 copy_job.report_loading copy_job.cancel_report_page CopyReportDialog:copyJob.cancelReportPage",
+      "probes": [
         "rust:hics-fm-qt:report_pages::tests::cancelled_report_page_never_returns_plain_or_cached_rows"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_report_page_never_returns_plain_or_cached_rows [d240ce9a6e96]"
     },
     {
-      "condition": "Проверка источников перед переносом и сравнение конфликтов",
-      "route": "REQ-SEL-065, REQ-OPS-104",
-      "expected": "Не вернуть отменённое предложение и не разрешить замену на основании прерванного сравнения.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "condition": "Сохранение отчёта",
+      "expected": "Предыдущий снимок отчёта сохранён.",
+      "check": "qt:report_export_cancellation_preserves_previous_snapshot",
+      "route": "REQ-OPS-005 copy_job.saving_report copy_job.cancel_report_save CopyReportDialog:copyJob.cancelReportSave",
       "probes": [
-        "rust:hics-fm-qt:paste_job::tests::cancelled_drop_rejects_pinned_sources_before_delivery",
-        "rust:hics-fm-qt:copy_job::conflicts::tests::duplicate_raw_names_and_dangling_link_are_conflicts",
-        "rust:hics-fm-qt:copy_job::conflicts::tests::comparison_previews_without_mutations_and_preserves_links"
+        "rust:hics-fm-qt:report_store::tests::report_export_cancellation_preserves_previous_snapshot"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 report_export_cancellation_preserves_previous_snapshot [400331bf06be]"
     },
     {
-      "condition": "Прерванный откат",
-      "route": "REQ-OPS-082, REQ-OPS-085",
-      "expected": "До доставки результата не сбрасывать busy. При отмене до мутации оставить квитанцию и цель копирования для повтора.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "condition": "Возврат отчёта",
+      "expected": "Чтение и проверка остановлены, повтор возможен. Экспорт ошибок прекращается между строками и на завершении, не выдаёт префикс или сводку. Уже поставленный в очередь ответ не заменяет повтор.",
+      "check": "qt:report_load_cancellation_stops_read_validation_and_allows_retry qt:report_reader_retry_after_cancellation_cannot_advance_file qt:cancelled_report_index_discards_processed_and_unprocessed_rows qa/report-cancel/run.sh qt:error_export_cancelled_between_rows_discards_prefix_and_allows_retry qt:error_export_cancellation_at_completion_discards_last_row_and_summary qt:cancelled_error_export_already_queued_cannot_replace_retry",
+      "route": "REQ-OPS-005 copy_job.restoring_report copy_job.cancel_report_load HicsFileManager:reportJob.cancelReportLoad",
       "probes": [
-        "rust:hics-fm-qt:batch_rename::tests::cancelled_batch_undo_keeps_receipt_until_worker_finishes",
+        "rust:hics-fm-qt:copy_job::controller::tests::cancelled_error_export_already_queued_cannot_replace_retry",
+        "rust:hics-fm-qt:copy_job::tests::error_export_cancellation_at_completion_discards_last_row_and_summary",
+        "rust:hics-fm-qt:copy_job::tests::error_export_cancelled_between_rows_discards_prefix_and_allows_retry",
+        "rust:hics-fm-qt:report_pages::tests::cancelled_report_index_discards_processed_and_unprocessed_rows",
+        "rust:hics-fm-qt:report_store::tests::report_load_cancellation_stops_read_validation_and_allows_retry",
+        "rust:hics-fm-qt:report_store::tests::report_reader_retry_after_cancellation_cannot_advance_file",
+        "script:report-cancel"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_error_export_already_queued_cannot_replace_retry [6ed44c384b98], cf420 error_export_cancellation_at_completion_discards_last_row_and_summary [6ed44c384b98], cf420 error_export_cancelled_between_rows_discards_prefix_and_allows_retry [6ed44c384b98], cf420 cancelled_report_index_discards_processed_and_unprocessed_rows [d240ce9a6e96], cf420 report_load_cancellation_stops_read_validation_and_allows_retry [400331bf06be], cf420 report_reader_retry_after_cancellation_cannot_advance_file [400331bf06be], cf422 report-cancel [959f4d4b98e2]"
+    },
+    {
+      "condition": "Вставка",
+      "expected": "До изменения сохранены источник и назначение.",
+      "check": "qt:paste_cancelled_before_mutation_preserves_sources_and_destination qt:paste_lookup_checks_cancellation_when_delivered",
+      "route": "REQ-SEL-900 paste_job.busy paste_job.cancel HicsFileManager:pasteJob.cancel",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::tests::paste_cancelled_before_mutation_preserves_sources_and_destination",
+        "rust:hics-fm-qt:paste_job::tests::paste_lookup_checks_cancellation_when_delivered"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 paste_cancelled_before_mutation_preserves_sources_and_destination [6ed44c384b98], cf420 paste_lookup_checks_cancellation_when_delivered [d240ce9a6e96]"
+    },
+    {
+      "condition": "Перетаскивание",
+      "expected": "Отменённые закреплённые источники не переданы обработчику.",
+      "check": "qt:cancelled_drop_rejects_pinned_sources_before_delivery",
+      "route": "REQ-SEL-065 paste_job.cancel_drops HicsFileManager:pasteJob.cancelDrops",
+      "probes": [
+        "rust:hics-fm-qt:paste_job::tests::cancelled_drop_rejects_pinned_sources_before_delivery"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_drop_rejects_pinned_sources_before_delivery [d240ce9a6e96]"
+    },
+    {
+      "condition": "Извлечение",
+      "expected": "После отмены распаковки сохраняется только уже опубликованная часть.",
+      "check": "backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes backend-archive:streaming_cancelled_finish_publishes_no_evidence_and_poisons backend-archive:streaming_open_honors_cancellation qa/archive-undo/interrupt.py backend-archive:cancellation_after_first_deflate_link_discards_verified_tail",
+      "route": "REQ-ARCV-039 REQ-SEC-045 model.stop_archive ExtractionPanel:owner.stopArchive",
+      "probes": [
+        "rust:hics-fm-backend-archive:backend::tests::streaming_cancelled_finish_publishes_no_evidence_and_poisons",
+        "rust:hics-fm-backend-archive:backend::tests::streaming_open_honors_cancellation",
+        "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes",
+        "rust:hics-fm-backend-archive:extract::deflate_window::tests::cancellation_after_first_deflate_link_discards_verified_tail",
+        "script:archive-interrupt"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 streaming_cancelled_finish_publishes_no_evidence_and_poisons [6235283fa357], cf420 streaming_open_honors_cancellation [6235283fa357], cf420 cancellation_at_first_last_compressible_and_finish_never_publishes [6235283fa357], cf420 cancellation_after_first_deflate_link_discards_verified_tail [6235283fa357], cf420 archive-interrupt [ee37b241a0df]"
+    },
+    {
+      "condition": "Пакетное переименование",
+      "expected": "При остановке второй фазы восстановлена вся группа.",
+      "check": "ops:phase_two_failure_and_cancellation_restore_entire_group",
+      "route": "REQ-OPS-140 REQ-SEL-953 batch_rename.busy batch_rename.cancel BatchRenameDialog:renameModel.cancel",
+      "probes": [
+        "rust:hics-fm-ops:phase_two_failure_and_cancellation_restore_entire_group"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 phase_two_failure_and_cancellation_restore_entire_group [3fcf2d7e0201]"
+    },
+    {
+      "condition": "Откат",
+      "expected": "До завершения остановленного отката сохранена квитанция.",
+      "check": "qt:cancelled_batch_undo_keeps_receipt_until_worker_finishes",
+      "route": "REQ-OPS-085 batch_rename.cancel BatchUndoBar:renameModel.cancel",
+      "probes": [
+        "rust:hics-fm-qt:batch_rename::tests::cancelled_batch_undo_keeps_receipt_until_worker_finishes"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_batch_undo_keeps_receipt_until_worker_finishes [6ed44c384b98]"
+    },
+    {
+      "condition": "Откат копирования",
+      "expected": "Отменённый откат не удаляет подменённую цель.",
+      "check": "ops:copy_batch_undo_deletes_only_observed_targets",
+      "route": "REQ-OPS-082 REQ-OPS-085",
+      "probes": [
         "rust:hics-fm-ops:engine::copy_batch_undo::tests::copy_batch_undo_deletes_only_observed_targets"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 copy_batch_undo_deletes_only_observed_targets [3fcf2d7e0201]"
     },
     {
-      "condition": "Определение MIME в свойствах",
-      "route": "REQ-META-101",
-      "expected": "Отмена дочернего чтения сохраняет соседние задачи. Закрытие владельца останавливает все чтения.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "condition": "Разбор последствий сбоя",
+      "expected": "Закрытый просмотр не публикует поздние строки. Новый видит ожидающую запись.",
+      "check": "qa/report-cancel/run.sh qa/report-cancel/probe.cpp ops:review_is_append_only_preserves_objects_and_survives_reopen",
+      "route": "REQ-OPS-942 recovery.busy recovery.cancel_review RecoveryDialog:recovery.cancelReview",
+      "probes": [
+        "rust:hics-fm-ops:review_is_append_only_preserves_objects_and_survives_reopen",
+        "script:review-cancel"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 review_is_append_only_preserves_objects_and_survives_reopen [3fcf2d7e0201], cf422 review-cancel [46e2417a2709]"
+    },
+    {
+      "condition": "Свойства и дополнительные поля",
+      "expected": "Запрос метаданных отвергает отменённый контекст.",
+      "check": "backend-local:metadata_rejects_cancelled_and_expired_contexts backend-local:admission_wait_is_cancellable_without_starting_a_worker backend-local:cancellation_and_drop_while_worker_is_queued",
+      "route": "REQ-META-131 properties.busy properties.extension_busy properties.cancel PropertiesDialog:metadata.cancel",
+      "probes": [
+        "rust:hics-fm-backend-local:cancellation_and_drop_while_worker_is_queued",
+        "rust:hics-fm-backend-local:metadata::tests::admission_wait_is_cancellable_without_starting_a_worker",
+        "rust:hics-fm-backend-local:metadata_rejects_cancelled_and_expired_contexts"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_and_drop_while_worker_is_queued [76cf60422d2a], cf420 admission_wait_is_cancellable_without_starting_a_worker [c903d005e28f], cf420 metadata_rejects_cancelled_and_expired_contexts [c903d005e28f]"
+    },
+    {
+      "condition": "MIME",
+      "expected": "Остановка MIME сохраняет независимые чтения.",
+      "check": "qt:mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work",
+      "route": "REQ-META-101 properties.type_detecting properties.cancel_type_detection PropertiesDialog:metadata.cancelTypeDetection",
       "probes": [
         "rust:hics-fm-qt:properties::tests::mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 mime_cancellation_keeps_sibling_reads_and_rejects_replaced_work [d240ce9a6e96]"
     },
     {
-      "condition": "Закладки и настройки",
-      "route": "REQ-SRC-042, REQ-SRC-044, REQ-CFG-003",
-      "expected": "При остановке разбора и до публикации прежние файлы остаются неизменными, блокировка освобождается. После публикации доставить фактический результат.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "condition": "Размер каталога",
+      "expected": "Обход прекращён без учёта цели ссылки.",
+      "check": "backend-local:size_walk_cancels_and_never_counts_a_link_target",
+      "route": "REQ-META-029 REQ-META-095 properties.measuring",
       "probes": [
-        "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock",
+        "rust:hics-fm-backend-local:size_walk_cancels_and_never_counts_a_link_target"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 size_walk_cancels_and_never_counts_a_link_target [c903d005e28f]"
+    },
+    {
+      "condition": "Контрольная сумма",
+      "expected": "Остановленное чтение не возвращает готовую контрольную сумму.",
+      "check": "backend-local:known_vectors_and_cancelled_read",
+      "route": "REQ-ENG-065 properties.checking",
+      "probes": [
+        "rust:hics-fm-backend-local:checksum::tests::known_vectors_and_cancelled_read"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 known_vectors_and_cancelled_read [76cf60422d2a]"
+    },
+    {
+      "condition": "Права",
+      "expected": "Отмена до записи не меняет режим доступа.",
+      "check": "ops:reject_replaced_name_link_changed_bits_cancel_and_full_journal qa/permissions-progress/run.sh vfs:c47_set_mode_checked_refuses_unsupported_and_cancelled_requests qt:save_panic_after_stop_is_delivered_as_worker_failure",
+      "route": "REQ-META-046 REQ-META-048 properties.saving properties.cancel_save PropertiesDialog:metadata.cancelSave",
+      "probes": [
+        "rust:hics-fm-ops:reject_replaced_name_link_changed_bits_cancel_and_full_journal",
+        "rust:hics-fm-qt:properties::tests::save_panic_after_stop_is_delivered_as_worker_failure",
+        "rust:hics-fm-vfs:c47_set_mode_checked_refuses_unsupported_and_cancelled_requests",
+        "script:permissions-progress"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 reject_replaced_name_link_changed_bits_cancel_and_full_journal [3fcf2d7e0201], cf420 save_panic_after_stop_is_delivered_as_worker_failure [d240ce9a6e96], cf420 c47_set_mode_checked_refuses_unsupported_and_cancelled_requests [205d3f2fbbdc], cf422 permissions-progress [54ce3fd2d9cc]"
+    },
+    {
+      "condition": "ACL",
+      "expected": "ACL соответствует фактической границе фиксации.",
+      "check": "backend-local:cancellation_respects_acl_commit_boundary qa/permissions-progress/run.sh vfs:c49_set_acl_checked_refuses_unsupported_and_cancelled_requests",
+      "route": "REQ-META-055 properties.acl_saving properties.cancel_save AclEditorDialog:metadata.cancelSave",
+      "probes": [
+        "rust:hics-fm-backend-local:acl_edit::tests::cancellation_respects_acl_commit_boundary",
+        "rust:hics-fm-vfs:c49_set_acl_checked_refuses_unsupported_and_cancelled_requests",
+        "script:permissions-progress"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_respects_acl_commit_boundary [76cf60422d2a], cf420 c49_set_acl_checked_refuses_unsupported_and_cancelled_requests [205d3f2fbbdc], cf422 permissions-progress [54ce3fd2d9cc]"
+    },
+    {
+      "condition": "Владелец и polkit",
+      "expected": "Отмена ожидающей авторизации передана polkit. Чужой отправитель не может её отменить.",
+      "check": "scripts/test-ownership-guest.sh",
+      "route": "REQ-META-050 REQ-SEC-061 OwnershipDialog:client.cancel",
+      "probes": [
+        "script:ownership-kvm-policy"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf422 ownership-kvm-policy [d4b63732eaf0]"
+    },
+    {
+      "condition": "Том и авторизация udisks2",
+      "expected": "Отменён один ожидающий Mount. Тот же том снова доступен для перечисления.",
+      "check": "qa/cancel-routes/run.py crates/hics-fm-storage/examples/cancel_routes.rs scripts/storage_fixture.py",
+      "route": "REQ-SRC-022 REQ-INT-040 storage.busy storage.waiting storage.cancel StorageDialog:service.cancel",
+      "probes": [
+        "script:cancel-peers"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf422 cancel-peers [26df303cbef6]"
+    },
+    {
+      "condition": "Проба монтирования",
+      "expected": "После остановки чтения дочерний процесс завершён, лимит возвращён. Тайм-аут проверяется отдельно.",
+      "check": "scripts/test-mount-probe-app.sh vfs:priority_is_local_nested_and_cancellable storage:completion_loses_to_cancellation_or_expiry storage:cancellation_stops_running_reader_and_returns_budget storage:stall_is_killed_and_reaped_before_budget_is_returned",
+      "route": "REQ-VFS-107",
+      "probes": [
+        "rust:hics-fm-storage:shares::isolated::tests::cancellation_stops_running_reader_and_returns_budget",
+        "rust:hics-fm-storage:shares::isolated::tests::completion_loses_to_cancellation_or_expiry",
+        "rust:hics-fm-storage:shares::isolated::tests::stall_is_killed_and_reaped_before_budget_is_returned",
+        "rust:hics-fm-vfs:mounts::priority::tests::priority_is_local_nested_and_cancellable",
+        "script:mount-probe-app"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_stops_running_reader_and_returns_budget [43570ac9ef36], cf420 completion_loses_to_cancellation_or_expiry [43570ac9ef36], cf420 stall_is_killed_and_reaped_before_budget_is_returned [43570ac9ef36], cf420 priority_is_local_nested_and_cancellable [205d3f2fbbdc], cf422 mount-probe-app [9bb3732eec8c]"
+    },
+    {
+      "condition": "Сетевое перечисление",
+      "expected": "После остановки не доставляется следующий пакет поставщика.",
+      "check": "scripts/test-gvfs-deadline.sh backend-gvfs:oversized_callback_is_split_and_cancellation_stops_delivery backend-gvfs:cancellation_in_last_delivery_stops_reply backend-gvfs:cancellation_during_ready_poll_discards_result backend-gvfs:stalled_registration_obeys_deadline_and_cancellation",
+      "route": "REQ-VFS-105 REQ-NET-003",
+      "probes": [
+        "rust:hics-fm-backend-gvfs:tests::cancellation_during_ready_poll_discards_result",
+        "rust:hics-fm-backend-gvfs:tests::cancellation_in_last_delivery_stops_reply",
+        "rust:hics-fm-backend-gvfs:tests::oversized_callback_is_split_and_cancellation_stops_delivery",
+        "rust:hics-fm-backend-gvfs:tracker::tests::stalled_registration_obeys_deadline_and_cancellation",
+        "script:gvfs-deadline"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_during_ready_poll_discards_result [fd5f4e562307], cf420 cancellation_in_last_delivery_stops_reply [fd5f4e562307], cf420 oversized_callback_is_split_and_cancellation_stops_delivery [fd5f4e562307], cf420 stalled_registration_obeys_deadline_and_cancellation [fd5f4e562307], cf422 gvfs-deadline [800f6ea97acb]"
+    },
+    {
+      "condition": "Обход поиска",
+      "expected": "Обход диска прекращён по токену, отмена до старта исключает чтение корня.",
+      "check": "scripts/test-search-cancel.py search:cancellation_precedes_root_io search:marker_cycles_and_cancelled_traversal search:branch_depth_bytes_exclusions_and_cancellation search:cancel_disk_walk search:cancelled_merge_and_output_discard_partial_rows_and_retry",
+      "route": "REQ-SEARCH-020 index_search.busy index_search.cancel SearchDialog:search.cancel",
+      "probes": [
+        "rust:hics-fm-search:execution::output::tests::cancelled_merge_and_output_discard_partial_rows_and_retry",
+        "rust:hics-fm-search:execution::tests::branch_depth_bytes_exclusions_and_cancellation",
+        "rust:hics-fm-search:execution::tests::marker_cycles_and_cancelled_traversal",
+        "rust:hics-fm-search:scope::tests::cancellation_precedes_root_io",
+        "script:cancel-search"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_merge_and_output_discard_partial_rows_and_retry [aaf084edb915], cf420 branch_depth_bytes_exclusions_and_cancellation [aaf084edb915], cf420 marker_cycles_and_cancelled_traversal [aaf084edb915], cf420 cancellation_precedes_root_io [aaf084edb915], cf422 cancel-search [3d90b948592f]"
+    },
+    {
+      "condition": "Живой запрос",
+      "expected": "Частичные страницы отброшены.",
+      "check": "qt:cancellation_discards_partial_pages",
+      "route": "REQ-SEARCH-061 REQ-SEARCH-062 REQ-SEARCH-076 index_search.cancel SearchDialog:search.cancel",
+      "probes": [
+        "rust:hics-fm-qt:index_search::tests::cancellation_discards_partial_pages"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_discards_partial_pages [6ed44c384b98]"
+    },
+    {
+      "condition": "Индексатор",
+      "expected": "Остановка прерывает ожидание завершения индексатора.",
+      "check": "qt:cancellation_interrupts_exit_grace",
+      "route": "REQ-SEARCH-077",
+      "probes": [
+        "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_interrupts_exit_grace [6ed44c384b98]"
+    },
+    {
+      "condition": "Сохранение поиска",
+      "expected": "Предыдущее определение сохранено до публикации.",
+      "check": "search:cancelled_saved_search_preserves_definition_until_publish qt:cancelled_definition_is_not_published_and_a_fresh_save_works",
+      "route": "REQ-SEARCH-063 index_search.saving index_search.cancel_save SearchDialog:search.cancelSave",
+      "probes": [
+        "rust:hics-fm-qt:index_search::tests::cancelled_definition_is_not_published_and_a_fresh_save_works",
+        "rust:hics-fm-search:saved::tests::cancelled_saved_search_preserves_definition_until_publish"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_definition_is_not_published_and_a_fresh_save_works [6ed44c384b98], cf420 cancelled_saved_search_preserves_definition_until_publish [aaf084edb915]"
+    },
+    {
+      "condition": "Недавние",
+      "expected": "Отмена исключает следующее чтение истории.",
+      "check": "scripts/batch-rename-smoke.py search:recent_cancellation_stops_before_next_read",
+      "route": "REQ-SRC-080 REQ-VFS-084 index_search.cancel SearchDialog:search.cancel",
+      "probes": [
+        "rust:hics-fm-search:recent::tests::recent_cancellation_stops_before_next_read",
+        "script:cancel-recent"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 recent_cancellation_stops_before_next_read [aaf084edb915], cf422 cancel-recent [4131b4700748]"
+    },
+    {
+      "condition": "Переход к недавней цели",
+      "expected": "Поздние метаданные отброшены, повтор успешен.",
+      "check": "search:cancelled_recent_target_rejects_late_metadata_and_allows_retry",
+      "route": "REQ-SRC-081 index_search.cancel SearchDialog:search.cancel",
+      "probes": [
+        "rust:hics-fm-search:recent::tests::cancelled_recent_target_rejects_late_metadata_and_allows_retry"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_recent_target_rejects_late_metadata_and_allows_retry [aaf084edb915]"
+    },
+    {
+      "condition": "Просмотр",
+      "expected": "Отменённый или старый ответ отклонён. Ожидание медиа прекращено.",
+      "check": "qt:stale_or_cancelled_reply_cannot_publish qt:cancelled_media_wait_does_not_need_decoder_release qt:helper_failure_missing_executable_and_initial_cancel_are_explicit",
+      "route": "REQ-THM-060 preview.busy preview.cancel QuickView:preview.cancel",
+      "probes": [
+        "rust:hics-fm-qt:preview::tests::helper_failure_missing_executable_and_initial_cancel_are_explicit",
+        "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish",
+        "rust:hics-fm-qt:preview::worker::tests::cancelled_media_wait_does_not_need_decoder_release"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 helper_failure_missing_executable_and_initial_cancel_are_explicit [d240ce9a6e96], cf420 stale_or_cancelled_reply_cannot_publish [d240ce9a6e96], cf420 cancelled_media_wait_does_not_need_decoder_release [d240ce9a6e96]"
+    },
+    {
+      "condition": "Инспектор",
+      "expected": "Второе чтение не начинается.",
+      "check": "qt:cancellation_prevents_a_second_read",
+      "route": "REQ-THM-082",
+      "probes": [
+        "rust:hics-fm-qt:preview::inspector::tests::cancellation_prevents_a_second_read"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_prevents_a_second_read [d240ce9a6e96]"
+    },
+    {
+      "condition": "Миниатюры",
+      "expected": "Отменённый подписчик прекращает ожидание без ущерба оставшимся потребителям. При принудительной генерации отмена в очереди освобождает запрос. После старта последний подписчик останавливает процесс, позднее изображение отклонено, повтор возможен.",
+      "check": "qt:running_work_survives_cancellation_and_serves_late_subscribers qt:refresh_cancel_queued_releases_flight_and_retries qt:refresh_cancel_running_reaps_helper_and_discards_late_image",
+      "route": "REQ-THM-030 FileDelegate:cached.cancel FileDelegate:cached.refreshThumbnail GalleryView:thumb.refreshThumbnail HicsFileManager:activeFileView.refreshVisibleThumbnails",
+      "probes": [
+        "rust:hics-fm-qt:preview::thumbnail_jobs::refresh_tests::refresh_cancel_queued_releases_flight_and_retries",
+        "rust:hics-fm-qt:preview::thumbnail_jobs::refresh_tests::refresh_cancel_running_reaps_helper_and_discards_late_image",
+        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::running_work_survives_cancellation_and_serves_late_subscribers"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 refresh_cancel_queued_releases_flight_and_retries [d240ce9a6e96], cf420 refresh_cancel_running_reaps_helper_and_discards_late_image [d240ce9a6e96], cf420 running_work_survives_cancellation_and_serves_late_subscribers [d240ce9a6e96]"
+    },
+    {
+      "condition": "Закладки и импорт",
+      "expected": "Прерванный импорт не меняет файл, освобождает блокировку и допускает повтор.",
+      "check": "qt:cancelled_bookmark_change_preserves_file_and_releases_lock qt:cancelled_xbel_import_stops_between_records qt:cancelled_gtk_import_stops_between_records qt:cancelled_bookmark_import_stops_duplicate_only_merge",
+      "route": "REQ-SRC-042 REQ-SRC-044 places.busy places.cancel_bookmark_edit PlacesSidebar:places.cancelBookmarkEdit",
+      "probes": [
+        "rust:hics-fm-qt:bookmarks::import::tests::cancelled_gtk_import_stops_between_records",
         "rust:hics-fm-qt:bookmarks::import::tests::cancelled_xbel_import_stops_between_records",
+        "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_change_preserves_file_and_releases_lock",
+        "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_import_stops_duplicate_only_merge"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_gtk_import_stops_between_records [6ed44c384b98], cf420 cancelled_xbel_import_stops_between_records [6ed44c384b98], cf420 cancelled_bookmark_change_preserves_file_and_releases_lock [6ed44c384b98], cf420 cancelled_bookmark_import_stops_duplicate_only_merge [6ed44c384b98]"
+    },
+    {
+      "condition": "Переименование тега",
+      "expected": "Отмена исключает дальнейшую запись, первая фиксация сохраняется.",
+      "check": "meta:late_conflict_preserves_first_commit_and_cancellation_does_not_write",
+      "route": "REQ-SRC-067",
+      "probes": [
+        "rust:hics-fm-meta:late_conflict_preserves_first_commit_and_cancellation_does_not_write"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 late_conflict_preserves_first_commit_and_cancellation_does_not_write [ea28d4b8aa7f]"
+    },
+    {
+      "condition": "Настройки",
+      "expected": "Сохранены прежние настройки и наборы.",
+      "check": "qt:cancelled_preferences_and_presets_keep_committed_policy",
+      "route": "REQ-CFG-003 preferences.busy preferences.cancel_preference_save HicsFileManager:hicsPreferences.cancelPreferenceSave",
+      "probes": [
         "rust:hics-fm-qt:preferences::tests::cancelled_preferences_and_presets_keep_committed_policy"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_preferences_and_presets_keep_committed_policy [d240ce9a6e96]"
     },
     {
-      "condition": "Прямой просмотр и создание архивов",
-      "route": "REQ-ARCV-004, REQ-ARCV-043",
-      "expected": "Остановить открытие, декодирование и чтение следующего блока. Не публиковать недописанный ZIP или TAR.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "condition": "Активация и портал",
+      "expected": "Отозванная активация не запускает действие.",
+      "check": "backend-local:activation_cancel_and_deadline_prevent_work",
+      "route": "REQ-INT-006 activation.preparing activation.cancel HicsFileManager:activation.cancel",
       "probes": [
-        "rust:hics-fm-backend-archive:backend::tests::cancelled_archive_browse_stops_before_open_list_and_decode",
+        "rust:hics-fm-backend-local:activation_cancel_and_deadline_prevent_work"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 activation_cancel_and_deadline_prevent_work [76cf60422d2a]"
+    },
+    {
+      "condition": "Подготовка копирования",
+      "expected": "Пауза и отмена до обращения к цели исключают запрос.",
+      "check": "qt:preflight_pause_before_target_can_cancel_without_issuing_any_request qt:cancellation_during_last_preflight_is_not_relabelled_as_invalid_selection ops:cancellation_during_capacity_query_prevents_begin ops:cancelled_sibling_probe_never_requests_capacity ops:copy_preconditions_capacity_and_cancel_do_not_publish backend-local:directory_space_handles_raw_names_and_refuses_leaf_links_and_cancel backend-local:cancel_deadline_invalid_acl_policy_and_special_sources_leave_no_target",
+      "route": "REQ-OPS-027 REQ-OPS-953",
+      "probes": [
+        "rust:hics-fm-backend-local:cancel_deadline_invalid_acl_policy_and_special_sources_leave_no_target",
+        "rust:hics-fm-backend-local:space::tests::directory_space_handles_raw_names_and_refuses_leaf_links_and_cancel",
+        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin",
+        "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity",
+        "rust:hics-fm-ops:copy_preconditions_capacity_and_cancel_do_not_publish",
+        "rust:hics-fm-qt:copy_job::preflight::tests::cancellation_during_last_preflight_is_not_relabelled_as_invalid_selection",
+        "rust:hics-fm-qt:copy_job::preflight::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancel_deadline_invalid_acl_policy_and_special_sources_leave_no_target [76cf60422d2a], cf420 directory_space_handles_raw_names_and_refuses_leaf_links_and_cancel [c903d005e28f], cf420 cancellation_during_capacity_query_prevents_begin [3fcf2d7e0201], cf420 cancelled_sibling_probe_never_requests_capacity [3fcf2d7e0201], cf420 copy_preconditions_capacity_and_cancel_do_not_publish [3fcf2d7e0201], cf420 cancellation_during_last_preflight_is_not_relabelled_as_invalid_selection [6ed44c384b98], cf420 preflight_pause_before_target_can_cancel_without_issuing_any_request [6ed44c384b98]"
+    },
+    {
+      "condition": "Жёсткие ссылки",
+      "expected": "Нет лишних опубликованных копий группы ссылок.",
+      "check": "qt:hardlink_groups_and_cancellation_do_not_publish_unintended_copies backend-local:changed_source_parent_and_cancelled_request_never_publish backend-local:pause_requires_resume_and_cancellation_wakes_before_publication ops:hardlink_postpublication_errors_are_pending_late_cancel_commits_and_unsupported_never_copies",
+      "route": "REQ-OPS-025",
+      "probes": [
+        "rust:hics-fm-backend-local:changed_source_parent_and_cancelled_request_never_publish",
+        "rust:hics-fm-backend-local:pause_requires_resume_and_cancellation_wakes_before_publication",
+        "rust:hics-fm-ops:hardlink_postpublication_errors_are_pending_late_cancel_commits_and_unsupported_never_copies",
+        "rust:hics-fm-qt:copy_job::tests::hardlink_groups_and_cancellation_do_not_publish_unintended_copies"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 changed_source_parent_and_cancelled_request_never_publish [76cf60422d2a], cf420 pause_requires_resume_and_cancellation_wakes_before_publication [c903d005e28f], cf420 hardlink_postpublication_errors_are_pending_late_cancel_commits_and_unsupported_never_copies [3fcf2d7e0201], cf420 hardlink_groups_and_cancellation_do_not_publish_unintended_copies [6ed44c384b98]"
+    },
+    {
+      "condition": "MIME при перечислении",
+      "expected": "Отменённый запрос и подмена объекта отвергнуты.",
+      "check": "qt:replaced_regular_identity_and_cancelled_context_are_rejected",
+      "route": "REQ-META-101",
+      "probes": [
+        "rust:hics-fm-qt:row::tests::mime_worker::replaced_regular_identity_and_cancelled_context_are_rejected"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 replaced_regular_identity_and_cancelled_context_are_rejected [400331bf06be]"
+    },
+    {
+      "condition": "Наблюдение за XDG",
+      "expected": "Начатое чтение завершено, поздний результат отвергнут.",
+      "check": "qt:cancellation_awaits_started_read_and_rejects_its_late_result",
+      "route": "REQ-SRC-004",
+      "probes": [
+        "rust:hics-fm-qt:view_store::important_places_watch::tests::cancellation_awaits_started_read_and_rejects_its_late_result"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_awaits_started_read_and_rejects_its_late_result [400331bf06be]"
+    },
+    {
+      "condition": "Объём и удаление индекса",
+      "expected": "Частичный объём не публикуется. Необработанные записи остаются, блокировка снята.",
+      "check": "search:usage_and_purge_owned_staging search:cancelled_index_clear_keeps_unvisited_slots_and_releases_lock",
+      "route": "REQ-SEARCH-081 index_search.cancel SearchDialog:search.inspect_usage SearchDialog:search.clear_catalog SearchDialog:search.cancel",
+      "probes": [
+        "rust:hics-fm-search:execution::tests::cancelled_index_clear_keeps_unvisited_slots_and_releases_lock",
+        "rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_index_clear_keeps_unvisited_slots_and_releases_lock [aaf084edb915], cf420 usage_and_purge_owned_staging [aaf084edb915]"
+    },
+    {
+      "condition": "Резервный поиск",
+      "expected": "Отмена соблюдается при переходе к поиску по именам.",
+      "check": "search:unavailable_index_falls_back_only_for_names_and_respects_cancellation",
+      "route": "REQ-SEARCH-090",
+      "probes": [
+        "rust:hics-fm-search:execution::tests::unavailable_index_falls_back_only_for_names_and_respects_cancellation"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 unavailable_index_falls_back_only_for_names_and_respects_cancellation [aaf084edb915]"
+    },
+    {
+      "condition": "Извлечение текста",
+      "expected": "Зависший процесс завершён и собран, извлечение прекращено.",
+      "check": "search:stalled_child_is_reaped_on_timeout_and_cancellation search:large_pdf_has_a_page_budget_and_honours_cancellation",
+      "route": "REQ-SEARCH-052",
+      "probes": [
+        "rust:hics-fm-search:documents::tests::large_pdf_has_a_page_budget_and_honours_cancellation",
+        "rust:hics-fm-search:extractor::tests::stalled_child_is_reaped_on_timeout_and_cancellation"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 large_pdf_has_a_page_budget_and_honours_cancellation [aaf084edb915], cf420 stalled_child_is_reaped_on_timeout_and_cancellation [aaf084edb915]"
+    },
+    {
+      "condition": "Внешний провайдер",
+      "expected": "Запрос прерван, поздние идентификаторы отброшены.",
+      "check": "search:cancellation_interrupts_provider_and_rejects_late_ids",
+      "route": "REQ-SEARCH-073",
+      "probes": [
+        "rust:hics-fm-search:provider::tests::cancellation_interrupts_provider_and_rejects_late_ids"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_interrupts_provider_and_rejects_late_ids [aaf084edb915]"
+    },
+    {
+      "condition": "Создание архива",
+      "expected": "Остановка создания до открытия и между блоками исключает публикацию незавершённого архива. При Edit::Add ZIP и TAR отмена до записи, во время записи и до rename сохраняет исходные байты и inode. Временный файл убран, повтор успешен.",
+      "check": "backend-archive:archive_creation_cancellation_stops_before_open_and_between_blocks backend-archive:changed_second_input_and_cancelled_writer_stop_the_pair backend-archive:zip_add_cancel_preserves_original_and_retries backend-archive:tar_add_cancel_preserves_original_and_retries",
+      "route": "REQ-ARCV-043 REQ-ARCV-049 REQ-ARCV-050 model.stop_archive HicsFileManager:owner.createTar HicsFileManager:owner.createAesZip HicsFileManager:owner.addToArchive HicsFileManager:tarDialog.owner.stopArchive",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::add_cancel::tar_add_cancel_preserves_original_and_retries",
+        "rust:hics-fm-backend-archive:edit::add_cancel::zip_add_cancel_preserves_original_and_retries",
+        "rust:hics-fm-backend-archive:edit::parallel::tests::changed_second_input_and_cancelled_writer_stop_the_pair",
         "rust:hics-fm-backend-archive:edit::tests::safeguards::archive_creation_cancellation_stops_before_open_and_between_blocks"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 tar_add_cancel_preserves_original_and_retries [6235283fa357], cf420 zip_add_cancel_preserves_original_and_retries [6235283fa357], cf420 changed_second_input_and_cancelled_writer_stop_the_pair [6235283fa357], cf420 archive_creation_cancellation_stops_before_open_and_between_blocks [6235283fa357]"
     },
     {
-      "condition": "Занятые системные службы и сетевые носители",
-      "route": "REQ-VFS-107, REQ-NET-003, REQ-NET-039, REQ-NET-059, REQ-NET-068, REQ-ARCV-059 и REQ-OPS-942",
-      "expected": "Остановить ожидание и следующую мутацию. Дождаться завершения системного вызова без подмены его результата. Отдельно проверить MTP, S3, FUSE, udisks2, polkit и восстановление.",
-      "observed": "Результатов для общей ревизии пока нет.",
-      "check": "Сверить фактический результат и повторный запуск по fast29-cancel-admission.md",
+      "condition": "Состав отчёта после отмены",
+      "expected": "Отменённые и неопределённые результаты различены в отчёте.",
+      "check": "qt:empty_and_warning_cancelled_uncertain_results_have_explicit_membership",
+      "route": "REQ-OPS-005",
       "probes": [
-        "script:mount-probe-app",
-        "script:gvfs-deadline",
-        "script:mounted-cancel",
-        "rust:hics-fm-storage:shares::isolated::tests::cancellation_stops_running_reader_and_returns_budget"
+        "rust:hics-fm-qt:report_pages::tests::empty_and_warning_cancelled_uncertain_results_have_explicit_membership"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Нужна профильная проверка интегратором на том же SHA, что и общая приёмка."
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 empty_and_warning_cancelled_uncertain_results_have_explicit_membership [d240ce9a6e96]"
     },
     {
-      "condition": "Завершить инвентаризацию и тест отмены каждой долгой операции, объединить с проверками чтения папок, корзины, mount probes и polkit.",
-      "verdict": "NOT RUN",
-      "reason": "Завершить инвентаризацию и тест отмены каждой долгой операции, объединить с проверками чтения папок, корзины, mount probes и polkit."
+      "condition": "Классификация ошибки поиска",
+      "expected": "Отмена отличима от ошибки ввода-вывода.",
+      "check": "search:preserves_io_source_and_distinguishes_cancellation",
+      "route": "REQ-ENG-035",
+      "probes": [
+        "rust:hics-fm-search:error::tests::preserves_io_source_and_distinguishes_cancellation"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 preserves_io_source_and_distinguishes_cancellation [aaf084edb915]"
+    },
+    {
+      "condition": "Первый пакет",
+      "expected": "После первого пакета начальный лимит снят, отмена приоритетна.",
+      "check": "vfs:first_budget_disarms_after_batch_and_cancel_has_priority vfs:stalled_first_batch_cancels_worker_and_closes_channel",
+      "route": "REQ-VFS-002",
+      "probes": [
+        "rust:hics-fm-vfs:tests::first_budget_disarms_after_batch_and_cancel_has_priority",
+        "rust:hics-fm-vfs:tests::stalled_first_batch_cancels_worker_and_closes_channel"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 first_budget_disarms_after_batch_and_cancel_has_priority [205d3f2fbbdc], cf420 stalled_first_batch_cancels_worker_and_closes_channel [205d3f2fbbdc]"
+    },
+    {
+      "condition": "Пакетный statx",
+      "expected": "Собраны завершения исходного запроса и его отмены.",
+      "check": "backend-local:cancel_after_submission_drains_original_and_cancel_completions",
+      "route": "REQ-VFS-029",
+      "probes": [
+        "script:cancel-io"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf422 cancel-io [0bbccc902740]"
+    },
+    {
+      "condition": "Подписка на изменения",
+      "expected": "Остановка подписки отличима от удаления и истечения срока.",
+      "check": "backend-local:deletion_cancellation_and_deadline_are_explicit backend-local:zero_budget_suspension_resume_and_cancellation backend-local:directory_stamp_observes_raw_namespace_missing_return_and_paused_cancel",
+      "route": "REQ-VFS-060 REQ-VFS-062",
+      "probes": [
+        "rust:hics-fm-backend-local:poll::tests::directory_stamp_observes_raw_namespace_missing_return_and_paused_cancel",
+        "rust:hics-fm-backend-local:watch::tests::deletion_cancellation_and_deadline_are_explicit",
+        "rust:hics-fm-backend-local:zero_budget_suspension_resume_and_cancellation"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 directory_stamp_observes_raw_namespace_missing_return_and_paused_cancel [c903d005e28f], cf420 deletion_cancellation_and_deadline_are_explicit [c903d005e28f], cf420 zero_budget_suspension_resume_and_cancellation [ad9886fa51b0]"
+    },
+    {
+      "condition": "Одиночное переименование",
+      "expected": "Отменённое переименование не меняет имена.",
+      "check": "backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
+      "route": "REQ-SEL-939",
+      "probes": [
+        "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 invalid_cancelled_expired_and_missing_sources_do_not_mutate [c903d005e28f]"
+    },
+    {
+      "condition": "Создание файла и каталога после публикации",
+      "expected": "После публикации сохранена фиксация файла и каталога, подмена требует восстановления.",
+      "check": "ops:postpublication_replacement_and_failure_need_recovery_cancellation_still_commits",
+      "route": "REQ-OPS-080",
+      "probes": [
+        "script:cancel-create-file",
+        "script:cancel-mkdir"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf422 cancel-create-file [d206f48d1d94], cf422 cancel-mkdir [a6e49b4c03a3]"
+    },
+    {
+      "condition": "Копирование ссылок",
+      "expected": "Создание ссылки на паузе прекращается без перехода к цели.",
+      "check": "backend-local:paused_link_creation_resumes_or_cancels_without_following_any_target ops:copied_symlink_postpublication_faults_stay_pending_late_cancel_and_allowed_warning_commit",
+      "route": "REQ-OPS-008",
+      "probes": [
+        "rust:hics-fm-backend-local:paused_link_creation_resumes_or_cancels_without_following_any_target",
+        "rust:hics-fm-ops:copied_symlink_postpublication_faults_stay_pending_late_cancel_and_allowed_warning_commit"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 paused_link_creation_resumes_or_cancels_without_following_any_target [c903d005e28f], cf420 copied_symlink_postpublication_faults_stay_pending_late_cancel_and_allowed_warning_commit [3fcf2d7e0201]"
+    },
+    {
+      "condition": "Перенос атрибутов",
+      "expected": "Отмена проверяется до выделения памяти для значения.",
+      "check": "backend-local:value_budget_and_cancellation_are_checked_before_allocation backend-local:cancellation_after_mode_change_is_published_not_a_false_rollback backend-local:paused_metadata_resume_cancel_and_changed_source_are_distinct ops:partial_or_changed_metadata_is_pending_and_late_cancel_or_allowed_warning_commits",
+      "route": "REQ-OPS-024",
+      "probes": [
+        "rust:hics-fm-backend-local:copy_metadata::tests::value_budget_and_cancellation_are_checked_before_allocation",
+        "rust:hics-fm-backend-local:directory_metadata::tests::cancellation_after_mode_change_is_published_not_a_false_rollback",
+        "rust:hics-fm-backend-local:paused_metadata_resume_cancel_and_changed_source_are_distinct",
+        "rust:hics-fm-ops:partial_or_changed_metadata_is_pending_and_late_cancel_or_allowed_warning_commits"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 value_budget_and_cancellation_are_checked_before_allocation [76cf60422d2a], cf420 cancellation_after_mode_change_is_published_not_a_false_rollback [c903d005e28f], cf420 paused_metadata_resume_cancel_and_changed_source_are_distinct [c903d005e28f], cf420 partial_or_changed_metadata_is_pending_and_late_cancel_or_allowed_warning_commits [3fcf2d7e0201]"
+    },
+    {
+      "condition": "Публикация копии",
+      "expected": "На каждой границе остановки временные файлы удалены.",
+      "check": "backend-local:staged_cancellation_stops_at_each_boundary_without_leaks backend-local:cancellation_before_publication_reclaims_unnamed_inode backend-local:cancellation_after_publication_returns_actual_success ops:explicit_cancel_after_publication_keeps_one_durable_commit",
+      "route": "REQ-OPS-002 REQ-TEST-062",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::tests::cancel_tests::staged_cancellation_stops_at_each_boundary_without_leaks",
+        "rust:hics-fm-backend-local:copy::tests::cancellation_after_publication_returns_actual_success",
+        "rust:hics-fm-backend-local:copy::tests::cancellation_before_publication_reclaims_unnamed_inode",
+        "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 staged_cancellation_stops_at_each_boundary_without_leaks [76cf60422d2a], cf420 cancellation_after_publication_returns_actual_success [76cf60422d2a], cf420 cancellation_before_publication_reclaims_unnamed_inode [76cf60422d2a], cf420 explicit_cancel_after_publication_keeps_one_durable_commit [3fcf2d7e0201]"
+    },
+    {
+      "condition": "Прямая запись",
+      "expected": "Отражён фактически записанный префикс.",
+      "check": "backend-local:direct_cancellation_reports_visible_prefix_at_each_boundary",
+      "route": "REQ-OPS-947 REQ-OPS-951",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::tests::cancel_tests::direct_cancellation_reports_visible_prefix_at_each_boundary"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 direct_cancellation_reports_visible_prefix_at_each_boundary [76cf60422d2a]"
+    },
+    {
+      "condition": "Передача блоков",
+      "expected": "Следующий блок после остановки не передаётся.",
+      "check": "backend-local:cancel_at_10_50_90 backend-local:cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk backend-local:cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint backend-local:blocking_pause_cancellation_acknowledges_within_one_second backend-local:native_pause_before_publication_resumes_cancels_and_revalidates",
+      "route": "REQ-OPS-125 REQ-ASY-042",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::tests::blocking_pause_cancellation_acknowledges_within_one_second",
+        "rust:hics-fm-backend-local:copy::tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint",
+        "rust:hics-fm-backend-local:copy::tests::native_pause_before_publication_resumes_cancels_and_revalidates",
+        "rust:hics-fm-backend-local:copy::tests::operation_contract::cancel_at_10_50_90",
+        "rust:hics-fm-backend-local:copy::tests::transfer_tests::cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 blocking_pause_cancellation_acknowledges_within_one_second [76cf60422d2a], cf420 cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint [76cf60422d2a], cf420 native_pause_before_publication_resumes_cancels_and_revalidates [76cf60422d2a], cf420 cancel_at_10_50_90 [76cf60422d2a], cf420 cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk [76cf60422d2a]"
+    },
+    {
+      "condition": "Пакетное копирование",
+      "expected": "После отказа от пакетного режима сохраняются прогресс и отмена.",
+      "check": "backend-local:private_window_declines_then_honours_cancel backend-local:private_window_stops_without_publishing_changed_or_cancelled_sources backend-local:declined_window_preserves_per_file_progress_and_cancellation",
+      "route": "REQ-OPS-021",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_stops_without_publishing_changed_or_cancelled_sources",
+        "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel",
+        "script:cancel-copy-window"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 private_window_stops_without_publishing_changed_or_cancelled_sources [76cf60422d2a], cf420 private_window_declines_then_honours_cancel [c903d005e28f], cf422 cancel-copy-window [1baad3f81a6c]"
+    },
+    {
+      "condition": "Завершение потока",
+      "expected": "До запуска проверки отмена исключает её, поздняя идентичность отброшена.",
+      "check": "backend-local:cancelled_finish_never_starts_the_verifier backend-local:cancellation_inside_finish_rejects_late_verified_identity",
+      "route": "REQ-ASY-042",
+      "probes": [
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::cancellation_inside_finish_rejects_late_verified_identity",
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::cancelled_finish_never_starts_the_verifier"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_inside_finish_rejects_late_verified_identity [76cf60422d2a], cf420 cancelled_finish_never_starts_the_verifier [76cf60422d2a]"
+    },
+    {
+      "condition": "Удержание и возврат объекта",
+      "expected": "До захвата источник и пространство имён не изменены.",
+      "check": "backend-local:cancellation_before_claim_leaves_source_and_namespace_intact backend-local:explicit_restore_cancellation_after_claim_retains_data_for_review ops:dropped_restore_awaiter_cancels_but_supervisor_persists_unknown",
+      "route": "REQ-OPS-942",
+      "probes": [
+        "rust:hics-fm-backend-local:retirement::tests::cancellation_before_claim_leaves_source_and_namespace_intact",
+        "rust:hics-fm-backend-local:retirement::tests::explicit_restore_cancellation_after_claim_retains_data_for_review",
+        "rust:hics-fm-ops:engine::retirement::tests::dropped_restore_awaiter_cancels_but_supervisor_persists_unknown"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_before_claim_leaves_source_and_namespace_intact [c903d005e28f], cf420 explicit_restore_cancellation_after_claim_retains_data_for_review [c903d005e28f], cf420 dropped_restore_awaiter_cancels_but_supervisor_persists_unknown [3fcf2d7e0201]"
+    },
+    {
+      "condition": "Изолированное чтение",
+      "expected": "Отмена до отправки исключает обработку запроса.",
+      "check": "backend-local:cancellation_and_expiry_precede_dispatch backend-local:cancellation_reaps_stalled_reader_before_reuse",
+      "route": "REQ-VFS-107",
+      "probes": [
+        "rust:hics-fm-backend-local:mounted_read::open::tests::cancellation_and_expiry_precede_dispatch",
+        "rust:hics-fm-backend-local:mounted_read::tests::cancellation_reaps_stalled_reader_before_reuse"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_and_expiry_precede_dispatch [c903d005e28f], cf420 cancellation_reaps_stalled_reader_before_reuse [c903d005e28f]"
+    },
+    {
+      "condition": "Поток чтения",
+      "expected": "Ограничитель чтения сохраняет отмену и ранний срок.",
+      "check": "backend-local:earlier_deadline_and_cancellation_survive_read_limit vfs:abandoned_read_cancels_child_and_close_revokes_clones",
+      "route": "REQ-VFS-002",
+      "probes": [
+        "rust:hics-fm-backend-local:handle::tests::earlier_deadline_and_cancellation_survive_read_limit",
+        "rust:hics-fm-vfs:abandoned_read_cancels_child_and_close_revokes_clones"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 earlier_deadline_and_cancellation_survive_read_limit [c903d005e28f], cf420 abandoned_read_cancels_child_and_close_revokes_clones [205d3f2fbbdc]"
+    },
+    {
+      "condition": "Запросы GIO",
+      "expected": "Поздняя отмена не подменяет завершённый ответ.",
+      "check": "storage:finished_gio_request_wins_late_cancellation",
+      "route": "REQ-NET-003",
+      "probes": [
+        "rust:hics-fm-storage:tests::finished_gio_request_wins_late_cancellation"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 finished_gio_request_wins_late_cancellation [43570ac9ef36]"
+    },
+    {
+      "condition": "Сетевые очереди и счётчики",
+      "expected": "После остановки освобождены слоты.",
+      "check": "storage:adaptive_windows_are_bounded_and_cancellation_releases_slots storage:scoped_metrics_balance_errors_and_cancellation",
+      "route": "REQ-NET-024",
+      "probes": [
+        "rust:hics-fm-storage:metrics::tests::scoped_metrics_balance_errors_and_cancellation",
+        "rust:hics-fm-storage:native::flow::tests::adaptive_windows_are_bounded_and_cancellation_releases_slots"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 scoped_metrics_balance_errors_and_cancellation [43570ac9ef36], cf420 adaptive_windows_are_bounded_and_cancellation_releases_slots [43570ac9ef36]"
+    },
+    {
+      "condition": "Допуск запроса",
+      "expected": "До локального запроса проверен токен.",
+      "check": "backend-local:cancellation_and_expiry_precede_every_local_request vfs:parent_cancel_and_deadline_bound_an_uncooperative_backend ops:capacity_and_precancel_prevent_mutation_before_begin",
+      "route": "REQ-VFS-002",
+      "probes": [
+        "rust:hics-fm-backend-local:cancellation_and_expiry_precede_every_local_request",
+        "rust:hics-fm-ops:capacity_and_precancel_prevent_mutation_before_begin",
+        "rust:hics-fm-vfs:batch::tests::parent_cancel_and_deadline_bound_an_uncooperative_backend"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_and_expiry_precede_every_local_request [76cf60422d2a], cf420 capacity_and_precancel_prevent_mutation_before_begin [3fcf2d7e0201], cf420 parent_cancel_and_deadline_bound_an_uncooperative_backend [205d3f2fbbdc]"
+    },
+    {
+      "condition": "Очередь мутаций",
+      "expected": "Отмена в очереди исключает запуск операции.",
+      "check": "backend-local:cancellation_while_waiting_for_mutation_slot_never_runs_operation backend-local:cancellation_after_commit_does_not_hide_success vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
+      "route": "REQ-ASY-011 REQ-ASY-014",
+      "probes": [
+        "rust:hics-fm-backend-local:blocking::tests::mutation::cancellation_after_commit_does_not_hide_success",
+        "rust:hics-fm-backend-local:blocking::tests::mutation::cancellation_while_waiting_for_mutation_slot_never_runs_operation",
+        "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
+        "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_after_commit_does_not_hide_success [76cf60422d2a], cf420 cancellation_while_waiting_for_mutation_slot_never_runs_operation [76cf60422d2a], cf420 queued_blocking_request_cannot_mutate_after_parent_cancellation [205d3f2fbbdc], cf420 queued_edits_observe_dispatch_time_and_skip_cancelled_children [205d3f2fbbdc]"
+    },
+    {
+      "condition": "Возобновление",
+      "expected": "Подтверждение, продолжение и отмена различимы.",
+      "check": "vfs:acknowledgement_resume_and_cancellation_are_distinct vfs:cancellation_wins_over_simultaneous_resume_and_timeout",
+      "route": "REQ-OPS-125",
+      "probes": [
+        "rust:hics-fm-vfs:cancellation_wins_over_simultaneous_resume_and_timeout",
+        "rust:hics-fm-vfs:pause::tests::acknowledgement_resume_and_cancellation_are_distinct"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancellation_wins_over_simultaneous_resume_and_timeout [205d3f2fbbdc], cf420 acknowledgement_resume_and_cancellation_are_distinct [205d3f2fbbdc]"
+    },
+    {
+      "condition": "Повторная отмена и ресурсы",
+      "expected": "Повторная отмена не дублирует завершение, позднее значение отброшено.",
+      "check": "backend-local:double_cancel_drops_late_value_after_worker_finishes_once vfs:repeated_ten_thousand_task_cancellation_has_stable_resident_memory",
+      "route": "REQ-ASY-012 REQ-ASY-014",
+      "probes": [
+        "rust:hics-fm-backend-local:blocking::tests::double_cancel_drops_late_value_after_worker_finishes_once",
+        "rust:hics-fm-vfs:repeated_ten_thousand_task_cancellation_has_stable_resident_memory"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 double_cancel_drops_late_value_after_worker_finishes_once [76cf60422d2a], cf420 repeated_ten_thousand_task_cancellation_has_stable_resident_memory [205d3f2fbbdc]"
+    },
+    {
+      "condition": "Результат VFS",
+      "expected": "Ошибка отмены отображена в Cancelled.",
+      "check": "vfs:cancel_maps_to_cancelled",
+      "route": "REQ-VFS-103",
+      "probes": [
+        "rust:hics-fm-vfs:cancel_maps_to_cancelled"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancel_maps_to_cancelled [205d3f2fbbdc]"
+    },
+    {
+      "condition": "Чтение CLI",
+      "expected": "Клиент возвращается до завершения заблокированного чтения.",
+      "check": "cli:cancelled_read_returns_before_blocking_worker_finishes",
+      "route": "REQ-ASY-014",
+      "probes": [
+        "rust:hics-fm-cli:tests::cancelled_read_returns_before_blocking_worker_finishes"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_read_returns_before_blocking_worker_finishes [a4c70077e7f2]"
+    },
+    {
+      "condition": "Владение запросом API",
+      "expected": "Удаление дескриптора отменяет только собственный запрос.",
+      "check": "api:dropping_live_handles_cancels_only_their_own_scope",
+      "route": "REQ-API-015",
+      "probes": [
+        "rust:hics-fm-api:tests::dropping_live_handles_cancels_only_their_own_scope"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 dropping_live_handles_cancels_only_their_own_scope [e268bfabb1fa]"
+    },
+    {
+      "condition": "Подключение и повтор",
+      "expected": "Сняты ожидания очереди и приветствия, подключение можно повторить.",
+      "check": "scripts/storage_fixture.py scripts/test-gvfs-deadline.sh storage:leave_ftp_while_waiting_for_greeting storage:leave_stalled_connections",
+      "route": "REQ-NET-003 REQ-NET-016 storage.cancel StorageDialog:service.cancel",
+      "probes": [
+        "script:cancel-connect",
+        "script:cancel-pressure",
+        "script:gvfs-deadline"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf423 cancel-connect [b7f7c29f18ce], cf422 cancel-pressure [ad24403538ba], cf422 gvfs-deadline [800f6ea97acb]"
+    },
+    {
+      "condition": "Сетевые чтение и запись",
+      "expected": "Прерваны чтение и запись SFTP, закрыты оба канала перечисления FTP.",
+      "check": "crates/hics-fm-storage/examples/sftp_acceptance.rs storage:leave_ftp_during_list_closes_both_channels",
+      "route": "REQ-NET-003 REQ-NET-024",
+      "probes": [
+        "script:cancel-connect",
+        "script:cancel-sftp"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf423 cancel-connect [b7f7c29f18ce], cf422 cancel-sftp [2aa40aeda68c]"
+    },
+    {
+      "condition": "Зависший hard mount",
+      "expected": "После остановки NFS возвращены слоты и собран дочерний процесс.",
+      "check": "scripts/test-mounted-network.sh crates/hics-fm-storage/examples/mount_acceptance.rs crates/hics-fm-backend-local/examples/nfs_copy.rs",
+      "route": "REQ-NET-039",
+      "probes": [
+        "script:cancel-nfs"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf422 cancel-nfs [47c9c9afef80]"
+    },
+    {
+      "condition": "MTP",
+      "expected": "Нет незавершённой публикации. Устройство повторно открывается.",
+      "check": "scripts/test-mounted-network.sh crates/hics-fm-storage/examples/mount_acceptance.rs",
+      "route": "REQ-NET-164 REQ-NET-059",
+      "probes": [
+        "script:cancel-mtp"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf422 cancel-mtp [50b76006b94d]"
+    },
+    {
+      "condition": "Многокомпонентная загрузка",
+      "expected": "Abort отправлен только для нужной загрузки и ровно один раз.",
+      "check": "qa/cancel-routes/run.py crates/hics-fm-storage/examples/cancel_routes.rs scripts/s3_fixture.py",
+      "route": "REQ-NET-068 REQ-NET-003",
+      "probes": [
+        "script:cancel-peers",
+        "script:cancel-s3"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf422 cancel-peers [26df303cbef6], cf422 cancel-s3 [7d7ba12bb4db]"
+    },
+    {
+      "condition": "Просмотр архива",
+      "expected": "Отмена проверяется до открытия, перечисления и декодирования.",
+      "check": "backend-archive:cancelled_archive_browse_stops_before_open_list_and_decode",
+      "route": "REQ-ARCV-004",
+      "probes": [
+        "rust:hics-fm-backend-archive:backend::tests::cancelled_archive_browse_stops_before_open_list_and_decode"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 cancelled_archive_browse_stops_before_open_list_and_decode [6235283fa357]"
+    },
+    {
+      "condition": "FUSE",
+      "expected": "Отмена чтения работает на смонтированном пути. Отключение не затрагивает соседнее монтирование.",
+      "check": "qa/archive-mount/run.py qa/listing-cancel/run.sh",
+      "route": "REQ-ARCV-059",
+      "probes": [
+        "script:archive-mount",
+        "script:mounted-cancel"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 archive-mount [20251de9c093], cf422 mounted-cancel [d29855254cbf]"
+    },
+    {
+      "condition": "Завершение runtime",
+      "expected": "Ожидание заблокированной задачи ограничено оставшимся сроком.",
+      "check": "app:paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget",
+      "route": "REQ-INT-102 REQ-ARC-006",
+      "probes": [
+        "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget"
+      ],
+      "verdict": "PASS",
+      "observed": "Код 0, результаты проверены по журналам (префиксы SHA-256): cf420 paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget [c0e3f1e79f1b]"
     }
-  ]
+  ],
+  "review": "Сопоставлены 96 маршрутов fast29-cancel.md с индивидуальными журналами. См. fast29-eng065-review.md. Диагностика cf420 прервана ошибкой проверки stderr. Приняты отдельные результаты cf422 (кроме portal-trash), cf423 (cancel-connect), cf424 (portal-trash) после исправлений тестов aebfdef5 и adf5870b. SHA приложения и CLI совпадают. Для публикации требуется полный строгий прогон без группировки.",
+  "build": "Продукт 3e2d93f3 · hics-fm-app 2dfafc0916e4399cdfd1d1b9908c7f6d3d668e6440ddea3394cbe506fafe94ca, hics-fm-cli 403200b0eae4daad483979ed5264aaf137cef0fac0a8f52c393293f7b6c17713",
+  "criteria_change": "Прежние 13 обобщённых условий, включая требование инвентаризации, разложены по 96 маршрутам fast29-cancel.md. Для каждого указаны отдельные точки отмены и проверяемые этапы. Общий драйвер в разных режимах проверяет разные операции, например NFS и MTP."
 }

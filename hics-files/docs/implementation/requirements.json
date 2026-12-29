@@ -5167,15 +5167,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 579,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-core/src/filter.rs, crates/hics-fm-qt/src/model/ordering.rs, crates/hics-fm-search/src/durable.rs"
+        "docs/implementation/audits/fast29-cancel.md — карта 96 маршрутов и точек отмены",
+        "crates/hics-fm-qt/src/model/ordering.rs, crates/hics-fm-qt/src/storage.rs, crates/hics-fm-storage/src/lib.rs, crates/hics-fm-qt/src/report_store.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-065.json",
-        "docs/implementation/audits/panic-5d0aa1a4.md"
-      ],
-      "remaining": "Завершить инвентаризацию и тест отмены каждой долгой операции, объединить с проверками чтения папок, корзины, mount probes и polkit."
+        "docs/implementation/audits/fast29-eng065-review.md",
+        "scripts/check-cancellation-routes.py, scripts/cancel_admission.py — 180 именных тестов и 28 сценариев",
+        "docs/implementation/acceptance/REQ-ENG-065.json"
+      ]
     },
     {
       "id": "REQ-ENG-066",
