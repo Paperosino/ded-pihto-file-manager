@@ -373,7 +373,11 @@ FocusScope {
     // Session-local receipts, never row numbers. Keep the opaque snapshot intact.
     property var vimMarks: ({})
     signal refreshVisibleThumbnails
+    // A background retry may confirm the same match after the user scrolled.
+    // Only a new match or explicit navigation should reveal the cursor again.
+    property string refreshMatchIdentity: ""
     function clearTypeAhead() {
+        refreshMatchIdentity = "";
         prefixTimer.stop();
         typeInput.text = "";
         previousPrefixLength = 0;
@@ -389,6 +393,8 @@ FocusScope {
         }
         if (restartExpiry)
             prefixTimer.restart();
+        refreshMatchIdentity = !restartExpiry && currentIndex >= 0
+                ? activeDirectoryModel.rowIdentity(currentIndex) : "";
         typeAheadReverse = reverse;
         typeAheadIncludeCurrent = includeCurrent;
         activeDirectoryModel.findTypeAhead(typeInput.text, currentIndex, reverse, includeCurrent);
@@ -1998,6 +2004,11 @@ FocusScope {
         }
         function onTypeAheadFound(row) {
             if (!root.activeFocus || typeInput.inputMethodComposing || !typeInput.text.length)
+                return;
+            const previous = root.refreshMatchIdentity;
+            root.refreshMatchIdentity = "";
+            if (previous.length && row === root.currentIndex
+                    && root.activeDirectoryModel.rowIdentity(row) === previous)
                 return;
             ++root.zoomGeneration;
             root.currentIndex = row;

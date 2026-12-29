@@ -1757,7 +1757,11 @@ void SmokeProbe::check() {
             qInfo() << "PASS: sort preserved identity, offset, persistent index and selection" << first << row;
             m_refreshStage = 20;
         }
-        if(m_refreshStage==4) {if(watchProbe && m_watchApplied<m_watchExpected) return;frame(5);return;}
+        if (m_refreshStage == 4) {
+            if (m_watchApplied < m_watchExpected) return;
+            frame(5);
+            return;
+        }
         if(m_refreshStage==5) {
             const int row=rowFor(m_refreshCursor),first=rowFor(m_refreshAnchor);
             QQuickItem* item=nullptr;QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,first));
@@ -7010,7 +7014,15 @@ void SmokeProbe::check() {
         auto* viewport = root->findChild<QQuickItem*>("listViewport");
         QQuickItem* row = nullptr;
         if (viewport) QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
-        const auto width = row ? QQmlProperty::read(row, "border.width").toReal() : 0;
+        // The highlight is an asynchronous surface inside the delegate.
+        auto* surface = row ? row->findChild<QQuickItem*>("rowFocusSurface") : nullptr;
+        if (!surface) return; // the bounded probe polls until incubation completes
+        if (!row->property("focusedRow").toBool() || !surface->isVisible()
+            || surface->opacity() <= 0 || surface->size() != row->size()
+            || !QQmlProperty::read(surface, "border.color").value<QColor>().alpha()) {
+            finishSmoke(683); return;
+        }
+        const auto width = QQmlProperty::read(surface, "border.width").toReal();
         qInfo() << "focused border" << width << "DPR" << view->window()->devicePixelRatio();
         if (width < 2) { finishSmoke(683); return; }
         std::fprintf(stderr, "PASS: the focused row stays marked across navigation and view changes\n");

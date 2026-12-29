@@ -144,6 +144,7 @@ Rectangle {
         anchors.fill: parent
         active: !row.disposing && (row.isSelected || pointer.hovered || row.focusedRow)
         sourceComponent: Rectangle {
+            objectName: "rowFocusSurface"
             radius: Theme.radiusSmall
             color: row.isSelected ? Theme.primaryContainer : pointer.hovered
                                     ? Theme.surfaceContainer : "transparent"

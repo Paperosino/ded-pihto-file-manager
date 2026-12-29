@@ -1,5 +1,5 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "types": {
     "AccessibilityHost": [
       "1 forceLayout() var",
@@ -846,6 +846,7 @@
       "property readyColumnsItem var Readonly",
       "property readyTreeItem FolderTree Readonly",
       "property refreshAnchor var",
+      "property refreshMatchIdentity string",
       "property reloadTick int",
       "property renameActionRect rect Readonly",
       "property renameAdvance var",
