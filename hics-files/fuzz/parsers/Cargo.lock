@@ -582,6 +582,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "constant_time_eq"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7c74b8349d32d297c9134b8c88677813a227df8f779daa29bfc29c183fe3dca6"
+
+[[package]]
 name = "convert_case"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1478,9 +1484,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi 5.3.0",
  "wasip2",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -1706,6 +1714,7 @@ dependencies = [
  "hics-fm-ops",
  "hics-fm-search",
  "hics-fm-vfs",
+ "ring",
  "rustix 1.1.6",
  "serde",
  "tokio",
@@ -1725,15 +1734,21 @@ dependencies = [
  "flate2",
  "hics-fm-core",
  "hics-fm-vfs",
+ "hmac 0.12.1",
  "libc",
  "lzma-rust2",
+ "pbkdf2 0.12.2",
  "rustix 1.1.6",
+ "serde_json",
  "sevenz-rust",
+ "sha1 0.10.7",
  "tar",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
+ "tracing",
  "ulid",
+ "zeroize",
  "zip",
  "zstd",
 ]
@@ -1768,9 +1783,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hics-fm-hics"
+version = "0.1.0"
+
+[[package]]
 name = "hics-fm-meta"
 version = "0.1.0"
 dependencies = [
+ "hics-fm-vfs",
  "libc",
  "rusqlite",
  "rustix 1.1.6",
@@ -1815,6 +1835,7 @@ dependencies = [
  "hics-fm-backend-archive",
  "hics-fm-backend-local",
  "hics-fm-core",
+ "hics-fm-hics",
  "hics-fm-meta",
  "hics-fm-ops",
  "hics-fm-search",
@@ -1880,6 +1901,7 @@ dependencies = [
  "postcard",
  "quick-xml",
  "reqwest",
+ "ring",
  "russh",
  "russh-sftp",
  "rustix 1.1.6",
@@ -5677,6 +5699,20 @@ name = "zeroize"
 version = "1.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
+dependencies = [
+ "zeroize_derive",
+]
+
+[[package]]
+name = "zeroize_derive"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "zerotrie"
@@ -5717,14 +5753,21 @@ version = "2.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fabe6324e908f85a1c52063ce7aa26b68dcb7eb6dbc83a2d148403c9bc3eba50"
 dependencies = [
+ "aes 0.8.4",
  "arbitrary",
+ "constant_time_eq",
  "crc32fast",
  "crossbeam-utils",
  "displaydoc",
  "flate2",
+ "getrandom 0.3.4",
+ "hmac 0.12.1",
  "indexmap",
  "memchr",
+ "pbkdf2 0.12.2",
+ "sha1 0.10.7",
  "thiserror 2.0.18",
+ "zeroize",
  "zopfli",
 ]
 
