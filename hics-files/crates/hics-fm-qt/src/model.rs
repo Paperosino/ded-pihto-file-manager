@@ -1011,6 +1011,7 @@ pub struct FolderModelRust {
     creation_serial: u64,
     creation_cancellation: CancellationToken,
     archive_job: Option<CancellationToken>,
+    published_extraction: Option<(hics_fm_ops::OpId, CheckedTrashSource)>,
     pending_created: Option<PendingCreated>,
     sorting: bool,
     type_ahead_searching: bool,

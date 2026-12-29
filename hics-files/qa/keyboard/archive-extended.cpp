@@ -8,12 +8,18 @@
 #include <QTest>
 #include <QTimer>
 #include <cstdio>
+#include <cstdlib>
+
+[[noreturn]] static void fail(const char *label) {
+  fprintf(stderr, "FAIL archive %s: %s\n", qgetenv("CASE").constData(), label);
+  std::exit(1);
+}
 
 static void record(const QString &path, const QByteArray &data) {
   QFile out(path);
   if (!out.open(QIODevice::NewOnly | QIODevice::WriteOnly) ||
       out.write(data) != data.size() || !out.flush())
-    qFatal("cannot save archive evidence");
+    fail("cannot save archive evidence");
 }
 
 static void exercise(QQuickWindow *w, QQuickItem *view,
@@ -24,22 +30,32 @@ static void exercise(QQuickWindow *w, QQuickItem *view,
                                 : QString();
   };
   auto location = [&] { return model->property("location").toString(); };
+  auto trace = [&](const char *label) {
+    fprintf(stderr,
+            "archive %s %s focus=%s view=%d location=%s rows=%d busy=%d "
+            "refreshing=%d\n",
+            mode.constData(), label, qPrintable(focus()),
+            int(view->hasActiveFocus()), qPrintable(location()),
+            model->rowCount(), model->property("busy").toInt(),
+            model->property("refreshing").toInt());
+  };
   auto wait = [&](auto predicate, const char *label) {
-    if (!QTest::qWaitFor(predicate, 8000))
-      qFatal("archive %s: %s focus=%s location=%s rows=%d", mode.constData(),
-             label, qPrintable(focus()), qPrintable(location()),
-             model->rowCount());
+    trace(label);
+    if (!QTest::qWaitFor(predicate, 8000)) {
+      trace("timeout");
+      fail(label);
+    }
   };
   auto key = [&](Qt::Key code, Qt::KeyboardModifiers mods = Qt::NoModifier) {
     QTest::keyClick(w, code, mods);
   };
-  auto ready = [&] {
-    return w->isActive() && view->hasActiveFocus() &&
-           model->property("error").toString().isEmpty() &&
+  auto settled = [&] {
+    return w->isActive() && model->property("error").toString().isEmpty() &&
            !model->property("busy").toBool() &&
            !model->property("refreshing").toBool() &&
            !model->property("sorting").toBool();
   };
+  auto ready = [&] { return settled() && view->hasActiveFocus(); };
   auto uri = [&] {
     return model->index(0, 0)
         .data(model->roleNames().key("entryUri"))
@@ -98,7 +114,7 @@ static void exercise(QQuickWindow *w, QQuickItem *view,
   auto *panel = w->findChild<QQuickItem *>("extractionPanel");
   auto *status = w->findChild<QQuickItem *>("extractStatus");
   if (!panel || !status)
-    qFatal("missing extraction panel");
+    fail("missing extraction panel");
   if (mode == "temporary") {
     wait([&] { return model->property("fuseUnavailable").toBool(); },
          "sandbox without FUSE");
@@ -125,18 +141,18 @@ static void exercise(QQuickWindow *w, QQuickItem *view,
         },
         "password prompt");
     if (QFile::exists(home + "/bundle"))
-      qFatal("published before confirmation");
+      fail("published before confirmation");
     auto *field = w->activeFocusItem();
     if (field->property("echoMode").toInt() != 2 ||
         field->property("length").toInt() != 0)
-      qFatal("expected empty masked password field");
+      fail("expected empty masked password field");
     for (char c : QByteArray("keytest")) {
       if (w->activeFocusItem() != field)
-        qFatal("lost password focus");
+        fail("lost password focus");
       QTest::keyClick(w, c);
     }
     if (field->property("length").toInt() != 7 || w->activeFocusItem() != field)
-      qFatal("incomplete fixture input");
+      fail("incomplete fixture input");
     key(mode == "cancel" ? Qt::Key_Escape : Qt::Key_Return);
     wait(
         [&] {
@@ -145,8 +161,9 @@ static void exercise(QQuickWindow *w, QQuickItem *view,
         },
         "clear secret");
     if (mode == "cancel") {
-      wait([&] { return local() && !panel->isVisible(); },
-           "cancel and restore focus");
+      wait([&] { return settled() && !panel->isVisible(); },
+           "cancel password prompt");
+      wait(local, "original directory after cancel");
       return;
     }
   }
@@ -158,40 +175,79 @@ static void exercise(QQuickWindow *w, QQuickItem *view,
       },
       "completed extraction");
   if (mode == "temporary") {
-    for (int i = 0; i < 128 && focus() != "openTemporaryExtraction"; ++i)
-      key(Qt::Key_Tab);
+    auto *button = w->findChild<QQuickItem *>("openTemporaryExtraction");
+    wait([&] { return button && button->isVisible() && button->isEnabled(); },
+         "temporary action available");
+    for (bool reverse : {false, true}) {
+      for (int i = 0; i < 128 && w->activeFocusItem() != button; ++i) {
+        auto *before = w->activeFocusItem();
+        key(Qt::Key_Tab, reverse ? Qt::ShiftModifier : Qt::NoModifier);
+        if (w->activeFocusItem() == before)
+          break;
+      }
+      if (w->activeFocusItem() == button)
+        break;
+      trace("Tab traversal ended");
+    }
     wait([&] { return focus() == "openTemporaryExtraction"; },
          "open temporary folder by Tab");
     key(Qt::Key_Space);
     wait(
         [&] {
-          return ready() && location().startsWith("/var/tmp/hics-extract-") &&
+          return settled() && location().startsWith("/var/tmp/hics-extract-") &&
                  model->rowCount() == 1 &&
-                 uri() == "file://" + location() + "/nested";
+                 (uri() == "file://" + location() + "/nested" ||
+                  uri() == "file://" + location() + "/nested/");
         },
         "temporary extraction opened");
+    wait(ready, "focus in temporary folder");
     record("/work/opened", location().toUtf8());
     return;
   }
   wait(
       [&] {
-        return ready() && location() == home && model->rowCount() == 2 &&
+        return settled() && location() == home && model->rowCount() == 2 &&
                QFile::exists(home + "/bundle/nested/data.bin");
       },
-      "published tree and focus");
-  if (mode == "undo") {
+      "published tree");
+  wait(ready, "focus after publication");
+  if (mode == "undo" || mode == "undo-replaced") {
     QFile payload(home + "/bundle/nested/data.bin");
     if (!payload.open(QIODevice::ReadOnly) || payload.size() > 4096)
-      qFatal("missing pre-undo payload");
+      fail("missing pre-undo payload");
     record("/work/before-undo", payload.readAll());
     payload.close();
+    if (mode == "undo-replaced") {
+      // External fixture mutation only. The product still receives Ctrl+Z.
+      QDir dir(home);
+      if (!dir.rename("bundle", "saved") || !dir.mkdir("bundle"))
+        fail("prepare replacement directory");
+      record(home + "/bundle/keep", "replacement");
+      wait([&] { return ready() && model->rowCount() == 3; },
+           "observe replacement");
+    }
     auto *batch = w->findChild<QObject *>("batchRenameModel");
     fprintf(stderr, "Ctrl+Z after extraction: canUndo=%d focus=%s\n",
             batch ? int(batch->property("canUndo").toBool()) : -1,
             qPrintable(focus()));
     key(Qt::Key_Z, Qt::ControlModifier);
-    wait([&] { return local() && !QFile::exists(home + "/bundle"); },
-         "Ctrl+Z after extraction");
+    if (mode == "undo-replaced") {
+      wait(
+          [&] {
+            return !model->property("trashing").toBool() &&
+                   !model->property("trashError").toString().isEmpty() &&
+                   model->property("trashDone").toInt() == 0;
+          },
+          "replacement refused with visible error");
+      return;
+    }
+    wait(
+        [&] {
+          return local() && !QFile::exists(home + "/bundle") &&
+                 model->property("trashDone").toInt() == 1 &&
+                 model->property("trashError").toString().isEmpty();
+        },
+        "Ctrl+Z after extraction");
   }
 }
 

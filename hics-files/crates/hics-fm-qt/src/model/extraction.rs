@@ -16,6 +16,29 @@ struct Report {
     damaged: bool,
 }
 
+// An ordinary publication rename is not a reversible move. Never rename the
+// output back to the hidden staging name. Freeze the published directory for
+// the normal checked Trash path, independently of the current selection.
+fn published_source(
+    target: Uri,
+    observed: hics_fm_ops::ObjectIdentity,
+    actual: hics_fm_vfs::LocalIdentity,
+) -> Option<CheckedTrashSource> {
+    if actual.mount_id.is_none()
+        || actual.birth.is_none()
+        || observed != hics_fm_ops::ObjectIdentity::from(actual)
+    {
+        return None;
+    }
+    let path = local_path_of(&target)?;
+    Some((target, path, actual))
+}
+
+pub(super) async fn free_undo_slot() -> bool {
+    let Some(engine) = crate::operations::active_engine() else { return false };
+    engine.undo_state().await.is_ok_and(|state| state.undo.is_none() && state.redo.is_none())
+}
+
 impl qobject::FolderModel {
     pub fn check_fuse(self: Pin<&mut Self>) {
         let Some(runtime) = crate::runtime_handle() else { return };
@@ -63,12 +86,14 @@ impl qobject::FolderModel {
         let ctx = OpContext::new(DirGeneration(self.rust().generation));
         self.as_mut().rust_mut().archive_job = Some(ctx.cancellation.clone());
         let qt = self.qt_thread();
+        self.as_mut().rust_mut().published_extraction = None;
         let password = zeroize::Zeroizing::new(password.to_string());
         let job = async move {
             // LOCK: Extraction and its progress callback must see one coherent report.
             let report = Arc::new(std::sync::Mutex::new(Report::default()));
             let token = ctx.cancellation.clone();
             let mut destination_uri = None;
+            let mut undo = None;
             let work = async {
                 #[cfg(test)]
                 crate::worker::progress_fault().await;
@@ -133,7 +158,8 @@ impl qobject::FolderModel {
                 let state = report.clone();
                 let updates = qt.clone();
                 let progress_token = token.clone();
-                engine.stage_extraction(target,ctx,|op,_|{
+                let verify = ctx.child();
+                let receipt = engine.stage_extraction(target,ctx,|op,_|{
                     report.lock().unwrap_or_else(std::sync::PoisonError::into_inner).stage=Some(op.to_string());
                     Ok(())
                 },move |root,child,_,_|{
@@ -163,15 +189,38 @@ impl qobject::FolderModel {
                     }).map_err(|error| hics_fm_ops::StageError::Writer(hics_fm_vfs::WorkerCause::new(error)))?;
                     Ok(())
                 }).await?;
+                if !temporary {
+                    if let Ok(stat) = LocalBackend
+                        .stat(
+                            &receipt.target,
+                            hics_fm_vfs::Follow::NoFollow,
+                            StatSync::Refresh,
+                            verify,
+                        )
+                        .await
+                    {
+                        if stat.kind == EntryKind::Directory {
+                            undo = stat
+                                .local_identity
+                                .and_then(|id| {
+                                    published_source(receipt.target, receipt.observed, id)
+                                })
+                                .map(|source| (receipt.op, source));
+                        }
+                    }
+                }
                 Ok(true)
             };
             let phase = extraction_phase(work, &token).await;
             let r = report.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let published = destination_uri.filter(|_| phase == "complete");
-            let update=json!({"phase":phase,"weakEncryption":r.weak_encryption,"folder":published,"temporary":published.as_ref().filter(|_|temporary),"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
+            let undo = undo.filter(|_| phase == "complete");
+            let published_op = undo.as_ref().map(|(op, _)| op.to_string());
+            let update=json!({"phase":phase,"publishedOp":published_op,"weakEncryption":r.weak_encryption,"folder":published,"temporary":published.as_ref().filter(|_|temporary),"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job = None;
+                model.as_mut().rust_mut().published_extraction = undo;
                 model.as_mut().extraction_update(&QString::from(&update));
             }));
         };
@@ -184,6 +233,20 @@ impl qobject::FolderModel {
             return false;
         }
         let Ok(id) = hics_fm_ops::OpId::try_from(op.to_string()) else { return false };
+        if let Some((published, source)) = &self.rust().published_extraction {
+            if *published != id
+                || self.rust().busy
+                || self.rust().trashing
+                || navigation::parent_of(&source.0) != self.rust().uri
+            {
+                return false;
+            }
+            let Some((_, frozen)) = self.as_mut().rust_mut().published_extraction.take() else {
+                return false;
+            };
+            self.start_extraction_trash(frozen);
+            return true;
+        }
         let Some(runtime) = crate::runtime_handle() else { return false };
         let ctx = OpContext::new(DirGeneration(self.rust().generation));
         self.as_mut().rust_mut().archive_job = Some(ctx.cancellation.clone());
@@ -253,6 +316,34 @@ async fn extraction_phase(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn published_undo_requires_the_original_directory() -> ResultBox<()> {
+        let target = Uri::parse("file:///work/home/bundle")?;
+        let actual = hics_fm_vfs::LocalIdentity {
+            device_major: 1,
+            device_minor: 2,
+            inode: 3,
+            mount_id: Some(4),
+            birth: Some((5, 6)),
+        };
+        let expected = actual.into();
+        let frozen = published_source(target.clone(), expected, actual).ok_or("missing offer")?;
+        assert_eq!(frozen.0, target);
+        assert_eq!(frozen.2, actual);
+        for changed in [
+            hics_fm_vfs::LocalIdentity { inode: 9, ..actual },
+            hics_fm_vfs::LocalIdentity { birth: Some((9, 6)), ..actual },
+            hics_fm_vfs::LocalIdentity { mount_id: None, ..actual },
+            hics_fm_vfs::LocalIdentity { birth: None, ..actual },
+        ] {
+            assert!(
+                published_source(target.clone(), expected, changed).is_none(),
+                "accepted unverified extraction directory {changed:?}"
+            );
+        }
+        Ok(())
+    }
 
     #[tokio::test]
     async fn extraction_panic_ends_progress_without_claiming_publication() {

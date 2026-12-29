@@ -67,10 +67,21 @@ impl qobject::FolderModel {
             Err(error) => self.as_mut().set_trash_error(QString::from(&error)),
         }
     }
+    pub(super) fn start_extraction_trash(self: Pin<&mut Self>, source: CheckedTrashSource) {
+        self.run_checked_trash(vec![source], true, true);
+    }
     pub(super) fn start_checked_trash(
+        self: Pin<&mut Self>,
+        sources: Vec<CheckedTrashSource>,
+        tree: bool,
+    ) {
+        self.run_checked_trash(sources, tree, false);
+    }
+    fn run_checked_trash(
         mut self: Pin<&mut Self>,
         sources: Vec<CheckedTrashSource>,
         tree: bool,
+        extraction: bool,
     ) {
         if sources.is_empty() {
             self.as_mut().set_trash_error(message(codes::NOTHING_TO_TRASH, &[]));
@@ -125,6 +136,12 @@ impl qobject::FolderModel {
                         failures.push(format!("{}: {error}", path.display()));
                         continue;
                     }
+                }
+                // Publication is an ordinary rename. A later reversible action
+                // owns Ctrl+Z even if the UI has not yet received its offer.
+                if extraction && !extraction::free_undo_slot().await {
+                    failures.push(message(codes::SOURCE_CHANGED, &[]).to_string());
+                    break;
                 }
                 let expected = *expected;
                 let path = path.clone();

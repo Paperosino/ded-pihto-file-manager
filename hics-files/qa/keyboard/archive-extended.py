@@ -8,7 +8,7 @@ import sys
 import tempfile
 import zipfile
 
-MODES = ("zip", "tar.zst", "7z", "rar4", "rar5", "cancel", "confirm", "extract", "temporary", "undo")
+MODES = ("zip", "tar.zst", "7z", "rar4", "rar5", "cancel", "confirm", "extract", "temporary", "undo", "undo-replaced")
 PAYLOAD = bytes(range(256)) + b"\x00archive\xff\n"
 MEMBER = "nested/data.bin"
 
@@ -63,11 +63,34 @@ def verify(root, archive):
     mode = root.name
     home, storage = root / "home", root / "storage"
     beside = mode in ("extract", "confirm")
-    contents(home, [archive.name] + (["bundle"] if beside else []))
+    expected = ["bundle"] if beside else []
+    if mode == "undo-replaced":
+        expected = ["bundle", "saved"]
+    contents(home, [archive.name, *expected])
     regular(archive, (root.parent / (mode + ".original")).read_bytes())
-    if mode == "undo":
+    if mode in ("undo", "undo-replaced"):
         regular(root / "before-undo", PAYLOAD)
-    if mode == "temporary":
+        contents(storage, [])
+        trash = root / "data/Trash"
+        if mode == "undo":
+            contents(trash / "files", ["bundle"])
+            contents(trash / "info", ["bundle.trashinfo"])
+            info = trash / "info/bundle.trashinfo"
+            require(stat.S_ISREG(info.lstat().st_mode) and info.stat().st_size < 4096,
+                    "invalid trash metadata")
+            require(re.fullmatch(rb"\[Trash Info\]\nPath=/work/home/bundle\nDeletionDate=[0-9T:-]+\n",
+                                 info.read_bytes()), "wrong original trash path")
+            target = trash / "files/bundle"
+        else:
+            contents(home / "bundle", ["keep"])
+            regular(home / "bundle/keep", b"replacement")
+            target = home / "saved"
+            for folder in ("files", "info"):
+                try:
+                    contents(trash / folder, [])
+                except FileNotFoundError:
+                    pass
+    elif mode == "temporary":
         names = [p.name for p in storage.iterdir()]
         require(len(names) == 1 and re.fullmatch(r"hics-extract-[0-9a-f]{32}", names[0]),
                 "missing or unexpected temporary destination")
@@ -130,11 +153,26 @@ def selftest():
                     with check.assertRaises(ValueError):
                         run("verify", root)
                     (root / "opened").write_text("/var/tmp/" + target.name)
-            if mode == "undo":
+            if mode in ("undo", "undo-replaced"):
+                if mode == "undo":
+                    target = root / "data/Trash/files/bundle"
+                    info = root / "data/Trash/info/bundle.trashinfo"
+                    info.parent.mkdir(parents=True)
+                    info.write_bytes(b"[Trash Info]\nPath=/work/home/bundle\nDeletionDate=2026-12-29T05:30:00\n")
+                else:
+                    target = home / "saved"
+                    (home / "bundle").mkdir()
+                    (home / "bundle/keep").write_bytes(b"replacement")
+                (target / "nested").mkdir(parents=True)
+                (target / MEMBER).write_bytes(PAYLOAD)
                 (root / "before-undo").write_bytes(PAYLOAD[::-1])
                 with check.assertRaises(ValueError):
                     run("verify", root)
                 (root / "before-undo").write_bytes(PAYLOAD)
+                (target / MEMBER).write_bytes(PAYLOAD[::-1])
+                with check.assertRaises(ValueError):
+                    run("verify", root)
+                (target / MEMBER).write_bytes(PAYLOAD)
             run("verify", root)
             (home / ".leftover.partial").touch()
             with check.assertRaises(ValueError):

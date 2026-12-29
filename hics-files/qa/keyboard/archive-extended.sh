@@ -14,13 +14,14 @@ g++ -std=c++20 -Wall -Wextra -Werror -fPIC -shared qa/keyboard/archive-extended.
     -o "$base/probe.so" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 oracle=qa/keyboard/archive-extended.py
 failed=0
-for mode in zip tar.zst 7z rar4 rar5 cancel confirm extract temporary undo; do
+for mode in zip tar.zst 7z rar4 rar5 cancel confirm extract temporary undo undo-replaced; do
     fixture="$base/$mode"
     mkdir -p "$fixture"/{home,run,cache,config,data,state,storage,tmp}
     chmod 1777 "$fixture"/{storage,tmp}
     python3 -B scripts/view_profile.py "$fixture/config"
     python3 -B "$oracle" prepare "$fixture"
     log="$base/$mode.log"
+    gui=0
     if ! timeout -k 5 75 bwrap --die-with-parent --unshare-all --new-session --cap-drop ALL \
         --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
         --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
@@ -35,13 +36,14 @@ for mode in zip tar.zst 7z rar4 rar5 cancel confirm extract temporary undo; do
         echo "FAIL keyboard archive $mode" >&2
         tail -30 "$log" >&2
         failed=1
-        continue
+        gui=1
     fi
     if ! python3 -B "$oracle" verify "$fixture"; then
         echo "FAIL archive disk oracle $mode" >&2
         failed=1
         continue
     fi
+    if ((gui)); then continue; fi
     echo "PASS keyboard archive $mode and disk evidence"
 done
 exit "$failed"

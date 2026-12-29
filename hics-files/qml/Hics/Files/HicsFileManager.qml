@@ -5440,6 +5440,7 @@ ApplicationWindow {
         }
         ExtractionPanel {
             id: extraction
+            returnFocusItem: window.activeFileView
             selectionMenuVisible: selectionMenu.visible
             onRetireNotice: {
                 if (window.completionTarget?.archive) {
@@ -5448,6 +5449,8 @@ ApplicationWindow {
                 }
             }
             onFinished: (folder, operation, description) => {
+                if (extraction.report.publishedOp)
+                    batchRenameModel.restoreUndo();
                 window.completionTarget = {
                     archive: true,
                     folder: folder,
@@ -5457,7 +5460,10 @@ ApplicationWindow {
                                                                              "", qsTranslate(
                                              "ExtractionPanel", "Undo"), !!operation);
             }
-            onNavigate: uri => window.activeFileView.navigateTo(uri)
+            onNavigate: uri => {
+                window.activeFileView.navigateTo(uri);
+                window.activeFileView.forceActiveFocus(Qt.ShortcutFocusReason);
+            }
             owner: primaryFolder
         }
         ToolbarButton {
@@ -6285,6 +6291,21 @@ ApplicationWindow {
         id: batchRenameDialog
         renameModel: batchRenameModel
     }
+    readonly property bool extractionUndoAvailable: !!window.completionTarget?.archive &&
+                                                      !!extraction.report.publishedOp &&
+                                                      window.folder === primaryFolder &&
+                                                      primaryFolder.parentLocation(extraction.report.folder)
+                                                      === primaryFolder.canonicalLocation(primaryFolder.location)
+    function undoLast() {
+        if (batchUndoBar.blocked || batchRenameModel.busy)
+            return;
+        if (!extractionUndoAvailable || !activeFileView.activeFocus || batchRenameModel.canUndo) {
+            batchUndoBar.undo();
+            return;
+        }
+        if (primaryFolder.undoExtraction(extraction.report.publishedOp))
+            extraction.dismiss();
+    }
     BatchUndoBar {
         id: batchUndoBar
         outcome: batchRenameDialog.report.outcome || ""
@@ -6303,7 +6324,7 @@ ApplicationWindow {
             searchDialog.showFor(window.activeFileView, query);
         }
         function onBatchUndoRequested() {
-            batchUndoBar.undo();
+            window.undoLast();
         }
         function onBatchRenameRequested(sources, owner) {
             batchRenameDialog.showFor(sources, window.activeFileView, owner.location);
@@ -6322,7 +6343,7 @@ ApplicationWindow {
         onActivated: registry.dispatch("undo")
         sequences: window.keysFor("undo", ["Ctrl+Z"])
         autoRepeat: false
-        enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (
+        enabled: (batchRenameModel.canUndo || window.extractionUndoAvailable) && !batchRenameModel.busy && !batchUndoBar.blocked && (
                      activeFileView.activeFocus || batchUndoBar.actionFocused) &&
                  !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
                  !activeFileView.typeAheadText.length
@@ -6653,7 +6674,7 @@ ApplicationWindow {
                                                                          "Wait for the folder to finish loading"),
                 () => window.addBookmarkHere()), action("undo", qsTranslate("NewFolderEditor",
                                                                             "Undo"), "undo",
-                                                        ["Ctrl+Z"], "", () => batchUndoBar.undo()),
+                                                        ["Ctrl+Z"], "", () => window.undoLast()),
             action("redo", qsTranslate("NewFolderEditor", "Redo"), "redo", ["Ctrl+Shift+Z",
                                                                             "Ctrl+Y"], "", ()
                    => batchUndoBar.redo()), action("spatialMode", qsTr(

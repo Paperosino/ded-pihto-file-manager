@@ -18,6 +18,7 @@ ColumnLayout {
     property string pendingSource
     property bool pendingTemp
     property int failures: 0
+    property Item returnFocusItem
     readonly property string temporaryTitle: owner.fuseUnavailable ? qsTr(
                                                                          "Extract to temporary folder (no FUSE)") :
                                                                      qsTr("Extract to temporary folder")
@@ -41,6 +42,8 @@ ColumnLayout {
         if (!challenge || !password.length || password.blocked || cooldown.running)
             return;
         const started = owner.startExtraction(pendingSource, pendingTemp, password.text);
+        if (password.activeFocus && returnFocusItem)
+            returnFocusItem.forceActiveFocus(Qt.ShortcutFocusReason);
         password.resetSecret();
         report = {
             phase: started ? "running" : "failed"
@@ -192,7 +195,11 @@ ColumnLayout {
         ArchiveSecret {
             id: password
             onAccepted: panel.submitPassword()
-            Keys.onEscapePressed: panel.dismiss()
+            Keys.onEscapePressed: {
+                panel.dismiss();
+                if (panel.returnFocusItem)
+                    panel.returnFocusItem.forceActiveFocus(Qt.ShortcutFocusReason);
+            }
             objectName: "archivePassword"
         }
         ToolbarButton {
