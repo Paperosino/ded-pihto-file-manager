@@ -1,0 +1,4 @@
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+<mime-type type="application/vnd.ms-publisher"><glob pattern="*.pub"/><magic><match type="string" offset="0" value="publisher "/></magic></mime-type>
+<mime-type type="text/x-ssh-public-key"><glob pattern="*.pub"/><magic><match type="string" offset="0" value="ssh-rsa "/></magic></mime-type>
+</mime-info>

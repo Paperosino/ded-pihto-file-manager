@@ -1114,13 +1114,7 @@ mod tests {
             let mime = dir.join("mime");
             fs::create_dir_all(mime.join("packages"))?;
             fs::create_dir(dir.join("empty"))?;
-            fs::write(
-                mime.join("packages/pub.xml"),
-                r#"<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-<mime-type type="application/vnd.ms-publisher"><glob pattern="*.pub"/><magic><match type="string" offset="0" value="publisher "/></magic></mime-type>
-<mime-type type="text/x-ssh-public-key"><glob pattern="*.pub"/><magic><match type="string" offset="0" value="ssh-rsa "/></magic></mime-type>
-</mime-info>"#,
-            )?;
+            fs::write(mime.join("packages/pub.xml"), include_str!("../tests/fixtures/pub.xml"))?;
             let run = |cmd: &mut Command| {
                 cmd.env("XDG_DATA_HOME", dir).env("XDG_DATA_DIRS", dir.join("empty")).output()
             };

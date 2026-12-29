@@ -184,7 +184,12 @@ pub(crate) fn perform(
                 && after.mtime == Some(modified)
             {
                 if let Some(changed) = after.ctime {
-                    let _ = link.after.set(changed);
+                    // The unlink already succeeded. Never let a reused observation
+                    // authorize the next removal in a hardlink group.
+                    link.after.set(changed).map_err(|_| VfsError::Published {
+                        uri: uri.clone(),
+                        source: io::Error::other("duplicate hardlink unlink observation"),
+                    })?;
                 }
             }
         }
