@@ -24,33 +24,37 @@ def check_file(path, data):
 def run(stage, root):
     mode = root.name
     require(stage in ("prepare", "verify"), "invalid stage")
-    require(mode in ("partial", "dismiss", "cancel-name", "second"), "invalid scenario")
+    require(mode in ("partial", "errors", "dismiss", "cancel-name", "second"), "invalid scenario")
     home, dest = root / "home", root / "dest"
-    if mode == "partial":
+    if mode in ("partial", "errors"):
         files = {f"{i:02}.bin": bytes([i, 0, 255]) * 128 for i in range(10)}
-        denied = "05.bin"
+        denied = {"05.bin", "07.bin"} if mode == "errors" else {"05.bin"}
         if stage == "prepare":
             contents(home, [])
             contents(dest, [])
             for name, data in files.items():
                 (home / name).write_bytes(data)
-            (home / denied).chmod(0)
+            for name in denied:
+                (home / name).chmod(0)
             return
         contents(home, files)
-        contents(dest, files.keys() - {denied})
-        path = home / denied
-        # Read the original after the app exits, restoring its denied mode afterwards.
-        require(stat.S_ISREG(path.lstat().st_mode) and path.stat().st_nlink == 1
-                and stat.S_IMODE(path.stat().st_mode) == 0, "denied source replaced or mode changed")
-        path.chmod(0o400)
-        try:
-            for name, data in files.items():
-                check_file(home / name, data)
-                if name != denied:
-                    check_file(dest / name, data)
-                    require(not (dest / name).samefile(home / name), f"hard link: {name}")
-        finally:
-            path.chmod(0)
+        contents(dest, files.keys() - denied)
+        for name, data in files.items():
+            path = home / name
+            if name not in denied:
+                check_file(path, data)
+                check_file(dest / name, data)
+                require(not (dest / name).samefile(path), f"hard link: {name}")
+                continue
+            # Read each original after exit, restoring its denied mode afterwards.
+            info = path.lstat()
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                    and stat.S_IMODE(info.st_mode) == 0, f"invalid denied source: {name}")
+            path.chmod(0o400)
+            try:
+                check_file(path, data)
+            finally:
+                path.chmod(0)
         return
     templates = home / "Templates"
     files = {"A.txt": b"wrong template\n", "B.txt": "Привет!\0tail\n".encode()}

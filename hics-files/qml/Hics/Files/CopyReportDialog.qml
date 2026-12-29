@@ -41,6 +41,10 @@ Dialog {
                                                                        error: ""
                                                                    })
     signal showDirectory(string directory)
+    function copyErrorList() {
+        if (opened && copyJob.reportErrors.length)
+            exportFailed = !cutLifecycle.copyReportErrors(copyJob.reportErrors);
+    }
     function loadPage(index) {
         if (reportSearch.inputMethodComposing)
             return;
@@ -197,6 +201,16 @@ Dialog {
             wrapMode: Text.Wrap
         }
 
+        Label {
+            Layout.fillWidth: true
+            visible: dialog.exportFailed || (dialog.summary.failed > 0 &&
+                                             !dialog.copyJob.reportErrors.length)
+            text: dialog.exportFailed ? qsTr("Could not copy errors. Try again.") : qsTr(
+                                            "The error list exceeds 4 MiB. Save the full report instead.")
+            color: Theme.error
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+        }
         ScrollView {
             id: reportScroll
             objectName: "copyReportScroll"
@@ -210,8 +224,7 @@ Dialog {
                 width: reportScroll.availableWidth
                 spacing: Theme.spaceS
                 ToolbarButton {
-                    onClicked: dialog.exportFailed = !cutLifecycle.copyReportErrors(
-                                   dialog.copyJob.reportErrors)
+                    onClicked: dialog.copyErrorList()
                     objectName: "copyReportErrors"
                     visible: dialog.copyJob.reportErrors.length > 0
                     text: qsTr("Copy error list")
@@ -232,16 +245,6 @@ Dialog {
                             }
                         }
                     }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    visible: dialog.exportFailed || (dialog.summary.failed > 0 &&
-                                                     !dialog.copyJob.reportErrors.length)
-                    text: dialog.exportFailed ? qsTr("Could not copy errors. Try again.") : qsTr(
-                                                    "The error list exceeds 4 MiB. Save the full report instead.")
-                    color: Theme.error
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.AlertMessage
                 }
                 Label {
                     Layout.fillWidth: true
@@ -649,6 +652,13 @@ Dialog {
                          dialog.loadPage(0)
         interval: 150
         repeat: false
+    }
+    // REQ-KBD-001 §13 №122. The worker prepares all errors, independently of page and filter.
+    Shortcut {
+        sequence: "Ctrl+Alt+Shift+C"
+        autoRepeat: false
+        enabled: dialog.opened && dialog.activeFocus && dialog.copyJob.reportErrors.length > 0
+        onActivated: dialog.copyErrorList()
     }
     Shortcut {
         onActivated: {

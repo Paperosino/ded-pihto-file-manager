@@ -2,13 +2,18 @@
 # REQ-KBD-131 §8.2.3. Each operation gets a new profile and an isolated clipboard.
 set -euo pipefail
 umask 077
+case ${3:-} in
+    '') modes=(dismiss cancel-name second partial) ;;
+    errors) modes=(errors) ;; # REQ-KBD-001 §13 №122
+    *) echo "unknown keyboard ops case" >&2; exit 2 ;;
+esac
 app=$(realpath "$1")
 base=$(realpath -m "$2")
 mkdir "$base"
 export TMPDIR="$base"
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/ops-extended.cpp \
     $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for mode in dismiss cancel-name second partial; do
+for mode in "${modes[@]}"; do
     fixture="$base/$mode"
     mkdir -p "$fixture"/{home,dest,run,cache,config,data,state,storage}
     chmod 1777 "$fixture/storage"

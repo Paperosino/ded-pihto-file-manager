@@ -8,6 +8,7 @@
 #include <QMimeData>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 #include <QUrl>
@@ -43,13 +44,21 @@ static void run(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *model) {
       key(Qt::Key_Tab);
     expect([&] { return focus() == name; }, name);
   };
-  if (mode == "partial") {
+  const bool errorsCase = mode == "errors";
+  const auto errorKeys =
+      Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier;
+  if (mode == "partial" || errorsCase) {
+    const int failed = errorsCase ? 2 : 1;
+    const int copied = 10 - failed;
     expect([&] { return ready() && model->rowCount() == 10; }, "ten sources");
     // A privileged fixture or filesystem ignoring modes would invalidate this
     // case.
     auto *denied = std::fopen("/work/home/05.bin", "rb");
     if (denied || errno != EACCES)
       qFatal("05.bin must be unreadable with EACCES inside the sandbox");
+    if (errorsCase &&
+        (std::fopen("/work/home/07.bin", "rb") || errno != EACCES))
+      qFatal("07.bin must be unreadable with EACCES inside the sandbox");
     key(Qt::Key_Home);
     key(Qt::Key_A, Qt::ControlModifier);
     expect([&] { return view->property("selectionCount").toInt() == 10; },
@@ -85,10 +94,10 @@ static void run(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *model) {
               QJsonDocument::fromJson(job->property("snapshot").toByteArray())
                   .object();
           return r["total"].toInt(-1) == 10 && r["processed"].toInt(-1) == 10 &&
-                 r["copied"].toInt(-1) == 9 && r["failed"].toInt(-1) == 1 &&
-                 r["skipped"].toInt(-1) == 0;
+                 r["copied"].toInt(-1) == copied &&
+                 r["failed"].toInt(-1) == failed && r["skipped"].toInt(-1) == 0;
         },
-        "nine copies, one failure, no skip");
+        "expected copy and failure counts without skips");
     tabTo("copyCompletedReport");
     key(Qt::Key_Space);
     expect(
@@ -98,33 +107,89 @@ static void run(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *model) {
               dialog->property("visible").toBool())
             return false;
           const auto text = summary->property("text").toString();
-          return text.startsWith("Copied: 9 · Errors: 1 ·") &&
+          return text.startsWith(QString("Copied: %1 · Errors: %2 ·")
+                                     .arg(copied)
+                                     .arg(failed)) &&
                  text.endsWith("Not processed: 0");
         },
         "report after copy dialog closed");
-    tabTo("copyReportErrors");
-    key(Qt::Key_Space);
+    auto *report = w->findChild<QObject *>("copyReportDialog");
+    expect([&] { return report && report->property("opened").toBool(); },
+           "report open");
+    auto *clipboard = QGuiApplication::clipboard();
+    auto checkErrors = [&] {
+      const auto *mime = clipboard->mimeData();
+      if (!mime || !mime->hasText() || mime->hasUrls() ||
+          clipboard->text() != job->property("reportErrors").toString())
+        return false;
+      int first = 0, second = 0;
+      for (const auto &line : clipboard->text().split('\n')) {
+        if (!line.startsWith("file:///work/home/"))
+          continue;
+        const auto uri = line.section(": ", 0, 0);
+        const auto reason = line.section(": ", 1).trimmed();
+        if (reason.isEmpty() || reason == "[…]")
+          return false;
+        if (uri == "file:///work/home/05.bin")
+          ++first;
+        else if (uri == "file:///work/home/07.bin")
+          ++second;
+        else
+          return false;
+      }
+      return first == 1 && second == failed - 1;
+    };
+    if (errorsCase) {
+      // The first user action in the report is the shortcut, without focusing
+      // its button.
+      key(Qt::Key_C, errorKeys);
+      expect(checkErrors, "two clipboard errors from summary");
+      tabTo("viewCopyReportResults");
+      key(Qt::Key_Space);
+      key(Qt::Key_F, Qt::ControlModifier);
+      expect([&] { return focus() == "copyReportSearch"; }, "report search");
+      type("05.bin");
+      expect(
+          [&] {
+            const auto page = QJsonDocument::fromJson(
+                                  job->property("reportPage").toByteArray())
+                                  .object();
+            return !job->property("reportLoading").toBool() &&
+                   page["query"].toString() == "05.bin" &&
+                   page["count"].toInt() == 1;
+          },
+          "only the first error is visible");
+      key(Qt::Key_A, Qt::ControlModifier);
+      key(Qt::Key_C, Qt::ControlModifier);
+      expect([&] { return clipboard->text() == "05.bin"; },
+             "copy filter as control");
+      key(Qt::Key_C, errorKeys);
+      expect(checkErrors, "full error list despite filter");
+      key(Qt::Key_Escape);
+      expect(
+          [&] {
+            return focus() == "copyReportSearch" &&
+                   w->activeFocusItem()->property("text").toString().isEmpty();
+          },
+          "Escape clears the filter before closing");
+    } else {
+      tabTo("copyReportErrors");
+      key(Qt::Key_Space);
+      expect(checkErrors, "copy the single failed URI and reason");
+    }
+    key(Qt::Key_Escape);
     expect(
         [&] {
-          const auto errors = QGuiApplication::clipboard()->text();
-          const QString marker = "file:///work/home/05.bin: ";
-          if (errors != job->property("reportErrors").toString())
-            return false;
-          int rows = 0;
-          for (const auto &line : errors.split('\n')) {
-            if (!line.startsWith("file:///work/home/"))
-              continue;
-            if (!line.startsWith(marker) ||
-                line.mid(marker.size()).trimmed().isEmpty())
-              return false;
-            ++rows;
-          }
-          return rows == 1;
+          return ready() && !report->property("visible").toBool() &&
+                 model->rowCount() == copied;
         },
-        "copy the single failed URI and reason");
-    key(Qt::Key_Escape);
-    expect([&] { return ready() && model->rowCount() == 9; },
-           "return to nine files");
+        "return to copied files");
+    if (errorsCase) {
+      QSignalSpy changes(clipboard, &QClipboard::dataChanged);
+      key(Qt::Key_C, errorKeys);
+      if (!changes.isValid() || !changes.isEmpty() || !checkErrors())
+        qFatal("closed report intercepted shortcut");
+    }
   } else {
     expect(ready, "initial view");
     key(Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
