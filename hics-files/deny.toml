@@ -1,4 +1,6 @@
 [advisories]
+unmaintained = "all"
+unsound = "all"
 # REQ-ENG-149. Owner approved 2026-12-29 through 2027-01-29 UTC.
 # Recheck object_store and direct users on graph change. Migrate to maintained
 # time handling or renew the review before expiry. cargo audit stays unfiltered.
@@ -55,7 +57,7 @@ skip = [
     { crate = "thiserror@1.0.69", reason = "Required by clang-format@0.3.0, cxx-qt@0.10.0, qt-build-utils@0.10.0. Remove when upstream converges on 2.0.27." },
     { crate = "thiserror-impl@1.0.69", reason = "Required by thiserror@1.0.69. Remove when upstream converges on 2.0.27." },
     { crate = "unicode-width@0.1.14", reason = "Required by codespan-reporting@0.11.1. Remove when upstream converges on 0.2.3." },
-    { crate = "windows-link@0.2.1", reason = "Required by chrono@0.4.46, parking_lot_core@0.9.12, parking_lot_core@0.10.0, windows-core@0.62.2, windows-future@0.3.2, windows-numerics@0.3.1, windows-result@0.4.1, windows-strings@0.5.1, windows-sys@0.61.2, windows-threading@0.2.1. Remove when upstream converges on 0.101.0." },
+    { crate = "windows-link@0.2.1", reason = "Required by chrono@0.4.46, jiff@1.1.1, parking_lot_core@0.9.12, parking_lot_core@0.10.0, windows-core@0.62.2, windows-future@0.3.2, windows-numerics@0.3.1, windows-result@0.4.1, windows-strings@0.5.1, windows-sys@0.61.2, windows-threading@0.2.1. Remove when upstream converges on 0.101.0." },
     { crate = "windows-link@0.100.0", reason = "Required by jni@0.22.5. Remove when upstream converges on 0.101.0." },
     { crate = "windows-sys@0.48.0", reason = "Required by io-lifetimes@1.0.11. Remove when upstream converges on 0.101.0." },
     { crate = "windows-sys@0.52.0", reason = "Required by ring@0.17.14. Remove when upstream converges on 0.101.0." },

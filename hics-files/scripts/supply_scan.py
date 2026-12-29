@@ -34,7 +34,7 @@ def read_toml(path):
 CHRONO_ID = "RUSTSEC-2026-0543"
 CHRONO_REASON = ("chrono 0.4.46 unmaintained only, reviewed 2026-12-29 through 2027-01-29. "
                  "Recheck object_store on lock change.")
-REVIEWED_LOCK = "78464dc135dd985db453f43304f7bcf9bfce68eb3667d31df259b0b63a7baf36"
+REVIEWED_LOCK = "654ecdc861ec9d7b7f061345142c56b9179aecd28f997f5c24b6fa740412f616"
 
 
 def advisory_review(advisories, lock, today=None):
@@ -58,7 +58,9 @@ def policy(config, root=FILES):
     require(set(config) == set(SECTIONS), "unexpected deny sections or graph filtering")
     advisories = config["advisories"]
     advisory_review(advisories, (root / "Cargo.lock").read_bytes())
-    require(graph_inputs(root) == "da6403352a27358f1f44c01ffeb97160461ae3f7048942d47caaf13bf8e8f596",
+    require(advisories.get("unmaintained") == advisories.get("unsound") == "all",
+            "scan transitive advisories on the entire graph")
+    require(graph_inputs(root) == "fb4c743a896d9ebf3227db0fb9ea7fa9d410dc80dbb150ca7272002971cab6b8",
             "ENG-149: manifests changed, review chrono features and dependency edges")
     require(all(
         key == "ignore" or (key in ("unmaintained", "unsound") and value == "all")

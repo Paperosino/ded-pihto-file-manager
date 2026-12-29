@@ -85,6 +85,15 @@ class ScanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "severity"):
             scan.deny(json.dumps(warning) + "\n" + json.dumps(end))
 
+    def test_chrono_is_only_transitive_via_object_store(self):
+        for lock in [scan.FILES / "Cargo.lock", scan.FILES / "fuzz/parsers/Cargo.lock"]:
+            packages = scan.read_toml(lock)["package"]
+            parents = [(p["name"], p["version"]) for p in packages
+                       if any(dep.split()[0] == "chrono" for dep in p.get("dependencies", []))]
+            self.assertEqual(parents, [("object_store", "0.14.3")], lock)
+            self.assertEqual([p["version"] for p in packages if p["name"] == "chrono"],
+                             ["0.4.46"], lock)
+
     def test_chrono_review_window(self):
         lock = (scan.FILES / "Cargo.lock").read_bytes()
         rules = scan.read_toml(scan.FILES / "deny.toml")["advisories"]
@@ -100,8 +109,8 @@ class ScanTests(unittest.TestCase):
                 target.write_bytes((scan.FILES / name / "Cargo.toml").read_bytes())
             policy = scan.read_toml(scan.FILES / "deny.toml")
             scan.policy(policy, root)
-            qt = root / "crates/hics-fm-qt/Cargo.toml"
-            qt.write_text(qt.read_text().replace('features = ["std"]', 'features = ["clock"]'))
+            archive = root / "crates/hics-fm-backend-archive/Cargo.toml"
+            archive.write_text(archive.read_text().replace('"tz-system", "tzdb-zoneinfo"', '"tz-system"'))
             with self.assertRaisesRegex(ValueError, "manifests changed"):
                 scan.policy(policy, root)
         for date, data in ((deadline + scan.dt.timedelta(days=1), lock),
@@ -266,6 +275,11 @@ class ScanTests(unittest.TestCase):
         self.assertIn("hics-fm-app", scan.licenses())
         policy = scan.read_toml(scan.FILES / "deny.toml")
         scan.policy(policy)
+        for key in ("unmaintained", "unsound"):
+            altered = copy.deepcopy(policy)
+            del altered["advisories"][key]
+            with self.assertRaisesRegex(ValueError, "transitive"):
+                scan.policy(altered)
         for value in (None, False):
             altered = copy.deepcopy(policy)
             if value is None:

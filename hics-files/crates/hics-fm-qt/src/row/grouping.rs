@@ -126,15 +126,14 @@ impl EntrySort {
                 n.map(|v| bucket(v).to_string())
             },
             (1, SortField::Modified) | (5..=7, _) => {
-                let fmt = match self.group {
-                    6 => "%Y-%m",
-                    7 => "%Y",
-                    _ => "%Y-%m-%d",
-                };
-                current
-                    .modified
-                    .and_then(|t| chrono::DateTime::from_timestamp(t.0, 0))
-                    .map(|d| d.format(fmt).to_string())
+                current.modified.and_then(hics_fm_core::utc::calendar).map(|(year, month, day)| {
+                    let year = hics_fm_core::utc::year_label(year);
+                    match self.group {
+                        6 => format!("{year}-{month:02}"),
+                        7 => year,
+                        _ => format!("{year}-{month:02}-{day:02}"),
+                    }
+                })
             },
             (8 | 9, _) => selected.group_key.as_deref().map(|key| {
                 if self.group == 8 && key.is_empty() {
@@ -172,9 +171,8 @@ fn bucket(size: u64) -> usize {
     [1, 1000, 1_000_000, 1_000_000_000].partition_point(|limit| size >= *limit)
 }
 fn period(entry: SortEntry<'_>, group: i32) -> Option<(i32, u32)> {
-    use chrono::Datelike;
-    let date = chrono::DateTime::from_timestamp(entry.modified?.0, 0)?;
-    Some((date.year(), if group == 6 { date.month() } else { 0 }))
+    let (year, month, _) = hics_fm_core::utc::calendar(entry.modified?)?;
+    Some((year, if group == 6 { u32::from(month) } else { 0 }))
 }
 #[cfg(test)]
 mod tests {
@@ -222,7 +220,8 @@ mod tests {
                 super::super::EntryName::new(b"a".to_vec())?,
                 super::super::EntryKind::File,
             );
-            item.modified = Some(hics_fm_vfs::Timestamp { sec, nsec: 0 });
+            item.modified =
+                Some(hics_fm_vfs::Timestamp { sec, nsec: if sec == -1 { 999_999_999 } else { 0 } });
             entries.push(item);
         }
         for (group, row, title, n) in

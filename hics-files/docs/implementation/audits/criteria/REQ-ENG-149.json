@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-ENG-149",
   "spec": "| REQ-ENG-149 | Advisory из `RUSTSEC` MUST быть либо исправлен, либо явно принят в `deny.toml` с датой и планом. | MUST | «молчаливое» игнорирование недопустимо | ревью `deny.toml` |",
-  "build": "Rust 1.99.0, Cargo.lock 78464dc1, cargo-deny 0.22.3, cargo-audit 0.23.0, RustSec b3752ed4",
-  "review": "29.12.2026. Сохранены сырые результаты до и после принятия chrono владельцем. Независимая сверка выявила изменение features без смены lock. Добавлена проверка манифестов и отрицательный тест.",
+  "build": "Rust 1.99.0, Cargo.lock 654ecdc8, cargo-deny 0.22.3, cargo-audit 0.23.0, RustSec d64a489f",
+  "review": "29.12.2026. Смена прямых зависимостей проверена независимо. У chrono остался только object_store. В deny проверены также транзитивные unmaintained и unsound.",
   "criteria": [
     {
       "condition": "Каждый advisory из RUSTSEC исправлен либо явно принят в deny.toml с датой и планом",
       "route": "docs/qa/deny-20261228.json, docs/qa/audit-20261228.json, deny.toml [advisories]",
-      "check": "docs/qa/supply-20261229-reviewed.json",
+      "check": "docs/qa/supply-20261229-utc.json",
       "expected": "В advisories нет открытых записей либо каждая принята с датой/планом в deny.toml",
       "observed": "Ноль уязвимостей. Только RUSTSEC-2026-0543 для chrono 0.4.46 принят владельцем 29.12.2026 до 29.01.2027 UTC включительно. План в deny.toml, контроль графа в scripts/supply_scan.py.",
       "verdict": "PASS",
@@ -19,9 +19,9 @@
     {
       "condition": "Сверка записей deny и audit по пакету, версии и ID выполнена",
       "route": "scripts/supply_findings.py / ручная сверка двух отчётов 28.12.2026",
-      "check": "docs/qa/supply-20261229-reviewed.json",
+      "check": "docs/qa/supply-20261229-utc.json",
       "expected": "Один и тот же advisory для одной пары пакет/версия; расхождения только в категориях (warnings vs errors) объяснены",
-      "observed": "До принятия оба сканера показали только chrono 0.4.46 RUSTSEC-2026-0543. После принятия audit без фильтров подтверждает ту же запись, deny зелёный.",
+      "observed": "В audit выявлен только chrono 0.4.46 RUSTSEC-2026-0543, соответствующий датированному решению в deny.toml. Все секции deny прошли с областью all.",
       "verdict": "PASS",
       "reason": "",
       "basis": "",

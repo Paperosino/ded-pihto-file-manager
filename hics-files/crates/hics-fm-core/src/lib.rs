@@ -28,6 +28,7 @@ mod size_format;
 /// ```
 pub mod test_support;
 mod tree;
+pub mod utc;
 pub use bidi::{
     contains_bidi_controls, forbidden_bidi_characters, isolate_name, isolate_path, strip_isolates,
 };

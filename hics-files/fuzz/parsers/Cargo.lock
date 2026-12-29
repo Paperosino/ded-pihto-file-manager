@@ -1545,13 +1545,13 @@ name = "hics-fm-backend-archive"
 version = "0.1.0"
 dependencies = [
  "bzip2",
- "chrono",
  "crc32fast",
  "encoding_rs",
  "flate2",
  "hics-fm-core",
  "hics-fm-vfs",
  "hmac",
+ "jiff",
  "libc",
  "lzma-rust2",
  "pbkdf2",
@@ -1596,6 +1596,7 @@ dependencies = [
  "num-traits",
  "regex",
  "thiserror 2.0.27",
+ "time",
  "unicode-segmentation",
 ]
 
@@ -1642,7 +1643,6 @@ dependencies = [
 name = "hics-fm-qt"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "cxx",
  "cxx-qt",
  "cxx-qt-build",
@@ -2189,6 +2189,7 @@ dependencies = [
  "portable-atomic-util",
  "serde_core",
  "wasm-bindgen",
+ "windows-link 0.2.1",
 ]
 
 [[package]]

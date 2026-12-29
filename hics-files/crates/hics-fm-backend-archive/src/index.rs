@@ -158,21 +158,54 @@ fn locate(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<Directory> 
 }
 // ZIP DOS dates are local wall time. A DST fold or gap is not a unique instant.
 fn dos_time(date: u16, time: u16) -> Option<i64> {
-    use chrono::{Local, TimeZone};
-    let date = u32::from(date);
-    let time = u32::from(time);
-    Local
-        .with_ymd_and_hms(
-            1980 + i32::try_from(date >> 9).ok()?,
-            (date >> 5) & 15,
-            date & 31,
-            time >> 11,
-            (time >> 5) & 63,
-            (time & 31) * 2,
-        )
-        .single()
-        .map(|instant| instant.timestamp())
+    thread_local! {
+        static ZONE: std::cell::RefCell<Option<(std::time::Instant, jiff::tz::TimeZone)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    ZONE.with_borrow_mut(|cache| {
+        let zone = local_zone(cache, std::time::Instant::now(), || std::env::var_os("TZ"));
+        dos_time_in(date, time, zone)
+    })
 }
+
+// Keep the previous one-second refresh interval without doing filesystem I/O
+// per ZIP member. Supplying TZ explicitly bypasses Jiff's five-minute cache.
+fn local_zone(
+    cache: &mut Option<(std::time::Instant, jiff::tz::TimeZone)>,
+    now: std::time::Instant,
+    read_tz: impl FnOnce() -> Option<std::ffi::OsString>,
+) -> &jiff::tz::TimeZone {
+    use jiff::tz::TimeZone;
+    if cache.as_ref().is_some_and(|(at, _)| now.duration_since(*at).as_secs() >= 1) {
+        *cache = None;
+    }
+    &cache
+        .get_or_insert_with(|| {
+            let tz = read_tz();
+            let zone = TimeZone::try_system_with_tz_env(
+                tz.as_deref().map(std::ffi::OsStr::as_encoded_bytes),
+            )
+            .or_else(|_| TimeZone::try_system_with_tz_env(None))
+            .unwrap_or(TimeZone::UTC);
+            (now, zone)
+        })
+        .1
+}
+
+fn dos_time_in(date: u16, time: u16, zone: &jiff::tz::TimeZone) -> Option<i64> {
+    let wall = jiff::civil::DateTime::new(
+        1980 + i16::try_from(date >> 9).ok()?,
+        i8::try_from((date >> 5) & 15).ok()?,
+        i8::try_from(date & 31).ok()?,
+        i8::try_from(time >> 11).ok()?,
+        i8::try_from((time >> 5) & 63).ok()?,
+        i8::try_from((time & 31) * 2).ok()?,
+        0,
+    )
+    .ok()?;
+    Some(zone.to_ambiguous_timestamp(wall).unambiguous().ok()?.as_second())
+}
+
 fn extend(n: u32, extra: &mut &[u8]) -> Result<u64> {
     if n != u32::MAX {
         return Ok(n.into());
@@ -362,6 +395,40 @@ pub(super) fn validated(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn zip_zone_refresh_uses_the_current_environment_after_one_second() {
+        let mut cache = None;
+        let start = std::time::Instant::now();
+        for (ms, tz, seconds) in [
+            (0, "UTC", 315_532_800),
+            (999, "Asia/Tokyo", 315_532_800),
+            (1000, "Asia/Tokyo", 315_500_400),
+        ] {
+            let at = start + std::time::Duration::from_millis(ms);
+            let zone = local_zone(&mut cache, at, || Some(tz.into()));
+            assert_eq!(dos_time_in(33, 0, zone), Some(seconds));
+        }
+    }
+
+    #[test]
+    fn zip_wall_time_rejects_gaps_folds_and_invalid_fields() -> std::result::Result<(), jiff::Error>
+    {
+        let east = jiff::tz::TimeZone::posix("EST5EDT,M3.2.0,M11.1.0")?;
+        let utc = jiff::tz::TimeZone::UTC;
+        let march = (44 << 9) | (3 << 5) | 10;
+        let november = (44 << 9) | (11 << 5) | 3;
+        let half = 30 << 5;
+        assert_eq!(dos_time_in(march, (2 << 11) | half, &east), None);
+        assert_eq!(dos_time_in(november, (1 << 11) | half, &east), None);
+        assert_eq!(dos_time_in(march, (1 << 11) | half, &east), Some(1_710_052_200));
+        assert_eq!(dos_time_in(march, (3 << 11) | half, &east), Some(1_710_055_800));
+        assert_eq!(dos_time_in(33, 1, &utc), Some(315_532_802));
+        assert_eq!(dos_time_in(0, 0, &utc), None);
+        assert_eq!(dos_time_in(33, 30, &utc), None);
+        assert_eq!(dos_time_in(33, 24 << 11, &utc), None);
+        Ok(())
+    }
+
     #[test]
     fn only_overflowed_fields_consume_zip64_values() -> Result<()> {
         for mask in 1..8 {

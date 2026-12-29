@@ -29,7 +29,6 @@ tokio = { workspace = true, features = ["signal"] }
 rustix = { version = "~1.1.7", features = ["fs", "rand", "event"] }
 serde_json.workspace = true
 zbus = { version = "~6.9.0", default-features = false, features = ["tokio", "proxy"] }
-chrono = { version = "~0.4.46", default-features = false, features = ["std"] }
 [dev-dependencies]
 hics-fm-test-fs.workspace = true
 [lints]

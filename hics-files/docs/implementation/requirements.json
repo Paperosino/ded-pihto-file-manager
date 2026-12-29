@@ -6632,7 +6632,8 @@
         "docs/qa/deny-network-20261226.json",
         "docs/qa/deny-20261228.json",
         "docs/qa/audit-20261228.json",
-        "docs/qa/supply-20261229-reviewed.json"
+        "docs/qa/supply-20261229-reviewed.json",
+        "docs/qa/supply-20261229-utc.json"
       ],
       "remaining": "Локальная проверка deny прошла. Нет результата scan/deny на реальном PR для этого графа. Публикация исключена из текущего задания."
     },
@@ -6676,7 +6677,8 @@
         "docs/qa/deny-network-20261226.json",
         "docs/qa/deny-20261228.json",
         "docs/qa/audit-20261228.json",
-        "docs/qa/supply-20261229-reviewed.json"
+        "docs/qa/supply-20261229-reviewed.json",
+        "docs/qa/supply-20261229-utc.json"
       ],
       "remaining": "Локальная проверка audit прошла. Нет результата scan/audit на реальном PR для этого графа. Публикация исключена из текущего задания."
     },

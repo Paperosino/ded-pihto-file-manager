@@ -114,10 +114,29 @@ with tempfile.TemporaryDirectory() as tmp:
         expected = int(datetime.datetime(*stamp, tzinfo=datetime.timezone.utc).timestamp()) - hours*3600
         fixture_check(times["implicit"]["mtime_display"] == "—" and times["implicit"]["mtime"] is None)
         assert times["utc"]["mtime"] == -60 and times["local"]["mtime"] == expected, rows
+        expect_equal(times["utc"]["mtime_display"], "1969-12-31T23:59:00+00:00",
+                     case="negative Unix timestamp has a stable UTC label")
         output = root / str(hours)
         call("--op", "extract", sample, output, zone=zone)
         expect_equal((output / "local").stat().st_mtime, expected, case="(output / 'local').stat().st_mtime")
         expect_equal((output / "utc").stat().st_mtime, -60, case="(output / 'utc').stat().st_mtime")
+    transitions = root / "transitions.zip"
+    with zipfile.ZipFile(transitions, "w") as archive:
+        for name, local in [("before", (2024, 3, 10, 1, 30, 0)),
+                            ("gap", (2024, 3, 10, 2, 30, 0)),
+                            ("after", (2024, 3, 10, 3, 30, 0)),
+                            ("fold", (2024, 11, 3, 1, 30, 0))]:
+            archive.writestr(zipfile.ZipInfo(name, local), b"a")
+        precise = zipfile.ZipInfo("explicit", (2024, 11, 3, 1, 30, 0))
+        precise.extra = struct.pack("<HHBi", 0x5455, 5, 1, -1)
+        archive.writestr(precise, b"b")
+    entries, = call("list", "archive://" + str(transitions) + "!/", zone="America/New_York")
+    expect_equal({r["name"]: r["mtime"] for r in entries},
+                 {"before": 1710052200, "gap": None, "after": 1710055800,
+                  "fold": None, "explicit": -1}, case="DOS fold, gap and UTC extra precedence")
+    for item in entries:
+        if item["name"] in ("gap", "fold"):
+            expect_equal(item["mtime_display"], "—", case="non-unique wall time")
     samples = call("--bench", "archive", sample, "--iterations", "3")
     fixture_check([r["iteration"] for r in samples] == [1, 2, 3] and all(r["entries"] == 3 for r in samples))
     print("PASS ZIP mtime, unknown timestamps, two zones, extraction and benchmark")

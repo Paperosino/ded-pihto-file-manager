@@ -98,6 +98,6 @@ fn metadata(entry: &hics_fm_backend_archive::Entry) -> serde_json::Value {
         "original_bytes":entry.original,"encoding":entry.encoding,"uri":entry.uri,
         "directory":entry.directory,"size":entry.size,"method":entry.method,
         "encrypted":entry.encrypted,"mtime":entry.modified,
-        "mtime_display":entry.modified.and_then(|t|chrono::DateTime::from_timestamp(t,0)).map_or_else(||"—".to_string(),|d|d.to_rfc3339())
+        "mtime_display":entry.modified.and_then(hics_fm_core::utc::archive_timestamp).unwrap_or_else(||"—".to_string())
     })
 }
