@@ -824,6 +824,32 @@ mod tests {
     }
 
     #[test]
+    fn final_retry_cannot_restart_resolution_after_a_boundary() {
+        use rustix::{fs::ResolveFlags as R, io::Errno};
+        let base = R::BENEATH | R::NO_MAGICLINKS;
+        for policy in [Observation::Follow, Observation::Listing, Observation::AnchoredListing] {
+            let expected = if policy == Observation::Follow { base } else { base | R::NO_XDEV };
+            let anchored = policy == Observation::AnchoredListing;
+            for terminal in [Ok(()), Err(Errno::AGAIN), Err(Errno::ACCESS)] {
+                let mut calls = 0;
+                let result = resolve_observation(policy, |mask, redirect| {
+                    calls += 1;
+                    assert_eq!(mask, expected);
+                    assert!(calls <= 5, "redirect reset the retry budget");
+                    assert_eq!(redirect, calls == 5);
+                    match calls {
+                        1..=3 => Err(Errno::AGAIN),
+                        4 => Err(Errno::XDEV),
+                        _ => terminal,
+                    }
+                });
+                assert_eq!(calls, if anchored { 4 } else { 5 });
+                assert_eq!(result, if anchored { Err(Errno::XDEV) } else { terminal });
+            }
+        }
+    }
+
+    #[test]
     fn sibling_navigation_is_metadata_only_and_never_escapes_anchored_scans()
     -> Result<(), Box<dyn std::error::Error>> {
         use rustix::io::Errno;

@@ -12,6 +12,210 @@ BLOCKED означает известную незакрытую границу.
 | [REQ-VFS-032](criteria/REQ-VFS-032.json) | docs/spec/06-vfs.md#1284 | 43 [R], 44 [F], 45 [W], 46 [T], 47 [X], 48 [M], 49 [S], 50 [A], 51 [P], 52 [N] | В sys/xattr_fd.rs:33–69 остаются абсолютные обращения после входа в том. Нужны аудит остальных операций по syscall, проверка границы rename и ownership на единой сборке. |
 | [REQ-VFS-033](criteria/REQ-VFS-033.json) | docs/spec/06-vfs.md#1285 | 42 [R], 43 [F], 44 [W], 45 [T], 46 [X], 47 [M], 48 [S], 49 [A], 50 [E] | На ветви совместимости с ядром без O_EMPTYPATH числовое открытие использует resolve=0. После cf316 нужны повтор на итоговой сборке, гонка rename и проверка полного набора открытий. |
 
+## Сверка cf361–363 и последняя попытка VFS-033
+
+Все три журнала от 29 декабря закончены DONE. Для проверенного снимка
+`cb5005ac` исходный namespace.rs совпадал с базой этой дельты. Журналы
+предшествуют новому тесту. Общую приёмку и статусы они не заменяют.
+
+| Журнал | Наблюдение | Нормативная граница |
+|---|---|---|
+| cf361 | 7.3.8-1-cachyos, пять SHA-256 libtest, ровно 17 маркеров DESCRIPTOR_MARKERS без дублей | Повторное свидетельство для script:descriptor-trace, включая W и S. Число покрытых имён в таблице не увеличивается. Нет трасс xattr или второго ядра. |
+| cf362 | Три группы 3 + 1 + 12, 16 разных имён, 0 ignored. COPY 0, отмена удалила 401 назначение с сохранением оригиналов | Строка 5 SEC-020 и VFS-032 подтверждена admission_checks_each_parent_and_rejects_non_regular_sources. Строка 5 SEC-021 и VFS-033 подтверждена batch_directory_rejects_magic_parent_and_symlink_leaf. Задержка fstatfs 12 мс не инъекция EAGAIN. |
+| cf363 | Btrfs, один private_window_rejects_growth_before_rename_can_hide_it, 0 ignored. openat2 относительно fd 3 для точки с O_TMPFILE и NO_MAGICLINKS + BENEATH вернул fd 7. FICLONE из fd 6 в 7 вернул 0 | Подтверждает реальный путь клонирования и флаги открытия назначения. Не показывает все открытия источника, общее покрытие тома или число повторов. Этот тест уже есть в cf362. |
+
+Общий SHA-256 backend-local в cf361 и cf363 —
+`7d27dfb5c8184dfb071defe4fbf9739dbbf6e7defae76ccd8a0a6a0baef018ec`.
+У cf357 другой бинарник. Совпадение имени файла в cf362 без хеша не
+доказывает его тождество. SHA-256 самих журналов в порядке 361, 362, 363
+
+```text
+201b3d38dbe0160d9575c074565e5b75ca22044e70d45dc22beddefa4708f02b
+10cd58566549b1a6c7d3f13e32a251b22e096fc2cfbf2f5d94df27e6c30cfcca
+8bb816096b2474e414cbcfa40820d54a1796a65f8cd7500e78510c5391bc0731
+```
+
+Дополнение E для REQ-VFS-033, строка 50, NOT RUN.
+`rust:hics-fm-backend-local:namespace::tests::final_retry_cannot_restart_resolution_after_a_boundary`
+проверяет resolve_observation при трёх EAGAIN подряд и EXDEV на последнем
+разрешённом повторе. Для AnchoredListing ожидается отказ на четвёртом
+вызове. Для Follow и Listing допускается один переход при EXDEV с той же
+маской. Это смена способа разрешения, а не четвёртый повтор EAGAIN.
+Результат перехода (успех, EACCES или EAGAIN) должен сразу вернуться.
+Сценарий синтетический, гонку RENAME_EXCHANGE проверяет отдельная проба A.
+
+```bash
+set -eo pipefail
+export TMPDIR=/var/tmp/dpfm/tmp CARGO_TARGET_DIR=/var/tmp/dpfm/target-base CARGO_INCREMENTAL=0
+case_name=namespace::tests::final_retry_cannot_restart_resolution_after_a_boundary
+log=$(mktemp "$TMPDIR/proc-final-retry.XXXXXXXX")
+cargo test --locked --offline -p hics-fm-backend-local --lib "$case_name" -- --exact --show-output --color never 2>&1 | tee "$log"
+test "$(grep -Fxc "test $case_name ... ok" "$log")" = 1
+grep -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured;' "$log"
+if grep -Eiq '^[[:space:]]*(skip(ped)?|blocked)\b' "$log"; then exit 1; fi
+```
+
+Локально сверены журналы и точные имена, проверены rustfmt, синтаксис Bash
+и git diff --check. Запуск нового теста поручен интегратору.
+
+## Итоговая сверка для cb5005ac
+
+Снимок `cb5005ac64f4925482f8a304c84f5ad8fb5ca362` сравнен через git show
+с `6a621f3c` без слияния. Четыре матрицы, скрипты трасс, resolution.rs,
+namespace.rs, sys/inotify.rs, sys/xattr_fd.rs, rename.rs и durable/directory.rs
+совпадают. Различия в mounts.rs относятся к permits_path и FUSE,
+в durable.rs к purge_until. Проверки ниже выполнять на интеграционном дереве,
+где присутствует copy/reopen.rs. Дельта этого отчёта только документальная.
+
+Сверены cf277, cf279, cf284, cf298, cf302, cf316 и cf357.
+В ячейках указан номер строки матрицы с единицы и в скобках число найденных
+точных имён проб из числа привязанных. Использованы строки libtest с ok,
+полные PASS для соответствующего имени и все 17 уникальных маркеров
+descriptor-trace для этой пробы. План, фильтр, ignored и совпадение подстроки
+не засчитываются. Один тест учитывается один раз на строку. Это инвентаризация
+наблюдений разных сборок. Даже 5/5 не подтверждает приёмку на общем SHA.
+
+| Маршрут | SEC-020 | SEC-021 | VFS-032 | VFS-033 |
+|---|---|---|---|---|
+| Прежние строки | 40 (2/2), 41 (2/2), 42 (3/5), 43 (0/3) | 40 (2/2), 41 (1/2), 42 (4/5), 43 (0/3) | 40 (1/2), 41 (2/2), 42 (0/3) | 40 (1/3), 41 (2/5) |
+| R | 44 (3/6) | 44 (3/6) | 43 (3/6) | 42 (3/6) |
+| F | 45 (2/5) | 45 (2/5) | 44 (2/5) | 43 (2/5) |
+| W | 46 (5/5) | 46 (5/5) | 45 (5/5) | 44 (5/5) |
+| T | 47 (3/3) | 47 (3/3) | 46 (3/3) | 45 (3/3) |
+| X | 48 (0/2) | 48 (0/2) | 47 (0/2) | 46 (0/2) |
+| M | 49 (1/3) | 49 (1/3) | 48 (1/3) | 47 (1/3) |
+| S | 50 (3/3) | 50 (3/3) | 49 (3/3) | 48 (3/3) |
+| A | 51 (2/3) | 51 (2/3) | 50 (2/3) | 49 (2/3) |
+| E | — | 52 (2/4) | — | 50 (2/4) |
+| P | 52 (0/3) | — | 51 (0/3) | — |
+| N | 53 (0/3) | — | 52 (0/3) | — |
+| Copy, портал | 54 (2/4) | 53 (2/4) | 53 (2/4) | — |
+| Copy, повторы | — | 54 (1/5) | — | 51 (1/5) |
+
+cf357.log, SHA-256 `0237c7e83e24a19052405b71e43baa7be6006bb6df7b0a113765f0441bc31cac`,
+завершён DONE. Ядро 7.3.8-1-cachyos, записаны четыре хеша libtest.
+Совпали все 11 имён test-path-boundaries, метаданные named, курсоры empty-path.
+Отдельно одна успешная проба detached_pin_keeps_read_only_cursor_and_rejects_replacement_link,
+ноль ignored и `PASS copy reopen direct direct`. Это чтение закреплённого
+источника после unlink и второго выданного файла. Это не все сценарии copy.
+Для 6.18, инъекции EAGAIN именно в copy и совпадения исходной ревизии со
+всеми бинарниками доказательства из этого журнала нет. Пропущенный RSS
+в cf298 не заменяет ни малый тест, ни полный замер после 6a621f3c.
+
+### Только недостающие трассы
+
+На той же новой сборке не дублировать 11 + 17 сценариев и обычный прямой
+прогон copy ради этого среза. Для общей приёмки действуют штатные правила.
+Нужны F (закрепление, чтение имени и linkat), R (два независимых чтения VFS),
+A (реальный обмен каталогов), N (стороны rename), P (замена, удаление,
+висячая ссылка и содержимое референта) и два исхода EAGAIN в copy.
+M дополнить двумя точными libtest без strace. Для остальных неполных
+строк использовать недостающие имена probes, обычный libtest и обе пробы
+ownership на одном APP. Для X нужен профиль Qt. Старое ядро требует отдельного
+запуска штатных трасс и copy_reopen_trace.py. Успех legacy не подтверждает
+строгий режим.
+
+Выполнить из hics-files на интеграционной сборке. Передать в окружении
+`LOCAL_LIBTEST`, `VFS_LIBTEST` и существующий дисковый `OUT` с местом под новый
+закрытый каталог. Получение путей описано в fast29-proc.md. В copy первым
+идёт открытие input, вторым открытие пустого имени. Попадание инъекций проверяется
+по аргументам. Отказ после четвёртой ошибки требует именно FAILED и кода 101.
+В остальных случаях обязателен один ok. Код 3 после полного сбора обозначает
+известные блокеры P и N. Любой иной сбой требует разбора до зачёта.
+Ни один исход блока не присваивает met. Отдельно проверить в сохранённых
+трассах связь fd со statx и устойчивость источника. Проверка аргументов
+renameat2 не закрывает интервал перед системным вызовом.
+
+```bash
+python3 -B - <<'PY'
+from pathlib import Path
+import hashlib, os, re, runpy, subprocess
+
+def require(condition, reason):
+    if not condition:
+        raise SystemExit(reason)
+
+def verdict(text, name, status, faults):
+    failed = faults == 4
+    expected = "FAILED" if failed else "ok"
+    require(status == (101 if failed else 0), name + " exit")
+    require(len(re.findall(r"^test .* \.\.\. (?:ok|FAILED|ignored)", text, re.M)) == 1, name + " count")
+    require(text.splitlines().count(f"test {name} ... {expected}") == 1, name + " verdict")
+    summary = f"test result: {expected}. {int(not failed)} passed; {int(failed)} failed; 0 ignored; 0 measured;"
+    require(text.count(summary) == 1 and "running 1 test\n" in text, name + " selection")
+    require(not re.search(r"(?im)^\s*(?:SKIP(?:PED)?|BLOCKED)\b", text), name + " skip")
+
+def run(tag, exe, name, calls="", faults=0):
+    command = []
+    trace = out / (tag + ".trace")
+    if calls:
+        command = ["strace", "-ff", "-qq", "-s", "512", "-o", str(trace), "-e", "trace="+calls]
+        if faults:
+            command.append(f"--inject=openat2:error=EAGAIN:when=2..{1+faults}")
+    p = subprocess.run(command + [exe, "--exact", name, "--format", "pretty", "--show-output", "--color", "never"],
+                       text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
+    (out / (tag + ".log")).write_text(p.stdout)
+    verdict(p.stdout, name, p.returncode, faults)
+    if not calls:
+        return ""
+    lines = [f"{file.suffix[1:]} {line}" for file in sorted(out.glob(trace.name+".*"))
+             for line in file.read_text().splitlines()]
+    require(lines, tag+" empty trace")
+    return "\n".join(lines)
+
+out = Path(os.environ["OUT"]) / "proc-gaps"
+out.mkdir(mode=0o700)
+local, vfs = [Path(os.environ[k]).resolve(strict=True) for k in ("LOCAL_LIBTEST", "VFS_LIBTEST")]
+print("KERNEL", os.uname().release)
+for exe in (local, vfs):
+    with exe.open("rb") as stream:
+        print(exe, hashlib.file_digest(stream, "sha256").hexdigest())
+for name in ("mount_tables_use_one_proc_task_and_refuse_redirects", "native_refresh_preserves_procfs_throttle"):
+    run(name, vfs, "mounts::tests::"+name)
+
+ns = "namespace::tests::"
+common = "openat2,statx"
+f = run("pin", local, ns+"published_inode_and_raw_name_survive_replacement", common+",readlinkat,linkat")
+require(re.search(r'readlinkat\(\d+, "", ".*moved-', f) and
+        re.search(r'linkat\(\d+, "\d+", \d+, "copy", AT_SYMLINK_FOLLOW\)\s+= 0', f), "F")
+rules = runpy.run_path("scripts/test-path-boundaries.py")
+r = run("vfs-reader", vfs, "resolution::tests::read_pin_opens_path_only_file_with_independent_cursors", common)
+require(rules["reopen_route"](r) == "empty-path" and
+        len(re.findall(rules["REOPEN"]+r'.*\)\s+= \d+', r)) == 2 and
+        not re.search(r'openat2\(\d+, "", .*O_(?:WRONLY|RDWR)', r), "R")
+require(len(re.findall(rules["LINK"]+r'.*\)\s+= \d+', f)) >= 3, "missing pinned proc links")
+a = run("exchange", local, ns+"exchanged_directory_cannot_redirect_parent_lookup", "openat2,renameat2")
+require(len(re.findall(r'renameat2\(\d+, "slot", \d+, "slot", RENAME_EXCHANGE\)\s+= 0', a)) == 2048
+        and re.search(r'openat2\(\d+, "slot/\.\./marker", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH.*\)\s+= \d+', a), "A")
+n = run("move", local, "tests::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
+        common+",renameat2")
+require(len(re.findall(r'renameat2\(\d+, "src", \d+, "dst", RENAME_NOREPLACE\)\s+= 0', n)) == 1, "N")
+for name in ("pinned_symlink_alias_survives_path_substitution", "removed_symlink_keeps_pinned_procfs_alias",
+             "dangling_symlink_never_touches_target", "symlink_fd_xattrs_never_operate_on_referent"):
+    p = run(name, local, "sys::xattr_fd::tests::"+name, "openat,openat2,listxattr,getxattr,setxattr")
+    methods = ["list", "get"] if name.startswith("removed") else ["list", "get", "set"]
+    require(all(re.search(method+r'xattr\("/proc/self/fd/\d+"', p) for method in methods), name+" inspect xattr route")
+print("BLOCKED P: absolute xattr confirmed, N: source race unresolved")
+
+copy = "copy::reopen::tests::detached_pin_keeps_read_only_cursor_and_rejects_replacement_link"
+audit = runpy.run_path("crates/hics-fm-backend-local/tests/copy_reopen_trace.py")
+for count in (3, 4):
+    log = run(f"inject-{count}", local, copy, common+",open,openat,readlinkat", count)
+    rules["verify_retries"](log, rules["REOPEN"], count)
+    if count == 3:
+        require(audit["check"](log.splitlines()) == ["direct", "direct"], "copy fallback")
+        audit["check_identity"](log.splitlines())
+    else:
+        require("thread-self/fd" not in log and "resolve=0" not in log, "fallback after EAGAIN")
+print("Evidence collected. P and N remain open. No acceptance receipt.")
+raise SystemExit(3)
+PY
+```
+
+Локально проверены привязки к журналам, байтовое совпадение четырёх JSON
+с cb5005ac, синтаксис Bash и Python, распознавание результатов libtest и
+отказ на контрольных пропусках. Этот блок на бинарниках здесь не запускался.
+
 ## Проект обновления после cf316 и 302
 
 По сообщению интегратора от 29 декабря, в cf316 прошли 11 из 11 сценариев

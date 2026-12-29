@@ -1006,6 +1006,37 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn individual_copy_refreshes_source_before_staging() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        std::fs::write(&source, b"copy")?;
+        let mut changed = None;
+        let mut staged = false;
+        let result = copy_inner(
+            &uri(&source)?,
+            &uri(&target)?,
+            CopyFileOptions::private_data(),
+            roomy(),
+            &context(),
+            |point| {
+                if point == Checkpoint::SourceOpened {
+                    changed = Some(std::fs::write(&source, b"changed after reopen"));
+                }
+                staged |= point == Checkpoint::StageOpened;
+            },
+        );
+        changed.ok_or("source was not reopened")??;
+        assert!(
+            matches!(result, Err(VfsError::SourceChanged { .. })),
+            "forced observation missed post-open growth: {result:?}"
+        );
+        assert!(!staged, "a changed source must be rejected before staging");
+        hics_fm_test_fs::assert_absent!(target, "post-open growth must prevent publication");
+        Ok(())
+    }
+
+    #[test]
     fn changed_source_is_not_published() -> TestResult {
         let root = tempfile::tempdir()?;
         let source = root.path().join("source");

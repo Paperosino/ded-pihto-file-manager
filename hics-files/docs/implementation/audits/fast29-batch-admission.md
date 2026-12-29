@@ -556,3 +556,92 @@ cargo test --locked --offline -p hics-fm-ops --test copy_mixed_window
 и явный успех mixed_mounts_fall_back_to_individual_source_observations.
 Синтаксис обоих сценариев bash и отказы с неверными аргументами проверены.
 Rust и KVM в этой ветке не запускались.
+
+## Сверка cb5005ac и дельта 97be7af2
+
+Область REQ-OPS-132, REQ-PERF-171, REQ-PERF-201. На cb5005ac файлы
+src/copy*, tests/copy_reopen_trace.py и тесты гостя совпадают с 1e25ba5a.
+Сравнение git diff --stat cb5005ac 97be7af2 по файлам дельты даёт только
+четыре изменённых файла. Включать только дельту поверх общей реализации
+namespace::reopen_pin с PinIdentity и open_admitted. Ветка автора содержит
+более старый namespace и самостоятельно не является кандидатом к выпуску.
+
+### Наблюдение и границы
+
+В интеграционных данных /var/tmp/dpfm/integrate-b4a0255c/copy357.trace
+на строках 26–29 и 35–38 видны две прямые операции открытия. В каждой
+после сравнения PinIdentity выполнялся ещё один statx на полученном fd
+с AT_STATX_DONT_SYNC и STATX_ALL|STATX_MNT_ID_UNIQUE. Это два наблюдения
+в тесте закреплённого источника, не замер серии на тысяче файлов.
+
+В verify many-large (1000 × 5 МиБ) testkit пропускает private_window из-за
+порога 1 МиБ и передаёт private_data без expected_source. Для этой ветви
+нет предварительного CopyObservation. Оба PinIdentity уже сопоставлены
+по типу, устройству, inode и mount ID. Промежуточный снимок не выдавался
+вызывающему коду. Убрано одно чтение на файл при этом условии. Для 1000
+успешных вызовов данного пути расчёт даёт 1000 исключённых statx.
+Сразу после SourceOpened остаётся принудительный statx нового fd с
+проверкой типа, inode, размера и времён до StageOpened. Проверки после
+передачи и перед публикацией сохранены. Отдельная регрессия меняет размер
+в SourceOpened и требует SourceChanged до создания временного файла.
+
+Для первых 1000 малых файлов в verify many-small действует другой путь.
+При доступном уникальном mount ID там есть CopyObservation и изменение
+не сокращает работу. Свежего профиля этого участка в cf357 нет. Нельзя
+пересчитывать эту дельту в ускорение или зачёт порога 5000 × 4 КиБ.
+
+### Пробы OPS-132
+
+В cf348.log строка 44 даёт 1949 passed, 4 skipped, 0 failed по workspace.
+Именной разбивки для строк 21–24 там нет. В guest349-6.18.68-1-cachyos-lts
+и guest349-7.4.0-3-cachyos есть обе проверки образцов, маркер OPS,
+два успешных результата по одному тесту и завершающее размонтирование.
+Это подтверждает предыдущие гостевые запуски. Они не относятся к 97be7af2.
+Для новой ревизии в строке 21 сохранить обе существующие пробы и приложить
+результаты script:copy-mounts на обоих ядрах. Для строки 22 остаются
+slow-copy и GUI COPY. Строкам 23–24 нужны адресные проверки источника
+и имён. Строка 25 требует отдельной серии на эталонной машине.
+
+Локально git diff --check, штатный hook, REQ-TEST-006 и синтетический
+copy_reopen_trace.py --self-test прошли. Новая проверка на старом
+copy357.trace отклонила именно лишний кэшированный statx. Rust, KVM,
+сквозные прогоны и временные измерения здесь не выполнялись.
+
+### Минимальная заявка интегратору
+
+Из hics-files после применения 97be7af2 на общей ревизии. Для сравнения
+использовать на одной машине release testkit отдельно от cb5005ac и от
+ревизии с дельтой. Достаточно одного verify каждой формы на каждой версии
+для подсчёта системных вызовов. Это не временная приёмка. Требуются
+дисковый TMPDIR, ≥11 ГиБ доступного места, cp, rsync и strace.
+В LOCAL_LIBTEST передать точный бинарник libtest backend-local этой сборки.
+
+```bash
+set -euo pipefail
+export TMPDIR=/var/tmp/dpfm/tmp CARGO_TARGET_DIR=/var/tmp/dpfm/target-base CARGO_INCREMENTAL=0 HICS_F01_SEED=87
+cargo test --locked --offline -p hics-fm-backend-local --lib copy::
+cargo test --locked --offline -p hics-fm-backend-local --test copy --test copy_mounts --test copy_window
+out=$(mktemp -d "$TMPDIR/copy-profile.XXXXXXXX")
+echo "$out"
+git rev-parse HEAD >"$out/revision"
+case_name=copy::reopen::tests::detached_pin_keeps_read_only_cursor_and_rejects_replacement_link
+strace -f -qq -s 512 -e trace=open,openat,openat2,readlinkat,statx -o "$out/reopen" "${LOCAL_LIBTEST:?}" --exact "$case_name" --test-threads=1
+python3 -B crates/hics-fm-backend-local/tests/copy_reopen_trace.py "$out/reopen"
+cargo build --release --locked --offline -j1 -p hics-fm-testkit
+kit="$CARGO_TARGET_DIR/release/hics-fm-testkit"
+for name in many-large many-small; do
+    mkdir "$out/$name"
+    strace -ff -qq -s 512 -e trace=execve,clone,clone3,openat2,statx,ioctl,copy_file_range,linkat -o "$out/$name/calls" "$kit" verify "$name" >"$out/$name/verify.json"
+done
+python3 -B crates/hics-fm-backend-local/tests/copy_window_trace.py "$out/many-small"
+```
+
+В many-large проверить fallback=1000, items=0 и windows=0. В потоках
+VFS выделить последовательности PinIdentity → открытие → PinIdentity.
+Между второй проверкой и FORCE_SYNC того же fd не должно оставаться
+DONT_SYNC с полным набором полей. Для many-small проверить 79 окон,
+5000 публикаций, отсутствие fallback. Для сравнительного профиля первых
+1000 файлов нужны только потоки testkit из copy_window_trace.py, без
+дочерних процессов cp и rsync. Сопоставлять по номеру назначения 0–999,
+не по порядку завершения потоков. Для времени использовать отдельную
+серию bench без strace из основной заявки.

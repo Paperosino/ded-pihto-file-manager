@@ -59,7 +59,7 @@ pub(super) fn reopened_baseline(
     synced: &hics_fm_vfs::StatxLike,
     reread: impl FnOnce() -> io::Result<Metadata>,
 ) -> Result<Option<Metadata>, VfsError> {
-    if !same_content_fields(initial, synced) {
+    if synced.kind != hics_fm_vfs::EntryKind::File || !same_content_fields(initial, synced) {
         return Err(VfsError::SourceChanged { uri: from.clone() });
     }
     if same_ctime(initial, synced) {
@@ -126,6 +126,15 @@ mod tests {
             reopened_baseline(&from, &initial, &synced, redundant)?.is_none(),
             "fresh baseline was not reused"
         );
+        synced.kind = hics_fm_vfs::EntryKind::Symlink;
+        assert!(
+            matches!(
+                reopened_baseline(&from, &initial, &synced, redundant),
+                Err(VfsError::SourceChanged { .. })
+            ),
+            "wrong kind accepted despite matching inode and timestamps"
+        );
+        synced.kind = hics_fm_vfs::EntryKind::File;
         let stamp = synced.ctime.as_mut().ok_or("missing ctime")?;
         stamp.nsec ^= 1;
         assert!(

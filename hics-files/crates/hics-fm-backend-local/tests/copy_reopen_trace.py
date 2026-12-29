@@ -21,18 +21,22 @@ def require(ok, message):
 
 def check_identity(lines):
     before = after = None
+    reopened = set()
     for line in lines:
         stat = STAT.search(line)
         if stat:
             fd, mask = stat.groups()
             fields = set(mask.split("|"))
             require(fields != {"STATX_MNT_ID"}, "duplicate mount-only statx")
+            if fd in reopened and "AT_STATX_DONT_SYNC" in line:
+                require(fields == IDENTITY, "redundant cached statx on reopened source")
             if fields == IDENTITY:
                 if after is None:
                     require(before is None, "duplicate source identity")
                     before = fd
                 else:
                     require(fd == after, "wrong reopened identity")
+                    reopened.add(fd)
                     after = None
         opened = OPEN.search(line)
         if opened:
@@ -123,7 +127,8 @@ def controls():
     identity = mount.replace("STATX_MNT_ID", "STATX_TYPE|STATX_INO|STATX_MNT_ID")
     after = identity.replace("statx(9", "statx(12")
     check_identity([identity, direct, after, identity, *legacy, after.replace("(12", "(6")])
-    for case in ([identity, direct, after, mount], [identity, direct], [identity, direct, identity],
+    cached = after.replace("STATX_TYPE|STATX_INO|STATX_MNT_ID", "STATX_ALL|STATX_MNT_ID_UNIQUE")
+    for case in ([identity, direct, after, cached], [identity, direct, after, mount], [identity, direct], [identity, direct, identity],
                  [direct, after]):
         try:
             check_identity(case)

@@ -3,7 +3,7 @@
   "id": "REQ-OPS-132",
   "spec": "| REQ-OPS-132 | Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой | MUST | F-01 п. 4, G-02 | 5000×4 КиБ ≤120 мс; при подмене бэкенда на «медленный» — корректный per-file прогресс |",
   "build": "9455c16db1e781733d1756a56c9bca6381b691c2",
-  "review": "Самопроверка §32 вне DSH. Проверки общего барьера в COPY_DURABILITY.md, старые данные хранятся отдельно. Прогон 9455c16d. Синтетические mountinfo, ограничение 2 слота, 100 мс, 401 файл и Undo на обычном и медленном пути.",
+  "review": "Самопроверка §32 вне DSH. Проверки общего барьера в COPY_DURABILITY.md, старые данные хранятся отдельно. Прогон 9455c16d. Синтетические mountinfo, ограничение 2 слота, 100 мс, 401 файл и Undo на обычном и медленном пути. Дополнение 29 декабря. Наблюдения cf349 и cf362–363 относятся к коду копирования 88c0210c. APP cf358 d162cc60. Отдельные пробы не подтверждают лимит времени и зависшее монтирование.",
   "criteria": [
     {
       "condition": "Подтвердить общий барьер до мутации и после публикации, а также отказ при подмене",
@@ -258,55 +258,53 @@
       "condition": "Отказ от частной пачки при неподходящем втором источнике до первой записи",
       "expected": "Восемь вариантов синтетической таблицы дают пустой ответ без записи. Пофайловая копия сохраняет данные и две попытки. Контроль с двумя локальными источниками проходит пачкой. На реальных vfat и ntfs или ntfs3 подтвердить пустой ответ, локальный контроль и пофайловое продолжение.",
       "route": "docs/implementation/audits/fast29-batch-admission.md",
-      "check": "copy_mounts и независимый тест ограниченного ожидания допуска Профильный тест copy_mounts_native запускать отдельно с --ignored --exact и проверять два маркера ФС.",
-      "observed": "Проверка на общей ревизии не выполнена.",
+      "check": "cf362, тесты copy_mounts и остановки допуска. cf349, два теста на каждом из ядер 6.18.68 и 7.4.0 через scripts/copy_mounts_accept.py и изолированные образы ФС.",
+      "observed": "На коде копирования 88c0210c до следующей дельты. На восьми вариантах таблицы монтирования отказ от окна предшествовал записи. Оба гостя подтвердили vfat и ntfs3 с двумя пофайловыми копиями и смешанными источниками в OperationEngine. Локальный контроль и ограничение занятого слота прошли.",
       "probes": [
         "rust:hics-fm-backend-local:private_window_declines_foreign_second_source_before_any_publication",
-        "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive"
+        "rust:hics-fm-backend-local:batch_access::tests::stalled_admission_retains_its_slot_and_leaves_the_copy_alive",
+        "script:copy-mounts"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидается интеграционная проверка общей сборки. Предыдущие наблюдения не перенесены."
+      "verdict": "PASS"
     },
     {
       "condition": "Пофайловый прогресс и отмена после отказа от пачки",
       "expected": "До пофайлового вызова нет попыток. Для 4096 и 1 байта отдельные итоги. Отмена третьего файла не меняет счётчики. Подтвердить автоматический переход на медленном томе и конфликт в диалоге.",
       "route": "docs/implementation/audits/fast29-batch-admission.md",
-      "check": "copy_window, slow-copy и сценарий COPY с проверкой опубликованных данных",
-      "observed": "Проверка на общей ревизии не выполнена.",
+      "check": "cf362, copy_window, slow-copy и COPY. cf367, CONFLICT_DECISIONS.",
+      "observed": "На коде копирования 88c0210c до следующей дельты. Отказ от пачки не увеличил счётчики. Подтверждены отдельные итоги и отмена третьего файла. У замедленного назначения прогресс монотонен, Undo удалил 401 результат и сохранил оригиналы. Проверены публикация файлов, сохранение конфликтующего файла и отдельное решение в диалоге.",
       "probes": [
         "rust:hics-fm-backend-local:declined_window_preserves_per_file_progress_and_cancellation",
         "rust:hics-fm-backend-local:private_window_stops_at_conflict_and_keeps_prefix",
         "script:slow-copy",
-        "gui:COPY"
+        "gui:COPY",
+        "gui:CONFLICT_DECISIONS"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидается интеграционная проверка общей сборки. Предыдущие наблюдения не перенесены."
+      "verdict": "PASS"
     },
     {
       "condition": "Контроль источника после передачи до возможного переименования",
       "expected": "Рост обнаружен до OwnerResolved. Отмена и замена в SourceOpened, DataComplete и MetadataApplied не публикуют результат.",
       "route": "docs/implementation/audits/fast29-batch-admission.md",
-      "check": "Проверить SourceChanged, отсутствие публикации и успешный FICLONE в отдельной трассе Btrfs",
-      "observed": "Проверка на общей ревизии не выполнена.",
+      "check": "cf362, обе точные пробы copy::execute. cf363, повтор роста под strace на Btrfs с расшифровкой fd.",
+      "observed": "На коде копирования 88c0210c до следующей дельты. При замене и отмене в трёх точках результат не опубликован. В трассе cf363 поток 1909741 получил fd 7 для O_TMPFILE и успешный FICLONE из fd 6. Рост источника с перемещением обнаружен до публикации.",
       "probes": [
         "rust:hics-fm-backend-local:copy::execute::tests::private_window_rejects_growth_before_rename_can_hide_it",
         "rust:hics-fm-backend-local:copy::execute::tests::private_window_stops_without_publishing_changed_or_cancelled_sources"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидается интеграционная проверка общей сборки. Предыдущие наблюдения не перенесены."
+      "verdict": "PASS"
     },
     {
       "condition": "Сырые имена назначения при повторном использовании одного буфера окна",
       "expected": "После имени в 255 байт однобайтовое имя не наследует хвост. При длине 256 байт ожидается NameTooLong после двух верных публикаций.",
       "route": "docs/implementation/audits/fast29-batch-admission.md",
-      "check": "copy_window на дисковой ФС с NAME_MAX 255",
-      "observed": "Проверка на общей ревизии не выполнена.",
+      "check": "cf362, copy_window, 12 тестов без пропусков. Проверены обе именованные пробы.",
+      "observed": "На коде копирования 88c0210c до следующей дельты. После длинного имени однобайтовое имя сохранило точные байты. Третья запись вернула NameTooLong, в каталоге остались ровно два файла с ожидаемыми данными. Сопоставление сырых имён прошло.",
       "probes": [
         "rust:hics-fm-backend-local:private_window_reuses_name_storage_without_suffix_or_truncation",
         "rust:hics-fm-backend-local:private_window_compares_exact_leaf_bytes_under_one_parent"
       ],
-      "verdict": "NOT RUN",
-      "reason": "Ожидается интеграционная проверка общей сборки. Предыдущие наблюдения не перенесены."
+      "verdict": "PASS"
     },
     {
       "condition": "Выделенная серия 5000 × 4096 байт после проверки всех источников",

@@ -30,6 +30,12 @@ pub(super) fn source(
         };
     }
     let file = crate::namespace::reopen_pin(pin, false)?;
+    // Without an earlier identity observation, reopen_pin already compared
+    // both handles' type, device, inode and mount. As with reopen_regular
+    // above, leave the mandatory forced baseline to execute after SourceOpened.
+    if observation.is_none() {
+        return Ok((file, None));
+    }
     let expected = observation.as_ref().and_then(CopyObservation::identity);
     let sync = if same_local_mount { StatSync::Refresh } else { StatSync::Cached };
     let current = crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, sync)?;
