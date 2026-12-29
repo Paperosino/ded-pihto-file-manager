@@ -218,10 +218,22 @@ class Probe {
         if (!remaining.isEmpty() || target < 0)
             fail("missing branch entry");
         frame("branch");
-        key(Qt::Key_Home);
-        for (int i = 0; i < target; ++i)
-            key(Qt::Key_Down);
-        expect("deep twin focused", [&] { return list->property("currentIndex").toInt() == target; });
+        // The traversal ended at the last verified row. ListView need not
+        // implement Home, so walk back with one acknowledged Up per row.
+        for (int i = int(hits.size()) - 1; i > target; --i) {
+            key(Qt::Key_Up);
+            expect("previous branch row", [&] {
+                return focused("searchResults") && list->property("currentIndex").toInt() == i - 1;
+            });
+        }
+        expect("deep twin focused", [&] {
+            auto *row = list->property("currentItem").value<QQuickItem *>();
+            auto *label = row ? row->findChild<QQuickItem *>("branchPath") : nullptr;
+            return list->property("currentIndex").toInt() == target && row && row->hasActiveFocus()
+                && label && label->isVisible() && !label->property("truncated").toBool()
+                && label->property("text").toString().endsWith("/work/home/one/two/twin.txt");
+        });
+        frame("branch-target");
         key(Qt::Key_Return);
         expect("deep twin selected", [&] {
             return focused("folderView") && !model->property("busy").toBool()

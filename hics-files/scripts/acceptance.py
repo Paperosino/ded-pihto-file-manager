@@ -537,7 +537,8 @@ def audit_script(stage,text):
     elif stage=="script:startup-orphans":
         exact_lines(text,["PASS GUI startup moved only expired journal-owned stage to trash"])
     elif stage=="script:keyboard-functional":
-        exact_lines(text, ["PASS keyboard functional 9 suites"])
+        require(text.splitlines() == ["PASS keyboard functional 9 suites"],
+                "incomplete or duplicated keyboard functional summary")
     elif stage=="script:keyboard-extended":
         exact_lines(text,["PASS grouping ten criteria and independent size order",
                           "PASS keyboard 21", "PASS keyboard 22",
@@ -556,6 +557,10 @@ def audit_script(stage,text):
             require(re.search(rf"^PASS {mode} search opened /work/home/child/needle after [1-9][0-9]* Tabs$", text, re.M),
                     f"missing {mode} search keyboard navigation")
     elif stage=="script:keyboard-routes":
+        publications = [line for line in text.splitlines()
+                        if line.startswith(("PASS batch publication", "PASS byte publication"))]
+        require(publications == ["PASS batch publication copy", "PASS batch publication move",
+                                 "PASS byte publication copy"], "missing or duplicated keyboard publication")
         tabs = [line for line in text.splitlines() if line.startswith("PASS properties Tab ")]
         require(tabs == [f"PASS properties Tab {n} moved inside dialog" for n in range(1, 4)],
                 "missing or duplicated properties Tab transitions")

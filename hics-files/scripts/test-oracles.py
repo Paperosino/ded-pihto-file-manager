@@ -153,10 +153,26 @@ class Oracles(unittest.TestCase):
                         cli.audit_keymap(stage, bad)
 
 
+    def test_keyboard_functional_floor(self):
+        stage = "script:keyboard-functional"
+        self.assertIn(stage, rules.plan("REQ-KBD-131", {"criteria": []}, [])["stages"])
+        marker = "PASS keyboard functional 9 suites"
+        cli.audit_script(stage, marker + "\n")
+        for bad in ("", marker.replace("9", "8"), marker + "\n" + marker, marker + "\nSKIP"):
+            with self.assertRaises(ValueError):
+                cli.audit_script(stage, bad)
+
     def test_properties_tab_movement_is_required(self):
         rows = [f"PASS {i} result" for i in range(1, 21)]
         tabs = [f"PASS properties Tab {n} moved inside dialog" for n in range(1, 4)]
         rows.append("PASS §13 application routes 105 106")
+        published = ["PASS batch publication copy", "PASS batch publication move",
+                     "PASS byte publication copy"]
+        for marker in published:
+            for bad in (published + [marker], [p for p in published if p != marker]):
+                with self.assertRaisesRegex(ValueError, "keyboard publication"):
+                    cli.audit_script("script:keyboard-routes", "\n".join(rows + tabs + bad))
+        rows.extend(published)
         cli.audit_script("script:keyboard-routes", "\n".join(rows + tabs))
         for bad in ([], tabs[1:], tabs[::-1], tabs + tabs[:1]):
             with self.assertRaisesRegex(ValueError, "Tab transitions"):
