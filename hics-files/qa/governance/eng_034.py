@@ -947,7 +947,17 @@ def check_trash_paths(root: Path, report: Report) -> None:
     unit = production_rust(read_text(root / rel))
     body = fn_body(unit, "environment_data_home")
     install = tight(fn_body(unit, "install_data_home"))
-    ok = (has_abs_filter(body, "XDG_DATA_HOME") and has_abs_filter(body, "HOME")
+    trash = production_rust(read_text(root / "crates/hics-fm-backend-local/src/trash.rs"))
+    lexical = tight(fn_body(trash, "absolute_lexical"))
+    mount = tight(fn_body(unit, "mount_point_of"))
+    lexical_ok = (
+        lexical.startswith('{letabsolute=ifpath.is_absolute(){path}else{returnNone};')
+        and 'forpartinabsolute.components(){matchpart{' in lexical
+        and 'Component::ParentDir=>{parts.pop();}' in lexical
+        and 'letmutout=PathBuf::from("/");forpartinparts{out.push(part);}Some(out)}' in lexical
+        and 'letpath=absolute_lexical(path)?;' in mount
+    )
+    ok = (lexical_ok and has_abs_filter(body, "XDG_DATA_HOME") and has_abs_filter(body, "HOME")
           and 'if!path.is_absolute()||' in install and 'returnErr(' in install
           and install.index('returnErr(') < install.find('DATA_HOME.set(path)')
           and 'DATA_HOME.get().cloned()' in fn_body(unit, "data_home"))
@@ -955,7 +965,7 @@ def check_trash_paths(root: Path, report: Report) -> None:
         "REQ-ENG-034", "trash-data-home-absolute", ok,
         f"{rel}: data_home uses XDG_DATA_HOME only when non-empty and absolute, "
         f"and falls back to HOME only when HOME is non-empty and absolute",
-        f"{rel}: data_home absolute filter missing: body_len={len(body)} "
+        f"{rel}: data_home absolute filter missing: lexical_ok={lexical_ok} body_len={len(body)} "
         f"xdg_data_home={has_abs_filter(body, 'XDG_DATA_HOME')} "
         f"home={has_abs_filter(body, 'HOME')}",
     )
@@ -1033,9 +1043,12 @@ def check_storage_env(root: Path, report: Report) -> None:
         and pinned_root(dict(production_files(root)))
     )
     agent_ok = (
-        "SSH_AUTH_SOCK" in agent
-        and 'if!std::path::Path::new(&socket).is_absolute(){returnErr(crate::StorageError::Agent);}' in tight(agent)
-        and agent.find("is_absolute()") < agent.find("AgentClient::connect_env")
+        agent.count('"SSH_AUTH_SOCK"') == 1
+        and "connect_env" not in agent
+        and agent.count("AgentClient::connect_uds") == 1
+        and ('letsocket=std::env::var_os("SSH_AUTH_SOCK").ok_or(crate::StorageError::Agent)?;'
+             'if!std::path::Path::new(&socket).is_absolute(){returnErr(crate::StorageError::Agent);}'
+             'letmutagent=AgentClient::connect_uds(socket).await') in tight(agent)
     )
     known_ok = (
         trust_roots(root, hosts)
@@ -1103,6 +1116,8 @@ def check_qt_env_paths(root: Path, report: Report) -> None:
     search = production_rust(read_text(root / "crates/hics-fm-search/src/profile.rs"))
     mounted = production_rust(read_text(root / "crates/hics-fm-backend-local/src/mounted_read/properties.rs"))
     state = fn_body(profile, "from_environment")
+    gvfs_inner = tight(fn_body(gvfs, "open_inner"))
+    gui = tight(fn_body(app, "run_gui"))
     views = tight(fn_body(view_store, "views_path"))
     conditions = {
         "profile": (
@@ -1138,9 +1153,13 @@ def check_qt_env_paths(root: Path, report: Report) -> None:
         ),
         "gvfs::open": (
             'open_inner(input, cx)' in fn_body(gvfs, "open")
-            and "XDG_RUNTIME_DIR" in fn_body(gvfs, "open_inner")
-            and 'if!root.is_absolute(){returnErr(StorageError::NoBridge);}' in tight(fn_body(gvfs, "open_inner"))
-            and 'path.parent()!=Some(Path::new(&root).join("gvfs").as_path())' in tight(fn_body(gvfs, "open_inner"))
+            and gvfs_inner.count('"XDG_RUNTIME_DIR"') == 1
+            and ('letroot=std::path::PathBuf::from('
+                 'std::env::var_os("XDG_RUNTIME_DIR").ok_or(StorageError::NoBridge)?,);'
+                 'if!root.is_absolute(){returnErr(StorageError::NoBridge);}'
+                 'letpath=Path::new(OsStr::from_bytes(bytes));'
+                 'ifpath.parent()!=Some(Path::new(&root).join("gvfs").as_path())'
+                 '||path.file_name().is_none(){returnErr(StorageError::NoBridge);}') in gvfs_inner
         ),
         "model::home_location": (
             "HOME" in fn_body(navigation, "home_location")
@@ -1155,8 +1174,13 @@ def check_qt_env_paths(root: Path, report: Report) -> None:
             and "path.is_absolute()" in compact(fn_body(preview, "helper_path"))
         ),
         "app::run_gui": (
-            "HICS_FM_SMOKE_OUTPUT" in fn_body(app, "run_gui")
-            and "is_absolute()" in compact(fn_body(app, "run_gui"))
+            gui.count('"HICS_FM_SMOKE_OUTPUT"') == 1
+            and gui.count("hics_fm_qt::smoke(") == 1
+            and ('letoutput=std::env::var("HICS_FM_SMOKE_OUTPUT")?;'
+                 'if!std::path::Path::new(&output).is_absolute(){'
+                 'returnErr("smokeoutputmustbeabsolute".into());}'
+                 'letexpected=std::env::var("HICS_FM_EXPECTED_ROWS")?.parse::<i32>()?;'
+                 'hics_fm_qt::smoke(pinned,&QString::from(&output),expected)') in gui
         ),
     }
     failed = [name for name, ok in conditions.items() if not ok]
@@ -1262,6 +1286,17 @@ def root_mutations(root: Path, files: dict[str, str]) -> list[str]:
     from unittest.mock import patch
     failed = []
     for check, unit, guard, replacement in (
+        (check_trash_paths, 'backend-local/src/trash.rs', 'if path.is_absolute() { path }', 'if true { path }'),
+        (check_trash_paths, 'backend-local/src/trash.rs', 'let mut out = PathBuf::from("/");', 'let mut out = PathBuf::from(".");'),
+        (check_trash_paths, 'backend-local/src/trash/location.rs', 'absolute_lexical(path)?', 'path.to_path_buf()'),
+        (check_storage_env, 'storage/src/native/auth.rs', 'connect_uds(socket)', 'connect_env()'),
+        (check_storage_env, 'storage/src/native/auth.rs', 'let socket =', 'let _ = std::env::var_os("SSH_AUTH_SOCK"); let socket ='),
+        (check_qt_env_paths, 'qt/src/gvfs.rs', 'if !root.is_absolute()', 'if true'),
+        (check_qt_env_paths, 'qt/src/gvfs.rs', 'let root = std::path::PathBuf::from(',
+         'let _ = std::env::var_os("XDG_RUNTIME_DIR"); let root = std::path::PathBuf::from('),
+        (check_qt_env_paths, 'app/src/main.rs', 'if !std::path::Path::new(&output).is_absolute()', 'if false'),
+        (check_qt_env_paths, 'app/src/main.rs', 'let output = std::env::var("HICS_FM_SMOKE_OUTPUT")?',
+         'let _ = std::env::var("HICS_FM_SMOKE_OUTPUT"); let output = std::env::var("HICS_FM_SMOKE_OUTPUT")?'),
         (check_cache_dir, 'backend-local/src/thumbnail_io.rs', '!base.is_absolute()', 'false'),
         (check_mime_paths, 'backend-local/src/mime.rs', 'Path::new(dir).is_absolute()', 'true'),
         (check_trash_paths, 'backend-local/src/trash/location.rs', '!path.is_absolute()', 'false'),
@@ -1281,7 +1316,7 @@ def root_mutations(root: Path, files: dict[str, str]) -> list[str]:
         with patch.dict(globals(), read_text=lambda p: edited if p == path else reader(p)):
             check(root, result)
         if edited == original or result.failures != 1:
-            failed.append(unit)
+            failed.append(f"{unit}: {guard}")
     for check, unit, guard in (
         (home_consumers, 'qt/src/places', 'view_store::path_uri(home).is_some()'),
         (home_consumers, 'qt/src/view_store/locations', 'home.as_bytes().to_vec()'),
@@ -1294,7 +1329,7 @@ def root_mutations(root: Path, files: dict[str, str]) -> list[str]:
         key = f'crates/hics-fm-{unit}.rs'
         altered = files.get(key, '').replace(guard, 'true')
         if altered == files.get(key) or check({**files, key: altered}):
-            failed.append(unit)
+            failed.append(f"{unit}: {guard}")
     return failed
 
 
@@ -1343,7 +1378,7 @@ def self_tests(root: Path, report: Report) -> None:
         "SELF-TEST", "absolute-guard-oracle",
         good_count == 1 and not good_guard
         and bad_count == 1 and len(bad_guard) == 1 and not root_errors,
-        "17 validation mutations rejected; "
+        "26 validation mutations rejected; "
         "an env root guarded through a transitive helper passes; the same root "
         "without a guard or a guarded caller is rejected",
         f"root_errors={root_errors} good_count={good_count} good_findings={good_guard} "

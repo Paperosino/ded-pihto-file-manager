@@ -523,7 +523,7 @@ async fn exercise() -> TestResult {
         write_key(&key)?;
         return bridge_case(&url).await;
     }
-    let socket = home.join("agent.sock");
+    let socket = agent_address(&home);
     assert_eq!(std::env::var_os("SSH_AUTH_SOCK").as_deref(), Some(socket.as_os_str()));
     let mut agent = keys::agent::client::AgentClient::connect_uds(socket).await?;
     let digest = key.public_key().fingerprint(keys::HashAlg::Sha256).to_string();
@@ -871,6 +871,13 @@ async fn exercise() -> TestResult {
     Ok(())
 }
 
+// Preserve a UTF-8 bind address for ssh-agent's textual startup message.
+// Use a byte-valued alias for the actual client, including reconnects.
+fn agent_address(home: &std::path::Path) -> std::path::PathBuf {
+    use std::os::unix::ffi::OsStrExt;
+    home.join(std::ffi::OsStr::from_bytes(b"agent-\xff.sock"))
+}
+
 fn main() -> TestResult {
     hics_fm_storage::StoragePaths::from_environment()?.install()?;
     if std::env::var_os("HICS_ISOLATED_SFTP").is_some() {
@@ -887,6 +894,8 @@ fn main() -> TestResult {
     std::fs::create_dir(root.path().join(".ssh"))?;
     std::fs::File::create_new(root.path().join(".sftp-test"))?;
     let socket = root.path().join("agent.sock");
+    let address = agent_address(root.path());
+    std::os::unix::fs::symlink(&socket, &address)?;
     let mut agent = std::process::Command::new("ssh-agent")
         .arg("-D")
         .arg("-a")
@@ -901,7 +910,7 @@ fn main() -> TestResult {
         return Err("agent startup failed".into());
     }
     let output = std::process::Command::new(std::env::current_exe()?)
-        .env("SSH_AUTH_SOCK", socket)
+        .env("SSH_AUTH_SOCK", address)
         .env("HOME", root.path())
         .env("XDG_DATA_HOME", root.path().join("data"))
         .env("HICS_ISOLATED_SFTP", "1")

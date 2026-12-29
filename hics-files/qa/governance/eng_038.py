@@ -790,6 +790,19 @@ def hics_catalog(path: Path) -> dict[str, tuple[str, dict]] | None:
     return None
 
 
+def move_routes_ok(messages: str) -> bool:
+    """Check each key against its own translated template and diagnostic."""
+    for key, source in (("move_partial", "The move is incomplete: %1"),
+                        ("move_refused", "The move was refused: %1")):
+        condition = (r'\bif\s*\(\s*key\s*==\s*QLatin1String\("' + key + r'"\)\s*\)')
+        if len(re.findall(condition, messages)) != 1:
+            return False
+        expected = 'return tr("' + source + '").arg(parts.value(0));'
+        if not re.search(condition + r'\s*\{\s*' + re.escape(expected) + r'\s*\}', messages):
+            return False
+    return True
+
+
 def check_message_catalog_routing(root: Path, report: Report) -> None:
     model_path = root / "crates" / "hics-fm-qt" / "src" / "model.rs"
     model = strip_rust_comments(read_text(model_path))
@@ -848,6 +861,7 @@ def check_message_catalog_routing(root: Path, report: Report) -> None:
     for match in re.finditer(r'key\s*==\s*QLatin1String\("([^"]+)"\)', messages):
         handler_keys.add(match.group(1))
     missing_codes = sorted(set(code_values) - handler_keys)
+    move_ok = move_routes_ok(messages)
 
     en = hics_catalog(root / "i18n" / "hics-files_en.ts")
     ru = hics_catalog(root / "i18n" / "hics-files_ru.ts")
@@ -876,6 +890,7 @@ def check_message_catalog_routing(root: Path, report: Report) -> None:
         and context_ok
         and fallback_ok
         and not cyrillic_messages
+        and move_ok
         and not missing_codes
         and catalog_ok
         and len(message_literals) >= 40
@@ -893,7 +908,7 @@ def check_message_catalog_routing(root: Path, report: Report) -> None:
         f"message_fn={message_fn_ok} bridge={bridge_ok} context={context_ok} "
         f"fallback={fallback_ok} message_literals={len(message_literals)} "
         f"cyrillic_in_cpp={cyrillic_messages[:5]} missing_codes={missing_codes[:10]} "
-        f"catalog_missing={catalog_missing[:10]}",
+        f"move_routes={move_ok} catalog_missing={catalog_missing[:10]}",
     )
 
 
@@ -937,6 +952,15 @@ def self_tests(report: Report) -> None:
         "qsTr English QML passes; a raw Cyrillic QML string is rejected",
         f"good={qml_literal_cyrillic(good_qml)} bad={qml_literal_cyrillic(bad_qml)}",
     )
+    routes = (
+        'if (key == QLatin1String("move_partial")) { return tr("The move is incomplete: %1").arg(parts.value(0)); }'
+        'if (key == QLatin1String("move_refused")) { return tr("The move was refused: %1").arg(parts.value(0)); }'
+    )
+    swapped = routes.replace("move_partial", "temp").replace("move_refused", "move_partial").replace("temp", "move_refused")
+    route_controls = move_routes_ok(routes) and not any(move_routes_ok(mutant) for mutant in (
+        swapped, routes + routes, routes.replace("value(0)", "value(1)", 1),
+        routes.replace("tr(", "QStringLiteral(", 1),
+    ))
     good_cpp = 'QString a = tr("Could not open");'
     bad_cpp = 'QString a = tr("Не удалось открыть");'
     good_cpp_literals = cpp_translation_literals(good_cpp)
@@ -946,11 +970,11 @@ def self_tests(report: Report) -> None:
         len(good_cpp_literals) == 1
         and len(bad_cpp_literals) == 1
         and not cpp_translation_cyrillic(good_cpp)
-        and bool(cpp_translation_cyrillic(bad_cpp)),
+        and bool(cpp_translation_cyrillic(bad_cpp)) and route_controls,
         "an English tr() source is counted and passes; Russian source inside tr() is "
         "counted and rejected",
         f"good={cpp_translation_cyrillic(good_cpp)} bad={cpp_translation_cyrillic(bad_cpp)} "
-        f"good_count={len(good_cpp_literals)} bad_count={len(bad_cpp_literals)}",
+        f"move_controls={route_controls} good_count={len(good_cpp_literals)} bad_count={len(bad_cpp_literals)}",
     )
 
 

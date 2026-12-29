@@ -69,7 +69,8 @@ pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) ->
     if !std::path::Path::new(&socket).is_absolute() {
         return Err(crate::StorageError::Agent);
     }
-    let mut agent = AgentClient::connect_env().await.map_err(|_| crate::StorageError::Agent)?;
+    let mut agent =
+        AgentClient::connect_uds(socket).await.map_err(|_| crate::StorageError::Agent)?;
     let identities = agent.request_identities().await.map_err(|_| crate::StorageError::Agent)?;
     for identity in identities {
         let AgentIdentity::PublicKey { key, .. } = identity else { continue };
