@@ -3,6 +3,7 @@ import collections
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import time
@@ -132,6 +133,94 @@ def alerts(rows):
     return [r for r in rows if r["kind"] in ("missing","branch-mismatch","unregistered-team")
             or "error" in r or (r["kind"]=="integrated" and
                                (r.get("changes") or r.get("ahead") or r.get("ignored")))]
+
+
+def deliveries(repo, states):
+    """Reconstruct receipts without reading working copies or changing Git."""
+    rows, seen, gaps = [], {}, []
+    for state in states:
+        wave = state["plan"]["wave"]
+        tasks = {item["role"]: item["ids"] for item in state["plan"]["tasks"]}
+        history = events(state)
+        submitted = {(e["role"], e["sha"]) for e in history if e["kind"] == "submitted"}
+        for role, sha in state["submitted"].items():
+            if (role, sha) not in submitted:
+                gaps.append([wave, role, "missing submission receipt", sha])
+                history.append(dict(kind="submitted", role=role, sha=sha))
+        finished = {e.get("evidence") for e in history if e["kind"] == "verify"}
+        for e in history:
+            if e["kind"] == "verify-start" and e["evidence"] not in finished:
+                gaps.append([wave, "interrupted verification", e["evidence"]])
+            if e["kind"] != "submitted":
+                continue
+            role, sha = e["role"], e["sha"]
+            key = f"{wave}/{role}/{sha}"
+            tip = state.get("integrated")
+            digest = e.get("patch")
+            try:
+                if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", sha):
+                    raise ValueError("invalid revision")
+                actual = patch_digest(repo, sha)
+            except (ValueError, subprocess.CalledProcessError):
+                gaps.append([key, "unavailable submission"])
+                rows.append(dict(id=key, base=state["base"], source=sha, ids=tasks.get(role, []),
+                                 patch=None, duplicate_of=None, target=tip,
+                                 decision=state.get("review"), status="unresolved"))
+                continue
+            if digest and digest != actual:
+                gaps.append([key, "changed submission digest"])
+            digest = actual
+            duplicate = seen.setdefault(digest, key)
+            if (role, sha) not in state["submitted"].items():
+                latest = state["submitted"].get(role)
+                if not latest or not ancestor(repo, sha, latest):
+                    gaps.append([key, "orphan submission"])
+            linked = False
+            if tip:
+                if not ancestor(repo, sha, tip) or not ancestor(repo, tip, "HEAD"):
+                    gaps.append([key, "missing from integrated history"])
+                else:
+                    linked = True
+                if not state.get("review"):
+                    gaps.append([key, "missing integration decision"])
+            rows.append(dict(id=key, base=state["base"], source=sha, ids=tasks[role],
+                             patch=digest, duplicate_of=None if duplicate == key else duplicate,
+                             target=tip, decision=state.get("review") or state.get("parked"),
+                             status="integrated" if linked else "unresolved" if tip else "parked" if state.get("parked") else "pending"))
+        if state.get("verified"):
+            evidence = state.get("evidence")
+            if not evidence or not Path(evidence).is_dir():
+                gaps.append([wave, "missing verification directory"])
+            if state.get("verified") != state["tip"]:
+                gaps.append([wave, "stale verification"])
+        last_pass = next((e for e in reversed(history)
+                          if e["kind"] == "verify" and e["passed"]), None)
+        for event in history:
+            if event["kind"] == "verify" and event["passed"]:
+                sha = event.get("sha")
+                if not sha or not event.get("evidence"):
+                    gaps.append([wave, "legacy verification without binding"])
+                elif event is last_pass and sha == state["tip"] and (state.get("verified") != sha or
+                                             state.get("evidence") != event["evidence"]):
+                    gaps.append([wave, "unregistered verification", event["evidence"]])
+    return dict(deliveries=rows, gaps=gaps)
+
+
+def patch_digest(repo, sha):
+    # Stable across commits with different metadata. Never auto-merge a match.
+    delta = git(repo, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+                "--binary", "--full-index", sha + "^", sha)
+    return hashlib.sha256(delta).hexdigest()
+
+
+def ancestor(repo, earlier, later):
+    try:
+        git(repo, "merge-base", "--is-ancestor", earlier, later)
+    except subprocess.CalledProcessError as error:
+        if error.returncode in (1, 128):
+            return False
+        raise
+    return True
 
 
 def stats(repo,state):

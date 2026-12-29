@@ -1,5 +1,6 @@
 """Offline regression tests. All Git operations use a disposable fixture repository."""
 import argparse
+import os
 import copy
 from pathlib import Path
 import tempfile
@@ -10,6 +11,7 @@ from unittest.mock import patch
 import agent_team as team
 import dsh_team
 
+SCRATCH=os.environ.get("HICS_TEAM_TEST_DISK","/var/tmp")
 KEY="REQ-OPS-020"
 PLAN={"wave":"sample","cases":["VIEWS"],"tasks":[dict(
     role=role,ids=[KEY],files=[path] if path else [],goal="Check the isolated product slice",
@@ -65,24 +67,24 @@ class Team(unittest.TestCase):
             with patch.object(team,"resources",return_value=dict(fs=fs,freeGiB=disk,availableGiB=ram)):
                 with self.assertRaises(ValueError):
                     team.budget(Path("."))
-        team.disk("/var/tmp")
-        with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
+        team.disk(SCRATCH)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as tmp:
             with team.lock(Path(tmp)/"lease"):
                 with self.assertRaisesRegex(ValueError,"busy"):
                     with team.lock(Path(tmp)/"lease"):
                         self.fail("double lease")
 
     def test_command_exit_and_exclusive_output(self):
-        team.disk("/var/tmp")
-        with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
+        team.disk(SCRATCH)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as tmp:
             root=Path(tmp)
             with self.assertRaisesRegex(ValueError,"exit 13"):
                 team.execute(team.PY+["-c","raise SystemExit(13)"],root,root,{},seconds=10)
             self.assertTrue((root/"0.log").exists())
 
     def test_fixture_worktrees(self):
-        team.disk("/var/tmp")
-        with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
+        team.disk(SCRATCH)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as tmp:
             repo=Path(tmp)/"main"
             repo.mkdir()
             team.git(repo,"init","-q","-b","main")
@@ -140,6 +142,21 @@ class Team(unittest.TestCase):
                     path.write_text("test\n")
                     team.submit(state,role)
                 candidate=team.collect(state,lambda:None)
+                receipts=team.monitor.deliveries(repo,[state])
+                self.assertEqual(len(receipts["deliveries"]),3)
+                self.assertEqual(receipts["gaps"],[])
+                self.assertTrue(all(r["status"]=="pending" and r["ids"]==[KEY]
+                                    for r in receipts["deliveries"]))
+                replay=copy.deepcopy(state)
+                replay["plan"]["wave"]="replay"
+                rows=team.monitor.deliveries(repo,[state,replay])["deliveries"]
+                self.assertEqual([r["duplicate_of"] for r in rows[3:]],[r["id"] for r in rows[:3]])
+                replay["dir"]=str(Path(state["dir"])/"no-receipts")
+                replay["submitted"]["engine"]="a"*40
+                missing=team.monitor.deliveries(repo,[replay])
+                self.assertEqual(len(missing["deliveries"]),3)
+                self.assertTrue(any(r["status"]=="unresolved" for r in missing["deliveries"]))
+                self.assertEqual(len(missing["gaps"]),4)
                 team.pulse(state)
                 self.assertEqual(len(state["pulse"]),3)
                 args=argparse.Namespace(reviewed=state["tip"],apply=True,findings="independent fixture examined on candidate")
@@ -178,6 +195,14 @@ class Team(unittest.TestCase):
                 (repo/"unrelated").unlink()
                 team.integrate(state,args)
                 self.assertEqual(team.head(repo),team.head(candidate))
+                report=team.monitor.deliveries(repo,[state])
+                self.assertEqual(report["gaps"],[])
+                self.assertEqual({r["target"] for r in report["deliveries"]},{team.head(repo)})
+                team.monitor.record(state,"verify-start",sha=state["tip"],evidence=str(run))
+                with self.assertRaisesRegex(ValueError,"interrupted verification"):
+                    team.cleanup(state,lambda: None)
+                team.monitor.record(state,"verify",sha=state["tip"],evidence=str(run),passed=True)
+                self.assertEqual(team.monitor.deliveries(repo,[state])["gaps"],[])
                 dirty=team.lane(state,"ui")/"hics-files/late"
                 dirty.write_text("not merged")
                 self.assertEqual(team.monitor.alerts(team.monitor.inventory(repo,[state]))[0]["different"],["hics-files/late"])
@@ -196,6 +221,18 @@ class Team(unittest.TestCase):
                 self.assertEqual(report["files"],3)
                 self.assertEqual(report["counts"]["submitted"],4)
                 self.assertEqual(report["counts"]["ended"],5)
+                team.monitor.record(state,"verify",passed=True,sha=state["tip"],evidence=str(run))
+                stale=copy.deepcopy(state)
+                stale.pop("evidence")
+                with self.assertRaisesRegex(ValueError,"unresolved deliveries"):
+                    team.cleanup(stale,lambda:None)
+                self.assertTrue(candidate.exists())
+                receipt=team.monitor.deliveries(repo,[state])
+                self.assertFalse(receipt["gaps"])
+                self.assertEqual(len(receipt["deliveries"]),4)
+                for entry in receipt["deliveries"]:
+                    self.assertEqual(entry["target"],team.head(repo))
+                    self.assertEqual(entry["decision"],args.findings)
                 team.cleanup(state,lambda:None)
                 self.assertTrue(state["closed"])
                 self.assertEqual(team.git(repo,"worktree","list","--porcelain").count("worktree "),1)

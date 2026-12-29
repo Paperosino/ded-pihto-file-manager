@@ -285,7 +285,8 @@ def submit(state,role):
     if role in state["merged"]:
         state["merged"].remove(role)
     state["submitted"][role]=head(path)
-    monitor.record(state,"submitted",role,sha=head(path),files=len(changes))
+    monitor.record(state,"submitted",role,sha=head(path),files=len(changes),
+                   patch=monitor.patch_digest(path,head(path)))
     check_changes(state,role)
 
 
@@ -401,6 +402,8 @@ def integrate(state,args):
 def cleanup(state,save_state):
     require(state.get("integrated")==state["tip"],"never clean an unintegrated wave")
     git(REPO,"merge-base","--is-ancestor",state["tip"],"HEAD")
+    receipts=monitor.deliveries(REPO,[state])
+    require(not receipts["gaps"],f"unresolved deliveries: {receipts['gaps']}")
     leftovers=monitor.alerts(monitor.inventory(REPO,[state]))
     require(not [item for item in leftovers if item["kind"]!="unregistered-team"],
             "leftovers detected; inspect inventory before cleanup")
@@ -431,6 +434,7 @@ def main():
         sub.add_parser(action)
     sub.add_parser("inventory").add_argument("--strict",action="store_true")
     sub.add_parser("stats")
+    sub.add_parser("deliveries").add_argument("--strict",action="store_true")
     for action in ("prepare","dispatch"):
         sub.choices[action].add_argument("--standard",action="store_true",help="emit guarded Standard subagent arguments")
     sub.choices["prepare"].add_argument("--ack-unmanaged")
@@ -473,6 +477,14 @@ def main():
         alerts=monitor.alerts(rows)
         checksum=hashlib.sha256(json.dumps(alerts,sort_keys=True).encode()).hexdigest() if alerts else None
         return dict(worktrees=rows,alerts=len(alerts),fingerprint=checksum)
+    if action=="deliveries":
+        with lock(control/"state.lock"):
+            report=monitor.deliveries(REPO,states())
+        print(json.dumps(report,ensure_ascii=False,indent=2))
+        if args.strict and (report["gaps"] or any(row["status"]!="integrated"
+                                                for row in report["deliveries"])):
+            raise ValueError("unresolved deliveries or unregistered verification")
+        return
     if action in ("stats","inventory"):
         if action=="inventory":
             data=census()
@@ -566,11 +578,13 @@ def main():
                 run=Path(tempfile.mkdtemp(prefix="evidence-",dir="/var/tmp/dpfm"))
                 print("Evidence:",run,flush=True)
                 started=time.monotonic()
+                monitor.record(state,"verify-start",sha=state["tip"],evidence=str(run))
                 try:
                     verify(state,run)
                 finally:
                     monitor.record(state,"verify",seconds=round(time.monotonic()-started,2),
-                                   passed=state.get("verified")==state["tip"])
+                                   passed=state.get("verified")==state["tip"],
+                                   sha=state["tip"],evidence=str(run))
                 print("VERIFIED",state["verified"])
         elif action=="audit":
             require(len(state["merged"])==len(state["lanes"])-1 and
