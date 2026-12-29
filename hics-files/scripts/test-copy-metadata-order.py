@@ -24,6 +24,8 @@ def trace(journal: Path, args: list[str]) -> tuple[list[str], str]:
     env = dict(os.environ)
     env.update({
         "HOME": str(journal.parent),
+        "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=" + str(journal.parent / "no-system-bus"),
+        "DBUS_SESSION_BUS_ADDRESS": "unix:path=" + str(journal.parent / "no-session-bus"),
         "XDG_STATE_HOME": str(journal.parent / "state"),
         "XDG_CACHE_HOME": str(journal.parent / "cache"),
     })
@@ -31,7 +33,7 @@ def trace(journal: Path, args: list[str]) -> tuple[list[str], str]:
         (journal.parent / sub).mkdir(parents=True, exist_ok=True)
     log = journal.parent / "copy.trace"
     result = subprocess.run(
-        ["strace", "-qq", "-f", "-yy", "-s", "4096", "-e", "trace=execve,fchown,fchmod,fsetxattr,utimensat", "-o", str(log), str(cli), *args],
+        ["strace", "-qq", "-f", "-yy", "-s", "4096", "-e", "trace=execve,execveat,connect,fchown,fchmod,fsetxattr,utimensat", "-o", str(log), str(cli), *args],
         env=env, capture_output=True, text=True, timeout=30,
     )
     return result.stdout.splitlines(), result.stderr, log.read_text()
@@ -42,6 +44,12 @@ def events(trace_text: str, names: tuple[str, ...]) -> list[str]:
 
 
 def require_copy_helper(text, calls):
+    launches = events(text, ("execve", "execveat"))
+    expect_equal(len(launches), 2, case="only CLI and fd helper may execute")
+    attempts = events(text, ("connect",))
+    fixture_check(not any("no-system-bus" in line or "no-session-bus" in line
+                          or "system_bus_socket" in line for line in attempts),
+                  invariant="copy must not request interactive authorization")
     child = calls[0].split()[0]
     fixture_check(all(line.split()[0] != child for line in calls[1:]), "==", True,
                   invariant="ownership and final mode must execute in separate processes")

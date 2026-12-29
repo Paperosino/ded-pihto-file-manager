@@ -319,8 +319,15 @@ fn mount_in_worker(
         })
         .map_err(|_| crate::StorageError::Connection)?
 }
+fn block_object(path: &str) -> bool {
+    path.strip_prefix("/org/freedesktop/UDisks2/block_devices/").is_some_and(|name| {
+        !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    })
+}
+
 fn map_error(error: glib::Error) -> crate::StorageError {
     match gio::DBusError::remote_error(&error).as_deref() {
+        Some("org.freedesktop.DBus.Error.AccessDenied") => crate::StorageError::Denied,
         Some("org.freedesktop.UDisks2.Error.DeviceBusy") => crate::StorageError::Busy,
         Some(name) if name.starts_with("org.freedesktop.UDisks2.Error.NotAuthorized") => {
             crate::StorageError::Denied
@@ -410,6 +417,9 @@ fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
         }
     }
     for (id, interfaces) in objects {
+        if !block_object(id.as_str()) {
+            continue;
+        }
         let Some(block) = interfaces.get(BLOCK) else { continue };
         let Some(filesystem) = interfaces.get(FS) else { continue };
         if ["HintIgnore", "HintSystem"]
@@ -979,6 +989,19 @@ mod tests {
         );
     }
     #[test]
+    fn mount_only_targets_a_single_block_object() {
+        let valid = "/org/freedesktop/UDisks2/block_devices/dm_2d0";
+        assert!(block_object(valid), "rejected valid UDisks2 block device {valid}");
+        for path in [
+            "/org/freedesktop/UDisks2/drives/test",
+            "/org/freedesktop/UDisks2/block_devices/",
+            "/org/freedesktop/UDisks2/block_devices/test/child",
+            "/org/freedesktop/UDisks2/block_devices/../test",
+        ] {
+            assert!(!block_object(path), "unexpected mount target {path}");
+        }
+    }
+    #[test]
     fn device_filter_and_volatile_fields() {
         for kind in [
             "proc",
@@ -1029,7 +1052,11 @@ mod tests {
             let paths = if hidden { vec![b"/media/other\0".to_vec()] } else { vec![] };
             let fs = Props::from([("MountPoints".into(), paths.to_variant())]);
             objects.insert(
-                ObjectPath::try_from(if hidden { "/hidden" } else { "/visible" })?,
+                ObjectPath::try_from(if hidden {
+                    "/org/freedesktop/UDisks2/block_devices/hidden"
+                } else {
+                    "/org/freedesktop/UDisks2/block_devices/visible"
+                })?,
                 BTreeMap::from([(BLOCK.into(), block), (FS.into(), fs)]),
             );
             let rows = volume_rows(&objects)?;

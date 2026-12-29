@@ -2,6 +2,7 @@
 from fixture_checks import fixture_check
 import os
 from pathlib import Path
+import stat
 import subprocess
 import time
 from xml.sax.saxutils import escape
@@ -14,23 +15,114 @@ ROOT = '/org/freedesktop/UDisks2'
 FS = 'org.freedesktop.UDisks2.Filesystem'
 
 
-class Volume(dbus.service.Object):
-    mounted = False
+def check_mount_request(message):
+    fixture_check(message.get_destination(), '==', 'org.freedesktop.UDisks2')
+    fixture_check(message.get_path(), '==', ROOT + '/block_devices/test')
+    fixture_check(message.get_interface(), '==', FS)
+    fixture_check(message.get_member(), '==', 'Mount')
+    fixture_check(message.get_allow_interactive_authorization(), '==', True)
+    fixture_check(message.get_no_reply(), '==', False)
 
-    def __init__(self, bus, path):
-        super().__init__(bus, ROOT + '/block_devices/test')
+
+POLKIT = 'org.freedesktop.PolicyKit1'
+AUTHORITY = POLKIT + '.Authority'
+AUTH_PATH = '/org/freedesktop/PolicyKit1/Authority'
+ACTION = 'org.freedesktop.udisks2.filesystem-mount'
+CHECK = '(sa{sv})sa{ss}us'
+
+
+class Authority(dbus.service.Object):
+    def __init__(self, udisks, volume):
+        super().__init__()
+        self.udisks = udisks
+        self.volume = volume
+        self.decisions = []
+
+    @dbus.service.method(AUTHORITY, in_signature=CHECK, out_signature='(bba{ss})',
+                         sender_keyword='sender')
+    def CheckAuthorization(self, subject, action, details, flags, token, sender=None):
+        fixture_check(sender, '==', self.udisks)
+        fixture_check(self.volume.pending is not None)
+        fixture_check(subject, '==', ('system-bus-name', {'name': self.volume.pending}))
+        fixture_check(action, '==', ACTION)
+        fixture_check(details, '==', {'device': '/dev/mock'})
+        fixture_check(flags, '==', 1)
+        fixture_check(token, '==', '')
+        fixture_check(len(self.decisions), '<', 2)
+        allowed = len(self.decisions) == 1
+        self.decisions.append((self.volume.pending, allowed))
+        return allowed, False, {}
+
+
+class Volume(dbus.service.Object):
+    def __init__(self, path):
+        super().__init__()
         self.path = path
         self.calls = []
+        self.requests = []
+        self.pending = None
+        self.mounted = False
+        self.original = self.snapshot()
 
-    @dbus.service.method(FS, in_signature='a{sv}', out_signature='s')
-    def Mount(self, options):
-        fixture_check(not options and not self.mounted)
-        if not self.calls:
-            self.calls.append('denied')
-            raise dbus.exceptions.DBusException('denied', name='org.freedesktop.UDisks2.Error.NotAuthorized')
-        self.calls.append('mount')
-        self.mounted = True
-        return str(self.path)
+    def snapshot(self):
+        item = self.path / 'test.txt'
+        fixture_check(list(self.path.iterdir()), '==', [item])
+        directory = self.path.lstat()
+        info = item.lstat()
+        fixture_check(stat.S_ISREG(info.st_mode) and info.st_size == len(b'fixture'))
+        return (directory.st_dev, directory.st_ino, directory.st_ctime_ns,
+                info.st_dev, info.st_ino, info.st_mode, info.st_ctime_ns, item.read_bytes())
+
+    def mount_points(self):
+        return [dbus.ByteArray(os.fsencode(self.path) + b'\0')] if self.mounted else []
+
+    def check_unmounted(self):
+        fixture_check(self.mount_points(), '==', [])
+        fixture_check(self.snapshot(), '==', self.original)
+
+    @dbus.service.method(FS, in_signature='a{sv}', out_signature='s', message_keyword='message',
+                         connection_keyword='connection', async_callbacks=('reply', 'fail'))
+    def Mount(self, options, reply, fail, message=None, connection=None):
+        check_mount_request(message)
+        fixture_check(not options and self.pending is None)
+        self.check_unmounted()
+        # Inject the exact remote error before a second policy consultation.
+        if self.calls == ['denied']:
+            self.calls.append('bus-denied')
+            fail(dbus.exceptions.DBusException(
+                'access denied', name='org.freedesktop.DBus.Error.AccessDenied'))
+            return
+        self.pending = message.get_sender()
+        fixture_check(self.pending and self.pending.startswith(':'))
+        self.requests.append(self.pending)
+
+        def decided(*results):
+            self.pending = None
+            try:
+                self.check_unmounted()
+                ((allowed, challenge, details),) = results
+                fixture_check(isinstance(allowed, (bool, dbus.Boolean)))
+                fixture_check(not challenge and not details)
+            except Exception as error:
+                fail(error)
+                return
+            if not allowed:
+                self.calls.append('denied')
+                fail(dbus.exceptions.DBusException(
+                    'denied', name='org.freedesktop.UDisks2.Error.NotAuthorized'))
+                return
+            self.calls.append('mount')
+            self.mounted = True
+            reply(str(self.path))
+
+        def failed(error):
+            self.pending = None
+            fail(error)
+
+        subject = ('system-bus-name', {'name': dbus.String(self.pending, variant_level=1)})
+        connection.call_async(POLKIT, AUTH_PATH, AUTHORITY, 'CheckAuthorization', CHECK,
+                              (subject, ACTION, {'device': '/dev/mock'}, 1, ''),
+                              decided, failed, timeout=3.0)
 
     @dbus.service.method(FS, in_signature='a{sv}', out_signature='')
     def Unmount(self, options):
@@ -57,7 +149,7 @@ class Drive(dbus.service.Object):
 class Manager(dbus.service.Object):
     @dbus.service.method('org.freedesktop.DBus.ObjectManager', out_signature='a{oa{sa{sv}}}')
     def GetManagedObjects(self):
-        paths = [dbus.ByteArray(os.fsencode(self.volume.path) + b'\0')] if self.volume.mounted else []
+        paths = self.volume.mount_points()
         if 'eject' in self.volume.calls:
             return {}
         return {DRIVE_PATH: {DRIVE: {'Ejectable': True, 'Removable': True}}} | {ROOT + '/block_devices/' + name: {
@@ -66,7 +158,7 @@ class Manager(dbus.service.Object):
                 'HintSystem': system, 'HintIgnore': False, 'DeviceNumber': dbus.UInt64(self.volume.path.stat().st_dev),
                 'Size': dbus.UInt64(4000000000), 'IdType': 'ext4',
                 'Device': dbus.ByteArray(b'/dev/mock\0'), 'IdUUID': 'fixture', 'IdLabel': 'Test volume'},
-            FS: {'MountPoints': dbus.Array(paths, signature='ay')}}
+            FS: {'MountPoints': dbus.Array([] if system else paths, signature='ay')}}
             for name, system in [('test', False), ('system', True)]}
 
 
@@ -95,7 +187,12 @@ def run_storage(env, binary, case):
             bus = dbus.bus.BusConnection(address)
             owner = dbus.service.BusName('org.freedesktop.UDisks2', bus=bus)
             manager = Manager(owner, ROOT)
-            manager.volume = Volume(owner, case / 'home/Volume')
+            manager.volume = Volume(case / 'home/Volume')
+            manager.volume.add_to_connection(bus, ROOT + '/block_devices/test')
+            policy_bus = dbus.bus.BusConnection(address)
+            policy_owner = dbus.service.BusName(POLKIT, bus=policy_bus, do_not_queue=True)
+            authority = Authority(bus.get_unique_name(), manager.volume)
+            authority.add_to_connection(policy_owner.get_bus(), AUTH_PATH)
             drive = Drive(owner, DRIVE_PATH)
             drive.volume = manager.volume
             loop = GLib.MainLoop()
@@ -130,6 +227,10 @@ def run_storage(env, binary, case):
                 fixture_check(b'PASS network saturation: 8 reads, queued sentinel, 2 connection permits, drained' in data,
                               invariant='UDisks completed with network workers blocked')
                 print('PASS storage under network saturation')
-            fixture_check(manager.volume.calls, '==', ['denied', 'mount', 'unmount', 'unmount', 'eject'])
+            fixture_check(len(manager.volume.requests), '==', 2)
+            fixture_check(authority.decisions, '==', list(zip(manager.volume.requests, [False, True])))
+            fixture_check(manager.volume.pending is None)
+            manager.volume.check_unmounted()
+            fixture_check(manager.volume.calls, '==', ['denied', 'bus-denied', 'mount', 'unmount', 'unmount', 'eject'])
         finally:
             daemon.terminate()

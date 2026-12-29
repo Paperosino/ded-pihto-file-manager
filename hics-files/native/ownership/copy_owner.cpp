@@ -40,7 +40,7 @@ int copyOwner()
     constexpr int target = STDIN_FILENO, source = STDOUT_FILENO;
     const int destFlags = fcntl(target, F_GETFL);
     const int srcFlags = fcntl(source, F_GETFL);
-    if (destFlags < 0 || srcFlags < 0 || (destFlags & O_ACCMODE) != O_RDWR
+    if (destFlags < 0 || srcFlags < 0 || (destFlags & (O_ACCMODE | O_APPEND)) != O_RDWR
         || (srcFlags & (O_PATH | O_ACCMODE)) != O_RDONLY) return 1;
     struct stat input{}, output{};
     if (fstat(source, &input) || fstat(target, &output)) return 1 + errno;
@@ -53,6 +53,6 @@ int copyOwner()
     if (fstat(target, &after)) return 1 + errno;
     if (after.st_dev != output.st_dev || after.st_ino != output.st_ino
         || after.st_uid != input.st_uid || after.st_gid != input.st_gid
-        || after.st_nlink != output.st_nlink) return 1 + ESTALE;
+        || after.st_nlink != output.st_nlink || (after.st_mode & 07177)) return 1 + ESTALE;
     return 0;
 }

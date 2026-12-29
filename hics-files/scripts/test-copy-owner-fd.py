@@ -44,6 +44,8 @@ def exercise(binary):
             for arg in ("0", "0:0", str(target), "--recursive"):
                 require(invoke(dst, src, arg) == 1, "accepted extra argument")
             require(invoke(dst, dst) == 1 and invoke(src, dst) == 1, "wrong access modes")
+            with target.open("a+b") as append:
+                require(invoke(append, src) == 1, "append-only stage")
             with target.open("rb") as same:
                 require(invoke(dst, same) == 1, "same inode")
             os.link(target, base / "other")

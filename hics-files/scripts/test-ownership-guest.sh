@@ -9,7 +9,7 @@ base=${HICS_OWNERSHIP_BUILD:?set private ownership build directory}
 [[ $base =~ ^/var/tmp/dpfm/ownership-[a-zA-Z0-9_-]+$ && -O $base && $(realpath "$base") == "$base" ]]
 [[ $EUID != 0 && $TMPDIR == "$base/tmp" && $(realpath "$TMPDIR") == "$TMPDIR" && -O $TMPDIR ]]
 [[ $(findmnt -T "$base" -no FSTYPE) == btrfs && -r /dev/kvm && -w /dev/kvm ]]
-[[ $# == 0 || ( $# == 1 && $1 =~ ^--(gui|gui-partial|revoke|accounts)$ ) ]] || exit 2
+[[ $# == 0 || ( $# == 1 && $1 =~ ^--(gui|gui-partial|revoke|accounts|system-copy)$ ) ]] || exit 2
 out=${OWNERSHIP_OUTPUT:-$base}
 [[ $out == "$base" || ( $out =~ ^"$base"/tmp/ci-[[:alnum:]_]{8}$ &&
      -d $out && -O $out && $(realpath "$out") == "$out" && $(stat -c %a "$out") == 700 ) ]]
@@ -38,6 +38,17 @@ result=$out/guest.log
 size=768M
 memory=384
 plugins=()
+if [[ ${1:-} == --system-copy ]]; then
+    result=$out/guest-system-copy.log
+    for suffix in .log -denied.jsonl -allowed.jsonl -revoked.jsonl -payload; do
+        artifact=${result%.log}$suffix
+        [[ ! -e $artifact && ! -L $artifact ]] || exit 1
+    done
+    size=1536M
+    cp "$base/debug/hics-fm-cli" "$r/usr/bin/"
+    sha256sum "$r/usr/bin/hics-fm-cli"
+    cp -L /usr/bin/{sync,cmp} "$r/usr/bin/"
+fi
 if [[ ${1:-} == --accounts ]]; then
     result=$out/guest-accounts.log
     touch "$r/accounts-mode"
@@ -112,6 +123,9 @@ if [[ ${1:-} == --gui || ${1:-} == --gui-partial ]]; then
     cp scripts/ownership-guest/gui-exercise "$r/exercise"
     cp /usr/bin/sync "$r/usr/bin/"
 fi
+if [[ ${1:-} == --system-copy ]]; then
+    cp scripts/ownership-guest/system-copy "$r/exercise"
+fi
 chmod -R a+rX "$r"
 chmod 755 "$r"/{init,exercise,session}
 mkfs.ext4 -q -F -N 225000 -d "$r" "$work/disk" "$size"
@@ -132,6 +146,16 @@ if [[ ${1:-} == --gui || ${1:-} == --gui-partial ]]; then
     mv "$work/gui.png" "${result%.log}.png"
     python3 -B scripts/ownership-guest/test_gui_verify.py "$result" "${checks[@]}"
     python3 -B scripts/ownership-guest/gui_verify.py "$result" "${checks[@]}"
+elif [[ ${1:-} == --system-copy ]]; then
+    for name in denied allowed revoked; do
+        debugfs -R "dump /root/$name.jsonl $work/$name.jsonl" "$work/disk"
+    done
+    debugfs -R "dump /etc/hics-copy-test/new $work/payload" "$work/disk"
+    python3 -B scripts/ownership-guest/system_copy_verify.py "$result" "$work"
+    mv "$work/payload" "${result%.log}-payload"
+    for name in denied allowed revoked; do
+        mv "$work/$name.jsonl" "${result%.log}-$name.jsonl"
+    done
 elif [[ ${1:-} == --revoke ]]; then
     python3 -B scripts/ownership-guest/revoke_verify.py "$result"
 elif [[ ${1:-} == --accounts ]]; then

@@ -47,9 +47,7 @@ fn eligible(objects: &Objects, event: &Arrival) -> Option<()> {
 /// # Errors
 /// Returns a device or authorization error on a failed D-Bus request.
 pub fn mount(event: &Arrival, cancel: &Cancellable) -> Result<()> {
-    if !event.path.starts_with("/org/freedesktop/UDisks2/block_devices/")
-        || !gio::dbus_is_unique_name(&event.sender)
-    {
+    if !super::block_object(&event.path) || !gio::dbus_is_unique_name(&event.sender) {
         return Err(StorageError::Invalid);
     }
     let bus = gio::bus_get_sync(gio::BusType::System, Some(cancel))
