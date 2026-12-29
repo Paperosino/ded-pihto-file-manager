@@ -43,9 +43,12 @@ def manifest():
             raise ValueError(f"Changed §13 row {i}: {row}")
     # Moving coverage into EXCEPTIONS requires a deliberate review. A count
     # alone would accept a swap between a tested row and an unrelated gap.
-    approved = {71}
+    approved = set()
     gaps = {i: reason for i, (_, kind, reason) in cases.items() if kind == "gap"}
     validate_gaps(gaps, approved)
+    for i, stage in DEDICATED.items():
+        if cases[i][1:] != ("route", stage):
+            raise ValueError(f"{i}: missing dedicated application stage")
     return cases
 
 
@@ -216,6 +219,7 @@ def run(cases):
         raise RuntimeError("\n".join(failures + messages))
 
 
+DEDICATED = {71: "keyboard-terminal"}
 ROUTES = {
     4: ("split/across", "split/split.log", "PASS split Enter and Return open across with source focus"),
     14: ("navigation/modes", "navigation/preview.log", "PASS paste modes cancel copy focus"),
@@ -283,7 +287,7 @@ def check_confirmation(directory):
 
 def check_routes(cases, directory, basic):
     actual = {i: result for i, (_, kind, result) in cases.items() if kind == "route"}
-    if actual != {i: spec[0] for i, spec in ROUTES.items()}:
+    if actual != ({i: spec[0] for i, spec in ROUTES.items()} | DEDICATED):
         raise ValueError("Unexpected route coverage")
     if not basic:
         check_preview(directory)
@@ -337,7 +341,7 @@ def qt_marker(cases):
     count = sum(kind not in ("gap", "route") for _, kind, _ in cases.values())
     gaps = sum(kind == "gap" for _, kind, _ in cases.values())
     keys = sum(kind not in ("gap", "route") for _, _, kind, _ in gestures(cases))
-    return f"PASS §13 isolated Qt rows={count}, keys={keys}, separate application rows={len(ROUTES)}, exceptions={gaps}"
+    return f"PASS §13 isolated Qt rows={count}, keys={keys}, separate application rows={len(ROUTES)}, dedicated=71, exceptions={gaps}"
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 """Independent mouse/keyboard parity audit for REQ-KBD-001 and REQ-KBD-131.
 
 The audit reads all QML files under qml/Hics/Files (the inventory currently
-contains 67 files), extracts pointer/menu/dialog handlers, and matches their
+contains 68 files), extracts pointer/menu/dialog handlers, and matches their
 targets against keyboard routes declared in QML:
 
 * ActionRegistry action keys and the command-palette route (Ctrl+Shift+P /
@@ -33,6 +33,7 @@ Exit:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from collections import Counter
@@ -41,8 +42,8 @@ from pathlib import Path
 
 QML_DIR = Path("qml/Hics/Files")
 EXCEPTIONS_FILE = Path("tests/keyboard/EXCEPTIONS.md")
-EXPECTED_QML_FILES = 67
-EXPECTED_EXCEPTIONS = 1
+INVENTORY = Path("tooling/qml-members-v1.json")
+EXPECTED_EXCEPTIONS = 0
 
 KEYWORDS = {
     "if", "for", "while", "switch", "catch", "function", "return", "typeof",
@@ -149,7 +150,6 @@ DIALOG_STANDARD_METHODS = {
 # The first entry is used by the self-test; the remaining entries cover the
 # concrete QML spellings found in the current tree.
 EXCEPTION_METHODS: dict[int, tuple[str, ...]] = {
-    71: ("terminalPanel", "showTerminal", "toggleTerminal"),
 }
 
 
@@ -1217,6 +1217,14 @@ Item {
         f"conditional={sorted(conditional_targets)}",
     )
 
+    # Exercise gap detection even when all production rows have tests.
+    probe = ExceptionRow(-1, "dummy", "self-test")
+    EXCEPTION_METHODS[-1] = ("dummyGap",)
+    try:
+        sample = analyze_sources({"Dummy.qml": "import QtQuick\nItem { id: root; MouseArea { onClicked: root.dummyGap() } }"}, {-1: probe})
+        check("synthetic-exception", len(sample.exception_gaps) == 1, "dummyGap")
+    finally:
+        del EXCEPTION_METHODS[-1]
     exception_failures: list[str] = []
     exception_gap_count = 0
     for number in sorted(exceptions):
@@ -1251,7 +1259,7 @@ Item {
 def format_report(analysis: Analysis, qml_count: int,
                   exceptions: dict[int, ExceptionRow],
                   root: Path) -> None:
-    print(f"QML_FILES scanned={qml_count} expected={EXPECTED_QML_FILES}")
+    print(f"QML_FILES scanned={qml_count} inventory={INVENTORY}")
     print(
         "ACTIONS "
         f"entries={analysis.entries} "
@@ -1337,10 +1345,13 @@ def load_sources(root: Path) -> dict[str, str]:
             sources[str(path.relative_to(root))] = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
             raise OSError(f"cannot read {path}: {error}") from error
-    if len(sources) < EXPECTED_QML_FILES:
-        raise FileNotFoundError(
-            f"incomplete QML inventory: {len(sources)} < {EXPECTED_QML_FILES}"
-        )
+    types = json.loads((root / INVENTORY).read_text(encoding="utf-8")).get("types")
+    if not isinstance(types, dict) or len(types) < 68:
+        raise ValueError("incomplete QML member inventory")
+    expected = {str(QML_DIR / (name + ".qml")) for name in types}
+    if set(sources) != expected:
+        raise ValueError(f"QML inventory mismatch: missing={sorted(expected - sources.keys())} "
+                         f"extra={sorted(sources.keys() - expected)}")
     return sources
 
 

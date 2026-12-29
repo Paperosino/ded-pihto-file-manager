@@ -67,7 +67,7 @@ def audit_keymap(stage, text):
         "script:keyboard-routes": ["PASS §13 application routes 105 106"],
         "script:keyboard-extended": [
             "PASS §13 application routes 4 14 15 28 29 39 60 67 70 86 87 103 104 112 97 107 113 114 116 117 122 76 96 98 99 102 45 118",
-            "PASS §13 isolated Qt rows=95, keys=103, separate application rows=30, exceptions=1"],
+            "PASS §13 isolated Qt rows=95, keys=103, separate application rows=30, dedicated=71, exceptions=0"],
     }
     if stage in expected:
         actual = [line for line in text.splitlines() if line.startswith("PASS §13")]
@@ -563,6 +563,9 @@ def audit_script(stage,text):
                           "PASS ten unsafe ZIP refusals and intact sentinel"])
     elif stage=="script:startup-orphans":
         exact_lines(text,["PASS GUI startup moved only expired journal-owned stage to trash"])
+    elif stage=="script:keyboard-controls":
+        require(text.splitlines() == ["PASS keyboard controls 5 suites"],
+                "incomplete or duplicated keyboard control summary")
     elif stage=="script:keyboard-terminal":
         require(text.splitlines() == ["PASS terminal panel visible-output cwd same-shell focus"],
                 "missing or duplicated terminal panel evidence")
@@ -1680,6 +1683,7 @@ def commands(out,binary,cases,selected,base):
         "script:startup-orphans":["bash","qa/archive-undo/startup.sh",binary,binary.with_name("hics-fm-cli"),out/"startup-orphans"],
         "script:keyboard-workflows":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-workflows","workflows"],
         "script:keyboard-functional":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-functional"],
+        "script:keyboard-controls":["bash","qa/keyboard/functional.sh",binary,out/"keyboard-controls","controls"],
         "script:keyboard-terminal":["bash","qa/keyboard/terminal-panel.sh",binary,out/"keyboard-terminal","panel"],
         "script:keyboard-extended":["bash","qa/keyboard/extended.sh",binary,out/"keyboard-extended"],
         "script:keyboard-routes":["bash","qa/keyboard/all.sh",binary,out/"keyboard-routes"],

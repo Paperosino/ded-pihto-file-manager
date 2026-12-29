@@ -2,8 +2,8 @@
 # REQ-KBD-131 §8.2. Run from hics-files under the caller's QA lock.
 set -euo pipefail
 umask 077
-if (( $# != 2 )) && [[ $# != 3 || $3 != workflows ]]; then
-    echo "usage: bash qa/keyboard/functional.sh APP OUT [workflows]" >&2
+if (( $# != 2 )) && [[ $# != 3 || $3 != workflows && $3 != controls ]]; then
+    echo "usage: bash qa/keyboard/functional.sh APP OUT [workflows|controls]" >&2
     exit 2
 fi
 app=$(realpath -e -- "$1")
@@ -37,6 +37,16 @@ run_suite() {
         exit 1
     fi
 }
+
+if [[ ${3:-} == controls ]]; then
+    run_suite acl-bits '' "PASS ACL keys "{edit,reopen}" and disk mask"
+    run_suite filter-combo '' 'PASS keyboard filter popup cancel plain glob regex fuzzy and reset'
+    run_suite search-pages '' 'PASS keyboard pointer filter case glob search pages 1000+1 focus'
+    run_suite batch-presets manage 'PASS keyboard batch-presets manage cut paste save delete reload focus and disk'
+    run_suite text-actions '' 'PASS keyboard text-actions rename palette unchanged file'
+    echo 'PASS keyboard controls 5 suites'
+    exit 0
+fi
 
 if [[ ${3:-} == workflows ]]; then
     run_suite view-more '' "PASS view-more "{secondary,glob,branch}

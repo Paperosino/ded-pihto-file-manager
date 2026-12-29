@@ -17,6 +17,16 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_controls_cannot_be_substituted_by_other_keyboard_profiles(self):
+        stage = "script:keyboard-controls"
+        self.assertIn(stage, rules.plan("REQ-KBD-001", {"criteria": []}, [])["stages"])
+        marker = "PASS keyboard controls 5 suites"
+        cli.audit_script(stage, marker)
+        for bad in ("", "PASS keyboard workflows 4 suites", "PASS keyboard functional 9 suites",
+                    marker + "\n" + marker, marker + "\nFAIL"):
+            with self.assertRaises(ValueError):
+                cli.audit_script(stage, bad)
+
     def test_isolated_directory_requires_protocol_and_stopped_server(self):
         for key in ("REQ-VFS-105", "REQ-VFS-107"):
             plan = rules.plan(key, {"criteria": []}, [])
@@ -197,7 +207,8 @@ class Oracles(unittest.TestCase):
 
     def test_terminal_panel_requires_its_own_pty_and_frame(self):
         stage = "script:keyboard-terminal"
-        self.assertIn(stage, rules.plan("REQ-KBD-001", {"criteria": []}, [])["stages"])
+        for req in ("REQ-TEST-073", "REQ-KBD-131", "REQ-KBD-001"):
+            self.assertIn(stage, rules.plan(req, {"criteria": []}, [])["stages"])
         marker = "PASS terminal panel visible-output cwd same-shell focus"
         cli.audit_script(stage, marker)
         for bad in ("", "PASS terminal external", "PASS terminal missing", "PASS terminal panel",
@@ -258,14 +269,14 @@ class Oracles(unittest.TestCase):
         for stage, markers in (
             ("script:keyboard-routes", ["PASS §13 application routes 105 106"]),
             ("script:keyboard-extended", ["PASS §13 application routes 4 14 15 28 29 39 60 67 70 86 87 103 104 112 97 107 113 114 116 117 122 76 96 98 99 102 45 118",
-             "PASS §13 isolated Qt rows=95, keys=103, separate application rows=30, exceptions=1"]),
+             "PASS §13 isolated Qt rows=95, keys=103, separate application rows=30, dedicated=71, exceptions=0"]),
         ):
             self.assertIn(stage, plan["stages"])
             log = "\n".join(markers)
             cli.audit_keymap(stage, log)
             for marker in markers:
                 for bad in (log.replace(marker, ""), log + "\n" + marker,
-                            log.replace(marker, marker[:-1] + "0")):
+                            log.replace(marker, marker[:-1] + ("1" if marker.endswith("0") else "0"))):
                     with self.assertRaises(ValueError):
                         cli.audit_keymap(stage, bad)
 

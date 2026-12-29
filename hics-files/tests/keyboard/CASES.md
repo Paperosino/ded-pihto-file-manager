@@ -14,6 +14,8 @@
   аргументы, битовые маски Qt для Shift и Ctrl и состояние визуального режима.
 - field проверяет выделение, буфер и историю ввода Qt Quick TextInput.
 - route проверяет результаты приложения из all.sh и extended.sh.
+  Для №71 выделен script:keyboard-terminal с настоящим PTY и проверкой
+  пикселей. Один запуск extended.sh эту строку не подтверждает.
   Число после имени обозначает сценарий внутри пробы. Строка 39 требует
   двух отдельных журналов для обычного вида и Columns. Строки 86 и 87
   проверяют содержимое справки, обе клавиши меню и возврат фокуса.
@@ -103,6 +105,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 68 | Скрытые файлы | `Ctrl+H` | — | окно | 1 | window | hidden |
 | 69 | Панель мест | `Ctrl+Alt+P` | `F9` | окно | 1 | window | places |
 | 70 | Панель превью | `Ctrl+Alt+O` | — | окно | 1 | route | side-preview/toggle |
+| 71 | Панель терминала | `Ctrl+Alt+T` | — | окно | 1 | route | keyboard-terminal |
 | 72 | Терминал в каталоге | `Shift+F4` | `F4` | окно | 1 | window | view.terminal/showTerminal |
 | 73 | Свойства | `Alt+Enter` | `Ctrl+I` | вид | 2 | window | properties |
 | 74 | Новая папка | `Ctrl+Shift+N` | `F7` | вид | 2 | window | view.new_folder/newFolder |

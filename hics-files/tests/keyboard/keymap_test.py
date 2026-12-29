@@ -42,7 +42,7 @@ class MapTests(unittest.TestCase):
         cases = keymap.manifest()
         self.assertEqual(len(cases), 126)
         self.assertEqual({i for i, (_, kind, _) in cases.items() if kind == "route"},
-                         set(keymap.ROUTES))
+                         set(keymap.ROUTES) | set(keymap.DEDICATED))
         keymap.window_source([result.split("/")[0] for _, kind, result in cases.values()
                               if kind == "window"])
         keymap.view_source()
@@ -64,14 +64,22 @@ class MapTests(unittest.TestCase):
                 self.assertTrue(QKeySequence(key).toString(), i)
 
     def test_deletion(self):
-        for name in ("CASES.md", "EXCEPTIONS.md"):
-            self.mutate(name, lambda s: s.rsplit("\n", 2)[0])
+        self.mutate("CASES.md", lambda s: s.rsplit("\n", 2)[0])
+        self.mutate("CASES.md", lambda s: s.replace("keyboard-terminal", "external"))
 
     def test_duplicate(self):
         self.mutate("CASES.md", lambda s: s + s.splitlines()[-1])
 
     def test_incomplete_exception(self):
-        self.mutate("EXCEPTIONS.md", lambda s: s.rsplit("|", 2)[0] + "| TODO |")
+        tested, gaps = (keymap.TESTS / name for name in ("CASES.md", "EXCEPTIONS.md"))
+        first = next(line for line in tested.read_text().splitlines() if line.startswith("| 1 |"))
+        bad = first.rsplit("|", 3)[0] + "| gap | TODO |"
+        files = {tested: tested.read_text().replace(first, ""), gaps: gaps.read_text() + bad + "\n"}
+        read = Path.read_text
+        with patch.object(Path, "read_text", lambda p: files[p] if p in files else read(p)):
+            with self.assertRaises(ValueError) as error:
+                keymap.manifest()
+            self.assertEqual(str(error.exception), bad)
 
     def test_repeated_exception(self):
         # Keep the duplicate-reason check meaningful even with zero or one open gap.

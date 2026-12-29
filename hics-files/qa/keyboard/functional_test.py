@@ -44,6 +44,14 @@ EXPECTED = {
     "remap-extended": ["PASS keyboard conflict transfer, retained alias, reset and restart"],
 }
 
+CONTROLS = {
+    "acl-bits": ["PASS ACL keys edit and disk mask", "PASS ACL keys reopen and disk mask"],
+    "filter-combo": ["PASS keyboard filter popup cancel plain glob regex fuzzy and reset"],
+    "search-pages": ["PASS keyboard pointer filter case glob search pages 1000+1 focus"],
+    "batch-presets-manage": ["PASS keyboard batch-presets manage cut paste save delete reload focus and disk"],
+    "text-actions": ["PASS keyboard text-actions rename palette unchanged file"],
+}
+
 WORKFLOWS = {
     "view-more": [f"PASS view-more {case}" for case in ("secondary", "glob", "branch")],
     "group-selection": ["PASS keyboard groupSelection five original files and one Ctrl+Z"],
@@ -56,7 +64,10 @@ STUB = r'''set -eu
 [[ $1 == "$PWD/app fixture" && $2 == "$PWD/out fixture/"* ]]
 name=${0##*/}
 label=${name%.sh}
-if [[ $label == meta-extended ]]; then
+if [[ $label == batch-presets ]]; then
+    [[ $# == 3 && $3 == manage ]]
+    label+="-$3"
+elif [[ $label == meta-extended ]]; then
     [[ $# == 3 && ( $3 == restart || $3 == conflicts ) ]]
     label+="-$3"
 else
@@ -82,8 +93,8 @@ class Functional(unittest.TestCase):
         app = self.root / "app fixture"
         app.write_text("#!/bin/sh\nexit 99\n")
         app.chmod(0o700)
-        for label, lines in (EXPECTED | WORKFLOWS).items():
-            name = "meta-extended" if label.startswith("meta-extended-") else label
+        for label, lines in (EXPECTED | WORKFLOWS | CONTROLS).items():
+            name = "meta-extended" if label.startswith("meta-extended-") else label.removesuffix("-manage")
             (self.scripts / f"{name}.sh").write_text(STUB)
             (self.root / f"{label}.expected").write_text("\n".join(lines) + "\n")
 
@@ -92,9 +103,21 @@ class Functional(unittest.TestCase):
                                 cwd=self.root, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, code, result.stderr)
         marker = "PASS keyboard workflows 4 suites\n" if args else MARKER
+        if args == ("controls",):
+            marker = "PASS keyboard controls 5 suites\n"
         self.assertEqual(result.stdout, "" if code else marker)
         if code:
             self.assertNotIn(marker, result.stderr)
+
+    def test_controls(self):
+        self.invoke(0, "controls")
+        self.assertEqual((self.out / "exits.tsv").read_text().splitlines(),
+                         [f"{label}\t0" for label in CONTROLS])
+
+    def test_acl_requires_reopen(self):
+        (self.root / "acl-bits.expected").write_text(CONTROLS["acl-bits"][0] + "\n")
+        self.invoke(1, "controls")
+        self.assertFalse((self.out / "filter-combo").exists())
 
     def test_workflows(self):
         self.invoke(0, "workflows")
