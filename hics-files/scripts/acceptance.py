@@ -25,6 +25,41 @@ sys.path.insert(0,str(work.ROOT/"scripts/visual"))
 
 ROOT = work.ROOT
 PY = [sys.executable, "-B"]
+SEC084_CHECKS = frozenset((
+    "app-and-cli-diagnose-real-fields",
+    "qt-version-from-qmake-build-query",
+    "cli-backends-follow-gvfs-feature",
+    "sysfs-drm-device-allowlist",
+    "diagnose-source-has-no-secret-path-content-inputs",
+    "app-diagnose-runtime-sentinels-and-host-fields",
+    "cli-diagnose-runtime-sentinels-and-host-fields",
+    "diagnose-extra-argument-rejected-without-echo",
+    "negative-control-rss-field",
+    "negative-control-mount-count",
+    "negative-control-excluded-secrets",
+    "negative-control-home-redaction",
+    "negative-control-kernel-path",
+    "negative-control-sysfs-attribute",
+    "negative-control-qmake-status",
+    "negative-control-app-qt-mismatch",
+    "negative-control-app-backends-mismatch",
+    "negative-control-app-gvfs",
+    "negative-control-cli-qt-mismatch",
+    "negative-control-cli-backends-mismatch",
+    "negative-control-cli-gvfs",
+    "negative-control-diagnose-reads-runtime-env",
+    "negative-control-diagnose-reads-outside-path",
+    "negative-control-diagnose-embeds-file-content",
+    "negative-control-diagnose-hardcodes-kernel",
+    "negative-control-diagnose-hardcodes-version",
+    "negative-control-diagnose-reads-qt-from-runtime-env",
+    "negative-control-build-hardcodes-qt",
+    "negative-control-cli-backends-hardcoded",
+    "negative-control-cli-gvfs-feature-bypassed",
+    "negative-control-cli-claims-qt",
+    "negative-control-drm-allows-connector-nodes",
+    "negative-control-report-exposure-oracle",
+))
 OWNER_LINES = ("PASS: second application process loads saved report via journal button and renders full results without journal/file mutation",
                "PASS: actual saved complete report accessible after copy dialog close/reset, private mode and schema",
                "PASS: root-owned SUID copy owner warning visible in expanded report detail",
@@ -1172,10 +1207,12 @@ def audit_script(stage,text):
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"vfs-004 reported failure")
         require(re.search(r"^PASS REQ-VFS-004\b",text,re.M),"vfs-004 missing REQ-VFS-004 PASS")
     elif stage=="script:sec-084":
-        match=re.search(r"^SUMMARY sec-084: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
-        require(match and int(match.group(1))>=2,"sec-084 summary incomplete")
-        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"sec-084 reported failure")
-        require(re.search(r"^PASS REQ-SEC-084\b",text,re.M),"sec-084 missing REQ-SEC-084 PASS")
+        lines=text.splitlines()
+        checks=re.findall(r"^PASS REQ-SEC-084 ([a-z0-9-]+): [^\n]+$",text,re.M)
+        summary=f"SUMMARY sec-084: {len(SEC084_CHECKS)} PASS, 0 FAIL/GAP; 1 ids covered"
+        require(len(lines)==len(checks)+1 and lines[-1]==summary and
+                len(checks)==len(SEC084_CHECKS) and set(checks)==SEC084_CHECKS,
+                "sec-084 requires the complete unique diagnostic checks and summary")
     elif stage=="script:sec-082":
         match=re.search(r"^SUMMARY sec-082: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"sec-082 summary incomplete")
@@ -1888,7 +1925,9 @@ def commands(out,binary,cases,selected,base):
         "script:test-names":PY+["qa/test-names/acceptance.py"],
         "script:deprecation":PY+["qa/deprecation/acceptance.py"],
         "script:sec-082":PY+["qa/sec-082/acceptance.py"],
-        "script:sec-084":PY+["qa/sec-084/acceptance.py"],
+        "script:sec-084":PY+["qa/sec-084/acceptance.py", "--app-binary", binary,
+                             "--cli-binary", binary.with_name("hics-fm-cli"),
+                             "--app-gvfs", "on", "--cli-gvfs", "off"],
         "script:vfs-004":PY+["qa/vfs-004/acceptance.py"],
         "script:test-083":PY+["qa/test-083/acceptance.py"],
         "script:eng-043":PY+["qa/eng-043/acceptance.py"],

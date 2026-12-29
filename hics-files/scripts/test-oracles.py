@@ -1158,12 +1158,14 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:sec-082","\n".join(s82[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:sec-082","\n".join(s82+["FAIL REQ-SEC-082 x: bad"]))
-        s84=["PASS REQ-SEC-084 x: ok","SUMMARY sec-084: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
+        s84=[f"PASS REQ-SEC-084 {name}: ok" for name in sorted(cli.SEC084_CHECKS)]
+        s84.append("SUMMARY sec-084: 33 PASS, 0 FAIL/GAP; 1 ids covered")
         cli.audit_script("script:sec-084","\n".join(s84))
-        with self.assertRaises(ValueError):
-            cli.audit_script("script:sec-084","\n".join(s84[:-1]))
-        with self.assertRaises(ValueError):
-            cli.audit_script("script:sec-084","\n".join(s84+["FAIL REQ-SEC-084 x: bad"]))
+        for bad in (s84[:-1], s84+["FAIL REQ-SEC-084 x: bad"], s84[1:],
+                    [s84[1]]+s84[1:], [r for r in s84 if "-gvfs:" not in r],
+                    ["PASS REQ-SEC-084 x: ok","SUMMARY sec-084: 2 PASS, 0 FAIL/GAP; 1 ids covered"]):
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:sec-084","\n".join(bad))
         v4=["PASS REQ-VFS-004 x: ok","SUMMARY vfs-004: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
         cli.audit_script("script:vfs-004","\n".join(v4))
         with self.assertRaises(ValueError):

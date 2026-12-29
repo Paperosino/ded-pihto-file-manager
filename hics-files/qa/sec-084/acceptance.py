@@ -20,10 +20,10 @@ No product code is imported, built or modified.  Each negative control breaks
 a copy of the source in memory and requires the same oracle to reject it.
 
 Usage:  python3 -B qa/sec-084/acceptance.py [--root DIR] [--skip-self-test]
-        [--app-binary PATH] [--cli-binary PATH]
+        [--app-binary PATH] [--cli-binary PATH] [--app-gvfs on|off] [--cli-gvfs on|off]
 Binaries come from the explicit flags, HICS_FM_APP_BINARY /
-HICS_FM_CLI_BINARY, CARGO_TARGET_DIR/{debug,release} or
-<root>/target/{debug,release}; build them before running this script.
+HICS_FM_CLI_BINARY, or the debug profile under CARGO_TARGET_DIR (target by
+default). Pass release binaries explicitly. GVfs defaults to app on, CLI off.
 Exit:   0 every check passed, 1 at least one FAIL/GAP, 2 bad arguments.
 """
 from __future__ import annotations
@@ -98,10 +98,15 @@ ALLOWED_ABS_PATHS = frozenset(
     }
 )
 
-APP_BACKENDS = frozenset(
-    {"local, archive, storage, gvfs", "local, archive, storage"}
-)
-CLI_BACKENDS = frozenset({"local, archive, gvfs", "local, archive"})
+# scripts/acceptance.py builds both packages with their default features.
+# A custom build must declare its expected flags separately from --diagnose.
+DEFAULT_GVFS = {"app": True, "cli": False}
+
+
+def backend_list(mode: str, enabled: bool) -> str:
+    base = {"app": "local, archive, storage", "cli": "local, archive"}[mode]
+    return base + (", gvfs" if enabled else "")
+
 
 # Known values put into the child environment.  None may occur in the report.
 SECRET_SENTINEL = "HICS_QA_084_SECRET_SENTINEL_4e7c2b9a"
@@ -642,7 +647,7 @@ def exposure_problems(text: str, forbidden: tuple[str, ...], mode: str = "app") 
 def report_value_problems(mode: str, fields: dict[str, str],
                           expected: dict[str, str | None],
                           mounts_before: int | None,
-                          mounts_after: int | None) -> list[str]:
+                          mounts_after: int | None, gvfs: bool) -> list[str]:
     problems: list[str] = []
 
     version = fields.get("version")
@@ -697,9 +702,8 @@ def report_value_problems(mode: str, fields: dict[str, str],
             problems.append("app diagnostic Qt is neither a query value nor the fallback")
 
     backends = fields.get("backends")
-    allowed_backends = APP_BACKENDS if mode == "app" else CLI_BACKENDS
-    if backends not in allowed_backends:
-        problems.append("diagnostic backends is not one of the feature-gated lists")
+    if backends != backend_list(mode, gvfs):
+        problems.append(f"{mode} diagnostic backends disagree with expected gvfs={gvfs}")
 
     counters = fields.get("performance counters", "")
     rss = re.fullmatch(r"rss pages (\d+)", counters)
@@ -850,7 +854,7 @@ def _dedupe(items: list[str]) -> list[str]:
 def runtime_diagnostic_problems(binary: Path, mode: str, root: Path,
                                 expected: dict[str, str | None],
                                 home: Path,
-                                forbidden: tuple[str, ...]) -> list[str]:
+                                forbidden: tuple[str, ...], gvfs: bool) -> list[str]:
     preflight = binary_problems(binary, mode)
     if preflight:
         return preflight
@@ -877,7 +881,7 @@ def runtime_diagnostic_problems(binary: Path, mode: str, root: Path,
         return _dedupe(problems)
     problems.extend(exposure_problems(text, forbidden, mode))
     fields, _ = parse_report(text, mode)
-    problems.extend(report_value_problems(mode, fields, expected, before, after))
+    problems.extend(report_value_problems(mode, fields, expected, before, after, gvfs))
     return _dedupe(problems)
 
 
@@ -994,12 +998,19 @@ def self_tests(root: Path, report: Report) -> None:
         if mode == "cli":
             text = text.replace("preview isolation: seccomp+landlock\n", "")
         fields, errors = parse_report(text, mode)
-        clean = errors + report_value_problems(mode, fields, expected, 1, 1)
+        clean = errors + report_value_problems(mode, fields, expected, 1, 1, DEFAULT_GVFS[mode])
         for key, wrong in (("qt", "6.9.0"), ("backends", "local, archive, storage"
                                             if mode == "cli" else "local, archive")):
-            findings = report_value_problems(mode, fields | {key: wrong}, expected, 1, 1)
+            findings = report_value_problems(mode, fields | {key: wrong}, expected, 1, 1, DEFAULT_GVFS[mode])
             negative_control(f"negative-control-{mode}-{key}-mismatch", not clean,
                              findings, f"invalid {mode} {key} with a valid control")
+
+        flipped = not DEFAULT_GVFS[mode]
+        other = fields | {"backends": backend_list(mode, flipped)}
+        positive = report_value_problems(mode, other, expected, 1, 1, flipped)
+        negative_control(f"negative-control-{mode}-gvfs", not clean and not positive,
+                         report_value_problems(mode, fields, expected, 1, 1, flipped),
+                         "same binary report with the opposite GVfs build expectation")
 
     kernel_read = 'let kernel = std::fs::read_to_string("/proc/sys/kernel/osrelease")'
     mutated = app_raw.replace(
@@ -1160,22 +1171,13 @@ def find_binary(root: Path, explicit: Path | None, env_name: str,
     from_env = os.environ.get(env_name)
     if from_env:
         return Path(from_env).resolve()
-    candidates: list[Path] = []
-    target_dir = os.environ.get("CARGO_TARGET_DIR")
-    if target_dir:
-        base = Path(target_dir)
-        if not base.is_absolute():
-            base = root / base
-        candidates.extend(base / profile / name for profile in ("debug", "release"))
-    candidates.extend(root / "target" / profile / name for profile in ("debug", "release"))
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate.resolve()
-    return (root / "target" / "debug" / name).resolve()
+    # Never pick up an old binary from another target or profile.
+    base = Path(os.environ.get("CARGO_TARGET_DIR") or "target")
+    return (root / base / "debug" / name).resolve()
 
 
 def run(root: Path, report: Report, app_binary: Path, cli_binary: Path,
-        run_self_test: bool) -> None:
+        run_self_test: bool, gvfs: dict[str, bool]) -> None:
     app_raw = read_text(root / APP_MAIN)
     cli_raw = read_text(root / CLI_MAIN)
     app_block = diagnosis_block(app_raw, "app")
@@ -1270,7 +1272,7 @@ def run(root: Path, report: Report, app_binary: Path, cli_binary: Path,
         problems = binary_problems(binary, mode)
         if not problems:
             problems = runtime_diagnostic_problems(
-                binary, mode, root, expected, home, forbidden
+                binary, mode, root, expected, home, forbidden, gvfs[mode]
             )
         report.check(
             IDS[0],
@@ -1311,6 +1313,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--skip-self-test", action="store_true")
     parser.add_argument("--app-binary", type=Path)
     parser.add_argument("--cli-binary", type=Path)
+    for mode, default in DEFAULT_GVFS.items():
+        parser.add_argument(f"--{mode}-gvfs", choices=("on", "off"),
+                            default="on" if default else "off",
+                            help="GVfs setting from the build command (defaults to workspace policy)")
     args = parser.parse_args(argv[1:])
     root = args.root.resolve()
     if not (root / "crates").is_dir():
@@ -1326,7 +1332,8 @@ def main(argv: list[str]) -> int:
         root, args.cli_binary, "HICS_FM_CLI_BINARY", "hics-fm-cli"
     )
     report = Report()
-    run(root, report, app_binary, cli_binary, not args.skip_self_test)
+    run(root, report, app_binary, cli_binary, not args.skip_self_test,
+        {"app": args.app_gvfs == "on", "cli": args.cli_gvfs == "on"})
     return report.emit()
 
 
