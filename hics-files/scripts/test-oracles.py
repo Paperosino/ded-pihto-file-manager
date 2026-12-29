@@ -195,6 +195,23 @@ class Oracles(unittest.TestCase):
         with self.assertRaises(ValueError):
             cli.execute(None, plans, "development", "HEAD", cache=object(), batch_rust=True)
 
+    def test_extended_controls_and_route_inventory(self):
+        import runpy
+        keymap = runpy.run_path("qa/keyboard/keymap.py")
+        routes = [n for n, (suite, _, _) in keymap["ROUTES"].items()
+                  if not suite.startswith("surfaces/")]
+        cases = keymap["manifest"]()
+        cli.audit_keymap("script:keyboard-extended", "PASS §13 application routes " +
+                         " ".join(map(str, routes)) + "\n" + keymap["qt_marker"](cases))
+        markers = cli.EXTENDED_KEYBOARD_MARKERS
+        self.assertEqual(len(markers), 10)
+        text = "\n".join(markers)
+        cli.audit_extended_controls(text)
+        for marker in markers:
+            for bad in (text.replace(marker, ""), text + "\n" + marker):
+                with self.assertRaises(ValueError):
+                    cli.audit_extended_controls(bad)
+
     def test_keymap_requires_both_routes_and_isolated_keys(self):
         previous = ("PASS §13 application routes 4 14 15 28 29 67 104 112\n"
                     "PASS §13 isolated Qt rows=87, keys=95, separate application rows=10, exceptions=29")
@@ -203,8 +220,8 @@ class Oracles(unittest.TestCase):
         plan = rules.plan("REQ-TEST-073", {"criteria": []}, [])
         for stage, markers in (
             ("script:keyboard-routes", ["PASS §13 application routes 105 106"]),
-            ("script:keyboard-extended", ["PASS §13 application routes 4 14 15 28 29 39 67 86 87 104 112",
-             "PASS §13 isolated Qt rows=95, keys=103, separate application rows=13, exceptions=18"]),
+            ("script:keyboard-extended", ["PASS §13 application routes 4 14 15 28 29 39 60 67 70 86 87 103 104 112 97 107 113 114 116 117 122",
+             "PASS §13 isolated Qt rows=95, keys=103, separate application rows=23, exceptions=8"]),
         ):
             self.assertIn(stage, plan["stages"])
             log = "\n".join(markers)

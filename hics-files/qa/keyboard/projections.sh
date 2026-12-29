@@ -48,3 +48,4 @@ done
 test "$(grep -Fxc 'PASS tree Ctrl+Alt+Space a/b expanded collapsed focus a' "$base/4.log")" = 1
 test "$(grep -Fxc 'PASS 117 Ctrl+Alt+S allocated bytes visible Escape focus' "$base/117.log")" = 1
 test "$(grep -Fxc "folder usage allocated bytes=$usage" "$base/117.log")" = 1
+grep -Fx 'PASS tree Ctrl+Alt+Space a/b expanded collapsed focus a' "$base/4.log"

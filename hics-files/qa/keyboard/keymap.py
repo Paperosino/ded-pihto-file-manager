@@ -43,7 +43,7 @@ def manifest():
             raise ValueError(f"Changed §13 row {i}: {row}")
     # Moving coverage into EXCEPTIONS requires a deliberate review. A count
     # alone would accept a swap between a tested row and an unrelated gap.
-    approved = {45, 60, 70, 71, 76, 96, 97, 98, 99, 102, 103, 107, 113, 114, 116, 117, 118, 122}
+    approved = {45, 71, 76, 96, 98, 99, 102, 118}
     gaps = {i: reason for i, (_, kind, reason) in cases.items() if kind == "gap"}
     if set(gaps) != approved or len(set(gaps.values())) != len(gaps):
         raise ValueError("Review changed §13 exceptions or repeated reasons")
@@ -77,7 +77,7 @@ Item {
     property var tabLocations: Array(9)
     property var registry: ({dispatch: name => observed=name})
     property var activeFileView: ({
-        activeFocus: window.inView,
+        activeFocus: window.inView, selectionCount: 2,
         navigateUp: () => observed="up", navigateForward: () => observed="forward",
         navigateBack: () => observed="back"
     })
@@ -93,12 +93,16 @@ Item {
             block, = re.findall(r"^    Instantiator \{\n        model: 9\n.*?^    }", MANAGER, re.M | re.S)
             source += "\n" + block + "\n"
             continue
+        # Keep wrapped callback arguments, stopping at the next member.
         pairs = re.findall(
-            r'^        onActivated: [^\n]+\n        sequences: window.keysFor\("'
+            r'^        onActivated: [^\n]+(?:\n {9,}\S[^\n]*)*\n        sequences: window.keysFor\("'
             + re.escape(action) + r'", [^\n]+\)$', MANAGER, re.M)
         if len(pairs) != 1:
             raise ValueError(f"{action}: expected one shortcut, found {len(pairs)}")
-        source += "\nShortcut {\n" + pairs[0] + "\n}\n"
+        context = ""
+        if action == "batchRename" and "batchContext ?" in pairs[0]:
+            context, = re.findall(r"^        readonly property bool batchContext: .*?\n +activeFileView.selectionCount > 1\n", MANAGER, re.M)
+        source += "\nShortcut {\n" + context + pairs[0] + "\n}\n"
     return source + "\n}"
 
 
@@ -215,20 +219,64 @@ ROUTES = {
     28: ("projections/3", "projections/3.log", "PASS 3 columns keyboard traversal and return"),
     29: ("projections/3", "projections/3.log", "PASS 3 columns keyboard traversal and return"),
     39: ("history/default", "history/preview.log", "PASS history default cancel seek forward back focus"),
+    60: ("preview-context/region", "preview-context/1100x760/region/probe.log", "side-preview verified 1100x760 region"),
     67: ("grouping/menu", "grouping/grouping.log", "PASS grouping shortcut context cancel extension focus"),
+    70: ("side-preview/toggle", "side-preview/1100x760/reference/probe.log", "side-preview verified 1100x760 reference"),
     86: ("history/help", "history/preview.log", "PASS element help Ctrl+F1 address name focus"),
     87: ("history/app-menu", "history/preview.log", "PASS application menu Ctrl+M F10 cancel Go forward back focus"),
+    103: ("side-preview/vim", "side-preview/1100x760/keyboard/probe.log", "side-preview verified 1100x760 keyboard"),
     104: ("template/1", "template/home/new.md", None),
     105: ("surfaces/12", "surfaces/12.log", "PASS 12 properties closed after three Tabs, view focused"),
     106: ("surfaces/12", "surfaces/12.log", "PASS 12 properties closed after three Tabs, view focused"),
     112: ("regex/1", "regex/regex.log", "PASS regex alp -> alp[ retained alpha,alpine -> alph matched alpha -> Escape restored all rows and focus"),
+    97: ("vim-ex", "vim-ex/vim-ex.log", "PASS vim-ex fields ime reject mkdir cd touch rename trash undo"),
+    107: ("danger-confirm", "danger-confirm/enter.log", "PASS danger-confirm enter"),
+    113: ("tree-walk/expand", "tree-walk/tree-walk.log", "CHECK tree-walk Vim star five directories eight rows"),
+    114: ("tree-walk/collapse", "tree-walk/tree-walk.log", "PASS tree-walk Escape subtree all hidden collapse cursor"),
+    116: ("projections/4", "projections/4.log", "PASS tree Ctrl+Alt+Space a/b expanded collapsed focus a"),
+    117: ("projections/117", "projections/117.log", "PASS 117 Ctrl+Alt+S allocated bytes visible Escape focus"),
+    122: ("ops-extended/errors", "ops-extended/errors.log", "PASS keyboard ops errors"),
 }
+
+
+def check_preview(directory):
+    sizes = ("1100x760", "640x480")
+    for suite, phases, effect in (
+        ("side-preview", ("reference", "keyboard"), "Ctrl+Alt+O Home Down Home focus pixels Vim zi"),
+        ("preview-context", ("region", "tree", "address", "rename"), "Ctrl+4 region Escape tree address rename"),
+    ):
+        summary = (directory / f"{suite}.log").read_text().splitlines()
+        if summary != [f"PASS side-preview {size} {effect}" for size in sizes]:
+            raise ValueError(f"{suite}: missing, changed or repeated preview results")
+        for size in sizes:
+            for phase in phases:
+                log = directory / suite / size / phase / "probe.log"
+                lines = log.read_text().splitlines()
+                markers = [line for line in lines if line.startswith("side-preview verified")]
+                if markers != [f"side-preview verified {size} {phase}"] or any(
+                    line.startswith("FAIL ") or "Ambiguous shortcut" in line or "hics-fm-qml:" in line
+                    for line in lines
+                ):
+                    raise ValueError(f"{log}: unexpected preview evidence")
+
+
+def check_confirmation(directory):
+    for mode in ("enter", "return", "swap", "cancel"):
+        lines = (directory / "danger-confirm" / (mode + ".log")).read_text().splitlines()
+        if [line for line in lines if line.startswith("PASS danger-confirm ")] != [
+                f"PASS danger-confirm {mode}"] or any(
+                "Ambiguous shortcut" in line or "hics-fm-qml:" in line or line.startswith("FAIL ")
+                for line in lines):
+            raise ValueError(f"Invalid confirmation route {mode}")
 
 
 def check_routes(cases, directory, basic):
     actual = {i: result for i, (_, kind, result) in cases.items() if kind == "route"}
     if actual != {i: spec[0] for i, spec in ROUTES.items()}:
         raise ValueError("Unexpected route coverage")
+    if not basic:
+        check_preview(directory)
+        check_confirmation(directory)
     checked = []
     for i, (name, path, marker) in ROUTES.items():
         if name.startswith("surfaces/") != basic:

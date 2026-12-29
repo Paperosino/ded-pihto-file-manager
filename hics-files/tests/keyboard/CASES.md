@@ -17,6 +17,9 @@
   Число после имени обозначает сценарий внутри пробы. Строка 39 требует
   двух отдельных журналов для обычного вида и Columns. Строки 86 и 87
   проверяют содержимое справки, обе клавиши меню и возврат фокуса.
+  Для строк 60, 70 и 103 нужны обе ширины и все фазы side-preview и
+  preview-context. Ctrl+4 проверяется вне вида, внутри и в редакторах.
+  Ctrl+Alt+O и zi требуют реального текста и возврата фокуса.
   Для строки 126 window подтверждает вызов команды печати листа PDF.
   Печать на устройстве требует отдельной проверки.
 
@@ -88,6 +91,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 57 | Фокус в панель 1 | `Ctrl+1` | — | окно, вне вида | 3 | region | icons/focusPrimary |
 | 58 | Фокус в панель 2 | `Ctrl+2` | — | окно, split | 3 | region | list/focusSecondary |
 | 59 | Фокус в места | `Ctrl+3` | — | окно | 3 | region | columns/focusPlaces |
+| 60 | Фокус в превью | `Ctrl+4` | — | окно | 3 | route | preview-context/region |
 | 61 | Вид: Icons | `Ctrl+1` | — | вид | 2 | window | icons |
 | 62 | Вид: Details | `Ctrl+2` | — | вид | 2 | window | list |
 | 63 | Вид: Columns | `Ctrl+3` | — | вид | 2 | window | columns |
@@ -97,6 +101,7 @@ Qt offscreen software выполняется автоматически из qa/
 | 67 | Группировка (меню) | `Ctrl+Shift+G` | — | вид | 2 | route | grouping/menu |
 | 68 | Скрытые файлы | `Ctrl+H` | — | окно | 1 | window | hidden |
 | 69 | Панель мест | `Ctrl+Alt+P` | `F9` | окно | 1 | window | places |
+| 70 | Панель превью | `Ctrl+Alt+O` | — | окно | 1 | route | side-preview/toggle |
 | 72 | Терминал в каталоге | `Shift+F4` | `F4` | окно | 1 | window | view.terminal/showTerminal |
 | 73 | Свойства | `Alt+Enter` | `Ctrl+I` | вид | 2 | window | properties |
 | 74 | Новая папка | `Ctrl+Shift+N` | `F7` | вид | 2 | window | view.new_folder/newFolder |
@@ -120,20 +125,28 @@ Qt offscreen software выполняется автоматически из qa/
 | 93 | Следующее совпадение | `F3` | `Ctrl+G` | вид | 2 | view | next |
 | 94 | Предыдущее совпадение | `Shift+F3` | `Ctrl+Shift+G` | вид | 2 | view | previous |
 | 95 | Визуальный режим | — | `v` | vim | 5 | vim | True |
+| 97 | Командная строка | — | `:` | vim | 5 | route | vim-ex |
 | 100 | Jumplist назад | — | `Ctrl+O` | vim | 5 | vim | jump:-1 |
 | 101 | Jumplist вперёд | — | `Ctrl+I` | vim | 5 | vim | jump:1 |
+| 103 | Превью вкл/выкл | — | `zi` | vim | 5 | route | side-preview/vim |
 | 104 | Диалог: ОК | `Enter` | — | диалог | 4 | route | template/1 |
 | 105 | Диалог: отмена | `Escape` | — | диалог | 4 | route | surfaces/12 |
 | 106 | Диалог: следующее поле | `Tab` | — | диалог | 4 | route | surfaces/12 |
+| 107 | Диалог: опасное подтверждение | `Ctrl+Enter` | — | диалог | 4 | route | danger-confirm |
 | 108 | Поле: вставить | `Ctrl+V` | `Shift+Insert` | поле | 4 | field | paste |
 | 109 | Поле: копировать | `Ctrl+C` | `Ctrl+Insert` | поле | 4 | field | start |
 | 110 | Поле: отменить ввод | `Ctrl+Z` | — | поле | 4 | field | start |
 | 111 | Поле: выделить всё | `Ctrl+A` | — | поле | 4 | field | start |
 | 112 | Поле: выход | `Escape` | — | поле | 4 | route | regex/1 |
+| 113 | Развернуть всё (дерево) | `Ctrl+Alt+→` | `*` (vim) | дерево | 2 | route | tree-walk/expand |
+| 114 | Свернуть всё (дерево) | `Ctrl+Alt+←` | — | дерево | 2 | route | tree-walk/collapse |
 | 115 | Открыть родителя в новой вкладке | `Ctrl+Alt+↑` | — | вид | 2 | window | parentTab |
+| 116 | Свернуть/развернуть узел | `Ctrl+Alt+Space` | — | дерево | 2 | route | projections/4 |
+| 117 | Размер папки (расчёт) | `Ctrl+Alt+S` | — | вид, 1 папка | 2 | route | projections/117 |
 | 119 | Перейти в корзину | `Ctrl+Alt+Delete` | — | окно | 1 | window | openTrash |
 | 120 | Переключить тему | `Ctrl+Alt+K` | — | окно | 1 | window | toggleTheme |
 | 121 | Переключить плотность | `Ctrl+Alt+D` | — | окно | 1 | window | toggleDensity |
+| 122 | Скопировать список ошибок | `Ctrl+Alt+Shift+C` | — | диалог | 4 | route | ops-extended/errors |
 | 123 | Экспорт привязок | `Ctrl+Alt+Shift+E` | — | окно | 1 | window | exportShortcuts |
 | 124 | Импорт привязок | `Ctrl+Alt+Shift+I` | — | окно | 1 | window | importShortcuts |
 | 125 | Сброс привязок | `Ctrl+Alt+Shift+R` | — | окно | 1 | window | resetShortcuts |

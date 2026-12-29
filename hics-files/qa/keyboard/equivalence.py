@@ -11,7 +11,7 @@ targets against keyboard routes declared in QML:
 * standard-control activation is reported in a separate STANDARD_CONTROL
   category after checking focusPolicy, activeFocusOnTab and enabled; it is
   never silently mixed into proven keyboard routes;
-* the 18 §13 rows from tests/keyboard/EXCEPTIONS.md are known GAPS, not
+* the 8 §13 rows from tests/keyboard/EXCEPTIONS.md are known GAPS, not
   coverage.  They are printed as GAP EXCEPTION and are not counted as
   approved.
 
@@ -42,7 +42,7 @@ from pathlib import Path
 QML_DIR = Path("qml/Hics/Files")
 EXCEPTIONS_FILE = Path("tests/keyboard/EXCEPTIONS.md")
 EXPECTED_QML_FILES = 67
-EXPECTED_EXCEPTIONS = 18
+EXPECTED_EXCEPTIONS = 8
 
 KEYWORDS = {
     "if", "for", "while", "switch", "catch", "function", "return", "typeof",
@@ -150,27 +150,13 @@ DIALOG_STANDARD_METHODS = {
 # concrete QML spellings found in the current tree.
 EXCEPTION_METHODS: dict[int, tuple[str, ...]] = {
     45: ("hardRefresh", "reloadHard", "requestHardRefresh", "refreshHard"),
-    60: ("focusPreview", "previewFocus", "showPreviewPanel"),
-    70: ("previewPanel", "togglePreviewPanel"),
     71: ("terminalPanel", "showTerminal", "toggleTerminal"),
     76: ("createLink", "linkSelected", "makeLink"),
     96: ("blockSelection", "visualBlock"),
-    97: ("commandLine", "exCommand"),
     98: ("setMark", "markDocument"),
     99: ("gotoMark", "jumpMark"),
     102: ("repeatLast", "repeatAction"),
-    103: ("previewToggle", "togglePreview"),
-    107: ("dangerousConfirm", "confirmDangerous", "confirmDanger"),
-    113: ("expandAll", "expandAllTree", "expandAllGroups"),
-    114: ("collapseAll", "collapseAllTree"),
-    116: ("toggleNode", "toggleExpanded", "toggleTree"),
-    117: ("folderSize", "calculateFolderSize", "measureFolder"),
     118: ("refreshThumbnails", "recalculateThumbnails"),
-    122: ("copyErrorList", "copyReportErrors", "copyErrors"),
-}
-EXTRA_EXCEPTION_ALIASES: dict[int, tuple[str, ...]] = {
-    70: ("quickView", "showQuickView"),
-    103: ("previewToggle", "togglePreview"),
 }
 
 
@@ -846,8 +832,6 @@ def parse_exceptions(path: Path) -> dict[int, ExceptionRow]:
 def exception_for(target: str, exceptions: dict[int, ExceptionRow]):
     for number in sorted(exceptions):
         if target in EXCEPTION_METHODS.get(number, ()):
-            return number
-        if target in EXTRA_EXCEPTION_ALIASES.get(number, ()):
             return number
     return None
 

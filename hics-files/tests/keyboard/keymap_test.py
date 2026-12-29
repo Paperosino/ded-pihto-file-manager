@@ -1,5 +1,6 @@
 """Mutation tests for the map itself. No window or application required."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -19,6 +20,23 @@ class MapTests(unittest.TestCase):
         with patch.object(Path, "read_text", lambda p: new if p == target else read(p)):
             with self.assertRaises(ValueError):
                 keymap.manifest()
+
+    def test_confirmation_requires_each_independent_outcome(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "danger-confirm"
+            folder.mkdir()
+            for mode in ("enter", "return", "swap", "cancel"):
+                (folder / (mode + ".log")).write_text(f"PASS danger-confirm {mode}\n")
+            keymap.check_confirmation(root)
+            for log in folder.iterdir():
+                original = log.read_text()
+                for bad in ("", original * 2, original + "FAIL stale\n",
+                            original + "Ambiguous shortcut\n", "PASS danger-confirm other\n"):
+                    log.write_text(bad)
+                    with self.assertRaises(ValueError):
+                        keymap.check_confirmation(root)
+                log.write_text(original)
 
     def test_partition(self):
         cases = keymap.manifest()

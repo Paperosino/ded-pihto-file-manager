@@ -65,12 +65,31 @@ def audit_keymap(stage, text):
     expected = {
         "script:keyboard-routes": ["PASS §13 application routes 105 106"],
         "script:keyboard-extended": [
-            "PASS §13 application routes 4 14 15 28 29 39 67 86 87 104 112",
-            "PASS §13 isolated Qt rows=95, keys=103, separate application rows=13, exceptions=18"],
+            "PASS §13 application routes 4 14 15 28 29 39 60 67 70 86 87 103 104 112 97 107 113 114 116 117 122",
+            "PASS §13 isolated Qt rows=95, keys=103, separate application rows=23, exceptions=8"],
     }
     if stage in expected:
         actual = [line for line in text.splitlines() if line.startswith("PASS §13")]
         require(actual == expected[stage], f"{stage}: incomplete or duplicated §13 coverage")
+
+
+EXTENDED_KEYBOARD_MARKERS = (
+    "PASS side-preview 1100x760 Ctrl+Alt+O Home Down Home focus pixels Vim zi",
+    "PASS side-preview 640x480 Ctrl+Alt+O Home Down Home focus pixels Vim zi",
+    "PASS side-preview 1100x760 Ctrl+4 region Escape tree address rename",
+    "PASS side-preview 640x480 Ctrl+4 region Escape tree address rename",
+    "PASS keyboard danger-confirm cancel swap return enter",
+    "PASS vim-ex fields ime reject mkdir cd touch rename trash undo",
+    "PASS keyboard ops errors and disk evidence",
+    "PASS tree-walk Escape subtree all hidden collapse cursor",
+    "PASS tree Ctrl+Alt+Space a/b expanded collapsed focus a",
+    "PASS 117 Ctrl+Alt+S allocated bytes visible Escape focus",
+)
+
+def audit_extended_controls(text):
+    lines = text.splitlines()
+    for marker in EXTENDED_KEYBOARD_MARKERS:
+        require(lines.count(marker) == 1, f"expected one {marker}")
 
 
 def audit_script(stage,text):
@@ -544,6 +563,7 @@ def audit_script(stage,text):
         require(text.splitlines() == ["PASS keyboard functional 9 suites"],
                 "incomplete or duplicated keyboard functional summary")
     elif stage=="script:keyboard-extended":
+        audit_extended_controls(text)
         exact_lines(text,["PASS grouping ten criteria and independent size order",
                           "PASS keyboard 21", "PASS keyboard 22",
                           "PASS keyboard 23", "PASS keyboard 24",

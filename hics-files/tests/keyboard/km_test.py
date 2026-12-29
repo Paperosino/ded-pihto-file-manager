@@ -116,6 +116,31 @@ class Results(unittest.TestCase):
                         file.write_text("\n".join([*existing, marker]) + "\n")
                     lines.append(marker)
             if suite == "keyboard-extended":
+                for mode in ("return", "swap", "cancel"):
+                    (run / suite / "danger-confirm" / (mode + ".log")).write_text(
+                        f"PASS danger-confirm {mode}\n")
+                preview = run / suite
+                evidence = []
+                for folder, phases, effect in (
+                    ("side-preview", ("reference", "keyboard"), "Ctrl+Alt+O Home Down Home focus pixels Vim zi"),
+                    ("preview-context", ("region", "tree", "address", "rename"), "Ctrl+4 region Escape tree address rename"),
+                ):
+                    summary = preview / f"{folder}.log"
+                    markers = []
+                    for size in ("1100x760", "640x480"):
+                        markers.append(f"PASS side-preview {size} {effect}")
+                        for phase in phases:
+                            probe = preview / folder / size / phase / "probe.log"
+                            probe.parent.mkdir(parents=True, exist_ok=True)
+                            expected = f"side-preview verified {size} {phase}\n"
+                            if probe.exists():
+                                self.assertEqual(probe.read_text(), expected)
+                            else:
+                                probe.write_text(expected)
+                            evidence.append(probe)
+                    summary.write_text("\n".join(markers) + "\n")
+                    evidence.append(summary)
+                    lines.extend(markers)
                 columns = run / suite / "history-columns/preview.log"
                 columns.parent.mkdir()
                 columns.write_text("PASS history columns cancel seek forward back focus\n")
@@ -128,6 +153,26 @@ class Results(unittest.TestCase):
         data = dict(binary=hashlib.sha256(self.app.read_bytes()).hexdigest(), steps=steps)
         diag.write_text(json.dumps(data))
         required.check(run, "run1", self.app)
+        for path in evidence:
+            saved = path.read_text()
+            for mutation in ("", saved * 2, saved.replace("640x480", "1100x760")
+                             if "640x480" in saved else saved.replace("1100x760", "640x480"),
+                             saved.replace("side-preview", "preview"), saved + "FAIL stale\n"):
+                with self.subTest(path=path, mutation=mutation):
+                    path.write_text(mutation)
+                    with self.assertRaises(ValueError):
+                        required.check(run, "run1", self.app)
+            path.write_text(saved)
+        for folder, left, right in (("side-preview", "reference", "keyboard"),
+                                    ("preview-context", "region", "tree"),
+                                    ("preview-context", "address", "rename")):
+            root = preview / folder / "640x480"
+            target = root / left / "probe.log"
+            saved = target.read_text()
+            target.write_text((root / right / "probe.log").read_text())
+            with self.assertRaises(ValueError):
+                required.check(run, "run1", self.app)
+            target.write_text(saved)
         log = run / "script_keyboard-extended.log"
         original = log.read_text()
         marker = command_effects.MARKER
