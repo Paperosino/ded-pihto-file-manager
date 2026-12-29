@@ -162,6 +162,15 @@ class CancellationRoutes(unittest.TestCase):
         modified = qml.replace("interval: 200", "interval: 201") + "\nTimer {\ninterval: 200\n}"
         self.assertFalse(CHECK["delayed_progress"](modified, "progress.visible"))
 
+    def test_progress_timers_reserve_render_time(self):
+        for component, trigger in (("TrashPanel", "panel.showRestoreProgress"),
+                                   ("PropertiesDialog", "dialog.showSaveProgress")):
+            qml = CHECK["qml_source"](component)
+            self.assertTrue(CHECK["delayed_progress"](qml, trigger, 120), component)
+            for interval in (0, 200, 201):
+                bad = qml.replace("interval: 120", f"interval: {interval}") + "\nTimer {\ninterval: 120\n}"
+                self.assertFalse(CHECK["delayed_progress"](bad, trigger, 120), component)
+
     def test_worker_symbols_are_not_product_calls(self):
         missing = CHECK["missing_search_calls"]
         source = "use saved::update_until; // recent_target_until(uri)\n clear_index_until(p, stop)"

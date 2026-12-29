@@ -25,6 +25,8 @@ for kind in mode acl acl-escape; do
         PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
         "${flags[@]}" dbus-run-session -- env LD_PRELOAD="$out/probe.so" "$app" \
         >"$work/probe.log" 2>&1 || { tail -40 "$work/probe.log" >&2; exit 1; }
+    test "$(grep -c '^UX003 ' "$work/probe.log")" = 1
+    grep "^UX003 permissions $kind " "$work/probe.log"
     grep -Fx "PASS permissions late cancel $kind" "$work/probe.log"
     test "$(stat -c %a fixture)" = 700
     cmp fixture <(printf 'permission probe\n')

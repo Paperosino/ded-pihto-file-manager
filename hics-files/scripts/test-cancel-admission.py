@@ -116,12 +116,34 @@ class Admission(unittest.TestCase):
         for stage, markers in profile.MARKERS.items():
             if stage in ("script:cancel-nfs", "script:cancel-sftp", "script:cancel-search"):
                 continue
+            if stage.endswith("-progress"):
+                route = stage.split(":")[1].removesuffix("-progress")
+                traces = tuple(f"UX003 {route} {marker.split()[-1]} ready_ns=120000000 frame_ns=200000000"
+                               for marker in markers)
+                markers = (*markers, *traces)
             profile.audit(stage, "\n".join(markers))
             for index, marker in enumerate(markers):
                 for replacement in ("", "FAIL " + marker, marker + "0", marker + "\n" + marker):
                     broken = [*markers[:index], replacement, *markers[index + 1:]]
                     with self.subTest(stage=stage, marker=marker), self.assertRaises(ValueError):
                         profile.audit(stage, "\n".join(broken))
+
+    def test_progress_deadlines(self):
+        for route, actions in (("restore", ("button", "escape")),
+                               ("permissions", ("mode", "acl", "acl-escape"))):
+            stage = f"script:{route}-progress"
+            markers = list(profile.MARKERS[stage])
+            traces = [f"UX003 {route} {action} ready_ns=125000000 frame_ns=200000000" for action in actions]
+            acceptance.audit_script(stage, "\n".join(markers + traces))
+            with self.assertRaises(ValueError):
+                acceptance.audit_script(stage, "\n".join(markers))
+            for index, trace in enumerate(traces):
+                for bad in (trace.replace("200000000", "200000001"), trace.replace("200000000", "124999999"),
+                            trace.replace("125000000", "0"), trace.replace("200000000", "nan"),
+                            trace.replace(route, "report"), traces[index - 1]):
+                    rows = markers + traces[:index] + [bad] + traces[index + 1:]
+                    with self.subTest(stage=stage, bad=bad), self.assertRaises(ValueError):
+                        acceptance.audit_script(stage, "\n".join(rows))
 
     def test_connect_isolated_stdout(self):
         stage = "script:cancel-connect"

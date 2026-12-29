@@ -358,9 +358,16 @@ def audit(stage, text):
             require(lines.count(f"test {test} ... ok") == 1, f"{stage}: missing or duplicate test {test}")
         summary, = values("test result: ")
         require(summary.startswith(f"ok. {len(expected)} passed; 0 failed; 0 ignored;"), summary)
-    elif stage == "script:report-cancel":
-        for action in ("button", "escape"):
-            stamp, = values(f"PASS report cancellation {action} ready_ns=")
+    elif stage in ("script:report-cancel", "script:permissions-progress", "script:restore-progress"):
+        if stage == "script:report-cancel":
+            prefix, actions = "PASS report cancellation", ("button", "escape")
+        else:
+            route = stage.removeprefix("script:").removesuffix("-progress")
+            prefix = f"UX003 {route}"
+            actions = ("mode", "acl", "acl-escape") if route == "permissions" else ("button", "escape")
+            values("UX003 ", len(actions))
+        for action in actions:
+            stamp, = values(f"{prefix} {action} ready_ns=")
             pair = re.fullmatch(r"([0-9]+) frame_ns=([0-9]+)", stamp)
             require(pair and 0 < int(pair[1]) <= int(pair[2]) <= 200_000_000,
                     f"invalid {action} timing: {stamp}")

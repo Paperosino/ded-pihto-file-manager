@@ -47,7 +47,8 @@ Dialog {
     }
     Timer {
         id: saveDelay
-        interval: 200
+        // Leave time for layout and the first frame within the 200 ms deadline.
+        interval: 120
         onTriggered: dialog.showSaveProgress = dialog.savingPermissions
     }
     Component {
@@ -70,6 +71,7 @@ Dialog {
                     Accessible.ignored: true
                 }
                 Label {
+                    objectName: "permissionsSaveStatus"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     color: Theme.onPrimaryContainer

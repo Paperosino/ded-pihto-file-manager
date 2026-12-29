@@ -127,7 +127,8 @@ Dialog {
     property bool awaitingListing: false
     property bool showRestoreProgress: false
     Timer {
-        interval: 200
+        // Leave time for layout and the first frame within the 200 ms deadline.
+        interval: 120
         running: panel.opened && trashModel.restoreActive
         onTriggered: {
             panel.showRestoreProgress = true;

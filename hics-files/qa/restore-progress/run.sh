@@ -29,6 +29,8 @@ for mode in button escape; do
         QT_FORCE_STDERR_LOGGING=1 PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen \
         QT_QUICK_BACKEND=software HICS_FM_DISABLE_IO_URING=1 MODE="$mode" LD_PRELOAD=/probe.so /app \
         >"$d/probe.log" 2>&1 || { tail -30 "$d/probe.log" >&2; exit 1; }
+    test "$(grep -c '^UX003 ' "$d/probe.log")" = 1
+    grep "^UX003 restore $mode " "$d/probe.log"
     grep -Fxq 'PASS restore cancellation' "$d/probe.log"
     if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$d/probe.log" >&2; then exit 1; fi
     cmp "$base/payload" "$d/data/Trash/files/probe"

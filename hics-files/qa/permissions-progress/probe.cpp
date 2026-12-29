@@ -1,3 +1,4 @@
+#include "../cancel-routes/progress_frame.h"
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -58,12 +59,13 @@ static void start() {
     auto timer = new QTimer(qApp);
     QTimer::singleShot(20000, qApp, [] { require(false, "timeout"); });
     QObject::connect(timer, &QTimer::timeout, timer, [timer] {
+        static ProgressFrame frame;
         const bool acl = qEnvironmentVariableIsSet("ACL_PROBE");
         const bool escape = qEnvironmentVariableIsSet("ESCAPE_PROBE");
         const int kind = acl ? 2 : 1;
         for (auto window : QGuiApplication::allWindows()) {
             auto w = qobject_cast<QQuickWindow *>(window);
-            if (!w || !w->isVisible()) continue;
+            if (!w || !w->isExposed()) continue;
             auto model = w->findChild<QObject *>("folderModel");
             auto view = w->findChild<QQuickItem *>("folderView");
             if (!view || !model) continue;
@@ -104,10 +106,13 @@ static void start() {
                 break;
             case 4:
                 gate = -kind;
+                frame.start(w, item, "permissionsSaveStatus", acl ? "aclCancelButton" : "cancelPermissionsSave",
+                            QStringLiteral("Applying permissions…"));
                 press(item(acl ? "aclApplyButton" : "permissionBit6"));
                 require(saving() && !item("permissionsSaveProgress"), "initial save");
                 break;
             case 5: {
+                if (!frame.heldPastDeadline()) return;
                 if (gate != kind || !progress || !cancel) return;
                 struct stat st{};
                 require(!stat("fixture", &st) && (st.st_mode & 0777) == 0700, "write before cancel");
@@ -136,6 +141,7 @@ static void start() {
                 require(!stopping() && meta->property(acl ? "aclError" : "modeError").toString().isEmpty(),
                         "final result");
                 timer->stop();
+                frame.report("permissions", escape ? "acl-escape" : acl ? "acl" : "mode");
                 fprintf(stderr, "PASS permissions late cancel %s\n", escape ? "acl-escape" : acl ? "acl" : "mode");
                 qApp->quit();
                 return;

@@ -1,4 +1,4 @@
-#include <QElapsedTimer>
+#include "../cancel-routes/progress_frame.h"
 #include <QGuiApplication>
 #include <atomic>
 #include <cerrno>
@@ -52,7 +52,7 @@ static void run() {
     auto *timer = new QTimer(qApp);
     QObject::connect(timer, &QTimer::timeout, timer, [timer] {
         static int step = 0, ticks = 0;
-        static QElapsedTimer elapsed;
+        static ProgressFrame frame;
         static QRectF hovered;
         if (++ticks > 750) qFatal("restore timeout at step %d", step);
         for (auto *window : QGuiApplication::allWindows()) {
@@ -96,19 +96,19 @@ static void run() {
                 if (stat("/work/data/Trash/info/probe.trashinfo", &fixture)
                     || !S_ISREG(fixture.st_mode)) qFatal("invalid metadata fixture");
                 phase = Armed;
-                elapsed.start();
+                frame.start(w, item, "trashRestoreProgress", "trashRestoreStop",
+                            QStringLiteral("Restoring from Trash…"));
                 click(restore);
                 break;
             case 2:
                 if (!pending || flag("restoreStopping")) qFatal("premature completion: phase=%d open=%d busy=%d active=%d cancelled=%d error=%s",
                     int(phase.load()), int(opened), int(flag("busy")), int(flag("restoreActive")),
                     int(flag("restoreCancelled")), qPrintable(model->property("error").toString()));
-                if (elapsed.elapsed() > 1000) qFatal("late progress");
-                if (phase != Reading) return;
-                if (elapsed.elapsed() < 220 || !progress || !stop) return;
+                if (frame.clock.elapsed() > 1000) qFatal("late metadata barrier");
+                if (!frame.heldPastDeadline() || phase != Reading) return;
+                if (!progress || !stop) qFatal("progress disappeared");
                 if (!stop->isEnabled() || text != QStringLiteral("Restoring from Trash…")
                     || !w->grabWindow().save("/work/progress.png")) qFatal("progress");
-                std::fprintf(stderr, "progress sampled at %lld ms\n", (long long)elapsed.elapsed());
                 if (qEnvironmentVariable("MODE") == "escape") QTest::keyClick(w, Qt::Key_Escape);
                 else click(stop);
                 break;
@@ -129,6 +129,7 @@ static void run() {
                     || model->property("count").toInt() != 1
                     || !w->grabWindow().save("/work/cancelled.png")) qFatal("cancel result");
                 timer->stop();
+                frame.report("restore", qEnvironmentVariable("MODE") == "escape" ? "escape" : "button");
                 std::fprintf(stderr, "PASS restore cancellation\n");
                 QCoreApplication::quit();
                 return;

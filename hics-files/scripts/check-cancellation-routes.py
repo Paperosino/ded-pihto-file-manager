@@ -179,8 +179,10 @@ DRIVER_STEPS = {
     "qa/listing-cancel/run.sh": ("modes=(1 2 5)", "modes=(1 2 3 4)", 'for mode in "${modes[@]}"',
         'HICS_FM_SMOKE_LISTING_CANCEL="$mode"'),
     "qa/trash-cancel/run.sh": ("for mode in 1 2;", 'HICS_FM_SMOKE_PURGE_CANCEL="$mode"'),
-    "qa/restore-progress/run.sh": ("for mode in button escape;", 'MODE="$mode"'),
-    "qa/permissions-progress/run.sh": ("for kind in mode acl acl-escape;", "ACL_PROBE=1", "ESCAPE_PROBE=1"),
+    "qa/restore-progress/run.sh": ("for mode in button escape;", 'MODE="$mode"',
+        'grep "^UX003 restore $mode " "$d/probe.log"'),
+    "qa/permissions-progress/run.sh": ("for kind in mode acl acl-escape;", "ACL_PROBE=1", "ESCAPE_PROBE=1",
+        'grep "^UX003 permissions $kind " "$work/probe.log"'),
 }
 
 
@@ -230,10 +232,10 @@ def qml_source(component):
     return re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S)
 
 
-def delayed_progress(qml, trigger):
+def delayed_progress(qml, trigger, interval=200):
     # Restrict the interval to the Timer that actually sets the progress flag.
     timers = re.findall(r"\bTimer\s*\{((?:[^{}]|\{[^{}]*\})*)\}", qml)
-    return any(trigger in block and re.search(r"(?m)^\s*interval:\s*200\s*;?\s*$", block)
+    return any(trigger in block and re.search(rf"(?m)^\s*interval:\s*{interval}\s*;?\s*$", block)
                for block in timers)
 
 
@@ -395,13 +397,13 @@ def audit(rows):
                                   if (ROOT / path).is_file() else ""))
     if not listing_deadline(lambda path: (ROOT / path).read_text()):
         errors.append("FileView: missing request-relative 175..200 ms frame deadline")
-    for component, trigger in {
-        "TrashPanel": "panel.showRestoreProgress",
-        "PropertiesDialog": "dialog.showSaveProgress",
-        "SearchDialog": "progress.visible",
-    }.items():
-        if not delayed_progress(qml_source(component), trigger):
-            errors.append(f"{component}: check 200 ms timer for {trigger}")
+    for component, trigger, delay in (
+        ("TrashPanel", "panel.showRestoreProgress", 120),
+        ("PropertiesDialog", "dialog.showSaveProgress", 120),
+        ("SearchDialog", "progress.visible", 200),
+    ):
+        if not delayed_progress(qml_source(component), trigger, delay):
+            errors.append(f"{component}: check {delay} ms timer for {trigger}")
     mapped = {probe for _, _, _, probes in rows.values() for probe in probes}
     for crate in sorted((ROOT / "crates").glob("hics-fm-*")):
         package = crate.name.removeprefix("hics-fm-")
