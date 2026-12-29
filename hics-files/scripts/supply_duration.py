@@ -1,4 +1,4 @@
-"""Validate one PR export including both dependency scans before timing it."""
+"""Validate an opened/synchronize PR export touching hics-files/** before timing it."""
 import argparse
 from datetime import datetime
 import json
@@ -7,10 +7,45 @@ import sys
 
 import pr_duration
 from chapter_portable import PARTS
+from supply_bench_qa import TARGETS
 from supply_scan import unique
 
 SUPPLY = "files-supply"
 GATES = {"policy", "scan (audit)", "scan (deny)"}
+SINGLE = {"domain-properties": "test-prop", "files-contracts": "public-api",
+          "files-milestones": "ownership-and-risks", "qml-source-contracts": "source-contracts",
+          "chapter-pr": "chapter", "files-integration": "integration",
+          "files-review": "checks", "files-task-gate": "task-gate"}
+EVIDENCE = "files-acceptance-evidence"
+MATRICES = {
+    EVIDENCE: {"evidence", "visual-contracts", "visual-regression",
+               "dialog-visual (ru, 1100, 760)", "dialog-visual (ru, 640, 480)",
+               "dialog-visual (en, 1100, 760)", "dialog-visual (qps-ploc, 1100, 760)"},
+    "files-fuzz": {f"fuzz-parser ({target}, fuzz/{group}/Cargo.toml)"
+                   for group, targets in TARGETS.items() for target in targets},
+    "chapter-portable": {f"portable ({part})" for part in PARTS},
+}
+# Include the path-filtered gates triggered by hics-files/**.
+FILES_REQUIRED = set(SINGLE) | {EVIDENCE}
+CORE_MEASUREMENTS = {"revisions": "Test each submitted core revision",
+                     "workspace": "Check and test every submitted workspace revision",
+                     "budgets": "Measure ten warm CPU series"}
+
+
+def check_core(jobs, warm_cache):
+    by_name = {job["name"]: job for job in jobs}
+    required = pr_duration.pr_core_time.JOBS
+    if by_name.keys() != required | {"elapsed"} or any(job["conclusion"] != "success" for job in jobs):
+        raise ValueError("incomplete first PR core attempt")
+    elapsed = by_name["elapsed"]
+    if any(datetime.fromisoformat(by_name[name]["completed_at"]) > datetime.fromisoformat(elapsed["started_at"])
+           for name in required):
+        raise ValueError("core timing before completion of its dependencies")
+    check_sequence(elapsed, "Fetch timestamps for this attempt", "Compare core job spans to the warm-cache limits")
+    if warm_cache:
+        for name, measurement in CORE_MEASUREMENTS.items():
+            check_sequence(by_name[name], "Restore locked Cargo downloads",
+                           "Confirm restored core crate downloads", measurement)
 
 
 def positive(value):
@@ -26,6 +61,20 @@ def check_step(job, name):
     if not (datetime.fromisoformat(job["started_at"]) <= datetime.fromisoformat(step["started_at"])
             <= datetime.fromisoformat(step["completed_at"]) <= datetime.fromisoformat(job["completed_at"])):
         raise ValueError(f"step outside job: {name}")
+    return step
+
+
+def check_sequence(job, *names):
+    previous = None
+    for name in names:
+        step = check_step(job, name)
+        if not positive(step["number"]):
+            raise ValueError(f"invalid step number: {name}")
+        if previous is not None:
+            if (step["number"] <= previous["number"] or
+                    datetime.fromisoformat(step["started_at"]) < datetime.fromisoformat(previous["completed_at"])):
+                raise ValueError(f"out-of-order step: {name}")
+        previous = step
 
 
 def check_major(jobs, require_bench):
@@ -66,7 +115,8 @@ def check_supply(jobs):
         raise ValueError(f"missing dependency gates: {sorted(remaining)}")
 
 
-def measure(directory, sha, repository, number, expected, require_bench=False):
+def measure(directory, sha, repository, number, expected, require_bench=False, require_chapter=False,
+            warm_cache=False):
     def read(name):
         return json.loads((directory / name).read_text(encoding="utf-8"), object_pairs_hook=unique)
 
@@ -95,21 +145,33 @@ def measure(directory, sha, repository, number, expected, require_bench=False):
             if (not positive(job["id"]) or not positive(job["run_id"])
                     or type(job.get("run_attempt", 1)) is not int):
                 raise ValueError("invalid job identity")
-        if paths[rid] == "major-updates":
+        stem = paths[rid]
+        jobs = page["jobs"]
+        names = {job["name"] for job in jobs}
+        if len(names) != len(jobs):
+            raise ValueError(f"duplicate job in {stem}")
+        if stem in SINGLE:
+            optional = stem == "chapter-pr" and not require_chapter
+            if names != {SINGLE[stem]} or (not optional and jobs[0]["conclusion"] != "success"):
+                raise ValueError(f"missing or skipped gate in {stem}")
+        if stem == pr_duration.CORE:
+            check_core(jobs, warm_cache)
+        if stem in MATRICES and (names != MATRICES[stem] or any(job["conclusion"] != "success" for job in jobs)):
+            raise ValueError(f"incomplete matrix in {stem}")
+        if stem == "pseudolocale":
+            verdicts = {job["name"]: job["conclusion"] for job in jobs}
+            if verdicts.pop("status", "skipped") != "skipped" or verdicts != {"pseudo-l10n": "success"}:
+                raise ValueError("incomplete PR pseudolocale check")
+        if stem == "major-updates":
             check_major(page["jobs"], require_bench)
-        if paths[rid] == SUPPLY:
+        if stem == SUPPLY:
             check_supply(page["jobs"])
-        if paths[rid] == "chapter-portable":
-            jobs = page["jobs"]
-            expected_names = {f"portable ({part})" for part in PARTS}
-            if (len(jobs) != len(expected_names) or {job["name"] for job in jobs} != expected_names
-                    or any(job["conclusion"] != "success" for job in jobs)):
-                raise ValueError("incomplete portable benchmark matrix")
+        if stem == "chapter-portable":
             # pr_duration classifies by the workflow job key, without matrix labels.
             page["jobs"] = [dict(job, name="portable") for job in jobs]
         return page
 
-    return pr_duration.spans(runs, load_jobs, sha, expected | {SUPPLY})
+    return pr_duration.spans(runs, load_jobs, sha, expected | FILES_REQUIRED)
 
 
 def main(argv=None):
@@ -120,12 +182,14 @@ def main(argv=None):
     parser.add_argument("number", type=int)
     parser.add_argument("--expect", nargs="+", required=True, help="additional workflows or '-'")
     parser.add_argument("--warm-cache", action="store_true", help="operator verified cache restores")
+    parser.add_argument("--require-chapter", action="store_true", help="chapter PR runner enabled")
     parser.add_argument("--require-major-bench", action="store_true",
                         help="reject skipped benchmarks for a known dependency update")
     args = parser.parse_args(argv)
     try:
         code, total = measure(args.directory, args.sha, args.repository, args.number,
-                              set(args.expect) - {"-"}, args.require_major_bench)
+                              set(args.expect) - {"-"}, args.require_major_bench, args.require_chapter,
+                              warm_cache=args.warm_cache)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError) as error:
         print(f"Invalid PR sample: {error}", file=sys.stderr)
         return 2

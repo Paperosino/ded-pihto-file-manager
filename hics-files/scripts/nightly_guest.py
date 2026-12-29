@@ -11,6 +11,7 @@ import sys
 
 from nightly import LOCALES, ROWS, check_profile, require
 from nightly_targets import targets
+import nightly_rtl
 
 
 def output(*args):
@@ -82,11 +83,12 @@ def main(number):
 
     completed = []
 
+    # gui-smoke already prints stderr on success. Verbose mode repeats the DPR line.
     def smoke(flag, value="1"):
         print(flag, value, flush=True)
         result = subprocess.run([sys.executable, "-B", "scripts/gui-smoke.py", "--binary", launcher,
                                  "--cli-binary", cli, "--output", fixtures / (flag + ".png")],
-                                env={**os.environ, flag: value, "HICS_FM_SMOKE_VERBOSE": "1"},
+                                env={**os.environ, flag: value, "HICS_FM_SMOKE_VERBOSE": "0"},
                                 stdout=subprocess.PIPE, text=True)
         print(result.stdout, flush=True)
         result.check_returncode()
@@ -102,10 +104,12 @@ def main(number):
     completed.append("search")
     dpr = smoke("HICS_FM_SMOKE_ROW_FOCUS")
     targets(number, language, cli, launcher, fixtures, smoke, completed)
-    receipt = dict(number=number, completed=completed, system=system, qt=qt, locale=name, dpr=dpr,
+    receipt = dict(number=number, revision=os.environ["NIGHTLY_REVISION"], completed=completed, system=system, qt=qt, locale=name, dpr=dpr,
                    request=os.environ["NIGHTLY_REQUEST"], platform=os.environ["QT_QPA_PLATFORM"],
                    hyprland=hyprland, fixture_fs=fixture_fs,
                    launch="flatpak" if "NIGHTLY_FLATPAK" in os.environ else "native")
+    if language == "ar":
+        receipt["rtl"] = nightly_rtl.collect(fixtures / "direction", app)
     Path("receipt.json").write_text(json.dumps(receipt))
     return 0
 

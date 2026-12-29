@@ -117,6 +117,24 @@ class ScanTests(unittest.TestCase):
         result = reconcile(clean, json.dumps(audit), lock)
         self.assertEqual(result["findings"][0]["scanners"], ["audit"])
         self.assertEqual(result["findings"][0]["patched"], [">=1.0.0"])
+        # A shared ID must not hide a second, audit-only warning on the same crate.
+        diagnostic = {"type": "diagnostic", "fields": {
+            "advisory": item["advisory"], "graphs": [{"Krate": item["package"]}],
+            "severity": "error", "code": "vulnerability"}}
+        end = summary()
+        end["fields"]["advisories"]["errors"] = 1
+        raw = json.dumps(diagnostic) + "\n" + json.dumps(end)
+        warning = dict(item, advisory=dict(item["advisory"], id="RUSTSEC-2000-0002"),
+                       versions={"patched": [">=1.1.0"]})
+        mixed = audit | {"database": {"advisory-count": 2}, "warnings": {"unsound": [warning]}}
+        rows = reconcile(raw, json.dumps(mixed), lock)["findings"]
+        self.assertEqual([(r["id"], r["kind"], r["scanners"], r["patched"]) for r in rows], [
+            ("RUSTSEC-2000-0001", "vulnerability", ["audit", "deny"], [">=1.0.0"]),
+            ("RUSTSEC-2000-0002", "unsound", ["audit"], [">=1.1.0"]),
+        ])
+        mixed["warnings"]["unsound"].append(warning)
+        with self.assertRaisesRegex(ValueError, "duplicate finding"):
+            reconcile(raw, json.dumps(mixed), lock)
         with self.assertRaisesRegex(ValueError, "unknown finding"):
             reconcile(clean, json.dumps(audit), [dict(lock[0], version="0.2.0")])
         for key, value in (("advisory", {"package": "another"}), ("package", {"source": "other"})):

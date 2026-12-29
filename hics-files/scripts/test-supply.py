@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import tomllib
 
 import commit_suite
 from geiger_summary import risk
@@ -118,6 +119,21 @@ class Supply(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"ENG-144"):
                 ranges({"target":{"cfg(unix)":{"build-dependencies":{"a":value}}}})
         print("PASS ENG-144")
+
+    def test_advisory_exclusions(self):
+        contracts()
+        loads = tomllib.loads
+        for entry in ("RUSTSEC-2026-0495",
+                      {"id": "RUSTSEC-2026-0724", "reason": "MSRV"}):
+            def modified(text):
+                data = loads(text)
+                if "advisories" in data:
+                    data["advisories"]["ignore"].append(entry)
+                return data
+
+            with self.subTest(entry=entry), patch("supply_policy.tomllib.loads", modified):
+                with self.assertRaisesRegex(ValueError, "ENG-149"):
+                    contracts()
 
     def test_trait(self):
         with tempfile.TemporaryDirectory() as name:

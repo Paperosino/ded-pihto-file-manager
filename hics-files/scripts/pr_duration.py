@@ -47,7 +47,7 @@ def spans(runs, load_jobs, sha, expected):
                 raise ValueError(f"unsuccessful job: {name}")
             start = datetime.fromisoformat(job["started_at"])
             end = datetime.fromisoformat(job["completed_at"])
-            if not start.tzinfo or not end.tzinfo or end < start:
+            if not start.tzinfo or not end.tzinfo or end <= start:
                 raise ValueError(f"invalid timestamps: {name}")
             starts.append(start)
             ends.append(end)

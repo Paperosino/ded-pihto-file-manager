@@ -1,5 +1,9 @@
 """Negative controls use generated fixtures only, never modify accepted images."""
+from contextlib import redirect_stdout
+from functools import partial
+from io import StringIO
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,6 +13,8 @@ from PIL import Image, ImageDraw
 
 import direction
 import freshness
+import nightly_replay
+from test_nightly import receipt
 
 
 class Checks(unittest.TestCase):
@@ -28,6 +34,85 @@ class Checks(unittest.TestCase):
             add(key,450-w,y,w,4,track=[50,y,400,4])
             ImageDraw.Draw(self.image).rectangle((450-w,y,449,y+3),fill="black")
         direction.check(self.rows, True, True, self.image)
+
+    def test_replay_checkout(self):
+        revision = "a"*40
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)/"out"
+            argv = [revision, str(output), "1", "2", "3", "4"]
+            for replies, message in [(["b"*40], "checkout"), ([revision, b" M scripts/visual/policy.py"], "modified")]:
+                with patch("subprocess.check_output", side_effect=replies), \
+                        self.assertRaisesRegex(ValueError, message):
+                    nightly_replay.main(argv)
+                self.assertFalse(output.exists())
+
+    def test_nightly_replay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            guest = root / "input"
+            guest.mkdir()
+            for side in ("ltr", "rtl"):
+                (guest / (side+".locale")).write_text(direction.arabic_marker(side)+"\n")
+                for scene in ("list", "copy"):
+                    rows = []
+                    for row in self.rows:
+                        if scene == "list" and row["probe"].startswith("copy"):
+                            continue
+                        item = dict(row)
+                        for key in ("box", "visible", "track"):
+                            if key in row:
+                                x,y,w,h = row[key]
+                                item[key] = [x+500 if side == "rtl" else 600-x-w,y,w,h]
+                        rows.append(item)
+                    image = Image.new("RGB",(1100,760),"white")
+                    if side == "rtl":
+                        image.paste(self.image,(500,0))
+                    else:
+                        image.paste(self.image.transpose(Image.Transpose.FLIP_LEFT_RIGHT))
+                    image.save(guest / f"{side}-{scene}.png")
+                    (guest / f"{side}-{scene}.json").write_text(json.dumps(rows))
+            launcher = nightly_replay.SCRIPTS / "nightly_launch.py"
+            manifest = dict(binary=direction.sha(launcher), locale="ar", qml={"test":"fixture"},
+                            files={p.name:direction.sha(p) for p in guest.iterdir()})
+            (guest / "manifest.json").write_text(json.dumps(manifest))
+            (guest / "rtl-review").mkdir()
+            (guest / "rtl-review/policy.json").write_text(json.dumps(
+                dict(suite="rtl-ar", status="PASS", blockers=[], reference="MATCH")))
+            evidence = nightly_replay.nightly_rtl.collect(guest, launcher)
+            # The guest claims MATCH. Exercise the real policy with no local library.
+            output = root / "output"
+            revision = "a"*40
+            argv = ["--github-context", "--require-match", revision, str(output)]
+            compare = partial(direction.approved_comparison, root=root, selected="development")
+
+            def guest_result(number):
+                result = receipt(number)
+                if number in (5, 12):
+                    result["rtl"] = evidence
+                return result
+
+            # verify_direction.py runs this suite before the real capture. Keep its
+            # one-per-locale acceptance markers exclusive to the application.
+            with redirect_stdout(StringIO()), \
+                    patch.object(direction, "sources", return_value=manifest["qml"]), \
+                    patch.object(direction, "approved_comparison", compare), \
+                    patch("subprocess.check_output", side_effect=[revision, b""]), \
+                    patch.dict(os.environ, GITHUB_SHA=revision, GITHUB_RUN_ID="42", GITHUB_RUN_ATTEMPT="1",
+                               HICS_VISUAL_LOCK="", GITHUB_STEP_SUMMARY=""):
+                for agent in range(1, 5):
+                    xml = root/f"compatibility-1-{agent}"/f"nightly-42-1-{agent}.xml"
+                    xml.parent.mkdir()
+                    with patch.dict(os.environ, RUNNER_NAME=f"fixture-{agent}"):
+                        self.assertEqual(nightly_replay.nightly.execute(agent, xml, guest_result), 0)
+                    argv.append(str(xml))
+                with self.assertRaisesRegex(ValueError, "trusted Arabic match"):
+                    nightly_replay.main(argv)
+                for guest_id in ("05", "12"):
+                    policy = json.loads((output/f"guest-{guest_id}/rtl-review/policy.json").read_text())
+                    self.assertEqual((policy["suite"], policy["reference"]), ("rtl-ar", "UNREVIEWED"))
+                evidence["manifest"]["binary"] = "0"*64
+                with self.assertRaisesRegex(ValueError, "stale"):
+                    nightly_replay.replay(evidence, root / "stale")
 
     def test_bad_geometry(self):
         for key,change in (("fileModified",dict(box=[350,0,50,44])),

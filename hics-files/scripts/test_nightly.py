@@ -1,16 +1,20 @@
 """Offline controls. No SSH, build, display, or fixture files required."""
 
 from io import BytesIO
+import hashlib
+import nightly_rtl
+import nightly_schedule
 import json
 import os
 from pathlib import Path
 import subprocess
+import tarfile
 import unittest
 from unittest.mock import Mock, patch
 import xml.etree.ElementTree as ET
 
 from nightly import LOCALES, ROWS, SPEC_ROWS, check_profile, execute, expected_checks, run_guest, shard, validate_receipt, verify
-from nightly import request_id, current_context
+from nightly import request_id, current_context, source_archive
 from nightly_guest import validate_scale, main
 from nightly_targets import targets
 from nightly_launch import command
@@ -28,13 +32,27 @@ def receipt(number):
     system = dict(release=kernel, machine="aarch64" if number == 23 else "x86_64", desktop=profile,
                   root_fs=profile if number in (21, 22) else "ext4",
                   distro=dict(ID=distro, VERSION="24.04 LTS", VERSION_ID="25.10"))
-    return dict(number=number, completed=expected_checks(number, language), system=system, qt="6.9", locale=LOCALES[language] + ".UTF-8",
-                request=request_id(number, current_context()), platform="wayland",
+    rtl = dict(manifest=dict(locale="ar", binary="a"*64, application="c"*64, qml={"fixture": "b"*64},
+                             files={k: hashlib.sha256(b"x").hexdigest() for k in nightly_rtl.FILES}),
+               reference="UNREVIEWED", data={k: "eA==" for k in nightly_rtl.FILES})
+    return dict(rtl=rtl if language == "ar" else None, number=number, completed=expected_checks(number, language), system=system, qt="6.9", locale=LOCALES[language] + ".UTF-8",
+                revision=current_context()[2], request=request_id(number, current_context()), platform="wayland",
                 fixture_fs=system["root_fs"], hyprland="0.56.2" if profile == "hyprland" else None,
                 dpr=float(scale), launch="flatpak" if number == 24 else "native")
 
 
 class Compatibility(unittest.TestCase):
+    def test_arabic_evidence(self):
+        for number in (5, 12):
+            sample = receipt(number)
+            validate_receipt(number, sample)
+            for name in nightly_rtl.FILES:
+                with patch.dict(sample["rtl"]["data"], {name: "eQ=="}), self.assertRaises(ValueError):
+                    validate_receipt(number, sample)
+            del sample["rtl"]
+            with self.assertRaises(ValueError):
+                validate_receipt(number, sample)
+
     def test_table(self):
         spec = Path(__file__).resolve().parents[1] / "docs/spec/22-testing-qa.md"
         section = spec.read_text().split("## 13. Матрица совместимости")[1].split("## 14. CI")[0]
@@ -82,21 +100,59 @@ class Compatibility(unittest.TestCase):
         self.assertEqual(suite.get("skipped"), "1")
         self.assertEqual(suite.get("failures"), "0")
 
+    def suite_for(self, agent, runner):
+        report = Mock(spec=Path)
+        with patch.dict(os.environ, RUNNER_NAME=runner, GITHUB_RUN_ID="12",
+                        GITHUB_RUN_ATTEMPT="1", GITHUB_SHA="a" * 40):
+            self.assertEqual(execute(agent, report, receipt), 0)
+        return ET.fromstring(report.write_bytes.call_args.args[0])
+
+    def test_schedule(self):
+        success = dict(status="completed", conclusion="success")
+        run = dict(success, repository={"full_name": "org/project"}, event="schedule", id=12,
+                   run_attempt=1, head_sha="a" * 40, path=".github/workflows/files-nightly.yml")
+        common = dict(success, run_id=12, run_attempt=1, head_sha="a" * 40)
+        steps = ["Check distribution and run six systems", "Publish per-system results"]
+        jobs = [dict(common, id=i, name=f"compatibility ({i})", runner_id=100+i,
+                     runner_name=f"runner-{i}", labels=["linux", "self-hosted", "files-nightly", f"agent-{i}"],
+                     steps=[dict(success, name=name) for name in steps]) for i in range(1, 5)]
+        jobs.append(dict(common, id=5, name="verify",
+                         steps=[dict(success, name="Require all 24 systems from this workflow attempt")]))
+        reports = [ET.tostring(self.suite_for(i, f"runner-{i}")) for i in range(1, 5)]
+
+        def check():
+            nightly_schedule.check("org/project", "a" * 40, run, dict(total_count=5, jobs=jobs),
+                                   [BytesIO(data) for data in reports])
+
+        check()
+        for target, change in [(run, dict(event="push")), (jobs[0], dict(runner_id=102)),
+                               (jobs[1], dict(run_attempt=2)), (jobs[2], dict(head_sha="b" * 40)),
+                               (jobs[3]["steps"][1], dict(conclusion="skipped")), (jobs[4], dict(steps=[]))]:
+            with self.subTest(change=change), patch.dict(target, change), self.assertRaises(ValueError):
+                check()
+        with patch.dict(jobs[0], runner_name="other"), self.assertRaisesRegex(ValueError, "scheduled job"):
+            check()
+
     def test_evidence(self):
-        reports = []
-        for agent in range(1, 5):
-            report = Mock(spec=Path)
-            with patch.dict(os.environ, RUNNER_NAME=str(agent), GITHUB_RUN_ID="12",
-                            GITHUB_RUN_ATTEMPT="1", GITHUB_SHA="candidate"):
-                self.assertEqual(execute(agent, report, receipt), 0)
-            reports.append(ET.fromstring(report.write_bytes.call_args.args[0]))
-
         def check(suites, github_context=False):
-            verify((BytesIO(ET.tostring(s)) for s in suites), github_context=github_context)
+            files = [BytesIO(ET.tostring(s)) for s in suites]
+            for agent, stream in enumerate(files, 1):
+                stream.name = f"compatibility-1-{agent}/nightly-12-1-{agent}.xml"
+            verify(files, github_context=github_context)
 
+        reports = [self.suite_for(agent, f"runner-{agent}") for agent in range(1, 5)]
         check(reports)
-        with patch.dict(os.environ, GITHUB_RUN_ID="12", GITHUB_RUN_ATTEMPT="1", GITHUB_SHA="candidate"):
+        # Bind all six requests to the actual spelling before testing uniqueness.
+        for alias in ("runner-2", " RUNNER-2 ", "RUNNER-2", " runner-2 "):
+            duplicate = self.suite_for(1, alias)
+            with self.subTest(alias=alias), self.assertRaisesRegex(ValueError, "four different runners"):
+                check([duplicate, *reports[1:]])
+        with self.assertRaises(ValueError):
+            verify([BytesIO(ET.tostring(s)) for s in reports], revision="b" * 40)
+        with patch.dict(os.environ, GITHUB_RUN_ID="12", GITHUB_RUN_ATTEMPT="1", GITHUB_SHA="a" * 40):
             check(reports, True)
+            with self.assertRaisesRegex(ValueError, "artifact"):
+                check(reports[::-1], True)
             for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA"):
                 with patch.dict(os.environ, {key: "stale"}), self.assertRaises(ValueError):
                     check(reports, True)
@@ -105,9 +161,16 @@ class Compatibility(unittest.TestCase):
         for incomplete in (reports[:-1], reports + reports[:1]):
             with self.assertRaises(ValueError):
                 check(incomplete)
-        for field in ("hostname", "run", "revision", "attempt"):
+        for field in ("run", "revision", "attempt"):
             with patch.dict(reports[0].attrib, {field: "2"}), self.assertRaises(ValueError):
                 check(reports)
+        with patch.dict(reports[0].attrib, hostname="other-runner"), self.assertRaisesRegex(ValueError, "mismatched guest receipt"):
+            check(reports)
+        for suite in reports:
+            for case in suite:
+                changed = json.loads(case.get("receipt")) | {"revision": "b" * 40}
+                with self.subTest(case=case.get("name")), patch.dict(case.attrib, receipt=json.dumps(changed)), self.assertRaises(ValueError):
+                    check(reports)
         for tag in ("failure", "skipped"):
             case = reports[0][0]
             item = ET.SubElement(case, tag)
@@ -117,7 +180,7 @@ class Compatibility(unittest.TestCase):
         for case, change in [(reports[3][0], {"hyprland": None}), (reports[0][5], {"fixture_fs": "ext4"}),
                              (reports[1][0], {"dpr": True}), (reports[0][0], {"number": True}),
                              (reports[1][0], {"platform": "xcb"}), (reports[1][0], {"qt": "7"}),
-                             (reports[3][0], {"request": request_id(4, ("12", "0", "candidate"))})]:
+                             (reports[3][0], {"request": request_id(4, ("12", "0", "a" * 40))})]:
             bad = json.loads(case.get("receipt")) | change
             with self.subTest(change=change), patch.dict(case.attrib, receipt=json.dumps(bad)), self.assertRaises(ValueError):
                 check(reports)
@@ -131,6 +194,23 @@ class Compatibility(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(reports)
 
+    def test_committed_sources(self):
+        # Exercise the actual CI working directory and archive, without extracting it.
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        with source_archive(revision) as archive:
+            with tarfile.open(fileobj=archive.stdout, mode="r|") as tree:
+                files = {member.name for member in tree if member.isfile()}
+                commit = tree.pax_headers.get("comment")
+            archive.stdout.read()
+            self.assertEqual(archive.wait(), 0)
+        self.assertEqual(commit, revision)
+        self.assertTrue({"Cargo.toml", "Cargo.lock", "scripts/nightly_guest.py", "scripts/nightly.py",
+                         "scripts/nightly_launch.py", "scripts/nightly_rtl.py", "scripts/nightly_targets.py",
+                         "scripts/supply_scan.py", "scripts/gui-smoke.py", "scripts/batch-rename-smoke.py",
+                         "scripts/visual/direction.py", "qa/portal/package-test.sh"} <= files)
+        self.assertFalse(any(name.startswith((".github/", "hics-files/")) for name in files))
+
+    @patch.dict(os.environ, GITHUB_SHA="a" * 40)
     def test_transport(self):
         with patch("subprocess.Popen") as archive, patch("subprocess.run") as ssh:
             process = archive.return_value.__enter__.return_value
@@ -138,16 +218,20 @@ class Compatibility(unittest.TestCase):
             ssh.return_value = subprocess.CompletedProcess([], 0, json.dumps(receipt(4)).encode())
             self.assertEqual(run_guest(4), receipt(4))
             self.assertIn("files-04", ssh.call_args.args[0])
+            command = ssh.call_args.args[0][-1]
+            self.assertIn("git get-tar-commit-id < source.tar", command)
+            self.assertLess(command.index('test "$NIGHTLY_REVISION" = "' + "a"*40 + '"'),
+                            command.index("tar -xf source.tar"))
             self.assertIn("export NIGHTLY_REQUEST=" + request_id(4, current_context()), ssh.call_args.args[0][-1])
-            self.assertEqual(archive.call_args.args[0][-1], (os.getenv("GITHUB_SHA") or "HEAD") + ":hics-files")
+            self.assertEqual(archive.call_args.args[0][-3:], ["a" * 40, "--", "."])
             with patch.dict(os.environ, GITHUB_SHA="b" * 40):
                 run_guest(4)
-                self.assertEqual(archive.call_args.args[0][-1], "b" * 40 + ":hics-files")
+                self.assertEqual(archive.call_args.args[0][-3], "b" * 40)
             with patch.dict(os.environ, GITHUB_SHA="HEAD; injected"), self.assertRaises(ValueError):
                 run_guest(4)
             self.assertIs(ssh.call_args.kwargs["stdin"], process.stdout)
             self.assertEqual(ssh.call_args.kwargs["stdout"], subprocess.PIPE)
-            for raw in (b"", b"{", b"login banner\n{}"):
+            for raw in (b"", b"{", b"login banner\n{}", b'{"revision":"old","revision":"new"}'):
                 ssh.return_value.stdout = raw
                 with self.assertRaises(ValueError):
                     run_guest(4)
@@ -190,7 +274,8 @@ class Compatibility(unittest.TestCase):
 
     def test_guest_routes(self):
         session = "XDG_RUNTIME_DIR=/run/user/5\nWAYLAND_DISPLAY=wayland-1\nDBUS_SESSION_BUS_ADDRESS=bus"
-        with patch.dict(os.environ, CARGO_TARGET_DIR="/fake-target", NIGHTLY_REQUEST=request_id(24, current_context())), \
+        with patch.dict(os.environ, CARGO_TARGET_DIR="/fake-target", NIGHTLY_REVISION=current_context()[2],
+                NIGHTLY_REQUEST=request_id(24, current_context())), \
                 patch("nightly_guest.output", side_effect=[session, "6.18", "x86_64", "ext4", "6.9"]), \
                 patch("platform.freedesktop_os_release", return_value={"ID": "hics", "PRETTY_NAME": "HICS"}), \
                 patch("locale.setlocale"), patch("os.access", return_value=True), \
@@ -207,6 +292,9 @@ class Compatibility(unittest.TestCase):
             self.assertIn("search", calls[5])
             self.assertTrue(all(run.call_args_list[i].kwargs["check"] for i in (0, 1, 5)))
             self.assertEqual(run.return_value.check_returncode.call_count, 5)
+            focus = run.call_args_list[6].kwargs["env"]
+            self.assertEqual(focus["HICS_FM_SMOKE_ROW_FOCUS"], "1")
+            self.assertNotEqual(focus.get("HICS_FM_SMOKE_VERBOSE"), "1")
             for call, flag in zip(run.call_args_list[2:5], ("TEST_NAVIGATION", "SMOKE_COPY_JOB", "SMOKE_TRASH")):
                 self.assertIn("NIGHTLY_FLATPAK", call.kwargs["env"])
                 self.assertEqual(call.kwargs["env"]["HICS_FM_" + flag], "1")

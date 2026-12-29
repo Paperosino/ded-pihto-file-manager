@@ -13,6 +13,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - name: Restore locked Cargo downloads
+        id: crates
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry/cache
+          key: hics-files-crates-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('hics-files/Cargo.lock') }}
+      - name: Confirm restored core crate downloads
+        if: steps.crates.outputs.cache-hit == 'true'
+        run: python3 -B hics-files/scripts/pr_cache.py "$HOME/.cargo/registry/cache"
       - name: Test each submitted core revision
         working-directory: hics-files
         env:
@@ -58,6 +67,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - name: Restore locked Cargo downloads
+        id: crates
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry/cache
+          key: hics-files-crates-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('hics-files/Cargo.lock') }}
+      - name: Confirm restored core crate downloads
+        if: steps.crates.outputs.cache-hit == 'true'
+        run: python3 -B hics-files/scripts/pr_cache.py "$HOME/.cargo/registry/cache"
       - name: Check and test every submitted workspace revision
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -67,7 +85,9 @@ jobs:
           disk=$(findmnt -n -o FSTYPE -T "$RUNNER_TEMP")
           [[ "$disk" != tmpfs && "$disk" != ramfs ]]
           second=$(mktemp -d "$RUNNER_TEMP/second.XXXXXXXX")
+          mkdir -p "$HOME/.cargo/registry/cache"
           docker run --rm --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/src,readonly" \
+            --mount "type=bind,src=$HOME/.cargo/registry/cache,dst=/crate-cache" \
             --mount "type=bind,src=$second,dst=/second" -e HICS_FM_TEST_SECOND_FS=/second \
             -e BASE -e HEAD_SHA -e RUNNER_ENVIRONMENT -e GITHUB_EVENT_NAME \
             -e TMPDIR=/var/tmp -e CARGO_TARGET_DIR=/home/replay/target \
@@ -78,7 +98,9 @@ jobs:
                 qt6-tools 7zip dbus bubblewrap libcap openssh \
                 glib2 icu libarchive libmtp libsecret libseccomp qt6-base qt6-declarative \
                 qt6-wayland qt6-multimedia qt6-shadertools sqlite wayland ffmpeg poppler libraw
-              useradd -m replay
+              useradd -m -u "$(stat -c %u /crate-cache)" replay
+              runuser -u replay -- mkdir -p /home/replay/.cargo/registry
+              runuser -u replay -- ln -s /crate-cache /home/replay/.cargo/registry/cache
               chown replay /second
               cd /src/hics-files
               runuser -u replay -- git config --global --add safe.directory /src
@@ -118,6 +140,15 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - name: Restore locked Cargo downloads
+        id: crates
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry/cache
+          key: hics-files-crates-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('hics-files/Cargo.lock') }}
+      - name: Confirm restored core crate downloads
+        if: steps.crates.outputs.cache-hit == 'true'
+        run: python3 -B hics-files/scripts/pr_cache.py "$HOME/.cargo/registry/cache"
       - name: Measure ten warm CPU series
         working-directory: hics-files
         env:
