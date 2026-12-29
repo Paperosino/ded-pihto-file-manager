@@ -238,6 +238,60 @@ mod tests {
     }
 
     #[test]
+    fn paused_acquire_times_out_and_resumes() -> Result<(), Box<dyn std::error::Error>> {
+        // Suspend state belongs to the whole process. Isolate the real queue
+        // from the concurrent decoders exercised by other tests.
+        const CHILD: &str = "HICS_FM_PAUSED_ACQUIRE_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let name = "preview::schedule::tests::paused_acquire_times_out_and_resumes";
+            let output = std::process::Command::new(std::env::current_exe()?)
+                .args(["--exact", name, "--test-threads=1"])
+                .env(CHILD, "1")
+                .output()?;
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success() && stdout.contains("1 passed"),
+                "pause child failed: {stdout} {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return Ok(());
+        }
+        struct Unpause;
+        impl Drop for Unpause {
+            fn drop(&mut self) {
+                set_paused(false);
+            }
+        }
+        let _unpause = Unpause;
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build()?;
+        runtime.block_on(async {
+            let cancel = CancellationToken::new();
+            set_paused(true);
+            let deadline = Instant::now() + Duration::from_millis(40);
+            let paused = tokio::time::timeout(
+                Duration::from_secs(1),
+                acquire(Priority::Visible, false, &cancel, deadline),
+            )
+            .await;
+            match paused {
+                Ok(Err("timeout")) => {},
+                Ok(Err(other)) => return Err(format!("paused acquire failed with {other}")),
+                Ok(Ok(_)) => return Err("paused acquire succeeded".to_string()),
+                Err(_) => return Err("paused acquire exceeded the short deadline".to_string()),
+            }
+
+            set_paused(false);
+            let deadline = Instant::now() + Duration::from_secs(1);
+            match acquire(Priority::Visible, false, &cancel, deadline).await {
+                Ok(ticket) => drop(ticket),
+                Err(other) => return Err(format!("resumed acquire failed with {other}")),
+            }
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    #[test]
     fn sleep_blocks_admission_without_losing_waiters() {
         let mut queue = Queue::default();
         let heavy = queue.push(Priority::Visible, true);

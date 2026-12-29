@@ -103,12 +103,19 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 
 struct TextureTicket(u64);
 
+// Keep a staged image charged and alive independently of the visible frame.
+// The old frame stays usable until its replacement is published on the GUI thread.
+struct ImageFrame {
+    source: QString,
+    _ticket: TextureTicket,
+    lease: Option<schedule::Lease>,
+}
+
 #[derive(Default)]
 pub struct PreviewModelRust {
     batch_images: bool,
-    staged_image: Option<QString>,
-    texture: Option<TextureTicket>,
-    lease: Option<schedule::Lease>,
+    staged_image: Option<ImageFrame>,
+    visible_image: Option<ImageFrame>,
     busy: bool,
     kind: QString,
     text: QString,
@@ -169,6 +176,32 @@ impl Drop for PreviewModelRust {
     }
 }
 
+impl PreviewModelRust {
+    // Only an explicit refresh may retain a thumbnail. Row rebinds (even to
+    // the same URI) and full previews must still invalidate the old pixels.
+    fn has_thumbnail(&self) -> bool {
+        self.staged_image
+            .as_ref()
+            .or(self.visible_image.as_ref())
+            .is_some_and(|image| image.lease.is_some())
+    }
+
+    fn keep_on_refusal(&self, mode: PreviewMode, code: &str) -> bool {
+        mode == PreviewMode::RefreshThumbnail && code == "busy" && self.has_thumbnail()
+    }
+
+    fn begin_refresh(&self, mode: PreviewMode, uri: &QString) -> bool {
+        if mode != PreviewMode::RefreshThumbnail
+            || &self.requested_uri != uri
+            || !self.has_thumbnail()
+        {
+            return false;
+        }
+        self.cancellation.cancel();
+        true
+    }
+}
+
 impl qobject::PreviewModel {
     pub fn has_staged_image(&self) -> bool {
         self.rust().staged_image.is_some()
@@ -176,14 +209,16 @@ impl qobject::PreviewModel {
 
     pub fn publish_staged_image(mut self: Pin<&mut Self>) {
         let staged = self.as_mut().rust_mut().staged_image.take();
-        if let Some(source) = staged {
+        if let Some(frame) = staged {
+            let source = frame.source.clone();
+            let _previous = self.as_mut().rust_mut().visible_image.replace(frame);
             self.as_mut().set_image_source(source);
             self.set_kind(QString::from("image"));
         }
     }
 
-    fn deliver_image(mut self: Pin<&mut Self>, source: QString) {
-        self.as_mut().rust_mut().staged_image = Some(source);
+    fn deliver_image(mut self: Pin<&mut Self>, frame: ImageFrame) {
+        self.as_mut().rust_mut().staged_image = Some(frame);
         if *self.batch_images() {
             self.image_staged();
         } else {
@@ -192,14 +227,16 @@ impl qobject::PreviewModel {
     }
 
     pub fn cancel(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().staged_image = None;
         self.rust().cancellation.cancel();
-        self.as_mut().rust_mut().lease = None;
-        self.as_mut().set_busy(false);
+        self.as_mut().clear_payload();
+        self.set_busy(false);
+    }
+    fn clear_payload(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().staged_image = None;
         self.as_mut().set_text(QString::default());
         self.as_mut().set_image_source(QString::default());
         self.as_mut().set_media_source(QString::default());
-        self.as_mut().rust_mut().texture = None;
+        self.as_mut().rust_mut().visible_image = None;
         self.as_mut().set_kind(QString::default());
         self.as_mut().set_error_code(QString::default());
         self.as_mut().set_isolation(QString::default());
@@ -251,9 +288,13 @@ impl qobject::PreviewModel {
         mode: PreviewMode,
         revision: String,
     ) {
-        self.as_mut().cancel();
-        // cancel() already cleared the old payload before publishing this URI.
-        self.as_mut().set_requested_uri(uri.clone());
+        let refreshing = self.rust().begin_refresh(mode, uri);
+        if refreshing {
+            self.as_mut().set_error_code(QString::default());
+        } else {
+            self.as_mut().cancel();
+            self.as_mut().set_requested_uri(uri.clone());
+        }
         let parsed = match Uri::parse(&uri.to_string()) {
             Ok(uri) => uri,
             Err(_) => {
@@ -345,25 +386,45 @@ impl qobject::PreviewModel {
                     return;
                 }
                 model.as_mut().set_busy(false);
-                if mode==PreviewMode::Prefetch {return;}
+                // A notification can synchronously cancel or start another request.
+                if mode == PreviewMode::Prefetch
+                    || !accept_reply(generation, model.rust().generation, &cancellation)
+                {
+                    return;
+                }
+                // Rejection consumes no replacement ticket. Keep the existing
+                // source, kind and memory lease while exposing the refusal.
+                if result.as_ref().is_err_and(|code| model.rust().keep_on_refusal(mode, code)) {
+                    model.as_mut().set_error_code(QString::from("busy"));
+                    return;
+                }
                 if schedule::expired(start,schedule::boot(),budget) {
+                    if refreshing { model.as_mut().clear_payload(); }
                     model.as_mut().set_error_code(QString::from("timeout"));
                     model.as_mut().set_kind(QString::from("error"));
                     return;
                 }
-                let result = result.and_then(|(reply,lease)| {
-                    model.as_mut().rust_mut().texture = ticket;
-                    model.as_mut().rust_mut().lease = lease;
+                let mut lease = None;
+                let result = result.and_then(|(reply, acquired)| {
+                    lease = acquired;
                     model.as_mut().set_isolation(QString::from(&reply.isolation));
                     reply.prepared
                 });
+                let enlarged = matches!(&result, Ok(Prepared::EnlargedThumbnail(_)));
                 match result {
-                    Ok(Prepared::EnlargedThumbnail(data)) => {
-                        model.as_mut().set_truncated(true);
-                        model.as_mut().deliver_image(QString::from(&data));
-                    },
-                    Ok(Prepared::Image(data)) => {
-                        model.as_mut().deliver_image(QString::from(&data));
+                    Ok(Prepared::EnlargedThumbnail(data) | Prepared::Image(data)) => {
+                        let Some(owner) = ticket else {
+                            model.as_mut().clear_payload();
+                            model.as_mut().set_error_code(QString::from("decode_failed"));
+                            model.as_mut().set_kind(QString::from("error"));
+                            return;
+                        };
+                        model.as_mut().set_truncated(enlarged);
+                        model.as_mut().deliver_image(ImageFrame {
+                            source: QString::from(&data),
+                            _ticket: owner,
+                            lease,
+                        });
                     },
                     Ok(Prepared::Text { text, truncated }) => {
                         model.as_mut().set_text(QString::from(&text));
@@ -375,6 +436,7 @@ impl qobject::PreviewModel {
                         model.as_mut().set_media_source(QString::from(&source));
                     },
                     Err(code) => {
+                        if refreshing { model.as_mut().clear_payload(); }
                         model.as_mut().set_kind(QString::from(
                             if code == "unsupported" || code == "encoding_unsupported" {
                                 "unsupported"

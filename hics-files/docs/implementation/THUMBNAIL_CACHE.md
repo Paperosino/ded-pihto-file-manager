@@ -138,3 +138,33 @@ offscreen probes at normal and 640×480 Russian/reduced-motion sizes passed the
 red→blue→green source-edit/pixel checks for both main preview and thumbnails.
 The cache/helper tests include persisted reuse and hostile compressed data rejection;
 the Gallery checks prove the UI path, not cache-hit latency or native GPU performance.
+
+## Обновление видимой миниатюры и AVIF
+
+При явном обновлении той же строки модель сохраняет показанную текстуру
+и её резерв памяти до публикации замены. Новый кадр имеет отдельный
+резерв. Отказ квоты сохраняет прежний кадр, а смена объекта, отмена
+или ответ устаревшего поколения не могут опубликовать его заново.
+Лента галереи откладывает запрос до допуска делегата и готовности
+основного просмотра.
+
+Для закрытого L2 WebP остаётся потоковым. Мультиплексор AVIF в FFmpeg
+перематывает выход для записи заголовка. При выборе AVIF stdout указывает
+на временный файл без постоянного имени, протокол FFmpeg — fd:.
+Команда /usr/bin/prlimit из util-linux устанавливает RLIMIT_FSIZE
+512 КиБ до запуска кодировщика. После успешного завершения читаем
+с начала не более лимита плюс один байт и отвергаем переполнение.
+Общий срок, проверка записи всего входа и отмена группы процессов
+сохраняются. Требуются FFmpeg с fd: и кодировщиком AV1 и prlimit.
+Если кодирование не удалось, запись L2 пропускается. Общий PNG-кэш
+не переводится на AVIF.
+
+Воспроизведение из hics-files под общей блокировкой проверок
+
+    cargo test --locked --offline -p hics-fm-qt --lib preview:: -- --test-threads=1
+
+Проверки l2_codec_selection_produces_real_avif_containers и
+seekable_output_rewinds_and_rejects_overflow охватывают оба режима
+кодирования, сигнатуру контейнера и границу размера. До исправления
+первый тест завершался с AVIF encoder returned no bytes, lossless=true.
+Проверка контейнера сама по себе не доказывает попиксельное совпадение.

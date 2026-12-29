@@ -170,6 +170,64 @@ fn refresh_decodes_source_over_warm_private_and_shared_entries()
     Ok(())
 }
 
+#[tokio::test]
+async fn refresh_quota_does_not_discard_the_current_thumbnail()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let roots = (temp.path().join("shared"), temp.path().join("private"));
+    let helper = helper_path().map_err(io::Error::other)?;
+    let stats = RuntimeStats::default();
+    let path = temp.path().join("Screenshot quota.bmp");
+    std::fs::write(&path, bmp([50, 90, 130]))?;
+    let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+    let Prepared::Image(data) = request(&path, &roots, &helper, &stats)? else {
+        return Err("missing initial thumbnail".into());
+    };
+    let id = qobject::publish_preview(&QString::from(&data));
+    assert_ne!(id, 0, "Qt must hold a real ticket for the initial image");
+    let ticket = TextureTicket(id);
+    let source = QString::from(&format!("image://hics/{id}"));
+    let current = QString::from(uri.as_str());
+    let mut model = PreviewModelRust::default();
+    model.requested_uri.clone_from(&current);
+    model.image_source.clone_from(&source);
+    model.visible_image = Some(ImageFrame {
+        source: source.clone(),
+        _ticket: ticket,
+        lease: super::super::schedule::policy(true).await.map_err(io::Error::other)?,
+    });
+    let mode = PreviewMode::RefreshThumbnail;
+    assert!(
+        !model.begin_refresh(mode, &QString::from("file:///other.bmp"))
+            && !model.begin_refresh(PreviewMode::Thumbnail, &current),
+        "recycled rows and ordinary inspections must discard previous pixels"
+    );
+    // One generation already ran. Fill only this unique test directory's
+    // remaining slots without spawning 199 more processes.
+    for _ in 1..200 {
+        super::super::thumbnail_jobs::admit(uri.as_str()).map_err(io::Error::other)?;
+    }
+    assert!(model.begin_refresh(mode, &current), "the visible frame must survive admission");
+    assert!(model.cancellation.is_cancelled(), "the preceding worker token must retire");
+    let rejected = test_request(&path, &roots, &helper, &stats, mode);
+    assert!(
+        rejected.is_err_and(|error| model.keep_on_refusal(mode, &error.to_string())),
+        "an explicit refresh must still obey the generation quota"
+    );
+    assert!(
+        !model.keep_on_refusal(mode, "source_changed")
+            && !model.keep_on_refusal(PreviewMode::Thumbnail, "busy"),
+        "source changes and ordinary requests must invalidate old pixels"
+    );
+    assert_eq!(stats.source_generations.load(Ordering::Relaxed), 1, "quota bypassed");
+    assert_eq!(stats.cache_decodes.load(Ordering::Relaxed), 0, "refusal decoded a cached image");
+    assert_eq!(model.image_source, source, "the current image URL disappeared");
+    let retained = model.visible_image.as_ref().ok_or("lost current texture")?;
+    assert_eq!(retained.source, source, "the charged ticket must still back this URL");
+    assert!(retained.lease.is_some(), "a visible thumbnail must stay charged");
+    Ok(())
+}
+
 #[test]
 fn hover_reads_cache_without_generating() -> Result<(), Box<dyn std::error::Error>> {
     let temp = tempfile::tempdir()?;
@@ -812,5 +870,86 @@ fn dimension_header_is_bounded() -> Result<(), Box<dyn std::error::Error>> {
         "oversized source dimensions accepted"
     );
     assert_eq!(source_reply(b"D:4:2\nP\n")?, ((4, 2), b"P\n".as_slice()));
+    Ok(())
+}
+
+fn adler32(bytes: &[u8]) -> u32 {
+    let mut a = 1_u32;
+    let mut b = 0_u32;
+    for byte in bytes {
+        a = (a + u32::from(*byte)) % 65_521;
+        b = (b + a) % 65_521;
+    }
+    (b << 16) | a
+}
+fn png_64x64() -> Vec<u8> {
+    const WIDTH: u32 = 64;
+    const HEIGHT: u32 = 64;
+    let mut raw = Vec::new();
+    for y in 0..HEIGHT {
+        raw.push(0);
+        for x in 0..WIDTH {
+            raw.extend_from_slice(&[
+                u8::try_from(x * 4).unwrap_or(0),
+                u8::try_from(y * 4).unwrap_or(0),
+                u8::try_from((x + y) * 2).unwrap_or(0),
+            ]);
+        }
+    }
+    let length = u16::try_from(raw.len()).unwrap_or(0);
+    let mut idat = vec![0x78, 0x01, 0x01];
+    idat.extend_from_slice(&length.to_le_bytes());
+    idat.extend_from_slice(&(!length).to_le_bytes());
+    idat.extend_from_slice(&raw);
+    idat.extend_from_slice(&adler32(&raw).to_be_bytes());
+    let mut header = Vec::new();
+    header.extend_from_slice(&WIDTH.to_be_bytes());
+    header.extend_from_slice(&HEIGHT.to_be_bytes());
+    header.extend_from_slice(&[8, 2, 0, 0, 0]);
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    push_png_chunk(&mut out, b"IHDR", &header);
+    push_png_chunk(&mut out, b"IDAT", &idat);
+    push_png_chunk(&mut out, b"IEND", &[]);
+    out
+}
+
+#[test]
+fn l2_codec_selection_produces_real_avif_containers() -> Result<(), Box<dyn std::error::Error>> {
+    let png = png_64x64();
+    assert_eq!(dimensions(&png), Some((64, 64)), "AVIF fixture is not a 64x64 PNG");
+    let cancel = CancellationToken::new();
+    for lossless in [true, false] {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let bytes = encode_l2("avif", lossless, &png, &cancel, deadline)
+            .ok_or_else(|| format!("AVIF encoder returned no bytes, lossless={lossless}"))?;
+        assert!(
+            ThumbnailCache::l2_container_matches("avif", &bytes),
+            "lossless={lossless}: output is not an AVIF container"
+        );
+        assert_eq!(
+            bytes.get(4..8),
+            Some(b"ftyp".as_slice()),
+            "lossless={lossless}: AVIF output has no ftyp box"
+        );
+        assert!(
+            bytes.get(8..12).is_some_and(|brand| brand == b"avif" || brand == b"avis"),
+            "lossless={lossless}: unexpected ftyp major brand {:?}",
+            bytes.get(8..12)
+        );
+        let box_size = bytes
+            .get(..4)
+            .and_then(|raw| <[u8; 4]>::try_from(raw).ok())
+            .map(u32::from_be_bytes)
+            .and_then(|size| usize::try_from(size).ok());
+        assert!(
+            box_size.is_some_and(|size| (16..=bytes.len()).contains(&size)),
+            "lossless={lossless}: invalid ftyp box size {box_size:?} for {} bytes",
+            bytes.len()
+        );
+        assert!(
+            !ThumbnailCache::l2_container_matches("webp", &bytes),
+            "lossless={lossless}: AVIF bytes were accepted as WebP"
+        );
+    }
     Ok(())
 }

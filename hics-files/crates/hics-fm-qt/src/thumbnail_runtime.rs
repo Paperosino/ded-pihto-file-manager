@@ -77,7 +77,16 @@ fn run_l2_encoder(
     if cancel.is_cancelled() || Instant::now() >= deadline {
         return None;
     }
-    let mut command = Command::new("ffmpeg");
+    // The AVIF muxer rewrites its header. Give it seekable stdout with a
+    // kernel-enforced size limit before ffmpeg starts writing.
+    let seekable = args.last() == Some(&"fd:");
+    let mut command = if seekable {
+        let mut limited = Command::new("/usr/bin/prlimit");
+        limited.arg(format!("--fsize={MAX_THUMB_OUTPUT}")).args(["--", "ffmpeg"]);
+        limited
+    } else {
+        Command::new("ffmpeg")
+    };
     command.env_clear();
     command.env("PATH", "/usr/bin:/bin");
     command.env("LC_ALL", "C");
@@ -96,7 +105,7 @@ fn run_l2_encoder(
         "1",
     ]);
     command.args(args);
-    encoder::exchange(command, png, cancel, deadline)
+    encoder::exchange(command, png, cancel, deadline, seekable)
 }
 
 fn encode_l2(
@@ -143,7 +152,7 @@ fn encode_l2(
                 "0",
                 "-f",
                 "avif",
-                "pipe:1",
+                "fd:",
             ];
             let without_still = [
                 "-c:v",
@@ -156,9 +165,9 @@ fn encode_l2(
                 "0",
                 "-f",
                 "avif",
-                "pipe:1",
+                "fd:",
             ];
-            let svt = ["-c:v", "libsvtav1", "-preset", "12", "-crf", crf, "-f", "avif", "pipe:1"];
+            let svt = ["-c:v", "libsvtav1", "-preset", "12", "-crf", crf, "-f", "avif", "fd:"];
             for args in [with_still.as_slice(), without_still.as_slice(), svt.as_slice()] {
                 if cancel.is_cancelled() || Instant::now() >= deadline {
                     return None;

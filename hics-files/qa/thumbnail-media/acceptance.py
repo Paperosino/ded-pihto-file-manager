@@ -18,13 +18,23 @@ modified.  A missing prerequisite is reported as FAIL, never as PASS.
 
 Run from hics-files:
     python3 -B qa/thumbnail-media/acceptance.py --binary /path/to/hics-fm-app
+    python3 -B qa/thumbnail-media/acceptance.py --self-test
+
+The in-memory self-test is a negative control for the oracle itself: a passing
+synthetic observation must pass, while an RSS peak above the limit and a failed
+or missing MediaPlayer route must be rejected.  It runs by default during a
+runtime run and can be skipped only with --skip-self-test; --self-test runs only
+the negative controls and needs no built binary.
 
 Exit: 0 every check passed, 1 at least one FAIL/GAP, 2 bad arguments.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
+import copy
 import hashlib
+import io
 import json
 import math
 import os
@@ -1270,6 +1280,198 @@ def check_invalid_case(report: Report, case: dict, obs: dict) -> None:
     )
 
 
+def self_test_media_case() -> tuple[dict, dict]:
+    """Build a synthetic passing media observation for oracle negative controls."""
+    uri = "file:///self-test/small-video.mp4"
+    case = {
+        "name": "video",
+        "uri": uri,
+        "path": "/self-test/small-video.mp4",
+        "expected_kind": "video",
+    }
+    events = [
+        {"event": "ready", "folderCount": 1, "row0Uri": uri},
+        {"event": "selected", "selectionLeadUri": uri, "selectedCount": 1},
+        {"event": "before_key", "quickVisible": False, "quickOpened": False},
+        {
+            "event": "route",
+            "previewExists": True,
+            "mediaPlayerExists": True,
+            "kind": "video",
+            "mediaSource": uri,
+            "mediaSourcePlayer": uri,
+            "quickEntryUri": uri,
+            "errorCode": "",
+            "quickMediaFailed": False,
+            "quickVisible": True,
+            "quickOpened": True,
+            "loaderActive": True,
+            "videoExists": True,
+            "videoVisible": True,
+            "mediaVideoOutput": "quickViewVideo",
+            "videoWidth": 160,
+            "videoHeight": 90,
+            "audioVisible": False,
+        },
+        {
+            "event": "settled",
+            "kind": "video",
+            "errorCode": "",
+            "quickMediaFailed": False,
+            "mediaStatus": 1,
+            "mediaSourcePlayer": uri,
+        },
+        {
+            "event": "cleanup",
+            "quickVisible": False,
+            "quickOpened": False,
+            "previewBusy": False,
+            "kind": "",
+            "mediaSource": "",
+            "errorCode": "",
+            "mediaSourcePlayer": "",
+            "loaderActive": False,
+            "videoExists": False,
+            "audioVisible": False,
+            "quickMediaFailed": False,
+        },
+        {"event": "done"},
+    ]
+    obs = {
+        "name": "video",
+        "returncode": 0,
+        "timed_out": False,
+        "events": events,
+        "stderr": "",
+        "trace_read": True,
+        "trace_app_exec": True,
+        "trace_helper_lines": [],
+        "sampler_peak_kib": 64 * 1024,
+        "sampler_samples": 5,
+        "sentinel_text": "",
+    }
+    return case, obs
+
+
+def self_tests(report: Report) -> None:
+    """Negative controls proving the RSS and MediaPlayer route checks can fail."""
+
+    def statuses(case: dict, obs: dict, *, include_media: bool = True) -> list[tuple[str, str, str]]:
+        probe = Report()
+        with contextlib.redirect_stdout(io.StringIO()):
+            check_common(probe, case, obs)
+            if include_media:
+                check_media_case(probe, case, obs)
+        return list(probe.lines)
+
+    def verdict(lines: list[tuple[str, str, str]], name: str) -> str | None:
+        for status, check_name, _detail in lines:
+            if check_name == name:
+                return status
+        return None
+
+    def route_verdicts(lines: list[tuple[str, str, str]]) -> dict[str, str]:
+        return {
+            check_name: status
+            for status, check_name, _detail in lines
+            if check_name.startswith("mediaplayer-route-")
+        }
+
+    case, obs = self_test_media_case()
+
+    baseline = statuses(case, obs)
+    at_limit_obs = copy.deepcopy(obs)
+    at_limit_obs["sampler_peak_kib"] = MAX_RSS_ABSOLUTE_KIB
+    at_limit = statuses(copy.deepcopy(case), at_limit_obs)
+    over_limit_obs = copy.deepcopy(obs)
+    over_limit_obs["sampler_peak_kib"] = MAX_RSS_ABSOLUTE_KIB + 1
+    over_limit = statuses(copy.deepcopy(case), over_limit_obs)
+    rss_ok = (
+        verdict(baseline, "rss-bound-video") == "PASS"
+        and verdict(at_limit, "rss-bound-video") == "PASS"
+        and verdict(over_limit, "rss-bound-video") == "FAIL"
+    )
+    report.check(
+        "selftest-rss-bound-rejects-over-limit",
+        rss_ok,
+        f"synthetic peak {obs['sampler_peak_kib']} KiB and exactly {MAX_RSS_ABSOLUTE_KIB} KiB "
+        f"pass rss-bound-video; {MAX_RSS_ABSOLUTE_KIB + 1} KiB is rejected",
+        f"baseline={verdict(baseline, 'rss-bound-video')} "
+        f"at_limit={verdict(at_limit, 'rss-bound-video')} "
+        f"over_limit={verdict(over_limit, 'rss-bound-video')}",
+    )
+
+    sparse_case = copy.deepcopy(case)
+    sparse_case["name"] = "sparse"
+    sparse_baseline = statuses(sparse_case, copy.deepcopy(obs))
+    sparse_over_case = copy.deepcopy(case)
+    sparse_over_case["name"] = "sparse"
+    sparse_over_obs = copy.deepcopy(obs)
+    sparse_over_obs["sampler_peak_kib"] = MAX_RSS_ABSOLUTE_KIB + 1
+    sparse_over = statuses(sparse_over_case, sparse_over_obs)
+    sparse_ok = (
+        verdict(sparse_baseline, "sparse-4gib-no-full-load") == "PASS"
+        and verdict(sparse_baseline, "rss-bound-sparse") == "PASS"
+        and verdict(sparse_over, "sparse-4gib-no-full-load") == "FAIL"
+        and verdict(sparse_over, "rss-bound-sparse") == "FAIL"
+    )
+    report.check(
+        "selftest-sparse-rss-bound-rejects-over-limit",
+        sparse_ok,
+        f"synthetic 4 GiB sparse preview below the limit passes; "
+        f"{MAX_RSS_ABSOLUTE_KIB + 1} KiB fails both sparse-4gib-no-full-load and rss-bound-sparse",
+        f"baseline={verdict(sparse_baseline, 'sparse-4gib-no-full-load')}/"
+        f"{verdict(sparse_baseline, 'rss-bound-sparse')} "
+        f"over_limit={verdict(sparse_over, 'sparse-4gib-no-full-load')}/"
+        f"{verdict(sparse_over, 'rss-bound-sparse')}",
+    )
+
+    missing_route_case = copy.deepcopy(case)
+    missing_route_obs = copy.deepcopy(obs)
+    missing_route_obs["events"] = [
+        item for item in missing_route_obs["events"] if item.get("event") != "route"
+    ]
+    missing_route = statuses(missing_route_case, missing_route_obs)
+
+    failed_route_case = copy.deepcopy(case)
+    failed_route_obs = copy.deepcopy(obs)
+    for item in failed_route_obs["events"]:
+        if item.get("event") == "route":
+            item.update({
+                "kind": "error",
+                "mediaSource": "",
+                "mediaSourcePlayer": "",
+                "errorCode": "invalid_media",
+                "quickMediaFailed": True,
+                "loaderActive": False,
+                "videoExists": False,
+                "videoVisible": False,
+                "mediaVideoOutput": "",
+                "audioVisible": False,
+            })
+    failed_route = statuses(failed_route_case, failed_route_obs)
+
+    missing_routes = route_verdicts(missing_route)
+    failed_routes = route_verdicts(failed_route)
+    route_ok = (
+        verdict(baseline, "mediaplayer-route-video") == "PASS"
+        and missing_routes.get("mediaplayer-route-video") == "FAIL"
+        and failed_routes.get("mediaplayer-route-video") == "FAIL"
+        and bool(missing_routes)
+        and bool(failed_routes)
+        and all(status == "FAIL" for status in missing_routes.values())
+        and all(status == "FAIL" for status in failed_routes.values())
+    )
+    report.check(
+        "selftest-mediaplayer-route-rejects-failed-route",
+        route_ok,
+        "passing route control passes; a missing route event and an invalid_media/failed route "
+        "make mediaplayer-route-video FAIL and no mediaplayer-route check PASS",
+        f"baseline={verdict(baseline, 'mediaplayer-route-video')} "
+        f"missing={missing_routes} failed={failed_routes}",
+    )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     default_binary = (
@@ -1284,10 +1486,19 @@ def main(argv: list[str]) -> int:
                         help="disk-backed private scratch root")
     parser.add_argument("--keep", action="store_true",
                         help="keep all generated fixtures after a successful run")
+    parser.add_argument("--self-test", action="store_true",
+                        help="run only the in-memory negative controls and exit")
+    parser.add_argument("--skip-self-test", action="store_true",
+                        help="skip the in-memory negative controls during a runtime run")
     args = parser.parse_args(argv[1:])
     report = Report()
     run_dir: Path | None = None
     try:
+        if args.self_test:
+            self_tests(report)
+            return report.emit()
+        if not args.skip_self_test:
+            self_tests(report)
         binary = args.binary.expanduser().resolve()
         if not binary.is_file():
             raise QAError(f"built binary {binary} does not exist")

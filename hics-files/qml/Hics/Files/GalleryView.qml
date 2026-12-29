@@ -1014,7 +1014,30 @@ FocusScope {
                             radius: Theme.radiusSmall
                         }
                     }
+                    Connections {
+                        function onRefreshVisibleThumbnails() {
+                            if (!card.thumbnailAdmitted || gallery.directoryModel.isDirectoryRow(card.index))
+                                return;
+                            ribbonThumbnail.pendingUri = card.entryUri;
+                            ribbonThumbnail.item?.schedule();
+                        }
+                        target: gallery
+                    }
+                    Connections {
+                        function onEntryUriChanged() {
+                            ribbonThumbnail.pendingUri = "";
+                        }
+                        function onInViewportChanged() {
+                            if (!card.inViewport)
+                                ribbonThumbnail.pendingUri = "";
+                        }
+                        target: card
+                    }
                     Loader {
+                        id: ribbonThumbnail
+                        // The preview has priority. Keep one explicit request on
+                        // the loader until this visible card can decode again.
+                        property string pendingUri: ""
                         objectName: "galleryRibbonThumbnail"
                         asynchronous: true
                         opacity: gallery.renameActionsCoverEntry && gallery.renameEditingUri
@@ -1031,21 +1054,25 @@ FocusScope {
                                 !gallery.directoryModel.isDirectoryRow(card.index)
                         sourceComponent: Item {
                             id: thumbnail
+                            function schedule() {
+                                Qt.callLater(thumb.start);
+                            }
                             Component.onDestruction: thumb.cancel()
                             PreviewModel {
                                 id: thumb
                                 function start() {
-                                    inspectThumbnail(card.entryUri);
+                                    if (!ribbonThumbnail.active || !card.thumbnailAdmitted)
+                                        return;
+                                    if (ribbonThumbnail.pendingUri === card.entryUri) {
+                                        ribbonThumbnail.pendingUri = "";
+                                        refreshThumbnail(card.entryUri);
+                                    } else {
+                                        inspectThumbnail(card.entryUri);
+                                    }
                                 }
                                 onImageStaged: gallery.stageImage()
                                 Component.onCompleted: Qt.callLater(start)
                                 batchImages: true
-                            }
-                            Connections {
-                                function onRefreshVisibleThumbnails() {
-                                    thumb.refreshThumbnail(card.entryUri);
-                                }
-                                target: gallery
                             }
                             Connections {
                                 function onThumbnailsBatchChanged() {
@@ -1056,13 +1083,13 @@ FocusScope {
                             }
                             Connections {
                                 function onEntryUriChanged() {
-                                    thumb.inspectThumbnail(card.entryUri);
+                                    thumbnail.schedule();
                                 }
                                 target: card
                             }
                             Connections {
                                 function onThumbnailRevisionChanged() {
-                                    thumb.inspectThumbnail(card.entryUri);
+                                    thumbnail.schedule();
                                 }
                                 target: gallery
                             }
