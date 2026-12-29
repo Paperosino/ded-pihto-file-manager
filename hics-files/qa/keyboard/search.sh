@@ -10,7 +10,7 @@ chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
 mkdir -p "$base/home/child/"{aaa,needle}
 printf "nested\n" >"$base/home/child/needle/nested.txt"
-g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/search.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+g++ -std=c++20 -ldl -shared -fPIC -o "$base/probe.so" qa/keyboard/search.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 for mode in indexed fallback saved; do
     mkdir "$base/$mode" "$base/$mode"/{config,state,data,cache}
     python3 -B scripts/view_profile.py "$base/$mode/config"

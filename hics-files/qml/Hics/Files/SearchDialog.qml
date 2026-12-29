@@ -44,10 +44,20 @@ Dialog {
         saveName.forceActiveFocus(Qt.ShortcutFocusReason);
         saveName.selectAll();
     }
+    function dismissSave() {
+        if (savingHere) {
+            savingHere = false;
+            search.cancelSave();
+        }
+        saveName.shown = false;
+        namePaste.invalidateScope();
+        input.forceActiveFocus();
+    }
     function commitSave() {
         if (!saveAction.enabled || !saveName.text.trim() || saveName.inputMethodComposing ||
                 namePaste.confirmationBlocked)
             return;
+        saveDelay.elapsed = false;
         savingHere = true;
         search.saveToPlaces(queryRoot, queryText, saveName.text.trim());
     }
@@ -124,6 +134,7 @@ Dialog {
             search.run(queryRoot, queryText, walk && !fullText);
     }
     function restart() {
+        savingHere = false;
         saveNotice = "";
         saveName.shown = false;
         saveName.clear();
@@ -443,21 +454,26 @@ Dialog {
                 placeholderText: qsTr("Saved search name")
                 Accessible.name: placeholderText
                 onAccepted: dialog.commitSave()
-                Keys.onEscapePressed: {
-                    shown = false;
-                    namePaste.invalidateScope();
-                    input.forceActiveFocus();
-                }
+                Keys.onEscapePressed: dialog.dismissSave()
                 ContextMenu.menu: TextPasteMenu {
                     editor: saveName
                     policy: namePaste
                 }
             }
             ToolbarButton {
+                objectName: "savedSearchCommit"
+                visible: !dialog.savingHere
                 text: qsTr("Save")
                 enabled: saveAction.enabled && !!saveName.text.trim() &&
                          !saveName.inputMethodComposing && !namePaste.confirmationBlocked
                 onClicked: dialog.commitSave()
+            }
+            ToolbarButton {
+                objectName: "cancelSavedSearch"
+                visible: dialog.savingHere
+                text: qsTranslate("PropertiesDialog", "Cancel")
+                symbol: "close"
+                onClicked: dialog.dismissSave()
             }
         }
         TextPasteStatus {
@@ -554,6 +570,20 @@ Dialog {
                 compact: true
                 symbol: "chevron_right"
                 enabled: dialog.report.page + 1 < dialog.report.pages
+            }
+        }
+        Label {
+            objectName: "savedSearchProgress"
+            visible: dialog.savingHere && saveDelay.elapsed
+            text: qsTranslate("CopyReportDialog", "Saving…")
+            color: Theme.onSurfaceVariant
+            Accessible.role: Accessible.AlertMessage
+            Timer {
+                id: saveDelay
+                property bool elapsed: false
+                interval: 180
+                running: dialog.savingHere
+                onTriggered: elapsed = true
             }
         }
         Label {

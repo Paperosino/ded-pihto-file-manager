@@ -9,6 +9,34 @@
 #include <QTest>
 #include <QTimer>
 
+#include <QFile>
+#include <atomic>
+#include <dlfcn.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+// Hold only the completed, unpublished saved-search fixture in the private profile.
+static std::atomic<int> saveGate{0};
+extern "C" int fsync(int fd) {
+  static auto syncFile = reinterpret_cast<int (*)(int)>(dlsym(RTLD_NEXT, "fsync"));
+  if (!syncFile) std::abort();
+  const int result = syncFile(fd);
+  const int saved = errno;
+  if (result == 0 && saveGate.load() == 1) {
+    struct stat st{};
+    char bytes[2048];
+    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 &&
+        st.st_size <= static_cast<off_t>(sizeof bytes) &&
+        pread(fd, bytes, sizeof bytes, 0) == st.st_size &&
+        QByteArray(bytes, st.st_size).contains("cancel fixture")) {
+      saveGate.store(2);
+      saveGate.wait(2);
+    }
+  }
+  errno = saved;
+  return result;
+}
+
 static void saveAndOpen(QQuickWindow *w, QAbstractItemModel *model) {
   auto *places = w->findChild<QObject *>("placesModel");
   auto *sidebar = w->findChild<QQuickItem *>("widePlacesSidebar");
@@ -43,6 +71,31 @@ static void saveAndOpen(QQuickWindow *w, QAbstractItemModel *model) {
   }, "field style and size");
   if (!w->grabWindow().save("/work/saved/name-field.png"))
     qFatal("cannot save search field frame");
+  auto *search = w->findChild<QObject *>("indexedSearch");
+  auto *cancel = w->findChild<QQuickItem *>("cancelSavedSearch");
+  auto *progress = w->findChild<QQuickItem *>("savedSearchProgress");
+  const auto file = QStringLiteral("/work/saved/config/hics-fm/searches.toml");
+  for (char c : QByteArray("cancel fixture"))
+    QTest::keyClick(w, c);
+  saveGate.store(1);
+  QTest::keyClick(w, Qt::Key_Return);
+  check([&] {
+    return saveGate.load() == 2 && search && search->property("saving").toBool()
+           && cancel && cancel->isVisible() && cancel->isEnabled()
+           && progress && progress->isVisible() && !QFile::exists(file);
+  }, "pending save and cancellation control");
+  if (!w->grabWindow().save("/work/saved/save-pending.png"))
+    qFatal("cannot save pending search frame");
+  QTest::keyClick(w, Qt::Key_Escape);
+  saveGate.store(3);
+  saveGate.notify_all();
+  check([&] {
+    return !search->property("saving").toBool() && !name->isVisible()
+           && query->hasActiveFocus() && !progress->isVisible() && !QFile::exists(file);
+  }, "cancel before publish");
+  QTest::keyClick(w, Qt::Key_S, Qt::ControlModifier);
+  check([&] { return name->hasActiveFocus(); }, "retry name field");
+  QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
   for (char c : QByteArray("my collection"))
     QTest::keyClick(w, c);
   QTest::keyClick(w, Qt::Key_Return);

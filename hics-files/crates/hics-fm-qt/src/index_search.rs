@@ -23,6 +23,9 @@ mod qobject {
             query: QString,
             name: QString,
         );
+        #[qinvokable]
+        #[cxx_name = "cancelSave"]
+        fn cancel_save(self: Pin<&mut SearchModel>);
         #[qsignal]
         #[cxx_name = "saveFinished"]
         fn save_finished(self: Pin<&mut SearchModel>, success: bool);
@@ -95,6 +98,10 @@ impl Drop for SearchModelRust {
 }
 
 impl qobject::SearchModel {
+    fn cancel_save(self: Pin<&mut Self>) {
+        self.rust().save_token.cancel();
+    }
+
     fn save_to_places(mut self: Pin<&mut Self>, root: QString, query: QString, name: QString) {
         if *self.saving() {
             return;
