@@ -37,9 +37,15 @@ def verify(text):
     require([row[2] for row in clients] == ["2101:2101"] * 3 + ["0:0"] + ["2101:2101"] * 13,
             "unexpected fixture owner")
     require(all(row[3] == "2102:2102" for row in clients[:5] + clients[10:]), "wrong target")
-    for block, mode in zip(text.split("ownership-guest mode=")[1:], modes, strict=True):
+    for block, (mode, _, before, _) in zip(text.split("ownership-guest mode=")[1:], clients, strict=True):
         require(block.splitlines().count(f"PASS ownership-guest {mode} {results[mode]}") == 1,
                 f"unmatched client result for {mode}")
+        if mode in ("cancel", "prompt-cancel", "deny", "path"):
+            observed = [line for line in block.splitlines() if line.startswith("ownership-guest status=")]
+            expected = [] if mode == "path" else [
+                f"ownership-guest status={results[mode]} changed=0 failed=0 skipped=0 visited=0 after={before}"
+            ]
+            require(observed == expected, f"wrong refusal or cancellation counters for {mode}")
     require([c[3] for c in clients[5:10]] == [
         "4294967295:2102", "2102:4294967295", "4294967294:2102", "0:2102", "2102:0"
     ], "negative IDs")

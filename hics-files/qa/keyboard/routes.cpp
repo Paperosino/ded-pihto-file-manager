@@ -36,7 +36,8 @@ static bool rawLabel(QQuickItem *item) {
 }
 
 static void probe() {
-  const int id = qEnvironmentVariableIntValue("CASE");
+  const bool cancelPaused = qgetenv("CASE") == "cancel-paused";
+  const int id = cancelPaused ? 23 : qEnvironmentVariableIntValue("CASE");
   for (auto *window : QGuiApplication::allWindows()) {
     auto *w = qobject_cast<QQuickWindow *>(window);
     if (!w || !w->isVisible())
@@ -127,17 +128,49 @@ static void probe() {
         QTest::qWait(500);
         EXPECT(processed() == paused && focus() == "copyPause" &&
                w->activeFocusItem()->property("text").toString() == "Resume")
-        key(Qt::Key_Space);
-        EXPECT(processed() > paused && job->property("busy").toBool())
+        auto *phase = w->findChild<QQuickItem *>("copyPhaseLabel");
+        auto *batchEta = w->findChild<QQuickItem *>("copyBatchEta");
+        auto *estimate = w->findChild<QQuickItem *>("copyTransferEstimate");
+        auto pausedUi = [&] {
+          return job->property("busy").toBool() &&
+                 job->property("pauseRequested").toBool() &&
+                 report()["pauseStatus"].toString() == "paused" && phase &&
+                 phase->isVisible() && phase->property("text") == "Paused" &&
+                 batchEta && !batchEta->isVisible() && estimate &&
+                 !estimate->isVisible();
+        };
+        EXPECT(pausedUi())
+        auto publishedFiles = [&] {
+          return QDir("/work/dest").entryList({"payload-*.bin"}, QDir::Files);
+        };
+        QStringList published;
+        if (cancelPaused) {
+          published = publishedFiles();
+        } else {
+          key(Qt::Key_Space);
+          EXPECT(processed() > paused && job->property("busy").toBool())
+        }
         tabTo("copyCancel");
+        if (cancelPaused) {
+          EXPECT(pausedUi() && processed() == paused && !published.isEmpty() &&
+                 published == publishedFiles())
+        }
         key(Qt::Key_Space);
         EXPECT(!job->property("busy").toBool() &&
                report()["phase"].toInt() == 4)
         const int copied = report()["copied"].toInt();
         fprintf(stderr, "paused=%d copied=%d processed=%d\n", paused, copied,
                 processed());
-        EXPECT(copied > paused && processed() < rows && processed() >= copied &&
-               processed() <= copied + 1 && report()["failed"].toInt() == 0)
+        if (cancelPaused) {
+          EXPECT(phase->isVisible() &&
+                 phase->property("text") ==
+                     "Cancelled. Completed copies are kept." &&
+                 copied == published.size() && published == publishedFiles())
+        } else {
+          EXPECT(copied > paused)
+        }
+        EXPECT(processed() < rows && processed() >= copied &&
+               processed() <= copied + 1 && report()["failed"].toInt(-1) == 0)
         EXPECT(
             QDir("/work/dest").entryList(QDir::Files | QDir::Hidden).size() ==
             copied)
@@ -146,7 +179,7 @@ static void probe() {
         auto *summary = w->findChild<QQuickItem *>("copyReportSummary");
         EXPECT(summary && summary->isVisible() &&
                summary->property("text").toString().startsWith(
-                   QString("Copied: %1 ·").arg(copied)) &&
+                   QString("Copied: %1 · Errors: 0 ·").arg(copied)) &&
                summary->property("text").toString().endsWith(
                    QString("Not processed: %1").arg(rows - processed())))
       }
@@ -323,7 +356,10 @@ static void probe() {
                        : count() == 1 && readFile("/work/home/a") == "source")
       }
     }
-    if (id == 27)
+    if (cancelPaused)
+      fprintf(stderr,
+              "PASS keyboard cancel-paused stable files and partial report\n");
+    else if (id == 27)
       fprintf(stderr, "PASS byte publication copy\n");
     else if (batch)
       fprintf(stderr, "PASS batch publication %s\n",

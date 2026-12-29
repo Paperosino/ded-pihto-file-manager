@@ -4,6 +4,7 @@ set -euo pipefail
 umask 077
 case ${3:-} in
     '') modes=(dismiss cancel-name second partial) ;;
+    partial) modes=(partial) ;;
     errors) modes=(errors) ;; # REQ-KBD-001 §13 №122
     *) echo "unknown keyboard ops case" >&2; exit 2 ;;
 esac
@@ -33,6 +34,9 @@ for mode in "${modes[@]}"; do
     if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$log" >&2 || ! grep -Fxq "PASS keyboard ops $mode" "$log"; then
         tail -30 "$log" >&2
         exit 1
+    fi
+    if [[ $mode == partial ]]; then
+        test "$(grep -Fxc 'verified journal reopen copied=9 errors=1 uri=05.bin focus=list' "$log")" = 1
     fi
     python3 -B qa/keyboard/ops-extended.py verify "$fixture"
     echo "PASS keyboard ops $mode and disk evidence"

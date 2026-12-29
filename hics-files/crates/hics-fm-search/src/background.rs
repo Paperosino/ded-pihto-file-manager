@@ -57,9 +57,15 @@ pub fn maintain(
             continue;
         };
         if !enabled {
-            if !disabled && clear_index(paths).is_ok() {
-                disabled = true;
-                committed();
+            if !disabled {
+                match clear_index_until(paths, &cancel) {
+                    Ok(()) => {
+                        disabled = true;
+                        committed();
+                    },
+                    Err(SearchError::Cancelled) => return Ok(()),
+                    Err(_) => {},
+                }
             }
             wait_for(&cancel, Duration::from_secs(2));
             continue;

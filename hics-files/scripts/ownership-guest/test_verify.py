@@ -35,7 +35,16 @@ def main():
     rejected(text.replace("OWNERSHIP_GUEST_PASS", ""), "missing independent disk check")
     rejected(text.replace("entries=200000 moved=99999", "entries=200000 moved=99998"), "disk mismatch")
     rejected(text.replace("visited=100000", "visited=100001"), "over limit")
-    print("PASS 11 ownership transcript negative controls")
+    counters = "ownership-guest status=cancelled changed=0 failed=0 skipped=0 visited=0 after=2101:2101"
+    early, middle, late = text.split(counters)
+    rejected(early + middle + counters + late, "missing early cancellation counters")
+    rejected(early + counters + middle + late, "missing prompt cancellation counters")
+    rejected(text.replace(counters, counters.replace("cancelled", "denied"), 1), "denial as cancellation")
+    rejected(text.replace(counters, counters.replace("after=2101", "after=2102"), 1), "changed owner")
+    rejected(text.replace(counters, counters + "\n" + counters, 1), "duplicate cancellation counters")
+    rejected(early + counters + middle + counters.replace("skipped=0 visited=0", "skipped=1 visited=1")
+             + late, "prompt cancellation after traversal")
+    print("PASS 17 ownership transcript negative controls")
 
 
 if __name__ == "__main__":

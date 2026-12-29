@@ -783,13 +783,21 @@ fn search_with_strategy(
     }
     scope.finish((|| {
         let (enabled, respect) = settings(paths)?;
-        if !enabled && clear_index(paths).is_err() {
-            // Keep the opt-out effective even when the cache cannot be modified.
-            let mut result: Json = serde_json::from_str(&run(root, text, None, respect, cancel)?)?;
-            result.as_object_mut().ok_or("invalid search result")?.insert("cleanupFailed".into(),Json::Bool(true));
-            return Ok(result.to_string());
+        if !enabled {
+            match clear_index_until(paths, &cancel) {
+                Ok(()) => return run(root, text, None, respect, cancel),
+                Err(SearchError::Cancelled) => return Err(SearchError::Cancelled),
+                Err(_) => {
+                    // Keep the opt-out effective even when the cache cannot be modified.
+                    checkpoint(&cancel)?;
+                    let mut result: Json = serde_json::from_str(&run(root, text, None, respect, &cancel)?)?;
+                    result.as_object_mut().ok_or("invalid search result")?.insert("cleanupFailed".into(),Json::Bool(true));
+                    checkpoint(&cancel)?;
+                    return Ok(result.to_string());
+                },
+            }
         }
-        if !enabled || matches!(strategy, SearchStrategy::Walk) {
+        if matches!(strategy, SearchStrategy::Walk) {
             return run(root, text, None, respect, cancel);
         }
         let cache = private_cache(paths);
@@ -845,6 +853,61 @@ pub fn limit_index_heap() -> std::io::Result<u64> {
 mod tests {
     use super::*;
     use std::os::unix::{ffi::OsStringExt, fs::symlink};
+    #[test]
+    fn cancelled_disabled_index_cleanup_stops_search_and_maintenance() -> Result<()> {
+        for background in [false, true] {
+            let tmp = tempfile::tempdir()?;
+            let paths = SearchPaths::new(tmp.path().join("config"), tmp.path().join("cache"))?;
+            fs::create_dir_all(paths.config.join("hics-fm"))?;
+            fs::write(
+                paths.config.join("hics-fm/config.toml"),
+                "version=1\n[search.index]\nenabled=false\n",
+            )?;
+            let root = tmp.path().join("files");
+            fs::create_dir(&root)?;
+            fs::write(root.join("needle.txt"), "needle")?;
+            let uri = Uri::from_absolute_bytes(root.as_os_str().as_bytes())?;
+            let cache = private_cache(&paths)?;
+            let slots = [cache.join(".catalog-one"), cache.join(".catalog-two")];
+            for dir in &slots {
+                fs::create_dir(dir)?;
+                fs::write(dir.join(".hics-index"), [])?;
+            }
+            let remaining = || -> std::io::Result<usize> {
+                let mut count = 0;
+                for slot in &slots {
+                    count += usize::from(slot.try_exists()?);
+                }
+                Ok(count)
+            };
+            if background {
+                let start = Instant::now();
+                let mut commits = 0;
+                maintain(
+                    &paths,
+                    || {
+                        remaining().is_ok_and(|n| n < 2)
+                            || start.elapsed() >= Duration::from_secs(5)
+                    },
+                    || commits += 1,
+                )?;
+                assert_eq!(commits, 0, "partial cleanup reported as committed");
+            } else {
+                let outcome = search(&paths, uri.as_str(), "needle", false, || {
+                    remaining().is_ok_and(|n| n < 2)
+                });
+                assert!(matches!(outcome, Err(SearchError::Cancelled)), "search: {outcome:?}");
+            }
+            assert_eq!(remaining()?, 1, "cleanup ignored cancellation, background={background}");
+            let retry: Json =
+                serde_json::from_str(&search(&paths, uri.as_str(), "needle", false, || false)?)?;
+            assert_eq!(retry["indexed"], false, "retry used the disabled index");
+            assert_eq!(retry["rows"].as_array().map(Vec::len), Some(1), "retry missed file");
+            assert_eq!(remaining()?, 0, "retry did not finish cleanup");
+        }
+        Ok(())
+    }
+
     #[test]
     fn poisoned_marker_history_rejects_only_its_own_checkpoint() -> Result<()> {
         let path = Path::new("index");

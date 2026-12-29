@@ -10,7 +10,37 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn request(query: &str, stop: &gio::Cancellable) -> Option<Vec<String>> {
+const MAX_IDS: usize = 1000;
+const MAX_ID_BYTES: usize = 16384;
+
+struct Candidates {
+    ranked: Vec<(usize, String)>,
+    truncated: bool,
+}
+
+// Decode only the accepted prefix. Extracting Vec<String> from the entire
+// variant would keep allocating after the GIO call had already returned.
+fn decode(reply: &gio::glib::Variant, cancel: &impl Fn() -> bool) -> Option<Candidates> {
+    if cancel() || reply.type_().as_str() != "(as)" {
+        return None;
+    }
+    let ids = reply.child_value(0);
+    let count = ids.n_children();
+    let mut ranked = Vec::with_capacity(count.min(MAX_IDS));
+    for rank in 0..count.min(MAX_IDS) {
+        if cancel() {
+            return None;
+        }
+        let value = ids.child_value(rank);
+        let id = value.str()?;
+        if id.len() <= MAX_ID_BYTES && id.starts_with("file://") {
+            ranked.push((rank, id.to_owned()));
+        }
+    }
+    (!cancel()).then_some(Candidates { ranked, truncated: count > MAX_IDS })
+}
+
+fn request(query: &str, stop: &gio::Cancellable) -> Option<Candidates> {
     use gio::{BusType, DBusCallFlags, glib::variant::ToVariant};
     let conn = gio::bus_get_sync(BusType::Session, Some(stop)).ok()?;
     if stop.is_cancelled() {
@@ -30,16 +60,13 @@ fn request(query: &str, stop: &gio::Cancellable) -> Option<Vec<String>> {
             Some(stop),
         )
         .ok()?;
-    if stop.is_cancelled() {
-        return None;
-    }
-    reply.get::<(Vec<String>,)>().map(|v| v.0)
+    decode(&reply, &|| stop.is_cancelled())
 }
 
 fn bounded(
-    fetch: impl FnOnce(&gio::Cancellable) -> Option<Vec<String>> + Send + 'static,
+    fetch: impl FnOnce(&gio::Cancellable) -> Option<Candidates> + Send + 'static,
     cancel: &impl Fn() -> bool,
-) -> Option<Vec<String>> {
+) -> Option<Candidates> {
     if cancel() {
         return None;
     }
@@ -81,7 +108,7 @@ fn mark_incomplete(report: &mut Json) {
 fn merge(
     root: &Path,
     report: &mut Json,
-    ids: Option<Vec<String>>,
+    ids: Option<Candidates>,
     cancel: &impl Fn() -> bool,
 ) -> Result<()> {
     if cancel() {
@@ -102,25 +129,26 @@ fn merge(
         }
     }
     let mut wanted = HashMap::new();
-    for (rank, id) in ids.iter().take(1000).enumerate() {
+    for (rank, id) in &ids.ranked {
         if cancel() {
             return Err(SearchError::Cancelled);
         }
-        if !id.starts_with("file://") || id.len() > 16384 || seen.contains(id.as_str()) {
+        if seen.contains(id.as_str()) {
             continue;
         }
         if let Ok(uri) = Uri::parse(id) {
             let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
             if path != root && path.starts_with(root) {
-                wanted.entry(path.to_owned()).or_insert(rank);
+                wanted.entry(path.to_owned()).or_insert(*rank);
             }
         }
     }
+    crate::checkpoint(cancel)?;
     if wanted.is_empty() || rows.len() >= MAX_ROWS {
+        if ids.truncated {
+            mark_incomplete(report);
+        }
         return Ok(());
-    }
-    if cancel() {
-        return Err(SearchError::Cancelled);
     }
     let folder = fs::File::open(root)?;
     let mut extra = Vec::new();
@@ -138,9 +166,10 @@ fn merge(
         }
         Ok(true)
     })?;
+    crate::checkpoint(cancel)?;
     extra.sort_by_key(|e| e.0);
     let room = MAX_ROWS - rows.len();
-    let incomplete = scan.incomplete() || extra.len() > room || ids.len() > 1000;
+    let incomplete = scan.incomplete() || extra.len() > room || ids.truncated;
     if cancel() {
         return Err(SearchError::Cancelled);
     }
@@ -166,6 +195,30 @@ pub(super) fn supplement(root: &Path, text: &str, report: &mut Json, cancel: &im
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gio::glib::variant::ToVariant;
+
+    #[test]
+    fn cancelled_provider_decode_discards_prefix_and_preserves_original_ranks() -> Result<()> {
+        let mut ids = vec!["file:///candidate".to_owned(); MAX_IDS + 1];
+        ids[0] = "file:///".to_owned() + &"x".repeat(MAX_ID_BYTES);
+        ids[1] = "smb://remote".to_owned();
+        let reply = (ids,).to_variant();
+        let checks = std::cell::Cell::new(0);
+        let stopped = decode(&reply, &|| {
+            checks.set(checks.get() + 1);
+            checks.get() == 8
+        });
+        assert!(stopped.is_none(), "partial provider response survived cancellation");
+        assert_eq!(checks.get(), 8, "provider continued after cancellation");
+        let retry = decode(&reply, &|| false).ok_or("valid provider reply rejected on retry")?;
+        assert!(retry.truncated, "oversized provider reply was considered complete");
+        assert_eq!(retry.ranked.len(), MAX_IDS - 2, "wrong provider prefix");
+        assert_eq!(retry.ranked.first().map(|p| p.0), Some(2), "provider ranks shifted");
+        assert_eq!(retry.ranked.last().map(|p| p.0), Some(MAX_IDS - 1), "read beyond prefix");
+        assert!(decode(&false.to_variant(), &|| false).is_none(), "invalid reply type");
+        Ok(())
+    }
+
     #[test]
     fn provider_order_and_failure() -> Result<()> {
         let dir = tempfile::tempdir()?;
@@ -179,7 +232,8 @@ mod tests {
         merge(dir.path(), &mut r, None, &|| false)?;
         assert_eq!(r["providerIncomplete"], true);
         assert_eq!(r["rows"][0]["uri"], ids[0]);
-        merge(dir.path(), &mut r, Some(ids.clone()), &|| false)?;
+        let reply = (ids.clone(),).to_variant();
+        merge(dir.path(), &mut r, decode(&reply, &|| false), &|| false)?;
         assert_eq!(r["rows"].as_array().map(Vec::len), Some(3));
         for (i, id) in ids.iter().enumerate() {
             assert_eq!(r["rows"][i]["uri"], *id);
@@ -197,7 +251,7 @@ mod tests {
                 started.send(()).ok()?;
                 wait.recv_timeout(Duration::from_secs(3)).ok()?;
                 done.send(stop.is_cancelled()).ok()?;
-                Some(vec!["file:///late".into()])
+                decode(&(vec!["file:///late"],).to_variant(), &|| false)
             },
             &|| ready.try_recv().is_ok(),
         );
@@ -208,7 +262,7 @@ mod tests {
 
         let mut report = json!({"rows":[]});
         let before = report.clone();
-        let ids = Some(vec!["file:///late".to_owned()]);
+        let ids = decode(&(vec!["file:///late"],).to_variant(), &|| false);
         let status = merge(Path::new("/"), &mut report, ids, &|| true);
         assert!(matches!(status, Err(SearchError::Cancelled)), "{status:?}");
         assert_eq!(report, before);

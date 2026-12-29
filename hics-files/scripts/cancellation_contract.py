@@ -7,6 +7,8 @@ OPERATIONS = {
         "rust:hics-fm-qt:model::ordering::tests::projection::cancelled_projection_stops_sparse_scan_and_discards_tail",
     ),
     "search": (
+        "rust:hics-fm-search:provider::tests::cancelled_provider_decode_discards_prefix_and_preserves_original_ranks",
+        "rust:hics-fm-search:tests::cancelled_disabled_index_cleanup_stops_search_and_maintenance",
         "rust:hics-fm-search:scope::tests::cancellation_precedes_root_io",
         "rust:hics-fm-search:execution::tests::marker_cycles_and_cancelled_traversal",
         "rust:hics-fm-search:execution::tests::branch_depth_bytes_exclusions_and_cancellation",
@@ -30,6 +32,7 @@ OPERATIONS = {
         "rust:hics-fm-vfs:mounts::priority::tests::priority_is_local_nested_and_cancellable",
     ),
     "mutations": (
+        "rust:hics-fm-backend-archive:edit::parallel::tests::changed_second_input_and_cancelled_writer_stop_the_pair",
         "rust:hics-fm-qt:bookmarks::import::tests::cancelled_gtk_import_stops_between_records",
         "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_import_stops_duplicate_only_merge",
         "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",

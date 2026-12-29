@@ -17,7 +17,7 @@ elif [[ ${3:-} == ancestors ]]; then
     cases=(21 22)
 elif [[ ${3:-} == transfers ]]; then
     cases=(23 24)
-elif [[ ${3:-} == pause ]]; then
+elif [[ ${3:-} == pause || ${3:-} == cancel-paused ]]; then
     cases=(23)
 elif [[ ${3:-} == keep ]]; then
     cases=(24)
@@ -48,7 +48,12 @@ PYTHON
     else
         printf 'source' >"$fixture/home/a"
     fi
+    scenario=$mode
     marker="PASS keyboard $mode"
+    if [[ ${3:-} == cancel-paused ]]; then
+        scenario=cancel-paused
+        marker="PASS keyboard cancel-paused stable files and partial report"
+    fi
     if (( mode == 27 )); then
         marker="PASS byte publication copy"
     fi
@@ -70,20 +75,32 @@ PYTHON
         --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
         --ro-bind "$app" /app --ro-bind "$base/probe.so" /probe.so --bind "$fixture" /work \
         --bind "$fixture/storage" /var/tmp --bind "$fixture/storage" /tmp --chdir /work/home \
-        /usr/bin/env -i HOME=/work/home CASE="$mode" XDG_STATE_HOME=/work/state \
+        /usr/bin/env -i HOME=/work/home CASE="$scenario" XDG_STATE_HOME=/work/state \
         XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
         PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app \
         >"$base/$mode.log" 2>&1 || { tail -5 "$base/$mode.log" >&2; failed=1; continue; }
     if (( mode == 23 )); then
-        python3 -B - "$fixture" <<'PYTHON'
-import pathlib, sys
+        python3 -B - "$fixture" "$base/$mode.log" <<'PYTHON'
+import pathlib, re, stat, sys
 root = pathlib.Path(sys.argv[1])
+records = re.findall(r"^paused=(\d+) copied=(\d+) processed=(\d+)$",
+                     pathlib.Path(sys.argv[2]).read_text(errors="replace"), re.M)
+if len(records) != 1:
+    sys.exit("missing or duplicate cancellation counts")
+paused, copied, processed = map(int, records[0])
+if not 256 <= paused <= processed < 512 or not 0 < copied <= processed <= copied + 1:
+    sys.exit("invalid cancellation counts")
 expected = {f"payload-{i:04}.bin": i.to_bytes(2, "big") * 8192 for i in range(512)}
 for folder in ("home", "dest"):
-    files = {path.name: path.read_bytes() for path in (root / folder).iterdir()}
+    files = {}
+    for path in (root / folder).iterdir():
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != 16384:
+            sys.exit(f"invalid payload: {path.name}")
+        files[path.name] = path.read_bytes()
     if folder == "home" and files != expected:
         sys.exit("source changed")
-    if folder == "dest" and not (0 < len(files) < len(expected) and files.items() <= expected.items()):
+    if folder == "dest" and not (len(files) == copied and files.items() <= expected.items()):
         sys.exit("unexpected partial copy")
 PYTHON
     fi

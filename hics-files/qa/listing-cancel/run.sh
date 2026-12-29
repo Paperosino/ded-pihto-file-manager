@@ -79,6 +79,22 @@ for mode in "${modes[@]}"; do
     for marker in blocked release released; do test -f "$fixture/$marker"; done
     if [[ ${3:-} == private-fuse ]]; then
         test -f "$fixture/retried"
+        # ENG-065 runs this stage without the later UX frame audit.
+        python3 -B - "$fixture" "$mode" <<'CHECK'
+from pathlib import Path
+import runpy
+import sys
+
+work, mode = Path(sys.argv[1]), int(sys.argv[2])
+log = (work / "probe.log").read_text()
+ux = runpy.run_path("qa/cancel-routes/ux.py")
+ux["action_evidence"](work, "mounted-cancel", mode, log)
+result = "timeout" if mode == 5 else "cancel"
+if [line for line in log.splitlines() if line.startswith("PASS listing ")] != [
+    f"PASS listing {result} and retry"
+]:
+    raise SystemExit(f"missing or contradictory mounted result for mode {mode}")
+CHECK
         cleanup_mount
         trap - EXIT
     fi

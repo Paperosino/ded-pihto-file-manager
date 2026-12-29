@@ -40,8 +40,8 @@ static void run(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *model) {
     return view->hasActiveFocus() && !model->property("busy").toBool() &&
            !model->property("refreshing").toBool();
   };
-  auto tabTo = [&](const char *name) {
-    for (int i = 0; i < 32 && focus() != name; ++i)
+  auto tabTo = [&](const char *name, int limit = 32) {
+    for (int i = 0; i < limit && focus() != name; ++i)
       key(Qt::Key_Tab);
     expect([&] { return focus() == name; }, name);
   };
@@ -101,19 +101,18 @@ static void run(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *model) {
         "expected copy and failure counts without skips");
     tabTo("copyCompletedReport");
     key(Qt::Key_Space);
-    expect(
-        [&] {
-          auto *summary = w->findChild<QQuickItem *>("copyReportSummary");
-          if (!summary || !summary->isVisible() ||
-              dialog->property("visible").toBool())
-            return false;
-          const auto text = summary->property("text").toString();
-          return text.startsWith(QString("Copied: %1 · Errors: %2 ·")
-                                     .arg(copied)
-                                     .arg(failed)) &&
-                 text.endsWith("Not processed: 0");
-        },
-        "report after copy dialog closed");
+    auto summaryVisible = [&] {
+      auto *summary = w->findChild<QQuickItem *>("copyReportSummary");
+      if (!summary || !summary->isVisible() ||
+          dialog->property("visible").toBool())
+        return false;
+      const auto text = summary->property("text").toString();
+      return text.startsWith(QString("Copied: %1 · Errors: %2 ·")
+                                 .arg(copied)
+                                 .arg(failed)) &&
+             text.endsWith("Not processed: 0");
+    };
+    expect(summaryVisible, "report after copy dialog closed");
     auto *report = w->findChild<QObject *>("copyReportDialog");
     expect([&] { return report && report->property("opened").toBool(); },
            "report open");
@@ -216,6 +215,48 @@ static void run(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *model) {
       key(Qt::Key_C, errorKeys);
       if (!changes.isValid() || !changes.isEmpty() || !checkErrors())
         qFatal("closed report intercepted shortcut");
+    } else {
+      // Replace the previous export through a real file copy shortcut. A
+      // no-op in the reopened report must not pass on stale clipboard data.
+      const auto previous = clipboard->text();
+      key(Qt::Key_A, Qt::ControlModifier);
+      expect([&] { return view->property("selectionCount").toInt() == copied; },
+             "select nine destination files");
+      key(Qt::Key_C, Qt::ControlModifier);
+      expect(
+          [&] {
+            auto *mime = clipboard->mimeData();
+            return mime && mime->urls().size() == copied &&
+                   clipboard->text() != previous;
+          },
+          "replace error export with destination URLs");
+      tabTo("recoveryButton", 100);
+      key(Qt::Key_Space);
+      auto *journal = w->findChild<QObject *>("recoveryDialog");
+      expect([&] { return journal && journal->property("opened").toBool(); },
+             "open journal after dismissing report");
+      tabTo("lastCopyReportButton");
+      key(Qt::Key_Space);
+      expect(
+          [&] {
+            return !journal->property("visible").toBool() &&
+                   report->property("opened").toBool() && summaryVisible();
+          },
+          "same summary via journal");
+      tabTo("copyReportErrors");
+      key(Qt::Key_Space);
+      expect([&] { return checkErrors() && clipboard->text() == previous; },
+             "same failed URI and reason via journal");
+      key(Qt::Key_Escape);
+      expect(
+          [&] {
+            return ready() && !report->property("visible").toBool() &&
+                   model->rowCount() == copied;
+          },
+          "list focus after reopening report");
+      fprintf(
+          stderr,
+          "verified journal reopen copied=9 errors=1 uri=05.bin focus=list\n");
     }
   } else {
     expect(ready, "initial view");
