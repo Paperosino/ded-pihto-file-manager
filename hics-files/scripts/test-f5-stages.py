@@ -47,6 +47,23 @@ class Stages(unittest.TestCase):
         self.assertEqual(row["last_full_applied_ns"], 81000000)
         self.assertEqual(row["poll_to_observed_ns"], 0)
 
+    def test_cf382_reentrant_refresh(self):
+        pair = "scan:4333601060:5001 scan:4333616151:5001"
+        tail = ("apply:4318161763:101 applied:4333014583:5001 " + pair
+                + " apply:5522997602:5001 applied:5541487370:5001"
+                  " settled:5543816439:5001 done:5546171719:5001")
+        log = LOG + TRACE.split("apply:97000000")[0] + tail
+        row = analyze(log)
+        self.assertEqual(row["reentrant_restarts"], 1)
+        self.assertEqual(row["refreshing"]["count"], 3)
+        self.assertEqual(row["refreshing"]["after_poll_ns"], 5543816439 - 95500000)
+        self.assertEqual(row["last_full_applied_ns"], 5541487370)
+        for bad in ("scan:4333601060:5001", pair + " scan:4333616152:5001",
+                    pair.replace("5001", "5000", 1), pair.replace("6151:5001", "6151:5000"),
+                    pair.replace("4333616151", "4333601059")):
+            with self.subTest(pair=bad), self.assertRaises(ValueError):
+                analyze(log.replace(pair, bad))
+
     def test_invalid_evidence(self):
         log = LOG + TRACE
         for bad in (LOG, log + "\n" + TRACE, log.replace("wall_ms=95", "wall_ms=96"),

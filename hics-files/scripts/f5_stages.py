@@ -15,17 +15,31 @@ def analyze(log):
     milestones = {}
     scans, applies = [], []
     scan = apply = full = None
-    previous = aborted = 0
+    previous = aborted = restarts = 0
+    prior = None
+    pending_outer = False
     for token in lines[0].split()[2:]:
         name, timestamp, count = token.split(":")
         ns, entries = int(timestamp), int(count)
         if ns < previous or "done" in milestones or entries < 1:
             raise ValueError("invalid F5 stage time or destination")
         previous = ns
-        if name in ("start", "idle", "poll", "done") and name not in milestones:
+        if pending_outer:
+            if name != "scan" or prior != ("scan", entries):
+                raise ValueError("unpaired reentrant F5 scan")
+            pending_outer = False
+        elif name in ("start", "idle", "poll", "done") and name not in milestones:
             milestones[name] = ns
         elif name == "scan" and scan is None:
             scan = ns
+        elif name == "scan" and scan is not None and prior == ("applied", entries):
+            # FileView.onRefreshingChanged flushes pending work synchronously.
+            # The nested true notification reaches the probe first. The outer
+            # false notification then reads true too. Split at the nested start.
+            scans.append((scan, ns))
+            scan = ns
+            pending_outer = True
+            restarts += 1
         elif name == "apply" and scan is not None and apply is None:
             apply = ns
         elif name == "applied" and apply is not None:
@@ -38,6 +52,7 @@ def analyze(log):
             scan = apply = None
         else:
             raise ValueError(f"unexpected F5 stage {name}")
+        prior = (name, entries)
     if (list(milestones) != ["start", "idle", "poll", "done"] or scan is not None
             or full is None or entries != 5001):
         raise ValueError("incomplete F5 job or destination refresh")
@@ -62,7 +77,7 @@ def analyze(log):
                 terminal_to_idle_ns=idle - times[-1], idle_to_poll_ns=poll - idle,
                 poll_to_observed_ns=done - poll, last_full_applied_ns=full,
                 refreshing=interval_stats(scans), applied=interval_stats(applies),
-                interrupted_applies=aborted)
+                reentrant_restarts=restarts, interrupted_applies=aborted)
 
 
 if __name__ == "__main__":
