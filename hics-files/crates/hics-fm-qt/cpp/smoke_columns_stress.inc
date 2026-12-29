@@ -15,6 +15,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
         QPointer<QObject> deepest;
         QString cursorUri;
         QString replacedUri;
+        QString replacedReceipt;
         qreal scrollY = 0;
         QString cachedReceipt;
         QString cachedUri;
@@ -32,6 +33,14 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
             qWarning() << "columns stress FAIL" << code << reason << "stage" << stress.stage
                        << "depth" << stress.depth << "evictionIndex" << stress.evictionIndex;
             if (columns) {
+                auto* preview = columns->findChild<QObject*>("columnsPreviewModel");
+                qWarning() << "columns stress active cursor" << columns->property("currentIndex")
+                           << columns->property("currentUri") << "snapshot" << columns->property("previewSnapshot")
+                           << "rendered" << columns->property("renderedPreviewSnapshot")
+                           << "preview" << (preview ? preview->property("kind") : QVariant())
+                           << (preview ? preview->property("requestedUri") : QVariant())
+                           << (preview ? preview->property("errorCode") : QVariant())
+                           << "frame" << bool(stress.frame);
                 QString targetPath = QDir::homePath() + QStringLiteral("/folder");
                 for (int i = 1; i < stress.evictionIndex; ++i)
                     targetPath += QStringLiteral("/level-%1").arg(i, 2, 10, QLatin1Char('0'));
@@ -41,7 +50,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
                     "(function(){const u=%1[0];const s=stateFor(u);const e=cached(u);const m=s.folderModel;"
                     "const a=activeDirectoryModel;return JSON.stringify({activeColumn:activeColumn,"
                     "columnCount:columnCount,cacheCount:cachedModelCount,activeLocation:activeLocation,"
-                    "activeBusy:a?a.busy:null,activeRefreshing:a?a.refreshing:null,activeCount:a?a.count:null,"
+                    "activeSelected:a?a.selectedCount:null,activeBusy:a?a.busy:null,activeRefreshing:a?a.refreshing:null,activeCount:a?a.count:null,"
                     "targetUri:u,targetModel:!!m,targetBusy:m?m.busy:null,targetRefreshing:m?m.refreshing:null,"
                     "targetSorting:m?m.sorting:null,targetCount:m?m.count:null,targetSelected:m?m.selectedCount:null,"
                     "pending:e?e.selectionRestorePending:null,restoring:e?e.restoringSelection:null,"
@@ -293,6 +302,10 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
             key(Qt::Key_Up, Qt::ControlModifier); // preview.png is last; entry-079.txt precedes it
             stress.replacedUri = rowUri(active, columns->property("currentIndex").toInt());
             if (!stress.replacedUri.endsWith("/entry-079.txt")) { fail(810, "replacement fixture cursor"); return; }
+            if (!QMetaObject::invokeMethod(active, "rowSourceSnapshot", Q_RETURN_ARG(QString, stress.replacedReceipt),
+                                          Q_ARG(int, columns->property("currentIndex").toInt())) || stress.replacedReceipt.isEmpty()) {
+                fail(810, "missing pre-eviction cursor receipt"); return;
+            }
             activate(2); stress.stage = 8; tick(); return;
         }
         case 8:
@@ -322,17 +335,61 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
                 }
             }
             activate(1); stress.stage = 9; tick(); return;
-        case 9:
+        case 9: {
             if (!activeAt(1) || !settled(active)) { tick(); return; }
-            if (columns->property("currentIndex").toInt() != -1 || !columns->property("currentUri").toString().isEmpty()) {
+            auto* card = visualFind(stressWindow->contentItem(), "columnsCard-1");
+            auto* list = visualFind(stressWindow->contentItem(), "columnsList-1");
+            if (!card || !list || objectProperty(card, "positionedModel") != active) { tick(); return; }
+            int lookup = -1;
+            if (!QMetaObject::invokeMethod(active, "rowForSourceSnapshot", Q_RETURN_ARG(int, lookup),
+                                          Q_ARG(QString, stress.replacedReceipt))) {
+                fail(814, "missing cursor lookup"); return;
+            }
+            if (lookup == -1) { tick(); return; }
+            // The replacement can sort differently. Require exactly one row at
+            // the old URI, with a different receipt that resolves back to it.
+            int replacementRow = -1;
+            const int count = active->property("count").toInt();
+            for (int row = 0; row < count; ++row) {
+                if (rowUri(active, row) != stress.replacedUri) continue;
+                if (replacementRow >= 0) { fail(814, "duplicate replacement URI"); return; }
+                replacementRow = row;
+            }
+            QString receipt;
+            int resolved = -1;
+            if (replacementRow < 0
+                    || !QMetaObject::invokeMethod(active, "rowSourceSnapshot", Q_RETURN_ARG(QString, receipt),
+                                                  Q_ARG(int, replacementRow))
+                    || receipt.isEmpty() || receipt == stress.replacedReceipt
+                    || !QMetaObject::invokeMethod(active, "rowForSourceSnapshot", Q_RETURN_ARG(int, resolved),
+                                                  Q_ARG(QString, receipt))
+                    || resolved != replacementRow) {
+                fail(814, "missing or invalid replacement receipt"); return;
+            }
+            if (lookup != -2 || card->property("cursorIdentity").toString() != stress.replacedReceipt
+                    || list->property("currentIndex").toInt() != -1
+                    || columns->property("currentIndex").toInt() != -1 || !columns->property("currentUri").toString().isEmpty()) {
                 fail(814, "replacement inherited the evicted cursor identity"); return;
             }
             activate(63); stress.stage = 10; tick(); return;
-        case 10:
+        }
+        case 10: {
             if (!activeAt(63) || !settled(active)) { tick(); return; }
+            auto* card = visualFind(stressWindow->contentItem(), "columnsCard-63");
+            if (!card || objectProperty(card, "positionedModel") != active) { tick(); return; }
+            if (columns->property("currentUri").toString() != stress.cachedUri) {
+                fail(814, "deepest cursor not restored before preview keys"); return;
+            }
             columns->forceActiveFocus(); key(Qt::Key_Home); key(Qt::Key_Down);
             stress.stage = 11; tick(); return;
+        }
         case 11: {
+            if (!activeAt(63) || !settled(active)) { tick(); return; }
+            if (active->property("selectedCount").toInt() != 1
+                    || columns->property("currentIndex").toInt() != 1
+                    || !columns->property("currentUri").toString().endsWith("/entry-000.txt")) {
+                fail(815, "Home/Down did not retain the text row"); return;
+            }
             auto* preview = columns->findChild<QObject*>("columnsPreviewModel");
             if (!preview || preview->property("busy").toBool() || preview->property("kind").toString() != "text") { tick(); return; }
             if (!preview->property("requestedUri").toString().endsWith("/entry-000.txt")

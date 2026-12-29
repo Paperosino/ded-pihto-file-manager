@@ -230,6 +230,16 @@ FocusScope {
             entry.offset = offset;
         }
     }
+    function rememberCursor(index, model, row) {
+        // A key can arrive after listing publication but before the delegate's
+        // first restore. Commit identity independently of scroll geometry.
+        const snapshot = model.rowSourceSnapshot(row);
+        if (!snapshot.length || index < 0 || index >= chain.count)
+            return;
+        const item = chain.get(index);
+        if (item.folderModel === model && item.cursorIdentity !== snapshot)
+            copyState(index, snapshot, item.anchorIdentity, item.offset);
+    }
     function makeRoom() {
         if (cache.length < cacheLimit)
             return true;
@@ -462,6 +472,7 @@ FocusScope {
         if (card)
             card.setCursor(row);
         currentIndex = row;
+        rememberCursor(index, model, row);
         model.selectRow(row, ((modifiers & Qt.ControlModifier) ? 1 : 0) | ((modifiers
                                                                             & Qt.ShiftModifier) ? 2 :
                                                                                                   0));
@@ -486,6 +497,7 @@ FocusScope {
             if (card)
                 card.setCursor(row);
             currentIndex = row;
+            rememberCursor(activeColumn, model, row);
             model.moveSelectionCursor(row);
             if (card)
                 card.savePosition();
@@ -1065,7 +1077,8 @@ FocusScope {
                 required property string anchorIdentity
                 required property real offset
                 readonly property Item renameViewport: files
-                property int previousCursor: -1
+                property int refreshCursor: -1
+                property string refreshIdentity: ""
                 property bool inPool: false
                 property FolderModel positionedModel: null
                 property string positionedUri: ""
@@ -1135,15 +1148,18 @@ FocusScope {
                             fallback = row;
                             break;
                         }
-                    // REQ-A11Y-017: a removed focused row moves to its neighbour.
-                    const neighbour = folderModel.count > 0 ? Math.max(0, Math.min(
-                                                                           card.previousCursor >= 0
-                                                                           ? card.previousCursor :
-                                                                             fallback, folderModel.count
-                                                                           - 1)) : -1;
-                    files.currentIndex = cursor >= 0 ? cursor : cursorIdentity.length && cursor ===
-                                                       -2 ? neighbour : cursorIdentity.length ? -1 :
-                                                                                                fallback;
+                    // REQ-A11Y-017 applies to removal during a live refresh.
+                    // An evicted model has no focused neighbour to inherit.
+                    const removed = cursor === -2 && cursorIdentity.length > 0;
+                    const advance = removed && active && columns.activeFocus
+                            && positionedModel === folderModel && positionedUri === uri
+                            && refreshCursor >= 0 && refreshIdentity === cursorIdentity;
+                    files.currentIndex = advance ? Math.min(refreshCursor, folderModel.count - 1)
+                                                 : removed ? -1 : cursor >= 0 ? cursor : fallback;
+                    refreshCursor = -1;
+                    refreshIdentity = "";
+                    if (advance)
+                        columns.rememberCursor(index, folderModel, files.currentIndex);
                     if (anchor >= 0) {
                         files.positionViewAtIndex(anchor, ListView.Beginning);
                         files.contentY = Math.max(files.originY, Math.min(files.originY + Math.max(0,
@@ -1160,7 +1176,6 @@ FocusScope {
                 function setCursor(row) {
                     if (files.currentIndex === row)
                         return;
-                    previousCursor = files.currentIndex;
                     files.currentIndex = row;
                 }
                 function revealCursor() {
@@ -1182,10 +1197,14 @@ FocusScope {
                 }
                 onFolderModelChanged: {
                     positionedModel = null;
+                    refreshCursor = -1;
+                    refreshIdentity = "";
                     scheduleRestore();
                 }
                 onUriChanged: {
                     positionedModel = null;
+                    refreshCursor = -1;
+                    refreshIdentity = "";
                     scheduleRestore();
                 }
                 ListView.onReused: {
@@ -1247,6 +1266,10 @@ FocusScope {
                     }
                     function onRefreshAboutToApply() {
                         card.savePosition(true);
+                        card.refreshCursor = card.active && columns.activeFocus
+                                && card.positionedModel === card.folderModel ? files.currentIndex : -1;
+                        card.refreshIdentity = card.refreshCursor >= 0
+                                ? card.folderModel.rowSourceSnapshot(card.refreshCursor) : "";
                     }
                     function onRefreshApplied() {
                         card.scheduleRestore();
