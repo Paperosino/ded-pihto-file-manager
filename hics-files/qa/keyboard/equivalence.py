@@ -116,7 +116,9 @@ MOUSE_SIGNAL_HANDLERS = {
     "onCopyToRequested", "onMoveToRequested", "onDropped", "onEntered",
     "onExited",
 }
+CONTROL_CHANGES = {"onActivated", "onToggled", "onValueModified"}
 MOUSE_HANDLERS = {
+    *CONTROL_CHANGES,
     "onClicked", "onDoubleClicked", "onPressed", "onReleased", "onTapped",
     "onDoubleTapped", "onWheel", "onTriggered", "onPositionChanged",
     *POINTER_STATE_HANDLERS,
@@ -736,7 +738,7 @@ def standard_control_status(info: FileInfo, chain: list[Block],
     conditional enabled binding is kept in the separate STANDARD_CONTROL
     category; it is not counted as an explicit keyboard route.
     """
-    if not chain or handler not in ("onClicked", "onTapped", "onTriggered"):
+    if not chain or handler not in ("onClicked", "onTapped", "onTriggered", *CONTROL_CHANGES):
         return "", ""
     block = chain[0]
     if handler == "onTriggered":
@@ -776,6 +778,10 @@ def parse_entries(info: FileInfo) -> list[Entry]:
         if not chain:
             continue
         block_type = chain[0].type
+        # Choice, HeaderCell, FileView and ComboBox can originate from a
+        # pointer. Shortcut.onActivated is keyboard evidence only.
+        if handler == "onActivated" and block_type.split(".")[-1] == "Shortcut":
+            continue
         if handler == "onTriggered":
             if block_type not in MENU_ITEM_TYPES:
                 continue
@@ -1030,6 +1036,12 @@ def analyze_sources(sources: dict[str, str],
                     f"standard control is not keyboard focusable: "
                     f"{entry.standard_detail}",
                 ))
+            elif entry.handler in CONTROL_CHANGES:
+                counts["uncovered"] += 1
+                findings.append(Finding(
+                    entry.file, entry.line, entry.handler, f"<{entry.block_type}>",
+                    "control effect requires a keyboard witness",
+                ))
             else:
                 counts["ui-only"] += 1
             continue
@@ -1141,6 +1153,19 @@ Item {
 
 def run_self_tests(exceptions: dict[int, ExceptionRow]) -> list[str]:
     errors: list[str] = []
+    controls = build_info("Controls.qml", """
+Item {
+    Choice { onActivated: owner.selectPreset() }
+    Toggle { onToggled: owner.setMode() }
+    Counter { onValueModified: owner.setNumber() }
+    Basic.ComboBox { onActivated: owner.selectFilter() }
+    Shortcut { onActivated: owner.onlyKeyboard() }
+    Controls.Shortcut { onActivated: owner.aliasOnly() }
+    Timer { onTriggered: owner.poll() }
+    // Toggle { onToggled: owner.fake() }
+}
+""")
+    observed = Counter(entry.handler for entry in parse_entries(controls))
     if len(exceptions) != EXPECTED_EXCEPTIONS:
         errors.append(
             f"§13 exception inventory: expected {EXPECTED_EXCEPTIONS}, "
@@ -1158,6 +1183,10 @@ def run_self_tests(exceptions: dict[int, ExceptionRow]) -> list[str]:
         if not condition:
             errors.append(f"{name}: {detail}")
 
+    check("control-handlers", observed == Counter(onActivated=2, onToggled=1, onValueModified=1),
+          str(observed))
+    assignment = analyze_sources({"Only.qml": "Toggle { onToggled: root.flag = checked }"}, exceptions)
+    check("control-assignment", len(assignment.findings) == 1, str(assignment.findings))
     good = analyze_sources({"Good.qml": GOOD_FIXTURE}, exceptions)
     bad = analyze_sources({"Bad.qml": BAD_FIXTURE}, exceptions)
     good_uncovered = {(item.handler, item.target) for item in good.findings}
@@ -1326,11 +1355,15 @@ def load_sources(root: Path) -> dict[str, str]:
     if not directory.is_dir():
         raise FileNotFoundError(f"missing QML directory: {directory}")
     sources: dict[str, str] = {}
-    for path in sorted(directory.glob("*.qml")):
+    for path in sorted(directory.rglob("*.qml")):
         try:
             sources[str(path.relative_to(root))] = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
             raise OSError(f"cannot read {path}: {error}") from error
+    if len(sources) < EXPECTED_QML_FILES:
+        raise FileNotFoundError(
+            f"incomplete QML inventory: {len(sources)} < {EXPECTED_QML_FILES}"
+        )
     return sources
 
 

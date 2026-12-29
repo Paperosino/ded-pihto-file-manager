@@ -19,7 +19,9 @@ cp "$helper" stage/files/bin/
 cp "$binary" stage/files/bin/
 cp -r /usr/lib/qt6/qml stage/files/
 cp /usr/lib/qt6/plugins/platforms/libqoffscreen.so stage/files/plugins/platforms/
-g++ -std=c++17 -shared -fPIC "$qa/driver.cpp" -o stage/files/lib/driver.so $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+driver=driver.cpp
+if [[ ${3:-} == keyboard ]]; then driver=documents-keys.cpp; fi
+g++ -std=c++17 -shared -fPIC "$qa/$driver" -o stage/files/lib/driver.so $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 g++ -std=c++17 -shared -fPIC "$qa/trash.cpp" -o stage/files/lib/trash-driver.so $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 if [[ ${3:-} == nightly ]]; then
     cp -L /usr/lib/qt6/plugins/platforms/libqwayland.so stage/files/plugins/platforms/
@@ -50,6 +52,7 @@ timeout -k 5 60 dbus-run-session -- bash -ec '
  python3 -B "$1/mock.py" org.hics.Files
 ' _ "$qa"
 
+if [[ ${3:-} == keyboard ]]; then exit 0; fi
 profile="$HOME/.var/app/$app/data"
 mkdir -p "$profile/Trash/"{files,info}
 trap 'chmod 700 "$profile/Trash/info"' EXIT

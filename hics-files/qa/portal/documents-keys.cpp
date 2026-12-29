@@ -1,0 +1,153 @@
+// REQ-KBD-131 / REQ-INT-192. The private portal peer verifies the received fd.
+#include <QDir>
+#include <QFile>
+#include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTest>
+#include <QTimer>
+#include <QUrl>
+
+static void exercise(QQuickWindow *w, QQuickItem *view, QObject *model, QObject *activation) {
+    const auto root = qEnvironmentVariable("PORTAL_CASE");
+    const auto source = qEnvironmentVariable("ORIGINAL_FILE");
+    const auto granted = qEnvironmentVariable("GRANTED_FILE");
+    const auto folder = qEnvironmentVariable("GRANTED_FOLDER");
+    const auto target = root + "/private-copy";
+    const auto mount = qEnvironmentVariable("XDG_RUNTIME_DIR") + "/doc/";
+    QSettings info("/.flatpak-info", QSettings::IniFormat);
+    if (info.value("Application/name").toString() != "org.hics.Files" ||
+        !QFile::exists("/app/bin/hics-fm-app") || source.isEmpty() || QFile::exists(source) ||
+        !mount.startsWith("/run/user/") || !granted.startsWith(mount) || !folder.startsWith(mount))
+        qFatal("Expected an installed sandbox with only Documents grants");
+    auto item = [&](const char *id) { return w->findChild<QQuickItem *>(id); };
+    auto *palette = w->findChild<QObject *>("commandPalette");
+    auto *query = item("commandQuery");
+    QSignalSpy selected(activation, SIGNAL(externalSelected(QString,QString,bool)));
+    if (!palette || !query || !selected.isValid()) qFatal("Missing command or chooser controls");
+    auto wait = [&](auto condition, const char *label) {
+        if (!QTest::qWaitFor(condition, 5000))
+            qFatal("Documents keyboard stalled at %s, focus=%s location=%s", label,
+                   w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-",
+                   qPrintable(view->property("activeLocation").toString()));
+    };
+    auto idle = [&] {
+        return !model->property("busy").toBool() && !model->property("refreshing").toBool() &&
+               !activation->property("preparing").toBool() && !activation->property("portalBusy").toBool();
+    };
+    auto type = [&](const QByteArray &text) {
+        for (char c : text) QTest::keyClick(w, c);
+    };
+    auto command = [&](const char *code) {
+        QTest::keyClick(w, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+        wait([&] { return palette->property("opened").toBool() && query->hasActiveFocus(); }, "palette");
+        type(QByteArray(code).toLower());
+        wait([&] { return palette->property("selectedCode").toString() == code; }, code);
+        if (QByteArray(code) == "copyTo" && !w->grabWindow().save(root + "/keyboard-command.png"))
+            qFatal("Missing keyboard command frame");
+        QTest::keyClick(w, Qt::Key_Return);
+        wait([&] { return !palette->property("visible").toBool(); }, "command submitted");
+    };
+    wait([&] { return idle() && view->hasActiveFocus() && !model->property("location").toString().isEmpty(); },
+         "initial file view");
+    // Run the same cancellation, malformed responses and grants as mock.py.
+    for (int n = 0; n < 13; ++n) {
+        command(n == 12 ? "externalFolder" : "externalFile");
+        wait([&] {
+            return QFile::exists(root + "/done" + QString::number(n)) && idle() &&
+                   (n != 11 || QFile::exists(root + "/fd")) &&
+                   (n != 12 || model->property("count").toInt() == 1);
+        }, "chooser response");
+        const bool error = !activation->property("portalError").toString().isEmpty();
+        if (error != (n > 0 && n < 11) || selected.size() != (n < 11 ? 0 : n - 10) ||
+            (n < 12 && model->property("count").toInt() != 0))
+            qFatal("Unexpected chooser result %d", n);
+        if (n >= 11 && (selected.last().at(2).toBool() != (n == 12) ||
+                        QUrl(selected.last().at(0).toString()).toLocalFile() != (n == 12 ? folder : granted)))
+            qFatal("Unexpected grant %d", n);
+    }
+    wait([&] {
+        const auto location = view->property("activeLocation").toString();
+        return idle() && view->hasActiveFocus() && (location == folder || QUrl(location).toLocalFile() == folder);
+    }, "granted folder");
+    QFile direct(granted), nested(folder + "/a b.txt");
+    if (direct.open(QIODevice::ReadWrite) || nested.open(QIODevice::ReadWrite) ||
+        !nested.open(QIODevice::ReadOnly) || nested.readAll() != "portal proof")
+        qFatal("Incorrect Documents access");
+    nested.close();
+    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+    wait([&] { return view->property("selectionCount").toInt() == 1; }, "select document");
+    QTest::keyClick(w, Qt::Key_Return, Qt::AltModifier);
+    auto *dialog = w->findChild<QObject *>("propertiesDialog");
+    wait([&] {
+        auto *name = item("propertiesDisplayName"), *size = item("propertiesSizeField");
+        return dialog && dialog->property("opened").toBool() && name && name->isVisible() &&
+               name->property("text").toString() == "a b.txt" && size && size->isVisible() &&
+               size->property("value").toString().simplified().section(' ', 0, 0) == "12";
+    }, "visible name and size");
+    if (!w->grabWindow().save(root + "/properties.png")) qFatal("Missing properties frame");
+    QTest::keyClick(w, Qt::Key_Escape);
+    wait([&] { return !dialog->property("visible").toBool() && view->hasActiveFocus(); }, "close properties");
+    if (!QDir().mkdir(target)) qFatal("Missing private destination");
+    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(w, Qt::Key_C, Qt::ControlModifier);
+    wait([&] {
+        const auto reason = model->property("clipboardError").toString();
+        return !model->property("clipboardBusy").toBool() && reason.contains("Копировать в") &&
+               !reason.contains("clipboard.");
+    }, "refuse clipboard path");
+    command("copyTo");
+    wait([&] { return item("copyDestinationPath") && item("copyDestinationPath")->hasActiveFocus(); },
+         "destination focus");
+    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+    type(target.toUtf8());
+    QFile copy(target + "/a b.txt");
+    wait([&] {
+        return item("copyDestinationPath")->property("text").toString() == target &&
+               item("copyStart") && item("copyStart")->isEnabled();
+    }, "typed private path");
+    for (int i = 0; i < 48 && !item("copyStart")->hasActiveFocus(); ++i)
+        QTest::keyClick(w, Qt::Key_Tab);
+    if (!item("copyStart")->hasActiveFocus() || copy.exists()) qFatal("Missing keyboard consent");
+    QTest::keyClick(w, Qt::Key_Space);
+    auto *job = w->findChild<QObject *>("copyJob");
+    wait([&] {
+        if (!job || job->property("busy").toBool() || !job->property("canUndo").toBool()) return false;
+        const auto report = QJsonDocument::fromJson(job->property("snapshot").toByteArray()).object();
+        return report["copied"].toInt(-1) == 1 && report["failed"].toInt(-1) == 0 &&
+               report["skipped"].toInt(-1) == 0 && copy.exists();
+    }, "single successful copy");
+    if (!copy.open(QIODevice::ReadOnly) || copy.readAll() != "portal proof" ||
+        !w->grabWindow().save(root + "/copy.png")) qFatal("Wrong private copy");
+    copy.close();
+    QFile request(root + "/revoke");
+    if (!request.open(QIODevice::WriteOnly)) qFatal("Cannot request revocation");
+    request.close();
+    wait([&] { return QFile::exists(root + "/revoked"); }, "Documents revocation");
+    if (direct.open(QIODevice::ReadOnly) || nested.open(QIODevice::ReadOnly) || QFile::exists(source))
+        qFatal("Grant survived revocation");
+    qApp->quit();
+}
+
+static void start() {
+    auto *timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, timer, [timer] {
+        for (auto *window : QGuiApplication::allWindows()) {
+            auto *w = qobject_cast<QQuickWindow *>(window);
+            if (!w || !w->isVisible()) continue;
+            auto *view = w->findChild<QQuickItem *>("folderView");
+            auto *model = w->findChild<QObject *>("folderModel");
+            auto *activation = w->findChild<QObject *>("fileActivation");
+            if (!view || !model || !activation) continue;
+            timer->stop();
+            exercise(w, view, model, activation);
+            return;
+        }
+    });
+    timer->start(50);
+}
+Q_COREAPP_STARTUP_FUNCTION(start)

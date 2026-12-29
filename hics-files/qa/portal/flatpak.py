@@ -5,6 +5,9 @@ import subprocess
 import sys
 import tempfile
 
+if sys.argv[3:] not in ([], ["--keyboard"]):
+    raise SystemExit("expected optional --keyboard")
+keyboard = bool(sys.argv[3:])
 os.umask(0o077)
 binary = Path(sys.argv[1]).resolve(strict=True)
 base = Path(sys.argv[2]).resolve()
@@ -20,11 +23,23 @@ with tempfile.TemporaryDirectory(dir=base, prefix="install-") as scratch:
     env.update(FLATPAK_USER_DIR=root/"user", TMPDIR=root/"run", PATH="/usr/bin",
                LANG="ru_RU.UTF-8", PORTAL_MODE="documents", INSTALLED_TEST="1")
     try:
-        subprocess.run(["bash", qa/"package-test.sh", binary, qa], env=env, cwd=root, check=True)
+        command = ["bash", qa/"package-test.sh", binary, qa]
+        if keyboard:
+            command.append("keyboard")
+        subprocess.run(command, env=env, cwd=root, check=True)
     finally:
-        for name in ("menu.png", "properties.png", "copy.png", "stalled.png", "empty.png", "hidden.png"):
+        for name in ("menu.png", "properties.png", "copy.png", "stalled.png", "empty.png",
+                     "hidden.png", "keyboard-command.png"):
             frame = root/"home/.var/app/org.hics.Files/data/markers"/name
             if frame.is_file() and not frame.is_symlink():
                 frame.replace(base/name)
 if not (base/"copy.png").is_file():
     raise RuntimeError("missing private copy frame")
+
+if keyboard:
+    for frame in ("keyboard-command.png", "properties.png", "copy.png"):
+        if (base/frame).read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+            raise RuntimeError("invalid keyboard frame: " + frame)
+    print("PASS keyboard Documents chooser OpenFile read-only fd")
+    print("PASS keyboard Documents Alt+Return name and size")
+    print("PASS keyboard Documents copyTo independent copy after revoke")
