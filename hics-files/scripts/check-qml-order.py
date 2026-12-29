@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Check all nine §29.5.2 QML member-order categories for all production components."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 
 from lxml import etree
+from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
 QT = Path("/usr/lib/qt6/bin")
@@ -51,8 +53,16 @@ def category(node):
 
 
 def inversions(path):
-    raw = subprocess.check_output([QT / "qmldom", "--dump-ast", str(path)], stderr=subprocess.DEVNULL)
-    tree = etree.fromstring(raw, etree.XMLParser(recover=True, huge_tree=True))
+    raw = subprocess.check_output([QT / "qmldom", "--dump-ast", str(path)],
+                                  stderr=subprocess.DEVNULL, timeout=30).decode()
+    # qmldom quotes JavaScript strings with C escapes. Raw operators such
+    # as && and < invalidate XML; recovery silently discarded later members.
+    def attribute(match):
+        return '="' + escape(match[1], {'"': '&quot;'}) + '"'
+    xml = re.sub(r'="((?:[^"\\]|\\.)*)"', attribute, raw)
+    tree = etree.fromstring(xml.encode(), etree.XMLParser(huge_tree=True, resolve_entities=False))
+    if tree.find(".//UiObjectInitializer") is None:
+        raise ValueError(f"{path}: missing QML initializer")
     result = []
     for obj in tree.iter("UiObjectInitializer"):
         previous = 0
@@ -65,10 +75,24 @@ def inversions(path):
     return result
 
 
+def production_files(root):
+    qml = root / "qml"
+    files = sorted((qml / "Hics/Files").rglob("*.qml"))
+    packaged = sorted(qml / name for name in etree.parse(str(qml / "ui.qrc")).xpath("//file/text()")
+                      if name.endswith(".qml"))
+    if files != packaged or len(files) != 67:
+        raise SystemExit(f"expected 67 matching QML files, disk={len(files)}, "
+                         f"ui.qrc={len(packaged)}, difference={sorted(set(files) ^ set(packaged))}")
+    return files
+
+
 def main():
-    files = sorted((ROOT / "qml/Hics/Files").glob("*.qml"))
-    if len(files) != 62:
-        raise SystemExit(f"expected 62 production QML files, found {len(files)}")
+    files = production_files(ROOT)
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as work:
+        sample = Path(work) / "Broken.qml"
+        sample.write_text("import QtQuick\nItem { visible: width < 2 && height > 0; id: root }\n")
+        if not inversions(sample):
+            raise SystemExit("order checker failed its negative control")
     bad = []
     for path in files:
         found = inversions(path)
@@ -77,11 +101,6 @@ def main():
     if bad:
         print(bad, file=sys.stderr)
         raise SystemExit("QML member order inversions found")
-    with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm/tmp") as work:
-        sample = Path(work) / "Broken.qml"
-        sample.write_text("import QtQuick\nItem { property int value: 1; id: root }\n")
-        if not inversions(sample):
-            raise SystemExit("order checker failed its negative control")
     print(f"PASS qml order files={len(files)} categories=1..9")
 
 

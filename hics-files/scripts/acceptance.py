@@ -906,7 +906,7 @@ def audit_script(stage,text):
         require(re.search(r"^\d+: Verified installed exports: 25$", text, re.M),
                 "installed QML export report missing")
     elif stage=="script:qml-order":
-        require(re.search(r"^PASS qml order files=62 categories=1\.\.9$", text, re.M),
+        require(re.search(r"^PASS qml order files=67 categories=1\.\.9$", text, re.M),
                 "QML order report incomplete")
     elif stage=="script:fuzz-targets":
         require(re.search(r"^PASS fuzz targets 12 build nightly: .+$", text, re.M),
