@@ -39,7 +39,21 @@ def start():
     require(" - fuse.hics-archive hics-archive " in info, info)
     require({"ro", "noexec", "nosuid", "nodev"} <= set(info.split()[5].split(",")), info)
     require("default_permissions" in info and "allow_other" not in info, info)
+    # Session::new has mounted the filesystem when the CLI prints the path,
+    # but session.run() may not yet have serviced a single FUSE request.
+    # Require a fresh lookup and getattr, with no inherited directory handle.
+    verify_ready(process, path, info)
     return process, path
+
+
+def verify_ready(process, path, info):
+    member = path / "dir/0"
+    result = subprocess.run(
+        ["stat", "--format=%s", "--", member], capture_output=True, timeout=10,
+        env=dict(env, LC_ALL="C"), check=True,
+    )
+    require(result.stdout == f"{BLOCK}\n".encode(), "unexpected mounted member size")
+    require(process.poll() is None and mounted(path) == info, "mount changed before readiness")
 
 
 def denied(call):
