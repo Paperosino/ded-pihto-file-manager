@@ -1363,6 +1363,10 @@ ApplicationWindow {
     }
     function keysFor(action, defaults) {
         const keys = configuredKeys[action];
+        if (action === "refreshThumbnails" && keys === undefined &&
+                Object.values(configuredKeys).some(list => Array.isArray(list) &&
+                    list.some(key => keyEditor.identity(key) === keyEditor.identity("Ctrl+Alt+R"))))
+            return [];
         if (action === "properties" && keys === undefined && vimMode)
             return defaults.filter(key => key !== "Ctrl+I");
         return keys === undefined ? keyEditor.schemeKeys(configuredKeys._scheme, action, defaults) :
@@ -2017,11 +2021,13 @@ ApplicationWindow {
                                      && window.activeFileView.selectionCount === 2
                         }
                         HicsMenuItem {
-                            onTriggered: selectionMenu.launch("createLink")
+                            onTriggered: selectionMenu.launch(actionId)
                             objectName: "createLinkAction"
-                            text: qsTr("Create symbolic link here")
-                            symbol: "link"
-                            enabled: linkHere.available
+                            actionId: "createLink"
+                            commands: window.contextCommands
+                            text: command ? command.title : ""
+                            symbol: command ? command.symbol : ""
+                            enabled: !!command && !command.reason
                         }
                         HicsMenuItem {
                             onTriggered: selectionMenu.launch("createTar")
@@ -6643,13 +6649,16 @@ ApplicationWindow {
                  !activeFileView.typeAheadText.length
     }
     Shortcut {
-        onActivated: registry.dispatch("batchRename")
+        // A single owner for the shared default chord. A user binding
+        // assigned to batch rename must never trigger a cache flush.
+        readonly property bool batchContext: activeFileView.activeFocus &&
+                                             activeFileView.selectionCount > 1
+        onActivated: registry.dispatch(batchContext ? "batchRename" : "hardRefresh")
         sequences: window.keysFor("batchRename", ["Ctrl+Shift+R"])
         autoRepeat: false
-        enabled: activeFileView.activeFocus && activeFileView.selectionCount > 1 &&
-                 !window.anyModalOpen && !folder.busy && !folder.creatingDirectory &&
-                 !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
-                 !activeFileView.typeAheadText.length
+        enabled: window.focusNavigationAllowed && !folder.busy && !folder.creatingDirectory &&
+                 !activeFileView.typeAheadText.length &&
+                 (batchContext || window.configuredKeys.batchRename === undefined)
     }
     Shortcut {
         onActivated: registry.dispatch("pasteAs")
@@ -6762,7 +6771,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("rename")
-        sequences: window.keysFor("view.rename", ["F2", "Ctrl+Alt+R"])
+        sequences: window.keysFor("view.rename", ["F2"])
         autoRepeat: false
         enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus &&
                  !window.anyModalOpen && !folder.busy && !folder.creatingDirectory
@@ -6990,6 +6999,11 @@ ApplicationWindow {
                                                                    activeFileView)), action(
                 "refresh", qsTr("Refresh"), "refresh", window.refreshKeys, "", () => folder.requestManualRefresh(
                                                                                          )), action(
+                "hardRefresh", qsTr("Reload and clear cache"), "refresh", [],
+                busy, () => folder.requestHardRefresh()), action(
+                "refreshThumbnails", qsTr("Regenerate visible thumbnails"), "refresh", ["Ctrl+Alt+R"],
+                activeFileView.columnsActive || activeFileView.treeActive ? unavailable : busy,
+                () => activeFileView.refreshVisibleThumbnails()), action(
                 "places", qsTr("Places"), "folder", window.placesKeys, "", () => window.togglePlaces(
                                                                                      )), action(
                 "hidden", qsTr("Show hidden files"), "visibility", ["Ctrl+H", "Ctrl+Shift+H"],
@@ -7215,8 +7229,7 @@ ApplicationWindow {
                 "deletePermanent", qsTr("Delete permanently"), "delete_forever", ["Shift+Delete"],
                 needsSelection, () => activeFileView.permanentDeleteRequested()), action("rename",
                                                                                          qsTr("Rename"),
-                                                                                         "edit", ["F2",
-                                                                                                  "Ctrl+Alt+R"],
+                                                                                         "edit", ["F2"],
                                                                                          needsSelection,
                                                                                          () => activeFileView.beginRename(
                                                                                                    )), action(
@@ -7830,6 +7843,14 @@ ApplicationWindow {
         autoRepeat: false
         enabled: window.focusNavigationAllowed && window.splitOpen
                  && window.activeFileView.activeFocus
+    }
+    Shortcut {
+        onActivated: registry.dispatch("refreshThumbnails")
+        sequences: window.keysFor("refreshThumbnails", ["Ctrl+Alt+R"])
+        autoRepeat: false
+        enabled: window.focusNavigationAllowed && activeFileView.activeFocus &&
+                 !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
+                 !activeFileView.columnsActive && !activeFileView.treeActive
     }
     Shortcut {
         onActivated: registry.dispatch("refresh")

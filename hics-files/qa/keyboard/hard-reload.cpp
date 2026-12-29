@@ -1,0 +1,178 @@
+// REQ-KBD-001 / REQ-KBD-131, #45. Drive only real window key events.
+#include <QAbstractItemModel>
+#include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMetaProperty>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSignalSpy>
+#include <QTest>
+#include <QTimer>
+#include <cstdio>
+#include <cstdlib>
+#include <atomic>
+#include <cerrno>
+#include <dlfcn.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+
+// Observe a real backend-local space query, without altering the result.
+static std::atomic<quint64> measuredBytes{0};
+static std::atomic<unsigned> samples{0};
+
+extern "C" int fstatvfs(int fd, struct statvfs *out) noexcept {
+    static const auto original = reinterpret_cast<int (*)(int, struct statvfs *)>(
+        dlsym(RTLD_NEXT, "fstatvfs"));
+    if (!original) std::abort();
+    const int result = original(fd, out);
+    const int saved = errno;
+    struct stat target {}, actual {};
+    if (!result && fstat(fd, &actual) == 0 && stat("/work/home", &target) == 0 &&
+        actual.st_dev == target.st_dev && actual.st_ino == target.st_ino) {
+        measuredBytes.store(quint64(out->f_frsize) * out->f_bavail);
+        ++samples;
+    }
+    errno = saved;
+    return result;
+}
+
+static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *folder) {
+    auto *dialog = w->findChild<QObject *>("batchRenameDialog");
+    auto *batch = w->findChild<QObject *>("batchRenameModel");
+    auto check = [&](bool ok, const char *why) {
+        if (ok) return;
+        std::fprintf(stderr, "FAIL hard-reload %s rows=%d selected=%d focus=%s\n", why,
+                     folder->rowCount(), folder->property("selectedCount").toInt(),
+                     w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-");
+        std::exit(1);
+    };
+    auto wait = [&](auto condition, const char *why) {
+        check(QTest::qWaitFor(condition, 8000), why);
+    };
+    auto capture = [&](const char *name) {
+        check(w->grabWindow().save(QString("/work/%1.png").arg(name)), name);
+        std::fprintf(stderr, "verified hard-reload %s\n", name);
+    };
+    const int role = folder->roleNames().key("entryUri", -1);
+    check(dialog && batch && role >= 0, "controls");
+    auto ready = [&] {
+        return view->hasActiveFocus() && !dialog->property("visible").toBool() &&
+               !folder->property("busy").toBool() && !folder->property("refreshing").toBool() &&
+               !folder->property("listingActive").toBool() &&
+               !folder->property("sorting").toBool() &&
+               folder->property("listingFailure").toString().isEmpty() &&
+               folder->rowCount() == 2 &&
+               folder->index(0, 0).data(role).toUrl().toLocalFile() == "/work/home/a.txt" &&
+               folder->index(1, 0).data(role).toUrl().toLocalFile() == "/work/home/b.txt";
+    };
+    wait(ready, "initial folder");
+    auto signal = [](QObject *o, const char *name) {
+        const auto *meta = o->metaObject();
+        return meta->property(meta->indexOfProperty(name)).notifySignal();
+    };
+    QSignalSpy listings(folder, signal(folder, "listingActive"));
+    QSignalSpy manual(folder, signal(folder, "manualRefreshActive"));
+    QSignalSpy applied(folder, SIGNAL(refreshApplied()));
+    QSignalSpy dialogs(dialog, signal(dialog, "visible"));
+    check(listings.isValid() && manual.isValid() && applied.isValid() && dialogs.isValid(),
+          "observable transitions");
+    auto selected = [&](int n) {
+        return view->property("selectionCount").toInt() == n &&
+               folder->property("selectedCount").toInt() == n;
+    };
+    const auto chord = Qt::ControlModifier | Qt::ShiftModifier;
+    auto clear = [&] {
+        QTest::keyClick(w, Qt::Key_A, chord);
+        wait([&] { return selected(0) && ready(); }, "clear selection");
+    };
+    QSignalSpy space(folder, signal(folder, "volumeFreeBytes"));
+    QSignalSpy busy(folder, signal(folder, "busy"));
+    check(space.isValid() && busy.isValid(), "volume and navigation signals");
+    auto volume = [&] { return folder->property("volumeFreeBytes").toString(); };
+    auto measured = [&] {
+        return samples.load() > 0 && volume() == QString::number(measuredBytes.load());
+    };
+    wait([&] { return ready() && measured(); }, "initial volume probe");
+    auto reset = [&] {
+        manual.clear();
+        applied.clear();
+        space.clear();
+        listings.clear();
+        busy.clear();
+        samples.store(0);
+    };
+    clear();
+    const auto initial = volume();
+    reset();
+    QTest::keyClick(w, Qt::Key_F5);
+    wait([&] { return !applied.isEmpty() && ready(); }, "F5 did not finish");
+    check(manual.size() == 2 && listings.isEmpty() && dialogs.isEmpty() && busy.isEmpty() &&
+          space.isEmpty() && samples.load() == 0 && volume() == initial,
+          "ordinary refresh unexpectedly measured volume space");
+    capture("control");
+
+    // requestHardRefresh keeps the projection but invalidates display_space.
+    // The value must be cleared and republished even if free bytes did not change.
+    for (int n : {0, 1}) {
+        clear();
+        if (n) {
+            QTest::keyClick(w, Qt::Key_Home);
+            QTest::keyClick(w, Qt::Key_Space, Qt::ControlModifier);
+        }
+        wait([&] { return ready() && selected(n); }, "selection before reload");
+        reset();
+        QTest::keyClick(w, Qt::Key_R, chord);
+        wait([&] {
+            return manual.size() == 2 && applied.size() == 1 && space.size() == 2 &&
+                   measured() && ready();
+        }, "missing refresh or fresh volume measurement");
+        check(listings.isEmpty() && busy.isEmpty(), "navigation instead of hard refresh");
+        check(dialogs.isEmpty(), "batch dialog during hard reload");
+        std::fprintf(stderr, "hard-reload selected=%d samples=%u bytes=%s\n",
+                     n, samples.load(), qPrintable(volume()));
+        capture(n ? "single" : "empty");
+    }
+
+    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+    wait([&] { return ready() && selected(2); }, "select both");
+    reset();
+    QTest::keyClick(w, Qt::Key_R, chord);
+    wait([&] {
+        auto *pattern = w->findChild<QQuickItem *>("batchRenamePattern");
+        return dialog->property("opened").toBool() && pattern && pattern->hasActiveFocus() &&
+               batch->property("canApply").toBool();
+    }, "batch preview");
+    const auto report = QJsonDocument::fromJson(batch->property("previewJson").toString().toUtf8());
+    QStringList sources;
+    for (const auto &row : report.object().value("rows").toArray())
+        sources << row.toObject().value("old").toString();
+    sources.sort();
+    check(sources == QStringList{"a.txt", "b.txt"}, "incorrect batch sources");
+    capture("batch");
+    QTest::keyClick(w, Qt::Key_Escape);
+    wait(ready, "dismiss batch");
+    check(space.isEmpty() && samples.load() == 0 && busy.isEmpty() &&
+          listings.isEmpty() && manual.isEmpty() && applied.isEmpty() &&
+          !dialogs.isEmpty() && !batch->property("canUndo").toBool(), "batch also reloaded or wrote");
+    qApp->quit();
+}
+
+static void setup() {
+    qunsetenv("LD_PRELOAD");
+    auto *timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, timer, [timer] {
+        for (auto *window : QGuiApplication::allWindows()) {
+            auto *w = qobject_cast<QQuickWindow *>(window);
+            auto *view = w ? w->findChild<QQuickItem *>("folderView") : nullptr;
+            auto *model = w ? w->findChild<QAbstractItemModel *>("folderModel") : nullptr;
+            if (!view || !view->hasActiveFocus() || !model) continue;
+            timer->stop();
+            exercise(w, view, model);
+            return;
+        }
+    });
+    timer->start(50);
+}
+Q_COREAPP_STARTUP_FUNCTION(setup)

@@ -2763,6 +2763,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ńó ƒóĉúšéđ ĉóńţŕóĺ······</translation>
         </message>
         <message>
+            <source>Reload and clear cache</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĺóáđ áńđ ĉĺéáŕ ĉáĉĥé·······</translation>
+        </message>
+        <message>
+            <source>Regenerate visible thumbnails</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĝéńéŕáţé ṽíšíƀĺé ţĥúmƀńáíĺš··········</translation>
+        </message>
+        <message>
             <source>Accessible name</source>
             <translation>Ĥíĉš Fíĺéš: Áĉĉéššíƀĺé ńámé·····</translation>
         </message>

@@ -56,6 +56,7 @@ FocusScope {
                                           !directory ? entryUri : ""
     readonly property var facts: factsTarget && detail.requestedUri === factsTarget && detail.text
                                  ? JSON.parse(detail.text) : ({})
+    signal refreshVisibleThumbnails
     signal stageImage
     signal interacted
     signal activationRequested(int row)
@@ -1039,6 +1040,12 @@ FocusScope {
                                 onImageStaged: gallery.stageImage()
                                 Component.onCompleted: Qt.callLater(start)
                                 batchImages: true
+                            }
+                            Connections {
+                                function onRefreshVisibleThumbnails() {
+                                    thumb.refreshThumbnail(card.entryUri);
+                                }
+                                target: gallery
                             }
                             Connections {
                                 function onThumbnailsBatchChanged() {

@@ -257,7 +257,8 @@ def listing_deadline(read):
         ("arm_listing_feedback(elapsed_ms)", qt + "src/model/navigation.rs"),
         ("arm_listing_feedback(0)", qt + "src/model/listing.rs"),
         ("arm_listing_feedback(elapsed_ms)", qt + "src/refresh.rs"),
-        ("refresh_pending.manual_start(self.rust().watch_gate.needs_read())", qt + "src/refresh.rs"),
+        ("let pending = self.rust().refresh_pending;", qt + "src/refresh.rs"),
+        ("let start = pending.manual_start(self.rust().watch_gate.needs_read());", qt + "src/refresh.rs"),
         ("visible: loading && owner?.listingFeedbackDue === true", "qml/Hics/Files/FileView.qml"),
         ("--listing-log", "qa/listing-cancel/run.sh"),
     ))

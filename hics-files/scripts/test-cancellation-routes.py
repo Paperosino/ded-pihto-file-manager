@@ -155,7 +155,8 @@ class CancellationRoutes(unittest.TestCase):
 
     def test_listing_uses_original_command_time(self):
         for removed in ("Qt::PreciseTimer", "revealMs = 175", "arm_listing_feedback(elapsed_ms)",
-                        "Format.dragClockMs() - window.activationStartedMs", "--listing-log"):
+                        "Format.dragClockMs() - window.activationStartedMs", "--listing-log",
+                        "let pending = self.rust().refresh_pending;", "pending.manual_start(self.rust().watch_gate.needs_read())"):
             def changed(path):
                 text = (CHECK["ROOT"] / path).read_text()
                 if path.endswith("HicsFileManager.qml"):

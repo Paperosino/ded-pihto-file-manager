@@ -142,6 +142,10 @@ Dialog {
             const keys = action.binding ? (p.bindings[action.binding] ?? schemeKeys(p.scheme, action.binding,
                                                                                     action.defaults)) :
                                           action.keys;
+            // Older profiles may explicitly assign the former rename alias.
+            if (action.binding === "refreshThumbnails" && !("refreshThumbnails" in p.bindings)
+                    && Object.values(p.bindings).some(list => list.includes("Ctrl+Alt+R")))
+                continue;
             for (const key of keys) {
                 if (action.binding && reserved(key))
                     return qsTr("Reserved shortcut");

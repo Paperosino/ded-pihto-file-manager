@@ -218,12 +218,13 @@ pub(super) async fn initial(
     context: OpContext,
     sort: EntrySort,
     show_hidden: bool,
+    retry: bool,
     mount: Option<(hics_fm_vfs::mounts::MountedKind, u64)>,
     mimes: Arc<crate::row::MimeRows>,
 ) -> Result<(Vec<DirEntry>, bool, bool), VfsError> {
     context.check()?;
-    if uri.is_virtual() || sort.group != 0 || mount.is_some() {
-        return collect_routed(uri, context, sort, false, mimes, mount)
+    if retry || uri.is_virtual() || sort.group != 0 || mount.is_some() {
+        return collect_routed(uri, context, sort, retry, mimes, mount)
             .await
             .map(|rows| (rows, false, false));
     }

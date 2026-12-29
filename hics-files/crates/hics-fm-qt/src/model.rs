@@ -291,6 +291,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "requestManualRefresh"]
         fn request_manual_refresh(self: Pin<&mut FolderModel>);
+        /// Force a fresh listing and volume observation for this model only.
+        #[qinvokable]
+        #[cxx_name = "requestHardRefresh"]
+        fn request_hard_refresh(self: Pin<&mut FolderModel>);
         #[qinvokable]
         #[cxx_name = "cancelRefresh"]
         fn cancel_refresh(self: Pin<&mut FolderModel>);

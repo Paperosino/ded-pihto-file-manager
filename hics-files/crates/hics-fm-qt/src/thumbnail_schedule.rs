@@ -336,6 +336,7 @@ mod tests {
         for (mode, secs) in [
             (PreviewMode::Full, 2),
             (PreviewMode::Thumbnail, 5),
+            (PreviewMode::RefreshThumbnail, 5),
             (PreviewMode::Prefetch, 5),
             (PreviewMode::CacheOnly, 10),
         ] {

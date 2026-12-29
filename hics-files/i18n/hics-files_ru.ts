@@ -2763,6 +2763,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Нет элемента в фокусе</translation>
         </message>
         <message>
+            <source>Reload and clear cache</source>
+            <translation>Перечитать со сбросом кэша</translation>
+        </message>
+        <message>
+            <source>Regenerate visible thumbnails</source>
+            <translation>Пересчитать видимые миниатюры</translation>
+        </message>
+        <message>
             <source>Accessible name</source>
             <translation>Доступное имя</translation>
         </message>

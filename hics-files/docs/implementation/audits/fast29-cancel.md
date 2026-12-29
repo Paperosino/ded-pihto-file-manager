@@ -63,7 +63,7 @@ python3 -B scripts/batch-rename-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-
 |---|---|---|---|---|
 | Чтение папки | REQ-VFS-006 REQ-VFS-002 | model.busy model.listing_active model.cancel_listing | FileView:target.cancelListing | qa/listing-cancel/run.sh backend-local:cancellation_releases_a_backpressured_producer backend-local:cancelled_listing_never_sends_another_batch_or_false_completion vfs:cancelled_listing_never_publishes_buffered_rows vfs:c06_c09_partial_list_cancel_and_replay |
 | Ручное обновление | REQ-SEL-029 | model.manual_refresh_active model.cancel_refresh | FileView:target.cancelRefresh | qa/listing-cancel/run.sh |
-| Отложенное обновление и наблюдение | REQ-VFS-055 REQ-SEL-029 | model.refreshing model.watching model.stop_watching | FilePicker:picker.stopWatching | qt:deferred_refresh_preserves_manual_cancel_until_required_work_arrives |
+| Отложенное обновление и наблюдение | REQ-VFS-055 REQ-SEL-029 | model.refreshing model.watching model.stop_watching | FilePicker:picker.stopWatching | qt:deferred_refresh_preserves_manual_cancel_until_required_work_arrives qt:hard_refresh_keeps_space_probe_without_making_required_work_cancellable |
 | Сортировка | REQ-VIEW-032 REQ-VIEW-085 | model.sorting model.cancel_sort | HicsFileManager:folder.cancelSort | qt:cancelled_sort_discards_partial_merge |
 | Фильтр | REQ-SEARCH-008 | - | - | core:cancelled_filter_preserves_last_complete_projection qt:cancelled_projection_stops_sparse_scan_and_discards_tail |
 | Быстрый ввод | REQ-SEARCH-014 | model.type_ahead_searching | - | qt:cancellation_and_expired_deadline_prevent_search |

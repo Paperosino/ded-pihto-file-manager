@@ -527,6 +527,15 @@ Rectangle {
                     }
                     target: row.controller.directoryModel
                 }
+                Connections {
+                    function onRefreshVisibleThumbnails() {
+                        if (thumbnail.wanted) {
+                            settle.stop();
+                            cached.refreshThumbnail(row.entryUri);
+                        }
+                    }
+                    target: row.controller
+                }
                 Timer {
                     id: settle
                     onTriggered: if (thumbnail.wanted)

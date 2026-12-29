@@ -20,10 +20,14 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         std::exit(2);
     auto wait = [&](auto condition, const char *step) {
         if (!QTest::qWaitFor(condition, 6000)) {
+            QString selected;
+            QMetaObject::invokeMethod(model, "selectedUrisJson", Q_RETURN_ARG(QString, selected));
             QString report;
             QDebug(&report) << "FAIL vim-keys" << step << w->activeFocusItem()
                         << model->property("location") << view->property("cursorRow")
-                        << model->property("selectedCount") << view->property("columns");
+                        << model->property("selectedCount") << view->property("columns")
+                        << selected << view->property("currentIndex") << model->property("refreshing")
+                        << model->property("sorting") << model->property("listingFailure");
             fprintf(stderr, "%s\n", qPrintable(report));
             w->grabWindow().save("/work/timeout.png");
             std::exit(1);
@@ -105,6 +109,11 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     wait([&] { return ready("/work/other", 1); }, "unassigned mark");
     jump();
     check(stride, {stride}, "return to marked file");
+    // A queued history restore must not replace the explicit jump on the next turn.
+    bool drained = false;
+    QMetaObject::invokeMethod(w, [&] { drained = true; }, Qt::QueuedConnection);
+    wait([&] { return drained; }, "queued restoration");
+    check(stride, {stride}, "stable marked file");
     fprintf(stderr, "PASS vim-keys rectangle shrink mark local return\n");
     qApp->quit();
 }

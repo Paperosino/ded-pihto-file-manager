@@ -7,6 +7,8 @@ pub(super) enum Pending {
     #[default]
     Idle,
     Manual(Instant),
+    // A watcher or required scan removes Stop, but must retain the space probe.
+    Hard(Option<Instant>),
     Required,
 }
 
@@ -14,14 +16,19 @@ impl Pending {
     fn request(self, manual: Option<Instant>) -> Self {
         match (self, manual) {
             (Self::Idle, Some(start)) => Self::Manual(start),
-            (Self::Manual(_), Some(_)) => self,
+            (Self::Manual(_) | Self::Hard(_), Some(_)) => self,
+            (Self::Hard(_), None) => Self::Hard(None),
             _ => Self::Required,
         }
     }
 
+    fn with_space(self) -> Self {
+        Self::Hard(self.manual_start(false))
+    }
+
     fn manual_start(self, watcher_pending: bool) -> Option<Instant> {
         match self {
-            Self::Manual(start) if !watcher_pending => Some(start),
+            Self::Manual(start) | Self::Hard(Some(start)) if !watcher_pending => Some(start),
             _ => None,
         }
     }
@@ -35,16 +42,24 @@ impl FolderModelRust {
 
 impl qobject::FolderModel {
     pub fn refresh(self: Pin<&mut Self>) {
-        if self.initial_timeout() {
+        if self.rust().initial_timeout() {
             self.retry_listing();
             return;
         }
-        self.request_refresh(false);
+        self.request_refresh(None, false);
     }
 
     /// An explicit retry after a cancelled initial listing must restore its watcher.
     pub fn request_manual_refresh(self: Pin<&mut Self>) {
-        if self.rust().listing_failure == QString::from("cancelled") || self.initial_timeout() {
+        self.manual_refresh(false);
+    }
+
+    pub fn request_hard_refresh(self: Pin<&mut Self>) {
+        self.manual_refresh(true);
+    }
+
+    fn manual_refresh(self: Pin<&mut Self>, hard: bool) {
+        if self.rust().retryable_listing() {
             self.retry_listing();
             return;
         }
@@ -52,7 +67,9 @@ impl qobject::FolderModel {
         if self.rust().refreshing || self.rust().busy {
             return;
         }
-        self.request_refresh(true);
+        if self.rust().uri.is_some() {
+            self.request_refresh(Some(Instant::now()), hard);
+        }
     }
 
     /// Withdraw this read only. Keep the last complete projection and drain
@@ -81,18 +98,22 @@ impl qobject::FolderModel {
         }
     }
 
-    fn request_refresh(mut self: Pin<&mut Self>, manual: bool) {
+    fn request_refresh(mut self: Pin<&mut Self>, requested: Option<Instant>, hard: bool) {
         // A watcher can still turn a queued F5 into a required scan. Keep only
         // the timestamp until admission, never an invisible timer for that scan.
-        let requested = manual.then(Instant::now);
         hics_fm_vfs::view_cache::invalidate();
         if !self.rust().watching && !self.rust().watch_error.to_string().is_empty() {
             if let Some(uri) = self.rust().uri.clone() {
+                let generation = self.rust().generation;
                 self.as_mut().start_watching(uri);
+                if self.rust().generation != generation {
+                    return;
+                }
             }
         }
         let pending = self.rust().refresh_pending.request(requested);
-        self.as_mut().rust_mut().refresh_pending = pending;
+        self.as_mut().rust_mut().refresh_pending =
+            if hard { pending.with_space() } else { pending };
         self.flush_refresh();
     }
     pub fn refresh_directory(self: Pin<&mut Self>, directory: &QString) {
@@ -131,7 +152,8 @@ impl qobject::FolderModel {
         };
         // Admission consumes the watcher flag. Only a standalone manual
         // read may be withdrawn, including one deferred by an in-flight sort.
-        let start = self.rust().refresh_pending.manual_start(self.rust().watch_gate.needs_read());
+        let pending = self.rust().refresh_pending;
+        let start = pending.manual_start(self.rust().watch_gate.needs_read());
         if !self.as_mut().admit_refresh() {
             return;
         }
@@ -186,6 +208,14 @@ impl qobject::FolderModel {
         }
         let manual = start.is_some();
         self.as_mut().set_manual_refresh_active(manual);
+        // Same-directory refresh changes refreshing, not busy or location.
+        // Query space only after admission, using this scan's generation.
+        if matches!(pending, Pending::Hard(_))
+            && self.rust().owns_refresh(generation, serial)
+            && !token.is_cancelled()
+        {
+            self.as_mut().refresh_volume_space();
+        }
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
             let result = crate::worker::recover_worker("folder.refresh", async {
@@ -641,6 +671,20 @@ mod tests {
             Pending::Required,
             "F5 displaced a required refresh"
         );
+    }
+
+    #[test]
+    fn hard_refresh_keeps_space_probe_without_making_required_work_cancellable() {
+        let start = Instant::now();
+        let hard = Pending::Idle.request(Some(start)).with_space();
+        assert_eq!(Pending::Required.request(Some(start)).with_space(), Pending::Hard(None));
+        assert_eq!(hard.manual_start(false), Some(start));
+        assert_eq!(hard.manual_start(true), None);
+        assert_eq!(hard.request(Some(Instant::now())), hard);
+        let required = hard.request(None);
+        assert_eq!(required, Pending::Hard(None));
+        assert_eq!(required.manual_start(false), None);
+        assert_eq!(required.request(Some(start)), required);
     }
 
     #[test]

@@ -109,6 +109,7 @@ WORKERS = {
         "model::destructive_sources::tests::tree_trash_preflight_refuses_changed_child_symlink_ancestor_and_cancellation",
         "model::publication::tests::mkdir_admission_is_cancelled_even_by_external_selection_reconciliation",
         "model::refresh::tests::deferred_refresh_preserves_manual_cancel_until_required_work_arrives",
+        "model::refresh::tests::hard_refresh_keeps_space_probe_without_making_required_work_cancellable",
         "model::refresh::tests::navigation_revokes_the_previous_refresh_timer_even_with_the_same_serial",
         "model::selection::tests::cancelled_pattern_never_returns_a_partial_selection",
         "model::tree_delete::tests::no_success_is_noop_and_cancel_never_selects_successor",
@@ -198,6 +199,7 @@ PRODUCT = (
     "gui:PLACES", "gui:PREFERENCES", "gui:PERMISSIONS", "gui:ACL", "gui:MIME",
     "gui:CONFLICT_DECISIONS", "gui:STORAGE", "gui:SPLIT", "script:ux-cancel-frames",
     "rust:hics-fm-qt:model::refresh::tests::deferred_refresh_preserves_manual_cancel_until_required_work_arrives",
+    "rust:hics-fm-qt:model::refresh::tests::hard_refresh_keeps_space_probe_without_making_required_work_cancellable",
     "rust:hics-fm-qt:model::refresh::tests::navigation_revokes_the_previous_refresh_timer_even_with_the_same_serial",
 )
 

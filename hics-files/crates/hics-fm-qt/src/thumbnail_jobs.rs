@@ -45,7 +45,10 @@ impl Rate {
 }
 
 pub(super) fn budget(uri: &Uri, mode: PreviewMode) -> Duration {
-    if matches!(mode, PreviewMode::Prefetch | PreviewMode::Thumbnail) {
+    if matches!(
+        mode,
+        PreviewMode::Prefetch | PreviewMode::Thumbnail | PreviewMode::RefreshThumbnail
+    ) {
         match uri.as_str().rsplit('.').next().unwrap_or_default().to_ascii_lowercase().as_str() {
             "nef" | "dng" | "cr2" | "arw" => Duration::from_secs(8),
             "mp4" | "mov" | "mkv" | "avi" | "webm" => Duration::from_secs(6),
@@ -115,6 +118,7 @@ pub(super) async fn request(
         super::PreviewMode::Prefetch => Priority::Prefetch,
         _ => Priority::Visible,
     };
+    let revision = (mode != PreviewMode::RefreshThumbnail).then_some(revision);
     run(uri, cancel, deadline, lane, revision, move |uri, token| {
         prepare(&uri, &token, deadline, mode)
     })
@@ -123,7 +127,14 @@ pub(super) async fn request(
 
 // Never attach a recycled delegate to a decode started before a row change.
 // This snapshot partitions subscribers only. Backend validation still owns file identity.
-fn flight_key(uri: &str, lane: Priority, revision: &str) -> String {
+fn flight_key(uri: &str, lane: Priority, revision: Option<&str>) -> String {
+    // A user refresh must not join an earlier flight, even if its final
+    // subscriber has cancelled but the worker has not retired the key yet.
+    let Some(revision) = revision else {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        return format!("refresh:{}", NEXT.fetch_add(1, Ordering::Relaxed));
+    };
     if lane == Priority::Background {
         format!("cached:{uri}")
     } else if revision.is_empty() {
@@ -138,7 +149,7 @@ async fn run(
     cancel: &CancellationToken,
     deadline: Instant,
     lane: Priority,
-    revision: &str,
+    revision: Option<&str>,
     work: impl FnOnce(Uri, CancellationToken) -> Reply + Send + 'static,
 ) -> Reply {
     let key = flight_key(uri.as_str(), lane, revision);
@@ -261,7 +272,7 @@ mod tests {
             let (started, pid) = tokio::sync::oneshot::channel();
             let (done, result) = tokio::sync::oneshot::channel();
             let task = tokio::spawn(async move {
-                run(uri, &cancel, deadline, lane, "", move |_, token| {
+                run(uri, &cancel, deadline, lane, Some(""), move |_, token| {
                     let reply = super::super::run_helper_observed(
                         &input,
                         &helper,
@@ -303,7 +314,7 @@ mod tests {
         let first = uri.clone();
         let (started, ready) = tokio::sync::oneshot::channel();
         let (release, wait) = std::sync::mpsc::channel();
-        let leader = run(first, &token, deadline, Priority::Visible, "", move |_, _| {
+        let leader = run(first, &token, deadline, Priority::Visible, Some(""), move |_, _| {
             started.send(()).map_err(|()| "start")?;
             wait.recv().map_err(|_| "test aborted")?;
             Err("original")
@@ -324,8 +335,10 @@ mod tests {
         }
         let token = CancellationToken::new();
         let (a, b, released) = tokio::join!(
-            run(uri.clone(), &token, deadline, Priority::Visible, "", |_, _| Err("duplicate")),
-            run(uri, &token, deadline, Priority::Visible, "", |_, _| Err("duplicate")),
+            run(uri.clone(), &token, deadline, Priority::Visible, Some(""), |_, _| Err(
+                "duplicate"
+            )),
+            run(uri, &token, deadline, Priority::Visible, Some(""), |_, _| Err("duplicate")),
             async {
                 tokio::task::yield_now().await;
                 release.send(())
@@ -354,9 +367,18 @@ mod tests {
         );
     }
     #[test]
+    fn refresh_never_joins_an_older_thumbnail_flight() {
+        let key = |revision| flight_key("file:///same.png", Priority::Visible, revision);
+        let fresh = key(None);
+        assert_ne!(fresh, key(Some("")), "refresh must not consume a prefetched image");
+        assert_ne!(fresh, key(Some("42:1")), "refresh must not consume a cached row");
+        assert_ne!(fresh, key(None), "a second refresh must supersede the first");
+    }
+
+    #[test]
     fn row_revision_separates_inflight_decodes() -> Result<(), &'static str> {
         let mut jobs = Flights::new();
-        let key = |rev| flight_key("file:///same.png", Priority::Visible, rev);
+        let key = |rev| flight_key("file:///same.png", Priority::Visible, Some(rev));
         let (old, first) = subscribe(&mut jobs, &key("42:1"))?;
         let (new, changed) = subscribe(&mut jobs, &key("42:2"))?;
         let (peer, duplicate) = subscribe(&mut jobs, &key("42:2"))?;

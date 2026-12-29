@@ -365,10 +365,14 @@ FocusScope {
     property bool typeAheadReverse: false
     property bool typeAheadIncludeCurrent: false
     property bool vimCommandRequested: false
+    readonly property bool vimRecording: !!root.Window.window?.vimMode && bandAvailable
+    property string vimRepeatAction: ""
+    property bool vimTrashPending: false
     property int vimBlockStart: -1
     property string vimBlockRevision: ""
     // Session-local receipts, never row numbers. Keep the opaque snapshot intact.
     property var vimMarks: ({})
+    signal refreshVisibleThumbnails
     function clearTypeAhead() {
         prefixTimer.stop();
         typeInput.text = "";
@@ -388,6 +392,18 @@ FocusScope {
         typeAheadReverse = reverse;
         typeAheadIncludeCurrent = includeCurrent;
         activeDirectoryModel.findTypeAhead(typeInput.text, currentIndex, reverse, includeCurrent);
+    }
+    function disarmVimTrash() {
+        vimTrashPending = false;
+        if (vimRepeatAction === "trash")
+            vimRepeatAction = "";
+    }
+    // Permanent deletion shares the model's progress signals with trash.
+    // Only arm a repeat for a trash operation admitted through this view.
+    function submitTrash(owner) {
+        owner.trashSelection();
+        if (vimRecording && owner === directoryModel && owner.trashing)
+            vimTrashPending = true;
     }
     function submitVimName(code, name) {
         if (!newFolderEditing || entryEditOwner !== activeDirectoryModel
@@ -455,6 +471,10 @@ FocusScope {
         vimBlockRevision = model.selectionRevision;
         if (loader.item)
             loader.item.positionViewAtIndex(end, ListView.Contain);
+    }
+    onVimRecordingChanged: {
+        vimRepeatAction = "";
+        vimTrashPending = false;
     }
     onColumnsChanged: vimBlockStart = -1
     Timer {
@@ -1073,7 +1093,7 @@ FocusScope {
                     onClicked: {
                         if (trashAll.current() && trashAll.owner.selectedSourcesJson()
                                 === trashAll.snapshot)
-                            trashAll.owner.trashSelection();
+                            root.submitTrash(trashAll.owner);
                         trashAll.close();
                     }
                     Keys.onReturnPressed: click()
@@ -1089,6 +1109,8 @@ FocusScope {
         }
     }
     function requestTrash() {
+        if (!activeDirectoryModel?.trashing)
+            disarmVimTrash();
         if (!writableLocation)
             return;
         const owner = activeDirectoryModel;
@@ -1106,9 +1128,10 @@ FocusScope {
                  && selectionCount > 1 && owner.selectedCount === owner.count)
             trashAll.ask(owner);
         else
-            owner.trashSelection();
+            submitTrash(owner);
     }
     function copySelectedFiles() {
+        disarmVimTrash();
         if (treeActive) {
             if (readyTreeItem)
                 activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 2);
@@ -2135,7 +2158,7 @@ FocusScope {
         // Tree and Columns own their identity-based cursor/scroll restoration.
         // An early refresh can see the temporary row zero during navigation.
         // The saved destination receipt takes precedence over that row.
-        if (pendingReturn || treeActive || columnsActive || galleryActive) {
+        if (pendingReturn || pendingSearchHit || treeActive || columnsActive || galleryActive) {
             refreshAnchor = null;
             return;
         }
@@ -2739,6 +2762,7 @@ FocusScope {
     Component {
         id: galleryViewComponent
         GalleryView {
+            id: galleryProjection
             onStageImage: root.queueImage()
             onInteracted: {
                 root.activated();
@@ -2769,6 +2793,12 @@ FocusScope {
             pasteReadPending: root.pasteReadPending
             directoryModel: root.directoryModel
             currentIndex: root.currentIndex
+            Connections {
+                function onRefreshVisibleThumbnails() {
+                    galleryProjection.refreshVisibleThumbnails();
+                }
+                target: root
+            }
         }
     }
     Component {
@@ -3278,6 +3308,15 @@ FocusScope {
         const receipt = vimSelection;
         const count = vimCount;
         resetVimPrefix();
+        if (!shift && (scan === 60 || (!scan && event.key === Qt.Key_Period))) {
+            const model = activeDirectoryModel;
+            if (!event.isAutoRepeat && !prefix && !count && typeInput.activeFocus && !switching
+                    && vimRepeatAction && selectionCount > 0 && !model.busy && !model.refreshing
+                    && !model.sorting && !model.trashing && !model.creatingDirectory
+                    && !model.clipboardBusy && (vimRepeatAction !== "rename" || selectionCount === 1))
+                owner.dispatchRowAction(root, vimRepeatAction);
+            return true;
+        }
         if (!shift && (scan === 40 || scan === 29 || scan === 42 || scan === 52) && scan
                 !== prefix) {
 
@@ -4347,6 +4386,7 @@ FocusScope {
         return owner.sourcesSnapshotForRows(JSON.stringify(rows));
     }
     function beginRename() {
+        disarmVimTrash();
         if (!writableLocation)
             return;
         const owner = activeDirectoryModel;
@@ -4409,13 +4449,20 @@ FocusScope {
     function revealSearchHit(hit) {
         if (treeActive || columnsActive)
             setMode("list");
-        if (!navigateTo(hit.parentUri))
-            return;
-        pendingSearchHit = {
+        // openDirectory emits locationChanged synchronously. Reserve the explicit
+        // destination before history can queue a competing cursor restoration.
+        const pending = {
             owner: activeDirectoryModel,
             hit: hit,
             input: externalInputRevision
         };
+        pendingSearchHit = pending;
+        if (!navigateTo(hit.parentUri)) {
+            if (pendingSearchHit === pending)
+                pendingSearchHit = null;
+            return;
+        }
+        pendingReturn = null;
         Qt.callLater(finishSearchHit);
     }
     function finishSearchHit() {
@@ -4428,6 +4475,13 @@ FocusScope {
             pendingSearchHit = null;
             return;
         }
+        if (owner.busy || owner.refreshing || owner.sorting)
+            return;
+        // A cached preview may have queued a reset followed by a fresh
+        // projection. Drain the view's default-row assignment before the jump.
+        const pane = returnViewport();
+        if (pane && !treeActive && !galleryActive)
+            pane.forceLayout();
         const snapshot = pending.hit.snapshot || JSON.stringify([{
             uri: pending.hit.uri,
             identity: pending.hit.identity
@@ -4438,6 +4492,8 @@ FocusScope {
         pendingSearchHit = null;
         if (row >= 0) {
             currentIndex = row;
+            if (pane && !treeActive && !galleryActive)
+                pane.currentIndex = row;
             moveCursor(row, Qt.NoModifier);
         }
     }
@@ -4850,6 +4906,25 @@ FocusScope {
         restoreZoom(zoomFolder.length && typeof hicsPreferences !== "undefined"
                     ? hicsPreferences.folderZoom(zoomFolder) : 0);
     }
+    Connections {
+        function onFilesCopiedToClipboard(count) {
+            if (count > 0)
+                root.vimRepeatAction = "copy";
+        }
+        function onRenameCommitted(sourceUri, targetUri) {
+            if (sourceUri !== targetUri)
+                root.vimRepeatAction = "rename";
+        }
+        function onTrashingChanged() {
+            const model = root.directoryModel;
+            if (model.trashing || !root.vimTrashPending)
+                return;
+            root.vimTrashPending = false;
+            if (model.trashDone > 0 && model.trashDone === model.trashTotal && !model.trashError)
+                root.vimRepeatAction = "trash";
+        }
+        target: root.vimRecording ? root.directoryModel : null
+    }
     ArrowRepeat {
         id: arrowRepeat
     }
@@ -4960,6 +5035,10 @@ FocusScope {
         interval: 0
     }
     Connections {
+        function onFilterStateChanged() {
+            if (root.pendingSearchHit)
+                Qt.callLater(root.finishSearchHit);
+        }
         function onBusyChanged() {
             if (root.pendingSearchHit)
                 Qt.callLater(root.finishSearchHit);

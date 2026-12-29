@@ -1,5 +1,26 @@
 //! listing module for model.
 use super::*;
+impl FolderModelRust {
+    pub(super) fn initial_timeout(&self) -> bool {
+        self.listing_failure == QString::from("timeout")
+            && self.entries.is_empty()
+            && self.watch_cancellation.is_cancelled()
+    }
+
+    pub(super) fn retryable_listing(&self) -> bool {
+        self.listing_failure == QString::from("cancelled") || self.initial_timeout()
+    }
+
+    fn begin_retry(&self, uri: &Uri) -> bool {
+        if self.uri.as_ref() != Some(uri) || !self.retryable_listing() {
+            return false;
+        }
+        // Retrying rebuilds the watcher via begin_listing, bypassing request_refresh.
+        hics_fm_vfs::view_cache::invalidate();
+        true
+    }
+}
+
 impl qobject::FolderModel {
     /// Reap abandoned mounts once per process, after a real window swap.
     /// Both sweepers use nonblocking ownership locks to skip live mounts.
@@ -76,17 +97,9 @@ impl qobject::FolderModel {
         }
     }
 
-    pub(crate) fn initial_timeout(&self) -> bool {
-        self.rust().listing_failure == QString::from("timeout")
-            && self.rust().entries.is_empty()
-            && self.rust().watch_cancellation.is_cancelled()
-    }
-
     /// Recreate the observation, watcher and token even when retrying the same URI.
     pub fn retry_listing(mut self: Pin<&mut Self>) {
-        if !self.rust().busy
-            && (self.rust().listing_failure == QString::from("cancelled") || self.initial_timeout())
-        {
+        if !self.rust().busy && self.rust().retryable_listing() {
             if let Some(uri) = self.rust().uri.clone() {
                 self.as_mut().start_listing(uri);
             }
@@ -180,6 +193,7 @@ impl qobject::FolderModel {
             .begin_observation(uri.as_str());
         self.as_mut().rust_mut().selection_observation = Some(observation);
         let projection = self.rust().loading_projection;
+        let retry = self.rust().begin_retry(&uri);
         let changed_folder = !projection && self.rust().uri.as_ref().is_some_and(|old| old != &uri);
         // Publish the provider restriction before locationChanged can run commands.
         let read_only = navigation::initial_read_only(
@@ -279,6 +293,7 @@ impl qobject::FolderModel {
                     context.child(),
                     sort,
                     show_hidden,
+                    retry,
                     mount,
                     Arc::clone(&mime_rows),
                 )
@@ -721,6 +736,36 @@ fn projection_preserves_offsets_across_hidden_and_folded_rows() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn retry_invalidates_only_when_reopening_the_failed_location()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use hics_fm_vfs::view_cache;
+        let uri = Uri::parse("file:///retry")?;
+        let other = Uri::parse("file:///other")?;
+        let mut model = FolderModelRust::default();
+        assert!(!model.begin_retry(&uri), "no failed location");
+        model.uri = Some(uri.clone());
+        assert!(!model.begin_retry(&uri), "healthy listing treated as a retry");
+        model.listing_failure = QString::from("timeout");
+        assert!(!model.begin_retry(&uri), "active watcher means a refresh failure");
+        model.watch_cancellation.cancel();
+        for failure in ["timeout", "cancelled"] {
+            model.listing_failure = QString::from(failure);
+            assert!(!model.begin_retry(&other), "navigation inherited retry");
+            let ticket = view_cache::generation();
+            assert!(model.begin_retry(&uri), "retry missed {failure}");
+            assert_ne!(view_cache::generation(), ticket, "stale listing ticket survived");
+            let stale =
+                DirEntry::new(EntryId(1), EntryName::new(b"stale".to_vec())?, EntryKind::File);
+            view_cache::publish(ticket, &uri, "retry-test", &[stale]);
+            assert!(
+                view_cache::preview(&uri, "retry-test", false, false).is_none(),
+                "stale listing published after {failure}"
+            );
+        }
+        Ok(())
+    }
+
     #[test]
     fn listing_transfers_single_batch_and_preserves_delivery_boundaries() {
         for total in [0, 1, 1024, 1025, 2048, 2049, 10_000] {

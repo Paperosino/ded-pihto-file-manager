@@ -2738,6 +2738,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>No focused control</translation>
         </message>
         <message>
+            <source>Reload and clear cache</source>
+            <translation>Reload and clear cache</translation>
+        </message>
+        <message>
+            <source>Regenerate visible thumbnails</source>
+            <translation>Regenerate visible thumbnails</translation>
+        </message>
+        <message>
             <source>Accessible name</source>
             <translation>Accessible name</translation>
         </message>
