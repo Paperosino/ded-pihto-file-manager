@@ -20,7 +20,7 @@ program = "\n".join(function(name, 8) for name in (
 program += "\n" + "\n".join(function(name, 4) for name in ("handleKey", "indexOfUri", "refresh"))
 result = engine.evaluate(program + r"""
 var treeView=this, walk=this, publish={}, Qt={ControlModifier:1, AltModifier:2, MetaModifier:4,
-    NoModifier:0, Key_Left:10, Key_Right:11, Key_Escape:12, Key_Asterisk:13};
+    NoModifier:0, ShiftModifier:8, Key_Left:10, Key_Right:11, Key_Escape:12, Key_Asterisk:13};
 var Window={window:{vimMode:false}}, ListView={Contain:0}, arrowRepeat={consume:()=>false};
 var interactionEnabled=true, renameEditingUri="", visible=true, transientBranches=[];
 var notice="", plan=null, scheduled=false, currentIndex=0, currentUri="r/a", currentDirectory=true;
@@ -84,8 +84,17 @@ key(11,3);tick();key(10,1);
 check(!plan&&!scheduled&&resets===2&&!rows.some(x=>x.expanded),"collapse in flight");
 key(11,3);directoryModel.location="other";tick();
 check(!plan&&!scheduled,"changed root");directoryModel.location="r";
+check(!key(Qt.Key_Asterisk,0)&&!plan,"star outside Vim");
 Window.window.vimMode=true;
-check(key(13,0)&&plan,"Vim star");key(12,0);
+for (const mod of [Qt.ControlModifier,Qt.AltModifier,Qt.MetaModifier])
+    check(!key(Qt.Key_Asterisk,mod)&&!plan,"reserved star modifier");
+check(key(Qt.Key_Asterisk,0,true)&&!plan,"Vim star repeat");
+check(key(Qt.Key_Asterisk,0)&&plan,"Vim star");key(12,0);
+rows=[row("r/a"),row("r/ab"),{uri:"r/link",directory:false}];
+requests=[];
+check(key(Qt.Key_Asterisk,Qt.ShiftModifier)&&plan,"shifted Vim star");
+tick();finish("r/a",row("r/a/n",1));tick();finish("r/a/n");tick();finish("r/ab");tick();
+check(!plan&&requests.join()==="r/a,r/a/n,r/ab"&&currentUri==="r/a","Vim whole tree");
 for (const node of [row("r/deep",64),row("x".repeat(131073))]){
     rows=[node];key(11,3);tick();
     check(!plan&&notice.length>0&&!node.expanded,"depth or byte limit");

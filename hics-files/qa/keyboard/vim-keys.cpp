@@ -20,9 +20,12 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         std::exit(2);
     auto wait = [&](auto condition, const char *step) {
         if (!QTest::qWaitFor(condition, 6000)) {
-            qCritical() << "FAIL vim-keys" << step << w->activeFocusItem()
+            QString report;
+            QDebug(&report) << "FAIL vim-keys" << step << w->activeFocusItem()
                         << model->property("location") << view->property("cursorRow")
                         << model->property("selectedCount") << view->property("columns");
+            fprintf(stderr, "%s\n", qPrintable(report));
+            w->grabWindow().save("/work/timeout.png");
             std::exit(1);
         }
     };

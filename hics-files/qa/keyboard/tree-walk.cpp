@@ -35,9 +35,10 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     auto check = [&](bool ok, const char *step) {
         if (ok)
             return;
-        fprintf(stderr, "FAIL tree-walk %s cursor=%s expanded=%s rows=%d focus=%s\n",
+        fprintf(stderr, "FAIL tree-walk %s cursor=%s expanded=%s rows=%d vim=%d focus=%s\n",
                 step, qPrintable(cursor()), qPrintable(expanded().join("|")),
                 tree() ? tree()->property("count").toInt() : -1,
+                w->property("vimMode").toBool(),
                 w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-");
         w->grabWindow().save("/work/failure.png");
         std::exit(1);
@@ -99,6 +100,29 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     wait([&] { return state(4, {"a"}, first); }, "no hidden descendant reopens");
     key(Qt::Key_Left, Qt::ControlModifier);
     wait([&] { return state(3, {}, first); }, "Ctrl Left");
+    // Start from the same collapsed tree, using the public palette command.
+    auto *palette = w->findChild<QObject *>("commandPalette");
+    auto *query = w->findChild<QQuickItem *>("commandQuery");
+    auto vim = [&] { return w->property("vimMode").toBool(); };
+    check(palette && query && w->property("vimMode").isValid() && !vim(), "Vim initially off");
+    key(Qt::Key_K, Qt::ControlModifier);
+    wait([&] { return palette->property("opened").toBool() && query->hasActiveFocus(); },
+         "command palette");
+    for (char c : QByteArray("vim"))
+        QTest::keyClick(w, c);
+    wait([&] { return palette->property("selectedCode").toString() == "vim"; }, "Vim command");
+    key(Qt::Key_Return);
+    wait([&] {
+        return vim() && !palette->property("visible").toBool() && state(3, {}, first) &&
+               tree()->hasActiveFocus();
+    }, "Vim tree focus");
+    key(Qt::Key_Asterisk, Qt::ShiftModifier);
+    wait([&] {
+        return vim() && state(8, all, first) && tree()->hasActiveFocus() &&
+               view->property("typeAheadText").toString().isEmpty();
+    }, "Vim star expands both branches");
+    check(w->grabWindow().save("/work/vim-star.png"), "Vim star frame");
+    fprintf(stderr, "CHECK tree-walk Vim star five directories eight rows\n");
     fprintf(stderr, "PASS tree-walk Escape subtree all hidden collapse cursor\n");
     qApp->quit();
 }

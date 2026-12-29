@@ -28,4 +28,6 @@ timeout 60 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/tree-walk.log" >&2; then
     exit 1
 fi
+[[ -s "$base/vim-star.png" ]]
+[[ $(grep -Fxc "CHECK tree-walk Vim star five directories eight rows" "$base/tree-walk.log") == 1 ]]
 grep -Fx "PASS tree-walk Escape subtree all hidden collapse cursor" "$base/tree-walk.log"
