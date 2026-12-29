@@ -40,6 +40,19 @@ impl Import {
         Ok(())
     }
 
+    fn gtk_until(&mut self, data: &[u8], check: &dyn Fn() -> io::Result<()>) -> io::Result<()> {
+        for line in std::str::from_utf8(data).map_err(|_| invalid("invalid GTK encoding"))?.lines()
+        {
+            check()?;
+            if line.trim().is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (href, title) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+            self.push(href, title)?;
+        }
+        Ok(())
+    }
+
     #[cfg(test)]
     fn xbel(&mut self, data: &[u8]) -> io::Result<()> {
         self.xbel_until(data, &|| Ok(()))
@@ -127,15 +140,7 @@ pub(super) fn read(config: &Path, check: &dyn Fn() -> io::Result<()>) -> io::Res
     if let Some(data) =
         crate::view_store::read_bounded(&config.join("gtk-3.0/bookmarks"), MAX_BYTES)?
     {
-        for line in std::str::from_utf8(&data).map_err(|_| invalid("invalid GTK encoding"))?.lines()
-        {
-            check()?;
-            if line.trim().is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let (href, title) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
-            import.push(href, title)?;
-        }
+        import.gtk_until(&data, check)?;
     }
     check()?;
     let base = std::env::var_os("XDG_DATA_HOME")
@@ -158,6 +163,29 @@ pub(super) fn read(config: &Path, check: &dyn Fn() -> io::Result<()>) -> io::Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancelled_gtk_import_stops_between_records() -> io::Result<()> {
+        let data = b"file:///one One\nfile:///two Two\n";
+        let mut partial = Import::default();
+        let calls = std::cell::Cell::new(0);
+        let result = partial.gtk_until(data, &|| {
+            calls.set(calls.get() + 1);
+            if calls.get() == 2 {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            Ok(())
+        });
+        assert!(
+            matches!(result, Err(e) if e.kind() == io::ErrorKind::Interrupted),
+            "GTK import continued past the first bookmark"
+        );
+        assert_eq!(partial.rows.len(), 1, "GTK cancellation did not stop at the second line");
+        let mut retry = Import::default();
+        retry.gtk_until(data, &|| Ok(()))?;
+        assert_eq!(retry.rows.len(), 2, "fresh GTK import lost a record");
+        Ok(())
+    }
 
     #[test]
     fn cancelled_xbel_import_stops_between_records() -> io::Result<()> {

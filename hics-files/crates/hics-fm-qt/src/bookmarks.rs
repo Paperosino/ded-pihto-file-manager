@@ -133,10 +133,12 @@ fn decode(bytes: &[u8]) -> io::Result<DocumentMut> {
     if document.get("version").and_then(Item::as_integer) != Some(1) {
         return Err(invalid("unsupported bookmarks version"));
     }
-    entries(&document)?;
     Ok(document)
 }
-fn entries(document: &DocumentMut) -> io::Result<Vec<Bookmark>> {
+fn entries(
+    document: &DocumentMut,
+    check: &dyn Fn() -> io::Result<()>,
+) -> io::Result<Vec<Bookmark>> {
     let Some(item) = document.get("bookmark") else { return Ok(Vec::new()) };
     let tables =
         item.as_array_of_tables().ok_or_else(|| invalid("bookmark must be an array of tables"))?;
@@ -147,6 +149,7 @@ fn entries(document: &DocumentMut) -> io::Result<Vec<Bookmark>> {
     let mut uris = BTreeSet::new();
     let mut rows = Vec::new();
     for table in tables {
+        check()?;
         let id = field(table, "id")?;
         // Accept historical short stable ids from the published format example;
         // all newly generated identities are canonical ULIDs.
@@ -177,6 +180,7 @@ fn entries(document: &DocumentMut) -> io::Result<Vec<Bookmark>> {
             .ok_or_else(|| invalid("invalid bookmark order"))?;
         rows.push(Bookmark { id, uri, label: text, icon, order });
     }
+    check()?;
     rows.sort_by(|a, b| (a.order, &a.id).cmp(&(b.order, &b.id)));
     Ok(rows)
 }
@@ -191,12 +195,39 @@ fn load_document(input: Option<Vec<u8>>) -> io::Result<DocumentMut> {
     }
 }
 pub(crate) fn load(path: &Path) -> io::Result<Vec<Bookmark>> {
-    entries(&load_document(crate::view_store::read_bounded(path, MAX_BYTES)?)?)
+    let document = load_document(crate::view_store::read_bounded(path, MAX_BYTES)?)?;
+    entries(&document, &|| Ok(()))
 }
 
 #[cfg(test)]
 pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> {
     change_until(path, change, &|| Ok(()))
+}
+
+fn retain_new(
+    rows: &[Bookmark],
+    candidates: &mut import::Import,
+    check: &dyn Fn() -> io::Result<()>,
+) -> io::Result<()> {
+    let mut seen = BTreeSet::new();
+    for row in rows {
+        check()?;
+        seen.insert(row.uri.clone());
+    }
+    let mut unique = Vec::new();
+    for (uri, text) in candidates.rows.drain(..) {
+        check()?;
+        if seen.insert(uri.clone()) {
+            if seen.len() > MAX_BOOKMARKS {
+                return Err(invalid("bookmark limit exceeded"));
+            }
+            unique.push((uri, text));
+        }
+    }
+    // Duplicate-only imports finish here without reaching the publication guard.
+    check()?;
+    candidates.rows = unique;
+    Ok(())
 }
 
 /// Read the latest document under the application lock, mutate only owned fields,
@@ -212,7 +243,8 @@ pub(crate) fn change_until(
     check()?;
     let mut document = load_document(edit.read()?)?;
     check()?;
-    let rows = entries(&document)?;
+    let rows = entries(&document, check)?;
+    check()?;
     let mut tables =
         document.get("bookmark").and_then(Item::as_array_of_tables).cloned().unwrap_or_default();
     let mut notice = None;
@@ -227,13 +259,9 @@ pub(crate) fn change_until(
             } else {
                 import::read(parent.parent().ok_or_else(|| invalid("missing config root"))?, check)?
             };
-            let mut seen: BTreeSet<_> = rows.iter().map(|row| row.uri.clone()).collect();
             let original = candidates.rows.len();
-            candidates.rows.retain(|(uri, _)| seen.insert(uri.clone()));
+            retain_new(&rows, &mut candidates, check)?;
             let added = candidates.rows.len();
-            if seen.len() > MAX_BOOKMARKS {
-                return Err(invalid("bookmark limit exceeded"));
-            }
             if importing {
                 notice = Some(format!("{added},{},{}", original - added, candidates.skipped));
                 if added == 0 {
@@ -310,6 +338,7 @@ pub(crate) fn change_until(
         },
     }
     document.insert("bookmark", Item::ArrayOfTables(tables));
+    check()?;
     let encoded = document.to_string();
     if encoded.len() > MAX_BYTES {
         return Err(invalid("bookmark byte limit exceeded"));
@@ -343,6 +372,43 @@ fn edit_keeps_directory_and_refuses_a_replaced_lock() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cancelled_bookmark_import_stops_duplicate_only_merge() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("bookmarks.toml");
+        change(&path, Change::Add { uri: "file:///one".into(), label: "One".into() })?;
+        let rows = load(&path)?;
+        let duplicates = || import::Import {
+            rows: vec![("file:///one".to_owned(), "Duplicate".to_owned()); 3],
+            skipped: 0,
+        };
+        // One existing row, three duplicates and the final no-op return.
+        for stop in 1..=5 {
+            let count = std::cell::Cell::new(0);
+            let result = retain_new(&rows, &mut duplicates(), &|| {
+                count.set(count.get() + 1);
+                if count.get() == stop {
+                    return Err(io::ErrorKind::Interrupted.into());
+                }
+                Ok(())
+            });
+            assert!(
+                matches!(result, Err(e) if e.kind() == io::ErrorKind::Interrupted),
+                "duplicate import reported success at checkpoint {stop}"
+            );
+        }
+        let mut retry = duplicates();
+        retry.rows.push(("file:///two".into(), "First".into()));
+        retry.rows.push(("file:///two".into(), "Second".into()));
+        retain_new(&rows, &mut retry, &|| Ok(()))?;
+        assert_eq!(
+            retry.rows,
+            [("file:///two".to_owned(), "First".to_owned())],
+            "retry lost first label or kept duplicate bookmarks"
+        );
+        Ok(())
+    }
+
     #[test]
     fn cancelled_bookmark_change_preserves_file_and_releases_lock() -> io::Result<()> {
         let root = tempfile::tempdir()?;

@@ -30,6 +30,8 @@ OPERATIONS = {
         "rust:hics-fm-vfs:mounts::priority::tests::priority_is_local_nested_and_cancellable",
     ),
     "mutations": (
+        "rust:hics-fm-qt:bookmarks::import::tests::cancelled_gtk_import_stops_between_records",
+        "rust:hics-fm-qt:bookmarks::tests::cancelled_bookmark_import_stops_duplicate_only_merge",
         "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
         "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
         "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",

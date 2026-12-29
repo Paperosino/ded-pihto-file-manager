@@ -240,34 +240,23 @@ Rectangle {
               ? rows.get(destinations.currentIndex).id : "";
         sourceRows = places.entries.length ? JSON.parse(places.entries) : [];
         reconcile();
-        let focusedStillPresent = false;
-        if (focusedId.length > 0) {
-            for (let i = 0; i < rows.count; ++i)
-                if (rows.get(i).id === focusedId) {
-                    focusedStillPresent = true;
-                    break;
-                }
+        if (focusedId.length && positionOf(focusedId) < 0) {
+            // The model update can precede the end of the menu exit transition.
+            if (placeMenu.visible)
+                placeMenu.restoreAfterRemoval = true;
+            else
+                Qt.callLater(sidebar.restoreListFocus);
         }
-        const rowRemovedUnderFocus = focusedId.length > 0 && !focusedStillPresent;
-        if (!rowRemovedUnderFocus)
+    }
+    function restoreListFocus() {
+        // REQ-A11Y-017: activeFocusItem is an Item, never the Window itself.
+        // Leave focus alone if the user has already moved to another control.
+        if (!sidebar.visible || !sidebar.enabled || placeMenu.visible || !sidebar.Window.window)
             return;
-        // REQ-A11Y-017: a removed bookmark row must not leave keyboard focus lost.
-        Qt.callLater(() => {
-            if (!sidebar.visible || !sidebar.enabled)
-                return;
-            const window = sidebar.Window.window;
-            const active = window ? window.activeFocusItem : null;
-            let inside = false;
-            if (active && active !== sidebar) {
-                for (let item = active; item; item = item.parent)
-                    if (item === sidebar) {
-                        inside = true;
-                        break;
-                    }
-            }
-            if ((!active || active === window || active === sidebar) && !inside)
-                destinations.forceActiveFocus();
-        });
+        const active = sidebar.Window.window.activeFocusItem;
+        if (!active || active === sidebar || active === sidebar.Window.contentItem || active
+                === sidebar.ApplicationWindow.contentItem)
+            destinations.forceActiveFocus();
     }
     function addCurrent() {
         editor.returnFocusItem = addBookmarkButton;
@@ -394,6 +383,13 @@ Rectangle {
     }
     HicsMenu {
         id: placeMenu
+        property bool restoreAfterRemoval: false
+        onClosed: {
+            if (restoreAfterRemoval) {
+                restoreAfterRemoval = false;
+                Qt.callLater(sidebar.restoreListFocus);
+            }
+        }
         objectName: "placeMenu"
         HicsMenuItem {
             onTriggered: sidebar.choose(sidebar.contextRow)
