@@ -39,3 +39,17 @@ bash qa/keyboard/meta-extended.sh "$APP" "$out-conflicts" conflicts
 ## Локальные границы
 
 Пройдены bash -n для внешнего и внутреннего сценариев, clang-format --dry-run --Werror, g++ -fsyntax-only -fPIC -Wall -Wextra -Werror qa/keyboard/meta-extended.cpp с флагами pkg-config --cflags Qt6Quick Qt6Test (6.12.1). Для Python проверены шесть синтетических состояний и шесть отклонённых несоответствий, включая попытку выдать состояние до отмены за её результат. Оба оконных прогона NOT RUN. Правок продукта, центрального реестра, протоколов и общих скриптов нет.
+
+## Диагностика cf366, APP cf358
+
+Интегратор сообщил об успехе move, create, trash. В k365-restart/rename на этапе apply записаны op.begin, step.done, op.commit с одним op и сохранением observed. result.txt содержит исходные байты, inode совпадает. В записи op.begin отсутствует move_parents. В k365-restart/move у op.begin два родителя. Обычный rename_selected использует execute с MoveMode::Ordinary. Journal::last_move допускает обратную операцию для MutationKind::Rename только с проверенными родителями. Старый журнал нельзя достраивать по текущим путям. Нужен свежий прогон после записи родительских идентичностей при самом F2.
+
+Для проверки одного переименования с новым профилем
+
+```bash
+bash qa/keyboard/meta-extended.sh "$APP" "/var/tmp/dpfm/rename-$(git rev-parse --short HEAD)-$$" rename
+```
+
+Диагностика теперь выводит этап, фокус, модель и флаги журнала через fprintf перед выходом с ошибкой. Ожидание фокуса и предложения отмены разделено. Одиночный проверенный rename через move_checked имеет UndoKind::Move. Требуются canUndo и moveUndo, успешный Ctrl+Z в новом процессе, исходные имя, байты и inode.
+
+В обоих k365-conflicts журналах доступны Skip, Keep both for all conflicts, Compare и Keep both for this conflict. Команды Replace и Merge не найдены. Старый запуск дополнительно преобразовал код Qt 77 в общую ошибку приложения. Теперь отдельный код 77 выходит напрямую из процесса пробы с диагностикой. Группа остаётся неуспешной при отсутствии команды, а проверка диска обязательна. Критерий REQ-OPS-135 (docs/spec/01-competitive-analysis.md, строка 1069) явно требует замену и слияние. Эти варианты не заменяются Keep both. Набор из двух единичных конфликтов не удостоверяет массовое применение политики.

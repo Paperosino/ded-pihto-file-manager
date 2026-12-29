@@ -7,8 +7,9 @@ base=$(realpath -m "$2")
 suite=${3:-restart}
 case "$suite" in
     restart) cases=(move rename create trash) ;;
+    rename) cases=(rename); suite=restart ;;
     conflicts) cases=(replace merge) ;;
-    *) echo "expected restart or conflicts" >&2; exit 2 ;;
+    *) echo "expected restart, rename or conflicts" >&2; exit 2 ;;
 esac
 mkdir "$base"
 export TMPDIR="$base"

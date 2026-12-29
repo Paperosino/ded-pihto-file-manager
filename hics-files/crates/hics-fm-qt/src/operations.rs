@@ -314,9 +314,8 @@ async fn rename_selected(
             });
         }
     }
-    engine
-        .execute(Mutation::Rename { source, target, expected_source: Some(expected) }, context)
-        .await
+    // Persist both parent identities for the checked inverse after restart.
+    engine.move_checked(source, target, expected, context).await
 }
 
 pub(crate) async fn execute(

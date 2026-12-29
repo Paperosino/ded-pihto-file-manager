@@ -11,24 +11,43 @@
 #include <QTimer>
 #include <QUrl>
 #include <cstdio>
+#include <cstdlib>
 
 static void run(QQuickWindow *window, QQuickItem *view,
                 QAbstractItemModel *folder) {
   const QByteArray mode = qgetenv("CASE");
   const QByteArray stage = qgetenv("STAGE");
   auto *journal = window->findChild<QObject *>("batchRenameModel");
-  if (!journal || !journal->property("canUndo").isValid())
-    qFatal("Missing batchRenameModel.canUndo");
   auto focus = [&] {
     auto *item = window->activeFocusItem();
     return item ? item->objectName() : QString();
   };
+  auto fail = [&](const char *label) {
+    auto state = [&](const char *name) {
+      return journal && journal->property(name).isValid()
+                 ? journal->property(name).toInt()
+                 : -1;
+    };
+    fprintf(
+        stderr,
+        "FAIL keyboard %s/%s %s focus=%s path=%s rows=%d viewFocus=%d busy=%d "
+        "refreshing=%d editing=%d journalBusy=%d undo=%d move=%d trash=%d "
+        "create=%d\n",
+        mode.constData(), stage.constData(), label, qPrintable(focus()),
+        qPrintable(folder->property("location").toString()), folder->rowCount(),
+        view->hasActiveFocus(), folder->property("busy").toBool(),
+        folder->property("refreshing").toBool(),
+        view->property("newFolderEditing").toBool(), state("busy"),
+        state("canUndo"), state("moveUndo"), state("trashUndo"),
+        state("createUndo"));
+    std::fflush(stderr);
+    std::_Exit(EXIT_FAILURE);
+  };
+  if (!journal || !journal->property("canUndo").isValid())
+    fail("Missing batchRenameModel.canUndo");
   auto wait = [&](auto condition, const char *label) {
     if (!QTest::qWaitFor(condition, 10000))
-      qFatal("%s/%s %s focus=%s path=%s rows=%d undo=%d", mode.constData(),
-             stage.constData(), label, qPrintable(focus()),
-             qPrintable(folder->property("location").toString()),
-             folder->rowCount(), journal->property("canUndo").toBool());
+      fail(label);
   };
   auto key = [&](Qt::Key k, Qt::KeyboardModifiers m = Qt::NoModifier) {
     QTest::keyClick(window, k, m);
@@ -44,11 +63,12 @@ static void run(QQuickWindow *window, QQuickItem *view,
            !journal->property("busy").toBool() &&
            !view->property("newFolderEditing").toBool();
   };
+  // Journal::last_move classifies a checked single rename as UndoKind::Move.
   auto offered = [&] {
     return journal->property("canUndo").toBool() &&
            journal->property("trashUndo").toBool() == (mode == "trash") &&
            journal->property("moveUndo").toBool() ==
-               (mode == "move" || mode == "trash") &&
+               (mode == "move" || mode == "rename" || mode == "trash") &&
            journal->property("createUndo").toBool() == (mode == "create");
   };
   const bool conflict = mode == "replace" || mode == "merge";
@@ -122,7 +142,7 @@ static void run(QQuickWindow *window, QQuickItem *view,
       type("result.txt");
       key(Qt::Key_Return);
     } else {
-      qFatal("Unexpected mode");
+      fail("Unexpected mode");
     }
     if (conflict) {
       auto *dialog = window->findChild<QObject *>("copyDialog");
@@ -138,7 +158,7 @@ static void run(QQuickWindow *window, QQuickItem *view,
         for (int i = 0; i < 40; ++i) {
           auto *item = window->activeFocusItem();
           if (!dialog->property("opened").toBool())
-            qFatal("Focus left the conflict dialog");
+            fail("Focus left the conflict dialog");
           if (item && item->isVisible() && item->isEnabled()) {
             const QString text = item->property("text").toString();
             if (item->property("symbol").isValid())
@@ -153,7 +173,7 @@ static void run(QQuickWindow *window, QQuickItem *view,
       };
       if (!seek(target)) {
         if (!seek("Compare"))
-          qFatal("Comparison button was unreachable in the conflict dialog");
+          fail("Comparison button was unreachable in the conflict dialog");
         key(Qt::Key_Space);
         wait(
             [&] {
@@ -168,8 +188,9 @@ static void run(QQuickWindow *window, QQuickItem *view,
               stderr,
               "BLOCKED keyboard conflict: %s not found in focus traversal\n",
               qPrintable(target));
-          QCoreApplication::exit(77);
-          return;
+          // The application launcher translates nonzero Qt exit codes into 1.
+          std::fflush(stderr);
+          std::_Exit(77);
         }
       }
       key(Qt::Key_Space);
@@ -181,10 +202,11 @@ static void run(QQuickWindow *window, QQuickItem *view,
           },
           "completed conflict action");
     } else {
-      wait([&] { return ready() && offered(); }, "committed journal offer");
+      wait(ready, "view settled after mutation");
+      wait(offered, "committed journal offer");
     }
   } else {
-    qFatal("Unexpected stage");
+    fail("Unexpected stage");
   }
   fprintf(stderr, "PASS keyboard stage %s %s\n", mode.constData(),
           stage.constData());
