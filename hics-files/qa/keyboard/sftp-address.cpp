@@ -2,6 +2,7 @@
 #include <QAbstractItemModel>
 #include <QDBusConnectionInterface>
 #include <QGuiApplication>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -109,6 +110,39 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
                data["used"] == "286720" && rows.size() == 1 && rows.first().toObject()["label"] == "read me.txt" &&
                label && label->property("text").toString() == "read me.txt" && item("remoteQuota");
     }, "online listing and quota");
+    if (qEnvironmentVariableIsSet("KBD_BRIDGE")) {
+        auto *model = w->findChild<QObject *>("storageModel");
+        auto path = [&] { return model->property("bridgePath").toString(); };
+        auto *button = item("mountRemote-0");
+        if (!button || !button->isEnabled() || !path().isEmpty())
+            fail("mount action");
+        for (int i = 0; i < 100 && !button->hasActiveFocus(); ++i)
+            key(Qt::Key_Tab);
+        if (!button->hasActiveFocus())
+            fail("Tab to mount");
+        key(Qt::Key_Space);
+        wait([&] { return !model->property("busy").toBool() && !path().isEmpty(); }, "mounted file");
+        const auto mounted = path();
+        if (!mounted.startsWith("/work/run/") || !mounted.endsWith("/read me.txt"))
+            fail("mount path");
+        QProcess reader;
+        reader.start("/usr/bin/cat", {mounted});
+        wait([&] { return reader.state() == QProcess::NotRunning; }, "external reader");
+        if (reader.exitStatus() != QProcess::NormalExit || reader.exitCode() ||
+            reader.readAllStandardOutput() != "local preview")
+            fail("mounted contents");
+        auto unmount = [&] {
+            auto *focus = w->activeFocusItem();
+            return focus && focus->property("text").toString() == "Unmount";
+        };
+        for (int i = 0; i < 100 && !unmount(); ++i)
+            key(Qt::Key_Tab);
+        if (!unmount())
+            fail("Tab to unmount");
+        key(Qt::Key_Space);
+        wait([&] { return path().isEmpty() && !QFileInfo::exists(mounted); }, "unmount");
+        fprintf(stderr, "PASS keyboard FUSE read and release\n");
+    }
     fprintf(stderr, "verified %s %s read me.txt 81920 286720\n", route.constData(), uri.constData());
     qApp->quit();
 }

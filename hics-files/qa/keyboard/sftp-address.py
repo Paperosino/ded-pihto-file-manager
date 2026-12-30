@@ -37,6 +37,11 @@ def run():
     result = subprocess.run([sys.argv[4]], env=env, cwd=home, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, timeout=55)
     verify(route, uri, result.returncode, result.stdout, secret)
+    if "KBD_BRIDGE" in env:
+        marker = b"PASS keyboard FUSE read and release"
+        if result.stdout.splitlines().count(marker) != 1:
+            raise ValueError("missing bridge evidence")
+        print(marker.decode(), flush=True)
     print(f"verified {route} {uri} read me.txt 81920 286720", flush=True)
 
 

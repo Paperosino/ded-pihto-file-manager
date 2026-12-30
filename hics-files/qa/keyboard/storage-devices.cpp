@@ -1,6 +1,7 @@
 // REQ-KBD-131 §8.2.4. No programmatic focus, model writes or pointer events.
 #include "../cancel-routes/progress_frame.h"
 #include <QAbstractItemModel>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -88,6 +89,31 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
             return false;
         }, "USB camera");
         press(camera);
+        wait([&] { return idle() && item("importJpeg"); }, "JPEG import");
+        QElapsedTimer elapsed;
+        elapsed.start();
+        press("importJpeg");
+        auto photos = [&] { return QDir(home).entryList({"photo-*.jpg"}, QDir::Files); };
+        wait([&] {
+            auto notice = service()->property("notice").toString();
+            return !idle() && notice.startsWith("photos:") && notice.endsWith(":100") && !photos().isEmpty();
+        }, "100 photos in flight");
+        key(Qt::Key_Escape);
+        wait([&] { return idle() && item("folderView") &&
+                            item("folderView")->hasActiveFocus(); }, "cancel import and return");
+        const auto partial = photos();
+        if (partial.isEmpty() || partial.size() >= 100) fail("partial import");
+        for (const auto &name : partial) {
+            QFile photo(home + "/" + name);
+            if (!photo.open(QIODevice::ReadOnly) ||
+                photo.readAll() != "image-" + name.mid(6).chopped(4).toLatin1())
+                fail("partial photo bytes");
+        }
+        std::fprintf(stderr, "MTP Escape after %lld ms, %lld of 100 photos\n",
+                     static_cast<long long>(elapsed.elapsed()), static_cast<long long>(partial.size()));
+        press("storageButton");
+        wait([&] { return idle() && item(camera); }, "reopen camera");
+        press(camera);
         for (const QString &name : {QString("DCIM"), QString("Album"), QString("camera.txt")}) {
             QString row;
             wait([&] {
@@ -111,6 +137,7 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
             return idle() && service()->property("failure").toString().isEmpty()
                 && file.open(QIODevice::ReadOnly) && file.readAll() == "nested";
         }, "nested download");
+        if (photos() != partial) fail("late publication after cancel");
         std::fprintf(stderr, "PASS: keyboard MTP DCIM/Album/camera.txt\n");
     } else {
         const auto bus = "unix:path=" + QFileInfo(home).absolutePath() + "/mock-bus";
