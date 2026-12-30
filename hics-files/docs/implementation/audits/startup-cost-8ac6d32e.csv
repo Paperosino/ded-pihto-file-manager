@@ -1,0 +1,528 @@
+run,variant,metric,n,min,q1,median,q3,max,mean
+series5397,minimal-raster,frameSwapped,12,26.554,28.258,29.229,29.996,37.881,29.645
+series5397,control,first_swap_ns,12,527.977,544.651,559.563,649.021,968.31,621.592
+series5397,control,response_ns,12,636.658,654.755,671.031,758.682,1110.084,734.332
+series5397,full-saved,frameSwapped,12,533.22,542.466,564.257,578.836,608.555,564.117
+series5397,full-saved,first_swap_ns,12,533.234,542.48,564.27,578.848,608.573,564.13
+series5397,full-saved,entries-collect,12,0.08,0.095,0.11,0.111,0.144,0.106
+series5397,full-saved,journalDone-journal,12,0.022,0.03,0.033,0.038,0.041,0.033
+series5397,full-saved,restored-afterFrame,12,0.355,0.385,0.413,0.475,0.645,0.436
+series5397,full-saved,response_ns,12,659.37,667.061,690.005,703.684,735.657,689.198
+series5397,full-soft,frameSwapped,12,399.438,414.511,421.451,429.218,519.173,429.831
+series5397,full-soft,first_swap_ns,12,399.45,414.521,421.463,429.227,519.191,429.842
+series5397,full-soft,entries-collect,12,0.091,0.121,0.128,0.135,0.189,0.128
+series5397,full-soft,journalDone-journal,12,0.024,0.029,0.032,0.042,0.049,0.035
+series5397,full-soft,restored-afterFrame,12,0.267,0.284,0.3,0.321,0.373,0.304
+series5397,full-soft,response_ns,12,439.826,455.891,464.989,472.372,564.489,472.973
+series5397,full-raster,frameSwapped,12,400.202,401.882,427.087,479.989,822.945,475.727
+series5397,full-raster,first_swap_ns,12,400.21,401.892,427.097,480.001,822.935,475.735
+series5397,full-raster,entries-collect,12,0.079,0.085,0.09,0.095,0.567,0.129
+series5397,full-raster,journalDone-journal,12,0.026,0.031,0.035,0.046,0.088,0.042
+series5397,full-raster,restored-afterFrame,12,0.28,0.307,0.331,0.381,0.948,0.407
+series5397,full-raster,response_ns,12,469.46,473.481,499.468,553.933,954.17,552.856
+series5397,full-rows,frameSwapped,12,519.404,544.36,566.988,582.713,599.406,564.648
+series5397,full-rows,first_swap_ns,12,519.415,544.372,567.001,582.728,599.419,564.661
+series5397,full-rows,entries-collect,12,2.735,2.758,2.855,3.193,3.831,2.995
+series5397,full-rows,journalDone-journal,12,0.019,0.027,0.033,0.037,0.21,0.047
+series5397,full-rows,restored-afterFrame,12,0.268,0.357,0.381,0.393,0.539,0.382
+series5397,full-rows,response_ns,12,689.569,707.397,731.313,746.58,759.871,726.555
+series5397,full-rows,content,12,640.077,674.045,695.188,705.219,726.13,690.368
+series5397,lean,frameSwapped,12,141.7,148.958,153.628,160.479,221.717,158.627
+series5397,minimal,frameSwapped,12,149.462,153.951,158.33,160.855,168.344,158.221
+series5397,full-pending,frameSwapped,12,516.064,543.96,556.204,600.287,647.023,568.156
+series5397,full-pending,first_swap_ns,12,516.078,544.0,556.218,600.299,647.034,568.172
+series5397,full-pending,entries-collect,12,0.082,0.086,0.09,0.106,0.502,0.13
+series5397,full-pending,journalDone-journal,12,0.06,0.068,0.076,0.084,0.115,0.079
+series5397,full-pending,restored-afterFrame,12,0.417,0.461,0.473,0.52,2.19,0.621
+series5397,full-pending,response_ns,12,623.882,654.068,666.304,712.938,779.753,684.492
+series5397,full-journal,frameSwapped,12,536.749,542.217,548.393,568.36,609.052,559.04
+series5397,full-journal,first_swap_ns,12,536.759,542.229,548.405,568.371,609.065,559.052
+series5397,full-journal,entries-collect,12,0.083,0.084,0.086,0.092,0.32,0.107
+series5397,full-journal,journalDone-journal,12,0.035,0.043,0.048,0.056,0.093,0.052
+series5397,full-journal,restored-afterFrame,12,0.333,0.369,0.394,0.422,0.439,0.391
+series5397,full-journal,response_ns,12,646.029,651.171,660.766,681.74,720.684,670.381
+series5397,minimal-soft,frameSwapped,12,25.124,26.258,27.134,29.445,43.416,28.798
+series5397,bridge,frameSwapped,12,159.063,166.372,171.431,176.473,193.762,172.31
+series5397,prod,frameSwapped,12,515.408,547.478,556.026,594.597,666.655,571.733
+series5397,prod,first_swap_ns,12,515.42,547.491,556.039,594.612,666.669,571.746
+series5397,prod,response_ns,12,625.121,657.249,667.238,705.471,778.204,682.365
+series5397,full,loader,12,15.817,16.038,16.873,18.194,19.775,17.252
+series5397,full,main,12,16.669,16.888,17.789,19.122,20.668,18.135
+series5397,full,main-loader,12,0.839,0.852,0.871,0.899,0.954,0.882
+series5397,full,preflight-main,12,0.053,0.056,0.058,0.062,0.067,0.059
+series5397,full,pools-preflight,12,0.114,0.12,0.122,0.125,0.14,0.123
+series5397,full,runtime-pools,12,0.079,0.079,0.081,0.084,0.089,0.082
+series5397,full,storage-runtime,12,0.234,0.242,0.25,0.262,0.337,0.26
+series5397,full,desktop-storage,12,0.007,0.007,0.008,0.014,0.02,0.011
+series5397,full,profile-desktop,12,0.044,0.046,0.047,0.05,0.053,0.048
+series5397,full,network-profile,12,0.012,0.012,0.013,0.014,0.014,0.013
+series5397,full,bind-network,12,0.038,0.04,0.04,0.043,0.047,0.042
+series5397,full,views-bind,12,0.006,0.007,0.007,0.008,0.01,0.008
+series5397,full,viewsWorker-views,12,0.077,0.086,0.089,0.102,0.108,0.093
+series5397,full,viewsDone-views,12,0.147,0.158,0.163,0.178,0.192,0.168
+series5397,full,viewsDone-viewsWorker,12,0.069,0.071,0.073,0.076,0.092,0.075
+series5397,full,qt-viewsDone,12,0.024,0.025,0.026,0.03,0.037,0.028
+series5397,full,qt-main,12,0.79,0.811,0.824,0.847,0.942,0.84
+series5397,full,engine-qt,12,1.791,1.818,1.862,1.933,2.207,1.918
+series5397,full,bridge-engine,12,1.567,1.585,1.621,1.696,1.808,1.645
+series5397,full,native-bridge,12,0.006,0.006,0.006,0.008,0.012,0.007
+series5397,full,preferences-native,12,0.676,0.699,0.737,0.798,1.118,0.778
+series5397,full,load-native,12,0.715,0.741,0.786,0.851,1.179,0.828
+series5397,full,load,12,21.615,21.932,22.983,24.533,26.124,23.373
+series5397,full,load-bridge,12,0.721,0.749,0.792,0.859,1.185,0.835
+series5397,full,fontsDone-fonts,12,51.403,54.0,54.705,56.137,77.553,56.567
+series5397,full,configReady-configWorker,12,328.594,348.443,355.192,371.215,389.301,358.394
+series5397,full,configReady-loaded,12,2.329,2.416,2.475,2.734,3.176,2.597
+series5397,full,show-load,12,323.931,343.301,350.093,366.327,383.468,353.19
+series5397,full,root-show,12,2.301,2.513,2.618,2.648,2.852,2.58
+series5397,full,loaded-load,12,326.244,346.011,352.734,368.758,386.334,355.784
+series5397,full,exec-loaded,12,0.007,0.008,0.008,0.008,0.01,0.008
+series5397,full,loaded,12,347.86,367.819,376.9,391.582,411.126,379.157
+series5397,full,eglInited-eglInit,12,0.625,0.649,0.702,0.784,0.86,0.719
+series5397,full,ctxSum,12,8.768,8.949,9.25,9.96,11.266,9.59
+series5397,full,currentDone-current,12,30.125,32.016,34.411,36.098,41.379,34.756
+series5397,full,sceneGraphInitialized-loaded,12,85.682,89.016,92.059,97.833,100.794,93.032
+series5397,full,sceneGraphInitialized-exec,12,85.675,89.008,92.05,97.825,100.786,93.024
+series5397,full,beforeSynchronizing-sceneGraphInitialized,12,0.045,0.048,0.05,0.051,0.055,0.05
+series5397,full,beforeRendering-beforeSynchronizing,12,32.042,34.392,35.291,36.826,39.676,35.61
+series5397,full,afterRendering-beforeRendering,12,18.899,19.204,19.655,20.207,21.16,19.793
+series5397,full,frameSwapped-afterRendering,12,25.871,27.708,28.015,29.105,32.17,28.556
+series5397,full,frameSwapped,12,520.518,548.688,554.214,569.606,591.172,556.197
+series5397,full,frameSwapped-loaded,12,167.996,171.539,177.607,180.839,187.598,177.04
+series5397,full,frameSwapped-sceneGraphInitialized,12,78.742,82.082,83.125,85.777,90.826,84.008
+series5397,full,first_swap_ns,12,520.529,548.701,554.235,569.618,591.185,556.212
+series5397,full,beginListing-frameSwapped,12,6.065,6.224,6.449,6.824,7.387,6.539
+series5397,full,mount-beginListing,12,12.177,12.534,12.654,12.786,13.751,12.743
+series5397,full,mountDone-mount,12,0.026,0.031,0.032,0.035,0.039,0.033
+series5397,full,entries-collect,12,0.076,0.083,0.089,0.098,0.105,0.09
+series5397,full,entries-beginListing,12,12.302,12.659,12.783,12.916,13.885,12.871
+series5397,full,finishListing-entries,12,25.176,26.43,26.802,27.23,31.028,27.089
+series5397,full,finishListing-beginListing,12,39.0,39.073,39.32,40.271,43.87,39.96
+series5397,full,afterFrame-frameSwapped,12,43.798,43.983,44.278,45.282,49.634,44.931
+series5397,full,cleanup-afterFrame,12,0.059,0.078,0.095,0.1,0.127,0.091
+series5397,full,journalDone-journal,12,0.022,0.03,0.035,0.04,0.044,0.034
+series5397,full,cleanupDone-cleanup,12,0.186,0.213,0.234,0.272,0.313,0.244
+series5397,full,restored-restore,12,0.151,0.172,0.204,0.209,0.29,0.199
+series5397,full,restored-afterFrame,12,0.337,0.351,0.369,0.398,0.501,0.383
+series5397,full,finishListing-restored,12,0.87,1.005,1.222,1.323,1.511,1.185
+series5397,full,response_ns-finishListing,12,62.66,62.94,63.221,63.381,63.441,63.138
+series5397,full,ready-frameSwapped,12,76.397,77.812,80.384,81.084,84.297,79.807
+series5397,full,input_ns-ready,12,0.901,0.965,1.069,1.149,1.465,1.1
+series5397,full,response_ns-input_ns,12,26.17,27.387,28.707,29.939,31.117,28.731
+series5397,full,response_ns-frameSwapped,12,108.464,108.756,108.949,109.735,114.51,109.637
+series5397,full,response_ns,12,629.383,659.057,664.351,679.429,700.701,665.835
+series5397,full,ready,12,599.671,627.879,634.276,650.568,671.268,636.004
+series5397,runtime,frameSwapped,12,152.443,155.258,158.38,161.244,171.463,159.681
+series5397,child0,loader,12,17.226,17.976,18.494,18.736,26.284,19.193
+series5397,child0,main,12,18.093,18.834,19.371,19.605,27.551,20.097
+series5397,child0,main-loader,12,0.855,0.862,0.867,0.886,1.267,0.904
+series5397,child0,preflight-main,12,0.054,0.057,0.058,0.059,0.088,0.06
+series5397,child0,pools-preflight,12,0.03,0.032,0.033,0.035,0.062,0.036
+series5397,child0,runtime-pools,12,0.075,0.077,0.078,0.08,0.133,0.085
+series5397,child0,storage-runtime,12,0.228,0.24,0.245,0.271,0.394,0.264
+series5397,child0,desktop-storage,12,0.008,0.009,0.01,0.012,0.014,0.01
+series5397,child0,profile-desktop,12,0.038,0.04,0.044,0.051,0.06,0.046
+series5397,child0,network-profile,12,0.008,0.009,0.01,0.011,0.014,0.01
+series5397,child0,bind-network,12,0.036,0.039,0.04,0.042,0.057,0.042
+series5397,child0,views-bind,12,0.007,0.009,0.009,0.011,0.013,0.01
+series5397,child0,viewsWorker-views,12,0.078,0.085,0.09,0.096,0.111,0.091
+series5397,child0,viewsDone-views,12,0.141,0.151,0.155,0.16,0.185,0.157
+series5397,child0,viewsDone-viewsWorker,12,0.062,0.064,0.066,0.068,0.074,0.066
+series5397,child0,qt-viewsDone,12,0.021,0.022,0.023,0.024,0.033,0.024
+series5397,child0,qt-main,12,0.695,0.706,0.714,0.738,1.022,0.744
+series5397,child0,engine-qt,12,1.814,1.862,1.939,2.032,3.566,2.102
+series5397,child0,bridge-engine,12,1.53,1.562,1.591,1.696,2.442,1.709
+series5397,child0,native-bridge,12,0.006,0.006,0.007,0.009,0.017,0.008
+series5397,child0,preferences-native,12,0.652,0.687,0.724,0.766,3.354,0.941
+series5397,child0,load-native,12,0.688,0.734,0.774,0.815,3.428,0.99
+series5397,child0,load,12,23.032,23.788,24.448,24.73,38.018,25.65
+series5397,child0,load-bridge,12,0.705,0.741,0.78,0.825,3.438,0.998
+series5397,child0,fontsDone-fonts,12,53.177,54.689,56.741,58.827,94.204,59.876
+series5397,child0,configReady-configWorker,11,335.226,339.32,347.351,386.934,456.123,365.176
+series5397,child0,configReady-loaded,12,2.362,2.408,2.501,2.631,3.074,2.555
+series5397,child0,show-load,12,330.422,334.955,339.251,379.685,449.827,358.002
+series5397,child0,root-show,12,2.15,2.301,2.477,2.547,3.786,2.551
+series5397,child0,loaded-load,12,332.805,337.194,341.677,382.256,453.636,360.57
+series5397,child0,exec-loaded,12,0.007,0.007,0.008,0.008,0.009,0.008
+series5397,child0,loaded,12,357.582,361.749,365.136,407.591,491.654,386.22
+series5397,child0,eglInited-eglInit,12,0.629,0.651,0.67,0.695,0.942,0.695
+series5397,child0,ctxSum,12,8.551,8.681,8.911,9.324,10.067,9.088
+series5397,child0,currentDone-current,12,29.709,31.023,32.537,35.402,38.761,33.32
+series5397,child0,sceneGraphInitialized-loaded,12,79.277,82.026,83.892,86.552,97.06,85.617
+series5397,child0,sceneGraphInitialized-exec,12,79.268,82.019,83.884,86.543,97.052,85.609
+series5397,child0,beforeSynchronizing-sceneGraphInitialized,12,0.05,0.051,0.059,0.062,0.075,0.059
+series5397,child0,beforeRendering-beforeSynchronizing,12,32.347,34.212,37.614,39.946,74.012,41.394
+series5397,child0,afterRendering-beforeRendering,12,67.328,67.627,70.807,73.693,76.151,70.992
+series5397,child0,frameSwapped-afterRendering,12,26.51,28.501,29.677,31.01,32.88,29.547
+series5397,child0,frameSwapped,12,568.022,573.93,588.906,643.035,723.044,613.829
+series5397,child0,frameSwapped-loaded,12,205.858,212.608,220.947,231.912,279.434,227.609
+series5397,child0,frameSwapped-sceneGraphInitialized,12,126.581,130.879,138.16,144.703,182.374,141.992
+series5397,child0,first_swap_ns,12,568.031,573.943,588.919,643.05,723.066,613.842
+series5397,child0,beginListing-frameSwapped,12,2.986,3.117,3.377,3.558,4.535,3.446
+series5397,child0,mount-beginListing,12,9.523,9.679,10.007,11.303,15.347,10.739
+series5397,child0,mountDone-mount,12,0.43,0.453,0.467,0.483,0.525,0.471
+series5397,child0,entries-collect,12,0.082,0.092,0.1,0.117,0.188,0.112
+series5397,child0,entries-beginListing,12,10.11,10.23,10.564,11.881,15.917,11.33
+series5397,child0,finishListing-entries,12,46.112,46.842,47.54,48.202,50.613,47.668
+series5397,child0,finishListing-beginListing,12,56.261,57.109,58.396,59.747,64.395,58.997
+series5397,child0,afterFrame-frameSwapped,12,58.763,59.873,61.117,63.496,67.2,61.879
+series5397,child0,cleanup-afterFrame,12,0.063,0.102,0.104,0.111,0.139,0.103
+series5397,child0,journalDone-journal,12,0.022,0.025,0.027,0.032,0.04,0.029
+series5397,child0,cleanupDone-cleanup,12,0.136,0.191,0.231,0.249,0.254,0.218
+series5397,child0,restored-restore,12,0.077,0.19,0.225,0.235,0.254,0.204
+series5397,child0,restored-afterFrame,12,0.261,0.38,0.401,0.412,0.426,0.384
+series5397,child0,finishListing-restored,12,0.053,0.105,0.142,0.207,0.482,0.18
+series5397,child0,response_ns-finishListing,12,32.501,34.107,34.984,36.959,39.775,35.52
+series5397,child0,response_ns-frameSwapped,12,94.347,94.813,96.791,100.565,105.117,97.963
+series5397,child0,response_ns,12,662.576,673.962,684.217,742.806,823.399,711.791
+series5397,child10000,loader,12,17.043,17.348,17.687,18.273,19.885,17.88
+series5397,child10000,main,12,17.93,18.228,18.561,19.213,20.847,18.791
+series5397,child10000,main-loader,12,0.866,0.874,0.887,0.895,1.144,0.91
+series5397,child10000,preflight-main,12,0.054,0.057,0.06,0.063,0.07,0.06
+series5397,child10000,pools-preflight,12,0.031,0.033,0.035,0.036,0.045,0.036
+series5397,child10000,runtime-pools,12,0.075,0.077,0.078,0.082,0.121,0.083
+series5397,child10000,storage-runtime,12,0.235,0.242,0.248,0.271,0.33,0.258
+series5397,child10000,desktop-storage,12,0.009,0.009,0.01,0.012,0.019,0.011
+series5397,child10000,profile-desktop,12,0.036,0.039,0.045,0.046,0.051,0.043
+series5397,child10000,network-profile,12,0.009,0.009,0.009,0.01,0.013,0.01
+series5397,child10000,bind-network,12,0.036,0.037,0.04,0.045,0.05,0.041
+series5397,child10000,views-bind,12,0.006,0.008,0.009,0.011,0.013,0.009
+series5397,child10000,viewsWorker-views,12,0.079,0.085,0.095,0.102,0.14,0.097
+series5397,child10000,viewsDone-views,12,0.144,0.15,0.16,0.169,0.202,0.162
+series5397,child10000,viewsDone-viewsWorker,12,0.056,0.062,0.065,0.068,0.074,0.065
+series5397,child10000,qt-viewsDone,12,0.022,0.024,0.026,0.033,0.043,0.029
+series5397,child10000,qt-main,12,0.697,0.702,0.71,0.765,0.904,0.744
+series5397,child10000,engine-qt,12,1.8,1.849,1.918,2.136,2.646,2.049
+series5397,child10000,bridge-engine,12,1.533,1.56,1.6,1.742,2.039,1.679
+series5397,child10000,native-bridge,12,0.006,0.006,0.007,0.009,0.01,0.008
+series5397,child10000,preferences-native,12,0.665,0.705,0.713,0.74,0.93,0.741
+series5397,child10000,load-native,12,0.705,0.749,0.77,0.788,1.013,0.793
+series5397,child10000,load,12,22.7,23.365,23.87,24.467,27.191,24.065
+series5397,child10000,load-bridge,12,0.711,0.756,0.776,0.795,1.022,0.801
+series5397,child10000,fontsDone-fonts,12,52.23,54.702,57.694,58.35,95.523,59.823
+series5397,child10000,configReady-configWorker,12,336.913,343.374,350.231,365.907,518.039,366.268
+series5397,child10000,configReady-loaded,12,2.317,2.394,2.465,2.564,5.079,2.684
+series5397,child10000,show-load,12,332.312,338.519,345.502,360.829,506.892,360.854
+series5397,child10000,root-show,12,2.203,2.306,2.382,2.47,6.053,2.704
+series5397,child10000,loaded-load,12,334.552,340.893,347.847,363.369,512.98,363.574
+series5397,child10000,exec-loaded,12,0.007,0.008,0.008,0.009,0.012,0.008
+series5397,child10000,loaded,12,357.536,364.379,371.537,387.476,540.171,387.639
+series5397,child10000,eglInited-eglInit,12,0.63,0.637,0.659,0.724,0.757,0.678
+series5397,child10000,ctxSum,12,8.578,8.785,9.043,9.648,124.277,18.734
+series5397,child10000,currentDone-current,12,30.018,30.612,31.285,33.247,60.6,35.656
+series5397,child10000,sceneGraphInitialized-loaded,12,78.777,80.355,81.358,91.429,281.44,101.551
+series5397,child10000,sceneGraphInitialized-exec,12,78.769,80.347,81.35,91.42,281.427,101.543
+series5397,child10000,beforeSynchronizing-sceneGraphInitialized,12,0.045,0.051,0.057,0.066,0.076,0.059
+series5397,child10000,beforeRendering-beforeSynchronizing,12,32.014,33.713,36.135,40.078,83.906,41.277
+series5397,child10000,afterRendering-beforeRendering,12,66.981,69.684,70.727,73.116,92.093,72.43
+series5397,child10000,frameSwapped-afterRendering,12,28.564,29.46,30.234,32.637,34.327,31.013
+series5397,child10000,frameSwapped,12,570.397,580.224,589.124,631.55,1032.012,633.969
+series5397,child10000,frameSwapped-loaded,12,209.123,215.855,218.317,242.27,491.842,246.331
+series5397,child10000,frameSwapped-sceneGraphInitialized,12,128.568,135.463,137.036,142.899,210.402,144.779
+series5397,child10000,first_swap_ns,12,570.41,580.237,589.137,631.563,1032.028,633.983
+series5397,child10000,beginListing-frameSwapped,12,3.056,3.191,3.297,3.443,5.423,3.463
+series5397,child10000,mount-beginListing,12,9.554,9.816,9.932,10.264,12.333,10.165
+series5397,child10000,mountDone-mount,12,0.438,0.454,0.471,0.488,0.526,0.471
+series5397,child10000,entries-collect,12,12.475,12.807,12.948,13.592,14.408,13.201
+series5397,child10000,entries-beginListing,12,22.798,23.132,23.484,24.449,26.467,23.843
+series5397,child10000,steps,12,10,10.0,10.0,10.0,10,10
+series5397,child10000,gap,12,16.721,28.631,32.555,32.656,32.81,28.676
+series5397,child10000,batch-entries,12,0.718,0.863,0.891,0.949,1.297,0.916
+series5397,child10000,last-batch,12,217.783,270.756,314.503,316.387,317.505,289.244
+series5397,child10000,batchTail,12,16.375,39.682,47.471,47.896,48.197,39.934
+series5397,child10000,finishListing-entries,12,235.062,311.658,363.313,364.967,365.962,330.094
+series5397,child10000,finishListing-beginListing,12,258.046,337.463,386.309,389.072,390.618,353.937
+series5397,child10000,afterFrame-frameSwapped,12,60.783,61.328,61.495,62.302,70.457,62.485
+series5397,child10000,cleanup-afterFrame,12,0.062,0.093,0.102,0.108,0.124,0.099
+series5397,child10000,journalDone-journal,12,0.023,0.029,0.032,0.033,0.07,0.035
+series5397,child10000,cleanupDone-cleanup,12,0.133,0.174,0.211,0.246,0.666,0.24
+series5397,child10000,restored-restore,12,0.075,0.133,0.157,0.202,0.673,0.202
+series5397,child10000,restored-afterFrame,12,0.273,0.34,0.366,0.406,0.83,0.396
+series5397,child10000,finishListing-restored,12,198.628,273.464,327.934,330.759,331.813,294.518
+series5397,child10000,response_ns-finishListing,12,80.529,80.653,80.828,81.53,83.115,81.295
+series5397,child10000,response_ns-frameSwapped,12,343.758,423.855,470.279,473.223,474.57,438.695
+series5397,child10000,response_ns,12,914.155,1016.398,1059.404,1103.621,1480.56,1072.664
+series5397,controls,frameSwapped,12,237.732,245.851,250.855,266.364,280.489,255.15
+series5397,difference,minimal vs lean frameSwapped,12,-62.678,-3.564,1.76,13.119,21.228,-0.407
+series5397,difference,minimal vs lean loaded-load,12,-16.598,-1.532,0.397,1.832,5.145,-0.666
+series5397,difference,runtime vs minimal frameSwapped,12,-11.401,-1.238,2.798,5.238,12.54,1.46
+series5397,difference,runtime vs minimal loaded-load,12,-4.619,-1.159,0.67,1.421,3.178,0.105
+series5397,difference,bridge vs runtime frameSwapped,12,-12.4,3.624,12.91,17.804,38.237,12.629
+series5397,difference,bridge vs runtime loaded-load,12,-2.707,1.035,2.531,4.56,14.742,3.256
+series5397,difference,controls vs bridge frameSwapped,12,69.597,73.237,78.433,92.662,105.98,82.84
+series5397,difference,controls vs bridge loaded-load,12,68.572,72.32,73.053,79.828,105.78,78.019
+series5397,difference,full vs controls frameSwapped,12,260.918,285.292,302.254,323.205,332.231,301.047
+series5397,difference,full vs controls loaded-load,12,197.167,224.332,233.225,247.882,259.266,233.399
+series5397,difference,full vs bridge frameSwapped,12,358.073,373.397,386.299,398.25,402.052,383.887
+series5397,difference,full vs bridge loaded-load,12,284.472,301.518,309.322,326.625,338.92,311.417
+series5397,difference,full vs minimal frameSwapped,12,361.595,384.208,397.639,417.316,429.034,397.976
+series5397,difference,full vs minimal loaded-load,12,284.943,303.137,312.565,328.655,345.323,314.778
+series5397,difference,full vs full-raster frameSwapped,12,-296.737,65.355,125.694,151.182,190.97,80.47
+series5397,difference,full vs full-raster first_swap_ns,12,-296.713,65.357,125.699,151.191,190.975,80.476
+series5397,difference,full vs full-raster response_ns,12,-319.306,103.235,164.302,188.108,227.839,112.979
+series5397,difference,full vs full-raster loaded-load,12,-221.617,-10.901,29.613,51.758,85.124,4.558
+series5397,difference,full vs full-raster journalDone-journal,12,-0.052,-0.013,-0.003,0.006,0.014,-0.007
+series5397,difference,full vs full-raster entries-collect,12,-0.484,-0.01,-0.001,0.006,0.026,-0.039
+series5397,difference,full vs full-raster restored-restore,12,-0.293,-0.077,-0.042,0.049,0.074,-0.041
+series5397,difference,minimal vs minimal-raster frameSwapped,12,116.308,124.583,129.212,132.1,139.525,128.575
+series5397,difference,minimal vs minimal-raster loaded-load,12,33.758,35.334,35.596,36.328,39.772,35.963
+series5397,difference,prod vs control first_swap_ns,12,-416.369,-43.499,2.538,17.562,121.394,-49.846
+series5397,difference,prod vs control response_ns,12,-448.731,-44.327,3.719,17.941,123.233,-51.967
+series5397,difference,full vs control first_swap_ns,12,-442.089,-80.828,-1.056,19.458,27.695,-65.38
+series5397,difference,full vs control response_ns,12,-475.221,-81.858,-2.201,18.338,26.177,-68.497
+series5397,difference,child10000 vs child0 frameSwapped,12,-136.82,-51.912,-5.24,15.941,460.119,20.141
+series5397,difference,child10000 vs child0 first_swap_ns,12,-136.83,-51.913,-5.243,15.945,460.119,20.141
+series5397,difference,child10000 vs child0 response_ns,12,205.504,248.787,334.852,392.589,814.231,360.873
+series5397,difference,child10000 vs child0 loaded-load,12,-113.939,-30.625,-1.157,25.409,177.873,3.004
+series5397,difference,child10000 vs child0 journalDone-journal,12,-0.008,0.0,0.001,0.006,0.046,0.007
+series5397,difference,child10000 vs child0 entries-collect,12,12.393,12.645,12.835,13.5,14.243,13.089
+series5397,difference,child10000 vs child0 restored-restore,12,-0.148,-0.094,-0.038,0.025,0.419,-0.002
+series5397,difference,full-journal vs full frameSwapped,12,-37.793,-13.792,-5.866,19.781,64.396,2.843
+series5397,difference,full-journal vs full first_swap_ns,12,-37.793,-13.793,-5.87,19.781,64.395,2.84
+series5397,difference,full-journal vs full response_ns,12,-37.992,-15.647,-1.896,21.311,78.186,4.547
+series5397,difference,full-journal vs full loaded-load,12,-34.697,-13.659,-6.284,3.34,18.162,-6.754
+series5397,difference,full-journal vs full journalDone-journal,12,-0.009,0.009,0.017,0.022,0.053,0.017
+series5397,difference,full-journal vs full entries-collect,12,-0.019,-0.011,0.001,0.011,0.228,0.017
+series5397,difference,full-journal vs full restored-restore,12,-0.212,-0.047,-0.003,0.028,0.088,-0.02
+series5397,difference,full-pending vs full frameSwapped,12,-71.544,-6.253,7.261,31.494,92.977,11.959
+series5397,difference,full-pending vs full first_swap_ns,12,-71.542,-6.256,7.265,31.5,92.972,11.961
+series5397,difference,full-pending vs full response_ns,12,-72.758,-7.823,6.798,32.273,144.889,18.657
+series5397,difference,full-pending vs full loaded-load,12,-57.087,-2.561,-0.044,13.52,34.285,-0.135
+series5397,difference,full-pending vs full journalDone-journal,12,0.031,0.034,0.036,0.051,0.074,0.044
+series5397,difference,full-pending vs full entries-collect,12,-0.012,-0.003,0.005,0.017,0.419,0.04
+series5397,difference,full-pending vs full restored-restore,12,-0.096,0.065,0.096,0.148,1.169,0.172
+series5397,difference,full-saved vs full frameSwapped,12,-54.387,-18.88,18.731,32.288,54.51,7.92
+series5397,difference,full-saved vs full first_swap_ns,12,-54.386,-18.882,18.724,32.287,54.51,7.919
+series5397,difference,full-saved vs full response_ns,12,-37.27,-3.417,34.914,48.121,72.821,23.364
+series5397,difference,full-saved vs full loaded-load,12,-45.018,-17.493,6.229,12.789,32.504,-1.869
+series5397,difference,full-saved vs full journalDone-journal,12,-0.02,-0.007,-0.0,0.006,0.015,-0.001
+series5397,difference,full-saved vs full entries-collect,12,-0.018,0.001,0.013,0.031,0.057,0.016
+series5397,difference,full-saved vs full restored-restore,12,-0.056,-0.009,0.041,0.072,0.27,0.051
+series5397,difference,full-rows vs full frameSwapped,12,-46.464,-5.073,12.636,30.13,41.471,8.451
+series5397,difference,full-rows vs full first_swap_ns,12,-46.466,-5.073,12.636,30.13,41.468,8.449
+series5397,difference,full-rows vs full response_ns,12,7.07,49.019,64.889,80.351,89.018,60.721
+series5397,difference,full-rows vs full loaded-load,12,-44.927,-17.076,-3.905,16.906,21.723,-3.064
+series5397,difference,full-rows vs full journalDone-journal,12,-0.013,-0.009,-0.003,0.003,0.17,0.013
+series5397,difference,full-rows vs full entries-collect,12,2.646,2.668,2.772,3.094,3.749,2.905
+series5397,difference,full-rows vs full restored-restore,12,-0.069,-0.045,-0.009,0.019,0.192,0.0
+extra5398,share,frameSwapped,12,142.649,147.697,151.456,154.826,169.716,152.811
+extra5398,share,second-request,12,48.868,49.195,50.983,52.338,54.566,51.092
+extra5398,full,loader,12,15.925,16.587,16.997,18.07,19.116,17.342
+extra5398,full,main,12,16.817,17.505,17.868,18.989,20.429,18.303
+extra5398,full,main-loader,12,0.859,0.875,0.892,1.034,1.312,0.962
+extra5398,full,preflight-main,12,0.054,0.055,0.057,0.061,0.083,0.062
+extra5398,full,pools-preflight,12,0.115,0.118,0.122,0.13,0.18,0.132
+extra5398,full,runtime-pools,12,0.076,0.08,0.082,0.091,0.114,0.087
+extra5398,full,storage-runtime,12,0.241,0.245,0.262,0.277,0.316,0.265
+extra5398,full,desktop-storage,12,0.007,0.008,0.009,0.011,0.017,0.01
+extra5398,full,profile-desktop,12,0.044,0.047,0.05,0.056,0.067,0.052
+extra5398,full,network-profile,12,0.012,0.013,0.015,0.017,0.021,0.015
+extra5398,full,bind-network,12,0.039,0.04,0.042,0.048,0.057,0.044
+extra5398,full,views-bind,12,0.006,0.007,0.008,0.01,0.012,0.009
+extra5398,full,viewsWorker-views,12,0.082,0.086,0.09,0.095,0.102,0.091
+extra5398,full,viewsDone-views,12,0.158,0.161,0.165,0.167,0.18,0.166
+extra5398,full,viewsDone-viewsWorker,12,0.061,0.072,0.073,0.078,0.092,0.075
+extra5398,full,qt-viewsDone,12,0.024,0.026,0.027,0.03,0.048,0.03
+extra5398,full,qt-main,12,0.799,0.808,0.847,0.889,1.07,0.872
+extra5398,full,engine-qt,12,1.787,1.877,1.918,2.109,2.91,2.078
+extra5398,full,bridge-engine,12,1.585,1.642,1.668,1.769,1.936,1.716
+extra5398,full,native-bridge,12,0.006,0.006,0.007,0.007,0.007,0.006
+extra5398,full,preferences-native,12,0.685,0.707,0.746,0.806,0.834,0.755
+extra5398,full,load-native,12,0.726,0.749,0.792,0.857,0.893,0.803
+extra5398,full,load,12,22.104,22.585,23.749,24.297,27.226,23.778
+extra5398,full,load-bridge,12,0.732,0.756,0.799,0.864,0.9,0.809
+extra5398,full,fontsDone-fonts,12,52.643,54.945,56.313,57.713,58.558,56.146
+extra5398,full,configReady-configWorker,11,348.891,354.004,354.942,373.562,380.253,362.789
+extra5398,full,configReady-loaded,12,2.336,2.392,2.548,2.647,2.964,2.551
+extra5398,full,show-load,12,337.095,347.874,350.164,367.543,375.018,355.924
+extra5398,full,root-show,12,2.344,2.467,2.527,2.591,2.844,2.553
+extra5398,full,loaded-load,12,339.565,350.416,352.572,370.154,377.598,358.491
+extra5398,full,exec-loaded,12,0.008,0.008,0.008,0.008,0.009,0.008
+extra5398,full,loaded,12,364.499,373.281,375.994,396.546,399.913,382.269
+extra5398,full,eglInited-eglInit,12,0.627,0.64,0.656,0.67,0.761,0.664
+extra5398,full,ctxSum,12,8.697,8.984,9.777,10.759,12.817,10.017
+extra5398,full,currentDone-current,12,31.441,34.398,35.861,36.798,43.786,35.913
+extra5398,full,sceneGraphInitialized-loaded,12,88.536,92.687,96.263,99.989,104.031,96.23
+extra5398,full,sceneGraphInitialized-exec,12,88.528,92.679,96.254,99.98,104.023,96.222
+extra5398,full,beforeSynchronizing-sceneGraphInitialized,12,0.048,0.049,0.05,0.054,0.059,0.052
+extra5398,full,beforeRendering-beforeSynchronizing,12,32.542,35.905,37.233,38.718,43.329,37.383
+extra5398,full,afterRendering-beforeRendering,12,18.946,19.24,19.505,20.141,22.837,19.929
+extra5398,full,frameSwapped-afterRendering,12,26.458,27.553,28.327,30.345,32.124,28.888
+extra5398,full,frameSwapped,12,540.442,551.831,558.165,580.798,593.125,564.751
+extra5398,full,frameSwapped-loaded,12,168.584,177.778,182.589,188.103,195.354,182.482
+extra5398,full,frameSwapped-sceneGraphInitialized,12,80.048,82.341,84.642,89.828,94.281,86.252
+extra5398,full,first_swap_ns,12,540.455,551.844,558.178,580.817,593.137,564.766
+extra5398,full,beginListing-frameSwapped,12,6.14,6.474,6.668,6.941,7.717,6.729
+extra5398,full,mount-beginListing,12,11.971,12.592,12.995,13.178,14.812,13.016
+extra5398,full,mountDone-mount,12,0.028,0.031,0.033,0.038,0.041,0.034
+extra5398,full,entries-collect,12,0.079,0.089,0.094,0.107,0.112,0.097
+extra5398,full,entries-beginListing,12,12.121,12.738,13.112,13.318,14.938,13.151
+extra5398,full,finishListing-entries,12,25.762,26.827,27.08,27.73,28.413,27.164
+extra5398,full,finishListing-beginListing,12,39.086,39.782,40.195,40.563,42.979,40.315
+extra5398,full,afterFrame-frameSwapped,12,43.953,44.758,45.089,45.489,47.722,45.286
+extra5398,full,cleanup-afterFrame,12,0.054,0.075,0.101,0.115,0.127,0.095
+extra5398,full,journalDone-journal,12,0.024,0.028,0.033,0.038,0.046,0.033
+extra5398,full,cleanupDone-cleanup,12,0.186,0.229,0.26,0.283,0.338,0.258
+extra5398,full,restored-restore,12,0.058,0.183,0.215,0.241,0.288,0.203
+extra5398,full,restored-afterFrame,12,0.297,0.398,0.405,0.446,0.476,0.409
+extra5398,full,finishListing-restored,12,0.829,1.204,1.411,1.528,1.856,1.349
+extra5398,full,response_ns-finishListing,12,62.11,62.74,62.912,63.123,63.497,62.923
+extra5398,full,ready-frameSwapped,12,78.149,79.75,80.186,80.964,85.919,80.74
+extra5398,full,input_ns-ready,12,0.904,1.001,1.173,1.225,1.707,1.167
+extra5398,full,response_ns-input_ns,12,25.266,27.878,28.311,28.755,29.611,28.061
+extra5398,full,response_ns-frameSwapped,12,108.723,109.512,109.796,110.12,112.457,109.968
+extra5398,full,response_ns,12,650.091,661.871,667.988,690.163,705.582,674.719
+extra5398,full,ready,12,620.028,632.386,639.637,660.397,679.044,645.492
+extra5398,full-history,frameSwapped,12,529.647,547.915,564.977,576.842,625.799,567.101
+extra5398,full-history,first_swap_ns,12,529.658,547.928,564.989,576.854,625.817,567.114
+extra5398,full-history,entries-collect,12,0.084,0.089,0.097,0.099,0.142,0.099
+extra5398,full-history,journalDone-journal,12,1.148,1.225,1.296,1.339,1.53,1.298
+extra5398,full-history,restored-afterFrame,12,1.479,1.521,1.567,1.686,1.86,1.604
+extra5398,full-history,response_ns,12,638.947,658.328,675.757,688.732,739.362,677.727
+extra5398,lean,frameSwapped,12,145.465,150.52,153.184,155.304,168.047,154.006
+extra5398,difference,full-history vs full frameSwapped,12,-62.302,-22.806,4.387,35.796,59.986,2.349
+extra5398,difference,full-history vs full first_swap_ns,12,-62.3,-22.809,4.387,35.795,59.988,2.348
+extra5398,difference,full-history vs full response_ns,12,-66.635,-23.533,4.244,38.268,59.984,3.008
+extra5398,difference,full-history vs full loaded-load,12,-44.502,-13.737,8.009,23.957,32.012,2.527
+extra5398,difference,full-history vs full journalDone-journal,12,1.12,1.192,1.261,1.312,1.491,1.265
+extra5398,difference,full-history vs full entries-collect,12,-0.011,-0.009,-0.001,0.006,0.035,0.002
+extra5398,difference,full-history vs full restored-restore,12,0.998,1.116,1.181,1.272,1.335,1.186
+detail5399,child10000,loader,12,16.917,17.57,18.01,18.714,20.11,18.199
+detail5399,child10000,main,12,17.782,18.445,18.928,19.633,21.244,19.117
+detail5399,child10000,main-loader,12,0.856,0.874,0.882,0.931,1.135,0.917
+detail5399,child10000,preflight-main,12,0.053,0.056,0.059,0.061,0.155,0.067
+detail5399,child10000,pools-preflight,12,0.03,0.033,0.036,0.037,0.04,0.035
+detail5399,child10000,runtime-pools,12,0.075,0.078,0.081,0.085,0.114,0.084
+detail5399,child10000,storage-runtime,12,0.231,0.249,0.258,0.271,0.352,0.267
+detail5399,child10000,desktop-storage,12,0.008,0.009,0.011,0.013,0.015,0.011
+detail5399,child10000,profile-desktop,12,0.038,0.039,0.043,0.048,0.052,0.044
+detail5399,child10000,network-profile,12,0.008,0.01,0.01,0.011,0.012,0.01
+detail5399,child10000,bind-network,12,0.038,0.04,0.041,0.043,0.052,0.043
+detail5399,child10000,views-bind,12,0.007,0.008,0.01,0.011,0.012,0.01
+detail5399,child10000,viewsWorker-views,12,0.075,0.081,0.083,0.094,0.112,0.089
+detail5399,child10000,viewsDone-views,12,0.14,0.144,0.152,0.159,0.184,0.155
+detail5399,child10000,viewsDone-viewsWorker,12,0.062,0.065,0.066,0.067,0.071,0.066
+detail5399,child10000,qt-viewsDone,12,0.022,0.024,0.026,0.03,0.041,0.028
+detail5399,child10000,qt-main,12,0.667,0.703,0.731,0.791,0.915,0.753
+detail5399,child10000,engine-qt,12,1.803,1.827,1.929,2.058,2.299,1.966
+detail5399,child10000,bridge-engine,12,1.499,1.57,1.632,1.691,2.201,1.67
+detail5399,child10000,native-bridge,12,0.006,0.006,0.007,0.009,0.012,0.008
+detail5399,child10000,preferences-native,12,0.662,0.695,0.717,0.77,0.848,0.739
+detail5399,child10000,load-native,12,0.705,0.749,0.778,0.832,0.897,0.791
+detail5399,child10000,load,12,22.985,23.583,24.163,24.744,26.439,24.305
+detail5399,child10000,load-bridge,12,0.711,0.755,0.785,0.841,0.905,0.799
+detail5399,child10000,fontsDone-fonts,12,55.059,56.384,57.721,59.808,64.441,58.347
+detail5399,child10000,configReady-configWorker,10,339.858,345.205,353.261,358.311,394.741,356.127
+detail5399,child10000,configReady-loaded,12,2.341,2.437,2.478,2.498,2.943,2.516
+detail5399,child10000,show-load,12,334.876,343.402,348.435,356.123,389.488,351.994
+detail5399,child10000,root-show,12,2.278,2.366,2.445,2.481,2.53,2.42
+detail5399,child10000,loaded-load,12,337.369,345.817,350.786,358.568,392.033,354.429
+detail5399,child10000,exec-loaded,12,0.007,0.008,0.008,0.008,0.01,0.008
+detail5399,child10000,loaded,12,362.026,369.039,375.232,383.073,416.831,378.734
+detail5399,child10000,eglInited-eglInit,12,0.626,0.663,0.686,0.71,1.048,0.724
+detail5399,child10000,ctxSum,12,8.688,8.82,8.925,9.036,9.868,9.044
+detail5399,child10000,currentDone-current,12,29.944,30.47,30.727,31.106,33.456,30.995
+detail5399,child10000,sceneGraphInitialized-loaded,12,80.217,81.381,81.817,82.691,87.562,82.292
+detail5399,child10000,sceneGraphInitialized-exec,12,80.209,81.373,81.809,82.683,87.554,82.283
+detail5399,child10000,beforeSynchronizing-sceneGraphInitialized,12,0.048,0.053,0.057,0.062,0.072,0.058
+detail5399,child10000,beforeRendering-beforeSynchronizing,12,32.979,37.221,38.337,42.048,46.335,39.364
+detail5399,child10000,afterRendering-beforeRendering,12,68.253,69.088,70.779,72.066,74.704,70.818
+detail5399,child10000,frameSwapped-afterRendering,12,25.778,28.293,30.246,30.921,36.587,30.318
+detail5399,child10000,frameSwapped,12,577.191,585.698,597.893,611.615,656.103,601.585
+detail5399,child10000,frameSwapped-loaded,12,214.015,217.785,220.951,225.933,239.272,222.85
+detail5399,child10000,frameSwapped-sceneGraphInitialized,12,130.979,135.997,139.49,144.451,151.709,140.559
+detail5399,child10000,first_swap_ns,12,577.191,585.699,597.887,611.613,656.101,601.583
+detail5399,child10000,beginListing-frameSwapped,12,2.998,3.136,3.304,3.711,4.295,3.449
+detail5399,child10000,mount-beginListing,12,9.657,9.832,9.954,10.378,11.306,10.181
+detail5399,child10000,mountDone-mount,12,0.45,0.464,0.49,0.551,0.654,0.52
+detail5399,child10000,entries-collect,12,12.195,12.619,12.926,13.624,15.157,13.173
+detail5399,child10000,entries-beginListing,12,22.796,23.126,23.468,24.239,27.076,23.882
+detail5399,child10000,steps,12,10,10.0,10.0,10.0,10,10
+detail5399,child10000,gap,12,16.744,16.896,17.126,32.564,32.782,23.466
+detail5399,child10000,batch-entries,12,0.687,0.865,0.922,0.959,1.276,0.925
+detail5399,child10000,last-batch,12,215.826,220.367,225.884,313.9,318.669,260.081
+detail5399,child10000,batchTail,12,16.233,16.412,25.24,47.245,48.481,30.914
+detail5399,child10000,finishListing-entries,12,233.186,238.22,250.041,362.068,366.313,291.92
+detail5399,child10000,finishListing-beginListing,12,256.394,261.246,275.637,386.864,389.609,315.802
+detail5399,child10000,afterFrame-frameSwapped,12,59.84,61.959,62.586,63.475,65.879,62.723
+detail5399,child10000,cleanup-afterFrame,12,0.048,0.058,0.091,0.105,0.139,0.086
+detail5399,child10000,journalDone-journal,12,0.02,0.028,0.031,0.037,0.058,0.034
+detail5399,child10000,cleanupDone-cleanup,12,0.082,0.214,0.221,0.243,0.26,0.215
+detail5399,child10000,restored-restore,12,0.01,0.166,0.187,0.207,0.239,0.17
+detail5399,child10000,restored-afterFrame,12,0.175,0.348,0.368,0.376,0.459,0.356
+detail5399,child10000,finishListing-restored,12,196.9,201.689,214.237,327.402,331.051,256.172
+detail5399,child10000,response_ns-finishListing,12,80.454,80.797,81.53,83.005,84.541,81.98
+detail5399,child10000,response_ns-frameSwapped,12,344.712,347.72,360.632,471.503,474.069,401.231
+detail5399,child10000,response_ns,12,927.854,958.826,984.215,1053.604,1085.535,1002.816
+qstage5401,full,loader,12,16.138,16.268,17.559,18.363,24.367,17.938
+qstage5401,full,main,12,16.986,17.16,18.443,19.267,25.56,18.843
+qstage5401,full,main-loader,12,0.833,0.856,0.891,0.907,1.193,0.905
+qstage5401,full,preflight-main,12,0.053,0.057,0.058,0.059,0.106,0.063
+qstage5401,full,pools-preflight,12,0.114,0.117,0.119,0.127,0.157,0.126
+qstage5401,full,runtime-pools,12,0.073,0.08,0.081,0.084,0.105,0.084
+qstage5401,full,storage-runtime,12,0.236,0.243,0.258,0.28,0.377,0.27
+qstage5401,full,desktop-storage,12,0.009,0.011,0.011,0.013,0.015,0.012
+qstage5401,full,profile-desktop,12,0.042,0.045,0.048,0.058,0.071,0.052
+qstage5401,full,network-profile,12,0.011,0.013,0.014,0.016,0.02,0.014
+qstage5401,full,bind-network,12,0.04,0.041,0.042,0.046,0.056,0.044
+qstage5401,full,views-bind,12,0.006,0.007,0.008,0.01,0.014,0.009
+qstage5401,full,viewsWorker-views,12,0.081,0.089,0.092,0.098,0.117,0.095
+qstage5401,full,viewsDone-views,12,0.138,0.163,0.168,0.177,0.189,0.169
+qstage5401,full,viewsDone-viewsWorker,12,0.057,0.07,0.076,0.077,0.086,0.074
+qstage5401,full,qt-viewsDone,12,0.023,0.027,0.029,0.034,0.047,0.031
+qstage5401,full,qt-main,12,0.793,0.803,0.847,0.907,1.084,0.874
+qstage5401,full,engine-qt,12,1.809,1.879,2.103,2.175,2.952,2.151
+qstage5401,full,bridge-engine,12,1.568,1.648,1.804,1.939,2.408,1.848
+qstage5401,full,native-bridge,12,0.006,0.006,0.007,0.008,0.009,0.007
+qstage5401,full,preferences-native,12,0.715,0.722,0.748,0.782,1.212,0.789
+qstage5401,full,load-native,12,0.754,0.779,0.798,0.829,1.277,0.84
+qstage5401,full,load,12,22.028,23.067,23.77,25.383,32.87,24.563
+qstage5401,full,load-bridge,12,0.76,0.785,0.806,0.837,1.285,0.848
+qstage5401,full,fontsDone-fonts,12,54.236,57.434,61.767,62.763,88.453,62.229
+qstage5401,full,configReady-configWorker,11,337.541,350.802,360.845,376.609,395.207,364.025
+qstage5401,full,configReady-loaded,12,2.334,2.391,2.455,2.519,2.759,2.473
+qstage5401,full,show-load,12,332.781,346.559,353.429,370.66,389.376,358.252
+qstage5401,full,root-show,12,2.289,2.492,2.589,2.849,3.34,2.68
+qstage5401,full,loaded-load,12,335.199,349.132,356.203,373.062,392.437,360.949
+qstage5401,full,exec-loaded,12,0.007,0.008,0.008,0.008,0.014,0.008
+qstage5401,full,loaded,12,358.104,374.317,378.932,400.371,415.558,385.512
+qstage5401,full,eglInited-eglInit,12,0.627,0.651,0.682,0.706,0.887,0.708
+qstage5401,full,ctxSum,12,8.612,9.243,10.054,10.875,11.543,10.032
+qstage5401,full,currentDone-current,12,30.952,33.395,35.648,36.865,37.429,34.98
+qstage5401,full,sceneGraphInitialized-loaded,12,85.443,92.61,96.786,101.656,107.464,96.542
+qstage5401,full,sceneGraphInitialized-exec,12,85.435,92.603,96.779,101.648,107.45,96.534
+qstage5401,full,beforeSynchronizing-sceneGraphInitialized,12,0.046,0.051,0.052,0.056,0.071,0.054
+qstage5401,full,beforeRendering-beforeSynchronizing,12,34.224,36.098,38.451,42.383,59.795,41.616
+qstage5401,full,afterRendering-beforeRendering,12,18.794,19.359,20.09,20.471,21.686,20.064
+qstage5401,full,frameSwapped-afterRendering,12,26.096,27.136,28.544,30.58,34.297,29.256
+qstage5401,full,frameSwapped,12,544.914,555.848,562.529,579.236,633.77,573.044
+qstage5401,full,frameSwapped-loaded,12,168.56,178.376,186.568,188.064,218.212,187.533
+qstage5401,full,frameSwapped-sceneGraphInitialized,12,81.639,84.031,88.49,91.932,112.474,90.99
+qstage5401,full,first_swap_ns,12,544.924,555.859,562.539,579.256,633.778,573.057
+qstage5401,full,beginListing-frameSwapped,12,6.146,6.858,7.078,7.62,8.609,7.24
+qstage5401,full,mount-beginListing,12,12.885,13.071,13.756,13.906,15.1,13.739
+qstage5401,full,mountDone-mount,12,0.027,0.031,0.036,0.038,0.043,0.035
+qstage5401,full,entries-collect,12,0.082,0.086,0.1,0.111,0.118,0.099
+qstage5401,full,entries-beginListing,12,13.002,13.202,13.886,14.053,15.247,13.877
+qstage5401,full,finishListing-entries,12,25.028,26.627,26.79,26.988,30.121,26.982
+qstage5401,full,finishListing-beginListing,12,38.954,39.892,40.766,41.212,45.279,40.86
+qstage5401,full,afterFrame-frameSwapped,12,44.234,44.864,45.96,46.433,51.069,46.143
+qstage5401,full,cleanup-afterFrame,12,0.062,0.076,0.101,0.106,0.125,0.093
+qstage5401,full,journalDone-journal,12,0.025,0.031,0.035,0.038,0.042,0.035
+qstage5401,full,cleanupDone-cleanup,12,0.14,0.189,0.224,0.268,0.334,0.226
+qstage5401,full,restored-restore,12,0.015,0.091,0.184,0.225,0.255,0.158
+qstage5401,full,restored-afterFrame,12,0.266,0.357,0.39,0.409,0.453,0.378
+qstage5401,full,finishListing-restored,12,0.819,1.364,1.511,1.866,2.152,1.577
+qstage5401,full,response_ns-finishListing,12,61.928,62.397,62.809,63.003,64.089,62.762
+qstage5401,full,ready-frameSwapped,12,78.073,80.352,82.213,84.173,93.975,83.035
+qstage5401,full,input_ns-ready,12,0.961,1.19,1.239,1.354,1.404,1.238
+qstage5401,full,response_ns-input_ns,12,20.676,24.715,27.016,28.778,30.313,26.588
+qstage5401,full,response_ns-frameSwapped,12,109.347,109.638,110.418,111.292,115.867,110.861
+qstage5401,full,response_ns,12,654.823,666.068,673.637,688.792,749.637,683.905
+qstage5401,full,ready,12,624.834,637.412,646.67,661.353,727.745,656.079
+qstage5401,full-prime,frameSwapped,12,513.282,540.803,554.92,561.672,578.507,550.756
+qstage5401,full-prime,first_swap_ns,12,513.299,540.817,554.933,561.688,578.518,550.77
+qstage5401,full-prime,entries-collect,12,0.08,0.091,0.099,0.103,0.119,0.099
+qstage5401,full-prime,journalDone-journal,12,0.026,0.029,0.034,0.041,0.052,0.036
+qstage5401,full-prime,restored-afterFrame,12,0.347,0.363,0.376,0.394,0.417,0.379
+qstage5401,full-prime,response_ns,12,623.032,650.274,664.484,672.449,693.117,661.394
