@@ -11,7 +11,7 @@ case "$(findmnt -n -T "$(dirname "$base")" -o FSTYPE)" in
 esac
 mkdir "$base"
 export TMPDIR="$base"
-g++ -std=c++17 -shared -fPIC -o "$base/probe.so" qa/keyboard/fileview-pairs.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+g++ -std=c++17 -shared -fPIC -o "$base/probe.so" qa/keyboard/fileview-pairs.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test Qt6DBus)
 sha256sum "$app" "$preview" "$base/probe.so" > "$base/inputs.sha256"
 failed=0
 for mode in pointer keys; do
@@ -31,10 +31,13 @@ for mode in pointer keys; do
         --ro-bind "$app" /app --ro-bind "$preview" /hics-fm-preview --ro-bind "$base/probe.so" /probe.so --bind "$root" /work \
         --bind "$root/storage" /var/tmp --bind "$root/storage" /tmp --chdir /work/home \
         /usr/bin/env -i HOME=/work/home PAIR_INPUT="$mode" XDG_STATE_HOME=/work/state \
-        XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
-        PATH=/usr/bin LANG=en_US.UTF-8 TZ=UTC HICS_FM_UI_LANGUAGE=en QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app 9>&- \
+        XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_DATA_DIRS=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
+        PATH=/usr/bin LANG=en_US.UTF-8 TZ=UTC HICS_FM_UI_LANGUAGE=en QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software dbus-run-session -- env LD_PRELOAD=/probe.so /app 9>&- \
         >"$root/fileview-pairs.log" 2>&1 || { echo "fileview-pairs exited $?" >&2; tail -30 "$root/fileview-pairs.log" >&2; failed=1; continue; }
     log="$root/fileview-pairs.log"
+    if [[ $mode == keys ]]; then
+        grep -Fx "PASS hovered b preview properties and portal descriptor z" "$log"
+    fi
     if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$log" >&2 ||
        ! grep -Fx "PASS fileview-pairs $mode" "$log" ||
        ! grep '^RESULT ' "$log" > "$root/results" ||

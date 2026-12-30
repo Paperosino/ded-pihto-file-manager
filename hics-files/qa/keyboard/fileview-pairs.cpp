@@ -10,6 +10,39 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include <QtDBus>
+#include <sys/stat.h>
+
+// A separate connection forces the real Unix FD transport on the isolated bus.
+class PairPortal final : public QDBusVirtualObject {
+public:
+    int calls = 0;
+    QString introspect(const QString &) const override { return {}; }
+    bool handleMessage(const QDBusMessage &msg, const QDBusConnection &bus) override {
+        if (msg.interface() == "org.freedesktop.DBus.Properties" && msg.member() == "Get" &&
+            msg.arguments().value(0).toString() == "org.freedesktop.portal.OpenURI" &&
+            msg.arguments().value(1).toString() == "version")
+            return bus.send(msg.createReply(QVariant::fromValue(QDBusVariant(uint(3)))));
+        if (msg.interface() != "org.freedesktop.portal.OpenURI" || msg.member() != "OpenFile")
+            return false;
+        const auto args = msg.arguments();
+        const auto options = qdbus_cast<QVariantMap>(args.value(2));
+        const auto fd = args.value(1).value<QDBusUnixFileDescriptor>();
+        struct stat sent{}, expected{};
+        if (++calls != 1 || !options.value("ask").toBool() || !fd.isValid() ||
+            fstat(fd.fileDescriptor(), &sent) || stat("/work/home/z.txt", &expected) ||
+            sent.st_dev != expected.st_dev || sent.st_ino != expected.st_ino)
+            qFatal("wrong OpenFile descriptor or options");
+        auto sender = msg.service().mid(1).replace('.', '_');
+        const auto path = "/org/freedesktop/portal/desktop/request/" + sender + "/" +
+                          options.value("handle_token").toString();
+        auto response = QDBusMessage::createSignal(path, "org.freedesktop.portal.Request", "Response");
+        response << uint(1) << QVariantMap{};
+        return bus.send(msg.createReply(QVariant::fromValue(QDBusObjectPath(path)))) &&
+               bus.send(response);
+    }
+};
+
 static QQuickItem *rowAt(QQuickItem *pane, int index) {
     QQuickItem *row = nullptr;
     if (!pane || !QMetaObject::invokeMethod(pane, "itemAtIndex", qReturnArg(row),
@@ -19,6 +52,11 @@ static QQuickItem *rowAt(QQuickItem *pane, int index) {
 }
 
 static void run(QQuickWindow *w, QAbstractItemModel *model, QQuickItem *view) {
+    PairPortal portal;
+    auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "pair-portal");
+    if (!bus.registerVirtualObject("/org/freedesktop/portal/desktop", &portal) ||
+        !bus.registerService("org.freedesktop.portal.Desktop"))
+        qFatal("private portal unavailable");
     const auto input = qEnvironmentVariable("PAIR_INPUT");
     const bool keys = input == "keys";
     const auto uri = model->roleNames().key("entryUri", -1);
@@ -82,6 +120,64 @@ static void run(QQuickWindow *w, QAbstractItemModel *model, QQuickItem *view) {
     if (keys) {
         QTest::keyClick(w, Qt::Key_End);
         expect([&] { return selection() == QStringList{pair.last()}; }, "End selects only z");
+        auto *other = rowAt(pane("listViewport"), 1);
+        QTest::mouseMove(w, center(other));
+        expect([&] { return other->isUnderMouse() && selection() == QStringList{pair.last()}; },
+               "pointer over unrelated b");
+        auto *preview = w->findChild<QObject *>("quickView");
+        QTest::keyClick(w, Qt::Key_Space);
+        expect([&] {
+            auto *body = w->findChild<QQuickItem *>("quickViewText");
+            return preview && preview->property("opened").toBool() &&
+                   preview->property("entryUri").toString() == pair.last() && body &&
+                   body->isVisible() && body->property("text").toString() == "paired preview";
+        }, "list preview z not b");
+        QTest::keyClick(w, Qt::Key_Space);
+        expect([&] { return ready() && !preview->property("visible").toBool(); },
+               "Space still closes unfocused preview controls");
+        QTest::keyClick(w, Qt::Key_Space);
+        expect([&] { return preview->property("opened").toBool(); }, "preview reopened");
+        auto *slide = w->findChild<QQuickItem *>("quickSlide");
+        check(slide && slide->isVisible() && slide->isEnabled(), "slideshow available");
+        for (int i = 0; i < 32 && !slide->hasActiveFocus(); ++i)
+            QTest::keyClick(w, Qt::Key_Tab);
+        check(slide->hasActiveFocus(), "Tab to slideshow");
+        for (bool playing : {true, false}) {
+            QTest::keyClick(w, Qt::Key_Space);
+            if (!preview->property("visible").toBool() || !slide->hasActiveFocus())
+                qWarning() << "slideshow lost focus" << preview->property("visible")
+                           << slide->property("pressed") << preview->property("playing")
+                           << w->activeFocusItem();
+            expect([&] {
+                return preview->property("opened").toBool() && slide->hasActiveFocus() &&
+                       preview->property("playing").toBool() == playing &&
+                       preview->property("entryUri").toString() == pair.last();
+            }, playing ? "start slideshow" : "stop slideshow");
+        }
+        QTest::keyClick(w, Qt::Key_Escape);
+        expect([&] { return ready() && !preview->property("visible").toBool() &&
+                            other->isUnderMouse(); }, "preview returns to hovered list");
+        auto *properties = w->findChild<QObject *>("propertiesDialog");
+        auto *metadata = w->findChild<QObject *>("propertiesModel");
+        QTest::keyClick(w, Qt::Key_Return, Qt::AltModifier);
+        expect([&] {
+            return properties && metadata && properties->property("opened").toBool() &&
+                   metadata->property("requestedUri").toString() == pair.last();
+        }, "properties target z not b");
+        QTest::keyClick(w, Qt::Key_Escape);
+        expect([&] { return ready() && !properties->property("visible").toBool(); },
+               "properties focus return");
+        check(other->isUnderMouse(), "b remains under pointer");
+        auto *activation = w->findChild<QObject *>("fileActivation");
+        QTest::keyClick(w, Qt::Key_O, Qt::ControlModifier | Qt::ShiftModifier);
+        auto *otherHandler = w->findChild<QQuickItem *>("otherHandler");
+        expect([&] { return otherHandler && otherHandler->hasActiveFocus(); }, "other application");
+        QTest::keyClick(w, Qt::Key_Space);
+        expect([&] {
+            return activation && portal.calls == 1 && !activation->property("portalBusy").toBool() &&
+                   ready() && selection() == QStringList{pair.last()};
+        }, "OpenFile z with ask and focus return");
+        fprintf(stderr, "PASS hovered b preview properties and portal descriptor z\n");
         QTest::keyClick(w, Qt::Key_Up, Qt::ShiftModifier);
     } else {
         auto *list = pane("listViewport");

@@ -496,6 +496,7 @@ Dialog {
             anchors.margins: Theme.space2XL
             anchors.topMargin: Theme.spaceM
             ToolbarButton {
+                id: previousButton
                 onClicked: quickView.advance(-1, true)
                 compact: true
                 symbol: "chevron_left"
@@ -503,6 +504,7 @@ Dialog {
                 enabled: quickView.canBrowse
             }
             ToolbarButton {
+                id: slideButton
                 onClicked: quickView.playing = !quickView.playing
                 objectName: "quickSlide"
                 symbol: quickView.playing ? "pause" : "play_arrow"
@@ -512,6 +514,7 @@ Dialog {
                 enabled: quickView.canBrowse
             }
             ToolbarButton {
+                id: nextButton
                 onClicked: quickView.advance(1, true)
                 compact: true
                 symbol: "chevron_right"
@@ -533,6 +536,7 @@ Dialog {
                                                                    === "invalid_media")
             }
             ToolbarButton {
+                id: retryButton
                 onClicked: {
                     quickView.imageFailed = false;
                     quickView.stopMedia();
@@ -546,6 +550,7 @@ Dialog {
                                                                    || quickView.imageFailed)
             }
             ToolbarButton {
+                id: closeButton
                 onClicked: quickView.close()
                 objectName: "quickViewClose"
                 compact: externalAction.visible
@@ -605,7 +610,10 @@ Dialog {
         onActivated: quickView.close()
         sequence: "Space"
         autoRepeat: false
-        enabled: quickView.visible
+        // Tab puts Space under the focused button's control, including Copy image.
+        enabled: quickView.visible && !copyPreview.visualFocus && !previousButton.visualFocus
+                 && !slideButton.visualFocus && !nextButton.visualFocus && !externalAction.visualFocus
+                 && !retryButton.visualFocus && !closeButton.visualFocus
     }
     Shortcut {
         onActivated: quickView.advance(-1, false)
