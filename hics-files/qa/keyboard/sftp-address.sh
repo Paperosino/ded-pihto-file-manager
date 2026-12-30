@@ -31,7 +31,7 @@ for route in address cli; do
         XDG_DATA_HOME=/var/tmp/dpfm/peer/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
         PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
         HICS_ISOLATED_SFTP=1 HICS_SFTP_LANG=en HICS_SFTP_GUI_CASE=/work CARGO_TARGET_DIR=/ \
-        dbus-run-session -- ssh-agent -a /var/tmp/dpfm/peer/agent.sock /peer \
+        dbus-run-session -- ssh-agent -a $'/var/tmp/dpfm/peer/agent-\xff.sock' /peer \
         >"$log" 2>&1 || { tail -30 "$log" >&2; exit 1; }
     grep -Ex "verified $route sftp://127[.]0[.]0[.]1:[0-9]+/docs/ read me[.]txt 81920 286720" "$log"
     echo "PASS keyboard SFTP $route"
