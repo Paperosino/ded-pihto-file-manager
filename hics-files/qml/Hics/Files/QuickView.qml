@@ -84,19 +84,26 @@ Dialog {
     /// it. The probe and the accessibility bridge use this instead of reading focus
     /// themselves (REQ-A11Y-016).
     signal a11yOpened(bool focusInside)
-    function advance(delta, wrap) {
+    function browseTarget(delta, wrap) {
         const view = returnFocusItem;
         if (!view || !opened || !canBrowse)
-            return false;
+            return -1;
         const model = view.activeDirectoryModel;
         const tree = view.readyTreeItem;
         const count = tree ? tree.rows.length : model.count;
         const row = tree ? tree.indexOfUri(entryUri) : view.currentIndex;
-        if (row < 0)
-            return false;
+        if (row < 0 || row >= count || (!tree && model.rowUri(row) !== entryUri))
+            return -1;
         const next = wrap ? (row + delta + count) % count : row + delta;
-        if (next < 0 || next >= count)
+        return next >= 0 && next < count ? next : -1;
+    }
+    function advance(delta, wrap) {
+        const next = browseTarget(delta, wrap);
+        if (next < 0)
             return false;
+        const view = returnFocusItem;
+        const model = view.activeDirectoryModel;
+        const tree = view.readyTreeItem;
         if (tree) {
             const item = tree.rows[next];
             if (!item || !item.uri)
@@ -108,8 +115,6 @@ Dialog {
             showFor(item.name, item.uri, item.directory);
             return true;
         }
-        if (row >= count || model.rowUri(row) !== entryUri)
-            return false;
         const uri = model.rowUri(next);
         if (!uri.length)
             return false;
@@ -497,11 +502,12 @@ Dialog {
             anchors.topMargin: Theme.spaceM
             ToolbarButton {
                 id: previousButton
-                onClicked: quickView.advance(-1, true)
+                onClicked: quickView.advance(-1, false)
+                objectName: "quickViewPrevious"
                 compact: true
                 symbol: "chevron_left"
                 text: qsTranslate("GalleryView", "Previous")
-                enabled: quickView.canBrowse
+                enabled: quickView.browseTarget(-1, false) >= 0
             }
             ToolbarButton {
                 id: slideButton
@@ -515,11 +521,12 @@ Dialog {
             }
             ToolbarButton {
                 id: nextButton
-                onClicked: quickView.advance(1, true)
+                onClicked: quickView.advance(1, false)
+                objectName: "quickViewNext"
                 compact: true
                 symbol: "chevron_right"
                 text: qsTranslate("GalleryView", "Next")
-                enabled: quickView.canBrowse
+                enabled: quickView.browseTarget(1, false) >= 0
             }
             Item {
                 Layout.fillWidth: true
