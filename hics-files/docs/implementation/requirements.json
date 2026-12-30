@@ -18825,7 +18825,7 @@
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
         "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
       ],
-      "remaining": "F5 normal 1489 мс при бюджете 250 мс, 87 синхронизаций журнала."
+      "remaining": "F5 normal на ext4 SATA 1149/1154/1145 мс при бюджете 250 мс, 34 синхронизации журнала. Требуется серия 30 запусков на выделенном ext4 NVMe."
     },
     {
       "id": "REQ-PERF-173",
