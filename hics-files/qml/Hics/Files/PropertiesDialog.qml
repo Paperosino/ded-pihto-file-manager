@@ -116,16 +116,14 @@ Dialog {
         showNameBytes = false;
         usageRevealPending = false;
         octalPaste.invalidateScope();
-        octalField.clear();
-        timeSection.expanded = true;
-        securitySection.expanded = true;
-        storageSection.expanded = true;
-        additionalSection.expanded = true;
+        detailsLoader.active = true;
+        detailsLoader.item.resetFields();
         metadata.inspect(uri, name);
         open();
     }
 
     onAboutToShow: {
+        detailsLoader.active = true;
         annotationLoader.active = true;
         aclLoader.active = true;
     }
@@ -165,8 +163,25 @@ Dialog {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
     }
-    contentItem: ScrollView {
+    // Keep the model and dialog addressable from startup. Create the fields
+    // before inspect() can notify them and retain the same focus targets on reopen.
+    contentItem: Loader {
+        id: detailsLoader
+        active: false
+        sourceComponent: dialog.detailsComponent
+    }
+    readonly property Component detailsComponent: ScrollView {
         id: scroll
+        readonly property alias modeField: octalField
+        readonly property alias ownerButton: changeOwner
+        readonly property alias aclButton: editAclButton
+        function resetFields() {
+            octalField.clear();
+            timeSection.expanded = true;
+            securitySection.expanded = true;
+            storageSection.expanded = true;
+            additionalSection.expanded = true;
+        }
 
         clip: true
         contentWidth: availableWidth
@@ -1370,7 +1385,7 @@ Dialog {
     // bounded async clipboard policy.
     FilenamePastePolicy {
         id: octalPaste
-        target: octalField
+        target: detailsLoader.item?.modeField ?? null
         plainText: true
         blocked: metadata.saving
     }
@@ -1409,7 +1424,7 @@ Dialog {
                 }
             }
             metadata: metadata
-            trigger: changeOwner
+            trigger: detailsLoader.item.ownerButton
             objectName: "ownershipEditor"
         }
     }
@@ -1420,7 +1435,7 @@ Dialog {
             metadata: metadata
             progressComponent: dialog.showSaveProgress ? saveProgress : null
             hostDialog: dialog
-            returnFocusItem: editAclButton
+            returnFocusItem: detailsLoader.item.aclButton
             objectName: "aclEditor"
         }
     }
