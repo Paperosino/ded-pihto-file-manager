@@ -5929,6 +5929,10 @@ Details: %2</source>
     <context>
         <name>SearchDialog</name>
         <message>
+            <source>Search by name or folder</source>
+            <translation>Поиск по имени или папке</translation>
+        </message>
+        <message>
             <source>Stored search data for all folders will be deleted. Files and the current query will stay. Indexing pauses until the next indexed search, which rebuilds the index.</source>
             <translation>Данные поиска по всем папкам будут удалены. Файлы и текущий запрос сохранятся. Индексация приостановится до следующего поиска по индексу. Тогда индекс будет создан заново.</translation>
         </message>

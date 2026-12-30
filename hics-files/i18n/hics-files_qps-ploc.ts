@@ -5929,6 +5929,10 @@ Details: %2</source>
     <context>
         <name>SearchDialog</name>
         <message>
+            <source>Search by name or folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ƀý ńámé óŕ ƒóĺđéŕ········</translation>
+        </message>
+        <message>
             <source>Stored search data for all folders will be deleted. Files and the current query will stay. Indexing pauses until the next indexed search, which rebuilds the index.</source>
             <translation>Ĥíĉš Fíĺéš: Šţóŕéđ šéáŕĉĥ đáţá ƒóŕ áĺĺ ƒóĺđéŕš ŵíĺĺ ƀé đéĺéţéđ. Ƒíĺéš áńđ ţĥé ĉúŕŕéńţ qúéŕý ŵíĺĺ šţáý. Íńđéẋíńĝ ṕáúšéš úńţíĺ ţĥé ńéẋţ íńđéẋéđ šéáŕĉĥ, ŵĥíĉĥ ŕéƀúíĺđš ţĥé íńđéẋ.·························································</translation>
         </message>

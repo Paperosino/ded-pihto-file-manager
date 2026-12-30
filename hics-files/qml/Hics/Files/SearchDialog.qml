@@ -162,8 +162,26 @@ Dialog {
         if (focused && opened && !source.enabled && reverse.enabled)
             reverse.forceActiveFocus(Qt.OtherFocusReason);
     }
+    // Match only the displayed fields. Never interpolate a URI into a label.
+    readonly property var recentPattern: {
+        const term = recentMode ? input.text.trim() : "";
+        if (!term)
+            return null;
+        // XBEL local paths are bounded at 4096 bytes. Do not compile a pasted megabyte.
+        if (term.length > 4096)
+            return /(?!)/;
+        return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    }
+    function markedFolder(folder, match) {
+        function plain(value) {
+            return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+        const end = match.index + match[0].length;
+        return plain(folder.slice(0, match.index)) + "<b><u>" + plain(match[0])
+                + "</u></b>" + plain(folder.slice(end));
+    }
     function pick(hit) {
-        if (search.busy || !hit)
+        if (search.busy || !hit || (recentMode && input.inputMethodComposing))
             return;
         if (recentMode) {
             unavailable = false;
@@ -392,6 +410,17 @@ Dialog {
         TextField {
             id: input
             Keys.onPressed: event => {
+                if (dialog.recentMode && !input.inputMethodComposing && !event.modifiers
+                        && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
+                    event.accepted = true;
+                    if (results.count) {
+                        const step = event.key === Qt.Key_Down ? 1 : -1;
+                        results.currentIndex = Math.max(0, Math.min(results.count - 1,
+                                                                    results.currentIndex + step));
+                        results.positionViewAtIndex(results.currentIndex, ListView.Contain);
+                    }
+                    return;
+                }
                 if (event.key === Qt.Key_S && event.modifiers === Qt.ControlModifier
                         && saveAction.visible && saveAction.enabled) {
                     event.accepted = true;
@@ -401,7 +430,7 @@ Dialog {
             }
             onTextChanged: dialog.restart()
             onInputMethodComposingChanged: dialog.restart()
-            onAccepted: dialog.recentMode ? dialog.pick(results.model[0]) : dialog.submit()
+            onAccepted: dialog.recentMode ? dialog.pick(results.model[results.currentIndex]) : dialog.submit()
             visible: !dialog.branchMode
             readOnly: dialog.loadingDefinition
             objectName: "searchQuery"
@@ -416,7 +445,8 @@ Dialog {
             rightPadding: Theme.padXL
             color: Theme.onSurface
             placeholderTextColor: Theme.onSurfaceVariant
-            placeholderText: dialog.fullText ? qsTr("Search for words in files") : qsTr(
+            placeholderText: dialog.recentMode ? qsTr("Search by name or folder") :
+                             dialog.fullText ? qsTr("Search for words in files") : qsTr(
                                                    "Search by name")
             Accessible.name: placeholderText
             font.family: Theme.fontFamily
@@ -745,16 +775,28 @@ Dialog {
                     const rows = dialog.recentMode && excluded.size ? all.filter(row => !excluded.has(
                                                                                             row.uri)) :
                                                                       all;
-                    if (!dialog.recentMode || !input.text.trim())
-                        return rows;
-                    const needle = input.text.trim().toLocaleLowerCase();
-                    return rows.filter(row => row.name.toLocaleLowerCase().includes(needle));
+                    const pattern = dialog.recentPattern;
+                    return pattern ? rows.filter(row => pattern.test(row.name)
+                                                 || pattern.test(row.folder)) : rows;
+                }
+                onModelChanged: {
+                    if (dialog.recentMode) {
+                        currentIndex = model.length ? 0 : -1;
+                        positionViewAtBeginning();
+                    }
                 }
                 ScrollBar.vertical: ScrollBar {}
                 delegate: ItemDelegate {
                     id: hit
                     required property var modelData
                     required property int index
+                    readonly property var folderMatch: dialog.recentPattern
+                                                        ? dialog.recentPattern.exec(modelData.folder) : null
+                    readonly property string parentText: folderMatch
+                                                         ? dialog.markedFolder(modelData.folder, folderMatch)
+                                                         : modelData.folder
+                    onActiveFocusChanged: if (activeFocus && dialog.recentMode)
+                                              results.currentIndex = index
                     readonly property string origin: dialog.recentMode ? qsTr("Recent files") :
                                                                          modelData.provider || (
                                                                              dialog.report.indexed
@@ -888,10 +930,11 @@ Dialog {
                                 objectName: "stackedParent"
                                 visible: !dialog.branchMode && !dialog.pathColumn
                                 Layout.fillWidth: true
-                                text: hit.modelData.folder
+                                text: hit.parentText
                                 color: Theme.onSurfaceVariant
-                                textFormat: Text.PlainText
-                                elide: Text.ElideMiddle
+                                textFormat: hit.folderMatch ? Text.StyledText : Text.PlainText
+                                wrapMode: hit.folderMatch ? Text.WrapAnywhere : Text.NoWrap
+                                elide: hit.folderMatch ? Text.ElideNone : Text.ElideMiddle
                                 font.family: Theme.fontFamily
                             }
                         }
@@ -901,16 +944,17 @@ Dialog {
                             visible: !dialog.branchMode && dialog.pathColumn
                             Layout.preferredWidth: hit.width * 0.36
                             Layout.minimumWidth: 0
-                            text: hit.modelData.folder
-                            textFormat: Text.PlainText
-                            elide: Text.ElideMiddle
+                            text: hit.parentText
+                            textFormat: hit.folderMatch ? Text.StyledText : Text.PlainText
+                            wrapMode: hit.folderMatch ? Text.WrapAnywhere : Text.NoWrap
+                            elide: hit.folderMatch ? Text.ElideNone : Text.ElideMiddle
                             font.family: Theme.fontFamily
                             color: Theme.onSurfaceVariant
                             MetadataTip {
                                 limitLines: false
                                 visible: resultFolderLabel.visible && (resultFolderLabel.truncated && (parentHover.hovered || hit.activeFocus
                                              || (results.activeFocus && hit.ListView.isCurrentItem)))
-                                text: resultFolderLabel.text
+                                text: hit.modelData.folder
                             }
                             HoverHandler {
                                 id: parentHover
@@ -1090,7 +1134,7 @@ Dialog {
             if (!result) {
                 dialog.unavailable = true;
                 dialog.unavailableUris = dialog.unavailableUris.concat([dialog.resolvingUri]);
-                results.currentIndex = -1;
+                results.currentIndex = results.count ? 0 : -1;
                 return;
             }
             const view = dialog.owner;
@@ -1107,7 +1151,7 @@ Dialog {
     }
     Connections {
         function onSnapshotChanged() {
-            results.currentIndex = 0;
+            results.currentIndex = results.count ? 0 : -1;
             results.positionViewAtBeginning();
         }
         target: search

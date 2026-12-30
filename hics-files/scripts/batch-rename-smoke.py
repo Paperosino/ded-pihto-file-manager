@@ -191,7 +191,9 @@ try:
         print('PASS: S3 paging, prefix, preview and download')
     elif a.flow == 'recent':
         xbel = private['data'] / 'recently-used.xbel'
-        data = (f'<xbel><bookmark href="{(home / "b.txt").as_uri()}"/>'
+        # Down moves from the initially highlighted first row to the second.
+        # Missing must be second so Enter cannot silently pick the first.
+        data = (f'<xbel><bookmark href="{(home / "b.txt").as_uri()}" modified="2026-11-02T00:00:00Z"/>'
                 f'<bookmark href="{(home / "missing.txt").as_uri()}" modified="2026-11-01T00:00:00Z"/>'
                 '<bookmark href="file:///unfinished">').encode()
         xbel.write_bytes(data)

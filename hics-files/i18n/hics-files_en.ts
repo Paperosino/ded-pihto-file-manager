@@ -5893,6 +5893,10 @@ Details: %2</translation>
     <context>
         <name>SearchDialog</name>
         <message>
+            <source>Search by name or folder</source>
+            <translation>Search by name or folder</translation>
+        </message>
+        <message>
             <source>Stored search data for all folders will be deleted. Files and the current query will stay. Indexing pauses until the next indexed search, which rebuilds the index.</source>
             <translation>Stored search data for all folders will be deleted. Files and the current query will stay. Indexing pauses until the next indexed search, which rebuilds the index.</translation>
         </message>
