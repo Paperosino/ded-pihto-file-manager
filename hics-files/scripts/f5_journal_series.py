@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
+import struct
 import subprocess
 import tempfile
 
@@ -47,16 +49,33 @@ def wayland_sample(log, scale, qt, mode):
     return row
 
 
-def metadata(binary, directory):
+def compositor(display_socket):
+    # WAYLAND_DISPLAY may point at a nested compositor while hyprctl still
+    # targets the host. Bind the version to the listener actually serving Qt.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+        peer.settimeout(3)
+        peer.connect(str(display_socket))
+        creds = peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+    pid, uid, _ = struct.unpack("3i", creds)
+    instances = json.loads(output("hyprctl", "instances", "-j"))
+    matches = [row for row in instances if row["pid"] == pid]
+    if pid <= 0 or uid != os.getuid() or len(matches) != 1:
+        raise ValueError("Wayland listener is not a unique local Hyprland instance")
+    signature = matches[0]["instance"]
+    version = re.search(r"(?m)^Hyprland\s+v?(\d+\.\d+\.\d+)\b",
+                        output("hyprctl", "-i", signature, "version"))
+    if not version:
+        raise ValueError("cannot identify the running Hyprland version")
+    return dict(hyprland=version[1], compositor_pid=pid, socket_inode=display_socket.stat().st_ino)
+
+
+def metadata(binary, directory, display_socket):
     env = environment(directory)
     if env["dirty"] or env["fs"] not in ("ext4", "btrfs"):
         raise ValueError("need a clean revision and ext4 or btrfs fixture directory")
-    version = re.search(r"(?m)^Hyprland\s+v?(\d+\.\d+\.\d+)\b", output("hyprctl", "version"))
-    if not version:
-        raise ValueError("cannot identify the running Hyprland version")
     with binary.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    return dict(env, hyprland=version[1], binary_sha256=digest)
+    return dict(env, **compositor(display_socket), binary_sha256=digest)
 
 
 def summarize(before, after, samples):
@@ -76,14 +95,15 @@ def summarize(before, after, samples):
 
 def collect(binary, directory, scale, mode):
     inventory(SPEC.read_text())
-    socket = Path(os.environ["XDG_RUNTIME_DIR"]) / os.environ["WAYLAND_DISPLAY"]
-    if not socket.is_absolute() or not socket.is_socket():
+    display_socket = Path(os.environ["XDG_RUNTIME_DIR"]) / os.environ["WAYLAND_DISPLAY"]
+    if not display_socket.is_absolute() or not display_socket.is_socket():
         raise ValueError("missing active Wayland session")
-    before = metadata(binary, directory.parent)
+    before = metadata(binary, directory.parent, display_socket)
     directory.mkdir(mode=0o700)
     (directory / "environment.json").write_text(json.dumps(before, indent=2)+"\n")
-    env = dict(os.environ, HICS_F5_WAYLAND_SOCKET=str(socket), HICS_F5_SCALE=scale,
+    env = dict(os.environ, HICS_F5_WAYLAND_SOCKET=str(display_socket), HICS_F5_SCALE=scale,
                TMPDIR=str(directory))
+    session = {key: before[key] for key in ("hyprland", "compositor_pid", "socket_inode")}
     samples = []
     # layout.sh forwards this switch to the probe before starting Qt.
     # A diagnostic run also waits for the destination model to settle.
@@ -96,6 +116,8 @@ def collect(binary, directory, scale, mode):
                 subprocess.run(["bash", "qa/folder-state/layout.sh", binary, fixture, "profile-normal"],
                                cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT,
                                timeout=420, check=True)
+            if compositor(display_socket) != session:
+                raise ValueError("Wayland listener changed during F5 measurement")
             text = log.read_text()
             row = wayland_sample(text, scale, before["qt"], mode)
             journal = fixture / "bench/state/hics-fm/undo.jsonl"
@@ -106,7 +128,7 @@ def collect(binary, directory, scale, mode):
             (directory / f"{label}.json").write_text(json.dumps(row, indent=2)+"\n")
             if label != "warmup":
                 samples.append(row)
-    report = summarize(before, metadata(binary, directory), samples)
+    report = summarize(before, metadata(binary, directory, display_socket), samples)
     (directory / "series.json").write_text(json.dumps(report, indent=2, ensure_ascii=False)+"\n")
     print(before["sha"], before["fs"], scale, "median_ms", report["median_ms"],
           "p95_ms", report["p95_ms"], "budget_ms", report["budget_ms"])

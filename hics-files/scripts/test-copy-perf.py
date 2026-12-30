@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise F5 evidence and exact median regression boundary."""
 import copy
+import os
+import socket
 import subprocess
 import sys
 import unittest
@@ -280,6 +282,25 @@ class Gate(unittest.TestCase):
         rows[2]["display"] = observed | {"refresh_millihertz": 120000}
         with self.assertRaises(ValueError):
             summarize(env, env, rows)
+
+    def test_f5_version_follows_wayland_listener(self):
+        from f5_journal_series import compositor
+        with TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as server:
+            path = Path(tmp) / "wl"
+            server.bind(str(path))
+            server.listen(4)
+            nested = dict(instance="nested", pid=os.getpid())
+            host = dict(instance="host", pid=os.getpid()+1)
+            with patch("f5_journal_series.output", side_effect=[
+                json.dumps([host, nested]), "Hyprland 0.56.2 built from branch v0.56.2"
+            ]) as query:
+                self.assertEqual(compositor(path), dict(hyprland="0.56.2",
+                                 compositor_pid=os.getpid(), socket_inode=path.stat().st_ino))
+                query.assert_called_with("hyprctl", "-i", "nested", "version")
+            for rows in ([host], [nested, nested]):
+                with patch("f5_journal_series.output", return_value=json.dumps(rows)):
+                    with self.assertRaises(ValueError):
+                        compositor(path)
 
     def test_durability_profile(self):
         from check_copy_durability import summary, verify
