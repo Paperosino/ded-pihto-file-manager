@@ -4067,6 +4067,48 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>TrashPanel</name>
         <message>
+            <source>Restore results</source>
+            <translation>Результаты восстановления</translation>
+        </message>
+        <message>
+            <source>Select %1</source>
+            <extracomment>%1 is the original path of the item in the trash.</extracomment>
+            <translation>Выбрать %1</translation>
+        </message>
+        <message>
+            <source>Clear selection</source>
+            <translation>Снять выделение</translation>
+        </message>
+        <message>
+            <source>Restore selected (%1)</source>
+            <extracomment>%1 is the total number of selected records across filters.</extracomment>
+            <translation>Восстановить выбранные (%1)</translation>
+        </message>
+        <message>
+            <source>Stop restoring</source>
+            <translation>Остановить восстановление</translation>
+        </message>
+        <message>
+            <source>Cancelled</source>
+            <translation>Отменено</translation>
+        </message>
+        <message>
+            <source>Restored</source>
+            <translation>Восстановлено</translation>
+        </message>
+        <message>
+            <source>Restored under a new name</source>
+            <translation>Восстановлено под новым именем</translation>
+        </message>
+        <message>
+            <source>Unavailable or changed</source>
+            <translation>Объект недоступен или изменился</translation>
+        </message>
+        <message>
+            <source>Not attempted</source>
+            <translation>Не выполнялось</translation>
+        </message>
+        <message>
             <source>Empty the entire trash, including items hidden by the filter? This cannot be undone.</source>
             <translation>Очистить всю корзину, включая скрытые фильтром объекты? Это действие нельзя отменить.</translation>
         </message>

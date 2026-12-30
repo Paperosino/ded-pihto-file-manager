@@ -4037,6 +4037,48 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>TrashPanel</name>
         <message>
+            <source>Restore results</source>
+            <translation>Restore results</translation>
+        </message>
+        <message>
+            <source>Select %1</source>
+            <extracomment>%1 is the original path of the item in the trash.</extracomment>
+            <translation>Select %1</translation>
+        </message>
+        <message>
+            <source>Clear selection</source>
+            <translation>Clear selection</translation>
+        </message>
+        <message>
+            <source>Restore selected (%1)</source>
+            <extracomment>%1 is the total number of selected records across filters.</extracomment>
+            <translation>Restore selected (%1)</translation>
+        </message>
+        <message>
+            <source>Stop restoring</source>
+            <translation>Stop restoring</translation>
+        </message>
+        <message>
+            <source>Cancelled</source>
+            <translation>Cancelled</translation>
+        </message>
+        <message>
+            <source>Restored</source>
+            <translation>Restored</translation>
+        </message>
+        <message>
+            <source>Restored under a new name</source>
+            <translation>Restored under a new name</translation>
+        </message>
+        <message>
+            <source>Unavailable or changed</source>
+            <translation>Unavailable or changed</translation>
+        </message>
+        <message>
+            <source>Not attempted</source>
+            <translation>Not attempted</translation>
+        </message>
+        <message>
             <source>Empty the entire trash, including items hidden by the filter? This cannot be undone.</source>
             <translation>Empty the entire trash, including items hidden by the filter? This cannot be undone.</translation>
         </message>

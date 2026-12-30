@@ -4067,6 +4067,48 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>TrashPanel</name>
         <message>
+            <source>Restore results</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕé ŕéšúĺţš·····</translation>
+        </message>
+        <message>
+            <source>Select %1</source>
+            <extracomment>%1 is the original path of the item in the trash.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ %1···</translation>
+        </message>
+        <message>
+            <source>Clear selection</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ šéĺéĉţíóń·····</translation>
+        </message>
+        <message>
+            <source>Restore selected (%1)</source>
+            <extracomment>%1 is the total number of selected records across filters.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕé šéĺéĉţéđ (%1)·······</translation>
+        </message>
+        <message>
+            <source>Stop restoring</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕ ŕéšţóŕíńĝ····</translation>
+        </message>
+        <message>
+            <source>Cancelled</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺĺéđ···</translation>
+        </message>
+        <message>
+            <source>Restored</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕéđ··</translation>
+        </message>
+        <message>
+            <source>Restored under a new name</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕéđ úńđéŕ á ńéŵ ńámé········</translation>
+        </message>
+        <message>
+            <source>Unavailable or changed</source>
+            <translation>Ĥíĉš Fíĺéš: Úńáṽáíĺáƀĺé óŕ ĉĥáńĝéđ·······</translation>
+        </message>
+        <message>
+            <source>Not attempted</source>
+            <translation>Ĥíĉš Fíĺéš: Ńóţ áţţémṕţéđ····</translation>
+        </message>
+        <message>
             <source>Empty the entire trash, including items hidden by the filter? This cannot be undone.</source>
             <translation>Ĥíĉš Fíĺéš: Émṕţý ţĥé éńţíŕé ţŕášĥ, íńĉĺúđíńĝ íţémš ĥíđđéń ƀý ţĥé ƒíĺţéŕ? Ţĥíš ĉáńńóţ ƀé úńđóńé.·····························</translation>
         </message>

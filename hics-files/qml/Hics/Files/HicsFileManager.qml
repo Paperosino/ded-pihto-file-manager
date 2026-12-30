@@ -3979,7 +3979,7 @@ ApplicationWindow {
                 return;
             }
             if (route.restored) {
-                if (undo || trashModel.busy || trashPanel.confirming || copyDialog.visible
+                if (undo || trashModel.busy || trashPanel.batchRunning || trashPanel.confirming || copyDialog.visible
                         || copyReportLoader.showing || batchRenameDialogLoader.showing
                         || pasteJob.busy)
                     return;
@@ -4130,6 +4130,8 @@ ApplicationWindow {
     TrashModel {
         id: trashModel
         onRestored: folder => {
+            if (trashPanel.batchRunning)
+                return;
             window.completionTarget = {
                 folder: folder,
                 restored: true

@@ -591,7 +591,7 @@ async fn restore_confirmed(
     let (entry, expected) = match verified_pair(entry, key, &cx).await {
         Ok(pair) => pair,
         Err(hics_fm_vfs::VfsError::Cancelled) if token.is_cancelled() => return Ok(None),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(crate::model::message(error.code(), &[]).to_string()),
     };
     let engine = crate::operations::engine().await.map_err(|e| e.to_string())?;
     if token.is_cancelled() {
@@ -610,6 +610,9 @@ async fn restore_confirmed(
             if token.is_cancelled() =>
         {
             Ok(None)
+        },
+        Err(hics_fm_ops::OperationError::Backend(error)) => {
+            Err(crate::model::message(error.code(), &[]).to_string())
         },
         Err(error) => Err(error.to_string()),
     }

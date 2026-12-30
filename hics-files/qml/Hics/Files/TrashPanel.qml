@@ -15,13 +15,13 @@ import Hics.Native
 Dialog {
     id: panel
     readonly property bool confirming: confirmEmpty.visible || purgeDialog.visible
-                                       || conflictDialog.visible
+                                       || conflictDialog.visible || reportDialog.visible
     readonly property string accessibleName: qsTr("Trash")
     readonly property string displayedError: trashModel.error === "trash_worker_failed" ? qsTr(
                                                                                               "Trash operation failed. Refresh to check the result.") :
                                                                                           trashModel.error
     readonly property string clearTrashReason: trashModel.busy || trashModel.restoreActive
-                                               || trashModel.purgeActive || confirming ? qsTranslate(
+                                               || trashModel.purgeActive || batchRunning || confirming ? qsTranslate(
                                                                                              "HicsFileManager",
                                                                                              "Wait for the current operation to finish") :
                                                                                          trashModel.count
@@ -70,6 +70,97 @@ Dialog {
                                         orderedEntries.filter(entry =>
                                             entry.name.toLocaleLowerCase().includes(filterTerm)
                                             || entry.original.toLocaleLowerCase().includes(filterTerm))
+    // Keep the original opaque keys, including entries no longer in the listing.
+    // A replacement with the same displayed name is never implicitly selected.
+    property var chosen: []
+    readonly property var chosenKeys: new Set(chosen.map(entry => entry.key))
+    property var queue: []
+    property int cursor: 0
+    property bool batchRunning: false
+    property bool stopping: false
+    property bool inFlight: false
+    property bool committed: false
+    property bool alternative: false
+    property var receipts: []
+    function toggleEntry(entry) {
+        chosen = chosenKeys.has(entry.key) ? chosen.filter(item => item.key !== entry.key)
+                                           : chosen.concat([entry]);
+    }
+    function startBatch() {
+        if (!chosen.length || batchRunning || trashModel.busy || confirming)
+            return;
+        queue = chosen.slice();
+        cursor = 0;
+        receipts = [];
+        stopping = false;
+        batchRunning = true;
+        advanceBatch();
+    }
+    function record(status) {
+        const entry = queue[cursor++];
+        receipts.push({ original: entry.original, status });
+    }
+    function advanceBatch() {
+        if (!batchRunning || inFlight)
+            return;
+        if (!opened)
+            stopping = true;
+        while (cursor < queue.length) {
+            const next = queue[cursor];
+            if (stopping) {
+                record(qsTr("Not attempted"));
+                continue;
+            }
+            const current = entries.find(entry => entry.key === next.key);
+            if (!current) {
+                record(qsTr("Unavailable or changed"));
+                continue;
+            }
+            pendingKey = current.key;
+            pendingOriginal = current.original;
+            if (current.conflict)
+                conflictDialog.open();
+            else
+                runBatchEntry(false);
+            return;
+        }
+        queue = [];
+        batchRunning = false;
+        batchReport.model = receipts.slice();
+        if (opened)
+            reportDialog.open();
+    }
+    function runBatchEntry(useAlternative) {
+        committed = false;
+        alternative = useAlternative;
+        inFlight = true;
+        if (useAlternative)
+            trashModel.restoreWithAlternative(pendingKey);
+        else
+            trashModel.restore(pendingKey, "");
+        if (!trashModel.busy)
+            Qt.callLater(panel.finishBatchEntry);
+    }
+    function finishBatchEntry() {
+        if (!inFlight || trashModel.busy)
+            return;
+        inFlight = false;
+        if (committed) {
+            chosen = chosen.filter(item => item.key !== pendingKey);
+            record(alternative ? qsTr("Restored under a new name") : qsTr("Restored"));
+        } else if (trashModel.restoreCancelled) {
+            stopping = true;
+            record(qsTr("Cancelled"));
+        } else {
+            record(displayedError || qsTr("Unavailable or changed"));
+        }
+        advanceBatch();
+    }
+    function stopBatch() {
+        stopping = true;
+        if (trashModel.restoreActive)
+            trashModel.cancelRestore();
+    }
     readonly property var problems: {
         try {
             return JSON.parse(trashModel.problems);
@@ -177,10 +268,19 @@ Dialog {
     }
     Connections {
         target: trashModel
+        function onRestored(folder) {
+            if (panel.inFlight)
+                panel.committed = true;
+            else
+                panel.chosen = panel.chosen.filter(item => item.key !== panel.pendingKey);
+        }
         function onRestoreActiveChanged() {
             panel.showRestoreProgress = false;
         }
         function onBusyChanged() {
+            // The restore receipt follows busy=false in the same Qt delivery.
+            if (panel.inFlight && !trashModel.busy)
+                Qt.callLater(panel.finishBatchEntry);
             if (!trashModel.busy && panel.opened && !panel.confirming && panel.removedIndex >= 0)
                 Qt.callLater(panel.ensureFocusAfterModelChange);
             if (!panel.awaitingListing || trashModel.busy || !panel.opened)
@@ -191,6 +291,8 @@ Dialog {
     }
     onAboutToHide: {
         awaitingListing = false;
+        if (batchRunning)
+            stopBatch();
         filterPaste.invalidateScope();
         trashModel.cancelListing();
     }
@@ -210,7 +312,7 @@ Dialog {
     height: Math.min(560, parent ? parent.height - 32 : 560)
     padding: 0
     modal: true
-    closePolicy: trashModel.restoreActive ? Popup.NoAutoClose : Popup.CloseOnEscape
+    closePolicy: trashModel.restoreActive || batchRunning ? Popup.NoAutoClose : Popup.CloseOnEscape
     onRejected: {
         if (trashModel.purgeActive && !trashModel.purgeCancelled)
             trashModel.cancelPurge();
@@ -377,7 +479,7 @@ Dialog {
                     visible: trashModel.restoreActive
                     enabled: !trashModel.restoreStopping
                     text: qsTr("Cancel")
-                    onClicked: trashModel.cancelRestore()
+                    onClicked: panel.batchRunning ? panel.stopBatch() : trashModel.cancelRestore()
                 }
             }
         }
@@ -453,6 +555,34 @@ Dialog {
         TextPasteStatus {
             policy: filterPaste
         }
+        RowLayout {
+            visible: panel.chosen.length > 0 || panel.batchRunning
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spaceL
+            Layout.rightMargin: Theme.spaceL
+            ToolbarButton {
+                onClicked: panel.batchRunning ? panel.stopBatch() : panel.startBatch()
+                objectName: "restoreChosen"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                enabled: panel.batchRunning ? !panel.stopping : !trashModel.busy
+                wrapText: true
+                //: %1 is the total number of selected records across filters.
+                readonly property string restoreLabel: qsTr("Restore selected (%1)").arg(
+                                               Format.number(panel.chosen.length))
+                text: panel.batchRunning ? qsTr("Stop restoring") : restoreLabel
+                symbol: panel.batchRunning ? "stop" : "undo"
+            }
+            ToolbarButton {
+                onClicked: panel.chosen = []
+                objectName: "clearTrashSelection"
+                visible: !panel.batchRunning
+                enabled: !trashModel.busy && !panel.batchRunning
+                compact: true
+                symbol: "close"
+                text: qsTr("Clear selection")
+            }
+        }
         ScrollView {
             id: listScroll
             objectName: "trashPanelScroll"
@@ -487,6 +617,18 @@ Dialog {
                         anchors.leftMargin: Theme.spaceL
                         anchors.rightMargin: Theme.spaceS
                         spacing: Theme.spaceM
+                        ToolbarButton {
+                            onClicked: panel.toggleEntry(row.modelData)
+                            objectName: "trashChoose-" + row.index
+                            enabled: !panel.batchRunning && !trashModel.busy
+                            checked: panel.chosenKeys.has(row.modelData.key)
+                            Accessible.role: Accessible.CheckBox
+                            Accessible.checked: checked
+                            compact: true
+                            symbol: checked ? "check_box" : "check_box_outline_blank"
+                            //: %1 is the original path of the item in the trash.
+                            text: qsTr("Select %1").arg(Format.displayPath(row.modelData.original))
+                        }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: Theme.rowGap
@@ -560,7 +702,7 @@ Dialog {
                             text: qsTr("Restore")
                             symbol: "undo"
                             compact: row.width < 480
-                            enabled: !trashModel.busy
+                            enabled: !trashModel.busy && !panel.batchRunning
                         }
                         ToolbarButton {
                             onClicked: {
@@ -576,7 +718,7 @@ Dialog {
                             symbol: "delete_forever"
                             contentColor: Theme.error
                             compact: true
-                            enabled: !trashModel.busy
+                            enabled: !trashModel.busy && !panel.batchRunning
                         }
                     }
                 }
@@ -631,11 +773,11 @@ Dialog {
                 text: qsTr("Empty the trash…")
                 symbol: "delete_forever"
                 contentColor: Theme.error
-                enabled: trashModel.count > 0 && !trashModel.busy
+                enabled: trashModel.count > 0 && !trashModel.busy && !panel.batchRunning
             }
             ToolbarButton {
                 id: closeButton
-                enabled: !trashModel.purgeActive && !trashModel.restoreActive
+                enabled: !trashModel.purgeActive && !trashModel.restoreActive && !panel.batchRunning
                 onClicked: panel.close()
                 objectName: "trashPanelClose"
                 Layout.leftMargin: Theme.spaceM
@@ -833,12 +975,79 @@ Dialog {
         }
     }
 
+    Dialog {
+        id: reportDialog
+        onOpened: reportClose.forceActiveFocus()
+        onClosed: if (panel.opened)
+                      closeButton.forceActiveFocus()
+        objectName: "trashBatchReport"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(panel.width, 520)
+        height: Math.min(panel.height, 400)
+        padding: Theme.spaceXL
+        closePolicy: Popup.CloseOnEscape
+        background: Rectangle {
+            color: Theme.surfaceContainerHighest
+            radius: Theme.blobLargeRadius
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                text: qsTr("Restore results")
+                color: Theme.onSurface
+                font.pixelSize: Theme.fontLarge
+            }
+            ListView {
+                id: batchReport
+                objectName: "trashBatchResults"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                activeFocusOnTab: true
+                clip: true
+                spacing: Theme.spaceM
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Label {
+                    required property int index
+                    required property var modelData
+                    objectName: "trashReceipt-" + index
+                    width: batchReport.width - Theme.spaceL
+                    text: Format.displayPath(modelData.original) + "\n" + modelData.status
+                    textFormat: Text.PlainText
+                    color: Theme.onSurface
+                    wrapMode: Text.WrapAnywhere
+                }
+            }
+            ToolbarButton {
+                id: reportClose
+                onClicked: reportDialog.close()
+                objectName: "trashReportClose"
+                Layout.alignment: Qt.AlignRight
+                text: qsTr("Close")
+            }
+        }
+    }
+
     // Occupied original path: offer an alternative name, never rename silently.
     Dialog {
         id: conflictDialog
+        property bool useAlternative: false
         onOpened: conflictCancel.forceActiveFocus()
-        onClosed: if (panel.opened)
-                      closeButton.forceActiveFocus()
+        onAboutToShow: useAlternative = false
+        onClosed: {
+            if (panel.batchRunning) {
+                if (useAlternative && !panel.stopping)
+                    panel.runBatchEntry(true);
+                else {
+                    panel.stopping = true;
+                    panel.record(qsTr("Cancelled"));
+                    panel.advanceBatch();
+                }
+            } else if (panel.opened) {
+                closeButton.forceActiveFocus();
+            }
+        }
         objectName: "trashRestoreConflict"
         closePolicy: Popup.CloseOnEscape
         parent: Overlay.overlay
@@ -867,12 +1076,16 @@ Dialog {
                 spacing: Theme.spaceS
                 ToolbarButton {
                     id: conflictCancel
+                    objectName: "trashConflictCancel"
                     onClicked: conflictDialog.close()
                     text: qsTr("Cancel")
                 }
                 ToolbarButton {
                     onClicked: {
+                        conflictDialog.useAlternative = true;
                         conflictDialog.close();
+                        if (panel.batchRunning)
+                            return;
                         trashModel.restoreWithAlternative(panel.pendingKey);
                         Qt.callLater(() => {
                             if (panel.opened)
