@@ -1245,6 +1245,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>FilterBar</name>
         <message>
+            <source>Clear filter</source>
+            <translation>Сбросить фильтр</translation>
+        </message>
+        <message>
             <source>%1 of %2</source>
             <extracomment>Number of visible entries followed by the total in the folder.</extracomment>
             <translation>%1 из %2</translation>
@@ -1477,6 +1481,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Find in subfolders</source>
+            <translation>Найти в подпапках</translation>
+        </message>
+        <message>
+            <source>Filter this folder</source>
+            <translation>Фильтр этой папки</translation>
+        </message>
         <message>
             <source>Preview panel</source>
             <translation>Панель предпросмотра</translation>
@@ -2242,10 +2254,6 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Create folder</source>
             <translation>Создать папку</translation>
-        </message>
-        <message>
-            <source>Filter</source>
-            <translation>Фильтр</translation>
         </message>
         <message>
             <source>Properties</source>
@@ -5920,6 +5928,14 @@ Details: %2</source>
     </context>
     <context>
         <name>SearchDialog</name>
+        <message>
+            <source>Stored search data for all folders will be deleted. Files and the current query will stay. Indexing pauses until the next indexed search, which rebuilds the index.</source>
+            <translation>Данные поиска по всем папкам будут удалены. Файлы и текущий запрос сохранятся. Индексация приостановится до следующего поиска по индексу. Тогда индекс будет создан заново.</translation>
+        </message>
+        <message>
+            <source>Delete index?</source>
+            <translation>Удалить индекс?</translation>
+        </message>
         <message>
             <source>Searching by name without the index. Results may be incomplete.</source>
             <translation>Поиск по имени без индекса. Результаты могут быть неполными.</translation>

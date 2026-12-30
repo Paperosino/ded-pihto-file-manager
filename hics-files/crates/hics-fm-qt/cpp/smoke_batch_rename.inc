@@ -1708,6 +1708,19 @@ Item {
             p.stage=12; return;
         case 8:
             if (!popup->property("opened").toBool()) return;
+            if (root->findChild<QQuickItem*>("clearCatalog")->isVisible()
+                || !pointer(root->findChild<QQuickItem*>("closeSearchDialog"),Qt::LeftButton)) {
+                fail("unsafe narrow search header"); return;
+            }
+            p.stage=43; return;
+        case 43:
+            if (popup->property("visible").toBool()) return;
+            key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
+            p.stage=44; return;
+        case 44:
+            if (!popup->property("opened").toBool() || !query->hasActiveFocus()) return;
+            input("preserve");
+            root->setProperty("probeScope",popup->property("queryRoot"));
             if (!pointer(root->findChild<QQuickItem*>("inspectIndex"),Qt::LeftButton)) { fail("inspect index"); return; }
             p.stage=41; return;
         case 41: {
@@ -1722,9 +1735,35 @@ Item {
         }
         case 42:
             if (!pointer(root->findChild<QQuickItem*>("clearCatalog"),Qt::LeftButton)) { fail("clear catalog"); return; }
+            p.stage=45; return;
+        case 45:
+            if (!root->findChild<QQuickItem*>("cancelIndexDeletion")->hasActiveFocus()) return;
+            if (!pointer(root->findChild<QQuickItem*>("cancelIndexDeletion"),Qt::LeftButton)) { fail("cancel deletion"); return; }
+            p.stage=46; return;
+        case 46:
+            if (root->findChild<QQuickItem*>("cancelIndexDeletion")->isVisible()) return;
+            if (result["cleared"].toBool() || query->property("text").toString()!="preserve"
+                || popup->property("queryRoot")!=root->property("probeScope")) { fail("query lost on cancel"); return; }
+            if (!pointer(root->findChild<QQuickItem*>("inspectIndex"),Qt::LeftButton)) { fail("hide settings"); return; }
+            p.stage=47; return;
+        case 47:
+            if (!pointer(root->findChild<QQuickItem*>("inspectIndex"),Qt::LeftButton)) { fail("remeasure"); return; }
+            p.stage=48; return;
+        case 48:
+            if (!root->findChild<QQuickItem*>("clearCatalog")->isEnabled()) return;
+            if (!pointer(root->findChild<QQuickItem*>("clearCatalog"),Qt::LeftButton)) { fail("second delete"); return; }
+            p.stage=49; return;
+        case 49:
+            if (!root->findChild<QQuickItem*>("cancelIndexDeletion")->hasActiveFocus()) return;
+            if (!window->grabWindow().save(m_output+".confirm.png")
+                || !pointer(root->findChild<QQuickItem*>("confirmIndexDeletion"),Qt::LeftButton)) { fail("approve deletion"); return; }
             p.stage=9; return;
         case 9:
             if (!result["cleared"].toBool()) return;
+            if (query->property("text").toString()!="preserve" || popup->property("queryRoot")!=root->property("probeScope")) {
+                fail("query lost on delete"); return;
+            }
+            qInfo("PASS narrow close, cancel and confirm with query and scope");
             p.stage=12; return;
         case 12:
             p.stage=-1; std::fprintf(stderr,"PASS: search and reveal\n"); finishSmoke(0); return;

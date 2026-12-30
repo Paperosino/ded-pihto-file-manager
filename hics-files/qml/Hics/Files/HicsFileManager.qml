@@ -2945,15 +2945,16 @@ ApplicationWindow {
                 ToolbarButton {
                     onClicked: registry.dispatch("search")
                     objectName: "globalSearchButton"
-                    text: qsTr("Find files")
+                    text: qsTr("Find in subfolders")
                     symbol: "search"
                     compact: true
                     enabled: !window.anyModalOpen && !activeFileView.newFolderEditing
                 }
                 ToolbarButton {
-                    onClicked: filterBar.visible ? filterBar.close() : filterBar.open()
+                    onClicked: filterBar.open()
+                    checked: filterBar.visible
                     objectName: "filterButton"
-                    text: qsTr("Filter")
+                    text: qsTr("Filter this folder")
                     symbol: "filter_alt"
                     compact: true
                 }
@@ -7487,8 +7488,8 @@ ApplicationWindow {
                                                               => window.sendToOtherPanel()), action(
                 "split", qsTr("Split view"), "view_column", ["Ctrl+Alt+E"], "", () => window.toggleSplit(
                                                                                           )), action(
-                "filter", qsTr("Filter"), "filter_list", ["Ctrl+F"], "", () => filterBar.open()), action(
-                "search", qsTr("Find files"), "search", ["Ctrl+Shift+F"], "", () => {
+                "filter", qsTr("Filter this folder"), "filter_list", ["Ctrl+F"], "", () => filterBar.open()), action(
+                "search", qsTr("Find in subfolders"), "search", ["Ctrl+Shift+F"], "", () => {
                     searchDialog.everywhere = false;
                     searchDialog.showFor(activeFileView, "");
                 }), action("searchHome", qsTranslate("FolderPlaceholder", "Search home folder"),
@@ -7965,12 +7966,12 @@ ApplicationWindow {
         }
         function routed(text) {
             if (text.startsWith("@"))
-                return action("local", qsTr("Filter"), "filter_list", [], "", () => {
+                return action("local", qsTr("Filter this folder"), "filter_list", [], "", () => {
                     filterBar.open();
                     filterBar.navigationItem.text = text.slice(1);
                 });
             if (text.startsWith("/"))
-                return action("global", qsTr("Find files"), "search", [], "", () => {
+                return action("global", qsTr("Find in subfolders"), "search", [], "", () => {
                     searchDialog.everywhere = true;
                     searchDialog.showFor(activeFileView, text.slice(1));
                 });

@@ -194,6 +194,7 @@ Dialog {
             restart();
     }
     onAboutToHide: {
+        deletion.close();
         savingHere = false;
         saveName.shown = false;
         saveName.clear();
@@ -240,6 +241,62 @@ Dialog {
         color: Theme.surfaceContainerHigh
         border.color: Theme.outline
     }
+    Dialog {
+        id: deletion
+        onOpened: abandon.forceActiveFocus()
+        onAccepted: {
+            debounce.stop();
+            dialog.usageVisible = false;
+            search.clear_catalog();
+            input.forceActiveFocus();
+        }
+        objectName: "indexDeletion"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(dialog.width, 480)
+        padding: Theme.padXL
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape
+        background: Rectangle {
+            radius: Theme.radiusLarge
+            color: Theme.surfaceContainerHigh
+            border.color: Theme.outline
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Delete index?")
+                color: Theme.onSurface
+                font.pixelSize: Theme.fontLarge
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Stored search data for all folders will be deleted. Files and the current query will stay. Indexing pauses until the next indexed search, which rebuilds the index.")
+                color: Theme.onSurface
+                font.pixelSize: Theme.fontNormal
+                wrapMode: Text.Wrap
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.spaceS
+                ToolbarButton {
+                    id: abandon
+                    onClicked: deletion.reject()
+                    objectName: "cancelIndexDeletion"
+                    text: qsTranslate("PropertiesDialog", "Cancel")
+                }
+                ToolbarButton {
+                    onClicked: deletion.accept()
+                    objectName: "confirmIndexDeletion"
+                    text: qsTr("Delete index")
+                    symbol: "delete"
+                }
+            }
+        }
+    }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
         RowLayout {
@@ -274,19 +331,6 @@ Dialog {
                 compact: true
             }
             ToolbarButton {
-                onClicked: {
-                    input.clear();
-                    debounce.stop();
-                    dialog.usageVisible = false;
-                    search.clear_catalog();
-                }
-                objectName: "clearCatalog"
-                visible: !dialog.recentMode && !dialog.branchMode
-                text: qsTr("Delete index")
-                symbol: "delete"
-                compact: dialog.width < 560
-            }
-            ToolbarButton {
                 onClicked: dialog.close()
                 objectName: "closeSearchDialog"
                 text: dialog.queryPending ? qsTranslate("PropertiesDialog", "Cancel") : qsTr(
@@ -298,11 +342,25 @@ Dialog {
         Rectangle {
             visible: dialog.usageVisible
             Layout.fillWidth: true
-            implicitHeight: Math.min(dialog.height / 4, usageText.implicitHeight + 2 * Theme.spaceM)
+            implicitHeight: Math.min(dialog.height / 5, usageText.implicitHeight) + clearIndex.height + 3 * Theme.spaceM
             radius: Theme.medium
             color: Theme.surfaceContainer
+            ToolbarButton {
+                id: clearIndex
+                onClicked: deletion.open()
+                objectName: "clearCatalog"
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.margins: Theme.spaceM
+                enabled: search.usage.startsWith("[") && JSON.parse(search.usage).length > 0
+                text: qsTr("Delete index")
+                symbol: "delete"
+            }
             ScrollView {
-                anchors.fill: parent
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: clearIndex.top
                 anchors.margins: Theme.spaceM
                 clip: true
                 contentWidth: availableWidth

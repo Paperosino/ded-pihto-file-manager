@@ -1322,7 +1322,7 @@ def run(root, rtl, check_activation=False, scroll=False, keys_only=False, record
         verify_transfer(cut, False)
         print("PASS AT-SPI undo move", rtl, flush=True)
 
-        press("Find files")
+        press("Find in subfolders")
         press("Without index")
         missing = "Absent-42.txt"
         enter_text("Search by name", "", missing)
@@ -1437,7 +1437,7 @@ def run(root, rtl, check_activation=False, scroll=False, keys_only=False, record
                 raise RuntimeError("visibility command changed hidden file")
             print("PASS AT-SPI", "show hidden" if show else "hide hidden", rtl, flush=True)
 
-        press("Filter")
+        press("Filter this folder")
         enter_text("Filter by name…", "", "FILE11")
         until(lambda: ordered(names[-10:]) and visible_named(desktop, Atspi.Role.LABEL, "10 of 121"))
         print("PASS AT-SPI filter by name", rtl, flush=True)

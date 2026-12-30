@@ -36,17 +36,18 @@ def block(source, indent, start):
     return match.group()
 
 
-actions = re.findall(r'^\s*action\("(?:search|searchHome|recentFiles)"[^\n]+', manager, re.M)
-if not (actions):
+palette = sp.check_output([runner.with_name("qmlformat"), a.source / "CommandPalette.qml"], text=True)
+actions = re.findall(r'action\(\s*"search",.*?(?=,\s*action\(\s*"refresh",)', manager, re.S)
+if len(actions) != 1 or any(actions[0].count(f'"{code}",') != 1 for code in ("searchHome", "recentFiles")):
     raise ValueError('Missing QML contract: actions')
 registry_methods = "\n".join(block(manager, 8, f"function {name}(") for name in ("action", "routed", "dispatch"))
 palette_methods = "\n".join(block(palette, 4, name) for name in (
     "function rank(", "readonly property var matches:", "readonly property var displayed:", "function execute(", "onOpened:", "onClosed:"))
 term = re.search(r"^    readonly property string term:.*$", palette, re.M).group()
-selected = re.search(r"^    readonly property string selectedCode:.*\n.*$", palette, re.M).group()
+selected = re.search(r"^    readonly property string selectedCode:.*$", palette, re.M).group()
 query_handlers = re.search(r"^                onTextChanged:.*$", palette, re.M).group() + "\n" + block(palette, 16, "Keys.onPressed:")
 click_handler = re.search(r"^                onClicked: popup.execute\(command.code\)$", palette, re.M).group()
-row_keys = "\n".join(re.findall(r"^                Keys.on(?:Return|Enter|Space)Pressed: if \(enabled\) popup.execute\(command.code\)$", palette, re.M))
+row_keys = "\n".join(re.findall(r"^                Keys.on(?:Return|Enter|Space)Pressed: if \(enabled\)\s+popup.execute\(command.code\)$", palette, re.M))
 if not (row_keys):
     raise ValueError('Missing QML contract: row_keys')
 run_handler = block(manager, 8, "onRunning:")
@@ -99,6 +100,9 @@ Item {
         property var recent: []
         property string pending: ""
         property bool helpMode: false
+        readonly property bool exMode: !helpMode && query.text.trim().startsWith(":")
+        property var pendingEx: null
+        property var exContext: null
         readonly property int tabKeyCode: 0x01000001
         readonly property int backtabKeyCode: 0x01000002
         property var registryModel: registry
@@ -165,7 +169,7 @@ Item {
             tryVerify(() => !popup.visible)
             // Home scope must not contaminate ordinary Find files.
             searchDialog.everywhere = true
-            selectTitle(qsTranslate("HicsFileManager", "Find files"), "search")
+            selectTitle(qsTranslate("HicsFileManager", "Find in subfolders"), "search")
             query.forceActiveFocus()
             keyClick(Qt.Key_Return)
             tryCompare(searchDialog, "last", "folder")
@@ -241,7 +245,7 @@ Item {
     }
 }
 '''
-for name, text in {"ACTIONS": "\n".join(actions).strip().rstrip(",").replace('qsTr("Find files")', 'qsTranslate("HicsFileManager", "Find files")'), "REGISTRY_METHODS": registry_methods,
+for name, text in {"ACTIONS": "\n".join(actions).strip().rstrip(",").replace('qsTr("Find in subfolders")', 'qsTranslate("HicsFileManager", "Find in subfolders")'), "REGISTRY_METHODS": registry_methods,
                    "TERM": term, "SELECTED": selected, "PALETTE_METHODS": palette_methods,
                    "RUN_HANDLER": run_handler, "QUERY_HANDLERS": query_handlers, "CLICK_HANDLER": click_handler, "ROW_KEYS": row_keys}.items():
     fixture = fixture.replace(name, text)

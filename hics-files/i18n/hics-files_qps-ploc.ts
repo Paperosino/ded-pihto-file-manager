@@ -1245,6 +1245,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>FilterBar</name>
         <message>
+            <source>Clear filter</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ ƒíĺţéŕ····</translation>
+        </message>
+        <message>
             <source>%1 of %2</source>
             <extracomment>Number of visible entries followed by the total in the folder.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1 óƒ %2··</translation>
@@ -1477,6 +1481,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Find in subfolders</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńđ íń šúƀƒóĺđéŕš······</translation>
+        </message>
+        <message>
+            <source>Filter this folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺţéŕ ţĥíš ƒóĺđéŕ······</translation>
+        </message>
         <message>
             <source>Preview panel</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ ṕáńéĺ····</translation>
@@ -2242,10 +2254,6 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
         <message>
             <source>Create folder</source>
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ƒóĺđéŕ····</translation>
-        </message>
-        <message>
-            <source>Filter</source>
-            <translation>Ĥíĉš Fíĺéš: Ƒíĺţéŕ··</translation>
         </message>
         <message>
             <source>Properties</source>
@@ -5920,6 +5928,14 @@ Details: %2</source>
     </context>
     <context>
         <name>SearchDialog</name>
+        <message>
+            <source>Stored search data for all folders will be deleted. Files and the current query will stay. Indexing pauses until the next indexed search, which rebuilds the index.</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóŕéđ šéáŕĉĥ đáţá ƒóŕ áĺĺ ƒóĺđéŕš ŵíĺĺ ƀé đéĺéţéđ. Ƒíĺéš áńđ ţĥé ĉúŕŕéńţ qúéŕý ŵíĺĺ šţáý. Íńđéẋíńĝ ṕáúšéš úńţíĺ ţĥé ńéẋţ íńđéẋéđ šéáŕĉĥ, ŵĥíĉĥ ŕéƀúíĺđš ţĥé íńđéẋ.·························································</translation>
+        </message>
+        <message>
+            <source>Delete index?</source>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţé íńđéẋ?····</translation>
+        </message>
         <message>
             <source>Searching by name without the index. Results may be incomplete.</source>
             <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥíńĝ ƀý ńámé ŵíţĥóúţ ţĥé íńđéẋ. Ŕéšúĺţš máý ƀé íńĉómṕĺéţé.······················</translation>

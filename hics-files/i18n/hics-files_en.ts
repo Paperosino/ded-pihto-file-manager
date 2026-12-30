@@ -1233,6 +1233,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>FilterBar</name>
         <message>
+            <source>Clear filter</source>
+            <translation>Clear filter</translation>
+        </message>
+        <message>
             <source>%1 of %2</source>
             <extracomment>Number of visible entries followed by the total in the folder.</extracomment>
             <translation>%1 of %2</translation>
@@ -1464,6 +1468,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Find in subfolders</source>
+            <translation>Find in subfolders</translation>
+        </message>
+        <message>
+            <source>Filter this folder</source>
+            <translation>Filter this folder</translation>
+        </message>
         <message>
             <source>Preview panel</source>
             <translation>Preview panel</translation>
@@ -2229,10 +2241,6 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
         <message>
             <source>Create folder</source>
             <translation>Create folder</translation>
-        </message>
-        <message>
-            <source>Filter</source>
-            <translation>Filter</translation>
         </message>
         <message>
             <source>Properties</source>
@@ -5884,6 +5892,14 @@ Details: %2</translation>
     </context>
     <context>
         <name>SearchDialog</name>
+        <message>
+            <source>Stored search data for all folders will be deleted. Files and the current query will stay. Indexing pauses until the next indexed search, which rebuilds the index.</source>
+            <translation>Stored search data for all folders will be deleted. Files and the current query will stay. Indexing pauses until the next indexed search, which rebuilds the index.</translation>
+        </message>
+        <message>
+            <source>Delete index?</source>
+            <translation>Delete index?</translation>
+        </message>
         <message>
             <source>Searching by name without the index. Results may be incomplete.</source>
             <translation>Searching by name without the index. Results may be incomplete.</translation>

@@ -66,6 +66,7 @@ Item {
         draftPending = false;
         if (editedOwner)
             editedOwner.clearFilter();
+        loadState();
     }
     function close() {
         // Escape clears only this owner's filter, without touching its selection.
@@ -204,7 +205,7 @@ Item {
                                           bar.close()
                 objectName: "filterNeedle"
                 activeFocusOnTab: true
-                KeyNavigation.tab: caseButton
+                KeyNavigation.tab: resetFilter.visible ? resetFilter : caseButton
                 Accessible.name: filterPlaceholder.text
                 ContextMenu.menu: TextPasteMenu {
                     editor: needle
@@ -254,9 +255,23 @@ Item {
             }
         }
         ToolbarButton {
+            id: resetFilter
+            onClicked: {
+                filterPaste.invalidateScope();
+                bar.clear();
+                needle.forceActiveFocus();
+            }
+            objectName: "resetFilter"
+            visible: needle.text.length > 0
+            enabled: !needle.inputMethodComposing
+            text: qsTr("Clear filter")
+            symbol: "close"
+            compact: true
+        }
+        ToolbarButton {
             id: caseButton
             KeyNavigation.tab: modeBox
-            KeyNavigation.backtab: needle
+            KeyNavigation.backtab: resetFilter.visible ? resetFilter : needle
             onClicked: {
                 bar.caseSensitive = checked;
                 bar.applyNow();

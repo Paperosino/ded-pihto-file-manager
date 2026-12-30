@@ -1930,7 +1930,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         "icons": "Icons", "list": "List", "columns": "Columns",
         "tree": "Tree", "gallery": "Gallery", "zoomIn": "Increase icon size",
         "zoomOut": "Decrease icon size", "zoomReset": "Default icon size",
-        "split": "Split view", "places": "Places", "filter": "Filter",
+        "split": "Split view", "places": "Places", "filter": "Filter this folder",
         "vim": "Vim mode",
     }
     missing_palette = [f"{code} ({label})" for code, label in existing_required.items()
