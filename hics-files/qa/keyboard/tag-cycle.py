@@ -1,7 +1,8 @@
-"""Independent disk checks across five keyboard-only APP sessions."""
+"""Independent disk checks across keyboard-only APP sessions."""
 import json
 import os
 from pathlib import Path
+import sqlite3
 import stat
 import sys
 
@@ -14,6 +15,8 @@ FILES = {"a.txt": b"protected\0payload\n", "z.txt": b"another file\n"}
 def check(root, stage, identities=None):
     home = root / "home"
     palette = root / "config/hics-fm/tags.toml"
+    local = stage.startswith("local-")
+    stage = stage.removeprefix("local-")
     prepare = stage == "prepare"
     if prepare:
         if any(home.iterdir()) or palette.exists():
@@ -26,10 +29,29 @@ def check(root, stage, identities=None):
         path = home / name
         attrs = {"user.control": b"keep\0me", "user.xdg.rating": b"5",
                  "user.xdg.tags": b"ember,keep" if name == "z.txt" else b"keep"}
+        fallback = local and name == "a.txt"
+        if fallback:
+            del attrs["user.xdg.tags"]
         if prepare:
             path.write_bytes(payload)
             for key, value in attrs.items():
                 os.setxattr(path, key, value, os.XATTR_CREATE)
+            if fallback:
+                path.chmod(0o444)
+                try:
+                    os.setxattr(path, "user.xdg.tags", b"probe", os.XATTR_CREATE)
+                except PermissionError:
+                    pass
+                else:
+                    raise ValueError("fixture permits xattr writes")
+        elif fallback:
+            meta = root / "cache/hics-fm/meta.sqlite"
+            with sqlite3.connect(meta.as_uri() + "?mode=ro", uri=True) as db:
+                rows = db.execute("SELECT value, portable FROM own_attr WHERE dev=? AND ino=? AND field=?",
+                                  (path.stat().st_dev, path.stat().st_ino, "user.xdg.tags")).fetchall()
+            expected = "keep" if stage == "seed" else TAGS[stage].decode()
+            if rows != [(expected, 0)]:
+                raise ValueError(f"{stage}: wrong local tag row {rows!r}")
         elif name == "a.txt":
             attrs["user.xdg.tags"] = TAGS[stage]
         info = path.lstat()

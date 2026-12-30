@@ -9,14 +9,20 @@ cd "$(dirname "$0")/../.."
 mkdir "$base"
 sha256sum -- "$app" >"$base/app.sha256"
 export TMPDIR="$base"
+prefix=
+stages=(create conflict rename remove reopen)
+if [[ ${3:-} == local ]]; then
+    prefix=local-
+    stages=(seed "${stages[@]}")
+fi
 fixture="$base/profile"
 mkdir -p "$fixture"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$fixture/storage"
 python3 -B scripts/view_profile.py "$fixture/config"
-identities=$(python3 -B qa/keyboard/tag-cycle.py prepare "$fixture")
+identities=$(python3 -B qa/keyboard/tag-cycle.py "${prefix}prepare" "$fixture")
 g++ -std=c++20 -Wall -Wextra -Werror -shared -fPIC -o "$base/probe.so" qa/keyboard/tag-cycle.cpp \
     $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for stage in create conflict rename remove reopen; do
+for stage in "${stages[@]}"; do
     log="$base/$stage.log"
     timeout -k 3 45 bwrap --die-with-parent --unshare-all --new-session --cap-drop ALL \
         --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
@@ -33,7 +39,7 @@ for stage in create conflict rename remove reopen; do
         tail -30 "$log" >&2
         exit 1
     fi
-    python3 -B qa/keyboard/tag-cycle.py "$stage" "$fixture" "$identities"
-    printf '%s and disk evidence\n' "$marker"
+    python3 -B qa/keyboard/tag-cycle.py "$prefix$stage" "$fixture" "$identities"
+    printf '%s and disk evidence\n' "${marker/tag-cycle /tag-cycle $prefix}"
 done
 sha256sum --check --status "$base/app.sha256"

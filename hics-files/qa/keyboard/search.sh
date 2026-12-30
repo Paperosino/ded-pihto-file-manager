@@ -11,7 +11,11 @@ export TMPDIR="$base/run"
 mkdir -p "$base/home/child/"{aaa,needle}
 printf "nested\n" >"$base/home/child/needle/nested.txt"
 g++ -std=c++20 -ldl -shared -fPIC -o "$base/probe.so" qa/keyboard/search.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for mode in indexed fallback saved; do
+for mode in indexed fallback saved portable; do
+    if [[ $mode == portable ]]; then
+        # A fresh profile cannot satisfy the check from the Places registry.
+        cp "$base/saved/config/hics-fm/searches.toml" "$base/home/result.hicsquery"
+    fi
     mkdir "$base/$mode" "$base/$mode"/{config,state,data,cache}
     python3 -B scripts/view_profile.py "$base/$mode/config"
     if [[ $mode == fallback ]]; then
@@ -30,6 +34,11 @@ for mode in indexed fallback saved; do
     fi
     grep -E "^PASS $mode " "$base/$mode.log"
 done
+test ! -e "$base/home/result.hicsquery"
+test ! -e "$base/home/renamed.hicsquery"
+cmp "$base/saved/config/hics-fm/searches.toml" "$base/portable/data/Trash/files/renamed.hicsquery"
+grep -Fxq 'Path=/work/home/renamed.hicsquery' "$base/portable/data/Trash/info/renamed.hicsquery.trashinfo"
+printf 'nested\n' | cmp - "$base/home/child/needle/nested.txt"
 python3 -B - "$base/saved/config/hics-fm/searches.toml" <<'PY'
 import sys
 import tomllib

@@ -15,9 +15,16 @@ for mode in copy move link; do
         mkdir -p "$fixture"/{home,run,config,data,state,cache,src,storage}
         chmod 1777 "$fixture/storage"
         python3 -B scripts/view_profile.py "$fixture/config"
-        printf 'anchor' >"$fixture/home/anchor"
-        printf 'paired\000payload\377\n' >"$fixture/src/payload.txt"
-        stat -c '%d:%i' "$fixture/src/payload.txt" >"$fixture/before"
+        src=/work/src
+        anchor=home/anchor
+        if [[ $mode == move ]]; then
+            src=/work/home/anchor/src
+            mkdir -p "$fixture/${src#/work/}"
+            anchor=home/anchor/guard
+        fi
+        printf 'anchor' >"$fixture/$anchor"
+        printf 'paired\000payload\377\n' >"$fixture/${src#/work/}/payload.txt"
+        stat -c '%d:%i' "$fixture/${src#/work/}/payload.txt" >"$fixture/before"
         driver=paste-keys
         action=$mode
         if [[ $route == drop ]]; then
@@ -28,7 +35,7 @@ for mode in copy move link; do
             --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig --symlink usr/lib /lib --symlink usr/lib /lib64 \
             --ro-bind /etc /etc --proc /proc --dev /dev --ro-bind "$app" /app --ro-bind "$out/$driver.so" /probe.so \
             --bind "$fixture" /work --bind "$fixture/storage" /var/tmp --bind "$fixture/storage" /tmp --chdir /work/home \
-            /usr/bin/env -i HOME=/work/home D=/work SRC=/work/src/payload.txt CASE="$action" XDG_STATE_HOME=/work/state \
+            /usr/bin/env -i HOME=/work/home D=/work SRC="$src/payload.txt" CASE="$action" XDG_STATE_HOME=/work/state \
             XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_CACHE_HOME=/work/cache XDG_RUNTIME_DIR=/work/run \
             TMPDIR=/work/run PATH=/usr/bin LANG=en_US.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
             LD_PRELOAD=/probe.so /app >"$fixture/run.log" 2>&1 || { tail -30 "$fixture/run.log" >&2; exit 1; }

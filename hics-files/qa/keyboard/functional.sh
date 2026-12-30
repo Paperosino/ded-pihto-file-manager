@@ -44,7 +44,11 @@ if [[ ${3:-} == controls ]]; then
     run_suite search-pages '' 'PASS keyboard pointer filter case glob search pages 1000+1 focus'
     run_suite batch-presets manage 'PASS keyboard batch-presets manage cut paste save delete reload focus and disk'
     run_suite text-actions '' 'PASS keyboard text-actions rename palette unchanged file'
-    echo 'PASS keyboard controls 5 suites'
+    run_suite tag-cycle '' "PASS keyboard tag-cycle "{create,conflict,rename,remove,reopen}" and disk evidence"
+    run_suite tag-cycle local "PASS keyboard tag-cycle local-"{seed,create,conflict,rename,remove,reopen}" and disk evidence"
+    run_suite tag-color '' "PASS tag color "{cancel,keyboard,pointer,clear}" and disk evidence"
+    run_suite annotation-keys '' "PASS keyboard annotation "{edit,reopen}" and disk evidence"
+    echo 'PASS keyboard controls 9 suites'
     exit 0
 fi
 

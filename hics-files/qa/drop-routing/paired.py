@@ -14,7 +14,14 @@ def check(root, mode):
     src = root / "src/payload.txt"
     dst = home / src.name
     require({p.name for p in home.iterdir()} == {"anchor", src.name}, "unexpected destination entries")
-    require((home / "anchor").read_bytes() == b"anchor", "anchor changed")
+    guard = home / "anchor"
+    if mode == "move":
+        require({p.name for p in guard.iterdir()} == {"src", "guard"}, "ancestor changed")
+        src = guard / "src/payload.txt"
+        guard = guard / "guard"
+        require((root / "before").read_text().strip() == f"{dst.lstat().st_dev}:{dst.lstat().st_ino}",
+                "same-filesystem move lost identity")
+    require(guard.read_bytes() == b"anchor", "anchor changed")
     expected = set() if mode == "move" else {src.name}
     require({p.name for p in src.parent.iterdir()} == expected, "wrong source disposition")
     payload = b"paired\0payload\xff\n"

@@ -17,7 +17,7 @@ for mode in list-keys tree-keys list-pointer tree-pointer; do
     root="$base/$mode"
     mkdir "$root" "$root"/{home,run,cache,config,data,state,storage}
     chmod 1777 "$root/storage"
-    python3 -B scripts/view_profile.py "$root/config"
+    python3 -B scripts/view_profile.py "$root/config" --name-order
     mkdir -p "$root/home/"{box,a/box}
     printf root > "$root/home/same.txt"
     printf nested > "$root/home/a/same.txt"

@@ -74,9 +74,10 @@ class Oracles(unittest.TestCase):
     def test_controls_cannot_be_substituted_by_other_keyboard_profiles(self):
         stage = "script:keyboard-controls"
         self.assertIn(stage, rules.plan("REQ-KBD-001", {"criteria": []}, [])["stages"])
-        marker = "PASS keyboard controls 5 suites"
+        marker = "PASS keyboard controls 9 suites"
         cli.audit_script(stage, marker)
-        for bad in ("", "PASS keyboard workflows 4 suites", "PASS keyboard functional 9 suites",
+        for bad in ("", "PASS keyboard controls 5 suites", "PASS keyboard controls 8 suites",
+                    "PASS keyboard workflows 4 suites", "PASS keyboard functional 9 suites",
                     marker + "\n" + marker, marker + "\nFAIL"):
             with self.assertRaises(ValueError):
                 cli.audit_script(stage, bad)

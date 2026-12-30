@@ -59,7 +59,8 @@ static bool chips(QQuickWindow *window, const QString &name, const QString &tone
 
 static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *model) {
   const auto stage = qgetenv("STAGE");
-  const bool create = stage == "create", conflict = stage == "conflict";
+  const bool seed = stage == "seed";
+  const bool create = seed || stage == "create", conflict = stage == "conflict";
   const bool remove = stage == "remove", reopen = stage == "reopen";
   if (!create && !conflict && !remove && !reopen && stage != "rename")
     qFatal("unknown tag stage");
@@ -111,7 +112,8 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *mode
            && edit && edit->isVisible() && edit->isEnabled();
   }, "editable file");
   const bool single = create || reopen;
-  wait([&] { return chips(w, single ? "" : remove ? "ocean" : "ember",
+  if (!seed)
+    wait([&] { return chips(w, single ? "" : remove ? "ocean" : "ember",
                           single ? "" : remove ? "blue" : "red", stage); }, "tag labels and pixels");
   if (!reopen) {
     seek("editMetadata");
@@ -126,7 +128,7 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *mode
     const auto action = create ? "tag-add" : remove ? "tag-remove" : "tag-move";
     if (!editor || editor->property("action").toString() != action)
       qFatal("tag-cycle wrong editor action");
-    type(remove ? "ocean" : "ember");
+    type(seed ? "keep" : remove ? "ocean" : "ember");
     if (!create && !remove) {
       key(Qt::Key_Return);
       wait([&] { return focus() == "annotationSecond"; }, "second name");

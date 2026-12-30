@@ -16,4 +16,10 @@ def prepare_config(root):
 
 if __name__ == "__main__":
     import sys
-    prepare_config(Path(sys.argv[1]))
+    root = Path(sys.argv[1])
+    prepare_config(root)
+    if sys.argv[2:] == ["--name-order"]:
+        # Keyboard fixtures that assert specific Home/End targets must
+        # not inherit directory enumeration order for tied timestamps.
+        with (root / "hics-fm/views.json").open("x", encoding="utf-8") as views:
+            views.write('{"version":1,"global":{"mode":"details","sortField":0,"sortDescending":false},"views":{}}\n')

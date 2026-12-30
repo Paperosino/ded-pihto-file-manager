@@ -29,6 +29,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     const QString home = "/work/home/", bin = "/work/data/Trash/files/";
     auto wait = [&](auto condition, const char *step) {
         if (!QTest::qWaitFor(condition, 6000)) {
+            fprintf(stderr, "FAIL vim-dot %s rows=%d focus=%s\n", step, model->rowCount(),
+                    w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-");
             qCritical() << "FAIL vim-dot" << step << w->activeFocusItem()
                         << model->property("selectedCount") << model->property("trashError")
                         << model->property("creationError") << model->property("clipboardError");

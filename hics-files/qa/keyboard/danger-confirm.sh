@@ -12,7 +12,7 @@ for mode in cancel swap return enter; do
     dir="$base/$mode"
     mkdir -p "$dir"/{home,run,cache,config,data,state,storage}
     chmod 1777 "$dir/storage"
-    python3 -B scripts/view_profile.py "$dir/config"
+    python3 -B scripts/view_profile.py "$dir/config" --name-order
     printf original > "$dir/home/a.test"
     printf sentinel > "$dir/home/b.test"
     log="$base/$mode.log"

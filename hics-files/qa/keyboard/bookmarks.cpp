@@ -3,6 +3,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
+#include <QSignalSpy>
 #include <QTimer>
 #include <cstdio>
 #include <cstdlib>
@@ -85,7 +86,13 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *places) {
       wait([&] { return w->activeFocusItem() && w->activeFocusItem()->property("text").toString()
                             == (save ? "renamed" : "discard"); }, "typed label");
       key(save ? Qt::Key_Return : Qt::Key_Escape);
-      wait([&] { return second(save ? "renamed" : "second"); }, "rename and focus");
+      const char *label = save ? "renamed" : "second";
+      wait([&] { return second(label); }, "rename and focus");
+      // A file watcher may refresh the list after the mutation. Check the
+      // displayed row again before dispatching the next shortcut.
+      QSignalSpy frame(w, &QQuickWindow::frameSwapped);
+      w->update();
+      wait([&] { return !frame.isEmpty() && second(label); }, "rendered bookmark and focus");
     }
     const int old = index();
     key(Qt::Key_Up, Qt::AltModifier);

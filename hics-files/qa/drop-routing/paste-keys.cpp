@@ -37,18 +37,31 @@ static void paste(QQuickWindow *window, QQuickItem *view, QObject *model) {
              model->property("count").toInt() == 1;
     });
   };
-  open("/work/src");
+  const auto src = qgetenv("SRC");
+  open(src.left(src.lastIndexOf('/')));
   key(Qt::Key_A, Qt::ControlModifier);
   wait("selection",
        [&] { return view->property("selectionCount").toInt() == 1; });
   key(mode == "move" ? Qt::Key_X : Qt::Key_C, Qt::ControlModifier);
-  wait("clipboard", [] {
+  wait("clipboard", [&] {
     auto *mime = QGuiApplication::clipboard()->mimeData();
-    return mime &&
-           mime->urls() ==
-               QList<QUrl>{QUrl::fromLocalFile("/work/src/payload.txt")};
+    return mime && mime->urls() ==
+                       QList<QUrl>{QUrl::fromLocalFile(QString::fromUtf8(src))};
   });
-  open("/work/home");
+  if (mode == "move") {
+    for (auto path : {"/work/home/anchor", "/work/home"}) {
+      key(Qt::Key_Up, Qt::AltModifier);
+      wait("ancestor", [&] {
+        return view->hasActiveFocus() && !model->property("busy").toBool() &&
+               !model->property("refreshing").toBool() &&
+               model->property("location").toString() == path &&
+               model->property("count").toInt() ==
+                   (path == QString("/work/home") ? 1 : 2);
+      });
+    }
+  } else {
+    open("/work/home");
+  }
   wait("paste enabled",
        [&] { return view->property("pasteEnabled").toBool(); });
   if (mode == "link") {

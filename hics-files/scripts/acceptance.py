@@ -661,7 +661,7 @@ def audit_script(stage,text):
                 "addition tar", "addition cancel", "addition duplicate")
         ], "incomplete keyboard archive edit and refusal evidence")
     elif stage=="script:keyboard-controls":
-        require(text.splitlines() == ["PASS keyboard controls 5 suites"],
+        require(text.splitlines() == ["PASS keyboard controls 9 suites"],
                 "incomplete or duplicated keyboard control summary")
     elif stage=="script:keyboard-terminal":
         require(text.splitlines() == ["PASS terminal panel visible-output cwd same-shell focus"],
@@ -678,6 +678,7 @@ def audit_script(stage,text):
                           "PASS keyboard 21", "PASS keyboard 22",
                           "PASS keyboard 23", "PASS keyboard 24",
                           "PASS saved search Ctrl+S, Places and real target URI",
+                          "PASS portable query Enter target URI and Alt+Left focus F2 Delete",
                           "PASS regex alp -> alp[ retained alpha,alpine -> alph matched alpha -> Escape restored all rows and focus",
                           "PASS keyboard SelectFolder archive and nested directory",
                           "PASS split Ctrl+Alt+E, Shift+F6/F6, independent back and forward, retained active pane after reopening",
@@ -2103,7 +2104,7 @@ def binaries(binary):
     return [sha(p) if p.is_file() else None for p in (binary,cli)]
 
 
-def ux_fixture_paths(table, binary, out):
+def private_fixture_paths(table, binary, out):
     # The GUI insists on /var/tmp/dpfm even for a private second QA disk.
     # Preserve that guard. Only map the isolated smoke drivers, not
     # Cargo, guest processes or their shared lock.
@@ -2141,8 +2142,8 @@ def execute(out,plans,selected,base,cache=None,*,batch_rust=False):
     env=run_environment(out,selected)
     binary=Path(env.get("CARGO_TARGET_DIR","target")).resolve()/"debug/hics-fm-app"
     table=commands(out,binary,cases,selected,base)
-    if "REQ-UX-003" in plans:
-        ux_fixture_paths(table, binary, out)
+    if plans.keys() & {"REQ-UX-003", "REQ-KBD-001", "REQ-KBD-131"}:
+        private_fixture_paths(table, binary, out)
     sequence=stages_for(plans)
     for stage in sequence:
         guest_fds(table.get(stage, ()))

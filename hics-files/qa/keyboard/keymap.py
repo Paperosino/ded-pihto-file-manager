@@ -108,7 +108,7 @@ Item {
             raise ValueError(f"{action}: expected one shortcut, found {len(pairs)}")
         context = ""
         if action == "batchRename" and "batchContext ?" in pairs[0]:
-            context, = re.findall(r"^        readonly property bool batchContext: .*?\n +activeFileView.selectionCount > 1\n", MANAGER, re.M)
+            context, = re.findall(r"^        readonly property bool batchContext: activeFileView\.activeFocus\s+&&\s+activeFileView\.selectionCount > 1\n", MANAGER, re.M)
         source += "\nShortcut {\n" + context + pairs[0] + "\n}\n"
     return source + "\n}"
 

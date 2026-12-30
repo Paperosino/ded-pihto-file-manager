@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 #include <cstdio>
@@ -123,7 +124,13 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder, QQuickItem *vi
          "clean profile");
     for (const char *counts : {"2,1,1", "0,3,1"}) {
         reach(button, true);
+        QSignalSpy frame(w, &QQuickWindow::frameSwapped);
+        w->update();
+        wait([&] { return !frame.isEmpty() && ready() && button->isVisible()
+                          && button->isEnabled() && button->hasActiveFocus(); }, "import ready");
+        QSignalSpy clicked(button, SIGNAL(clicked()));
         key(Qt::Key_Space);
+        wait([&] { return clicked.size() == 1; }, "keyboard import click");
         wait([&] {
             return ready() && places->property("importResult").toString() == counts &&
                    notice->isVisible() && !notice->property("text").toString().isEmpty() && bookmarks() == expected;

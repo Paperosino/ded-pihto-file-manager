@@ -8,7 +8,7 @@ mkdir "$base"
 mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
-python3 -B scripts/view_profile.py "$base/config"
+python3 -B scripts/view_profile.py "$base/config" --name-order
 printf "alpha\n" >"$base/home/a.txt"
 printf "beta\n" >"$base/home/b.txt"
 before=$(stat -c "%d:%i:%s:%y" "$base"/home/{a,b}.txt)

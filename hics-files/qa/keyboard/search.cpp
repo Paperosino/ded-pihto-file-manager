@@ -167,6 +167,70 @@ static void probe() {
           model->property("busy").toBool() || !model->rowCount())
         continue;
       auto path = model->property("location").toString();
+      if (mode == "portable") {
+        const int role = model->roleNames().key("entryUri", -1);
+        if (!view->hasActiveFocus() || model->property("sorting").toBool() ||
+            model->property("refreshing").toBool())
+          return;
+        auto at = [&](int row) { return model->index(row, 0).data(role).toString(); };
+        if (role < 0)
+          qFatal("Missing URI role");
+        if (!stage) {
+          if (path != "/work/home" || model->rowCount() != 2)
+            return;
+          const int row = at(0) == "file:///work/home/result.hicsquery" ? 0 : 1;
+          if (at(row) != "file:///work/home/result.hicsquery")
+            qFatal("Missing portable query");
+          QTest::keyClick(w, row ? Qt::Key_End : Qt::Key_Home);
+          if (view->property("currentIndex").toInt() != row)
+            qFatal("Wrong selected query");
+          QTest::keyClick(w, Qt::Key_Return);
+        } else if (stage == 1) {
+          if (path != "search:///work/home/result.hicsquery")
+            return;
+          if (model->rowCount() != 1 || at(0) != "file:///work/home/child/needle")
+            qFatal("Wrong portable query result");
+          QTest::keyClick(w, Qt::Key_Left, Qt::AltModifier);
+        } else if (stage == 2 || stage == 3) {
+          if (path != "/work/home" || model->rowCount() != 2)
+            return;
+          const QString wanted = stage == 2 ? "file:///work/home/result.hicsquery"
+                                            : "file:///work/home/renamed.hicsquery";
+          const int row = at(0) == wanted ? 0 : 1;
+          if (at(row) != wanted)
+            return;
+          QTest::keyClick(w, row ? Qt::Key_End : Qt::Key_Home);
+          if (view->property("currentIndex").toInt() != row ||
+              view->property("selectionCount").toInt() != 1)
+            qFatal("Portable query not selected");
+          if (stage == 2) {
+            timer->stop();
+            QTest::keyClick(w, Qt::Key_F2);
+            if (!QTest::qWaitFor([&] {
+                  return w->activeFocusItem() &&
+                         w->activeFocusItem()->objectName() == "newFolderName";
+                }, 3000))
+              qFatal("Missing portable query editor");
+            QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+            for (char c : QByteArray("renamed.hicsquery"))
+              QTest::keyClick(w, c);
+            QTest::keyClick(w, Qt::Key_Return);
+            timer->start();
+          } else {
+            QTest::keyClick(w, Qt::Key_Delete);
+          }
+        } else {
+          if (path != "/work/home" || model->rowCount() != 1 ||
+              at(0) != "file:///work/home/child")
+            return;
+          timer->stop();
+          fprintf(stderr, "PASS portable query Enter target URI and Alt+Left focus F2 Delete\n");
+          qApp->quit();
+          return;
+        }
+        fprintf(stderr, "portable stage %d location %s\n", ++stage, qPrintable(path));
+        return;
+      }
       if (!stage) {
         if (!view->hasActiveFocus() || path != "/work/home")
           return;

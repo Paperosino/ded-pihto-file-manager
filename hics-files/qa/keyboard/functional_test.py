@@ -50,6 +50,10 @@ CONTROLS = {
     "search-pages": ["PASS keyboard pointer filter case glob search pages 1000+1 focus"],
     "batch-presets-manage": ["PASS keyboard batch-presets manage cut paste save delete reload focus and disk"],
     "text-actions": ["PASS keyboard text-actions rename palette unchanged file"],
+    "tag-cycle": evidence("tag-cycle", "create conflict rename remove reopen"),
+    "tag-cycle-local": evidence("tag-cycle", "local-seed local-create local-conflict local-rename local-remove local-reopen"),
+    "tag-color": [f"PASS tag color {v} and disk evidence" for v in ("cancel", "keyboard", "pointer", "clear")],
+    "annotation-keys": evidence("annotation", "edit reopen"),
 }
 
 WORKFLOWS = {
@@ -66,6 +70,9 @@ name=${0##*/}
 label=${name%.sh}
 if [[ $label == batch-presets ]]; then
     [[ $# == 3 && $3 == manage ]]
+    label+="-$3"
+elif [[ $label == tag-cycle && $# == 3 ]]; then
+    [[ $3 == local ]]
     label+="-$3"
 elif [[ $label == meta-extended ]]; then
     [[ $# == 3 && ( $3 == restart || $3 == conflicts ) ]]
@@ -94,7 +101,7 @@ class Functional(unittest.TestCase):
         app.write_text("#!/bin/sh\nexit 99\n")
         app.chmod(0o700)
         for label, lines in (EXPECTED | WORKFLOWS | CONTROLS).items():
-            name = "meta-extended" if label.startswith("meta-extended-") else label.removesuffix("-manage")
+            name = "meta-extended" if label.startswith("meta-extended-") else label.removesuffix("-manage").removesuffix("-local")
             (self.scripts / f"{name}.sh").write_text(STUB)
             (self.root / f"{label}.expected").write_text("\n".join(lines) + "\n")
 
@@ -104,7 +111,7 @@ class Functional(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stderr)
         marker = "PASS keyboard workflows 4 suites\n" if args else MARKER
         if args == ("controls",):
-            marker = "PASS keyboard controls 5 suites\n"
+            marker = "PASS keyboard controls 9 suites\n"
         self.assertEqual(result.stdout, "" if code else marker)
         if code:
             self.assertNotIn(marker, result.stderr)
@@ -113,6 +120,21 @@ class Functional(unittest.TestCase):
         self.invoke(0, "controls")
         self.assertEqual((self.out / "exits.tsv").read_text().splitlines(),
                          [f"{label}\t0" for label in CONTROLS])
+
+    def test_pointer_cannot_replace_keyboard_color(self):
+        lines = [line for line in CONTROLS["tag-color"] if "keyboard" not in line]
+        (self.root / "tag-color.expected").write_text("\n".join(lines) + "\n")
+        self.invoke(1, "controls")
+        self.assertFalse((self.out / "annotation-keys").exists())
+
+    def test_local_tags_require_reopen(self):
+        (self.root / "tag-cycle-local.expected").write_text("\n".join(CONTROLS["tag-cycle-local"][:-1]) + "\n")
+        self.invoke(1, "controls")
+        self.assertFalse((self.out / "tag-color").exists())
+
+    def test_annotation_requires_reopen(self):
+        (self.root / "annotation-keys.expected").write_text(CONTROLS["annotation-keys"][0] + "\n")
+        self.invoke(1, "controls")
 
     def test_acl_requires_reopen(self):
         (self.root / "acl-bits.expected").write_text(CONTROLS["acl-bits"][0] + "\n")

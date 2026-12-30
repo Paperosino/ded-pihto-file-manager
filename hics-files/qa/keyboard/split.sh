@@ -8,7 +8,7 @@ mkdir "$base"
 mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
-python3 -B scripts/view_profile.py "$base/config"
+python3 -B scripts/view_profile.py "$base/config" --name-order
 mkdir -p "$base/home"/{left,right}/child
 touch "$base/home/left/child"/left-{1,2,3}.txt "$base/home/right/child"/right-{1,2,3,4}.txt
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/split.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)

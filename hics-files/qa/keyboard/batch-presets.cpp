@@ -74,6 +74,27 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
         return view->hasActiveFocus() && model->rowCount() == 2 && !model->property("busy").toBool()
                && !model->property("sorting").toBool() && idle() && !batch->property("canUndo").toBool();
     }, "initial view");
+    // Numbering follows the visible order. Equal mtimes do not establish it.
+    auto *palette = w->findChild<QObject *>("commandPalette");
+    auto *query = item("commandQuery");
+    check(palette && query, "palette controls");
+    key(Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+    wait([&] { return query->hasActiveFocus(); }, "palette focus");
+    for (char c : QByteArray("name"))
+        QTest::keyClick(w, c);
+    wait([&] { return palette->property("selectedCode").toString() == "sortName"; }, "sort name");
+    key(Qt::Key_Return);
+    const int nameRole = model->roleNames().key("name", -1);
+    check(nameRole >= 0, "name role");
+    auto rowName = [&](int row) {
+        return model->index(row, 0).data(nameRole).toString().remove(QChar(0x2068)).remove(QChar(0x2069));
+    };
+    wait([&] {
+        return view->hasActiveFocus() && model->property("sortField").toInt() == 0
+               && !model->property("refreshing").toBool() && !model->property("sorting").toBool()
+               && rowName(0) == "a.txt"
+               && rowName(1) == "b.txt";
+    }, "row order before selection");
     key(Qt::Key_A, Qt::ControlModifier);
     wait([&] { return view->property("selectionCount").toInt() == 2; }, "two selected files");
     key(Qt::Key_R, Qt::ControlModifier | Qt::ShiftModifier);

@@ -22,7 +22,7 @@ fi
 for mode in "${modes[@]}"; do
     root="$base/$mode"
     mkdir "$root" "$root"/{home,run,cache,config,data,state,storage}
-    python3 -B scripts/view_profile.py "$root/config"
+    python3 -B scripts/view_profile.py "$root/config" --name-order
     if [[ $mode == content ]]; then
         printf '\n[search.index]\nenabled = false\n' >> "$root/config/hics-fm/config.toml"
     fi

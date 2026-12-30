@@ -54,6 +54,12 @@ static void run(QQuickWindow *w) {
                      at(right, secondPath);
             },
             3000)) {
+      fprintf(stderr, "FAIL split expected=%d secondary=%d left=%s right=%s actual=%d/%d %s %s focus=%s\n",
+              split, second, qPrintable(firstPath), qPrintable(secondPath),
+              w->property("splitOpen").toBool(), w->property("secondaryActive").toBool(),
+              qPrintable(left->property("activeLocation").toString()),
+              qPrintable(right->property("activeLocation").toString()),
+              w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-");
       qCritical() << "FAIL expected split, secondary focus and paths" << split
                   << second << firstPath << secondPath << "actual"
                   << w->property("splitOpen") << w->property("secondaryActive")
@@ -134,6 +140,8 @@ static void run(QQuickWindow *w) {
                  cursor(left, 4) == expectedLeft &&
                  cursor(right, 3) == expectedRight;
         }, 3000)) {
+      fprintf(stderr, "FAIL split cursors expected=%s/%s actual indices=%d/%d\n", qPrintable(expectedLeft), qPrintable(expectedRight),
+              left->property("currentIndex").toInt(), right->property("currentIndex").toInt());
       qCritical() << "FAIL split cursors expected" << expectedLeft << expectedRight
                   << "actual" << left->property("currentIndex") << cursor(left, 4)
                   << right->property("currentIndex") << cursor(right, 3);

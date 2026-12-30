@@ -8,7 +8,7 @@ mkdir "$base"
 mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
-python3 -B scripts/view_profile.py "$base/config"
+python3 -B scripts/view_profile.py "$base/config" --name-order
 for name in a b c; do printf "%s" "$name" >"$base/home/$name"; done
 g++ -shared -fPIC -o "$base/probe.so" qa/keyboard/vim-dot.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
