@@ -14,7 +14,8 @@ from chapter_flames import plan, verify
 def graph(title):
     return f"""<svg xmlns="http://www.w3.org/2000/svg">
     <text id="title">{title}</text><g id="frames">
-    <g><title>work (15 samples, 75.00%)</title><rect width="100.0"/></g>
+    <g><title>chapter_ops (15 samples, 75.00%)</title><rect width="100.0"/></g>
+    <g><title>hics_fm_ops::run (15 samples, 75.00%)</title><rect width="100.0"/></g>
     </g></svg>"""
 
 
@@ -42,7 +43,8 @@ class Attachments(unittest.TestCase):
         routes = {}
         for sample in self.report["samples"]:
             routes.setdefault(sample["route"], []).append(sample)
-        run.side_effect = lambda *args, **kwargs: kwargs["stdout"].write(b"stack 1")
+        payload = b"python3;wrapper 9\nchapter_ops;hics_fm_ops::run 1\n"
+        run.side_effect = lambda *args, **kwargs: kwargs["stdout"].write(payload)
         for route, rows in routes.items():
             with self.subTest(route=route), tempfile.TemporaryDirectory(dir=self.directory) as work:
                 capture.return_value = b"\n".join(json.dumps(r).encode() for r in rows)
@@ -51,7 +53,39 @@ class Attachments(unittest.TestCase):
                 self.assertIn("--user-callchains", command)
                 self.assertIn("--fields=-period", run.call_args_list[-2].args[0])
                 self.assertEqual(command[command.index("--call-graph") + 1], "dwarf,8192")
-                self.assertEqual(folded.read_bytes(), b"stack 1")
+                if route in {"undo", "cancel", "memory"}:
+                    self.assertEqual(command[command.index("-c") + 1], "50000")
+                    self.assertEqual(folded.read_bytes(), b"chapter_ops;hics_fm_ops::run 1\n" * (5 if route == "undo" else 3))
+                else:
+                    self.assertEqual(command[command.index("-F") + 1], "99")
+                    self.assertEqual(folded.read_bytes(), payload)
+
+    def test_short_capture_must_include_product_stacks(self):
+        names = [e["name"] for e in self.entries if e["route"] == "undo"]
+        self.assertTrue(names)
+        for payload in (b"python3;hics_fm_ops::run 3\n", b"chapter_ops;ld-linux 3\n"):
+            with tempfile.TemporaryDirectory(dir=self.directory) as tmp:
+                def wrapper(names, work, catalog, *, short):
+                    self.assertTrue(short)
+                    folded = work / "folded"
+                    folded.write_bytes(payload)
+                    return folded
+
+                with patch.object(chapter_profiles, "capture", wrapper):
+                    with self.assertRaisesRegex(ValueError, "missing sampled chapter_ops"):
+                        chapter_profiles.record(names, Path(tmp))
+
+    def test_short_profile_rejects_wrapper_or_loader_only(self):
+        for entry in self.entries:
+            if entry["route"] in {"undo", "cancel", "memory"}:
+                path = self.directory / entry["file"]
+                valid = graph(entry["title"])
+                for bad in (valid.replace("chapter_ops", "python3"),
+                            valid.replace("hics_fm_ops::run", "ld-linux")):
+                    path.write_text(bad)
+                    with self.assertRaisesRegex(ValueError, "missing sampled chapter_ops"):
+                        verify(self.report, self.directory)
+                path.write_text(valid)
 
     def test_complete(self):
         rows = verify(self.report, self.directory)["graphs"]

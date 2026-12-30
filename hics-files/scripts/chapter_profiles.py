@@ -11,24 +11,49 @@ import tempfile
 
 import chapter_bench as bench
 import chapter_ci
-from chapter_flames import load_report, plan, verify
+from chapter_flames import SHORT_OPS, load_report, plan, verify
 
 
-MODE = "route replay, cpu-clock:u 99 Hz, DWARF 8192, user callchains, unweighted samples"
+MODE = "route replay, cpu-clock:u 99 Hz (undo/cancel/memory period 50000 ns, undo x5, cancel/memory x3), DWARF 8192, user callchains, unweighted samples"
 
 
 def record(names, work):
+    catalog = bench.catalog(bench.SPEC.read_text())
+    routes = {catalog[name]["route"] for name in names}
+    if len(routes) != 1:
+        raise ValueError("one workload per profile required")
+    route = routes.pop()
+    if route not in SHORT_OPS:
+        return capture(names, work, catalog, short=False)
+    # Short operations can complete within one sampling tick. Aggregate a fixed number
+    # of independent, validated replays, never selecting the fastest run.
+    rows = []
+    for _ in range(5 if route == "undo" else 3):
+        with tempfile.TemporaryDirectory(dir=work) as tmp:
+            folded = capture(names, Path(tmp), catalog, short=True)
+            rows.extend(line for line in folded.read_bytes().splitlines(keepends=True)
+                        if line.startswith((b"chapter_ops;", b"tokio-rt-worker;")))
+    if not any(row.startswith(b"chapter_ops;") for row in rows) or not any(
+            b"hics_fm_" in row or b"chapter_ops::" in row for row in rows):
+        raise ValueError("missing sampled chapter_ops workload")
+    folded = work / "folded"
+    folded.write_bytes(b"".join(rows))
+    return folded
+
+
+def capture(names, work, catalog, *, short):
     data = work / "perf.data"
     command = [sys.executable, "-B", str(Path(__file__).with_name("chapter_bench.py"))]
     for name in names:
         command.extend(["--run", name])
+    # At 99 Hz these commands may terminate before the first user sample.
+    sampling = ["-c", "50000"] if short else ["-F", "99"]
     output = subprocess.check_output(
-        ["perf", "record", "-e", "cpu-clock:u", "-F", "99", "--call-graph",
+        ["perf", "record", "-e", "cpu-clock:u", *sampling, "--call-graph",
          "dwarf,8192", "--user-callchains", "--no-buildid-cache", "-o", data, "--", *command],
         timeout=3600)
     # A successful perf process alone does not establish which workloads ran.
     # Profiling can perturb timing, so validate evidence, not the original times.
-    catalog = bench.catalog(bench.SPEC.read_text())
     chapter_ci.check_measurements([json.loads(line) for line in output.splitlines()],
                                   {name: catalog[name] for name in names})
     trace = work / "trace"

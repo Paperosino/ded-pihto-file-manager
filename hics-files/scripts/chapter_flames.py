@@ -24,7 +24,10 @@ def plan(report):
     return dict(sha=sha, report_sha256=digest, graphs=entries)
 
 
-def inspect(path, title):
+SHORT_OPS = frozenset({"undo", "cancel", "memory"})
+
+
+def inspect(path, title, route=None):
     if path.is_symlink() or not path.is_file():
         raise ValueError(f"expected regular SVG: {path.name}")
     limit = 32 * 1024 * 1024
@@ -36,6 +39,7 @@ def inspect(path, title):
     if root.tag != SVG + "svg" or root.findtext(f"{SVG}text[@id='title']") != title:
         raise ValueError(f"wrong flame graph title: {path.name}")
     frames = root.find(f"{SVG}g[@id='frames']")
+    process = rust = False
     if frames is not None:
         for group in frames.findall(SVG + "g"):
             label = group.findtext(SVG + "title", "")
@@ -43,14 +47,19 @@ def inspect(path, title):
             if (rect is not None and float(rect.get("width", "0")) > 0
                     and not label.startswith("all (")
                     and re.fullmatch(r".+ \([1-9][0-9,]* samples?, [0-9.]+%\)", label)):
-                return hashlib.sha256(data).hexdigest()
+                process |= label.startswith("chapter_ops (")
+                rust |= "hics_fm_" in label or "chapter_ops::" in label
+                if route not in SHORT_OPS or (process and rust):
+                    return hashlib.sha256(data).hexdigest()
+    if route in SHORT_OPS:
+        raise ValueError(f"missing sampled chapter_ops workload: {path.name}")
     raise ValueError(f"no sampled frames: {path.name}")
 
 
 def verify(report, directory):
     manifest = plan(report)
     for entry in manifest["graphs"]:
-        entry["sha256"] = inspect(directory / entry["file"], entry["title"])
+        entry["sha256"] = inspect(directory / entry["file"], entry["title"], entry["route"])
     return manifest
 
 
