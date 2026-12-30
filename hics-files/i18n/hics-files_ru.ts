@@ -1698,6 +1698,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Открыть папку в фоне или просмотреть файл во вкладке</translation>
         </message>
         <message>
+            <source>Select exactly one folder</source>
+            <translation>Выберите одну папку</translation>
+        </message>
+        <message>
+            <source>Open selected folder in new tab</source>
+            <translation>Открыть выбранную папку в новой вкладке</translation>
+        </message>
+        <message>
+            <source>New tab here</source>
+            <translation>Новая вкладка здесь</translation>
+        </message>
+        <message>
             <source>Open in new tab</source>
             <translation>Открыть в новой вкладке</translation>
         </message>

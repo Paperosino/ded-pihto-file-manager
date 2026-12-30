@@ -373,19 +373,39 @@ ApplicationWindow {
         trail(tabLocations.length - 1);
         activateLocationWithHistory(tabLocations, jumpLists, index, 0);
     }
-    function openSelectedInNewTab() {
-        if (window.anyModalOpen || folder.busy || folder.creatingDirectory)
-            return;
+    function selectedTabTarget() {
         const source = activeFileView;
         const model = source.activeDirectoryModel;
-        if (!model || model.busy || model.refreshing)
+        if (!model || model.busy || model.refreshing || model.sorting || source.switching
+                || source.selectionCount !== 1)
+            return "";
+        model.selectionRevision;
+        if (source.treeActive) {
+            const tree = source.readyTreeItem;
+            const uri = tree?.selectedUris[0];
+            return uri && tree.rows[tree.indexOfUri(uri)]?.directory ? uri : "";
+        }
+        let row = source.currentIndex;
+        if (row < 0 || !model.isRowSelected(row))
+            row = model.rowForSourceSnapshot(model.selectedSourcesJson());
+        return row >= 0 && model.isDirectoryRow(row) ? model.rowUri(row) : "";
+    }
+    function openSelectedInNewTab() {
+        if (window.anyModalOpen || !tabsReady)
             return;
-        const row = source.currentIndex;
-        const uri = source.treeActive ? source.treeCurrentUri : (row >= 0 && model.isDirectoryRow(
-                                                                     row) ? model.rowUri(row) :
-                                                                            source.activeLocation);
+        const uri = selectedTabTarget();
         if (uri.length)
             openNewTab(uri);
+    }
+    component NavigationButton: ToolbarButton {
+        horizontalPadding: window.narrowPlaces ? Theme.small : Theme.medium
+    }
+    component NewHereButton: NavigationButton {
+        text: qsTr("New tab here")
+        compact: true
+        symbol: "add"
+        enabled: !window.anyModalOpen && window.tabsReady
+        onClicked: registry.dispatch("newTab")
     }
     function openSortMenu() {
         sortMenuLoader.active = true;
@@ -1570,8 +1590,8 @@ ApplicationWindow {
             RowLayout {
                 objectName: "navigationToolbar"
                 Layout.fillWidth: true
-                spacing: Theme.small
-                ToolbarButton {
+                spacing: window.narrowPlaces ? Theme.spaceXS : Theme.small
+                NavigationButton {
                     id: applicationMenuButton
                     onClicked: window.openApplicationMenu()
                     objectName: "applicationMenuButton"
@@ -1744,7 +1764,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                ToolbarButton {
+                NavigationButton {
                     onClicked: registry.dispatch("places")
                     objectName: "placesButton"
                     text: qsTr("Places")
@@ -1752,7 +1772,7 @@ ApplicationWindow {
                     compact: true
                     checked: window.narrowPlaces ? placesDrawer.visible : window.placesVisible
                 }
-                ToolbarButton {
+                NavigationButton {
                     onClicked: activeFileView.navigateBack()
                     objectName: "backButton"
                     text: qsTr("Back")
@@ -1760,7 +1780,7 @@ ApplicationWindow {
                     compact: true
                     enabled: activeFileView.canNavigateBack
                 }
-                ToolbarButton {
+                NavigationButton {
                     onClicked: activeFileView.navigateForward()
                     objectName: "forwardButton"
                     text: qsTr("Forward")
@@ -1768,19 +1788,23 @@ ApplicationWindow {
                     compact: true
                     enabled: activeFileView.canNavigateForward
                 }
-                ToolbarButton {
+                NavigationButton {
                     onClicked: activeFileView.navigateHome()
                     objectName: "homeButton"
                     text: qsTr("Home")
                     symbol: "home"
                     compact: true
                 }
-                ToolbarButton {
+                NavigationButton {
                     onClicked: activeFileView.navigateUp()
                     objectName: "upButton"
                     text: qsTr("Up")
                     symbol: "arrow_upward"
                     compact: true
+                }
+                NewHereButton {
+                    objectName: "firstLocationTab"
+                    visible: window.tabLocations.length === 1
                 }
                 Item {
                     id: pathBar
@@ -1969,7 +1993,7 @@ ApplicationWindow {
                                 target: null
                             }
                         }
-                        ToolbarButton {
+                        NavigationButton {
                             id: pinPath
                             readonly property string targetUri: primaryFolder.canonicalLocation(
                                                                     pathBar.location)
@@ -1985,7 +2009,7 @@ ApplicationWindow {
                             text: checked ? qsTr("Pinned to Favorites") : qsTr("Pin to Favorites")
                             symbol: checked ? "bookmark" : "bookmark_add"
                         }
-                        ToolbarButton {
+                        NavigationButton {
                             id: editPath
                             onClicked: window.focusAddress()
                             objectName: "editAddressButton"
@@ -1998,7 +2022,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                ToolbarButton {
+                NavigationButton {
                     onClicked: window.cancelAddressEdit()
                     Keys.onEscapePressed: event => {
                         window.cancelAddressEdit();
@@ -5444,13 +5468,8 @@ ApplicationWindow {
                     }
                 }
             }
-            ToolbarButton {
+            NewHereButton {
                 objectName: "addLocationTab"
-                text: qsTr("Open in new tab")
-                compact: true
-                symbol: "add"
-                enabled: !window.anyModalOpen && window.tabsReady
-                onClicked: registry.dispatch("newTab")
             }
         }
         RowLayout {
@@ -7148,10 +7167,9 @@ ApplicationWindow {
         onActivated: registry.dispatch("openNewTab")
         sequences: window.keysFor("openNewTab", ["Ctrl+Enter"])
         autoRepeat: false
-        enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 &&
-                 !window.anyModalOpen && !folder.busy && !folder.creatingDirectory &&
-                 !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
-                 !activeFileView.typeAheadText.length
+        enabled: activeFileView.activeFocus && !registry.tabTargetReason &&
+                 !window.anyModalOpen && !activeFileView.newFolderEditing &&
+                 !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length
     }
     // REQ-KBD-046: the action registry advertises these chords; they own the same
     // window scope as the other view commands and are disabled while a modal or editor owns input.
@@ -7278,6 +7296,10 @@ ApplicationWindow {
                                                                                           selection)
         readonly property PlacesSidebar placePane: window.narrowPlaces ? narrowPlacesSidebar :
                                                                          widePlaces
+        readonly property string tabTarget: window.selectedTabTarget()
+        readonly property string tabTargetReason: window.tabBlockReason || (activeFileView.switching
+            || folder.refreshing || folder.sorting ? unavailable : tabTarget.length ? "" :
+            qsTr("Select exactly one folder"))
         readonly property string middleTabReason: {
             if (busy || primaryFolder.busy || folder.refreshing || folder.sorting || activeFileView.switching
                     || window.previewReturnTab >= 0)
@@ -7585,10 +7607,12 @@ ApplicationWindow {
                                                          "open_in_new", ["Ctrl+Shift+Enter"],
                                                          needsSelection, ()
                                                          => window.openInNewWindow()), action(
-                "openNewTab", qsTr("Open in new tab"), "add", ["Ctrl+Enter"], needsSelection, ()
-                => window.openSelectedInNewTab()), action("newTab", qsTr("Open in new tab"), "add",
-                                                          ["Ctrl+T"], window.tabBlockReason, () => window.openNewTab(
-                                                                                      activeFileView.activeLocation)),
+                "openNewTab", tabTarget.length ? Format.pair(qsTr("%1: %2"),
+                    qsTr("Open selected folder in new tab"), Format.displayName(
+                        window.describeTab(tabTarget).parts[0])) : qsTr("Open selected folder in new tab"),
+                "folder", ["Ctrl+Enter"], tabTargetReason, () => window.openSelectedInNewTab()),
+            action("newTab", qsTr("New tab here"), "add", ["Ctrl+T"], window.tabBlockReason,
+                   () => window.openNewTab(activeFileView.activeLocation)),
             action("createLink", qsTr("Create symbolic link here"), "link", ["Ctrl+Alt+L"],
                    needsSelection || (linkHere.available ? "" : qsTr(
                                                                "The destination is unavailable.")), (

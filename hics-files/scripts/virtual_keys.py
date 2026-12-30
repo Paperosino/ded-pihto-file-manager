@@ -188,6 +188,8 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find, record=None
     focus_cycle = []
     key(20, ctrl)
     until(lambda: tab(1))
+    plus = until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, 'New tab here'))
+    strip_y = plus.get_extents(Atspi.CoordType.WINDOW).y
     cycle.append(tabs())
     key(38, ctrl)
     address = type_text(str(home / 'folder'))
@@ -206,7 +208,9 @@ def exercise(table, home, rtl, keyboard, until, visible_named, find, record=None
     focus_cycle.append(focus_after())
     cycle.append(tabs())
     key(17, ctrl)
-    until(lambda: table.get_child_count() == 121 and not visible_named(frame, Atspi.Role.PUSH_BUTTON, 'Open in new tab'))
+    until(lambda: table.get_child_count() == 121
+          and (button := visible_named(frame, Atspi.Role.PUSH_BUTTON, 'New tab here'))
+          and button.get_extents(Atspi.CoordType.WINDOW).y < strip_y)
     until(lambda: tabs() is None)
     focus_cycle.append(focus_after())
     cycle.append(tabs())

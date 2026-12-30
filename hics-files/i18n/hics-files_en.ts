@@ -1685,6 +1685,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Open folder in background or preview file in a tab</translation>
         </message>
         <message>
+            <source>Select exactly one folder</source>
+            <translation>Select exactly one folder</translation>
+        </message>
+        <message>
+            <source>Open selected folder in new tab</source>
+            <translation>Open selected folder in new tab</translation>
+        </message>
+        <message>
+            <source>New tab here</source>
+            <translation>New tab here</translation>
+        </message>
+        <message>
             <source>Open in new tab</source>
             <translation>Open in new tab</translation>
         </message>

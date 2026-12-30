@@ -756,9 +756,13 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
         finally:
             keyboard("key 29 0")
 
+    def new_here():
+        return visible_named(frame, Atspi.Role.PUSH_BUTTON, "New tab here")
+
+    header_y = rect(until(new_here)).y
     ctrl(20)
     until(lambda: tab_count(2))
-    plus = until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, "Open in new tab"))
+    plus = until(lambda: (button := new_here()) and rect(button).y > header_y and button)
     if hasattr(report, "begin"):
         report.begin()
     move(rect(plus))
@@ -771,7 +775,7 @@ def native_controls(table, rtl, keyboard, pointer, home, env, report):
     for count in (2, 1):
         ctrl(17)
         until(lambda: tab_count(count))
-    until(lambda: not visible_named(frame, Atspi.Role.PUSH_BUTTON, "Open in new tab"))
+    until(lambda: (button := new_here()) and rect(button).y == header_y)
     print("PASS AT-SPI add location tab", rtl, flush=True)
     key(87)
     until(lambda: geometry(1160))

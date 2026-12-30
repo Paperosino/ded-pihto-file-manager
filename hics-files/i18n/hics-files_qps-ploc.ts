@@ -1698,6 +1698,18 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕ íń ƀáĉķĝŕóúńđ óŕ ṕŕéṽíéŵ ƒíĺé íń á ţáƀ·················</translation>
         </message>
         <message>
+            <source>Select exactly one folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ éẋáĉţĺý óńé ƒóĺđéŕ········</translation>
+        </message>
+        <message>
+            <source>Open selected folder in new tab</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń šéĺéĉţéđ ƒóĺđéŕ íń ńéŵ ţáƀ··········</translation>
+        </message>
+        <message>
+            <source>New tab here</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵ ţáƀ ĥéŕé····</translation>
+        </message>
+        <message>
             <source>Open in new tab</source>
             <translation>Ĥíĉš Fíĺéš: Óṕéń íń ńéŵ ţáƀ·····</translation>
         </message>
