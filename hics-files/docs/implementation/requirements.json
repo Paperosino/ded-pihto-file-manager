@@ -21822,9 +21822,13 @@
         "docs/implementation/audits/criteria/REQ-SEC-061.json",
         "docs/implementation/audits/OWNERSHIP-10a85cf2.md",
         "ci/check-ownership.py",
-        "scripts/ownership_acceptance.py"
+        "scripts/ownership_acceptance.py",
+        "docs/implementation/OWNERSHIP.md",
+        "docs/implementation/audits/OWNERSHIP-DEVICES-KVM-681daa58.txt",
+        "scripts/ownership-guest/devices_verify.py",
+        "scripts/ownership-guest/system_copy_verify.py"
       ],
-      "remaining": "Стенд смены владельца не проверяет операции с устройствами. Для этого пути нужны собственные положительные и отрицательные пробы."
+      "remaining": "Запись в /etc проверена с группой 2102, без неё и после отзыва. Повышенной записи через polkit нет. Требуется решение владельца о запрете повышения или реализации отдельной авторизации."
     },
     {
       "id": "REQ-SEC-062",

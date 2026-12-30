@@ -1289,7 +1289,7 @@ class Oracles(unittest.TestCase):
                 verify_undo(parts,root)
 
     def test_ownership_guest_requires_matching_fresh_outputs(self):
-        for mode, suffix in (("policy",""), ("accounts","-accounts"), ("revoke","-revoke"),
+        for mode, suffix in (("devices","-devices"), ("policy",""), ("accounts","-accounts"), ("revoke","-revoke"),
                              ("file","-gui"), ("partial","-gui-partial")):
             stage = "script:ownership-kvm-" + mode
             prefix = "a" * 64 + " guest" + suffix
@@ -1321,7 +1321,7 @@ class Oracles(unittest.TestCase):
         check = runpy.run_path(str(Path(__file__).with_name("check-security-tests.py")))
         actual = check["security_probes"]()
         guest = check["isolated_inventory"]()
-        self.assertEqual(len(guest), 3)
+        self.assertEqual(guest, {"script:ownership-kvm-" + mode for mode in ("policy", "file", "revoke", "devices")})
         self.assertTrue(guest.isdisjoint(rules.security_inventory()))
         self.assertEqual(actual, rules.security_inventory() | guest)
         moves = check["SEC_022_MOVES"]

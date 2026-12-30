@@ -1,0 +1,14 @@
+UDISKS_SYSTEM=0
+DISK 254:16
+CLIENT deny Denied
+ABSENT deny
+CLIENT allow file:///run/media/caller/HICS_TEST
+39 33 254:16 / /run/media/caller/HICS_TEST ro,nosuid,nodev,relatime shared:27 - ext4 /dev/vdb ro,errors=remount-ro
+CLIENT unmount ok
+ABSENT unmount
+CLIENT revoke Denied
+ABSENT revoke
+POLKIT deny org.freedesktop.udisks2.filesystem-mount-other-seat /dev/vdb caller
+POLKIT allow org.freedesktop.udisks2.filesystem-mount-other-seat /dev/vdb caller
+POLKIT revoke org.freedesktop.udisks2.filesystem-mount-other-seat /dev/vdb caller
+OWNERSHIP_DEVICES_PASS

@@ -2,8 +2,8 @@
   "id": "REQ-SEC-061",
   "version": 1,
   "spec": "| REQ-SEC-061 | Операции, требующие прав (монтирование, смена владельца, запись в системные каталоги), MUST идти через `polkit`/`udisks2`. | MUST |",
-  "build": "1d38777fe5ec1c6df9ccd0dfd90fa30b6c3adced",
-  "review": "Сверка кода и гостевых наблюдений в docs/implementation/audits/OWNERSHIP-10a85cf2.md. Отдельная техническая проверка KVM без выпуска общего протокола.",
+  "build": "681daa585f60f615a47998c0b53b2ba8c855b047",
+  "review": "Сверка fd5280, sec5283 и sec5284 на продукте 681daa58. Границы и результаты в docs/implementation/OWNERSHIP.md. Итоговый протокол не выпущен.",
   "criteria": [
     {
       "condition": "Смена владельца требует решения polkit для точной операции",
@@ -33,24 +33,25 @@
     },
     {
       "condition": "Монтирование через udisks2 или polkit",
-      "route": "Отдельный путь работы с устройствами",
+      "route": "hics-fm-storage/examples/ownership_device.rs → UDisks2 → polkit",
       "expected": "Сверить полномочия и отказ при монтировании",
-      "observed": "Стенд смены владельца не проверяет операции с устройствами.",
-      "verdict": "NOT RUN",
-      "reason": "Стенд смены владельца не проверяет операции с устройствами.",
+      "observed": "sec5283 на 681daa58. Три решения filesystem-mount-other-seat для /dev/vdb, отказ без точки, чтение через ro mount, отключение, отказ после отзыва. Образ неизменён.",
+      "verdict": "PASS",
       "basis": "",
-      "check": "Требуется отдельная проверка",
-      "probes": []
+      "check": "scripts/test-ownership-guest.sh --devices",
+      "probes": [
+        "script:ownership-kvm-devices"
+      ]
     },
     {
       "condition": "Запись в системные каталоги через разрешённый механизм",
       "route": "Отдельный путь файловых операций",
       "expected": "Проверить отказ и полномочия в изолированном системном каталоге",
-      "observed": "Для этого пути нужны собственные положительные и отрицательные пробы.",
+      "observed": "sec5283 --system-copy. /etc/hics-copy-test в госте недоступен без группы, доступен группе 2102, после отзыва снова отказ. Проверены байты и отсутствие побочных эффектов.",
       "verdict": "NOT RUN",
-      "reason": "Для этого пути нужны собственные положительные и отрицательные пробы.",
+      "reason": "Это обычная запись по DAC. Нет положительного доказательства повышения прав через polkit.",
       "basis": "",
-      "check": "Требуется отдельная проверка",
+      "check": "scripts/test-ownership-guest.sh --system-copy",
       "probes": []
     },
     {
@@ -58,11 +59,13 @@
       "route": "docs/implementation/audits/OWNER-FD-6b064049.md",
       "check": "test-copy-owner-fd.py и ownership-kvm-policy/file",
       "expected": "Копирование без повышения прав, интерактивная смена через polkit",
-      "observed": "d7a5c2d7 / f6d451fc. Непривилегированная сборка прошла проверку fd и EPERM. Нативный код bf6ed6b9 прошёл 6 CTest и KVM policy, GUI с готовым бинарником прошёл file. См. docs/implementation/OWNERSHIP.md.",
-      "verdict": "NOT RUN",
-      "probes": [],
-      "basis": "",
-      "reason": "Остаётся сквозная проверка единой ревизии Rust, CLI и GUI. SHA исходников готового приложения не подтверждён."
+      "observed": "fd5280 policy/file и sec5283 на одном продукте 681daa58. Смена владельца через polkit, непривилегированное копирование получило EPERM. Предупреждение SUID сохранилось при повторном открытии отчёта.",
+      "verdict": "PASS",
+      "probes": [
+        "script:ownership-kvm-policy",
+        "script:ownership-kvm-file"
+      ],
+      "basis": ""
     }
   ],
   "criteria_change": "Уточнена граница проверки fd на d7a5c2d7 и f6d451fc."

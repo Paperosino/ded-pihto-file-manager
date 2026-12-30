@@ -1,5 +1,6 @@
 """Fresh KVM evidence for the unified runner. The caller owns qa.lock."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -7,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-MODES = {"policy": "", "accounts": "--accounts", "revoke": "--revoke",
+MODES = {"devices": "--devices", "policy": "", "accounts": "--accounts", "revoke": "--revoke",
          "file": "--gui", "partial": "--gui-partial", "cancel": "--gui-cancel"}
 
 
@@ -59,6 +60,19 @@ def main(mode, app, output):
             shutil.copy2(build / "hics-copy-owner", base / "native/hics-copy-owner")
         for name in ("ownership-guest-client", "hics-fm-helper"):
             shutil.copy2(build / "native/ownership" / name, native / name)
+        if mode == "devices":
+            subprocess.run([sys.executable, "-B", "scripts/ownership-guest/test_devices_verify.py"],
+                           check=True)
+            result = subprocess.run(["cargo", "build", "--locked", "--offline", "-j1",
+                                     "--message-format=json", "-p", "hics-fm-storage",
+                                     "--example", "ownership_device"], stdout=subprocess.PIPE,
+                                    text=True, check=True)
+            paths = [row["executable"] for row in map(json.loads, result.stdout.splitlines())
+                     if row.get("executable") and row["target"]["name"] == "ownership_device"]
+            if len(paths) != 1:
+                raise ValueError("expected one UDisks2 client")
+            (base / "debug/examples").mkdir(parents=True)
+            shutil.copy2(paths[0], base / "debug/examples/ownership_device")
         if flag.startswith("--gui"):
             (base / "debug").mkdir()
             shutil.copy2(app, base / "debug/hics-fm-app")

@@ -100,7 +100,7 @@ def isolated_inventory(root=ROOT):
     data = json.loads((root / "qa/security/privilege-map.json").read_text())
     routes = data["isolated_kvm"]
     expected = {
-        "REQ-SEC-061": ["script:ownership-kvm-file", "script:ownership-kvm-policy"],
+        "REQ-SEC-061": ["script:ownership-kvm-devices", "script:ownership-kvm-file", "script:ownership-kvm-policy"],
         "REQ-SEC-062": ["script:ownership-kvm-file", "script:ownership-kvm-policy"],
         "REQ-SEC-063": ["script:ownership-kvm-policy", "script:ownership-kvm-revoke"],
     }

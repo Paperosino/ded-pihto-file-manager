@@ -21,12 +21,13 @@ ROUTES = {
     "REQ-META-050": {"policy", "accounts"},
     "REQ-META-051": {"partial"},
     "REQ-META-052": {"policy", "partial"},
-    "REQ-SEC-061": {"policy", "file"},
+    "REQ-SEC-061": {"policy", "file", "devices"},
     "REQ-SEC-062": {"policy", "file"},
     "REQ-SEC-063": {"policy", "revoke"},
 }
 # mode, evidence suffix, validators
 TESTS = {
+    "devices": ("--devices", "DEVICES-", ("devices_verify", "test_devices_verify")),
     "policy": (None, "", ("verify", "test_verify")),
     "accounts": ("--accounts", "ACCOUNTS-", ("accounts_verify",)),
     "revoke": ("--revoke", "REVOKE-", ("revoke_verify",)),
@@ -53,9 +54,12 @@ def plan(ids):
 def replay(selected):
     for name in selected:
         _, suffix, checks = TESTS[name]
-        evidence = ROOT / f"docs/implementation/audits/OWNERSHIP-{suffix}KVM-10a85cf2.txt"
+        revision = "681daa58" if name == "devices" else "10a85cf2"
+        evidence = ROOT / f"docs/implementation/audits/OWNERSHIP-{suffix}KVM-{revision}.txt"
         for check in checks:
             command = [sys.executable, "-B", f"scripts/ownership-guest/{check}.py", evidence]
+            if check == "test_devices_verify":
+                command.pop()  # unittest owns argv, devices_verify already read the transcript.
             if name == "partial":
                 command.append("--partial")
             subprocess.run(command, cwd=ROOT, check=True)
@@ -94,6 +98,10 @@ def live(selected):
             python3 -B scripts/test-copy-owner-fd.py "$base/native/native/ownership/hics-fm-helper"
             for mode do
                 echo "KVM ${mode:-policy}"
+                if [[ $mode == --devices ]]; then
+                    sha256sum "$base/debug/examples/ownership_device"
+                    python3 -B scripts/ownership-guest/test_devices_verify.py
+                fi
                 if [[ -n $mode ]]; then
                     bash scripts/test-ownership-guest.sh "$mode"
                 else
