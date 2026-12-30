@@ -27,18 +27,22 @@
       "verdict": "PASS",
       "reason": "",
       "basis": "",
-      "probes": []
+      "probes": [
+        "script:supply"
+      ]
     },
     {
       "condition": "Сквозное подтверждение требования на поставке или реальном PR",
       "route": "Удалённый CI на PR",
-      "check": "gh/CI после публикации ветки",
+      "check": "GitHub Actions files-supply.yml, журнал scan (deny), JSON задания и артефакт 18269093201. script:supply проверяет команду и политику локально.",
       "expected": "Зелёный job scan/deny на PR",
-      "observed": "На push 081fdca8 прошли scan (deny) и scan (audit), Actions 52766238560. Нужен успешный scan (deny) четырёх секций на реальном pull_request с актуальным графом.",
-      "verdict": "BLOCKED",
-      "reason": "Событие push не проверяет запуск на pull_request.",
+      "observed": "PR #1, pull_request 52821328737, попытка 1. scan (deny) 163507550236 PASS. В advisories, bans, licenses и sources по 0 ошибок и предупреждений. Дерево слияния a2972e86 совпало с 34628e85. Проверены SHA-256 архива JUnit и его вердикт. См. docs/qa/eng147-pr1.json.",
+      "verdict": "PASS",
+      "reason": "",
       "basis": "",
-      "probes": []
+      "probes": [
+        "script:supply"
+      ]
     }
   ],
   "criteria_change": "Дополнительные пробы 9dc32f28. Исходные пороги и открытые условия сохранены. Добавлены проверка локальных данных ff21eadd и граница внешней приёмки."

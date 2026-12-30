@@ -6617,7 +6617,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1168,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/supply_policy.py — Все четыре секции должны пройти",
         "../.github/workflows/files-supply.yml",
@@ -6635,9 +6635,11 @@
         "docs/qa/supply-20261229-reviewed.json",
         "docs/qa/supply-20261229-utc.json",
         "docs/qa/supply-20261230-utc.json",
-        "docs/implementation/audits/external-924c9bd0.md"
-      ],
-      "remaining": "На push 081fdca8 прошли scan (deny) и scan (audit), Actions 52766238560. Нужен успешный scan (deny) четырёх секций на реальном pull_request с актуальным графом."
+        "docs/implementation/audits/external-924c9bd0.md",
+        "docs/qa/eng147-pr1.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-ENG-147.json"
+      ]
     },
     {
       "id": "REQ-ENG-148",
