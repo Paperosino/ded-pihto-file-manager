@@ -8,7 +8,7 @@
   {"id": "H07", "priority": "P0", "status": "met", "sha": "e0b1b490e919a72d37c1c09abed4d6d6974dcf25", "evidence": "recent-path.md"},
   {"id": "H08", "priority": "P1", "status": "met", "sha": "38c369e7a042ebe39f6ebe175c0de2bbc57dd305", "evidence": "search-actions.md"},
   {"id": "H09", "priority": "P1", "status": "met", "sha": "0a3300f679e2fcf9d48c3e2ef9eaa10277cbfa41", "evidence": "trash-filter.md"},
-  {"id": "H10", "priority": "P1", "status": "unassessed"},
+  {"id": "H10", "priority": "P1", "status": "met", "sha": "bab800553daa43633841a682ca7b89cb80456bea", "evidence": "trash-batch.md"},
   {"id": "H11", "priority": "P1", "status": "unassessed"},
   {"id": "H12", "priority": "P0", "status": "unassessed"},
   {"id": "H13", "priority": "P0", "status": "unassessed"},
