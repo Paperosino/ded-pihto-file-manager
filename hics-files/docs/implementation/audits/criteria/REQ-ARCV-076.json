@@ -2,13 +2,14 @@
   "version": 1,
   "id": "REQ-ARCV-076",
   "spec": "| REQ-ARCV-076 | Все бюджеты §12.1 MUST проверяться бенчмарком `hics-fm-bench archive` в CI; превышение — красный гейт. | MUST | Наличие бенча; отчёт в CI. |",
-  "build": "934a3edca299bdc44cdf828da2e8fa606608a3b9",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md. Дополнение 05e2aee5. Локальные проверки, внешние стенды не подтверждены. docs/implementation/ARCHIVE_BUDGETS.md 27 декабря. Восемь проверок, отвержение всех 13 превышений, полное измерение release на ext4 SATA с FUSE, 25,764 с на 10 тысячах файлов при бюджете 1,2 с. Повторный прогон 934a3edc. Новая release-серия на ext4 SATA с FUSE. Все 13 значений в бюджете, в том числе 1,044 с на 10 тысячах файлов. Оба обработчика отвергли неэталонное устройство.",
+  "build": "c1a3f6576adf3594c77bb114083cc9ab2c2a44d2",
+  "review": "Проверка release arc5288, см. ARCHIVE_BUDGETS.md. Эталонный прогон и публикация в GitHub Actions отсутствуют.",
   "criteria": [
     {
       "condition": "Выполнить измерение времени открытия и листинга ZIP на эталонной release-сборке.",
       "verdict": "NOT RUN",
-      "reason": "Release на SATA ext4, открытие ZIP 10k 9,58/8,42 мс, листинг корня 8,25 мс. Нет эталона NVMe ext4."
+      "reason": "Требуется раннер hics-performance с NVMe/ext4 и FUSE и опубликованные JSON/JUnit. На SATA reference=false.",
+      "observed": "arc5288, 8/13 локальных порогов пройдены, отказ отчёта. ZIP 10k 13,13/11,49 мс, корень 5,44 мс. См. docs/implementation/audits/archive-sata-c1a3f657.json."
     },
     {
       "condition": "Контроль согласованности опубликованных результатов на фикстурах",
@@ -25,7 +26,8 @@
     {
       "condition": "Все бюджеты §12.1 MUST проверяться бенчмарком `hics-fm-bench archive` в CI; превышение — красный гейт.",
       "verdict": "NOT RUN",
-      "reason": "Проверить публикацию JSON и JUnit в CI на NVMe/ext4 с FUSE. На ext4 SATA измерены все 13 порогов, reference=false."
+      "reason": "Требуется раннер hics-performance с NVMe/ext4 и FUSE и опубликованные JSON/JUnit. На SATA reference=false.",
+      "observed": "arc5288, 8/13 локальных порогов пройдены, отказ отчёта. ZIP 10k 13,13/11,49 мс, корень 5,44 мс. См. docs/implementation/audits/archive-sata-c1a3f657.json."
     }
   ],
   "criteria_change": "Локальные проверки 10620962 и 86fcbad1. Пороговые и внешние ограничения остаются."
