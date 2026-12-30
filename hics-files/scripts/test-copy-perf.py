@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise F5 evidence and exact median regression boundary."""
 import copy
+import subprocess
+import sys
 import unittest
 import json
 from pathlib import Path
@@ -143,6 +145,52 @@ class Gate(unittest.TestCase):
                       vfs_batches=[dict(ns=120000000, items=5000, windows=79, fallback=0)
                                    for _ in range(30)])
         self.assertEqual(validate(sample, "bench"), (120, 80, False, False))
+        from check_copy_series import collect, pair, storage
+        sha = "a" * 40
+        with TemporaryDirectory() as tmp, patch.dict("os.environ", {
+            "TMPDIR": "/btrfs", "HICS_CHAPTER_EXT4": "/ext4", "CARGO_TARGET_DIR": "/target"
+        }):
+            root = Path(tmp)
+            with self.assertRaises(FileNotFoundError):
+                pair(root, "bench", sha)
+            for device in ("ext4 /dev/sda1", "btrfs /dev/nvme0n1p2"):
+                with patch("check_copy_series.subprocess.check_output", return_value=device):
+                    with self.assertRaises(ValueError):
+                        storage(tmp, "ext4")
+
+            def command(args, **kw):
+                if args[0] == "findmnt":
+                    return ("ext4 /dev/nvme0n1p1" if args[-1] == "/ext4"
+                            else "btrfs /dev/nvme0n1p2[/@tmp]")
+                fs = kw["env"]["TMPDIR"].lstrip("/")
+                return json.dumps(sample | dict(environment=dict(sha=sha, dirty=False, fs=fs)))
+
+            with patch("check_copy_series.subprocess.check_output", side_effect=command):
+                collect(root, "bench")
+            self.assertEqual(pair(root, "bench", sha),
+                             dict.fromkeys(("ext4", "btrfs"), (120, 80, False, False)))
+            with self.assertRaises(ValueError):
+                pair(root, "bench", "b" * 40)
+            path = root / "btrfs.json"
+            original = json.loads(path.read_text())
+            for key, value in (("fs", "ext4"), ("dirty", True)):
+                changed = copy.deepcopy(original)
+                changed["report"]["environment"][key] = value
+                path.write_text(json.dumps(changed))
+                with self.assertRaises(ValueError):
+                    pair(root, "bench", sha)
+            path.write_text(json.dumps(original))
+            cli = [sys.executable, "-B", str(Path(__file__).with_name("check_copy_series.py")),
+                   "--pair", tmp, "bench", sha]
+            subprocess.run(cli, check=True, capture_output=True, timeout=15)
+            original["report"]["cp"] = series(79000000)
+            path.write_text(json.dumps(original))
+            self.assertEqual(pair(root, "bench", sha)["btrfs"][2:], (False, True))
+            proc = subprocess.run(cli, capture_output=True, timeout=15)
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn(b"ext4", proc.stdout)
+            self.assertIn(b"btrfs", proc.stdout)
+            self.assertIn(b"warm copy budget exceeded", proc.stderr)
         for update in (dict(fallback=1), dict(items=4999), dict(windows=78), dict(ns=1)):
             changed = copy.deepcopy(sample)
             changed["vfs_batches"][-1].update(update)
