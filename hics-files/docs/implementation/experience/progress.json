@@ -16,7 +16,7 @@
   {"id": "H15", "priority": "P1", "status": "met", "sha": "88d3df1800b352de006bee0d92eda2827cd498b4", "evidence": "quick-zoom.md"},
   {"id": "H16", "priority": "P1", "status": "met", "sha": "c330b6b830b5908bb4e3e131b5928bbf3dbf6c2f", "evidence": "quick-slide.md"},
   {"id": "H17", "priority": "P0", "status": "met", "sha": "11d401451a47e9735bcb74930c9687e11a609069", "evidence": "copy-draft.md"},
-  {"id": "H18", "priority": "P1", "status": "unassessed"},
+  {"id": "H18", "priority": "P1", "status": "met", "sha": "65686467f8b3b015e05681eb282ef84b44a0e81c", "evidence": "copy-shortcuts.md"},
   {"id": "H19", "priority": "P0", "status": "unassessed"},
   {"id": "H20", "priority": "P1", "status": "unassessed"},
   {"id": "H21", "priority": "P1", "status": "unassessed"},
