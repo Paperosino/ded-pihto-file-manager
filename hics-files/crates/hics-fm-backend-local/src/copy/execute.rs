@@ -838,7 +838,7 @@ mod tests {
             ),
             "replacement passed the source identity check"
         );
-        assert!(!target.try_exists()?, "wrong source was published");
+        hics_fm_test_fs::assert_absent!(target, "wrong source was published");
         copy_admitted(&from, &to, options, &cx, original)?;
         assert_eq!(fs::read(target)?, b"original");
         Ok(())

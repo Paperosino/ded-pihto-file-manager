@@ -1,0 +1,70 @@
+{
+  "id": "REQ-SEC-061",
+  "schema": 2,
+  "sources": "4b58a2f6716f247f59aa361c8f71382f619c67804bceeb1ffc2d8cdd21ae219d",
+  "requirement": "f9891bde6b82603839428a179db48ee13c2a0a532bf07570dc94dc7b39774866",
+  "matrix": "72f47d9a400b239e7abe0e1b442b29b3431652c323519fc4a44719c0dd4805bd",
+  "spec": "57be24512b55fbe308881049d1cf86061020001de65d5048c5189edaa84f9715",
+  "status": "PASS",
+  "mode": "development",
+  "base": "f937323ca0551af49e55b4a04904a7b80e43e356",
+  "binary": "35893efa3127b53e9eb37ec79239546bf3af244f7d0e6f054114bced9be1d0a0",
+  "cli": "c6fb04e0bd57284c86e7493d73dace74435f0b6448ba1260e61d4ba5b4b24d43",
+  "environment": "056d7900b8a78b9ff98d4860ce6d9bc6328baa33faceb8b07cd055f624e1bdaf",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0c6774b657fb8a4e361b5545a99e5512829ccb15ba9e8cc590f7cdc5250f73c6"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "96412a434c0a2a24524984bad90c1beba0cec8da636567e1c729db22edcae83e",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5d36eb4d51a9fe1a5267d663f46596afb9f95db26e26f8f5debc6ce32a615197",
+      "cacheKey": "6c838f74ba90e991f3302d9a233d3284c9f196c1f888318fbafbd4a5c58bf6c5",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74bd07f2ce826b7a9dc31541b2c6226094b02ee6d53efbc1e74a4e5a2ef14752",
+      "cacheKey": "e99a6278a503b765a0106bea54bffed586d8aeb1272be182aadafa3686471f2c",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "52a71b187127c080a5602a5ef2b777148d08d8beebbc58e968c40fed0ecb5a4b",
+      "cacheKey": "754fb4fff323543f1e462fd4252744cc28d68c725c1426a83565cfdb3a14b430",
+      "reused": false
+    },
+    "script:ownership-kvm-devices": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "325258f9ec5331c4c489ad23a4ffae2f53e73efeedef9bf7292465bb0ec03fdd"
+    },
+    "script:ownership-kvm-file": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9f0c5801cc57f7f03455c3abfa395789338c7831cd3c023bc5359280926a5148"
+    },
+    "script:ownership-kvm-policy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "82a464eea5cd441d66282455f16efd7d6f2af9ab2296e17ac4fc6d00920a791c"
+    },
+    "script:ownership-kvm-system-copy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "caf2531c65d79df5b0ca1979c6ff44f5ac677965ae387156f35059c3112efba4"
+    }
+  },
+  "frames": {}
+}

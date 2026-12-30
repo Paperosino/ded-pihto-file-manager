@@ -471,3 +471,23 @@ fn errno_table_maps_storage_policy_and_io_rows_with_source() -> Test {
     );
     Ok(())
 }
+
+#[test]
+fn c52_default_copy_and_observe_declines_before_publication() -> Test {
+    let mut fs = FakeVfs::new(42, || 7, 64);
+    let source = Uri::from_absolute_bytes(b"/source")?;
+    let target = Uri::from_absolute_bytes(b"/target")?;
+    fs.put(&source, b"original", true)?;
+    let context = cx();
+    assert!(
+        fs.copy_and_observe(&source, &target, CopyFileOptions::private_data(), &context).is_none(),
+        "unsupported observed copy must decline before issuing work"
+    );
+    context.check()?;
+    assert_eq!(fs.read_at(&source, 0, 64)?, b"original", "source changed on decline");
+    assert!(
+        matches!(fs.read_at(&target, 0, 64), Err(VfsError::NotFound { uri }) if uri == target),
+        "declined operation created a destination"
+    );
+    Ok(())
+}

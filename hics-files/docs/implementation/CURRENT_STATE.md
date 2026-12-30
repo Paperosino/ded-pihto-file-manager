@@ -1,5 +1,13 @@
 # Передача разработки HICS Files
 
+30 декабря · sec5329. [SEC-061](acceptance/REQ-SEC-061.json) принят.
+1859 met, 17 partial из 1876 применимых. OPS-130 исключён, ENG-162
+временно неприменим. [Внешняя очередь](EXTERNAL_ACCEPTANCE.md).
+[Целевой стенд и отдельные нормативы](STARTUP_VFS_ACCEPTANCE.md).
+
+## Предыдущий срез
+
+
 После решения владельца · [Внешняя приёмка](EXTERNAL_ACCEPTANCE.md). 1858 met, 18 partial, 1 excluded, 1 not-applicable. Применимых 1876.
 
 ## До решения владельца

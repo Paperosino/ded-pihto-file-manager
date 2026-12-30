@@ -21818,12 +21818,16 @@
       "source": "docs/spec/20-security.md",
       "line": 157,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "native/ownership/helper.cpp",
         "native/ownership/auth.cpp",
         "native/ownership/walk.cpp",
-        "crates/hics-fm-qt/cpp/ownership_client.cpp"
+        "crates/hics-fm-qt/cpp/ownership_client.cpp",
+        "native/ownership/admin.cpp",
+        "native/ownership/admin_client.cpp",
+        "native/ownership/helper.h",
+        "native/ownership/org.hics.files.publish.policy.in"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-061.json",
@@ -21833,9 +21837,12 @@
         "docs/implementation/OWNERSHIP.md",
         "docs/implementation/audits/OWNERSHIP-DEVICES-KVM-681daa58.txt",
         "scripts/ownership-guest/devices_verify.py",
-        "scripts/ownership-guest/system_copy_verify.py"
+        "scripts/ownership-guest/system_copy_verify.py",
+        "scripts/ownership-guest/admin_verify.py",
+        "docs/implementation/audits/ADMIN-PUBLISH-sec5325.txt",
+        "docs/implementation/acceptance/REQ-SEC-061.json"
       ],
-      "remaining": "Запись в /etc проверена с группой 2102, без неё и после отзыва. Повышенной записи через polkit нет. Требуется решение владельца о запрете повышения или реализации отдельной авторизации."
+      "remaining": ""
     },
     {
       "id": "REQ-SEC-062",
