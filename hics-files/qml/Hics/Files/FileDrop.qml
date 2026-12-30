@@ -13,6 +13,9 @@ DropArea {
     property string folderUri: ""
     property string offered: ""
     property string observed: ""
+    property bool ordinaryDrag: false
+    property bool returning: false
+    property bool ownRow: false
     property bool sameDevice: false
     property int allowedActions: 0
     property bool portalDrag: false
@@ -66,6 +69,9 @@ DropArea {
         identity = "";
         capture = "";
         observed = "";
+        ordinaryDrag = false;
+        returning = false;
+        ownRow = false;
         sameDevice = false;
         reason = "";
         mode = "";
@@ -76,10 +82,19 @@ DropArea {
         clearTarget();
         reason = message;
     }
-    function checked(uri, snapshot, readOnly, sources, same) {
+    function checked(uri, snapshot, readOnly, sources, same, unchanged) {
         if (uri !== destination || !pending)
             return;
         pending = false;
+        if (ordinaryDrag && unchanged) {
+            returning = true;
+            stopHold();
+            return;
+        }
+        if (ownRow) {
+            rejectTarget(qsTr("The destination is unavailable."));
+            return;
+        }
         if (!snapshot) {
             invalidated = true;
             rejectTarget(readOnly ? qsTr("Read-only folder") : qsTr(
@@ -129,10 +144,18 @@ DropArea {
             rejectTarget(qsTr("Wait for the current operation to finish."));
             return;
         }
+        if (viewport && folder.volumeReadOnly) {
+            rejectTarget(qsTr("Read-only folder"));
+            return;
+        }
         if (!(event.supportedActions & Qt.CopyAction)) {
             rejectTarget(qsTr("No safe transfer is available."));
             return;
         }
+        const ordinary = !!host.draggingUris && !!host.dragSnapshot && !host.dragCopyOnly
+                && !portalDrag && !(Format.dragModifiers() & (Qt.ControlModifier | Qt.ShiftModifier
+                                                               | Qt.AltModifier | Qt.MetaModifier));
+        let own = false;
         let uri = folderUri;
         let index = -1;
         let key = "";
@@ -142,23 +165,26 @@ DropArea {
             if (index >= 0) {
                 const row = viewport.itemAtIndex(index);
                 const node = tree ? tree.rows[index] : null;
-                if (!row || !(tree ? node?.directory : folder.isDirectoryRow(index))) {
+                uri = tree ? node?.uri : folder.rowUri(index);
+                own = ordinary && host.draggingUris.has(uri);
+                if (!row || (!own && !(tree ? node?.directory : folder.isDirectoryRow(index)))) {
                     rejectTarget(qsTr("Drop files on a folder."));
                     return;
                 }
                 const pos = row.mapToItem(target, 0, 0);
                 rect = Qt.rect(pos.x, pos.y, row.width, row.height);
                 key = tree ? node.sourceSnapshot : folder.rowIdentity(index);
-                uri = tree ? node.uri : folder.rowUri(index);
             } else
                 uri = folder.canonicalLocation(folder.location);
         }
-        if (!uri || (index >= 0 && !key) || recursiveTarget(uri)) {
+        if (!uri || (index >= 0 && !key) || (!own && recursiveTarget(uri))) {
             rejectTarget(qsTr("The destination is unavailable."));
             return;
         }
-        if (destination !== uri || identity !== key) {
+        if (destination !== uri || identity !== key || ordinaryDrag !== ordinary) {
             clearTarget();
+            ordinaryDrag = ordinary;
+            ownRow = own;
             destination = uri;
             identity = key;
             rowIndex = index;
@@ -209,6 +235,13 @@ DropArea {
                           clearTarget();
                       }
     onDropped: drop => {
+        if (viewport && folder?.volumeReadOnly) {
+            drop.accepted = false;
+            lastReason = qsTr("Read-only folder");
+            leaveTree();
+            clearTarget();
+            return;
+        }
         if (portalDrag || portalOffer(drop)) {
             const previous = destination;
             const pinned = identity;
@@ -238,6 +271,14 @@ DropArea {
         const shown = mode;
         locate(drop);
         drop.accepted = false;
+        if (returning && ordinaryDrag && previous === destination && pinned === identity
+                && offered === drop.getDataAsString("text/uri-list")) {
+            leaveTree();
+            clearTarget();
+            lastReason = "";
+            lastSources = "";
+            return;
+        }
         if (!reason && (!capture || previous !== destination || pinned !== identity || shown
                         !== mode))
             reason = qsTr("The destination is unavailable.");
@@ -303,7 +344,7 @@ DropArea {
         enabled: target.containsDrag && !!target.tree
     }
     Rectangle {
-        visible: target.containsDrag && !target.reason && !!target.destination
+        visible: target.containsDrag && !target.returning && !target.reason && !!target.destination
         x: target.bounds.x
         y: target.bounds.y
         width: target.bounds.width
@@ -351,7 +392,7 @@ DropArea {
                                                          Qt.point(0, 0)
         objectName: "dropEffectBadge"
         parent: target.Overlay.overlay
-        visible: target.containsDrag && target.enabled && (!!target.reason || !!target.destination)
+        visible: target.containsDrag && !target.returning && target.enabled && (!!target.reason || !!target.destination)
         z: 100
         x: Math.max(0, Math.min(pos.x - width / 2, (parent?.width || 0) - width))
         y: Math.max(0, Math.min(pos.y, (parent?.height || 0) - height))

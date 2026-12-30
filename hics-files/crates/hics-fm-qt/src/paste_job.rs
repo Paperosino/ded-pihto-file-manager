@@ -22,6 +22,14 @@ mod qobject {
             pinned: &QString,
         );
         #[qinvokable]
+        #[cxx_name = "inspectDragReturn"]
+        fn inspect_drag_return(
+            self: Pin<&mut PasteJob>,
+            target: &QString,
+            raw: &QString,
+            pinned: &QString,
+        );
+        #[qinvokable]
         #[cxx_name = "dropList"]
         fn drop_list(self: &PasteJob, raw: &QString) -> QString;
         #[qinvokable]
@@ -65,6 +73,7 @@ mod qobject {
             readonly: bool,
             sources: &QString,
             same: bool,
+            returning: bool,
         );
         #[qsignal]
         #[cxx_name = "preparedForRead"]
@@ -142,11 +151,23 @@ impl qobject::PasteJob {
         let urls: Vec<_> = files.iter().map(Uri::as_str).collect();
         QString::from(&serde_json::to_string(&urls).unwrap_or_default())
     }
-    pub fn inspect_drop(
+    pub fn inspect_drop(self: Pin<&mut Self>, target: &QString, raw: &QString, pinned: &QString) {
+        self.inspect_offer(target, raw, pinned, false);
+    }
+    pub fn inspect_drag_return(
+        self: Pin<&mut Self>,
+        target: &QString,
+        raw: &QString,
+        pinned: &QString,
+    ) {
+        self.inspect_offer(target, raw, pinned, true);
+    }
+    fn inspect_offer(
         mut self: Pin<&mut Self>,
         target: &QString,
         raw: &QString,
         pinned: &QString,
+        internal: bool,
     ) {
         let raw = raw.to_string();
         let pinned = pinned.to_string();
@@ -163,14 +184,20 @@ impl qobject::PasteJob {
             let mut context = OpContext::new(DirGeneration(0));
             context.cancellation = token.clone();
             context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
-            let (capture, readonly, sources, same) =
+            let (capture, readonly, sources, same, returning) =
                 crate::worker::recover_worker("inspect_drop", async {
+                    if internal
+                        && !pinned.is_empty()
+                        && returning_drop(&text, &raw, &pinned, &context).await == Some(true)
+                    {
+                        return (String::new(), false, String::new(), false, true);
+                    }
                     let (capture, readonly) =
                         inspect_destination(&text, &context).await.unwrap_or_default();
                     let (sources, same) = inspect_members(&raw, &pinned, &capture, &context)
                         .await
                         .unwrap_or_default();
-                    (capture, readonly, sources, same)
+                    (capture, readonly, sources, same, false)
                 })
                 .await
                 .unwrap_or_default();
@@ -183,6 +210,7 @@ impl qobject::PasteJob {
                         readonly,
                         &QString::from(&sources),
                         same,
+                        returning,
                     );
                 }
             }));
@@ -660,6 +688,70 @@ fn offered_files(raw: &str) -> Option<Vec<Uri>> {
     Some(files.uris)
 }
 
+// Only the interactive drag receiver asks for this check. A no-op never
+// grants permission for a mutation and cannot substitute for a copy capture.
+async fn returning_drop(text: &str, raw: &str, pinned: &str, cx: &OpContext) -> Option<bool> {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
+    cx.check().ok()?;
+    let target = hics_fm_vfs::transfer_uri(text).ok()?;
+    let entries = copy_sources::decode(pinned).ok()?;
+    let offered = offered_files(raw)?;
+    if entries.is_empty() || entries.len() != offered.len() {
+        return None;
+    }
+    let mut parent = None;
+    let mut own = None;
+    for (entry, uri) in entries.iter().zip(&offered) {
+        cx.check().ok()?;
+        let expected = entry.expected?;
+        if entry.uri != *uri {
+            return None;
+        }
+        let current = Path::new(OsStr::from_bytes(uri.try_local_bytes()?)).parent()?;
+        if parent.replace(current).is_some_and(|previous| previous != current) {
+            return Some(false);
+        }
+        if *uri == target {
+            own = Some(expected);
+        }
+    }
+    let parent = Uri::from_absolute_bytes(parent?.as_os_str().as_bytes()).ok()?;
+    let original = observe(parent.clone(), cx, true).await.ok()?.expected?;
+    // A bind mount gives the same directory a second mount ID. This is
+    // sufficient only to decline an operation. Check both namespaces below.
+    let same_object = |a: hics_fm_vfs::LocalIdentity, b: hics_fm_vfs::LocalIdentity| {
+        a.inode == b.inode
+            && a.device_major == b.device_major
+            && a.device_minor == b.device_minor
+            && a.birth == b.birth
+    };
+    let actual = if target == parent {
+        original
+    } else {
+        observe(target.clone(), cx, own.is_none()).await.ok()?.expected?
+    };
+    cx.check().ok()?;
+    if !own.map_or_else(|| same_object(original, actual), |id| id.matches_observation(actual)) {
+        return Some(false);
+    }
+    // Never swallow a changed source just because its parent still matches.
+    for entry in entries {
+        let fresh = observe(entry.uri.clone(), cx, false).await.ok()?.expected?;
+        if own.is_none() && target != parent {
+            let path = Path::new(OsStr::from_bytes(entry.uri.try_local_bytes()?));
+            let other = target.join(path.file_name()?.as_bytes()).ok()?;
+            if !same_object(fresh, observe(other, cx, false).await.ok()?.expected?) {
+                return Some(false);
+            }
+        }
+        if !entry.expected?.matches_observation(fresh) {
+            return Some(false);
+        }
+    }
+    cx.check().ok()?;
+    Some(true)
+}
+
 async fn inspect_members(
     raw: &str,
     pinned: &str,
@@ -705,6 +797,60 @@ async fn inspect_members(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn returning_drop_requires_a_homogeneous_live_selection()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::{fs, os::unix::ffi::OsStrExt};
+        let root = tempfile::tempdir()?;
+        let path = root.path();
+        let uri = |name: &str| Uri::from_absolute_bytes(path.join(name).as_os_str().as_bytes());
+        fs::create_dir(path.join("nested"))?;
+        fs::create_dir(path.join("other"))?;
+        fs::write(path.join("a"), b"original")?;
+        fs::write(path.join("other/a"), b"foreign")?;
+        let cx = OpContext::new(DirGeneration(0));
+        let file = observe(uri("a")?, &cx, false).await?;
+        let folder = observe(uri("nested")?, &cx, true).await?;
+        let foreign = observe(uri("other/a")?, &cx, false).await?;
+        let parent = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let single = copy_sources::encode(std::slice::from_ref(&file))?;
+        let raw = format!("{}\r\n", file.uri.as_str());
+        let group = copy_sources::encode(&[file.clone(), folder.clone()])?;
+        let list = format!("{raw}{}\r\n", folder.uri.as_str());
+        for target in [&parent, &file.uri, &folder.uri] {
+            assert_eq!(
+                returning_drop(target.as_str(), &list, &group, &cx).await,
+                Some(true),
+                "own group should return silently at {target:?}"
+            );
+        }
+        assert_eq!(
+            returning_drop(folder.uri.as_str(), &raw, &single, &cx).await,
+            Some(false),
+            "a nested target must still accept a real move"
+        );
+        let mixed = copy_sources::encode(&[file.clone(), foreign.clone()])?;
+        let both = format!("{raw}{}\r\n", foreign.uri.as_str());
+        assert_eq!(
+            returning_drop(parent.as_str(), &both, &mixed, &cx).await,
+            Some(false),
+            "mixed parents must not silently lose a file"
+        );
+        assert_eq!(
+            returning_drop(parent.as_str(), &both, &group, &cx).await,
+            None,
+            "a substituted offer must not match the pinned selection"
+        );
+        fs::rename(path.join("a"), path.join("saved"))?;
+        fs::write(path.join("a"), b"replacement")?;
+        assert_eq!(
+            returning_drop(parent.as_str(), &raw, &single, &cx).await,
+            Some(false),
+            "a replacement must not inherit the original identity"
+        );
+        Ok(())
+    }
+
     #[tokio::test]
     async fn cancelled_drop_rejects_pinned_sources_before_delivery() -> Result<(), String> {
         let source = Source {

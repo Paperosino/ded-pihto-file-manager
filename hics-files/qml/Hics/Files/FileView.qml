@@ -192,8 +192,8 @@ FocusScope {
         return Qt.rect(point.x, point.y, entry.width, entry.height);
     }
     property bool externalModalOpen: false
-    // A native drop does not depend on clipboard availability.
-    property bool dropAvailable: writableLocation
+    // Keep the receiver live to explain a read-only target before release.
+    property bool dropAvailable: !!activeDirectoryModel
     property bool pasteReadPending: false
     property var contextCommands: ({})
     property bool pasteEnabled: true

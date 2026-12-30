@@ -837,7 +837,10 @@ ApplicationWindow {
     }
     function inspectDrop(receiver, uri) {
         dropReceiver = receiver;
-        pasteJob.inspectDrop(uri, receiver ? receiver.offered : "", dragSnapshot);
+        if (receiver?.ordinaryDrag)
+            pasteJob.inspectDragReturn(uri, receiver.offered, dragSnapshot);
+        else
+            pasteJob.inspectDrop(uri, receiver ? receiver.offered : "", dragSnapshot);
     }
     function importPortal(key, uri, snapshot) {
         if (!dropSlotFree || dropQueue.length)
@@ -4464,9 +4467,9 @@ ApplicationWindow {
                 Qt.callLater(window.drainDrops);
             }
         }
-        onDropChecked: (uri, capture, readOnly, sources, same) => {
+        onDropChecked: (uri, capture, readOnly, sources, same, returning) => {
             if (window.dropReceiver)
-                window.dropReceiver.checked(uri, capture, readOnly, sources, same);
+                window.dropReceiver.checked(uri, capture, readOnly, sources, same, returning);
         }
         onPreparedForRead: {
             if (!window.pasteView?.writableLocation || window.pasteView.activeLocation
