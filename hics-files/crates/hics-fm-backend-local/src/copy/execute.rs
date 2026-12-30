@@ -424,7 +424,7 @@ fn execute(
                     && crate::sys::copy_io::filesystem(target)
                         .is_ok_and(|fs| fs.f_type == libc::EXT4_SUPER_MAGIC)
                 {
-                    let _ = cache.set(id);
+                    cache.get_or_init(|| id);
                 }
                 output.set_len(0).map_err(map_target)?;
             }
