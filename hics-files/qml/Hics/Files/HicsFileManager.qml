@@ -1812,6 +1812,8 @@ ApplicationWindow {
                     Rectangle {
                         anchors.fill: parent
                         visible: !pathBar.editing
+                        LayoutMirroring.enabled: false
+                        LayoutMirroring.childrenInherit: true
                         radius: Theme.radiusLarge
                         color: Theme.surfaceContainerHigh
                         MouseArea {
@@ -1820,14 +1822,18 @@ ApplicationWindow {
                         }
                         ListView {
                             id: crumbs
-                            onModelChanged: positionViewAtBeginning()
+                            readonly property real inset: Theme.scaled(6)
+                            readonly property real availableWidth: Math.max(0,
+                                (pinPath.visible ? pinPath.x : editPath.x) - 2 * inset)
+                            onModelChanged: Qt.callLater(positionViewAtBeginning)
+                            onWidthChanged: Qt.callLater(positionViewAtBeginning)
                             objectName: "addressCrumbs"
-                            anchors.left: parent.left
-                            anchors.right: pinPath.visible ? pinPath.left : editPath.left
+                            x: inset + (window.mirrored ? availableWidth - width : 0)
+                            width: Math.min(availableWidth, Math.max(1, contentWidth))
                             height: parent.height
                             clip: true
                             orientation: ListView.Horizontal
-                            layoutDirection: Qt.RightToLeft
+                            layoutDirection: window.mirrored ? Qt.LeftToRight : Qt.RightToLeft
                             boundsBehavior: Flickable.StopAtBounds
                             model: placesModel.savedName(pathBar.location) ? [placesModel.savedName(
                                                                                   pathBar.location)] :
@@ -1838,25 +1844,28 @@ ApplicationWindow {
                                 id: segment
                                 required property int index
                                 required property string modelData
+                                // Model order is distance from the active directory in both locales.
+                                readonly property int depth: index
+                                layoutDirection: window.mirrored ? Qt.RightToLeft : Qt.LeftToRight
                                 height: crumbs.height
                                 ToolbarButton {
                                     onClicked: {
-                                        if (segment.index === 0) {
+                                        if (segment.depth === 0) {
                                             window.focusAddress();
                                             return;
                                         }
                                         const target = primaryFolder.ancestorLocation(
-                                                  pathBar.location, segment.index);
+                                                  pathBar.location, segment.depth);
                                         if (target.length && activeFileView.navigateTo(target))
                                             activeFileView.forceActiveFocus(Qt.MouseFocusReason);
                                     }
-                                    objectName: "crumb-" + segment.index
+                                    objectName: "crumb-" + segment.depth
                                     height: segment.height
                                     width: Math.min(implicitWidth, Math.max(Theme.touchTargetSize,
                                                                             Theme.scaled(40),
-                                                                            crumbs.width * 0.6))
+                                                                            crumbs.availableWidth * 0.6))
                                     text: segment.modelData
-                                    checked: segment.index === 0
+                                    checked: segment.depth === 0
                                     focusPolicy: Qt.NoFocus
                                     contentItem: Text {
                                         text: segment.modelData
@@ -1869,21 +1878,24 @@ ApplicationWindow {
                                         horizontalAlignment: Text.AlignHCenter
                                     }
                                     FileDrop {
-                                        objectName: "crumbDrop-" + segment.index
+                                        objectName: "crumbDrop-" + segment.depth
                                         anchors.fill: parent
                                         host: window
                                         ownerView: window.activeFileView
-                                        folderUri: segment.index ? primaryFolder.ancestorLocation(
+                                        folderUri: segment.depth ? primaryFolder.ancestorLocation(
                                                                        pathBar.location,
-                                                                       segment.index) :
+                                                                       segment.depth) :
                                                                    primaryFolder.canonicalLocation(
                                                                        pathBar.location)
                                     }
                                 }
                                 MaterialIcon {
-                                    visible: segment.index > 0
+                                    visible: segment.depth > 0
                                     anchors.verticalCenter: parent.verticalCenter
-                                    symbol: "chevron_right"
+                                    symbol: window.mirrored ? "chevron_left" : "chevron_right"
+                                    TapHandler {
+                                        onTapped: window.focusAddress()
+                                    }
                                     color: Theme.mOnSurfaceVariant
                                 }
                             }
@@ -1892,11 +1904,11 @@ ApplicationWindow {
                                     const dy = event.pixelDelta.y || event.angleDelta.y / 2;
                                     if (!dy || crumbs.contentWidth <= crumbs.width)
                                         return;
-                                    crumbs.contentX = Math.max(crumbs.originX, Math.min(
-                                                                   crumbs.originX
-                                                                   + crumbs.contentWidth
-                                                                   - crumbs.width, crumbs.contentX
-                                                                   - dy));
+                                    const rtl = crumbs.layoutDirection === Qt.RightToLeft;
+                                    const minimum = rtl ? -crumbs.contentWidth : crumbs.originX;
+                                    const maximum = minimum + crumbs.contentWidth - crumbs.width;
+                                    crumbs.contentX = Math.max(minimum, Math.min(maximum,
+                                        crumbs.contentX + (rtl ? -dy : dy)));
                                     event.accepted = true;
                                 }
                                 target: null
