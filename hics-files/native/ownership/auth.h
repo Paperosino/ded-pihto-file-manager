@@ -8,6 +8,7 @@
 
 namespace ownership {
 // sender must come from the system bus message, never its body. Worker only.
+bool authorizePublish(const QString &, const QString &, const QString &, qsizetype, const std::atomic_bool &);
 bool active(const QString &sender);
 bool authorize(const QString &sender, quint32 uid, quint32 gid, const std::atomic_bool &cancelled, bool recursive);
 

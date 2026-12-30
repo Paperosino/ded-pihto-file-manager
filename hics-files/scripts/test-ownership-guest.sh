@@ -85,6 +85,8 @@ if [[ ${1:-} == --system-copy ]]; then
         [[ ! -e $artifact && ! -L $artifact ]] || exit 1
     done
     size=1536M
+    cp native/ownership/org.hics.files.publish.policy.in "$r/usr/share/polkit-1/actions/org.hics.files.publish.policy"
+    cp "$base/native/native/ownership/hics-fm-admin-copy" "$r/usr/bin/"
     cp "$base/debug/hics-fm-cli" "$r/usr/bin/"
     sha256sum "$r/usr/bin/hics-fm-cli"
     cp -L /usr/bin/{sync,cmp} "$r/usr/bin/"
@@ -162,6 +164,7 @@ cat >"$r/usr/share/dbus-1/system.d/org.hics.Files.Helper1.conf" <<'GUEST'
   <policy context="default">
     <allow send_destination="org.hics.Files.Helper1" send_interface="org.hics.Files.Helper1" send_member="Chown"/>
     <allow send_destination="org.hics.Files.Helper1" send_interface="org.hics.Files.Helper1" send_member="Cancel"/>
+    <allow send_destination="org.hics.Files.Helper1" send_interface="org.hics.Files.Helper1" send_member="Publish"/>
   </policy>
 </busconfig>
 GUEST
@@ -210,6 +213,9 @@ elif [[ ${1:-} == --devices ]]; then
     sha256sum -c "$work/before"
     python3 -B scripts/ownership-guest/devices_verify.py "$result"
 elif [[ ${1:-} == --system-copy ]]; then
+    debugfs -R "dump /etc/hics-admin.conf $work/admin" "$work/disk"
+    cmp "$work/admin" <(printf 'copy-fixture\n')
+    python3 -B scripts/ownership-guest/admin_verify.py "$result" || { tail -35 "$result" >&2; exit 1; }
     for name in denied allowed revoked; do
         debugfs -R "dump /root/$name.jsonl $work/$name.jsonl" "$work/disk"
     done

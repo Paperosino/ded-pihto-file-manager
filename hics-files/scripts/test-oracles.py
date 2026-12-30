@@ -1295,6 +1295,8 @@ class Oracles(unittest.TestCase):
             prefix = "a" * 64 + " guest" + suffix
             lines = [prefix + ".log", "PASS live ownership KVM " + mode]
             if mode == "system-copy":
+                lines.extend(["PASS admin publish scoped polkit and durable bytes",
+                              "PASS KVM CLI /etc copy, DAC denial, supplementary group, revocation and disk bytes"])
                 lines.extend(prefix + "." + ext for ext in
                              ("denied.jsonl", "allowed.jsonl", "revoked.jsonl", "payload"))
                 for i in range(2, len(lines)):

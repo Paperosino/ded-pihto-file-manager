@@ -1,5 +1,6 @@
 #pragma once
 #include "auth.h"
+#include "admin.h"
 #include "protocol.h"
 #include "walk.h"
 #include <QCoreApplication>
@@ -56,6 +57,9 @@ public:
 <arg type="u" direction="in"/><arg type="b" direction="in"/>
 <arg type="s" direction="out"/><arg type="u" direction="out"/><arg type="u" direction="out"/>
 <arg type="u" direction="out"/><arg type="u" direction="out"/></method>
+<method name="Publish"><arg type="h" direction="in"/><arg type="u" direction="in"/>
+<arg type="s" direction="in"/><arg type="s" direction="out"/><arg type="u" direction="out"/>
+<arg type="u" direction="out"/><arg type="u" direction="out"/><arg type="u" direction="out"/></method>
 <method name="Cancel"/></interface>)");
     }
     bool handleMessage(const QDBusMessage &m, const QDBusConnection &bus) override {
@@ -66,7 +70,9 @@ public:
             bus.send(m.createReply());
             return true;
         }
-        if (m.member() != "Chown" || m.signature() != "huub" || !m.isReplyRequired()) {
+        const bool publishing = m.member() == "Publish" && m.signature() == "hus";
+        const bool changing = m.member() == "Chown" && m.signature() == "huub";
+        if ((!publishing && !changing) || !m.isReplyRequired()) {
             bus.send(m.createErrorReply(QDBusError::UnknownMethod, "Unsupported operation or signature"));
             return true;
         }
@@ -88,7 +94,10 @@ public:
             owner.clear();
             bus.send(m.createReply(pending.result()));
         }, Qt::SingleShotConnection);
-        pending.setFuture(QtConcurrent::run([this, sender = owner, fd, args] {
+        pending.setFuture(QtConcurrent::run([this, sender = owner, fd, args, publishing] {
+            if (publishing)
+                return reply(publish(sender, fd.fileDescriptor(), args.at(1).toUInt(),
+                                     args.at(2).toString(), stop));
             return execute(sender, fd, args.at(1).toUInt(), args.at(2).toUInt(), args.at(3).toBool());
         }));
         return true;

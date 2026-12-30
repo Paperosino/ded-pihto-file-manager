@@ -24,6 +24,9 @@ authorized() (
     } <&4 |
         script -qec "pkttyagent --process $pid --notify-fd 3 3>ready-$i" /dev/null >"agent-$i.log" 2>&1 &
     timeout 4 cat "ready-$i"
+    if [[ $i == publish ]]; then
+        exec hics-fm-admin-copy etc hics-admin.conf <source 4<&-
+    fi
     if [[ $i == gui ]]; then
         export HOME="$PWD/home" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
         export QT_QPA_GENERIC_PLUGINS=ownershipguest LANG=en_US.UTF-8 QT_FORCE_STDERR_LOGGING=1
@@ -32,6 +35,25 @@ authorized() (
     fi
     exec "$client" "$2" "$PWD/$3" 2102 2102
 )
+if [[ -x /usr/bin/hics-fm-admin-copy ]]; then
+    [[ ! -e /etc/hics-admin.conf ]]
+    rc=0
+    hics-fm-admin-copy etc ../bad <source || rc=$?
+    [[ $rc == 2 ]]
+    rc=0
+    head -c 8388609 /dev/zero | hics-fm-admin-copy etc large.conf || rc=$?
+    [[ $rc == 3 ]]
+    rc=0
+    hics-fm-admin-copy etc hics-admin.conf <source || rc=$?
+    [[ $rc == 6 && ! -e /etc/hics-admin.conf ]]
+    authorized publish
+    [[ -f /etc/hics-admin.conf ]]
+    rc=0
+    hics-fm-admin-copy etc hics-second.conf <source || rc=$?
+    [[ $rc == 6 && ! -e /etc/hics-second.conf ]]
+    echo PASS-admin-session
+    exit
+fi
 if [[ -x /usr/bin/hics-fm-app ]]; then
     authorized gui
     exit

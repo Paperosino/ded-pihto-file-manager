@@ -1,0 +1,13 @@
+Detected virtualization kvm.
+PASS active-local-session
+admin-copy sender=:1.7
+admin-copy: denied
+admin-copy sender=:1.9
+admin-copy: success
+admin-copy sender=:1.11
+admin-copy: denied
+PASS-admin-session
+{"type":"method_call","endian":"l","flags":0,"version":1,"cookie":7,"timestamp-realtime":1798622728471980,"sender":":1.3","destination":"org.freedesktop.PolicyKit1","path":"/org/freedesktop/PolicyKit1/Authority","interface":"org.freedesktop.PolicyKit1.Authority","member":"CheckAuthorization","payload":{"type":"(sa{sv})sa{ss}us","data":[["system-bus-name",{"name":{"type":"s","data":":1.7"}}],"org.hics.files.publish",{"bytes":"13","sha256":"b027e2616b6c4c91310f63f5dff48d19f40b8d218c04be7ae3923560e8934028","target":"/etc/hics-admin.conf"},1,"5174858c-9190-4532-9f4d-fdda8298d3b4"]}}
+{"type":"method_call","endian":"l","flags":0,"version":1,"cookie":15,"timestamp-realtime":1798622728491023,"sender":":1.3","destination":"org.freedesktop.PolicyKit1","path":"/org/freedesktop/PolicyKit1/Authority","interface":"org.freedesktop.PolicyKit1.Authority","member":"CheckAuthorization","payload":{"type":"(sa{sv})sa{ss}us","data":[["system-bus-name",{"name":{"type":"s","data":":1.9"}}],"org.hics.files.publish",{"bytes":"13","sha256":"b027e2616b6c4c91310f63f5dff48d19f40b8d218c04be7ae3923560e8934028","target":"/etc/hics-admin.conf"},1,"5e31749b-7c09-4c1b-aebf-514f20053c50"]}}
+{"type":"method_call","endian":"l","flags":0,"version":1,"cookie":28,"timestamp-realtime":1798622728975611,"sender":":1.3","destination":"org.freedesktop.PolicyKit1","path":"/org/freedesktop/PolicyKit1/Authority","interface":"org.freedesktop.PolicyKit1.Authority","member":"CheckAuthorization","payload":{"type":"(sa{sv})sa{ss}us","data":[["system-bus-name",{"name":{"type":"s","data":":1.11"}}],"org.hics.files.publish",{"bytes":"13","sha256":"b027e2616b6c4c91310f63f5dff48d19f40b8d218c04be7ae3923560e8934028","target":"/etc/hics-second.conf"},1,"5e5baccd-019d-498f-aae2-1d4b85b17078"]}}
+OWNERSHIP_SYSTEM_COPY_PASS

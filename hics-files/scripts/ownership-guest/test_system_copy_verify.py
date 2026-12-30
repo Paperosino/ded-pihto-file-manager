@@ -1,10 +1,25 @@
 """Unit tests for the evidence reader only. No guest or filesystem operations."""
 import unittest
+from pathlib import Path
+from admin_verify import verify as verify_admin
 
 from system_copy_verify import verify_copy
 
 
 class CopyEvidence(unittest.TestCase):
+    def test_scoped_publish(self):
+        path = Path(__file__).resolve().parents[2] / "docs/implementation/audits/ADMIN-PUBLISH-sec5325.txt"
+        text = path.read_text()
+        verify_admin(text)
+        for old, new in (("org.hics.files.publish", "org.hics.files.chown"),
+                         ("admin-copy sender=:1.7", "admin-copy sender=:1.70"),
+                         ("hics-admin.conf", "hics-other.conf"),
+                         ("b027e261", "00000000"), ("admin-copy: denied", "admin-copy: success")):
+            with self.subTest(old=old):
+                self.assertIn(old, text)
+                with self.assertRaises(ValueError):
+                    verify_admin(text.replace(old, new, 1))
+
     def setUp(self):
         self.log = ("Detected virtualization kvm.\nSYSTEM_COPY denied exit=3\n"
                     "SYSTEM_COPY allowed exit=0\nSYSTEM_COPY revoked exit=3\n"

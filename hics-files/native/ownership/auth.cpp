@@ -42,19 +42,33 @@ QDBusMessage authority(const QString &method)
 
 } // namespace
 
+static bool ask(const QString &sender, const QString &action, const QMap<QString, QString> &fields,
+                const std::atomic_bool &cancelled);
+
 bool detail::challenge(const QString &sender, quint32 uid, quint32 gid, const std::atomic_bool &cancelled, bool recursive)
 {
+    return ask(sender, QStringLiteral("org.hics.files.chown"),
+               {{"uid", QString::number(uid)}, {"gid", QString::number(gid)},
+                {"recursive", QString::number(recursive ? 1 : 0)}}, cancelled);
+}
+
+bool authorizePublish(const QString &sender, const QString &target, const QString &digest,
+                      qsizetype size, const std::atomic_bool &stop) {
+    return ask(sender, QStringLiteral("org.hics.files.publish"),
+               {{"target", target}, {"sha256", digest}, {"bytes", QString::number(size)}}, stop);
+}
+
+static bool ask(const QString &sender, const QString &action, const QMap<QString, QString> &fields,
+                const std::atomic_bool &cancelled) {
     QDBusArgument subject;
     subject.beginStructure();
     subject << QStringLiteral("system-bus-name") << QVariantMap{{QStringLiteral("name"), sender}};
     subject.endStructure();
     QDBusArgument details;
-    details << QMap<QString, QString>{{QStringLiteral("uid"), QString::number(uid)},
-                                      {QStringLiteral("gid"), QString::number(gid)},
-                                      {QStringLiteral("recursive"), QString::number(recursive ? 1 : 0)}};
+    details << fields;
     const auto token = QUuid::createUuid().toString(QUuid::WithoutBraces);
     auto request = authority(QStringLiteral("CheckAuthorization"));
-    request << QVariant::fromValue(subject) << QStringLiteral("org.hics.files.chown")
+    request << QVariant::fromValue(subject) << action
             << QVariant::fromValue(details) << quint32(1) << token; // AllowUserInteraction
     const auto bus = QDBusConnection::systemBus();
     QDBusPendingCallWatcher pending(bus.asyncCall(request, 120000));

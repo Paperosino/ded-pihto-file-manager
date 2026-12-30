@@ -178,7 +178,11 @@ def audit_script(stage,text):
         for ext in artifacts(mode):
             require(len(re.findall(r"(?m)^[0-9a-f]{64} "+re.escape(stem+"."+ext)+r"$",text))==1,
                     "missing or duplicate ownership guest output")
-        if mode == "cancel":
+        if mode == "system-copy":
+            exact_lines(text, ["PASS admin publish scoped polkit and durable bytes",
+                               "PASS KVM CLI /etc copy, DAC denial, supplementary group, revocation and disk bytes",
+                               "PASS live ownership KVM system-copy"])
+        elif mode == "cancel":
             stamps = re.findall(r"(?m)^UX003 owner stop ready_ns=([0-9]+) frame_ns=([0-9]+)$", text)
             hold = re.findall(r"(?m)^OWNER prompt_held_ms=([0-9]+)$", text)
             require(len(stamps) == 1 and 0 < int(stamps[0][0]) <= int(stamps[0][1]) <= 200_000_000,

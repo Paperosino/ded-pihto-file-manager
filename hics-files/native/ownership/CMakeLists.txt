@@ -1,4 +1,7 @@
-add_executable(hics-fm-helper helper.cpp copy_owner.cpp auth.cpp walk.cpp)
+add_executable(hics-fm-admin-copy admin_client.cpp)
+target_compile_features(hics-fm-admin-copy PRIVATE cxx_std_20)
+target_link_libraries(hics-fm-admin-copy PRIVATE Qt6::DBus)
+add_executable(hics-fm-helper helper.cpp copy_owner.cpp auth.cpp admin.cpp walk.cpp)
 target_link_libraries(hics-fm-helper PRIVATE Qt6::DBus Qt6::Concurrent)
 add_executable(ownership-auth-test auth_test.cpp auth.cpp)
 target_link_libraries(ownership-auth-test PRIVATE Qt6::DBus)
@@ -17,7 +20,7 @@ add_test(NAME ownership-walk-fd COMMAND python3 -B
     "${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/test-owner-walk-fd.py" $<TARGET_FILE:ownership-walk-test>)
 
 set(client ../../crates/hics-fm-qt/cpp/ownership_client)
-add_executable(ownership-wire-test wire_test.cpp auth.cpp walk.cpp ${client}.cpp ${client}.h)
+add_executable(ownership-wire-test wire_test.cpp auth.cpp admin.cpp walk.cpp ${client}.cpp ${client}.h)
 set_target_properties(ownership-wire-test PROPERTIES AUTOMOC ON)
 target_compile_features(ownership-wire-test PRIVATE cxx_std_20)
 target_compile_definitions(ownership-wire-test PRIVATE HICS_OWNERSHIP_TEST)

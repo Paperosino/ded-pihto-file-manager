@@ -31,7 +31,7 @@ def main(mode, app, output):
     subprocess.run(["cmake", "-S", ".", "-B", build, "-G", "Ninja",
                     "-DHICS_BUILD_OWNERSHIP=ON"], check=True)
     subprocess.run(["cmake", "--build", build, "-j1", "--target",
-                    "ownership-guest-client", "hics-fm-helper", "ownership-wire-test",
+                    "ownership-guest-client", "hics-fm-helper", "hics-fm-admin-copy", "ownership-wire-test",
                     "ownership-auth-test", "ownership-walk-test", "hics-copy-owner"], check=True)
     scratch = os.environ.get("HICS_KVM_SCRATCH")
     if scratch:
@@ -64,6 +64,7 @@ def main(mode, app, output):
         for name in ("ownership-guest-client", "hics-fm-helper"):
             shutil.copy2(build / "native/ownership" / name, native / name)
         if mode == "system-copy":
+            shutil.copy2(build / "native/ownership/hics-fm-admin-copy", native)
             subprocess.run([sys.executable, "-B", "scripts/ownership-guest/test_system_copy_verify.py"],
                            check=True)
             (base / "debug").mkdir()

@@ -40,5 +40,23 @@ attempt revoked --clear-groups other 3
 entries=("$dir"/*)
 [[ ${#entries[@]} == 2 && $(stat -c %d:%i:%z "$dir" "$dir/new") == "$before" ]]
 cmp "$HOME/source" "$dir/new"
+busctl --system --no-pager --json=short --match="interface='org.freedesktop.PolicyKit1.Authority',sender='org.hics.Files.Helper1'" monitor >/run/trace &
+trace=$!
+sleep .3
+{
+    for i in {1..300}; do
+        if [[ -f $HOME/agent-publish.log ]] && grep -q 'Password:' "$HOME/agent-publish.log"; then
+            cat /root/secret
+            break
+        fi
+        sleep .1
+    done
+    sleep 1
+} | XDG_SEAT=seat0 XDG_VTNR=1 runuser -u caller -- /session
+kill "$trace"
+grep -F '"member":"CheckAuthorization"' /run/trace
+[[ $(stat -c %u:%g:%a:%h /etc/hics-admin.conf) == 0:0:600:1 ]]
+cmp "$HOME/source" /etc/hics-admin.conf
+[[ ! -e /etc/hics-second.conf && ! -e /bad ]]
 sync
 printf '\nOWNERSHIP_SYSTEM_COPY_PASS\n'
