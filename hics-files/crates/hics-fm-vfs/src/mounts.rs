@@ -443,6 +443,25 @@ fn table(
     bytes
 }
 
+/// Fresh poll generation for the namespace listener or a single trash lookup.
+/// # Errors
+/// Returns the lookup error if the proc task or its table cannot be pinned.
+pub fn open_mounts() -> std::io::Result<File> {
+    mount_file(&crate::resolution::proc_directory(c"self")?, c"mounts")
+}
+
+/// Read a complete mounts table without following the global procfs alias.
+/// # Errors
+/// Rejects an incomplete or oversized table before any mount is selected.
+pub fn read_mounts() -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    open_mounts()?.take(MAX_MOUNT_TABLE + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_MOUNT_TABLE || !bytes.ends_with(b"\n") {
+        return Err(std::io::ErrorKind::InvalidData.into());
+    }
+    Ok(bytes)
+}
+
 fn read_procfs(task: &File) -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     mount_file(task, c"mountinfo")?.take(MAX_MOUNT_TABLE + 1).read_to_end(&mut bytes)?;
@@ -626,6 +645,8 @@ mod tests {
     #[test]
     fn mount_tables_use_one_proc_task_and_refuse_redirects() -> std::io::Result<()> {
         let task = crate::resolution::proc_directory(c"self")?;
+        let mounts = super::read_mounts()?;
+        assert!(mounts.ends_with(b"\n"), "incomplete mounts table");
         let monitor = Monitor::new(&task)?;
         let bytes = read_procfs(&task)?;
         assert!(

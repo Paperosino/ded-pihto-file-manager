@@ -46,12 +46,11 @@ impl ReactorFd {
 pub async fn monitor_namespace(
     mut ready: Option<tokio::sync::oneshot::Sender<()>>,
 ) -> std::io::Result<()> {
-    use hics_fm_vfs::mounts::{MountPlan, invalidate};
-    use std::fs::File;
+    use hics_fm_vfs::mounts::{MountPlan, invalidate, open_mounts};
     loop {
         let file = tokio::time::timeout(
             std::time::Duration::from_secs(2),
-            tokio::task::spawn_blocking(|| File::open("/proc/self/mounts")),
+            tokio::task::spawn_blocking(open_mounts),
         )
         .await
         .map_err(|_| std::io::Error::other("mounts timeout"))???;

@@ -169,7 +169,7 @@ fn existing_files(root: &Path, uid: u32) -> Result<fs::Metadata, VfsError> {
     child(c"files")?.metadata().map_err(|error| io_error(error, root))
 }
 
-/// Every mount point from `/proc/mounts` that is an absolute, real directory.
+/// Every mount point from the pinned task’s `mounts` file that is an absolute, real directory.
 ///
 /// This is the *path* list only; identity decisions stay with [`MountFacts`]. Order is the
 /// kernel's, and duplicates (one filesystem mounted twice) are kept because each mount can
@@ -178,7 +178,7 @@ fn mount_points(stop: &impl Fn() -> bool) -> Vec<PathBuf> {
     if stop() {
         return Vec::new();
     }
-    let Ok(mounts) = fs::read("/proc/mounts") else { return Vec::new() };
+    let Ok(mounts) = hics_fm_vfs::mounts::read_mounts() else { return Vec::new() };
     let mut points = Vec::new();
     for line in mounts.split(|byte| *byte == b'\n') {
         if stop() {
@@ -682,19 +682,19 @@ pub fn mount_trash_for_tests(topdir: &Path, uid: u32) -> Option<PathBuf> {
     }
 }
 
-/// Top directory (`$topdir`) of `path` according to `/proc/mounts`.
+/// Top directory (`$topdir`) of `path` according to the pinned task’s `mounts` file.
 ///
 /// Spec definition: “Top directory , $topdir — the directory where a file system is
 /// mounted.”
 ///
-/// `/proc/mounts` supplies mount-point *paths* only; it is not treated as evidence about
+/// the pinned task’s `mounts` file supplies mount-point *paths* only; it is not treated as evidence about
 /// filesystem identity, because two mounts of one btrfs filesystem share `st_dev`, one
 /// mount can be covered by submounts, and a bind mount of a single file has no directory
 /// that could hold `.Trash-$uid`. [`MountFacts`] decides identity; a top directory here
 /// is a mount point that is a real directory and covers `path`.
 #[must_use]
 pub fn mount_point_of(path: &Path) -> Option<PathBuf> {
-    let mounts = fs::read("/proc/mounts").ok()?;
+    let mounts = hics_fm_vfs::mounts::read_mounts().ok()?;
     let path = absolute_lexical(path)?;
     let mut best: Option<PathBuf> = None;
     for line in mounts.split(|byte| *byte == b'\n') {
