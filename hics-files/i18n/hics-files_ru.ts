@@ -3622,6 +3622,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>QuickView</name>
         <message>
+            <source>Preview at one screen pixel per preview pixel</source>
+            <translation>Один пиксель экрана на пиксель предпросмотра</translation>
+        </message>
+        <message>
             <source>Selected · %1 of %2</source>
             <extracomment>%1 is the current position and %2 the number of selected entries.</extracomment>
             <translation>Выбранные · %1 из %2</translation>

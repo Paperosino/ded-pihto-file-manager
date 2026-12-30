@@ -295,6 +295,7 @@ Dialog {
         cachedPreview.cancel();
         imageFailed = false;
         releaseFolder();
+        canvas.reset();
         entryName = name;
         entryUri = uri;
         directory = isDirectory;
@@ -453,29 +454,89 @@ Dialog {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Image {
-                id: image
-                onStatusChanged: {
-                    if (status === Image.Error) {
-                        quickView.imageFailed = true;
-                        source = "";
+            Flickable {
+                id: canvas
+                objectName: "quickImageCanvas"
+                anchors.fill: parent
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                visible: !quickView.directory && !quickView.imageFailed &&
+                         ((preview.kind === "image" && preview.imageSource.length > 0) ||
+                          quickView.cachedAvailable)
+                readonly property bool ready: visible && copyPreview.visible
+                readonly property real fit: Math.min(width / Math.max(1, image.implicitWidth),
+                                                      height / Math.max(1, image.implicitHeight))
+                // Qt Quick reports the texture in logical units (pixels divided by DPR).
+                // Preserve that size for one physical pixel per decoded preview pixel.
+                property bool actual: false
+                property real zoom: 1
+                readonly property real factor: actual ? 1 : fit * zoom
+                contentWidth: Math.max(width, image.width)
+                contentHeight: Math.max(height, image.height)
+                interactive: ready && (contentWidth > width || contentHeight > height)
+
+                function panBy(dx, dy) {
+                    const step = Math.max(1, Math.min(width, height) * 0.1);
+                    contentX = Math.max(0, Math.min(contentWidth - width, contentX + dx * step));
+                    contentY = Math.max(0, Math.min(contentHeight - height, contentY + dy * step));
+                }
+                function reset() {
+                    cancelFlick();
+                    actual = false;
+                    zoom = 1;
+                    contentX = 0;
+                    contentY = 0;
+                }
+                function resizeAt(x, y, pixels, level) {
+                    if (!ready || !image.width || !image.height)
+                        return;
+                    cancelFlick();
+                    const u = (contentX + x - image.x) / image.width;
+                    const v = (contentY + y - image.y) / image.height;
+                    actual = pixels;
+                    zoom = Math.max(1, Math.min(8, level));
+                    contentX = Math.max(0, Math.min(contentWidth - width, u * image.width - x));
+                    contentY = Math.max(0, Math.min(contentHeight - height, v * image.height - y));
+                }
+                function changeZoom(step, x, y) {
+                    resizeAt(x, y, false, factor / fit * step);
+                }
+                Image {
+                    id: image
+                    objectName: "quickViewImage"
+                    onStatusChanged: if (status === Image.Error)
+                                         quickView.imageFailed = true;
+                    onSourceChanged: canvas.reset()
+                    x: (canvas.contentWidth - width) / 2
+                    y: (canvas.contentHeight - height) / 2
+                    width: implicitWidth * canvas.factor
+                    height: implicitHeight * canvas.factor
+                    source: preview.kind === "image" && preview.imageSource.length > 0 ?
+                                preview.imageSource : cachedPreview.imageSource
+                    asynchronous: true
+                    cache: false
+                    fillMode: Image.PreserveAspectFit
+                    smooth: !canvas.actual
+                    sourceSize.width: 1600
+                    sourceSize.height: 1200
+                    Accessible.role: Accessible.Graphic
+                    Accessible.name: quickView.entryName
+                    TapHandler {
+                        enabled: canvas.ready
+                        onDoubleTapped: (eventPoint, button) => {
+                            const pos = image.mapToItem(canvas, eventPoint.position);
+                            canvas.resizeAt(pos.x, pos.y, !canvas.actual, 1);
+                        }
+                    }
+                    WheelHandler {
+                        enabled: canvas.ready
+                        onWheel: event => {
+                            const pos = image.mapToItem(canvas, event.x, event.y);
+                            canvas.changeZoom(event.angleDelta.y > 0 ? 1.25 : 0.8, pos.x, pos.y);
+                            event.accepted = true;
+                        }
                     }
                 }
-                objectName: "quickViewImage"
-                anchors.fill: parent
-                visible: !quickView.directory && !quickView.imageFailed && ((preview.kind
-                                                                             === "image"
-                                                                             && preview.imageSource.length
-                                                                             > 0) || quickView.cachedAvailable)
-                source: (preview.kind === "image" && preview.imageSource.length > 0) ? preview.imageSource :
-                                                                                       cachedPreview.imageSource
-                asynchronous: true
-                cache: false
-                fillMode: Image.PreserveAspectFit
-                sourceSize.width: 1600
-                sourceSize.height: 1200
-                Accessible.role: Accessible.Graphic
-                Accessible.name: quickView.entryName
             }
             ScrollView {
                 anchors.fill: parent
@@ -632,6 +693,45 @@ Dialog {
                 textFormat: Text.PlainText
             }
             ToolbarButton {
+                id: zoomOut
+                objectName: "quickZoomOut"
+                visible: canvas.ready
+                enabled: canvas.factor > canvas.fit
+                onClicked: canvas.changeZoom(0.8, canvas.width / 2, canvas.height / 2)
+                text: qsTranslate("GalleryView", "Zoom out")
+                symbol: "remove"
+                compact: true
+            }
+            ToolbarButton {
+                id: zoomIn
+                objectName: "quickZoomIn"
+                visible: canvas.ready
+                enabled: canvas.factor < canvas.fit * 8
+                onClicked: canvas.changeZoom(1.25, canvas.width / 2, canvas.height / 2)
+                text: qsTranslate("GalleryView", "Zoom in")
+                symbol: "add"
+                compact: true
+            }
+            ToolbarButton {
+                id: actualSize
+                objectName: "quickActualSize"
+                visible: canvas.ready
+                checked: canvas.actual
+                onClicked: canvas.resizeAt(canvas.width / 2, canvas.height / 2, true, 1)
+                text: "1:1"
+                toolTipText: qsTr("Preview at one screen pixel per preview pixel")
+                Accessible.name: toolTipText
+            }
+            ToolbarButton {
+                id: fitImage
+                objectName: "quickFit"
+                visible: canvas.ready
+                onClicked: canvas.reset()
+                text: qsTranslate("GalleryView", "Fit")
+                symbol: "fit_screen"
+                compact: true
+            }
+            ToolbarButton {
                 id: copyPreview
                 property bool failed: false
                 readonly property string frame: preview.imageSource
@@ -773,9 +873,30 @@ Dialog {
         sequence: "Space"
         autoRepeat: false
         // Tab puts Space under the focused button's control, including Copy image.
-        enabled: quickView.visible && !copyPreview.visualFocus && !previousButton.visualFocus
+        enabled: quickView.visible && !zoomIn.visualFocus && !zoomOut.visualFocus
+                 && !actualSize.visualFocus && !fitImage.visualFocus && !copyPreview.visualFocus && !previousButton.visualFocus
                  && !slideButton.visualFocus && !nextButton.visualFocus && !externalAction.visualFocus
                  && !retryButton.visualFocus && !closeButton.visualFocus
+    }
+    Shortcut {
+        sequence: "Shift+Left"
+        enabled: quickView.opened && canvas.interactive
+        onActivated: canvas.panBy(-1, 0)
+    }
+    Shortcut {
+        sequence: "Shift+Right"
+        enabled: quickView.opened && canvas.interactive
+        onActivated: canvas.panBy(1, 0)
+    }
+    Shortcut {
+        sequence: "Shift+Up"
+        enabled: quickView.opened && canvas.interactive
+        onActivated: canvas.panBy(0, -1)
+    }
+    Shortcut {
+        sequence: "Shift+Down"
+        enabled: quickView.opened && canvas.interactive
+        onActivated: canvas.panBy(0, 1)
     }
     Shortcut {
         onActivated: quickView.advance(-1, false)
