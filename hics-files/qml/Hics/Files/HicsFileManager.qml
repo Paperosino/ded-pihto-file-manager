@@ -50,7 +50,11 @@ ApplicationWindow {
     property bool changingLocationTabs: false
     readonly property bool closingWindow: tabLocations.length === 1 && !splitOpen
                                           && previewReturnTab < 0
-    readonly property bool canCloseTab: !folder.creatingDirectory && (closingWindow || !folder.busy)
+    readonly property string tabBlockReason: previewReturnTab >= 0 || primaryFolder.creatingDirectory
+                                             || folder.creatingDirectory ? qsTr("Wait for the current operation to finish") :
+                                             primaryFolder.busy || folder.busy ? qsTr("Wait for the folder to finish loading") : ""
+    readonly property bool tabsReady: !tabBlockReason.length
+    readonly property bool canCloseTab: !folder.creatingDirectory && (closingWindow || tabsReady)
     property bool sleepPausedCopy: false
     property int sleepCheckpointPending: 0
     readonly property bool sleepCopyReady: !copyDialog.reportJob.busy
@@ -289,7 +293,7 @@ ApplicationWindow {
         activeFileView.forceActiveFocus();
     }
     function openNewTab(uri) {
-        if (!uri || !uri.length || folder.busy)
+        if (!uri || !uri.length || !tabsReady)
             return;
         trail(tabLocations.length);
         activateLocationWithHistory(tabLocations.concat([uri]), jumpLists.slice(),
@@ -363,7 +367,7 @@ ApplicationWindow {
         });
     }
     function switchTab(index) {
-        if (primaryFolder.busy || previewReturnTab >= 0 || index < 0 || index >= tabLocations.length
+        if (!tabsReady || index < 0 || index >= tabLocations.length
                 || index === activeTab)
             return;
         trail(tabLocations.length - 1);
@@ -562,7 +566,7 @@ ApplicationWindow {
             window.close();
             return;
         }
-        if (primaryFolder.busy || previewReturnTab >= 0 || index < 0 || index
+        if (!tabsReady || index < 0 || index
                 >= tabLocations.length)
 
             return;
@@ -3042,30 +3046,32 @@ ApplicationWindow {
         HicsMenuItem {
             onTriggered: window.arrangeTabs("duplicate", tabMenu.row)
             objectName: "duplicateLocationTab"
+            enabled: window.tabsReady
             text: qsTr("Duplicate tab")
         }
         HicsMenuItem {
             onTriggered: window.arrangeTabs("left", tabMenu.row)
             text: qsTr("Close tabs to the left")
-            enabled: tabMenu.row > 0
+            enabled: window.tabsReady && tabMenu.row > 0
         }
         HicsMenuItem {
             onTriggered: window.arrangeTabs("right", tabMenu.row)
             text: qsTr("Close tabs to the right")
-            enabled: tabMenu.row + 1 < window.tabLocations.length
+            enabled: window.tabsReady && tabMenu.row + 1 < window.tabLocations.length
         }
         HicsMenuItem {
             onTriggered: window.arrangeTabs("move", tabMenu.row, tabMenu.row - 1)
             text: qsTr("Move tab left")
-            enabled: tabMenu.row > 0
+            enabled: window.tabsReady && tabMenu.row > 0
         }
         HicsMenuItem {
             onTriggered: window.arrangeTabs("move", tabMenu.row, tabMenu.row + 1)
             text: qsTr("Move tab right")
-            enabled: tabMenu.row + 1 < window.tabLocations.length
+            enabled: window.tabsReady && tabMenu.row + 1 < window.tabLocations.length
         }
         HicsMenuItem {
             onTriggered: window.arrangeTabs("close", tabMenu.row)
+            enabled: window.canCloseTab
             text: qsTr("Close")
         }
         HicsMenuItem {
@@ -5252,12 +5258,23 @@ ApplicationWindow {
                 interval: 4500
             }
         }
+        Label {
+            objectName: "locationTabBlockReason"
+            Layout.fillWidth: true
+            visible: window.tabLocations.length > 1 && !window.tabsReady
+            text: window.tabBlockReason
+            color: Theme.mOnSurface
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.StaticText
+        }
         RowLayout {
             visible: window.tabLocations.length > 1
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             TabBar {
                 id: tabBar
+                implicitWidth: 0
+                enabled: window.tabsReady
                 readonly property var labels: window.describeTabs(window.tabLocations)
                 // Repeater may replace the checked button while currentIndex is
                 // unchanged. Reconcile only once the final delegates are installed.
@@ -5293,6 +5310,23 @@ ApplicationWindow {
                     model: window.tabLocations
                     delegate: TabButton {
                         id: locationTab
+                        width: Math.max(implicitHeight * 2, (tabBar.availableWidth
+                                        - (tabBar.count - 1) * tabBar.spacing) / Math.max(1, tabBar.count))
+                        leftPadding: window.mirrored ? closeLocation.width : Theme.spaceXS
+                        rightPadding: window.mirrored ? Theme.spaceXS : closeLocation.width
+                        ToolbarButton {
+                            id: closeLocation
+                            objectName: "closeLocationTab" + locationTab.index
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: locationTab.implicitHeight
+                            height: locationTab.height
+                            compact: true
+                            symbol: "close"
+                            text: Format.pair(qsTr("%1: %2"), qsTr("Close"), locationTab.text)
+                            enabled: window.canCloseTab
+                            onClicked: window.arrangeTabs("close", locationTab.index)
+                        }
                         required property var modelData
                         required property int index
                         function showMenu() {
@@ -5349,6 +5383,7 @@ ApplicationWindow {
                         }
                         DragHandler {
                             id: tabDrag
+                            parent: locationTab.contentItem
                             property bool cancelled: false
                             property bool exported: false
                             property string pressedUri: ""
@@ -5356,7 +5391,7 @@ ApplicationWindow {
                             function startTransfer() {
                                 if (!active || cancelled || exported || !pressedUri.length)
                                     return;
-                                const pt = locationTab.mapToItem(tabBar, centroid.position);
+                                const pt = tabBar.mapFromItem(null, centroid.scenePosition);
                                 // Allow vertical overshoot while reordering nearby tabs.
                                 if (pt.x >= 0 && pt.x <= tabBar.width && pt.y >= -tabBar.height
                                         * 1.5 && pt.y <= tabBar.height * 2.5)
@@ -5386,7 +5421,7 @@ ApplicationWindow {
                                 }
                                 if (cancelled || exported)
                                     return;
-                                const point = locationTab.mapToItem(tabBar, centroid.position);
+                                const point = tabBar.mapFromItem(null, centroid.scenePosition);
                                 const last = window.tabLocations.length - 1;
                                 const over = Math.max(0, Math.min(last, Math.floor(point.x * (last
                                                                                               + 1) / tabBar.width)));
@@ -5414,7 +5449,7 @@ ApplicationWindow {
                 text: qsTr("Open in new tab")
                 compact: true
                 symbol: "add"
-                enabled: !window.anyModalOpen && !window.folder.busy
+                enabled: !window.anyModalOpen && window.tabsReady
                 onClicked: registry.dispatch("newTab")
             }
         }
@@ -7212,7 +7247,7 @@ ApplicationWindow {
                                                                                               index + 1)],
                                                                                index === 8 || index
                                                                                < window.tabLocations.length
-                                                                               ? busy : unavailable,
+                                                                               ? window.tabBlockReason : unavailable,
                                                                                () => {
                                                                                    // Chapter 14 reserves Alt+9 for the final tab.
                                                                                    const target
@@ -7552,7 +7587,7 @@ ApplicationWindow {
                                                          => window.openInNewWindow()), action(
                 "openNewTab", qsTr("Open in new tab"), "add", ["Ctrl+Enter"], needsSelection, ()
                 => window.openSelectedInNewTab()), action("newTab", qsTr("Open in new tab"), "add",
-                                                          ["Ctrl+T"], busy, () => window.openNewTab(
+                                                          ["Ctrl+T"], window.tabBlockReason, () => window.openNewTab(
                                                                                       activeFileView.activeLocation)),
             action("createLink", qsTr("Create symbolic link here"), "link", ["Ctrl+Alt+L"],
                    needsSelection || (linkHere.available ? "" : qsTr(
@@ -7584,7 +7619,7 @@ ApplicationWindow {
                 }), action("restoreTab", qsTr("Reopen closed tab"), "history", ["Ctrl+Shift+T"],
                            window.lastClosedTab && window.canReceiveTab ? "" : unavailable, ()
                            => window.restoreTab()), action("duplicateTab", qsTr("Duplicate tab"),
-                                                           "add", ["Ctrl+Shift+D"], busy, ()
+                                                           "add", ["Ctrl+Shift+D"], window.tabBlockReason, ()
                                                            => window.arrangeTabs("duplicate",
                                                                                  window.activeTab)),
             action("closeSplit", qsTr("Keep current panel: %1").arg(Format.displayPath(
@@ -7615,16 +7650,16 @@ ApplicationWindow {
                                                                         "Paste tab from another window"),
                                                                     "content_paste", [], busy, ()
                                                                     => tabMenu.pasteFromWindow()),
-            action("tabMenu", qsTr("Tab actions"), "more_horiz", [], busy, () => {
+            action("tabMenu", qsTr("Tab actions"), "more_horiz", [], window.tabBlockReason, () => {
                 tabMenu.row = window.activeTab;
                 tabMenu.popup();
             }), action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], window.canCloseTab ? "" : unavailable, (
                            ) => window.closeTab()), action("nextTab", qsTranslate("GalleryView",
                                                                                   "Next"), "chevron_right",
                                                            ["Ctrl+Tab", "Ctrl+PgDown", "Ctrl+6"],
-                                                           busy, () => window.nextTab()), action(
+                                                           window.tabBlockReason, () => window.nextTab()), action(
                 "previousTab", qsTranslate("GalleryView", "Previous"), "chevron_left",
-                ["Ctrl+Shift+Tab", "Ctrl+PgUp"], busy, () => window.previousTab()), action(
+                ["Ctrl+Shift+Tab", "Ctrl+PgUp"], window.tabBlockReason, () => window.previousTab()), action(
                 "contextMenu", qsTr("Selection"), "folder_special", ["Shift+F10", "Menu"], "", () => activeFileView.showKeyboardContext(
                                                                                                          )), action(
                 "terminalPanel", qsTr("Toggle terminal panel"), "terminal", ["Ctrl+Alt+T"], "", ()

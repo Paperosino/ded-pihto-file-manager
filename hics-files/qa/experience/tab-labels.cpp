@@ -1,5 +1,6 @@
 #include <QAbstractItemModel>
 #include <QAccessible>
+#include <QFile>
 #include <QGuiApplication>
 #include <QJSValue>
 #include <QJsonArray>
@@ -73,7 +74,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     }
   };
   auto go = [&](QString name) {
-    QString path = "/work/home/" + name;
+    QString path = name.isEmpty() ? "/work/home" : "/work/home/" + name;
     QTest::keyClick(w, Qt::Key_L, Qt::ControlModifier);
     wait([&] { return field->hasActiveFocus(); }, "focus");
     field->setProperty("text",
@@ -84,6 +85,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
   if (phase == "create") {
     QTest::keyClick(w, Qt::Key_T, Qt::ControlModifier);
     check(1, "/work/home", "Home");
+#include "tab-close.inc"
     for (QString n : QStringList{"Мои фото", "Ёж", "50%", "#", "😀", "%20"}) {
       go(n);
       check(1, "/work/home/" + n, n);
