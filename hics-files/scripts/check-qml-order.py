@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-from lxml import etree
+from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +54,9 @@ def category(node):
 
 
 def inversions(path):
+    # Only the full Qt AST needs lxml. CI also reads the QRC without Qt.
+    from lxml import etree
+
     raw = subprocess.check_output([QT / "qmldom", "--dump-ast", str(path)],
                                   stderr=subprocess.DEVNULL, timeout=30).decode()
     # qmldom quotes JavaScript strings with C escapes. Raw operators such
@@ -79,8 +82,9 @@ def inversions(path):
 def production_files(root):
     qml = root / "qml"
     files = sorted((qml / "Hics/Files").rglob("*.qml"))
-    packaged = sorted(qml / name for name in etree.parse(str(qml / "ui.qrc")).xpath("//file/text()")
-                      if name.endswith(".qml"))
+    resources = ElementTree.parse(qml / "ui.qrc")
+    packaged = sorted(qml / entry.text for entry in resources.iter("file")
+                      if entry.text and entry.text.endswith(".qml"))
     inventory = json.loads((root / "tooling/qml-members-v1.json").read_text())["types"]
     expected = sorted(qml / "Hics/Files" / (name + ".qml") for name in inventory)
     if len(expected) < 67 or files != packaged or files != expected:
