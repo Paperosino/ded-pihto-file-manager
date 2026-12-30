@@ -8,6 +8,7 @@ struct WindowTarget<'a> {
     fd: &'a File,
     identity: hics_fm_vfs::LocalIdentity,
     descriptors: &'a mut Option<crate::namespace::ProcDirectory>,
+    ext_clone_rejected: &'a mut bool,
 }
 
 pub(crate) fn copy_inner(
@@ -62,6 +63,7 @@ pub(super) fn private_window(
     let mut results = Vec::with_capacity(files.len());
     let root = crate::namespace::open(b"/", parent)?;
     let mut descriptors = None;
+    let mut ext_clone_rejected = false;
     let mut component = Vec::with_capacity(256);
     for (from, to) in files {
         component.clear();
@@ -83,6 +85,7 @@ pub(super) fn private_window(
             fd,
             identity,
             descriptors: &mut descriptors,
+            ext_clone_rejected: &mut ext_clone_rejected,
         };
         let result = execute(
             &from,
@@ -185,14 +188,18 @@ fn execute(
     let root = window.as_ref().map(|target| target.root);
     let mut single = None;
     let owned_name;
-    let (target_parent, target_name, verified, slot) = match window {
-        Some(target) => {
-            (target.parent, target.name, Some((target.fd, target.identity)), target.descriptors)
-        },
+    let (target_parent, target_name, verified, slot, ext_clone_rejected) = match window {
+        Some(target) => (
+            target.parent,
+            target.name,
+            Some((target.fd, target.identity)),
+            target.descriptors,
+            Some(target.ext_clone_rejected),
+        ),
         None => {
             let (parent, name) = crate::namespace::split(to)?;
             owned_name = name;
-            (parent, owned_name.as_c_str(), None, &mut single)
+            (parent, owned_name.as_c_str(), None, &mut single, None)
         },
     };
     let pinned = match root {
@@ -377,7 +384,11 @@ fn execute(
         context.check()?;
         let mut method = CopyMethod::NoData;
         let mut cloned = false;
+        // Only a negative capability on this pinned ext mount is reusable.
+        // Mixed mounts and file-specific refusals on XFS/Btrfs stay independent.
+        let skip_clone = same_local_mount && ext_clone_rejected.as_deref() == Some(&true);
         if options.reflink
+            && !skip_clone
             && (same_local_mount || initial.dev() == output.metadata().map_err(map_target)?.dev())
         {
             context.blocking_copy_step()?;
@@ -389,6 +400,14 @@ fn execute(
                 let error = io::Error::last_os_error();
                 if !capability_error(&error) && error.raw_os_error() != Some(libc::ENOTTY) {
                     return Err(map_target(error));
+                }
+                if same_local_mount
+                    && error.raw_os_error() == Some(libc::EOPNOTSUPP)
+                    && let Some(rejected) = ext_clone_rejected
+                    && crate::sys::copy_io::filesystem(target)
+                        .is_ok_and(|fs| fs.f_type == libc::EXT4_SUPER_MAGIC)
+                {
+                    *rejected = true;
                 }
                 output.set_len(0).map_err(map_target)?;
             }
@@ -994,7 +1013,11 @@ mod tests {
         let mut swap = Ok(());
         let (_, directory) = context.batch_directory.as_ref().ok_or("missing batch directory")?;
         let mut stages = 0;
+        let mut clones = 0;
         let results = private_window(files, &context, |point| {
+            if point == Checkpoint::CloneAttempted {
+                clones += 1;
+            }
             if point == Checkpoint::StageOpened {
                 assert_eq!(Arc::strong_count(directory), 1);
                 stages += 1;
@@ -1009,6 +1032,16 @@ mod tests {
         swap?;
         assert_eq!(current, 64, "did not pin every source: {results:?}");
         assert_eq!(stages, 64);
+        if crate::sys::copy_io::filesystem(directory)?.f_type == libc::EXT4_SUPER_MAGIC
+            && results
+                .iter()
+                .all(|r| r.as_ref().is_ok_and(|v| v.method == CopyMethod::CopyFileRange))
+        {
+            assert_eq!(clones, 1, "repeated unsupported clone on one ext mount");
+        }
+        if results.iter().all(|r| r.as_ref().is_ok_and(|v| v.method == CopyMethod::Reflink)) {
+            assert_eq!(clones, 64, "supported clones must still run per file");
+        }
         assert_eq!(results.len(), 64, "window stopped at a replaced name");
         for (n, result) in (0..64u8).zip(results) {
             result?;

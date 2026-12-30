@@ -240,8 +240,8 @@
     {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
-      "reason": "VFS 245,21 мс, cp 136,24 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены.",
-      "observed": "Release VFS 248,30 мс для 5000 файлов, 79 групп без fallback. Выше 120 мс. Не подтверждены реальные FAT/NTFS и зависший том.",
+      "reason": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс. Не подтверждён пофайловый путь на реальных FAT/NTFS, сети и зависшем томе.",
+      "observed": "copy220 release verify ×3, SATA ext4 242,11 мс, cp 161,83 мс. copy221 NVMe Btrfs ×1 227,28 мс, cp 137,77 мс. 79 окон без fallback. См. BATCH_COPY_MEASUREMENTS.md.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
       "probes": [
@@ -311,12 +311,12 @@
       "expected": "30 попыток без трассировки. В каждой 79 окон и 5000 файлов без отката. Медиана ≤120 мс без потери половины наносекунды. Сравнение с cp оценивается по REQ-PERF-171.",
       "route": "docs/implementation/audits/fast29-batch-admission.md",
       "check": "На эталонном CI выполнить bench many-small и scripts/check_copy_series.py. script:copy-perf проверяет только логику порогов.",
-      "observed": "Проверка на общей ревизии не выполнена.",
+      "observed": "copy220 release verify ×3, SATA ext4 242,11 мс, cp 161,83 мс. copy221 NVMe Btrfs ×1 227,28 мс, cp 137,77 мс. 79 окон без fallback. См. BATCH_COPY_MEASUREMENTS.md.",
       "probes": [
         "script:copy-perf"
       ],
       "verdict": "NOT RUN",
-      "reason": "Ожидается интеграционная проверка общей сборки. Предыдущие наблюдения не перенесены."
+      "reason": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс. Не подтверждён пофайловый путь на реальных FAT/NTFS, сети и зависшем томе."
     }
   ],
   "criteria_change": "b23b79e3. Дополнительная диагностика. Строгие бюджеты не достигнуты либо остаётся неполное покрытие путей. 0f6d85f2. Добавлены критерии copy для интеграции. Результаты прежних сборок сохранены отдельно."

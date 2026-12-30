@@ -17721,7 +17721,7 @@
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
         "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
       ],
-      "remaining": "После восстановления окна verify на ext4 подтвердил 5000 файлов без fallback. Требуется новый замер без трассировки. Предыдущий профиль: VFS 245,21 мс, cp 136,24 мс. Превышены 120 мс и 1,5× cp. Реальные FAT/NTFS и зависший том не подтверждены."
+      "remaining": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс. Не подтверждён пофайловый путь на реальных FAT/NTFS, сети и зависшем томе."
     },
     {
       "id": "REQ-OPS-133",
@@ -18772,7 +18772,7 @@
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
         "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
       ],
-      "remaining": "После восстановления окна verify на ext4 подтвердил 5000 файлов без fallback. Требуется новый замер без трассировки. Предыдущий профиль: VFS 245,21 мс, cp 136,24 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс и ≤1,5× cp."
     },
     {
       "id": "REQ-PERF-172",
@@ -19039,7 +19039,7 @@
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
         "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
       ],
-      "remaining": "VFS 245,21 мс, cp 136,24 мс. Превышены 120 мс и 1,5× cp."
+      "remaining": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс."
     },
     {
       "id": "REQ-PERF-202",
