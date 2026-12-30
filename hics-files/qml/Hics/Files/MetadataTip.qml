@@ -7,6 +7,7 @@ ToolTip {
     id: tip
     // Anchor to the whole row, even for a cell-specific value.
     property Item avoid: parent
+    property bool limitLines: true
     readonly property real anchorTop: avoid && avoid.Window.window ? avoid.mapToItem(null, 0, 0).y :
                                                                      0
     readonly property real localTop: parent && avoid ? avoid.mapToItem(parent, 0, 0).y : 0
@@ -28,7 +29,7 @@ ToolTip {
         color: Theme.inverseOnSurface
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
-        maximumLineCount: 8
+        maximumLineCount: tip.limitLines ? 8 : undefined
         elide: Text.ElideRight
     }
     background: Rectangle {

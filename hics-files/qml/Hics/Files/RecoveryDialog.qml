@@ -173,6 +173,8 @@ Dialog {
             Accessible.name: text
         }
         Label {
+            id: recoveryDiagnostic
+            padding: Theme.spaceXS
             Layout.fillWidth: true
             visible: recovery.error.length > 0
             text: recovery.error
@@ -181,13 +183,25 @@ Dialog {
             elide: Text.ElideRight
             color: Theme.mError
             textFormat: Text.PlainText
-            ToolTip.visible: recoveryErrorHover.hovered
-            ToolTip.text: recovery.error
+            activeFocusOnTab: truncated
+            background: Rectangle {
+                color: "transparent"
+                radius: Theme.radiusSmall
+                border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
+                border.color: Theme.focusRingColor
+            }
+            MetadataTip {
+                limitLines: false
+                visible: recoveryDiagnostic.visible && (recoveryErrorHover.hovered || recoveryDiagnostic.activeFocus)
+                text: recoveryDiagnostic.text
+            }
             HoverHandler {
                 id: recoveryErrorHover
             }
         }
         Label {
+            id: restoreDiagnostic
+            padding: Theme.spaceXS
             objectName: "retainedRestoreStatus"
             Layout.fillWidth: true
             visible: recovery.restoreStatus.length > 0
@@ -197,8 +211,18 @@ Dialog {
             elide: Text.ElideRight
             color: Theme.primary
             textFormat: Text.PlainText
-            ToolTip.visible: restoreStatusHover.hovered
-            ToolTip.text: recovery.restoreStatus
+            activeFocusOnTab: truncated
+            background: Rectangle {
+                color: "transparent"
+                radius: Theme.radiusSmall
+                border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
+                border.color: Theme.focusRingColor
+            }
+            MetadataTip {
+                limitLines: false
+                visible: restoreDiagnostic.visible && (restoreStatusHover.hovered || restoreDiagnostic.activeFocus)
+                text: restoreDiagnostic.text
+            }
             HoverHandler {
                 id: restoreStatusHover
             }

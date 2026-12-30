@@ -5757,6 +5757,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 visible: hicsPreferences.error.length > 0
                 Label {
+                    id: preferencesDiagnostic
+                    padding: Theme.spaceXS
                     property bool hovered: preferencesErrorHover.hovered
                     objectName: "preferencesErrorLabel"
                     Layout.fillWidth: true
@@ -5787,8 +5789,19 @@ ApplicationWindow {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     Accessible.role: Accessible.AlertMessage
-                    ToolTip.visible: hovered
-                    ToolTip.text: hicsPreferences.details
+                    activeFocusOnTab: hicsPreferences.details.length > 0
+                    Accessible.description: hicsPreferences.details
+                    background: Rectangle {
+                        color: "transparent"
+                        radius: Theme.radiusSmall
+                        border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
+                        border.color: Theme.focusRingColor
+                    }
+                    MetadataTip {
+                        limitLines: false
+                        visible: preferencesDiagnostic.visible && (preferencesDiagnostic.hovered || preferencesDiagnostic.activeFocus)
+                        text: hicsPreferences.details
+                    }
                     HoverHandler {
                         id: preferencesErrorHover
                     }
@@ -6028,14 +6041,26 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
             }
             Label {
+                id: pasteDiagnostic
+                padding: Theme.spaceXS
                 objectName: "pasteErrorLabel"
                 Layout.fillWidth: true
                 visible: text.length > 0
                 text: window.pasteReport.error || ""
                 maximumLineCount: 3
                 elide: Text.ElideRight
-                ToolTip.visible: pasteErrorHover.hovered
-                ToolTip.text: text
+                activeFocusOnTab: truncated
+                background: Rectangle {
+                    color: "transparent"
+                    radius: Theme.radiusSmall
+                    border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
+                    border.color: Theme.focusRingColor
+                }
+                MetadataTip {
+                    limitLines: false
+                    visible: pasteDiagnostic.visible && (pasteErrorHover.hovered || pasteDiagnostic.activeFocus)
+                    text: pasteDiagnostic.text
+                }
                 color: Theme.error
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap

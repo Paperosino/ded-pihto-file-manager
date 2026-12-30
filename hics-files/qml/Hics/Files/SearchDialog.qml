@@ -838,6 +838,7 @@ Dialog {
                             }
                         }
                         Label {
+                            id: resultFolderLabel
                             objectName: "parentColumn"
                             visible: !dialog.branchMode && dialog.pathColumn
                             Layout.preferredWidth: hit.width * 0.36
@@ -847,8 +848,12 @@ Dialog {
                             elide: Text.ElideMiddle
                             font.family: Theme.fontFamily
                             color: Theme.onSurfaceVariant
-                            ToolTip.visible: parentHover.hovered && truncated
-                            ToolTip.text: text
+                            MetadataTip {
+                                limitLines: false
+                                visible: resultFolderLabel.visible && (resultFolderLabel.truncated && (parentHover.hovered || hit.activeFocus
+                                             || (results.activeFocus && hit.ListView.isCurrentItem)))
+                                text: resultFolderLabel.text
+                            }
                             HoverHandler {
                                 id: parentHover
                             }
