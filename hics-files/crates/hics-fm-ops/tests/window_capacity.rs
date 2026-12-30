@@ -23,6 +23,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 enum Case {
     Publish,
     LostDriver,
+    ObservationTimeout,
     Replaced,
     SwappedAfterProbe,
     TruncatedProbe,
@@ -79,6 +80,26 @@ impl VfsBackend for Meter {
             }
             Ok(rows)
         }))
+    }
+    fn stage_window(
+        &self,
+        files: &[(Uri, Uri, CopyFileOptions, u64)],
+        context: &OpContext,
+    ) -> Option<std::collections::VecDeque<hics_fm_vfs::ObservedCopyRequest>> {
+        if self.case != Case::ObservationTimeout {
+            return None;
+        }
+        let mut tickets = std::collections::VecDeque::<hics_fm_vfs::ObservedCopyRequest>::new();
+        for (index, (src, dst, options, _)) in files.iter().enumerate() {
+            let copy = LocalBackend.copy_file(src, dst, *options, context.child());
+            tickets.push_back(Box::pin(async move {
+                let receipt = copy.await?;
+                // Inject only the read outcome. Both publications must be real.
+                let observation = (index == 1).then_some(Err(VfsError::Timeout));
+                Ok(hics_fm_vfs::ObservedCopy { receipt, observation })
+            }));
+        }
+        Some(tickets)
     }
     fn copy_file(
         &self,
@@ -182,6 +203,24 @@ async fn scenario(case: Case) -> TestResult {
     assert!(engine.drain(Duration::from_secs(2)).await, "journal must drain");
     drop(engine);
     let journal = Journal::open_existing(&log, Limits::default())?;
+    if case == Case::ObservationTimeout {
+        let receipts = result?;
+        assert!(
+            matches!(
+                receipts.as_slice(),
+                [Ok(_), Err(hics_fm_ops::OperationError::Uncertain { .. })]
+            ),
+            "lost uncertain prefix {receipts:?}"
+        );
+        let mut states = journal.events().iter().take(3).map(|event| journal.state(event.op));
+        assert_eq!(states.next(), Some(Some(State::Committed)), "verified prefix");
+        assert_eq!(states.next(), Some(Some(State::Pending)), "published file needs recovery");
+        assert_eq!(states.next(), Some(Some(State::Aborted)), "unused intent");
+        assert_eq!(fs::read(dst.join("a"))?, b"a", "first file");
+        assert_eq!(fs::read(dst.join("b"))?, b"b", "published file");
+        assert_eq!(fs::read_dir(dst)?.count(), 2, "suffix must not publish");
+        return Ok(());
+    }
     if matches!(case, Case::Replaced | Case::SwappedAfterProbe) {
         if case == Case::SwappedAfterProbe {
             assert_eq!(meter.groups.load(Ordering::Relaxed), 2);
@@ -303,4 +342,9 @@ fn normal_window_leaves_the_only_blocking_slot_for_backend_io() -> TestResult {
 #[tokio::test]
 async fn lost_window_driver_blocks_replay_until_recovery() -> TestResult {
     scenario(Case::LostDriver).await
+}
+
+#[tokio::test]
+async fn staged_observation_timeout_preserves_prefix_and_stops_before_suffix() -> TestResult {
+    scenario(Case::ObservationTimeout).await
 }
