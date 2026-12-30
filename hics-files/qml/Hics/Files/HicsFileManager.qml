@@ -90,8 +90,8 @@ ApplicationWindow {
                                               || view.confirmingTrash || !!secondaryLoader.item
                                               ?.fileView.confirmingTrash
                                               || moveDialogLoader.showing || pastePicker.visible
-                                              || quickView.visible || widePlaces.editorOpen
-                                              || narrowPlacesSidebar.editorOpen
+                                              || quickView.visible || widePlaces.editorOpen || (
+                                                  narrowPlacesSidebar?.editorOpen ?? false)
     readonly property bool otherModalOpen: unrelatedModalOpen || copyDialog.visible
                                            || copyReportLoader.showing
                                            || batchRenameDialogLoader.showing
@@ -3378,6 +3378,7 @@ ApplicationWindow {
             }
         }
     }
+    readonly property PlacesSidebar narrowPlacesSidebar: drawerContent.item
     Drawer {
         id: placesDrawer
         property var pendingPlacePaste: null
@@ -3392,13 +3393,13 @@ ApplicationWindow {
             const index = narrowPlacesSidebar.positionOf(request.id);
             if (index < 0)
                 return;
-            const list = narrowPlacesSidebar.navigationItem;
+            const list = narrowPlacesSidebar?.navigationItem;
             const row = list.model.get(index);
             if (row.uri === request.uri)
                 list.pastePlace(row, true);
         }
         Connections {
-            target: narrowPlacesSidebar.navigationItem
+            target: narrowPlacesSidebar?.navigationItem ?? null
             function onPasteAfterClose(request) {
                 if (!placesDrawer.opened || placesDrawer.pendingPlacePaste)
                     return;
@@ -3406,15 +3407,16 @@ ApplicationWindow {
                 placesDrawer.close();
             }
         }
-        onAboutToHide: narrowPlacesSidebar.cancelPaste()
+        onAboutToHide: narrowPlacesSidebar?.cancelPaste()
         objectName: "placesDrawer"
         edge: window.mirrored ? Qt.RightEdge : Qt.LeftEdge
         width: Math.min(Theme.space2XL * 10, window.width - Theme.space3XL)
         height: window.height
         modal: true
         interactive: window.narrowPlaces && !window.activeFileView.newFolderEditing &&
-                     !narrowPlacesSidebar.bookmarkPointerDown && !narrowPlacesSidebar.reorderActive
-        closePolicy: narrowPlacesSidebar.reorderActive || placesModel.editingBookmarks
+                     !narrowPlacesSidebar?.bookmarkPointerDown && !narrowPlacesSidebar
+                     ?.reorderActive
+        closePolicy: narrowPlacesSidebar?.reorderActive || placesModel.editingBookmarks
                      ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             color: Theme.surfaceContainerLow
@@ -3439,51 +3441,58 @@ ApplicationWindow {
                 easing.bezierCurve: Motion.inspectorCurve
             }
         }
-        PlacesSidebar {
-            id: narrowPlacesSidebar
-            onTagHit: hit => {
-                if (hit.parentUri !== currentUri)
-                    return;
-                placesDrawer.close();
-                searchDialog.reveal(window.activeFileView, hit);
-            }
-            onStorageRequested: {
-                placesDrawer.close();
-                window.ensureStorageDialog().showFor(window.activeFileView);
-            }
-            onTrashRequested: {
-                placesDrawer.close();
-                trashPanel.open();
-            }
-            onRecentRequested: {
-                placesDrawer.close();
-                searchDialog.showRecent(window.activeFileView);
-            }
-            onNavigateRequested: uri => window.navigatePlace(uri)
-            onNewTabRequested: uri => window.openPlaceInNewTab(uri)
-            objectName: "narrowPlacesSidebar"
+        Loader {
+            id: drawerContent
             anchors.fill: parent
-            places: placesModel
-            currentUri: window.activeFolder.canonicalLocation(window.activeFileView.activeLocation)
-            currentLocation: window.activeFileView.activeLocation
-            returnFocusItem: window.activeFileView
-            Shortcut {
-                onActivated: placesModel.cancelBookmarkEdit()
-                sequence: "Escape"
-                autoRepeat: false
-                enabled: placesDrawer.visible && !window.otherModalOpen
-                         && placesModel.editingBookmarks && !narrowPlacesSidebar.menuOpen &&
-                         !narrowPlacesSidebar.searchComposing
-            }
-            // Scope the shortcut to the popup. A focused delegate may be recycled
-            // during model changes, so key bubbling alone cannot own dismissal.
-            Shortcut {
-                onActivated: placesDrawer.close()
-                sequences: window.keysFor("places", window.placesKeys)
-                autoRepeat: false
-                enabled: placesDrawer.visible && !window.otherModalOpen &&
-                         !window.activeFileView.newFolderEditing &&
-                         !narrowPlacesSidebar.reorderActive
+            focus: true
+            active: window.narrowPlaces
+            // Retain search and editing state after the first compact layout.
+            onLoaded: active = true
+            sourceComponent: PlacesSidebar {
+                onTagHit: hit => {
+                    if (hit.parentUri !== currentUri)
+                        return;
+                    placesDrawer.close();
+                    searchDialog.reveal(window.activeFileView, hit);
+                }
+                onStorageRequested: {
+                    placesDrawer.close();
+                    window.ensureStorageDialog().showFor(window.activeFileView);
+                }
+                onTrashRequested: {
+                    placesDrawer.close();
+                    trashPanel.open();
+                }
+                onRecentRequested: {
+                    placesDrawer.close();
+                    searchDialog.showRecent(window.activeFileView);
+                }
+                onNavigateRequested: uri => window.navigatePlace(uri)
+                onNewTabRequested: uri => window.openPlaceInNewTab(uri)
+                objectName: "narrowPlacesSidebar"
+                places: placesModel
+                currentUri: window.activeFolder.canonicalLocation(
+                                window.activeFileView.activeLocation)
+                currentLocation: window.activeFileView.activeLocation
+                returnFocusItem: window.activeFileView
+                Shortcut {
+                    onActivated: placesModel.cancelBookmarkEdit()
+                    sequence: "Escape"
+                    autoRepeat: false
+                    enabled: placesDrawer.visible && !window.otherModalOpen
+                             && placesModel.editingBookmarks && !narrowPlacesSidebar.menuOpen &&
+                             !narrowPlacesSidebar.searchComposing
+                }
+                // Scope the shortcut to the popup. A focused delegate may be recycled
+                // during model changes, so key bubbling alone cannot own dismissal.
+                Shortcut {
+                    onActivated: placesDrawer.close()
+                    sequences: window.keysFor("places", window.placesKeys)
+                    autoRepeat: false
+                    enabled: placesDrawer.visible && !window.otherModalOpen &&
+                             !window.activeFileView.newFolderEditing && !narrowPlacesSidebar
+                             ?.reorderActive
+                }
             }
         }
     }
@@ -5758,7 +5767,7 @@ ApplicationWindow {
         RowLayout {
             Layout.fillWidth: true
             visible: placesModel.editingBookmarks && !widePlaces.visible && !placesDrawer.visible
-                     && !widePlaces.editorOpen && !narrowPlacesSidebar.editorOpen
+                     && !widePlaces.editorOpen && !narrowPlacesSidebar?.editorOpen
             spacing: Theme.spaceS
             Label {
                 objectName: "hiddenPlacesWriteStatus"
@@ -6546,8 +6555,8 @@ ApplicationWindow {
         onActivated: activeFileView.navigateUp()
         sequences: window.keysFor("up", ["Alt+Up"])
         enabled: !activeFileView.newFolderEditing && !window.anyModalOpen &&
-                 !widePlaces.navigationItem.activeFocus &&
-                 !narrowPlacesSidebar.navigationItem.activeFocus
+                 !widePlaces.navigationItem.activeFocus && !narrowPlacesSidebar
+                 ?.navigationItem.activeFocus
     }
     Shortcut {
         onActivated: registry.dispatch("address")
