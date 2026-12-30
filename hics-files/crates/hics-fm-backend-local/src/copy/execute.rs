@@ -19,7 +19,7 @@ pub(crate) fn copy_inner(
     context: &OpContext,
     checkpoint: impl FnMut(Checkpoint),
 ) -> Result<CopyReceipt, VfsError> {
-    execute(from, to, options, decision.into(), context, None, checkpoint)
+    execute(from, to, options, decision.into(), context, Input::Single, checkpoint)
 }
 
 // Only the namespace root is stable for the whole worker turn. Resolve every
@@ -93,7 +93,7 @@ pub(super) fn private_window(
             CopyFileOptions::private_data(),
             None,
             context,
-            Some(target),
+            Input::Window(target),
             &mut checkpoint,
         );
         let stop = result.is_err();
@@ -180,19 +180,44 @@ fn clone_hint(
     cache.zip(destination).filter(|(_, id)| source == Some(*id))
 }
 
+enum Input<'a> {
+    Single,
+    Admitted(File),
+    Window(WindowTarget<'a>),
+}
+
+// The local F5 worker already holds the no-follow descriptor used for
+// mount admission. Keep it through the forced identity check and reopen.
+// Another pathname lookup could enter a replaced, remote ancestor.
+pub(super) fn copy_admitted(
+    from: &Uri,
+    to: &Uri,
+    options: CopyFileOptions,
+    context: &OpContext,
+    pin: File,
+) -> Result<CopyReceipt, VfsError> {
+    crate::namespace::split_entry(from)?;
+    execute(from, to, options, None, context, Input::Admitted(pin), |_| {})
+}
+
 fn execute(
     from: &Uri,
     to: &Uri,
     options: CopyFileOptions,
     decision: Option<hics_fm_core::ModeDecision>,
     context: &OpContext,
-    window: Option<WindowTarget<'_>>,
+    input: Input<'_>,
     mut checkpoint: impl FnMut(Checkpoint),
 ) -> Result<CopyReceipt, VfsError> {
     context.blocking_copy_step()?;
     if options.preserve_acl && !options.preserve_mode {
         return Err(VfsError::InvalidInput("preserving ACL requires preserving mode".into()));
     }
+    let (window, admitted) = match input {
+        Input::Single => (None, None),
+        Input::Admitted(file) => (None, Some(file)),
+        Input::Window(target) => (Some(target), None),
+    };
     let root = window.as_ref().map(|target| target.root);
     let mut single = None;
     let owned_name;
@@ -218,7 +243,10 @@ fn execute(
     };
     let pinned = match root {
         Some(root) => window_source(root, from, context)?,
-        None => crate::prepare::pin_copy_source(from, context)?,
+        None => match admitted {
+            Some(file) => file,
+            None => crate::prepare::pin_copy_source(from, context)?,
+        },
     };
     let destination_mount = verified.and_then(|(_, identity)| identity.mount_id);
     let observation = if options.expected_source.is_some() || destination_mount.is_some() {
@@ -783,6 +811,37 @@ mod tests {
             enable(&mut options);
             assert!(!private_policy(options), "unsafe stage reuse for {options:?}");
         }
+    }
+
+    #[test]
+    fn admitted_source_survives_name_swap_and_rejects_wrong_identity()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("input");
+        let target = root.path().join("output");
+        fs::write(&source, b"original")?;
+        let from = uri(&source)?;
+        let to = uri(&target)?;
+        let pin = || crate::namespace::entry(from.local_bytes(), libc::O_PATH | libc::O_NOFOLLOW);
+        let original = pin()?;
+        let mut options = CopyFileOptions::private_data();
+        options.expected_source =
+            crate::namespace::CopyObservation::read(&original, StatSync::Refresh)?.identity();
+        assert!(options.expected_source.is_some(), "missing fixture identity");
+        fs::rename(&source, root.path().join("saved"))?;
+        fs::write(&source, b"switched")?;
+        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+        assert!(
+            matches!(
+                copy_admitted(&from, &to, options, &cx, pin()?),
+                Err(VfsError::SourceChanged { .. })
+            ),
+            "replacement passed the source identity check"
+        );
+        assert!(!target.try_exists()?, "wrong source was published");
+        copy_admitted(&from, &to, options, &cx, original)?;
+        assert_eq!(fs::read(target)?, b"original");
+        Ok(())
     }
 
     #[test]

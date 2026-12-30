@@ -58,7 +58,7 @@ impl crate::LocalBackend {
                 let paths: Vec<_> =
                     files.iter().flat_map(|(from, to)| [from.clone(), to.uri().clone()]).collect();
                 if crate::mounted_read::isolate(&paths)
-                    || files.iter().any(|(from, _)| !local_path(from.local_bytes()))
+                    || files.iter().any(|(from, _)| local_pin(from.local_bytes()).is_none())
                 {
                     return Ok(Vec::new());
                 }
@@ -90,11 +90,16 @@ pub(crate) fn copy(
         };
         let pair = [from.clone(), to.clone()];
         let local = crate::blocking::run_mutation(context.child(), move |cx| {
-            if isolated(&pair, cx)? {
-                return Ok(None);
+            let [from, to] = &pair;
+            match route(&pair, cx)? {
+                Route::Isolate => Ok(None),
+                Route::Pinned(pin) if batch && options.expected_source.is_some() => {
+                    execute::copy_admitted(from, to, options, cx, pin).map(Some)
+                },
+                Route::Local | Route::Pinned(_) => {
+                    copy_inner(from, to, options, decision, cx, |_| {}).map(Some)
+                },
             }
-            let [from, to] = pair;
-            copy_inner(&from, &to, options, decision, cx, |_| {}).map(Some)
         })
         .await?;
         if let Some(receipt) = local {
@@ -106,28 +111,37 @@ pub(crate) fn copy(
 
 // A local destination alone cannot authorize an in-process batch. A source
 // may be on a different mount or reached through a symlink in a parent.
-fn isolated(pair: &[Uri; 2], cx: &OpContext) -> Result<bool, VfsError> {
-    if !crate::mounted_read::registered() {
-        return Ok(false);
-    }
-    if crate::mounted_read::isolate(pair) {
-        return Ok(true);
-    }
-    let [from, to] = pair;
-    if let Some(grants) = &cx.portal_sources {
-        if grants.get(from).is_none_or(crate::mounted_read::remote) {
-            return Ok(true);
-        }
-    } else if !local_path(from.local_bytes()) {
-        return Ok(true);
-    }
-    let (parent, _) = crate::namespace::split_entry(to)?;
-    Ok(!local_path(parent))
+enum Route {
+    Isolate,
+    Local,
+    Pinned(File),
 }
 
-fn local_path(path: &[u8]) -> bool {
+fn route(pair: &[Uri; 2], cx: &OpContext) -> Result<Route, VfsError> {
+    if !crate::mounted_read::registered() {
+        return Ok(Route::Local);
+    }
+    if crate::mounted_read::isolate(pair) {
+        return Ok(Route::Isolate);
+    }
+    let [from, to] = pair;
+    let source = if let Some(grants) = &cx.portal_sources {
+        if grants.get(from).is_none_or(crate::mounted_read::remote) {
+            return Ok(Route::Isolate);
+        }
+        Route::Local
+    } else {
+        let Some(pin) = local_pin(from.local_bytes()) else { return Ok(Route::Isolate) };
+        Route::Pinned(pin)
+    };
+    let (parent, _) = crate::namespace::split_entry(to)?;
+    Ok(if local_pin(parent).is_some() { source } else { Route::Isolate })
+}
+
+fn local_pin(path: &[u8]) -> Option<File> {
     crate::namespace::local_entry(path, libc::O_PATH | libc::O_NOFOLLOW)
-        .is_ok_and(|f| f.is_some_and(|f| !crate::mounted_read::remote(&f)))
+        .ok()?
+        .filter(|file| !crate::mounted_read::remote(file))
 }
 
 async fn preflight(
