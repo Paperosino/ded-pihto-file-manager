@@ -24,7 +24,8 @@ static QQuickItem *visibleItem(QQuickItem *root, const QString &name) {
 static void probe() {
   auto *timer = new QTimer(qApp);
   QObject::connect(timer, &QTimer::timeout, timer, [timer] {
-    static const bool supported = qEnvironmentVariable("CASE") == "supported";
+    static const bool keyboard = qEnvironmentVariable("CASE") == "keyboard";
+    static const bool supported = keyboard || qEnvironmentVariable("CASE") == "supported";
     static int stage = 0;
     for (auto *win : QGuiApplication::allWindows()) {
       auto *w = qobject_cast<QQuickWindow *>(win);
@@ -48,6 +49,16 @@ static void probe() {
       auto click = [&](QQuickItem *item) {
         if (!item || !item->isEnabled())
           fail("Missing or disabled menu action");
+        if (keyboard) {
+          const bool button = item->objectName() == "viewButton";
+          for (int i = 0; i < (button ? 80 : 16) && !item->hasActiveFocus(); ++i)
+            QTest::keyClick(w, button ? Qt::Key_Tab : Qt::Key_Down);
+          if (!item->hasActiveFocus())
+            fail("Unreachable " + item->objectName());
+          bounds(item);
+          QTest::keyClick(w, button ? Qt::Key_Space : Qt::Key_Return);
+          return;
+        }
         auto point = bounds(item).center().toPoint();
         QTest::mouseMove(w, point);
         QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, point);
@@ -123,6 +134,11 @@ static void probe() {
             !find("listViewport") || find("providerHeader-extension") ||
             find("providerCell-extension"))
           return;
+        if (keyboard) {
+          if (!view->hasActiveFocus() || m->property("selectedCount").toInt() != 1)
+            return;
+          fprintf(stderr, "PASS keyboard external table menu selection and focus\n");
+        }
         save("list");
         timer->stop();
         qApp->quit();

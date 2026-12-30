@@ -8,7 +8,9 @@ mkdir "$base"
 mkdir "$base/tmp"
 export TMPDIR="$base/tmp"
 g++ -shared -fPIC -o "$base/probe.so" qa/table-view/probe.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for mode in supported incompatible; do
+modes=(supported incompatible)
+if [[ ${3:-} == --keyboard ]]; then modes=(keyboard); fi
+for mode in "${modes[@]}"; do
     d="$base/$mode"
     mkdir -p "$d"/{home,run,cache,config/hics-files/views,data,state,storage}
     chmod 1777 "$d/storage"
@@ -40,7 +42,10 @@ PY
     fi
     test -s "$d/list.png"
     test -s "$d/menu.png"
-    if [[ $mode == supported ]]; then
+    if [[ $mode == keyboard ]]; then
+        test -s "$d/table.png"
+        grep -Fx 'PASS keyboard external table menu selection and focus' "$d/application.log"
+    elif [[ $mode == supported ]]; then
         test -s "$d/table.png"
         echo 'PASS GUI external table columns and keyboard selection'
     else

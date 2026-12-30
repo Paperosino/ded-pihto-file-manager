@@ -1145,6 +1145,7 @@ def audit_script(stage,text):
                           for loc in ("ru","en","ar")]+["PASS fresh VIEWS COPY", "PASS Arabic Qt locale rtl native", "PASS Arabic Qt locale ltr control"])
     elif stage=="script:virtual-rows":
         exact_lines(text,["PASS Wayland activation methods, forwarded CLI and tokenless request",
+                          "PASS activation keyboard 2 1","PASS activation keyboard 2 -1","PASS activation keyboard 3 1",
                           "PASS first swap before XDG watches","PASS first swap before entry statx","PASS virtual insertion ranges",
                           "PASS attached Fatal model tester",
                           "PASS open expand","PASS open click",

@@ -82,7 +82,21 @@ def activate_named(desktop, role, name):
     raise RuntimeError((name, actions))
 
 
-def activation(env, home, trace):
+def activation(env, home, trace, desktop, keyboard, pid):
+    def resume(index, step=1):
+        def selected(i):
+            rows = find(desktop)
+            return (rows and rows.get_application().get_process_id() == pid and
+                    rows.get_child_at_index(i).get_state_set().contains(Atspi.StateType.FOCUSED) and
+                    rows.get_child_at_index(i).get_name().strip("\u2068\u2069") == f"file{i-1:03}.txt" and
+                    exact_selection(rows, {i}, require_focus=True))
+        until(lambda: selected(index))
+        code = 108 if step == 1 else 103
+        keyboard(f"key {code} 1")
+        keyboard(f"key {code} 0")
+        until(lambda: selected(index+step))
+        print("PASS activation keyboard", index, step, flush=True)
+
     def packets():
         return re.findall(r'xdg_activation_v1[#@]\d+\.activate\("([^"]*)"', trace.read_text(errors='replace'))
 
@@ -102,12 +116,15 @@ def activation(env, home, trace):
         call(method,token,own)
         expected.append(token)
         until(lambda: packets()==expected)
+    resume(2)
     call('ShowItems','')
+    resume(2, -1)
     subprocess.run([sys.argv[1],'--select',str(home/'file002.txt')],
                    env=dict(env,XDG_ACTIVATION_TOKEN='fixture-cli',QT_QPA_PLATFORM='wayland',
                             WAYLAND_DISPLAY='wayland-0'),check=True,timeout=8)
     expected.append('fixture-cli')
     until(lambda: packets()==expected)
+    resume(3)
     call('ShowItemProperties','fixture-properties')
     expected.append('fixture-properties')
     until(lambda: packets()==expected)
@@ -943,8 +960,8 @@ def run(root, rtl, check_activation=False, scroll=False, keys_only=False, record
                      LIBGL_ALWAYS_SOFTWARE='1', LD_LIBRARY_PATH=str(deps/'root/usr/lib')))
         stack.callback(stop,lab)
         until(lambda: (root/'run/wayland-0').is_socket())
+        keyboard = device(stack, env, "virtual-keyboard")
         if not check_activation:
-            keyboard = device(stack, env, "virtual-keyboard")
             pointer = device(stack, env, "virtual-pointer")
         if recorder:
             keyboard = recorder.trace(keyboard)
@@ -992,7 +1009,7 @@ def run(root, rtl, check_activation=False, scroll=False, keys_only=False, record
             raise RuntimeError("injected after-table failure")
         if check_activation:
             del env["WAYLAND_DEBUG"]
-            activation(env, home, trace)
+            activation(env, home, trace, desktop, keyboard, app.pid)
             return
         if keys_only:
             from virtual_keys import exercise
@@ -1442,6 +1459,11 @@ if len(sys.argv) == 5 and sys.argv[2] == "--km":
 
 if sys.argv[1] == "--receive":
     drop_receiver()
+    sys.exit(0)
+
+if sys.argv[2:] == ["--activation"]:
+    with tempfile.TemporaryDirectory() as tmp:
+        run(Path(tmp), 0, check_activation=True)
     sys.exit(0)
 
 if sys.argv[2:] == ["--keys"]:
