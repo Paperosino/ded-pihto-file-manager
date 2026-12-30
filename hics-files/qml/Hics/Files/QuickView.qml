@@ -19,6 +19,35 @@ Dialog {
                                                                        && returnFocusItem.readyTreeItem.rows.length
                                                                        > 1 : returnFocusItem.activeDirectoryModel.count
                                                                        > 1)
+    property Item sourceView: null
+    readonly property var sourceModel: sourceView ? sourceView.activeDirectoryModel : null
+    readonly property bool completeListing: !!sourceModel && !sourceModel.busy &&
+        !sourceModel.listingActive && !sourceModel.sorting && !sourceModel.refreshing &&
+        !sourceModel.listingFailure && !sourceModel.archiveTruncated &&
+        (!sourceView.treeActive || (!!sourceView.readyTreeItem &&
+            !sourceView.readyTreeItem.rows.some(row => row.loading || row.failed)))
+    readonly property int browseCount: !completeListing ? 0 : selectionView ? selectedRows.length :
+        sourceView.treeActive ? sourceView.readyTreeItem.rows.length : sourceModel.count
+    readonly property int browsePosition: {
+        if (!completeListing)
+            return -1;
+        if (selectionView)
+            return previewPosition;
+        if (sourceView.treeActive)
+            return sourceView.readyTreeItem.indexOfUri(entryUri);
+        sourceModel.count;
+        sourceModel.sortField;
+        sourceModel.sortDescending;
+        sourceView.currentIndex;
+        const row = sourceModel.rowForIdentity(previewIdentity);
+        return row >= 0 && sourceModel.rowUri(row) === entryUri ? row : -1;
+    }
+    function checkCurrentEntry() {
+        if (opened && completeListing && !selectionView && browsePosition < 0)
+            close();
+    }
+    onBrowsePositionChanged: Qt.callLater(checkCurrentEntry)
+    onCompleteListingChanged: Qt.callLater(checkCurrentEntry)
     property var selectionView: null
     property string previewIdentity: ""
     property int lastPosition: 0
@@ -112,8 +141,10 @@ Dialog {
     /// themselves (REQ-A11Y-016).
     signal a11yOpened(bool focusInside)
     function showFromView(view, name, uri, directory) {
+        sourceView = view;
         selectionView = view.selectionCount > 1 ? view : null;
         if (!selectionView) {
+            previewIdentity = view.treeActive ? "" : view.activeDirectoryModel.rowIdentity(view.currentIndex);
             showFor(name, uri, directory);
             return;
         }
@@ -168,7 +199,7 @@ Dialog {
         const model = view.activeDirectoryModel;
         const tree = view.readyTreeItem;
         const count = tree ? tree.rows.length : model.count;
-        const row = tree ? tree.indexOfUri(entryUri) : view.currentIndex;
+        const row = sourceView ? browsePosition : tree ? tree.indexOfUri(entryUri) : view.currentIndex;
         if (row < 0 || row >= count || (!tree && model.rowUri(row) !== entryUri))
             return -1;
         const next = wrap ? (row + delta + count) % count : row + delta;
@@ -199,6 +230,7 @@ Dialog {
             return false;
         model.selectRow(next, 0);
         view.currentIndex = next;
+        previewIdentity = model.rowIdentity(next);
         showFor(model.rowName(next), uri, model.isDirectoryRow(next));
         return true;
     }
@@ -314,6 +346,7 @@ Dialog {
         stopMedia();
     }
     onClosed: {
+        sourceView = null;
         selectionView = null;
         previewIdentity = "";
         releaseFolder();
@@ -351,19 +384,57 @@ Dialog {
         border.width: 1
         border.color: Theme.outline
     }
-    header: Label {
-        objectName: "quickViewHeader"
-        //: %1 is the current selection position, %2 the selection size, %3 the file name.
-        text: quickView.selectionView ? qsTr("Selected %1 of %2 · %3").arg(
-                  quickView.previewPosition + 1).arg(quickView.selectedRows.length).arg(
-                  quickView.entryName) : quickView.entryName
-        elide: Text.ElideMiddle
-        textFormat: Text.PlainText
-        font.pixelSize: Theme.fontLarge
-        font.family: Theme.fontFamily
-        color: Theme.mOnSurface
-        padding: Theme.space2XL
-        bottomPadding: Theme.spaceM
+    header: ColumnLayout {
+        spacing: Theme.spaceXS
+        ScrollView {
+            id: nameScroll
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.space2XL
+            Layout.leftMargin: Theme.space2XL
+            Layout.rightMargin: Theme.space2XL
+            Layout.preferredHeight: Math.min(headerName.implicitHeight, quickView.height / 4)
+            contentWidth: availableWidth
+            contentHeight: headerName.implicitHeight
+            clip: true
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            Label {
+                id: headerName
+                objectName: "quickViewHeader"
+                width: nameScroll.availableWidth
+                text: quickView.entryName
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontLarge
+                font.family: Theme.fontFamily
+                color: Theme.mOnSurface
+                Accessible.name: text
+                // Keep the extension in view even with a very large font.
+                onTextChanged: Qt.callLater(revealEnd)
+                onImplicitHeightChanged: Qt.callLater(revealEnd)
+                function revealEnd() {
+                    nameScroll.contentItem.contentY = Math.max(0, implicitHeight - nameScroll.availableHeight);
+                }
+            }
+        }
+        Label {
+            objectName: "quickViewPosition"
+            visible: quickView.browsePosition >= 0 && quickView.browsePosition < quickView.browseCount
+            Layout.leftMargin: Theme.space2XL
+            Layout.rightMargin: Theme.space2XL
+            Layout.bottomMargin: Theme.spaceM
+            Layout.fillWidth: true
+            text: !visible ? "" : quickView.selectionView ?
+                  //: %1 is the current position and %2 the number of selected entries.
+                  qsTr("Selected · %1 of %2").arg(Format.number(quickView.browsePosition + 1)).arg(
+                      Format.number(quickView.browseCount)) :
+                  qsTranslate("GalleryView", "%1 of %Ln", "", quickView.browseCount).arg(
+                      Format.number(quickView.browsePosition + 1))
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            color: Theme.mOnSurfaceVariant
+            font.pixelSize: Theme.fontSmall
+            Accessible.name: text
+        }
     }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM

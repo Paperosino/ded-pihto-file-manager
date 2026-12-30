@@ -92,13 +92,21 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
       check(selected(), "sparse selection");
     }
   }
+  auto *position = item("quickViewPosition");
+  check(position, "selection position");
   auto at = [&](int pos) {
+    const auto pattern = qgetenv("HICS_FM_UI_LANGUAGE") == "ru"
+                             ? QString("Выбранные · %1 из %2")
+                             : QString("Selected · %1 of %2");
+    const auto label = pattern.arg(pos + 1).arg(expected.size());
     check(QTest::qWaitFor(
               [&] {
                 return popup->property("opened").toBool() &&
                        popup->property("entryName").toString() ==
                            expected[pos] &&
                        popup->property("previewPosition").toInt() == pos &&
+                       position->isVisible() &&
+                       position->property("text").toString() == label &&
                        body->isVisible() &&
                        body->property("text").toString().contains(
                            "sample-" + expected[pos].first(1) + " ") &&

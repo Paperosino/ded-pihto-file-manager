@@ -37,6 +37,29 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   auto *folder = w->findChild<QAbstractItemModel *>("folderModel");
   int role = folder->roleNames().key("name", -1);
   check(role >= 0, "name role");
+  auto *position = item("quickViewPosition");
+  auto *header = item("quickViewHeader");
+  check(position && header, "position controls");
+  const auto separator =
+      qgetenv("HICS_FM_UI_LANGUAGE") == "ru" ? " из " : " of ";
+  auto label = [&](int row) {
+    return QString::number(row + 1) + separator + QString::number(count);
+  };
+  auto sort = [&](bool reverse) {
+    check(QMetaObject::invokeMethod(folder, "sortBy", Q_ARG(int, 0),
+                                    Q_ARG(bool, reverse)),
+          "sort request");
+    check(QTest::qWaitFor([&] {
+            return !folder->property("sorting").toBool() &&
+                   folder->property("sortField").toInt() == 0 &&
+                   folder->property("sortDescending").toBool() == reverse;
+          }),
+          "sort completion");
+  };
+  if (count == 17) {
+    w->setWidth(550);
+    sort(false);
+  }
   QStringList names;
   for (int n = 0; n < count; ++n) {
     auto name = folder->index(n, 0)
@@ -53,10 +76,16 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
               [&] {
                 return popup->property("opened").toBool() &&
                        view->property("currentIndex").toInt() == row &&
+                       position->isVisible() &&
+                       position->property("text").toString() == label(row) &&
+                       header->property("text").toString() == names[row] &&
                        popup->property("entryName").toString() == names[row] &&
                        body->isVisible() &&
                        body->property("text").toString().contains(
-                           QString("sample-%1 ").arg(names[row].first(1))) &&
+                           QString("sample-%1 ")
+                               .arg(count == 17
+                                        ? names[row].first(2).toInt()
+                                        : names[row].first(1).toInt())) &&
                        prev->isEnabled() == (row > 0) &&
                        next->isEnabled() == (row < count - 1) &&
                        slide->isEnabled() == (count > 1);
@@ -67,6 +96,56 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   key(Qt::Key_Home);
   key(Qt::Key_Space);
   at(0);
+  if (count == 1) {
+    // Inject only metadata flags. The listing, popup and file are real.
+    for (const char *flag :
+         {"listingActive", "archiveTruncated", "refreshing"}) {
+      check(folder->setProperty(flag, true), "inject incomplete");
+      check(!position->isVisible() &&
+                position->property("text").toString().isEmpty(),
+            "no false total");
+      check(folder->setProperty(flag, false), "restore state");
+      at(0);
+    }
+  }
+  if (count == 17) {
+    key(Qt::Key_Right);
+    at(1);
+    key(Qt::Key_Right);
+    at(2);
+    check(header->property("lineCount").toInt() > 1 &&
+              !header->property("truncated").toBool() &&
+              header->property("contentWidth").toDouble() <=
+                  header->width() + 1,
+          "full wrapped name");
+    check(w->grabWindow().save("/work/long.png"), "long capture");
+    sort(true);
+    check(QTest::qWaitFor([&] {
+            return position->property("text").toString() == label(14) &&
+                   popup->property("entryName").toString() == names[2] &&
+                   folder->index(14, 0).data(role).toString().contains(
+                       names[2]);
+          }),
+          "position after sort");
+    key(Qt::Key_Right);
+    check(QTest::qWaitFor([&] {
+            return position->property("text").toString() == label(15) &&
+                   popup->property("entryName").toString() == names[1];
+          }),
+          "advance after sort");
+    check(QFile::remove("/work/home/" + names[1]), "external deletion");
+    check(QTest::qWaitFor(
+              [&] {
+                return folder->rowCount() == 16 &&
+                       !popup->property("visible").toBool() &&
+                       view->hasActiveFocus();
+              },
+              10000),
+          "deleted preview closed");
+    fprintf(stderr, "PASS quick boundaries count=17 long sort removal\n");
+    qApp->quit();
+    return;
+  }
   click(prev);
   at(0);
   key(Qt::Key_Left);
