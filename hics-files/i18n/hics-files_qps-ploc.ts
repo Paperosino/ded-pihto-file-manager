@@ -3622,6 +3622,27 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>QuickView</name>
         <message>
+            <source>Images only</source>
+            <translation>Ĥíĉš Fíĺéš: Ímáĝéš óńĺý···</translation>
+        </message>
+        <message>
+            <source>All items</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ íţémš···</translation>
+        </message>
+        <message>
+            <source>Selected items</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţéđ íţémš····</translation>
+        </message>
+        <message>
+            <source>Slideshow settings</source>
+            <translation>Ĥíĉš Fíĺéš: Šĺíđéšĥóŵ šéţţíńĝš······</translation>
+        </message>
+        <message>
+            <source>%1 s</source>
+            <extracomment>%1 is the slideshow interval in seconds.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 š·</translation>
+        </message>
+        <message>
             <source>Preview at one screen pixel per preview pixel</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ áţ óńé šĉŕééń ṕíẋéĺ ṕéŕ ṕŕéṽíéŵ ṕíẋéĺ···············</translation>
         </message>

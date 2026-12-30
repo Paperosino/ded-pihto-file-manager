@@ -76,6 +76,59 @@ Dialog {
     }
     onSelectedRowsChanged: Qt.callLater(reconcilePreview)
     property bool playing: false
+    property bool photosOnly: false
+    property int slideSeconds: 4
+    property int remainingSlides: 0
+    property int scanOffset: 0
+    readonly property bool waitingForFrame: !directory && (cachedPreview.busy ||
+        fullPreviewDelay.running || preview.busy || image.status === Image.Loading)
+    readonly property bool skipFrame: !directory && (imageFailed || preview.kind === "error" ||
+        preview.errorCode.length > 0 || (photosOnly && preview.kind !== "image"))
+    onPlayingChanged: {
+        scanOffset = 0;
+        remainingSlides = playing ? Math.max(0, browseCount - 1) : 0;
+    }
+    function slideDuration(seconds) {
+        //: %1 is the slideshow interval in seconds.
+        return qsTr("%1 s").arg(Format.number(seconds));
+    }
+    component SlideInterval: HicsMenuItem {
+        required property int seconds
+        objectName: "quickSeconds-" + seconds
+        text: quickView.slideDuration(seconds)
+        checked: quickView.slideSeconds === seconds
+        Accessible.checkable: true
+        onTriggered: quickView.slideSeconds = seconds
+    }
+    function nextSlide() {
+        if (!playing || !host.active || browseCount < 2 || browsePosition < 0) {
+            playing = false;
+            return;
+        }
+        // Only a successfully displayed frame earns another traversal.
+        if (!scanOffset && !skipFrame && !(photosOnly && directory))
+            remainingSlides = browseCount - 1;
+        const tree = sourceView.readyTreeItem;
+        for (let scanned = 0; scanned < 64 && remainingSlides > 0; ++scanned) {
+            --remainingSlides;
+            const index = (browsePosition + ++scanOffset) % browseCount;
+            const candidate = selectionView ? selectedRows[index] : tree ? tree.rows[index] : index;
+            if (photosOnly) {
+                if (tree ? candidate.directory : sourceModel.isDirectoryRow(candidate))
+                    continue;
+                const name = tree ? candidate.name : sourceModel.rowName(candidate);
+                if (!/\.(?:jpe?g|jfif|png|gif|webp|bmp|avif|svg)$/i.test(name))
+                    continue;
+            }
+            const delta = scanOffset;
+            scanOffset = 0;
+            if (!advance(delta, true))
+                playing = false;
+            return;
+        }
+        if (!remainingSlides)
+            playing = false;
+    }
     /// The name a screen reader hears: the dialog kind and the file being previewed.
     //: %1 is a displayed file or folder name.
     readonly property string accessibleName: entryName.length ? qsTr("Quick view: %1").arg(
@@ -206,6 +259,8 @@ Dialog {
         return next >= 0 && next < count ? next : -1;
     }
     function advance(delta, wrap) {
+        if (!wrap)
+            playing = false;
         const next = browseTarget(delta, wrap);
         if (next < 0)
             return false;
@@ -770,7 +825,7 @@ Dialog {
                 objectName: "quickSlide"
                 symbol: quickView.playing ? "pause" : "play_arrow"
                 text: quickView.playing ? qsTr("Stop slideshow") : qsTr("Slideshow")
-                compact: externalAction.visible || quickView.width < Theme.scaled(640)
+                compact: externalAction.visible || quickView.width < Theme.scaled(740)
                 checked: quickView.playing
                 enabled: quickView.selectionView ? quickView.selectedRows.length > 1 : quickView.canBrowse
             }
@@ -782,6 +837,42 @@ Dialog {
                 symbol: "chevron_right"
                 text: qsTranslate("GalleryView", "Next")
                 enabled: quickView.browseTarget(1, false) >= 0
+            }
+            ToolbarButton {
+                id: slideOptions
+                objectName: "quickSlideOptions"
+                onClicked: {
+                    quickView.playing = false;
+                    slideMenu.popup(slideOptions, 0, -slideMenu.implicitHeight);
+                }
+                text: quickView.slideDuration(quickView.slideSeconds)
+                symbol: "timer"
+                toolTipText: qsTr("Slideshow settings")
+                Accessible.description: toolTipText
+                visible: slideButton.enabled
+                HicsMenu {
+                    id: slideMenu
+                    objectName: "quickSlideMenu"
+                    HicsMenuItem {
+                        objectName: "quickSlideScope"
+                        text: quickView.selectionView ? qsTr("Selected items") : qsTr("All items")
+                        checked: !quickView.photosOnly
+                        Accessible.checkable: true
+                        onTriggered: quickView.photosOnly = false
+                    }
+                    HicsMenuItem {
+                        objectName: "quickSlidePhotos"
+                        text: qsTr("Images only")
+                        checked: quickView.photosOnly
+                        Accessible.checkable: true
+                        onTriggered: quickView.photosOnly = true
+                    }
+                    MenuSeparator {}
+                    SlideInterval { seconds: 1 }
+                    SlideInterval { seconds: 2 }
+                    SlideInterval { seconds: 4 }
+                    SlideInterval { seconds: 8 }
+                }
             }
             Item {
                 Layout.fillWidth: true
@@ -849,13 +940,11 @@ Dialog {
         target: quickView.host
     }
     Timer {
-        onTriggered: {
-            if (!quickView.host.active || (!preview.busy && !quickView.advance(1, true)))
-                quickView.playing = false;
-        }
-        interval: 4000
+        onTriggered: quickView.nextSlide()
+        interval: quickView.scanOffset || quickView.skipFrame ||
+                  (quickView.photosOnly && quickView.directory) ? 16 : quickView.slideSeconds * 1000
         repeat: true
-        running: quickView.opened && quickView.playing
+        running: quickView.opened && quickView.playing && !quickView.waitingForFrame
     }
     Shortcut {
         sequence: "PgDown"
@@ -873,7 +962,7 @@ Dialog {
         sequence: "Space"
         autoRepeat: false
         // Tab puts Space under the focused button's control, including Copy image.
-        enabled: quickView.visible && !zoomIn.visualFocus && !zoomOut.visualFocus
+        enabled: quickView.visible && !slideMenu.visible && !slideOptions.visualFocus && !zoomIn.visualFocus && !zoomOut.visualFocus
                  && !actualSize.visualFocus && !fitImage.visualFocus && !copyPreview.visualFocus && !previousButton.visualFocus
                  && !slideButton.visualFocus && !nextButton.visualFocus && !externalAction.visualFocus
                  && !retryButton.visualFocus && !closeButton.visualFocus

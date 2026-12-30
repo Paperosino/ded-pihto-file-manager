@@ -119,7 +119,28 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   };
   key(Qt::Key_Space);
   at(2);
-  key(Qt::Key_Left);
+  if (change == "keep") {
+    auto *menu = w->findChild<QObject *>("quickSlideMenu");
+    click(item("quickSlideOptions"));
+    check(menu && QTest::qWaitFor(
+                      [&] { return menu->property("opened").toBool(); }),
+          "selected settings");
+    auto *scope = item("quickSlideScope");
+    check(scope &&
+              scope->property("text").toString() ==
+                  (qgetenv("HICS_FM_UI_LANGUAGE") == "ru" ? "Выбранные объекты"
+                                                          : "Selected items"),
+          "selected mode");
+    click(scope);
+    check(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }),
+          "scope choice");
+    click(slide);
+    at(0);
+    click(slide);
+    check(!popup->property("playing").toBool(), "selected stop");
+    key(Qt::Key_Right);
+  } else
+    key(Qt::Key_Left);
   at(1);
   check(w->grabWindow().save("/work/middle.png"), "capture");
   if (change == "remove") {
