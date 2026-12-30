@@ -68,21 +68,23 @@ impl Candidates<'_> {
         if requests.len() % probe == 1 {
             requests.pop();
         }
-        let mut admitted = Vec::new();
-        loop {
-            let tail = requests.split_off(requests.len().min(probe));
-            let Some(files) =
-                hics_fm_backend_local::readable_copy_window(requests, context.child()).await
-            else {
-                return Ok(Vec::new());
-            };
-            if admitted.is_empty() {
-                admitted = files;
-            } else {
+        // Two independent read-only probes may share the existing PROBES
+        // budget. The engine receives the original order only after all pass.
+        let mut admitted = Vec::with_capacity(requests.len());
+        while !requests.is_empty() {
+            let mut second = requests.split_off(requests.len().min(probe));
+            let tail = second.split_off(second.len().min(probe));
+            let first = hics_fm_backend_local::readable_copy_window(requests, context.child());
+            if second.is_empty() {
+                let Some(files) = first.await else { return Ok(Vec::new()) };
                 admitted.extend(files);
-            }
-            if tail.is_empty() {
-                break;
+            } else {
+                let other = hics_fm_backend_local::readable_copy_window(second, context.child());
+                let (Some(left), Some(right)) = tokio::join!(first, other) else {
+                    return Ok(Vec::new());
+                };
+                admitted.extend(left);
+                admitted.extend(right);
             }
             requests = tail;
         }
