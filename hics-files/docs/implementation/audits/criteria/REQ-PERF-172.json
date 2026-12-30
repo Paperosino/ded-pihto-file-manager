@@ -224,8 +224,8 @@
     {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "a1b397f6, f5515. F5 normal с прогрессом, 5000 × 4096 байт, NVMe Btrfs, labwc Wayland/OpenGL, медианы 634/635/634/649 мс при бюджете 250 мс. Нужны сокращение критического пути и восемь эталонных серий на Hyprland 0.56.2 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), по одному прогреву и три замера.",
-      "observed": "f5513: barriers-normal и grouped-normal прошли, включая восстановление и Undo 401 объекта. a1b397f6, f5515. F5 normal с прогрессом, 5000 × 4096 байт, NVMe Btrfs, labwc Wayland/OpenGL, медианы 634/635/634/649 мс при бюджете 250 мс. Нужны сокращение критического пути и восемь эталонных серий на Hyprland 0.56.2 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), по одному прогреву и три замера.",
+      "reason": "e74347d9, f5521. F5 normal с прогрессом, 5000 × 4096 байт, NVMe Btrfs, labwc Wayland/OpenGL, медианы 622/633/632/634 мс при бюджете 250 мс. Нужны сокращение критического пути и восемь эталонных серий на Hyprland 0.56.2 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), по одному прогреву и три замера.",
+      "observed": "f5520: barriers-normal и grouped-normal прошли, включая восстановление и Undo 401 объекта. e74347d9, f5521. F5 normal с прогрессом, 5000 × 4096 байт, NVMe Btrfs, labwc Wayland/OpenGL, медианы 622/633/632/634 мс при бюджете 250 мс. Нужны сокращение критического пути и восемь эталонных серий на Hyprland 0.56.2 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), по одному прогреву и три замера.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "scripts/f5_journal_series.py на выделенном стенде, привязка журналов и серии к интеграционному SHA. script:copy-perf проверяет анализатор, script:batch-trace подтверждает способ передачи отдельно от времени.",
       "probes": [
@@ -242,7 +242,7 @@
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "journal::retention::tests и scripts/copy_perf.py",
       "expected": "Сохранить точные байты, отказы и барьеры при F5 ≤250 мс.",
-      "observed": "f5513: barriers-normal и grouped-normal прошли, включая восстановление и Undo 401 объекта. a1b397f6, f5515. F5 normal с прогрессом, 5000 × 4096 байт, NVMe Btrfs, labwc Wayland/OpenGL, медианы 634/635/634/649 мс при бюджете 250 мс. Нужны сокращение критического пути и восемь эталонных серий на Hyprland 0.56.2 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), по одному прогреву и три замера.",
+      "observed": "f5520: barriers-normal и grouped-normal прошли, включая восстановление и Undo 401 объекта. e74347d9, f5521. F5 normal с прогрессом, 5000 × 4096 байт, NVMe Btrfs, labwc Wayland/OpenGL, медианы 622/633/632/634 мс при бюджете 250 мс. Нужны сокращение критического пути и восемь эталонных серий на Hyprland 0.56.2 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), по одному прогреву и три замера.",
       "verdict": "FAIL",
       "probes": [
         "rust:hics-fm-ops:journal::retention::tests::record_length_requires_a_terminator_at_every_alignment",
@@ -252,7 +252,7 @@
         "script:copy-perf"
       ],
       "basis": "",
-      "reason": "a1b397f6, f5515. F5 normal с прогрессом, 5000 × 4096 байт, NVMe Btrfs, labwc Wayland/OpenGL, медианы 634/635/634/649 мс при бюджете 250 мс. Нужны сокращение критического пути и восемь эталонных серий на Hyprland 0.56.2 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), по одному прогреву и три замера."
+      "reason": "e74347d9, f5521. F5 normal с прогрессом, 5000 × 4096 байт, NVMe Btrfs, labwc Wayland/OpenGL, медианы 622/633/632/634 мс при бюджете 250 мс. Нужны сокращение критического пути и восемь эталонных серий на Hyprland 0.56.2 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), по одному прогреву и три замера."
     },
     {
       "condition": "Ротация заполненного журнала normal при совмещении до четырёх групп доступа",
