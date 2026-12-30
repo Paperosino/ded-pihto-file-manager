@@ -1,6 +1,6 @@
 # Передача разработки HICS Files
 
-[Актуальные 17 ID и шесть зарегистрированных протоколов](sessions/20261230-acceptance.md). Срез cbd3129e.
+[Срез после 2f58f70a](sessions/20261230-acceptance.md) · 1860 met, 16 partial, 0 unassessed. ENG-147 принят. TEST-122 — [ручная оценка PASS](audits/owner-rtl-20261230.md), ожидаются подписи и машинные результаты. Ниже сохранена история.
 
 30 декабря · sec5329. [SEC-061](acceptance/REQ-SEC-061.json) принят.
 1859 met, 17 partial из 1876 применимых. OPS-130 исключён, ENG-162

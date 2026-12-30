@@ -28081,9 +28081,10 @@
         "gui:VIEWS",
         "gui:COPY",
         "script:interaction-lifecycle",
-        "docs/implementation/audits/external-924c9bd0.md"
+        "docs/implementation/audits/external-924c9bd0.md",
+        "docs/implementation/audits/owner-rtl-20261230.md"
       ],
-      "remaining": "Нужны независимо утверждённые эталоны rtl-ar, rtl-ru и rtl-en отдельным MR. Снимки кандидата и проверка геометрии пройдены."
+      "remaining": "Ручная приёмка владельцем пройдена. Нужны подписи конкретных манифестов rtl-ar, rtl-ru и rtl-en в отдельном MR, Release MATCH на актуальной сборке и квитанции гостей 05 и 12."
     },
     {
       "id": "REQ-TEST-123",
