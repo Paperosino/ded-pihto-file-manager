@@ -1094,6 +1094,14 @@ void SmokeProbe::measureCopySignal() {
     ++m_copySignalCount;
 }
 
+static bool prepareSortMenu(QObject* root) {
+    if (root->findChild<QObject*>("sortMenu")) return true;
+    if (!QMetaObject::invokeMethod(root, "openSortMenu")) return false;
+    auto* menu = root->findChild<QObject*>("sortMenu");
+    return menu && menu->property("visible").toBool() &&
+           QMetaObject::invokeMethod(menu, "dismiss");
+}
+
 void SmokeProbe::check() {
     auto* root=m_engine.rootObjects().value(0);
     auto* model=root ? root->findChild<QObject*>("folderModel") : nullptr;
@@ -6175,6 +6183,7 @@ void SmokeProbe::check() {
         if (model->property("sorting").toBool()) return;
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
         auto* view = root->findChild<QObject*>("folderView");
+        if (!prepareSortMenu(root)) { finishSmoke(93); return; }
         auto* action = root->findChild<QObject*>("foldersFirstAction");
         const auto nameRole = projection->roleNames().key("name");
         const auto selectedRole = projection->roleNames().key("isSelected");
@@ -7079,6 +7088,7 @@ void SmokeProbe::check() {
         if (!requested) {
             if (!metadataTooltip(row, true, QLocale().toString(allocated))) return;
             requested=true;
+            if (!prepareSortMenu(root)) { finishSmoke(652); return; }
             auto* action=root->findChild<QObject*>("sortAllocated");
             if(!action || !QMetaObject::invokeMethod(action,"triggered")) {finishSmoke(652);return;}
             QTimer::singleShot(30,this,&SmokeProbe::check);return;

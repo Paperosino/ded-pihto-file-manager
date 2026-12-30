@@ -153,15 +153,21 @@ static void probe(QQuickWindow *window, QQuickItem *view) {
           columns ? "columns" : "default");
 
   if (!columns) {
-    auto *app = window->findChild<QObject *>("applicationMenu");
-    auto *go = window->findChild<QObject *>("applicationGoMenu");
+    QObject *app = nullptr;
+    QObject *go = nullptr;
     auto *help = window->findChild<QObject *>("elementHelpDialog");
     auto *address = window->findChild<QQuickItem *>("addressField");
-    if (!app || !go || !help || !address)
+    if (!window->findChild<QQuickItem *>("applicationMenuButton") || !help || !address)
       qFatal("Application menu, help or address missing");
     auto openApp = [&](bool alternate) {
       if (alternate) key(Qt::Key_F10);
       else key(Qt::Key_M, Qt::ControlModifier);
+      auto *current = window->findChild<QObject *>("applicationMenu");
+      auto *submenu = window->findChild<QObject *>("applicationGoMenu");
+      if (!current || !submenu || (app && app != current) || (go && go != submenu))
+        qFatal("Missing or recreated application menu");
+      app = current;
+      go = submenu;
       wait([&] { return app->property("opened").toBool() &&
                         app->property("count").toInt() == 5; }, "application menu");
       key(Qt::Key_Home);

@@ -169,8 +169,8 @@ ApplicationWindow {
     property bool initialFramePresented: false
     readonly property bool focusNavigationAllowed: !activeFileView.newFolderEditing &&
                                                    !window.anyModalOpen && !selectionMenu.visible
-                                                   && !viewMenu.chainOpen && !sortMenu.chainOpen &&
-                                                   !openMenu.visible && !applicationMenu.visible &&
+                                                   && !viewMenu.chainOpen && !sortMenuLoader.item?.chainOpen &&
+                                                   !openMenu.visible && !applicationMenuLoader.item?.visible &&
                                                    !historyMenu.visible &&
                                                    !activeFileView.contextMenuVisible &&
                                                    !activeFileView.typeAheadComposing &&
@@ -330,13 +330,15 @@ ApplicationWindow {
             openNewTab(uri);
     }
     function openSortMenu() {
-        sortMenu.popup();
+        sortMenuLoader.active = true;
+        sortMenuLoader.item.popup();
     }
     function openApplicationMenu() {
-        if (window.anyModalOpen || applicationMenu.visible)
+        if (window.anyModalOpen || applicationMenuLoader.item?.visible)
             return;
         applicationMenuReturnFocus = window.activeFocusItem || window.activeFileView;
-        applicationMenu.open();
+        applicationMenuLoader.active = true;
+        applicationMenuLoader.item.open();
     }
     function showHistory(index = -1) {
         const pane = window.activeFileView;
@@ -1512,164 +1514,167 @@ ApplicationWindow {
                     toolTipText: qsTr("Application menu")
                     symbol: "menu"
                     compact: true
-                    HicsMenu {
-                        id: applicationMenu
-                        objectName: "applicationMenu"
-                        parent: applicationMenuButton
-                        x: 0
-                        y: applicationMenuButton.height + Theme.spaceXS
-                        exitFocusTarget: window.applicationMenuReturnFocus
-                        property string pendingCommand: ""
-                        onClosed: {
-                            const code = pendingCommand;
-                            pendingCommand = "";
-                            if (code.length)
-                                registry.dispatch(code);
-                        }
-                        HicsMenu {
-                            title: qsTr("File")
-                            objectName: "applicationFileMenu"
-                            ApplicationCommand {
-                                actionId: "open"
+                    Loader {
+                        id: applicationMenuLoader
+                        active: false
+                        sourceComponent: HicsMenu {
+                            objectName: "applicationMenu"
+                            parent: applicationMenuButton
+                            x: 0
+                            y: applicationMenuButton.height + Theme.spaceXS
+                            exitFocusTarget: window.applicationMenuReturnFocus
+                            property string pendingCommand: ""
+                            onClosed: {
+                                const code = pendingCommand;
+                                pendingCommand = "";
+                                if (code.length)
+                                    registry.dispatch(code);
                             }
-                            ApplicationCommand {
-                                actionId: "newTab"
+                            HicsMenu {
+                                title: qsTr("File")
+                                objectName: "applicationFileMenu"
+                                ApplicationCommand {
+                                    actionId: "open"
+                                }
+                                ApplicationCommand {
+                                    actionId: "newTab"
+                                }
+                                ApplicationCommand {
+                                    actionId: "newFolder"
+                                }
+                                ApplicationCommand {
+                                    actionId: "newFile"
+                                }
+                                ApplicationCommand {
+                                    actionId: "rename"
+                                }
+                                ApplicationCommand {
+                                    actionId: "trash"
+                                }
+                                ApplicationCommand {
+                                    actionId: "closeTab"
+                                }
+                                ApplicationCommand {
+                                    actionId: "restoreTab"
+                                }
                             }
-                            ApplicationCommand {
-                                actionId: "newFolder"
+                            HicsMenu {
+                                title: qsTr("Edit")
+                                objectName: "applicationEditMenu"
+                                ApplicationCommand {
+                                    actionId: "undo"
+                                }
+                                ApplicationCommand {
+                                    actionId: "redo"
+                                }
+                                ApplicationCommand {
+                                    actionId: "cut"
+                                }
+                                ApplicationCommand {
+                                    actionId: "copy"
+                                }
+                                ApplicationCommand {
+                                    actionId: "paste"
+                                }
+                                ApplicationCommand {
+                                    actionId: "batchRename"
+                                }
+                                ApplicationCommand {
+                                    actionId: "copyPath"
+                                }
+                                ApplicationCommand {
+                                    actionId: "properties"
+                                }
                             }
-                            ApplicationCommand {
-                                actionId: "newFile"
+                            HicsMenu {
+                                title: qsTr("View")
+                                objectName: "applicationViewMenu"
+                                ApplicationCommand {
+                                    actionId: "icons"
+                                }
+                                ApplicationCommand {
+                                    actionId: "list"
+                                }
+                                ApplicationCommand {
+                                    actionId: "columns"
+                                }
+                                ApplicationCommand {
+                                    actionId: "tree"
+                                }
+                                ApplicationCommand {
+                                    actionId: "toggleTreeNode"
+                                    visible: window.activeFileView.treeActive
+                                }
+                                ApplicationCommand {
+                                    actionId: "gallery"
+                                }
+                                ApplicationCommand {
+                                    actionId: "hidden"
+                                }
+                                ApplicationCommand {
+                                    actionId: "sort"
+                                }
+                                ApplicationCommand {
+                                    actionId: "split"
+                                }
+                                ApplicationCommand {
+                                    actionId: "toggleTheme"
+                                    objectName: "toggleThemeAction"
+                                }
+                                ApplicationCommand {
+                                    actionId: "toggleDensity"
+                                    checked: Theme.compactRows
+                                }
+                                ApplicationCommand {
+                                    actionId: "fullscreen"
+                                }
                             }
-                            ApplicationCommand {
-                                actionId: "rename"
+                            HicsMenu {
+                                title: qsTr("Go")
+                                objectName: "applicationGoMenu"
+                                ApplicationCommand {
+                                    actionId: "back"
+                                }
+                                ApplicationCommand {
+                                    actionId: "forward"
+                                }
+                                ApplicationCommand {
+                                    actionId: "up"
+                                }
+                                ApplicationCommand {
+                                    actionId: "home"
+                                }
+                                ApplicationCommand {
+                                    actionId: "address"
+                                }
+                                ApplicationCommand {
+                                    actionId: "sidePreview"
+                                }
+                                ApplicationCommand {
+                                    actionId: "places"
+                                }
+                                ApplicationCommand {
+                                    actionId: "openTrash"
+                                }
+                                ApplicationCommand {
+                                    actionId: "historyList"
+                                }
                             }
-                            ApplicationCommand {
-                                actionId: "trash"
-                            }
-                            ApplicationCommand {
-                                actionId: "closeTab"
-                            }
-                            ApplicationCommand {
-                                actionId: "restoreTab"
-                            }
-                        }
-                        HicsMenu {
-                            title: qsTr("Edit")
-                            objectName: "applicationEditMenu"
-                            ApplicationCommand {
-                                actionId: "undo"
-                            }
-                            ApplicationCommand {
-                                actionId: "redo"
-                            }
-                            ApplicationCommand {
-                                actionId: "cut"
-                            }
-                            ApplicationCommand {
-                                actionId: "copy"
-                            }
-                            ApplicationCommand {
-                                actionId: "paste"
-                            }
-                            ApplicationCommand {
-                                actionId: "batchRename"
-                            }
-                            ApplicationCommand {
-                                actionId: "copyPath"
-                            }
-                            ApplicationCommand {
-                                actionId: "properties"
-                            }
-                        }
-                        HicsMenu {
-                            title: qsTr("View")
-                            objectName: "applicationViewMenu"
-                            ApplicationCommand {
-                                actionId: "icons"
-                            }
-                            ApplicationCommand {
-                                actionId: "list"
-                            }
-                            ApplicationCommand {
-                                actionId: "columns"
-                            }
-                            ApplicationCommand {
-                                actionId: "tree"
-                            }
-                            ApplicationCommand {
-                                actionId: "toggleTreeNode"
-                                visible: window.activeFileView.treeActive
-                            }
-                            ApplicationCommand {
-                                actionId: "gallery"
-                            }
-                            ApplicationCommand {
-                                actionId: "hidden"
-                            }
-                            ApplicationCommand {
-                                actionId: "sort"
-                            }
-                            ApplicationCommand {
-                                actionId: "split"
-                            }
-                            ApplicationCommand {
-                                actionId: "toggleTheme"
-                                objectName: "toggleThemeAction"
-                            }
-                            ApplicationCommand {
-                                actionId: "toggleDensity"
-                                checked: Theme.compactRows
-                            }
-                            ApplicationCommand {
-                                actionId: "fullscreen"
-                            }
-                        }
-                        HicsMenu {
-                            title: qsTr("Go")
-                            objectName: "applicationGoMenu"
-                            ApplicationCommand {
-                                actionId: "back"
-                            }
-                            ApplicationCommand {
-                                actionId: "forward"
-                            }
-                            ApplicationCommand {
-                                actionId: "up"
-                            }
-                            ApplicationCommand {
-                                actionId: "home"
-                            }
-                            ApplicationCommand {
-                                actionId: "address"
-                            }
-                            ApplicationCommand {
-                                actionId: "sidePreview"
-                            }
-                            ApplicationCommand {
-                                actionId: "places"
-                            }
-                            ApplicationCommand {
-                                actionId: "openTrash"
-                            }
-                            ApplicationCommand {
-                                actionId: "historyList"
-                            }
-                        }
-                        HicsMenu {
-                            title: qsTr("Help")
-                            objectName: "applicationHelpMenu"
-                            ApplicationCommand {
-                                actionId: "help"
-                            }
-                            ApplicationCommand {
-                                actionId: "elementHelp"
-                            }
-                            ApplicationCommand {
-                                actionId: "keyboardEdit"
-                            }
-                            ApplicationCommand {
-                                actionId: "crashReports"
+                            HicsMenu {
+                                title: qsTr("Help")
+                                objectName: "applicationHelpMenu"
+                                ApplicationCommand {
+                                    actionId: "help"
+                                }
+                                ApplicationCommand {
+                                    actionId: "elementHelp"
+                                }
+                                ApplicationCommand {
+                                    actionId: "keyboardEdit"
+                                }
+                                ApplicationCommand {
+                                    actionId: "crashReports"
+                                }
                             }
                         }
                     }
@@ -2580,7 +2585,8 @@ ApplicationWindow {
                     implicitWidth: Math.max(Theme.touchTargetSize, Theme.scaled(48))
                     implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     ToolbarButton {
-                        onClicked: sortMenu.popup()
+                        id: sortButton
+                        onClicked: window.openSortMenu()
                         anchors.fill: parent
                         visible: !folder.sorting && !folder.refreshing
                         objectName: "sortButton"
@@ -2596,74 +2602,79 @@ ApplicationWindow {
                         symbol: folder.sortDescending ? "arrow_downward" : "arrow_upward"
                         compact: true
                         enabled: !folder.busy
-                        HicsMenu {
-                            id: sortMenu
-                            enabled: !folder.refreshing
-                            palette.window: Theme.surfaceContainerHigh
-                            palette.windowText: Theme.mOnSurface
-                            palette.text: Theme.mOnSurface
-                            palette.highlight: Theme.primaryContainer
-                            palette.highlightedText: Theme.mOnSurface
-                            font.family: Theme.fontFamily
-                            // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                            HicsMenuItem {
-                                onTriggered: {
-                                    activeFileView.forceActiveFocus();
-                                    folder.toggleSort();
+                        Loader {
+                            id: sortMenuLoader
+                            active: false
+                            sourceComponent: HicsMenu {
+                                parent: sortButton
+                                objectName: "sortMenu"
+                                enabled: !folder.refreshing
+                                palette.window: Theme.surfaceContainerHigh
+                                palette.windowText: Theme.mOnSurface
+                                palette.text: Theme.mOnSurface
+                                palette.highlight: Theme.primaryContainer
+                                palette.highlightedText: Theme.mOnSurface
+                                font.family: Theme.fontFamily
+                                // Chrome and M03 transitions come from HicsMenu (blob membrane).
+                                HicsMenuItem {
+                                    onTriggered: {
+                                        activeFileView.forceActiveFocus();
+                                        folder.toggleSort();
+                                    }
+                                    text: folder.sortDescending ? qsTr("Ascending") : qsTr("Descending")
                                 }
-                                text: folder.sortDescending ? qsTr("Ascending") : qsTr("Descending")
-                            }
-                            MenuSeparator {}
-                            HicsMenuItem {
-                                onTriggered: {
-                                    activeFileView.forceActiveFocus();
-                                    folder.sortBy(0, folder.sortDescending);
+                                MenuSeparator {}
+                                HicsMenuItem {
+                                    onTriggered: {
+                                        activeFileView.forceActiveFocus();
+                                        folder.sortBy(0, folder.sortDescending);
+                                    }
+                                    text: qsTr("Name")
+                                    checkable: true
+                                    checked: folder.sortField === 0
                                 }
-                                text: qsTr("Name")
-                                checkable: true
-                                checked: folder.sortField === 0
-                            }
-                            HicsMenuItem {
-                                onTriggered: {
-                                    activeFileView.forceActiveFocus();
-                                    folder.sortBy(1, folder.sortDescending);
+                                HicsMenuItem {
+                                    onTriggered: {
+                                        activeFileView.forceActiveFocus();
+                                        folder.sortBy(1, folder.sortDescending);
+                                    }
+                                    text: qsTr("Size")
+                                    checkable: true
+                                    checked: folder.sortField === 1
                                 }
-                                text: qsTr("Size")
-                                checkable: true
-                                checked: folder.sortField === 1
-                            }
-                            HicsMenuItem {
-                                onTriggered: {
-                                    activeFileView.forceActiveFocus();
-                                    folder.sortBy(3, folder.sortDescending);
+                                HicsMenuItem {
+                                    onTriggered: {
+                                        activeFileView.forceActiveFocus();
+                                        folder.sortBy(3, folder.sortDescending);
+                                    }
+                                    objectName: "sortAllocated"
+                                    text: qsTr("On disk")
+                                    checkable: true
+                                    checked: folder.sortField === 3
                                 }
-                                objectName: "sortAllocated"
-                                text: qsTr("On disk")
-                                checkable: true
-                                checked: folder.sortField === 3
-                            }
-                            HicsMenuItem {
-                                onTriggered: {
-                                    activeFileView.forceActiveFocus();
-                                    folder.sortBy(2, folder.sortDescending);
+                                HicsMenuItem {
+                                    onTriggered: {
+                                        activeFileView.forceActiveFocus();
+                                        folder.sortBy(2, folder.sortDescending);
+                                    }
+                                    text: qsTr("Modified")
+                                    checkable: true
+                                    checked: folder.sortField === 2
                                 }
-                                text: qsTr("Modified")
-                                checkable: true
-                                checked: folder.sortField === 2
-                            }
-                            MenuSeparator {}
-                            GroupMenu {
-                                objectName: "groupByMenu"
-                            }
-                            HicsMenuItem {
-                                onTriggered: {
-                                    activeFileView.forceActiveFocus();
-                                    folder.setFoldersFirst(folder.mixDirectories);
+                                MenuSeparator {}
+                                GroupMenu {
+                                    objectName: "groupByMenu"
                                 }
-                                objectName: "foldersFirstAction"
-                                text: qsTr("Folders first")
-                                checkable: true
-                                checked: !folder.mixDirectories
+                                HicsMenuItem {
+                                    onTriggered: {
+                                        activeFileView.forceActiveFocus();
+                                        folder.setFoldersFirst(folder.mixDirectories);
+                                    }
+                                    objectName: "foldersFirstAction"
+                                    text: qsTr("Folders first")
+                                    checkable: true
+                                    checked: !folder.mixDirectories
+                                }
                             }
                         }
                     }
@@ -4750,7 +4761,8 @@ ApplicationWindow {
         enabled: !!command && !command.reason
         onTriggered: {
             // Complete the menu focus handoff before another popup grabs focus.
-            if (applicationMenu.visible) {
+            const applicationMenu = applicationMenuLoader.item;
+            if (applicationMenu?.visible) {
                 applicationMenu.pendingCommand = actionId;
                 applicationMenu.dismiss();
             } else {
