@@ -1706,6 +1706,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Открыть выбранную папку в новой вкладке</translation>
         </message>
         <message>
+            <source>Leave archive</source>
+            <translation>Выйти из архива</translation>
+        </message>
+        <message>
+            <source>No parent folder</source>
+            <translation>Нет родительской папки</translation>
+        </message>
+        <message>
             <source>New tab here</source>
             <translation>Новая вкладка здесь</translation>
         </message>

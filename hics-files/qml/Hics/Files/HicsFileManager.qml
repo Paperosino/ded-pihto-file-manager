@@ -418,7 +418,37 @@ ApplicationWindow {
         applicationMenuLoader.active = true;
         applicationMenuLoader.item.open();
     }
-    function showHistory(index = -1) {
+    component HistoryButton: NavigationButton {
+        id: historyButton
+        required property int delta
+        property bool held: false
+        function destination() {
+            const pane = window.activeFileView;
+            if (!enabled || !pane.activeLocation || !window.historyAvailable)
+                return "";
+            const visits = historyMenu.snapshot(pane);
+            const target = visits.items[visits.at + delta];
+            return target ? window.describeTab(target).address : "";
+        }
+        onPressed: held = false
+        onPressAndHold: {
+            held = true;
+            window.showHistory(-1, historyButton);
+        }
+        onClicked: if (!held)
+                       window.activeFileView.navigateHistory(delta)
+        compact: true
+        toolTipText: {
+            const target = destination();
+            return target ? Format.pair(qsTr("%1: %2"), text, Format.displayPath(target)) : text;
+        }
+        Accessible.description: toolTipText
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: window.showHistory(-1, historyButton)
+        }
+    }
+    function showHistory(index = -1, anchor = null) {
         const pane = window.activeFileView;
         const model = window.activeFolder;
         if (index >= 0) {
@@ -440,7 +470,10 @@ ApplicationWindow {
         historyMenu.columns = pane.columnsActive;
         historyMenu.items = visits.items;
         historyMenu.currentAt = visits.at;
-        historyMenu.popup(pane, Theme.spaceL, Theme.spaceL);
+        if (anchor)
+            historyMenu.popup(anchor, 0, anchor.height);
+        else
+            historyMenu.popup(pane, Theme.spaceL, Theme.spaceL);
     }
     function showElementHelp() {
         const focused = window.activeFocusItem;
@@ -1772,20 +1805,18 @@ ApplicationWindow {
                     compact: true
                     checked: window.narrowPlaces ? placesDrawer.visible : window.placesVisible
                 }
-                NavigationButton {
-                    onClicked: activeFileView.navigateBack()
+                HistoryButton {
+                    delta: -1
                     objectName: "backButton"
                     text: qsTr("Back")
                     symbol: "arrow_back"
-                    compact: true
                     enabled: activeFileView.canNavigateBack
                 }
-                NavigationButton {
-                    onClicked: activeFileView.navigateForward()
+                HistoryButton {
+                    delta: 1
                     objectName: "forwardButton"
                     text: qsTr("Forward")
                     symbol: "arrow_forward"
-                    compact: true
                     enabled: activeFileView.canNavigateForward
                 }
                 NavigationButton {
@@ -1798,6 +1829,18 @@ ApplicationWindow {
                 NavigationButton {
                     onClicked: activeFileView.navigateUp()
                     objectName: "upButton"
+                    enabled: activeFileView.canNavigateUp
+                    toolTipText: {
+                        const parent = activeFileView.parentTarget;
+                        if (!parent)
+                            return qsTr("No parent folder");
+                        const uri = activeFileView.activeLocation;
+                        const label = uri.startsWith("archive://") && uri.endsWith("!/") ?
+                                      qsTr("Leave archive") : text;
+                        return Format.pair(qsTr("%1: %2"), label, Format.displayPath(
+                                               window.describeTab(parent).address));
+                    }
+                    Accessible.description: toolTipText
                     text: qsTr("Up")
                     symbol: "arrow_upward"
                     compact: true
@@ -6683,7 +6726,7 @@ ApplicationWindow {
     Shortcut {
         onActivated: activeFileView.navigateUp()
         sequences: window.keysFor("up", ["Alt+Up"])
-        enabled: !activeFileView.newFolderEditing && !window.anyModalOpen &&
+        enabled: activeFileView.canNavigateUp && !activeFileView.newFolderEditing && !window.anyModalOpen &&
                  !widePlaces.navigationItem.activeFocus && !narrowPlacesSidebar
                  ?.navigationItem.activeFocus
     }
@@ -7296,6 +7339,8 @@ ApplicationWindow {
                                                                                           selection)
         readonly property PlacesSidebar placePane: window.narrowPlaces ? narrowPlacesSidebar :
                                                                          widePlaces
+        readonly property string upReason: activeFileView.canNavigateUp ? "" :
+                                           activeFileView.parentTarget ? unavailable : qsTr("No parent folder")
         readonly property string tabTarget: window.selectedTabTarget()
         readonly property string tabTargetReason: window.tabBlockReason || (activeFileView.switching
             || folder.refreshing || folder.sorting ? unavailable : tabTarget.length ? "" :
@@ -7653,9 +7698,8 @@ ApplicationWindow {
                            window.toggleSplit();
                    }), action("parentTab", Format.pair(qsTr("%1: %2"), qsTr("Up"), qsTr(
                                                            "Open in new tab")), "arrow_upward",
-                              ["Ctrl+Alt+Up"], busy, () => {
-                                  const parent = primaryFolder.parentLocation(
-                                            activeFileView.activeLocation);
+                              ["Ctrl+Alt+Up"], upReason || window.tabBlockReason, () => {
+                                  const parent = activeFileView.parentTarget;
                                   if (parent.length)
                                       window.openNewTab(parent);
                               }), action("openTrash", qsTr("Trash"), "delete", ["Ctrl+Alt+Delete"],
@@ -7758,7 +7802,7 @@ ApplicationWindow {
             action("forward", qsTr("Forward"), "arrow_forward", ["Alt+Right"],
                    activeFileView.canNavigateForward ? "" : qsTr("No later folder"), ()
                    => activeFileView.navigateForward()), action("up", qsTr("Up"), "arrow_upward",
-                                                                ["Alt+Up", "Backspace"], busy, ()
+                                                                ["Alt+Up", "Backspace"], upReason, ()
                                                                 => activeFileView.navigateUp()),
             action("zoomIn", qsTr("Increase icon size"), "zoom_in", ["Ctrl+=", "Ctrl++"],
                    activeFileView.zoomLevel < Theme.iconSizes.length - 1 ? "" : qsTr(

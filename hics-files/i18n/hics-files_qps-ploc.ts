@@ -1706,6 +1706,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Óṕéń šéĺéĉţéđ ƒóĺđéŕ íń ńéŵ ţáƀ··········</translation>
         </message>
         <message>
+            <source>Leave archive</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺéáṽé áŕĉĥíṽé····</translation>
+        </message>
+        <message>
+            <source>No parent folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ṕáŕéńţ ƒóĺđéŕ·····</translation>
+        </message>
+        <message>
             <source>New tab here</source>
             <translation>Ĥíĉš Fíĺéš: Ńéŵ ţáƀ ĥéŕé····</translation>
         </message>

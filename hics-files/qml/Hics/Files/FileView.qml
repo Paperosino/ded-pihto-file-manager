@@ -3973,7 +3973,13 @@ FocusScope {
         directoryModel.goHome();
         return false;
     }
+    readonly property string parentTarget: columnsActive ? (readyColumnsItem?.parentTarget ?? "") :
+                                           activeLocation ? directoryModel.parentLocation(activeLocation) : ""
+    readonly property bool canNavigateUp: parentTarget.length > 0 && !switching
+                                          && !activeDirectoryModel.busy && !activeDirectoryModel.creatingDirectory
     function navigateUp() {
+        if (!canNavigateUp)
+            return false;
         cancelRepresentationCursor();
         cancelBand();
         if (columnsActive && loader.item)

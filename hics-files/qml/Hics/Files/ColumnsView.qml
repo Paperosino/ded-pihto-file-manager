@@ -536,15 +536,16 @@ FocusScope {
         forceActiveFocus(Qt.OtherFocusReason);
         return true;
     }
+    readonly property string parentTarget: activeColumn > 0 && activeColumn < chain.count ?
+          chain.get(activeColumn - 1).uri : pathResolver && activeLocation ?
+          pathResolver.parentLocation(activeLocation) : ""
     function goUp() {
         interacted();
         if (activeColumn > 0) {
             activateColumn(activeColumn - 1, true);
             return true;
         }
-        const parent = pathResolver && activeLocation ? pathResolver.parentLocation(activeLocation) :
-                                                        "";
-        return parent.length > 0 && navigate(parent);
+        return parentTarget.length > 0 && navigate(parentTarget);
     }
     function setColumnWidth(index, width) {
         if (index < 0 || index >= chain.count || !Number.isFinite(width))

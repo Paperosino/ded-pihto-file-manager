@@ -1693,6 +1693,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Open selected folder in new tab</translation>
         </message>
         <message>
+            <source>Leave archive</source>
+            <translation>Leave archive</translation>
+        </message>
+        <message>
+            <source>No parent folder</source>
+            <translation>No parent folder</translation>
+        </message>
+        <message>
             <source>New tab here</source>
             <translation>New tab here</translation>
         </message>

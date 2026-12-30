@@ -148,6 +148,29 @@ wait(
              closeButton(1)->isEnabled();
     },
     "release");
+auto *up = w->findChild<QQuickItem *>("upButton");
+wait(
+    [&] {
+      return up && up->isEnabled() &&
+             clean(up->property("toolTipText").toString())
+                 .endsWith("file:///work/home");
+    },
+    "parent of slow directory");
+key(Qt::Key_Up, Qt::AltModifier);
+wait(
+    [&] {
+      return view->property("activeLocation") == "/work/home" &&
+             w->property("canReceiveTab").toBool();
+    },
+    "leave slow directory");
+key(Qt::Key_Left, Qt::AltModifier);
+wait(
+    [&] {
+      return view->property("activeLocation") == "/work/home/slow" &&
+             model->rowCount() == 1 && w->property("canReceiveTab").toBool();
+    },
+    "return to slow directory");
+fprintf(stderr, "PASS parent of slow directory and return\n");
 click(tabAt(1), Qt::RightButton);
 auto *menu = w->findChild<QObject *>("locationTabMenu");
 wait([&] { return menu && menu->property("opened").toBool(); }, "tab menu");
