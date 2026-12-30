@@ -135,3 +135,21 @@ SHA-256 архива 7037931737775b19653ff86a6ba605fcf60d7e34b2ff76de85fbb7165ec
 сохранён в bin/hics-fm-app. Подписи отсутствуют, три UNREVIEWED.
 Для последнего критерия нужны независимое утверждение отдельным MR,
 Release MATCH и проверка квитанций гостей 05 и 12. Статус partial.
+
+## ENG-147 · проверка опубликованной ревизии 081fdca8
+
+[Попытка 1](https://github.com/Paperosino/ded-pihto-file-manager/actions/runs/52766238560)
+получила событие push. Успешны audit 163319222380 и
+[deny 163319222563](https://github.com/Paperosino/ded-pihto-file-manager/actions/runs/52766238560/job/163319222563).
+В журнале deny Rust 1.99.0, locked workspace all-features и все четыре
+секции advisories, bans, licenses, sources. Граф с 081fdca8 не менялся.
+Для met требуется отдельный результат на pull_request.
+
+Не весь workflow прошёл. В policy 163319222294 и локально до исправления
+падал test_major_steps. После добавления VFS в major-updates.yml
+валидатор длительности и его фикстура ожидали старое название шага.
+Оба теперь требуют актуальное имя. Отчёт со старым именем отклоняется
+даже при успешном статусе. Остались проверки порядка, исполнителя
+и публикации. Локально ci5473 прошли test-supply.py (9+12+3+7),
+test-major-gate.py (17), test-ci-reports.py (8 и повтор тех же 17)
+и supply_policy.py --branches. Исправление на GitHub ещё не проверено.

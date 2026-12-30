@@ -6637,7 +6637,7 @@
         "docs/qa/supply-20261230-utc.json",
         "docs/implementation/audits/external-924c9bd0.md"
       ],
-      "remaining": "Локальная проверка deny прошла. Нет результата scan/deny на реальном PR для этого графа. Публикация исключена из текущего задания."
+      "remaining": "На push 081fdca8 прошли scan (deny) и scan (audit), Actions 52766238560. Нужен успешный scan (deny) четырёх секций на реальном pull_request с актуальным графом."
     },
     {
       "id": "REQ-ENG-148",

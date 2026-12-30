@@ -34,9 +34,9 @@
       "route": "Удалённый CI на PR",
       "check": "gh/CI после публикации ветки",
       "expected": "Зелёный job scan/deny на PR",
-      "observed": "Локальная проверка deny прошла. Нет результата scan/deny на реальном PR для этого графа. Публикация исключена из текущего задания.",
+      "observed": "На push 081fdca8 прошли scan (deny) и scan (audit), Actions 52766238560. Нужен успешный scan (deny) четырёх секций на реальном pull_request с актуальным графом.",
       "verdict": "BLOCKED",
-      "reason": "Проверена только локальная сборка без публикации.",
+      "reason": "Событие push не проверяет запуск на pull_request.",
       "basis": "",
       "probes": []
     }

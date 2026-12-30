@@ -69,7 +69,7 @@ class Sample(unittest.TestCase):
                 jobs[1].update(runner_id=17, runner_group_name="hics-pr-isolated",
                                labels=["hics-chapter-pr-ephemeral"])
                 jobs[1]["steps"] = self.sequence(
-                    jobs[1], "Validate workspace and enforce chapter, T7 and archive budgets",
+                    jobs[1], "Validate workspace and enforce chapter, T7, archive and VFS budgets",
                     "Check reports before upload", "Publish untrusted candidate diagnostics")
                 jobs[2]["steps"] = [self.step(jobs[2], "Reject missing or failed measurements")]
 
@@ -176,6 +176,9 @@ checksum = "{digest}"
             self.assertIn(f"  {job['name']}:\n", workflow)
             for step in job.get("steps", []):
                 self.assertIn(f"- name: {step['name']}\n", workflow)
+        # A successful legacy job never measured the VFS budgets.
+        with patch.dict(bench["steps"][0], name="Validate workspace and enforce chapter, T7 and archive budgets"):
+            self.assertEqual(self.cli(major=True), 2)
         for job in (changes, admission):
             with patch.dict(job, conclusion="skipped"):
                 self.assertEqual(self.cli(), 2)
