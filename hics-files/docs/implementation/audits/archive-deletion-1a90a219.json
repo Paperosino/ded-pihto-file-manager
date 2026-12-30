@@ -1,0 +1,29 @@
+{
+  "revision": "1a90a2195f6cf3eb774346927f9886d84531c85f",
+  "reference": false,
+  "scope": "archive_budgets.deletion, SATA ext4, release --locked --offline, seed independent",
+  "builds": {
+    "hics-fm-cli": "93a10ffe02e6f6c790903ff50f2c95008838b35095d174380559d50194df3784",
+    "hics-fm-bench": "fe3fb8285f3b9c8c75c07a5ba69f103b9755f88684e16734b933877bb9a941fe"
+  },
+  "elapsed_ns": [
+    3090447147,
+    4157076404,
+    55752236313
+  ],
+  "traced_index": 1,
+  "retained_members": 31,
+  "copy_file_range": {
+    "calls": 249,
+    "bytes": 1040184490,
+    "total_us": 2393566,
+    "median_us": 1347,
+    "over_50ms_us": [
+      1854516,
+      177153
+    ]
+  },
+  "file_fsync_us": 1666900,
+  "renameat2_us": 35,
+  "directory_fsync_us": 1333
+}

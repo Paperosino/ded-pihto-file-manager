@@ -3,7 +3,7 @@
   "id": "REQ-ARCV-076",
   "spec": "| REQ-ARCV-076 | Все бюджеты §12.1 MUST проверяться бенчмарком `hics-fm-bench archive` в CI; превышение — красный гейт. | MUST | Наличие бенча; отчёт в CI. |",
   "build": "c1a3f6576adf3594c77bb114083cc9ab2c2a44d2",
-  "review": "Проверка release arc5288, см. ARCHIVE_BUDGETS.md. Эталонный прогон и публикация в GitHub Actions отсутствуют. Диагностика 0f7e4f40 на ext4 SATA подтвердила нестабильность фазы write. См. audits/archive-extraction-0f7e4f40.json.",
+  "review": "Проверка release arc5288, см. ARCHIVE_BUDGETS.md. Эталонный прогон и публикация в GitHub Actions отсутствуют. Диагностика 0f7e4f40 на ext4 SATA подтвердила нестабильность фазы write. См. audits/archive-extraction-0f7e4f40.json. Отдельное удаление на 1a90a219, ext4 SATA, см. audits/archive-deletion-1a90a219.json.",
   "criteria": [
     {
       "condition": "Выполнить измерение времени открытия и листинга ZIP на эталонной release-сборке.",
@@ -27,7 +27,7 @@
       "condition": "Все бюджеты §12.1 MUST проверяться бенчмарком `hics-fm-bench archive` в CI; превышение — красный гейт.",
       "verdict": "NOT RUN",
       "reason": "Требуется раннер hics-performance с NVMe/ext4 и FUSE и опубликованные JSON/JUnit. На SATA reference=false.",
-      "observed": "arc5288, 8/13 локальных порогов пройдены, отказ отчёта. ZIP 10k 13,13/11,49 мс, корень 5,44 мс. См. docs/implementation/audits/archive-sata-c1a3f657.json."
+      "observed": "arc5288, 8/13 локальных порогов пройдены, отказ отчёта. ZIP 10k 13,13/11,49 мс, корень 5,44 мс. См. docs/implementation/audits/archive-sata-c1a3f657.json. arc5556, 1a90a219, изолированное удаление без трассы 3,090 и 55,752 с при пороге 3 с. reference=false."
     }
   ],
   "criteria_change": "Локальные проверки 10620962 и 86fcbad1. Пороговые и внешние ограничения остаются."
