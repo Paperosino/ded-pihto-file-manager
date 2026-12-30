@@ -1,6 +1,6 @@
 [
-  {"id": "H01", "priority": "P0", "status": "unassessed"},
-  {"id": "H02", "priority": "P1", "status": "unassessed"},
+  {"id": "H01", "priority": "P0", "status": "met", "sha": "9f59f8d81efdd04ff8b926ee3692a61c43398100", "evidence": "tab-actions.md"},
+  {"id": "H02", "priority": "P1", "status": "met", "sha": "9f59f8d81efdd04ff8b926ee3692a61c43398100", "evidence": "tab-actions.md"},
   {"id": "H03", "priority": "P1", "status": "unassessed"},
   {"id": "H04", "priority": "P1", "status": "unassessed"},
   {"id": "H05", "priority": "P0", "status": "unassessed"},
