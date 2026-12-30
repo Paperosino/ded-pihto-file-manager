@@ -262,6 +262,16 @@ impl VfsBackend for LocalBackend {
         )
     }
 
+    fn copy_and_observe(
+        &self,
+        from: &Uri,
+        to: &Uri,
+        options: hics_fm_vfs::CopyFileOptions,
+        context: &hics_fm_vfs::OpContext,
+    ) -> Option<hics_fm_vfs::ObservedCopyRequest> {
+        copy::observe::request(from, to, options, context)
+    }
+
     fn rename(
         &self,
         from: &Uri,

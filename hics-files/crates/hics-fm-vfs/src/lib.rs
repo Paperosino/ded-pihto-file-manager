@@ -60,6 +60,19 @@ mod symlink_copy;
 pub struct WorkerCause(Box<dyn std::error::Error + Send + Sync>);
 mod directory_metadata;
 
+/// A successful publication and an independent fresh lookup of its name.
+/// Absent observation requires the engine's ordinary post-publication stat.
+/// Lookup failures must never be reported as a failed mutation.
+pub struct ObservedCopy {
+    /// Result of the completed mutation, even when lookup failed.
+    pub receipt: CopyReceipt,
+    /// Current named entry, or None when a separate stat is still necessary.
+    pub observation: Option<Result<StatxLike, VfsError>>,
+}
+/// Single-consumer request for publication followed by name verification.
+pub type ObservedCopyRequest =
+    Pin<Box<dyn Future<Output = Result<ObservedCopy, VfsError>> + Send + Sync>>;
+
 /// Ordered results for a no-follow observation of sibling entries.
 pub type StatGroup =
     Pin<Box<dyn Future<Output = Result<Vec<Result<StatxLike, VfsError>>, VfsError>> + Send + Sync>>;
@@ -639,6 +652,19 @@ pub trait VfsBackend: Send + Sync + 'static {
             context.check()?;
             Err(VfsError::Unsupported { op: "copy_file", scheme: "unknown" })
         })
+    }
+
+    /// Optional local window optimization. None declines before issuing any work.
+    /// Once started, never replay the mutation. Check the published name with
+    /// NoFollow and Refresh under its own deadline, independent of cancellation.
+    fn copy_and_observe(
+        &self,
+        _from: &Uri,
+        _to: &Uri,
+        _options: CopyFileOptions,
+        _context: &OpContext,
+    ) -> Option<ObservedCopyRequest> {
+        None
     }
 
     /// Rename an entry atomically without following its leaf symlink.

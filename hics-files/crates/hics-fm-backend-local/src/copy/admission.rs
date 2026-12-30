@@ -90,16 +90,7 @@ pub(crate) fn copy(
         };
         let pair = [from.clone(), to.clone()];
         let local = crate::blocking::run_mutation(context.child(), move |cx| {
-            let [from, to] = &pair;
-            match route(&pair, cx)? {
-                Route::Isolate => Ok(None),
-                Route::Pinned(pin) if batch && options.expected_source.is_some() => {
-                    execute::copy_admitted(from, to, options, cx, pin).map(Some)
-                },
-                Route::Local | Route::Pinned(_) => {
-                    copy_inner(from, to, options, decision, cx, |_| {}).map(Some)
-                },
-            }
+            local_copy(&pair, options, decision, batch, cx)
         })
         .await?;
         if let Some(receipt) = local {
@@ -107,6 +98,25 @@ pub(crate) fn copy(
         }
         crate::mounted_read::transfer::copy(from, to, options, context).await
     })
+}
+
+pub(super) fn local_copy(
+    pair: &[Uri; 2],
+    options: CopyFileOptions,
+    decision: Option<hics_fm_core::ModeDecision>,
+    batch: bool,
+    cx: &OpContext,
+) -> Result<Option<CopyReceipt>, VfsError> {
+    let [from, to] = pair;
+    match route(pair, cx)? {
+        Route::Isolate => Ok(None),
+        Route::Pinned(pin) if batch && options.expected_source.is_some() => {
+            execute::copy_admitted(from, to, options, cx, pin).map(Some)
+        },
+        Route::Local | Route::Pinned(_) => {
+            copy_inner(from, to, options, decision, cx, |_| {}).map(Some)
+        },
+    }
 }
 
 // A local destination alone cannot authorize an in-process batch. A source

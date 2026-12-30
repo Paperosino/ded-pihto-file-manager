@@ -139,6 +139,35 @@ pub(crate) fn siblings(
     }))
 }
 
+pub(crate) fn local_stat(
+    target: &Uri,
+    follow: Follow,
+    sync: StatSync,
+    worker: &OpContext,
+) -> Result<Option<StatxLike>, VfsError> {
+    if crate::mounted_read::isolate(std::slice::from_ref(target)) {
+        return Ok(None);
+    }
+    worker.check()?;
+    if crate::mounted_read::registered() {
+        let flags = match follow {
+            Follow::NoFollow => libc::O_PATH | libc::O_NOFOLLOW,
+            Follow::Follow => libc::O_PATH,
+            _ => return Err(VfsError::Unsupported { op: "stat", scheme: "file" }),
+        };
+        let Some(pin) = crate::namespace::local_entry(target.local_bytes(), flags)
+            .map_err(|error| VfsError::from_io(error, target))?
+        else {
+            return Ok(None);
+        };
+        worker.check()?;
+        return crate::sys::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, sync)
+            .map(Some)
+            .map_err(|error| VfsError::from_io(error, target));
+    }
+    observe(target, follow, sync).map(Some).map_err(|error| VfsError::from_io(error, target))
+}
+
 pub(crate) fn stat(
     uri: Uri,
     follow: Follow,
@@ -153,29 +182,7 @@ pub(crate) fn stat(
         let work = || async {
             let target = uri.clone();
             let local = crate::blocking::run_read(context.child(), move |worker| {
-                if crate::mounted_read::isolate(std::slice::from_ref(&target)) {
-                    return Ok(None);
-                }
-                worker.check()?;
-                if crate::mounted_read::registered() {
-                    let flags = match follow {
-                        Follow::NoFollow => libc::O_PATH | libc::O_NOFOLLOW,
-                        Follow::Follow => libc::O_PATH,
-                        _ => return Err(VfsError::Unsupported { op: "stat", scheme: "file" }),
-                    };
-                    let Some(pin) = crate::namespace::local_entry(target.local_bytes(), flags)
-                        .map_err(|error| VfsError::from_io(error, &target))?
-                    else {
-                        return Ok(None);
-                    };
-                    worker.check()?;
-                    return crate::sys::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, sync)
-                        .map(Some)
-                        .map_err(|error| VfsError::from_io(error, &target));
-                }
-                observe(&target, follow, sync)
-                    .map(Some)
-                    .map_err(|error| VfsError::from_io(error, &target))
+                local_stat(&target, follow, sync, worker)
             })
             .await?;
             match local {

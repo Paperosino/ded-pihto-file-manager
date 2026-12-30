@@ -24,6 +24,7 @@ pub(crate) use execute::copy_inner;
 use crate::sys::copy_io::seek;
 
 mod admission;
+pub(crate) mod observe;
 pub(crate) use buffered::write_chunk;
 use buffered::{invalid_buffer, stream_sparse_tail};
 mod privilege;
