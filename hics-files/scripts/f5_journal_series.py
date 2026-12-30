@@ -16,6 +16,8 @@ from view_budgets import COPY, F5, SPEC, inventory
 
 
 def display(log, scale, qt, mode):
+    if any(line.startswith("MEASURE f5_stages_ns") for line in log.splitlines()):
+        raise ValueError("diagnostic F5 stage trace in a budget sample")
     lines = [line for line in log.splitlines() if line.startswith("MEASURE display")]
     match = re.fullmatch(
         r"MEASURE display wayland opengl qt=(\S+) dpr_milli=(\d+) mhz=(\d+) logical=(\d+)x(\d+)",
@@ -70,6 +72,9 @@ def collect(binary, directory, scale, mode):
     env = dict(os.environ, HICS_F5_WAYLAND_SOCKET=str(socket), HICS_F5_SCALE=scale,
                TMPDIR=str(directory))
     samples = []
+    # layout.sh forwards this switch to the probe before starting Qt.
+    # A diagnostic run also waits for the destination model to settle.
+    env.pop("HICS_F5_STAGES", None)
     for label in ("warmup", "1", "2", "3"):
         log = directory / f"{label}.log"
         with tempfile.TemporaryDirectory(dir=directory) as tmp:

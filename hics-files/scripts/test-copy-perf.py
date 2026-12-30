@@ -208,7 +208,8 @@ class Gate(unittest.TestCase):
         self.assertEqual(display(fractional, "1.5", "6.9.0", "2560x1440")["dpr_milli"], 1500)
         with self.assertRaises(ValueError):
             display(probe, "1.25", "6.9.0", "2560x1440")
-        for bad in ("", probe+"\n"+probe, probe.replace("wayland", "offscreen"),
+        for bad in ("", probe+"\n"+probe, probe+"\nMEASURE f5_stages_ns start:1:1",
+                    probe.replace("wayland", "offscreen"),
                     probe.replace("opengl", "software"), probe.replace("1250", "1500"),
                     probe.replace("60000", "0"), probe.replace("60000", "120000"),
                     probe.replace("6.9.0", "6.12.0")):
