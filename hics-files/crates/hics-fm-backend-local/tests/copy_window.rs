@@ -325,3 +325,41 @@ async fn declined_window_preserves_per_file_progress_and_cancellation() -> TestR
     assert_eq!(fs::read_dir(dst)?.count(), 2);
     Ok(())
 }
+
+#[tokio::test]
+async fn ordered_window_stops_both_lanes_at_first_conflict() -> TestResult {
+    for conflict in [0, 1, 2, 15, 16, 31, 32] {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let dst = root.join("dst");
+        fs::create_dir(&dst)?;
+        let mut ctx = OpContext::new(DirGeneration(1));
+        ctx.batch_directory = Some((uri(&dst)?, Arc::new(fs::File::open(&dst)?)));
+        let mut files = Vec::new();
+        for index in 0..33u8 {
+            let name = index.to_string();
+            fs::write(root.join(&name), [index; 4096])?;
+            files.push((uri(&root.join(&name))?, uri(&dst.join(&name))?));
+        }
+        let existing = dst.join(conflict.to_string());
+        fs::write(&existing, b"preserve")?;
+        let prefix = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            LocalBackend.copy_private_window(&files, ctx),
+        )
+        .await??;
+        assert_eq!(prefix.len(), conflict + 1, "wrong prefix for conflict {conflict}");
+        assert!(prefix[conflict].is_err(), "conflict {conflict} reported success");
+        for (index, result) in prefix.into_iter().take(conflict).enumerate() {
+            result?;
+            assert_eq!(
+                fs::read(dst.join(index.to_string()))?,
+                [u8::try_from(index)?; 4096],
+                "out of order at {index}"
+            );
+        }
+        assert_eq!(fs::read(existing)?, b"preserve", "conflict overwritten at {conflict}");
+        assert_eq!(fs::read_dir(dst)?.count(), conflict + 1, "published past {conflict}");
+    }
+    Ok(())
+}

@@ -2,6 +2,7 @@ use super::*;
 use std::ffi::CStr;
 
 struct WindowTarget<'a> {
+    turn: Option<&'a Turn>,
     root: &'a File,
     parent: &'a [u8],
     name: &'a CStr,
@@ -44,10 +45,22 @@ fn window_source(root: &File, from: &Uri, context: &OpContext) -> Result<File, V
     }
 }
 
-pub(super) fn private_window(
+#[cfg(test)]
+fn private_window(
     files: Vec<(Uri, targets::Destination)>,
     context: &OpContext,
-    mut checkpoint: impl FnMut(Checkpoint),
+    checkpoint: impl FnMut(Checkpoint) + Send,
+) -> Result<Vec<Result<CopyReceipt, VfsError>>, VfsError> {
+    let events = std::sync::Mutex::new(checkpoint);
+    ordered_window(files, context, |_, point| {
+        events.lock().unwrap_or_else(std::sync::PoisonError::into_inner)(point)
+    })
+}
+
+pub(super) fn ordered_window(
+    files: Vec<(Uri, targets::Destination)>,
+    context: &OpContext,
+    checkpoint: impl Fn(usize, Checkpoint) + Sync,
 ) -> Result<Vec<Result<CopyReceipt, VfsError>>, VfsError> {
     let Some((parent, fd)) = &context.batch_directory else { return Ok(Vec::new()) };
     if !crate::sys::batch_filesystem(fd.as_raw_fd()) {
@@ -60,49 +73,131 @@ pub(super) fn private_window(
     else {
         return Ok(Vec::new());
     };
-    let mut results = Vec::with_capacity(files.len());
     let root = crate::namespace::open(b"/", parent)?;
-    let mut descriptors = None;
-    let ext_clone_rejected = std::sync::OnceLock::new();
-    let mut component = Vec::with_capacity(256);
-    for (from, to) in files {
-        component.clear();
-        component.extend_from_slice(to.name());
-        component.push(0);
-        let name = match CStr::from_bytes_with_nul(&component) {
-            Ok(name) => name,
-            Err(error) => {
-                results.push(Err(VfsError::InvalidInput(error.to_string())));
-                break;
-            },
-        };
-        // Only this window derives its expectation from this same live handle.
-        // Its inode and mount stay pinned across renames. The path does not.
-        let target = WindowTarget {
-            root: &root,
-            parent: parent.local_bytes(),
-            name,
-            fd,
-            identity,
-            descriptors: &mut descriptors,
-            ext_clone_rejected: &ext_clone_rejected,
-        };
-        let result = execute(
-            &from,
-            to.uri(),
-            CopyFileOptions::private_data(),
-            None,
-            context,
-            Input::Window(target),
-            &mut checkpoint,
-        );
-        let stop = result.is_err();
-        results.push(result);
-        if stop {
-            break;
+
+    let mut window = PrivateWindow {
+        files: &files,
+        context,
+        root: &root,
+        parent,
+        fd,
+        identity,
+        ext_clone_rejected: std::sync::OnceLock::new(),
+    };
+    if files.len() >= 16
+        && !context.direct_copy_confirmed
+        && let Ok(_permit) = crate::blocking::SLOTS.clone().try_acquire_owned()
+    {
+        // Establish clone support once before either lane can speculate.
+        window.files = &files[..1];
+        let mut prefix = window.lane(0, None, &checkpoint);
+        if prefix.first().is_none_or(Result::is_err) {
+            return Ok(prefix);
         }
+        window.files = &files[1..];
+        let trace = |index, point| checkpoint(index + 1, point);
+        let output = std::thread::scope(|scope| {
+            let (to_odd, from_even) = std::sync::mpsc::sync_channel(1);
+            let (to_even, from_odd) = std::sync::mpsc::sync_channel(1);
+            let worker = std::thread::Builder::new()
+                .name("private-copy".into())
+                .spawn_scoped(scope, || {
+                    window.lane(1, Some(Turn { send: to_even, receive: from_even }), trace)
+                })
+                .ok()?;
+            let first = window.lane(0, Some(Turn { send: to_odd, receive: from_odd }), trace);
+            let second = match worker.join() {
+                Ok(results) => results,
+                Err(panic) => std::panic::resume_unwind(panic),
+            };
+            let mut prefix = Vec::with_capacity(window.files.len());
+            let mut lanes = [first.into_iter(), second.into_iter()];
+            for index in 0..window.files.len() {
+                let Some(result) = lanes[index % 2].next() else { break };
+                let stop = result.is_err();
+                prefix.push(result);
+                if stop {
+                    break;
+                }
+            }
+            Some(prefix)
+        });
+        prefix.extend(output.unwrap_or_else(|| window.lane(0, None, trace)));
+        return Ok(prefix);
     }
-    Ok(results)
+    Ok(window.lane(0, None, checkpoint))
+}
+
+// At most one unpublished successor. A failed lane drops its sender,
+// so the peer cannot publish past a conflict, cancellation or panic.
+struct Turn {
+    send: std::sync::mpsc::SyncSender<()>,
+    receive: std::sync::mpsc::Receiver<()>,
+}
+
+struct PrivateWindow<'a> {
+    files: &'a [(Uri, targets::Destination)],
+    context: &'a OpContext,
+    root: &'a File,
+    parent: &'a Uri,
+    fd: &'a File,
+    identity: hics_fm_vfs::LocalIdentity,
+    ext_clone_rejected: std::sync::OnceLock<u64>,
+}
+
+impl PrivateWindow<'_> {
+    fn lane(
+        &self,
+        start: usize,
+        turn: Option<Turn>,
+        checkpoint: impl Fn(usize, Checkpoint),
+    ) -> Vec<Result<CopyReceipt, VfsError>> {
+        let stride = if turn.is_some() { 2 } else { 1 };
+        let mut results = Vec::with_capacity(self.files.len().div_ceil(stride));
+        let mut descriptors = None;
+
+        let mut component = Vec::with_capacity(256);
+        for index in (start..self.files.len()).step_by(stride) {
+            let (from, to) = &self.files[index];
+            component.clear();
+            component.extend_from_slice(to.name());
+            component.push(0);
+            let name = match CStr::from_bytes_with_nul(&component) {
+                Ok(name) => name,
+                Err(error) => {
+                    results.push(Err(VfsError::InvalidInput(error.to_string())));
+                    break;
+                },
+            };
+            // Only this window derives its expectation from this same live handle.
+            // Its inode and mount stay pinned across renames. The path does not.
+            let target = WindowTarget {
+                root: self.root,
+                turn: turn.as_ref().filter(|_| index != 0),
+                parent: self.parent.local_bytes(),
+                name,
+                fd: self.fd,
+                identity: self.identity,
+                descriptors: &mut descriptors,
+                ext_clone_rejected: &self.ext_clone_rejected,
+            };
+            let result = execute(
+                from,
+                to.uri(),
+                CopyFileOptions::private_data(),
+                None,
+                self.context,
+                Input::Window(target),
+                |point| checkpoint(index, point),
+            );
+            let stop = result.is_err();
+            results.push(result);
+            if stop || turn.as_ref().is_some_and(|t| t.send.send(()).is_err()) {
+                break;
+            }
+        }
+        results
+    }
 }
 
 // A single observation can cover length, mode and publication identity
@@ -235,6 +330,7 @@ fn execute(
         Input::Admitted(file) => (None, Some(file)),
         Input::Window(target) => (Some(target), None),
     };
+    let mut turn = window.as_ref().and_then(|w| w.turn);
     let root = window.as_ref().map(|target| target.root);
     let mut single = None;
     let owned_name;
@@ -295,6 +391,18 @@ fn execute(
     // batch_filesystem. The source must be on that exact live mount.
     let same_local_mount = destination_mount
         .is_some_and(|target_mount| observed.and_then(|id| id.mount_id) == Some(target_mount));
+    let await_turn = |slot: &mut Option<&Turn>| -> Result<(), VfsError> {
+        if let Some(ticket) = slot.take() {
+            ticket.receive.recv().map_err(|_| VfsError::Cancelled)?;
+            context.blocking_copy_step()?;
+            // The private contract follows the original pinned inode across
+            // renames. The forced content check below still runs after this wait.
+        }
+        Ok(())
+    };
+    if !same_local_mount || initial.size() > observe::STAGE_LIMIT {
+        await_turn(&mut turn)?;
+    }
     if !same_local_mount {
         let filesystem =
             crate::sys::copy_io::filesystem(&pinned).map_err(|e| VfsError::from_io(e, from))?;
@@ -428,6 +536,7 @@ fn execute(
                 if let Some((gate, _)) = queued.as_mut() {
                     return Err(gate.decline());
                 }
+                await_turn(&mut turn)?;
                 let (stage, file) = nfs_stage::Stage::create(target).map_err(map_target)?;
                 named_stage = Some(stage);
                 file
@@ -728,6 +837,7 @@ fn execute(
                 return Err(VfsError::SourceChanged { uri: from.clone() });
             }
         }
+        await_turn(&mut turn)?;
         checkpoint(Checkpoint::BeforePublish);
         context.blocking_copy_step()?;
         // A pause may have lasted arbitrarily long after the previous observation, so the
@@ -1152,21 +1262,26 @@ mod tests {
         let (_, directory) = context.batch_directory.as_ref().ok_or("missing batch directory")?;
         let mut stages = 0;
         let mut clones = 0;
-        let results = private_window(files, &context, |point| {
-            if point == Checkpoint::CloneAttempted {
-                clones += 1;
-            }
-            if point == Checkpoint::StageOpened {
-                assert_eq!(Arc::strong_count(directory), 1);
-                stages += 1;
-            }
-            if point == Checkpoint::SourcePinned && swap.is_ok() {
-                let src = root.path().join(current.to_string());
-                swap = fs::rename(&src, root.path().join("old"))
-                    .and_then(|()| fs::write(src, [255; 4096]));
-                current += 1;
-            }
-        })?;
+        let results = {
+            let events = std::sync::Mutex::new(|index: usize, point| {
+                if point == Checkpoint::CloneAttempted {
+                    clones += 1;
+                }
+                if point == Checkpoint::StageOpened {
+                    assert_eq!(Arc::strong_count(directory), 1);
+                    stages += 1;
+                }
+                if point == Checkpoint::SourcePinned && swap.is_ok() {
+                    let src = root.path().join(index.to_string());
+                    swap = fs::rename(&src, root.path().join("old"))
+                        .and_then(|()| fs::write(src, [255; 4096]));
+                    current += 1;
+                }
+            });
+            ordered_window(files, &context, |index, point| {
+                events.lock().unwrap_or_else(std::sync::PoisonError::into_inner)(index, point)
+            })?
+        };
         swap?;
         assert_eq!(current, 64, "did not pin every source: {results:?}");
         assert_eq!(stages, 64);
@@ -1267,6 +1382,42 @@ mod tests {
             assert_eq!(fs::read(old.join("first"))?, b"first", "prefix at {swap:?}");
             assert_eq!(fs::read_dir(&old)?.count(), 1, "old directory at {swap:?}");
             assert_eq!(fs::read_dir(&dst)?.count(), 0, "replacement at {swap:?}");
+        }
+        Ok(())
+    }
+    #[test]
+    fn ordered_window_cancellation_before_publication_keeps_exact_prefix()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for stop in [1, 2, 15, 16] {
+            let root = tempfile::tempdir()?;
+            let dst = root.path().join("dst");
+            fs::create_dir(&dst)?;
+            let mut context = OpContext::new(hics_fm_core::DirGeneration(1));
+            context.batch_directory = Some((uri(&dst)?, Arc::new(File::open(&dst)?)));
+            let mut files = Vec::new();
+            for index in 0..17 {
+                let name = index.to_string();
+                let src = root.path().join(&name);
+                fs::write(&src, &name)?;
+                let (_, target) = targets::Destination::split(&uri(&dst.join(&name))?)?;
+                files.push((uri(&src)?, target));
+            }
+            let results = ordered_window(files, &context, |index, point| {
+                if index == stop && point == Checkpoint::BeforePublish {
+                    context.cancellation.cancel();
+                }
+            })?;
+            assert_eq!(results.len(), stop + 1, "cancelled prefix at {stop}");
+            assert!(
+                matches!(results.last(), Some(Err(VfsError::Cancelled))),
+                "wrong cancellation at {stop}"
+            );
+            assert_eq!(fs::read_dir(&dst)?.count(), stop, "suffix published at {stop}");
+            for (index, result) in results.into_iter().take(stop).enumerate() {
+                result?;
+                let name = index.to_string();
+                assert_eq!(fs::read_to_string(dst.join(&name))?, name, "wrong payload at {index}");
+            }
         }
         Ok(())
     }
