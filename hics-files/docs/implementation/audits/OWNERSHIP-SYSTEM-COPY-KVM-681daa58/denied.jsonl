@@ -1,0 +1,3 @@
+{"event":"progress","index":1,"source":"file:///var/tmp/ownership-fixture/source","total":1}
+{"code":"vfs.permission_denied","event":"refused","index":1,"reason":"vfs.permission_denied uri=file:///etc/hics-copy-test/new","source":"file:///var/tmp/ownership-fixture/source"}
+{"dry_run":false,"event":"result","incomplete":1,"status":3,"successful":0}

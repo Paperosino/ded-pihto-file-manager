@@ -214,7 +214,7 @@ elif [[ ${1:-} == --system-copy ]]; then
         debugfs -R "dump /root/$name.jsonl $work/$name.jsonl" "$work/disk"
     done
     debugfs -R "dump /etc/hics-copy-test/new $work/payload" "$work/disk"
-    python3 -B scripts/ownership-guest/system_copy_verify.py "$result" "$work"
+    python3 -B scripts/ownership-guest/system_copy_verify.py "$result" "$work" || { tail -25 "$result" >&2; exit 1; }
     mv "$work/payload" "${result%.log}-payload"
     for name in denied allowed revoked; do
         mv "$work/$name.jsonl" "${result%.log}-$name.jsonl"

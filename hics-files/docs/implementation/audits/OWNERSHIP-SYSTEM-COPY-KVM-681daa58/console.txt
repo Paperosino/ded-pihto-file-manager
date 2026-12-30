@@ -1,0 +1,5 @@
+Detected virtualization kvm.
+SYSTEM_COPY denied exit=3
+SYSTEM_COPY allowed exit=0
+SYSTEM_COPY revoked exit=3
+OWNERSHIP_SYSTEM_COPY_PASS

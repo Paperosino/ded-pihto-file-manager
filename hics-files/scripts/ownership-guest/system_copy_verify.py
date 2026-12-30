@@ -12,7 +12,7 @@ def verify_copy(log, reports, payload):
     stages = ("denied", "allowed", "revoked")
     markers = [line for line in lines if line.startswith(("SYSTEM_COPY ", "OWNERSHIP_SYSTEM_COPY"))]
     require(markers == ["SYSTEM_COPY denied exit=3", "SYSTEM_COPY allowed exit=0",
-                        "SYSTEM_COPY revoked exit=3", "OWNERSHIP_SYSTEM_COPY_PASS"], "guest order")
+                        "SYSTEM_COPY revoked exit=3", "OWNERSHIP_SYSTEM_COPY_PASS"], f"guest order: {markers!r}")
     require(payload == b"copy-fixture\n", "wrong persisted bytes")
     for phase in stages:
         success = phase == "allowed"

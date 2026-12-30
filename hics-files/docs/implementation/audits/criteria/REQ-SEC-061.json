@@ -63,7 +63,8 @@
       "verdict": "PASS",
       "probes": [
         "script:ownership-kvm-policy",
-        "script:ownership-kvm-file"
+        "script:ownership-kvm-file",
+        "script:ownership-kvm-system-copy"
       ],
       "basis": ""
     }

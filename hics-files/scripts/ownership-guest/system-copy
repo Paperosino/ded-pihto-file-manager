@@ -26,7 +26,7 @@ attempt() {
     [[ $status == "$expected" ]]
     [[ $(stat -c %d:%i:%u:%g:%a:%z "$dir/existing") == "$sentinel" ]]
     [[ $(cat "$dir/existing") == untouched && $(stat -c %u:%g:%a "$dir") == 0:2102:775 ]]
-    echo "SYSTEM_COPY $phase exit=$status"
+    printf '\nSYSTEM_COPY %s exit=%s\n' "$phase" "$status"
 }
 before=$(stat -c %d:%i:%z "$dir")
 attempt denied --clear-groups new 3
@@ -41,4 +41,4 @@ entries=("$dir"/*)
 [[ ${#entries[@]} == 2 && $(stat -c %d:%i:%z "$dir" "$dir/new") == "$before" ]]
 cmp "$HOME/source" "$dir/new"
 sync
-echo OWNERSHIP_SYSTEM_COPY_PASS
+printf '\nOWNERSHIP_SYSTEM_COPY_PASS\n'

@@ -1289,11 +1289,17 @@ class Oracles(unittest.TestCase):
                 verify_undo(parts,root)
 
     def test_ownership_guest_requires_matching_fresh_outputs(self):
-        for mode, suffix in (("devices","-devices"), ("policy",""), ("accounts","-accounts"), ("revoke","-revoke"),
+        for mode, suffix in (("system-copy","-system-copy"), ("devices","-devices"), ("policy",""), ("accounts","-accounts"), ("revoke","-revoke"),
                              ("file","-gui"), ("partial","-gui-partial")):
             stage = "script:ownership-kvm-" + mode
             prefix = "a" * 64 + " guest" + suffix
             lines = [prefix + ".log", "PASS live ownership KVM " + mode]
+            if mode == "system-copy":
+                lines.extend(prefix + "." + ext for ext in
+                             ("denied.jsonl", "allowed.jsonl", "revoked.jsonl", "payload"))
+                for i in range(2, len(lines)):
+                    with self.assertRaises(ValueError):
+                        cli.audit_script(stage, "\n".join(lines[:i] + lines[i+1:]))
             if mode in ("file", "partial"):
                 lines.append(prefix + ".png")
             cli.audit_script(stage, "\n".join(lines))
@@ -1321,7 +1327,7 @@ class Oracles(unittest.TestCase):
         check = runpy.run_path(str(Path(__file__).with_name("check-security-tests.py")))
         actual = check["security_probes"]()
         guest = check["isolated_inventory"]()
-        self.assertEqual(guest, {"script:ownership-kvm-" + mode for mode in ("policy", "file", "revoke", "devices")})
+        self.assertEqual(guest, {"script:ownership-kvm-" + mode for mode in ("policy", "file", "revoke", "devices", "system-copy")})
         self.assertTrue(guest.isdisjoint(rules.security_inventory()))
         self.assertEqual(actual, rules.security_inventory() | guest)
         moves = check["SEC_022_MOVES"]

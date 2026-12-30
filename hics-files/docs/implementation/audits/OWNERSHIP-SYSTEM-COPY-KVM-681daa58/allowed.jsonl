@@ -1,0 +1,3 @@
+{"event":"progress","index":1,"source":"file:///var/tmp/ownership-fixture/source","total":1}
+{"bytes":13,"event":"committed","index":1,"op":"01MB2PNPV556T763A2ADS1BPVT","source":"file:///var/tmp/ownership-fixture/source","target":"file:///etc/hics-copy-test/new"}
+{"dry_run":false,"event":"result","incomplete":0,"status":0,"successful":1}

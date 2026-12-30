@@ -8,11 +8,14 @@ import subprocess
 import sys
 import tempfile
 
-MODES = {"devices": "--devices", "policy": "", "accounts": "--accounts", "revoke": "--revoke",
+MODES = {"system-copy": "--system-copy",
+         "devices": "--devices", "policy": "", "accounts": "--accounts", "revoke": "--revoke",
          "file": "--gui", "partial": "--gui-partial", "cancel": "--gui-cancel"}
 
 
 def artifacts(mode):
+    if mode == "system-copy":
+        return ("log", "denied.jsonl", "allowed.jsonl", "revoked.jsonl", "payload")
     if mode == "cancel":
         return ("log", "pending.png", "png", "payload", "stat")
     return ("log", "png") if mode in ("file", "partial") else ("log",)
@@ -60,6 +63,11 @@ def main(mode, app, output):
             shutil.copy2(build / "hics-copy-owner", base / "native/hics-copy-owner")
         for name in ("ownership-guest-client", "hics-fm-helper"):
             shutil.copy2(build / "native/ownership" / name, native / name)
+        if mode == "system-copy":
+            subprocess.run([sys.executable, "-B", "scripts/ownership-guest/test_system_copy_verify.py"],
+                           check=True)
+            (base / "debug").mkdir()
+            shutil.copy2(app.with_name("hics-fm-cli"), base / "debug/hics-fm-cli")
         if mode == "devices":
             subprocess.run([sys.executable, "-B", "scripts/ownership-guest/test_devices_verify.py"],
                            check=True)
@@ -80,11 +88,13 @@ def main(mode, app, output):
                        env=env, check=True)
         stem = "guest" + flag[1:]
         for ext in artifacts(mode):
-            path = base / (stem + "." + ext)
+            separator = "-" if mode == "system-copy" and ext != "log" else "."
+            path = base / (stem + separator + ext)
             if path.is_symlink() or not path.is_file() or not path.stat().st_size:
                 raise ValueError(f"missing fresh {path.name}")
-            shutil.copyfile(path, output / path.name)
-            print(hashlib.sha256(path.read_bytes()).hexdigest(), path.name)
+            saved = output / (stem + "." + ext)
+            shutil.copyfile(path, saved)
+            print(hashlib.sha256(saved.read_bytes()).hexdigest(), saved.name)
     print("PASS live ownership KVM", mode)
 
 

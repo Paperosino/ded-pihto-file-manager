@@ -222,7 +222,7 @@
     "script:ux009-network"
   ],
   "isolated_kvm": {
-    "REQ-SEC-061": ["script:ownership-kvm-devices", "script:ownership-kvm-file", "script:ownership-kvm-policy"],
+    "REQ-SEC-061": ["script:ownership-kvm-devices", "script:ownership-kvm-file", "script:ownership-kvm-policy", "script:ownership-kvm-system-copy"],
     "REQ-SEC-062": ["script:ownership-kvm-file", "script:ownership-kvm-policy"],
     "REQ-SEC-063": ["script:ownership-kvm-policy", "script:ownership-kvm-revoke"]
   },
