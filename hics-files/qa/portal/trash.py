@@ -28,6 +28,8 @@ if mode == 'readonly':
 second = root/'home/zzz.txt'
 if mode == 'cancel-batch':
     second.write_bytes(b'second')
+    # Both files are selected. Filesystem enumeration order is unspecified.
+    second_identity = second.lstat()
 identity = src.lstat()
 trash = root/'data/Trash'
 for child in ('files','info'):
@@ -39,7 +41,14 @@ class Receiver(dbus.service.Object):
     @dbus.service.method('org.freedesktop.portal.Trash', in_signature='h', async_callbacks=('respond','reject'), out_signature='s' if mode=='malformed' else 'u')
     def TrashFile(self, handle, respond, reject):
         with os.fdopen(handle.take(),'rb') as stream:
-            if not os.path.samestat(identity,os.fstat(stream.fileno())) or stream.read()!=proof:
+            actual = os.fstat(stream.fileno())
+            if mode == 'cancel-batch' and os.path.samestat(second_identity, actual):
+                expected = b'second'
+            elif os.path.samestat(identity, actual):
+                expected = proof
+            else:
+                raise RuntimeError('unexpected descriptor identity')
+            if stream.read() != expected:
                 raise RuntimeError('wrong descriptor')
         calls.append(True)
         if mode.startswith('cancel') or mode == 'timeout':
@@ -98,7 +107,8 @@ elif not os.path.samestat(identity,src.lstat()) or (src/'child' if mode=='direct
     raise RuntimeError('source changed')
 if mode == 'lost' and 'trash result 0 ' not in text:
     raise RuntimeError('stale row after unconfirmed operation')
-if mode == 'cancel-batch' and second.read_bytes()!=b'second':
+if mode == 'cancel-batch' and (not os.path.samestat(second_identity, second.lstat())
+                               or second.read_bytes() != b'second'):
     raise RuntimeError('continued after cancellation')
 if mode.startswith('cancel') or mode == 'timeout':
     outcome = 'timeout' if mode=='timeout' else 'cancelled'

@@ -29,17 +29,30 @@ def main(mode, app, output):
     subprocess.run(["cmake", "--build", build, "-j1", "--target",
                     "ownership-guest-client", "hics-fm-helper", "ownership-wire-test",
                     "ownership-auth-test", "ownership-walk-test", "hics-copy-owner"], check=True)
-    with tempfile.TemporaryDirectory(prefix="ownership-", dir="/var/tmp/dpfm") as folder:
+    scratch = os.environ.get("HICS_KVM_SCRATCH")
+    if scratch:
+        root = Path(scratch)
+        if (not root.is_absolute() or root.resolve(strict=True) != root or
+                root.stat().st_uid != os.geteuid() or root.stat().st_mode & 0o7777 != 0o700 or
+                subprocess.check_output(["findmnt", "-no", "FSTYPE", "-T", root], text=True).strip() != "ext4"):
+            raise ValueError("KVM scratch must be a private ext4 directory")
+    with tempfile.TemporaryDirectory(prefix="ownership-", dir=scratch or "/var/tmp/dpfm") as folder:
         base = Path(folder)
         tmp = base / "tmp"
         tmp.mkdir(mode=0o700)
         env = dict(PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=folder, TMPDIR=str(tmp),
                    HICS_OWNERSHIP_BUILD=folder,
                    HICS_FM_TEST_GUEST_RELEASE=os.environ.get("HICS_FM_TEST_GUEST_RELEASE", ""))
+        if scratch:
+            env["HICS_KVM_SCRATCH"] = scratch
         if mode in ("policy", "file"):
             pattern = "^ownership-" if mode == "policy" else "^ownership-(boundary|copy-fd)$"
-            subprocess.run(["ctest", "--test-dir", build, "-R", pattern,
-                            "--output-on-failure", "--no-tests=error"], env=env, check=True)
+            # These small identity probes require real supplementary groups
+            # and a canonical /var/tmp path. Keep VM images on the QA disk.
+            with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm/tmp", prefix="owner-ctest-") as local:
+                subprocess.run(["ctest", "--test-dir", build, "-R", pattern,
+                                "--output-on-failure", "--no-tests=error"],
+                               env=dict(env, TMPDIR=local), check=True)
         native = base / "native/native/ownership"
         native.mkdir(parents=True)
         if mode == "policy":

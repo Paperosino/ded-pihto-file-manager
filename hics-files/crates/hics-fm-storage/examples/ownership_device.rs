@@ -30,9 +30,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or_else(|| format!("no matching read-only disk in {list}"))?;
     let uri = "file:///run/media/caller/HICS_TEST";
     let input = row.to_string();
-    match phase.trim() {
+    let phase = phase.trim();
+    match phase {
         "deny" | "revoke" if row["uri"] == "" => match execute("mount", &input, &token) {
-            Err(StorageError::Denied) => println!("CLIENT {} Denied", phase.trim()),
+            Err(StorageError::Denied) => println!("CLIENT {phase} Denied"),
             other => return Err(format!("expected authorization denial, got {other:?}").into()),
         },
         "allow" if row["uri"] == "" => {

@@ -38,7 +38,9 @@ class Admission(unittest.TestCase):
                  "PASS keyboard mount denied retry busy unmount eject and private bus trace"]
         browse = ["UX003 archive-open escape ready_ns=1 frame_ns=200000000",
                   "PASS archive open held cancelled back retry inside.txt"]
-        for stage, lines in (("script:archive-open", browse), ("script:extract-progress", extract), ("script:batch-cancel", batch),
+        transfer = ["UX003 davs transfer ready_ns=1 frame_ns=200000000",
+                    "PASS UX003 network davs transfer cancelled unpublished"]
+        for stage, lines in (("script:network-transfer", transfer), ("script:archive-open", browse), ("script:extract-progress", extract), ("script:batch-cancel", batch),
                              ("script:mount-keyboard", mount)):
             self.assertIn(stage, contract.plan(UX, {"criteria": []}, [])["stages"])
             text = "\n".join(lines)

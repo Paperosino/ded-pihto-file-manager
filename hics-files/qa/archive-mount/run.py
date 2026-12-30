@@ -120,9 +120,22 @@ def exercise():
         inodes.append(new.pop())
     with item.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
         require(data[-16:] == bytes(16), "mmap")
-    read_block(path, 8)
-    current = cached(process)
-    require(len(current) == 8 and inodes[0] in current and inodes[1] not in current, current)
+    # ext4 can immediately reuse the evicted inode for member 8. Keep
+    # references in the observer only, never in the measured FUSE process.
+    pins = []
+    try:
+        for fd in Path(f"/proc/{process.pid}/fd").iterdir():
+            st = fd.stat()
+            if st.st_nlink == 0 and st.st_size == BLOCK and st.st_ino in inodes:
+                pins.append(os.open(fd, os.O_PATH | os.O_CLOEXEC))
+        require({os.fstat(pin).st_ino for pin in pins} == set(inodes), "incomplete cache snapshot")
+        read_block(path, 8)
+        current = cached(process)
+        require(len(current) == 8 and current.intersection(inodes) == set(inodes) - {inodes[1]},
+                (inodes, current))
+    finally:
+        for pin in pins:
+            os.close(pin)
     for i in range(9, 16):
         read_block(path, i)
         require(len(cached(process)) == 8, "cache capacity")

@@ -218,7 +218,7 @@ PRODUCT = (
     "script:search-cancel-frame",
     "script:settings-stop",
     "rust:hics-fm-qt:preferences::tests::cancelled_preferences_and_presets_keep_committed_policy",
-    "script:archive-progress", "script:network-connect-button", "script:network-connect-escape",
+    "script:archive-progress", "script:network-connect-button", "script:network-connect-escape", "script:network-transfer",
     "script:quickview-progress",
     "script:recent-progress", "script:templates-progress", "script:ownership-kvm-cancel",
     "gui:VIEWS", "gui:TRASH", "gui:REPORT", "gui:RECOVERY", "gui:RECENT", "gui:PATTERN",
@@ -260,6 +260,7 @@ def commands(out, binary, cases, selected):
         "script:search-cancel-frame": ["bash", "qa/search-cancel/run.sh", binary, out/"search-cancel-frame"],
         "script:settings-stop": ["bash", "qa/ux-settings/run.sh", binary, out/"settings-stop"],
         "script:archive-progress": [*py, "qa/archive-progress/run.py", binary, out/"archive-progress"],
+        "script:network-transfer": ["bash", "qa/keyboard/retry-network.sh", binary, out/"network-transfer", "transfer"],
         **{f"script:network-connect-{mode}": ["bash", "qa/keyboard/retry-network.sh", binary,
                                            out/f"network-connect-{mode}", mode] for mode in ("button", "escape")},
         "script:recent-progress": ["bash", "qa/recent-progress/run.sh", binary, out/"recent-progress"],
@@ -330,7 +331,7 @@ SPECIAL_TESTS = {
     "script:cancel-mkdir": (PUBLICATION,),
 }
 STAGES = {"script:places-progress", "script:batch-cancel", "script:extract-progress", "script:namespace-cancel", "script:mount-keyboard", "script:archive-open", "script:report-operations", "script:mime-normal", "script:mime-reduced",
-          "script:search-cancel-frame", "script:settings-stop", "script:archive-progress", "script:network-connect-button", "script:network-connect-escape", "script:quickview-progress", *MARKERS, *SPECIAL_TESTS, "script:report-cancel", "script:ux-cancel-frames"}
+          "script:search-cancel-frame", "script:settings-stop", "script:archive-progress", "script:network-connect-button", "script:network-connect-escape", "script:network-transfer", "script:quickview-progress", *MARKERS, *SPECIAL_TESTS, "script:report-cancel", "script:ux-cancel-frames"}
 
 
 def require(value, message):
@@ -488,6 +489,11 @@ def audit(stage, text):
             require(records.pop(0) == f"PASS settings {mode} cancel and retry", f"missing settings retry {mode}")
     elif stage == "script:archive-progress":
         archive_progress(lines)
+    elif stage == "script:network-transfer":
+        rows = [line for line in lines if line.startswith(("UX003 ", "PASS UX003 "))]
+        require(len(rows) == 2 and rows[-1] == "PASS UX003 network davs transfer cancelled unpublished",
+                "missing or duplicate transfer progress")
+        frame_deadline(rows[0], "UX003 davs transfer")
     elif stage.startswith("script:network-connect-"):
         mode = stage.rsplit("-", 1)[1]
         records = [line for line in lines if line.startswith(("UX003 ", "PASS UX003 "))]

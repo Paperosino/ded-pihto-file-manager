@@ -88,16 +88,16 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
     };
     prepare();
     const auto mode = qgetenv("DAV_MODE");
+    auto click = [&](const char *name) {
+        auto *target = item(name);
+        if (!target) fail("Missing button %s", name);
+        QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier,
+                          target->mapToScene(target->boundingRect().center()).toPoint());
+    };
     if (mode == "button" || mode == "escape") {
         const auto *meta = model->metaObject();
         QSignalSpy published(model, meta->property(meta->indexOfProperty("remote")).notifySignal());
         if (!published.isValid()) fail("Missing remote notification");
-        auto click = [&](const char *name) {
-            auto *target = item(name);
-            if (!target) fail("Missing button %s", name);
-            QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier,
-                              target->mapToScene(target->boundingRect().center()).toPoint());
-        };
         auto clean = [&] {
             for (const char *field : {"remote", "preliminary", "failure"})
                 if (!model->property(field).toString().isEmpty()) fail("Premature %s", field);
@@ -184,6 +184,29 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
     key(Qt::Key_Space);
     wait([&] { return !flag("busy") && item("downloadRemote-0"); }, "DAV listing");
     reach("downloadRemote-0");
+    if (mode == "transfer") {
+        static ProgressFrame progress;
+        progress.start(w, [w](const char *name) {
+            return visibleItem(w->contentItem(), name);
+        }, "remoteActivity", "remoteLeave", QStringLiteral("Waiting for the system…"));
+        key(Qt::Key_Space);
+        wait([&] { return flag("busy") && QFile::exists("/work/held") && progress.clock.elapsed() > 200; },
+             "transfer before first byte");
+        if (!item("remoteLeave") || item("remoteLeave")->property("text").toString() != "Cancel"
+            || !w->grabWindow().save("/work/transfer.png")) fail("Missing transfer cancellation");
+        if (!progress.heldPastDeadline()) fail("Missing progress deadline");
+        click("remoteLeave");
+        wait([&] { return !flag("busy") && !item("remoteLeave") && item("serverAddress"); }, "leave");
+        QFile events("/work/events");
+        if (!events.open(QIODevice::WriteOnly | QIODevice::Unbuffered) || events.write("C", 1) != 1)
+            fail("Missing transfer barrier");
+        wait([&] { return QFile::exists("/work/released"); }, "late answer");
+        if (flag("waiting") || flag("busy") || item("remoteRowName") || QFile::exists("/work/home/remote.txt"))
+            fail("Obsolete download");
+        progress.report("davs", "transfer");
+        qApp->quit();
+        return;
+    }
     key(Qt::Key_Space);
     // The server holds a partial response until the GUI event loop acknowledges it.
     wait([&] { return flag("busy") && QFile::exists("/work/partial"); }, "partial transfer");

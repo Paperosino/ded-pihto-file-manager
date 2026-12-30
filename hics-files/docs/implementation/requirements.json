@@ -31549,7 +31549,7 @@
       "source": "docs/spec/00-vision.md",
       "line": 186,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/listing.rs",
         "crates/hics-fm-qt/src/refresh.rs",
@@ -31559,7 +31559,10 @@
         "qml/Hics/Files/SearchDialog.qml",
         "qml/Hics/Files/StorageDialog.qml",
         "qml/Hics/Files/QuickView.qml",
-        "crates/hics-fm-qt/src/model/selection.rs"
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/RecoveryDialog.qml",
+        "crates/hics-fm-qt/src/storage.rs",
+        "crates/hics-fm-qt/src/model/namespace_edits.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-003.json",
@@ -31579,9 +31582,12 @@
         "docs/implementation/CANCELLATION_MATRIX.md",
         "qa/namespace-cancel/run.sh",
         "qa/batch-cancel/run.sh",
-        "qa/extract-progress/run.py"
-      ],
-      "remaining": "Подтвердить первый кадр при удалённых операциях помимо DAVS и монтирования UDisks. Затем единая приёмка по матрице UX-003, включая пробы редактора, применения пакета и распаковки."
+        "qa/extract-progress/run.py",
+        "qa/archive-open/run.sh",
+        "qa/keyboard/storage-devices.py",
+        "qa/keyboard/retry-network.sh",
+        "docs/implementation/acceptance/REQ-UX-003.json"
+      ]
     },
     {
       "id": "REQ-UX-004",

@@ -21,7 +21,10 @@ rootdir=/var/tmp/dpfm
 work_root=$rootdir
 if [[ ${HICS_KBD_MTP:-0} == 1 ]]; then
     [[ ${HICS_NATIVE_ONLY:-0} == 6 ]]
-    work_root=$(realpath -e "${TMPDIR:?private disk-backed scratch required}")
+fi
+if [[ -n ${HICS_KVM_SCRATCH:-} || ${HICS_KBD_MTP:-0} == 1 ]]; then
+    work_root=${HICS_KVM_SCRATCH:-${TMPDIR:?private disk-backed scratch required}}
+    [[ $work_root == /* && -d $work_root && $(realpath -e "$work_root") == "$work_root" ]]
     [[ -O $work_root && $(stat -c %a "$work_root") == 700 ]]
     [[ $(findmnt -no FSTYPE -T "$work_root") =~ ^(ext4|btrfs)$ ]]
     export TMPDIR=$work_root CARGO_TARGET_DIR="$work_root/target-main"

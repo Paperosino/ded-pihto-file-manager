@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 mode=${3:-download}
-case "$mode" in download|button|escape) ;; *) exit 2 ;; esac
+case "$mode" in download|button|escape|transfer) ;; *) exit 2 ;; esac
 app=$(realpath -e "$1")
 mkdir -- "$2"
 out=$(realpath -e "$2")
@@ -26,6 +26,8 @@ timeout -k 3 90 bwrap --die-with-parent --unshare-all --new-session --cap-drop A
     QT_QUICK_BACKEND=software PYTHONPATH=/scripts python3 -B /fixture.py
 if [[ $mode == download ]]; then
     echo 'PASS keyboard DAV interrupted download waiting and manual retry'
+elif [[ $mode == transfer ]]; then
+    echo "PASS UX003 network davs transfer cancelled unpublished"
 elif [[ $mode == button ]]; then
     echo 'PASS UX003 network davs button disconnected retry'
 else

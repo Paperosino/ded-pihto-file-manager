@@ -1187,15 +1187,20 @@ Dialog {
             }
             Label {
                 Layout.fillWidth: true
-                text: dialog.gvfsListing ? dialog.listing.title : dialog.offline ? (
-                                                                                       dialog.listing.path
-                                                                                       || qsTr("Saved listing")) :
-                                                                                   dialog.document
-                                                                                   ? dialog.document.title :
-                                                                                     dialog.cameraListing
-                                                                                     ? (dialog.listing.title
-                                                                                        || qsTr("Import files")) :
-                                                                                       qsTr("Connected · Remote folder")
+                objectName: "remoteActivity"
+                text: {
+                    if (service.busy)
+                        return qsTr("Waiting for the system…");
+                    if (dialog.gvfsListing)
+                        return dialog.listing.title;
+                    if (dialog.offline)
+                        return dialog.listing.path || qsTr("Saved listing");
+                    if (dialog.document)
+                        return dialog.document.title;
+                    if (dialog.cameraListing)
+                        return dialog.listing.title || qsTr("Import files");
+                    return qsTr("Connected · Remote folder");
+                }
                 textFormat: Text.PlainText
                 color: Theme.onSurface
                 elide: Text.ElideMiddle

@@ -82,7 +82,7 @@ Dialog {
         }
     }
     // Start the read with the popup, without spending its progress budget
-    // waiting for the opening transition. Focus still requires an open dialog.
+    // waiting for the opening transition.
     onAboutToShow: {
         confirmId = "";
         locatingReview = !!requestedOperation;
@@ -91,10 +91,10 @@ Dialog {
         else
             recovery.refresh();
     }
-    onOpened: {
-        closeButton.forceActiveFocus();
-        Qt.callLater(revealRequested);
-    }
+    // Escape and the close button must be available during the fade-in.
+    onVisibleChanged: if (visible)
+                          closeButton.forceActiveFocus()
+    onOpened: Qt.callLater(revealRequested)
     onAboutToHide: recovery.cancelReview()
     onClosed: {
         locatingReview = false;

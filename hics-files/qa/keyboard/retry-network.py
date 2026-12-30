@@ -91,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if self.path != "/docs/" or self.headers.get("Depth") != "1":
             return self.reject()
-        if MODE != "download":
+        if MODE not in ("download", "transfer"):
             return self.connect_probe()
         if self.server.trace:
             return self.reject()
@@ -137,6 +137,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.reject()
         requested = self.headers.get("Range")
         if trace == ["list"] and requested == "bytes=0-0":
+            if MODE == "transfer":
+                Path("/work/held").touch(exist_ok=False)
+                if self.event(b"C", 8):
+                    trace.append("cancel")
+                    try:
+                        self.reply(200, BODY)
+                    except OSError:
+                        pass  # The cancelled client can already have closed its socket.
+                    trace.append("late-attempt")
+                    Path("/work/released").touch(exist_ok=False)
+                return
             trace.append("drop-after-7")
             self.reply(200, BODY[:7], length=len(BODY))
             Path("/work/partial").touch(exist_ok=False)
@@ -176,6 +187,18 @@ def main():
             thread.join()
             os.close(server.events)
             (work / "trace.log").write_text("\n".join(server.trace) + "\n")
+        if MODE == "transfer":
+            if server.trace != ["list", "cancel", "late-attempt"]:
+                raise ValueError(f"unexpected download trace {server.trace}")
+            home = work / "home"
+            if list(home.iterdir()) != [home / "neighbor"] or (home / "neighbor").read_bytes() != b"untouched\n":
+                raise ValueError("unexpected download or leftover")
+            log = (work / "app.log").read_text()
+            if "hics-fm-qml:" in log or "Ambiguous shortcut" in log:
+                raise ValueError("application warning")
+            frame, = [line for line in log.splitlines() if line.startswith("UX003 ")]
+            print(frame)
+            return
         (verify if MODE == "download" else verify_connect)(work, server.trace)
 
 

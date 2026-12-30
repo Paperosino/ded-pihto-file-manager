@@ -2103,6 +2103,36 @@ def binaries(binary):
     return [sha(p) if p.is_file() else None for p in (binary,cli)]
 
 
+def ux_fixture_paths(table, binary, out):
+    # The GUI insists on /var/tmp/dpfm even for a private second QA disk.
+    # Preserve that guard. Only map the isolated smoke drivers, not
+    # Cargo, guest processes or their shared lock.
+    root = os.environ.get("HICS_QA_TARGET_ROOT")
+    if not root or binary.is_relative_to("/var/tmp/dpfm"):
+        return
+    from qt_build_plan import validate_target
+    validate_target(str(binary.parent.parent))
+    root = Path(root)
+    require(out.is_relative_to(root) and out != root, "UX fixtures outside private QA root")
+    alias = Path("/var/tmp/dpfm/tmp")
+    require(alias.resolve(strict=True) == alias and alias.is_dir(), "invalid QA mount point")
+    if "capture" in table:
+        # Keep the case list last for incremental capture. The driver needs
+        # the host uid map when constructing the named ACL fixture.
+        capture = table["capture"]
+        capture.insert(capture.index("--cases"), "--private-fixtures")
+    for stage in ("script:cancel-pressure", "script:cancel-recent", "script:cancel-s3",
+                  "script:ux-cancel-frames"):
+        if stage not in table:
+            continue
+        def mapped(arg):
+            path = Path(arg)
+            return alias / path.relative_to(root) if path.is_relative_to(root) else arg
+        table[stage] = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev-bind", "/dev", "/dev",
+                        "--proc", "/proc", "--bind", root, alias, "--setenv", "TMPDIR", mapped(out),
+                        "--", *map(mapped, table[stage])]
+
+
 def execute(out,plans,selected,base,cache=None,*,batch_rust=False):
     require(not (batch_rust and cache), "diagnostic batches cannot use the receipt cache")
     if "REQ-TEST-114" in plans:
@@ -2111,6 +2141,8 @@ def execute(out,plans,selected,base,cache=None,*,batch_rust=False):
     env=run_environment(out,selected)
     binary=Path(env.get("CARGO_TARGET_DIR","target")).resolve()/"debug/hics-fm-app"
     table=commands(out,binary,cases,selected,base)
+    if "REQ-UX-003" in plans:
+        ux_fixture_paths(table, binary, out)
     sequence=stages_for(plans)
     for stage in sequence:
         guest_fds(table.get(stage, ()))

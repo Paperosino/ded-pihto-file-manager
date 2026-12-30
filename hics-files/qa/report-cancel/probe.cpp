@@ -134,6 +134,9 @@ static void start() {
                     break;
                 case 2: {
                     if (elapsed.elapsed() < 230) return;
+                    std::fprintf(stderr, "review frame ready=%lld swapped=%lld focus=%s\n",
+                        static_cast<long long>(progress.ready), static_cast<long long>(progress.swapped.load()),
+                        w->activeFocusItem() ? qPrintable(w->activeFocusItem()->objectName()) : "-");
                     require(progress.heldPastDeadline(), "missing journal progress frame");
                     auto *exit = w->findChild<QQuickItem *>("reviewJournalClose");
                     require(exit && exit->hasActiveFocus() && exit->isEnabled()

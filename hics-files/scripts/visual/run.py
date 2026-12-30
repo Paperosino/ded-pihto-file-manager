@@ -60,6 +60,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--weston-prefix", type=Path)
     parser.add_argument("--locale", choices=["ru", "en"], default="ru")
+    parser.add_argument("--private-fixtures", action="store_true")
     parser.add_argument("--cases", nargs="+", choices=list(CASES), default=[k for k in CASES if k not in ("EMPTY","OWNER")])
     args = parser.parse_args()
     out = args.output.resolve()
@@ -172,8 +173,23 @@ def main():
                                             stderr=subprocess.STDOUT, env=timed, timeout=110).returncode
                 else:
                     timing = 0
-                code = timing or subprocess.run([sys.executable, "-B", SCRIPTS / probe, "--binary",
-                                       plugins / "app", *extra], stdout=log,
+                command = [sys.executable, "-B", SCRIPTS / probe, "--binary", plugins / "app", *extra]
+                if args.private_fixtures:
+                    alias = Path("/var/tmp/dpfm/tmp")
+                    if not alias.is_dir() or alias.resolve() != alias:
+                        parser.error("invalid private fixture mount point")
+                    if name == "ACL":
+                        # A single-uid namespace cannot set an ACL for nobody.
+                        # Only the ephemeral home uses the native fixture path.
+                        env["TMPDIR"] = str(alias)
+                    else:
+                        def mapped(arg):
+                            path = Path(arg)
+                            return alias / path.relative_to(out) if path.is_relative_to(out) else arg
+                        command = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev-bind",
+                                   "/dev", "/dev", "--proc", "/proc", "--bind", out, alias,
+                                   "--setenv", "TMPDIR", alias, "--", *map(mapped, command)]
+                code = timing or subprocess.run(command, stdout=log,
                                       stderr=subprocess.STDOUT, env=env, timeout=300 if name=="PREFERENCES" else 110).returncode
             except subprocess.TimeoutExpired:
                 code = 124
