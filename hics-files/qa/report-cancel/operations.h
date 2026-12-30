@@ -80,8 +80,11 @@ static void reportOperation(QQuickWindow *w, QObject *recovery, QObject *job,
     click(item("loadSavedCopyReportButton"));
     wait("load fixture", [&] { return job->property("hasReport").toBool(); });
     click(item("lastCopyReportButton"));
-    auto *dialog = w->findChild<QObject *>("copyReportDialog");
-    wait("open report", [&] { return dialog && dialog->property("opened").toBool(); });
+    QObject *dialog = nullptr;
+    wait("open report", [&] {
+        dialog = w->findChild<QObject *>("copyReportDialog");
+        return dialog && dialog->property("opened").toBool();
+    });
     auto *toggle = item("viewCopyReportResults");
     auto *list = item("copyReportResults");
     auto page = [&] {

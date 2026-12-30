@@ -70,9 +70,9 @@ int exercise(QQuickWindow *window, QQuickItem *view) {
   // empty selection.
   if (!view->property("selectionCount").toInt())
     QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
-  auto *batch = window->findChild<QObject *>("batchRenameDialog");
+  auto *batch = window->findChild<QObject *>("batchRenameDialogLoader");
   auto clean = [&] {
-    return batch && !batch->property("visible").toBool() &&
+    return batch && !batch->property("showing").toBool() &&
            !view->property("renamingEntry").toBool() &&
            !view->property("newFolderEditing").toBool() &&
            view->hasActiveFocus() && window->isActive();
@@ -85,7 +85,7 @@ int exercise(QQuickWindow *window, QQuickItem *view) {
           8000))
     return smokeResult(12);
   QSignalSpy rename(view, SIGNAL(renamingEntryChanged()));
-  QSignalSpy opened(batch, SIGNAL(opened()));
+  QSignalSpy opened(batch, SIGNAL(showingChanged()));
   if (!rename.isValid() || !opened.isValid())
     return smokeResult(13);
 

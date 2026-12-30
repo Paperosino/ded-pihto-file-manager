@@ -39,7 +39,7 @@ extern "C" int fstatvfs(int fd, struct statvfs *out) noexcept {
 }
 
 static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *folder) {
-    auto *dialog = w->findChild<QObject *>("batchRenameDialog");
+    auto *host = w->findChild<QObject *>("batchRenameDialogLoader");
     auto *batch = w->findChild<QObject *>("batchRenameModel");
     auto check = [&](bool ok, const char *why) {
         if (ok) return;
@@ -58,9 +58,9 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
         std::fprintf(stderr, "verified hard-reload %s\n", name);
     };
     const int role = folder->roleNames().key("entryUri", -1);
-    check(dialog && batch && role >= 0, "controls");
+    check(host && batch && role >= 0, "controls");
     auto ready = [&] {
-        return view->hasActiveFocus() && !dialog->property("visible").toBool() &&
+        return view->hasActiveFocus() && !host->property("showing").toBool() &&
                !folder->property("busy").toBool() && !folder->property("refreshing").toBool() &&
                !folder->property("listingActive").toBool() &&
                !folder->property("sorting").toBool() &&
@@ -77,7 +77,7 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
     QSignalSpy listings(folder, signal(folder, "listingActive"));
     QSignalSpy manual(folder, signal(folder, "manualRefreshActive"));
     QSignalSpy applied(folder, SIGNAL(refreshApplied()));
-    QSignalSpy dialogs(dialog, signal(dialog, "visible"));
+    QSignalSpy dialogs(host, signal(host, "showing"));
     check(listings.isValid() && manual.isValid() && applied.isValid() && dialogs.isValid(),
           "observable transitions");
     auto selected = [&](int n) {
@@ -174,7 +174,8 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QAbstractItemModel *fold
     QTest::keyClick(w, Qt::Key_R, chord);
     wait([&] {
         auto *pattern = w->findChild<QQuickItem *>("batchRenamePattern");
-        return dialog->property("opened").toBool() && pattern && pattern->hasActiveFocus() &&
+        auto *dialog = w->findChild<QObject *>("batchRenameDialog");
+        return dialog && dialog->property("opened").toBool() && pattern && pattern->hasActiveFocus() &&
                batch->property("canApply").toBool();
     }, "batch preview");
     const auto report = QJsonDocument::fromJson(batch->property("previewJson").toString().toUtf8());

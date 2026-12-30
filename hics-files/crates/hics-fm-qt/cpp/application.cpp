@@ -1094,6 +1094,14 @@ void SmokeProbe::measureCopySignal() {
     ++m_copySignalCount;
 }
 
+// Signal spies must attach before the first open. Use the same one-shot
+// loader as the user action without opening or simulating a completed report.
+static QObject* reportForObservation(QObject* root) {
+    auto* loader = root->findChild<QObject*>("copyReportLoader");
+    if (!loader || !QMetaObject::invokeMethod(loader, "ensure")) return nullptr;
+    return root->findChild<QObject*>("copyReportDialog");
+}
+
 static bool prepareSortMenu(QObject* root) {
     if (root->findChild<QObject*>("sortMenu")) return true;
     if (!QMetaObject::invokeMethod(root, "openSortMenu")) return false;
@@ -1329,7 +1337,7 @@ void SmokeProbe::check() {
     // Separate process probe: load the explicitly saved snapshot through actual UI controls.
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
         auto* recovery=root->findChild<QObject*>("recoveryDialog");
-        auto* report=root->findChild<QObject*>("copyReportDialog");
+        auto* report=reportForObservation(root);
         auto* job=root->findChild<QObject*>("copyJob");
         if(!recovery || !report || !job){finishSmoke(410);return;}
         auto click=[&](const char* name){auto* item=root->findChild<QQuickItem*>(name);if(!item || !item->isVisible() || !item->isEnabled())return false;const auto point=item->mapToScene(QPointF(item->width()/2,item->height()/2));QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;};
@@ -1491,7 +1499,7 @@ void SmokeProbe::check() {
             if(!space || !summary || !space->property("text").toString().contains(humanFormat.dataSizeText("3000000000"))
                 || !space->property("text").toString().contains(humanFormat.dataSizeText("10000000000"))
                 || !summary->property("text").toString().contains(humanFormat.dataSizeText("4096"))) {finishSmoke(378);return;}
-            auto* reportDialog=root->findChild<QObject*>("copyReportDialog");
+            auto* reportDialog=reportForObservation(root);
             QVariant reportText;
             const QVariantMap syntheticRow{{"detail","Synthetic size rendering fixture"},{"uri","file:///synthetic-human-size"},{"logicalBytes","1073741824"}};
             if(!reportDialog || !QMetaObject::invokeMethod(reportDialog,"fullText",Q_RETURN_ARG(QVariant,reportText),Q_ARG(QVariant,QVariant(syntheticRow)))
@@ -8004,7 +8012,7 @@ void SmokeProbe::check() {
         }
     }
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_REPORT")==1 && m_copyJobStage==6 && m_copyReportStage!=6) {
-        auto* report=root->findChild<QObject*>("copyReportDialog");auto* recovery=root->findChild<QObject*>("recoveryDialog");auto* job=root->findChild<QObject*>("copyJob");
+        auto* report=reportForObservation(root);auto* recovery=root->findChild<QObject*>("recoveryDialog");auto* job=root->findChild<QObject*>("copyJob");
         const auto ownerSource=qEnvironmentVariable("HICS_FM_TEST_COPY_OWNER_SOURCE");
         const auto ownerUri=QJsonDocument::fromJson(ownerSource.toUtf8()).object().value("uri").toString();
         if(!report || !recovery || !job || !job->property("hasReport").toBool()){finishSmoke(378);return;}

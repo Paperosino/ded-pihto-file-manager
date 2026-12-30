@@ -72,7 +72,7 @@ static QQuickItem *byText(QQuickItem *parent, const QString &text, bool button) 
     return nullptr;
 }
 
-static void run(QQuickWindow *w, QQuickItem *view, QObject *batch, QObject *dialog) {
+static void run(QQuickWindow *w, QQuickItem *view, QObject *batch) {
     static ProgressFrame frame;
     auto busy = [batch] { return batch->property("busy").toBool(); };
     auto expect = [&](auto condition, const char *why) {
@@ -100,6 +100,8 @@ static void run(QQuickWindow *w, QQuickItem *view, QObject *batch, QObject *dial
             && batch->property("previewJson").toString().contains("doc01.txt")
             && batch->property("previewJson").toString().contains("doc02.txt");
     }, "valid preview");
+    auto *dialog = w->findChild<QObject *>("batchRenameDialog");
+    expect([&] { return dialog && dialog->property("opened").toBool(); }, "batch dialog opened");
     auto find = [dialog](const char *name) {
         const bool button = !std::strcmp(name, "cancel");
         auto *parent = dialog->property(button ? "footer" : "contentItem").value<QQuickItem *>();
@@ -153,12 +155,11 @@ static void setup() {
             auto *view = w->findChild<QQuickItem *>("folderView");
             auto *folderModel = w->findChild<QObject *>("folderModel");
             auto *batch = w->findChild<QObject *>("batchRenameModel");
-            auto *dialog = w->findChild<QObject *>("batchRenameDialog");
-            if (folderModel && batch && dialog && view && view->hasActiveFocus()
+            if (folderModel && batch && view && view->hasActiveFocus()
                 && !folderModel->property("busy").toBool() && !folderModel->property("refreshing").toBool()
                 && folderModel->property("count").toInt() == 2) {
                 timer->stop();
-                run(w, view, batch, dialog);
+                run(w, view, batch);
                 return;
             }
         }

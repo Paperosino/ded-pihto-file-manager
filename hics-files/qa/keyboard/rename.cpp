@@ -27,8 +27,7 @@ static bool shows(QQuickItem *item, const QString &before,
 static void run(QQuickWindow *w, QAbstractItemModel *model) {
   auto *view = w->findChild<QQuickItem *>("folderView");
   auto *batch = w->findChild<QObject *>("batchRenameModel");
-  auto *dialog = w->findChild<QObject *>("batchRenameDialog");
-  if (!view || !batch || !dialog)
+  if (!view || !batch)
     std::exit(2);
   const int mode = qEnvironmentVariableIntValue("CASE");
   auto wait = [&](auto condition, const char *label) {
@@ -107,6 +106,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
   } else {
     press(Qt::Key_R, Qt::ControlModifier | Qt::ShiftModifier);
     wait([&] { return focused("batchRenamePattern"); }, "batch pattern focus");
+    auto *dialog = w->findChild<QObject *>("batchRenameDialog");
+    wait([&] { return dialog && dialog->property("opened").toBool(); }, "batch dialog opened");
     press(Qt::Key_A, Qt::ControlModifier);
     for (char c : QByteArray("doc##"))
       QTest::keyClick(w, c);

@@ -77,22 +77,24 @@ ApplicationWindow {
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
-    readonly property bool nonTrashModalOpen: telemetryDialog.visible || propertyChooser.visible
-                                              || tarDialog.visible || keyEditor.visible
-                                              || elementHelpDialog.visible || desktop.visible
-                                              || pickerOpen || commandPalette.visible
-                                              || patternDialog.visible || undoConflict.visible
-                                              || properties.visible || appChooser.visible
-                                              || riskDialog.visible || recoveryDialog.visible
-                                              || searchDialog.visible || !!storageDialogRef
-                                              ?.visible || permanentDelete.visible
+    readonly property bool nonTrashModalOpen: telemetryDialog.visible
+                                              || propertyChooserLoader.showing || tarDialog.visible
+                                              || keyEditor.visible || elementHelpDialog.visible
+                                              || desktop.visible || pickerOpen
+                                              || commandPalette.visible || patternDialog.visible
+                                              || undoConflict.visible || properties.visible
+                                              || appChooser.visible || riskDialog.visible
+                                              || recoveryDialog.visible || searchDialog.visible || !
+                                              !storageDialogRef?.visible
+                                              || permanentDeleteLoader.showing
                                               || view.confirmingTrash || !!secondaryLoader.item
-                                              ?.fileView.confirmingTrash || moveDialog.visible
-                                              || pastePicker.visible || quickView.visible
-                                              || widePlaces.editorOpen
+                                              ?.fileView.confirmingTrash
+                                              || moveDialogLoader.showing || pastePicker.visible
+                                              || quickView.visible || widePlaces.editorOpen
                                               || narrowPlacesSidebar.editorOpen
     readonly property bool otherModalOpen: unrelatedModalOpen || copyDialog.visible
-                                           || copyReport.visible || batchRenameDialog.visible
+                                           || copyReportLoader.showing
+                                           || batchRenameDialogLoader.showing
     readonly property bool anyModalOpen: otherModalOpen || placesDrawer.visible
     readonly property bool fontsReady: Theme.bodyFont.status === FontLoader.Ready
                                        && Theme.symbolFont.status === FontLoader.Ready
@@ -169,8 +171,9 @@ ApplicationWindow {
     property bool initialFramePresented: false
     readonly property bool focusNavigationAllowed: !activeFileView.newFolderEditing &&
                                                    !window.anyModalOpen && !selectionMenu.visible
-                                                   && !viewMenu.chainOpen && !sortMenuLoader.item?.chainOpen &&
-                                                   !openMenu.visible && !applicationMenuLoader.item?.visible &&
+                                                   && !viewMenu.chainOpen && !sortMenuLoader.item
+                                                   ?.chainOpen && !openMenu.visible &&
+                                                   !applicationMenuLoader.item?.visible &&
                                                    !historyMenu.visible &&
                                                    !activeFileView.contextMenuVisible &&
                                                    !activeFileView.typeAheadComposing &&
@@ -811,7 +814,7 @@ ApplicationWindow {
     function openPendingCopyReport() {
         if (pendingCopyReport) {
             pendingCopyReport = false;
-            Qt.callLater(() => copyReport.open());
+            Qt.callLater(() => copyReportLoader.ensure().open());
         }
     }
     function openPendingReportDirectory() {
@@ -1099,13 +1102,14 @@ ApplicationWindow {
                                       "The selection could not be captured. Select the files again."));
             return;
         }
-        permanentDelete.ownerModel = folder;
-        permanentDelete.treeSources = sourceView.treeActive;
-        permanentDelete.returnFocusItem = sourceView;
-        permanentDelete.sourcesJson = sources;
-        permanentDelete.names = JSON.parse(namesJson);
-        permanentDelete.otherLinks = folder.selectionHasOtherLinks(sourceView.treeActive);
-        permanentDelete.open();
+        const picker = permanentDeleteLoader.ensure();
+        picker.ownerModel = folder;
+        picker.treeSources = sourceView.treeActive;
+        picker.returnFocusItem = sourceView;
+        picker.sourcesJson = sources;
+        picker.names = JSON.parse(namesJson);
+        picker.otherLinks = folder.selectionHasOtherLinks(sourceView.treeActive);
+        picker.open();
     }
     function showMoveDialog() {
         showMoveDialogFor(activeFileView);
@@ -1121,11 +1125,12 @@ ApplicationWindow {
                                           "The selection could not be captured. Select the files again."));
                 return;
             }
-            moveDialog.ownerModel = folder;
-            moveDialog.returnFocusItem = sourceView;
-            moveDialog.sourcesJson = sources;
-            moveDialog.startDirectory = folder.canonicalLocation(folder.location);
-            moveDialog.open();
+            const picker = moveDialogLoader.ensure();
+            picker.ownerModel = folder;
+            picker.returnFocusItem = sourceView;
+            picker.sourcesJson = sources;
+            picker.startDirectory = folder.canonicalLocation(folder.location);
+            picker.open();
         }
     }
     function showCopyDialog() {
@@ -2369,7 +2374,8 @@ ApplicationWindow {
                                 checked: folder.showHidden
                             }
                             HicsMenuItem {
-                                onTriggered: Qt.callLater(() => propertyChooser.open())
+                                onTriggered: Qt.callLater(() => propertyChooserLoader.ensure().open(
+                                                                    ))
                                 objectName: "propertyColumnAction"
                                 text: qsTr("Property column…")
                                 symbol: "view_column"
@@ -2621,7 +2627,8 @@ ApplicationWindow {
                                         activeFileView.forceActiveFocus();
                                         folder.toggleSort();
                                     }
-                                    text: folder.sortDescending ? qsTr("Ascending") : qsTr("Descending")
+                                    text: folder.sortDescending ? qsTr("Ascending") : qsTr(
+                                                                      "Descending")
                                 }
                                 MenuSeparator {}
                                 HicsMenuItem {
@@ -3771,7 +3778,7 @@ ApplicationWindow {
     }
     Connections {
         function onCompletionNotice() {
-            const folder = batchRenameDialog.sourceFolder;
+            const folder = batchRenameDialog?.sourceFolder ?? "";
             window.pendingMoveNotice = null;
             window.completionTarget = {
                 folder: folder,
@@ -3820,7 +3827,8 @@ ApplicationWindow {
             }
             if (route.restored) {
                 if (undo || trashModel.busy || trashPanel.confirming || copyDialog.visible
-                        || copyReport.visible || batchRenameDialog.visible || pasteJob.busy)
+                        || copyReportLoader.showing || batchRenameDialogLoader.showing
+                        || pasteJob.busy)
                     return;
                 if (trashPanel.visible)
                     trashPanel.close();
@@ -3833,8 +3841,8 @@ ApplicationWindow {
             const target = route.folder;
             const rename = route.receipt !== undefined;
             if (route.moved) {
-                if (copyDialog.visible || copyReport.visible || batchRenameDialog.visible
-                        || pasteJob.busy)
+                if (copyDialog.visible || copyReportLoader.showing
+                        || batchRenameDialogLoader.showing || pasteJob.busy)
                     return;
                 if (undo) {
                     if (route.receipt && batchRenameModel.moveUndo && batchRenameModel.undoReceipt(
@@ -3845,16 +3853,16 @@ ApplicationWindow {
                 return;
             }
             if (rename) {
-                if (copyDialog.visible || copyReport.visible || !route.receipt
+                if (copyDialog.visible || copyReportLoader.showing || !route.receipt
                         || batchRenameModel.undoReceipt() !== route.receipt || (
-                            batchRenameDialog.visible && batchRenameDialog.report.outcome
+                            batchRenameDialogLoader.showing && batchRenameDialog.report.outcome
                             !== "applied"))
                     return;
-            } else if (batchRenameDialog.visible)
+            } else if (batchRenameDialogLoader.showing)
                 return;
             activation.presentDesktopRequest(window, "");
             if (rename) {
-                if (batchRenameDialog.visible)
+                if (batchRenameDialogLoader.showing)
                     batchRenameDialog.close();
                 if (undo) {
                     if (batchRenameModel.canUndo && batchRenameModel.undoReceipt()
@@ -3867,7 +3875,7 @@ ApplicationWindow {
             if (undo) {
                 if (!job.canUndo)
                     return;
-                if (copyReport.visible) {
+                if (copyReportLoader.showing) {
                     copyReport.showResults = false;
                     copyReport.undoArmed = true;
                 } else {
@@ -3876,12 +3884,12 @@ ApplicationWindow {
                         window.pendingCopyReport = true;
                         copyDialog.close();
                     } else
-                        copyReport.open();
+                        copyReportLoader.ensure().open();
                 }
             } else {
                 if (copyDialog.visible)
                     copyDialog.close();
-                if (copyReport.visible)
+                if (copyReportLoader.showing)
                     copyReport.close();
                 Qt.callLater(() => window.activeFileView.navigateTo(target));
             }
@@ -3922,28 +3930,45 @@ ApplicationWindow {
         copyReportLoadStatus: copyDialog.reportJob.reportStatus
         copyReportLoadError: copyDialog.reportJob.reportError
     }
-    CopyReportDialog {
-        id: copyReport
-        onOpened: {
-            if (window.confirmNotificationUndo && copyJob.canUndo)
-                undoArmed = true;
-            window.confirmNotificationUndo = false;
+    // Create the popup synchronously on the first command. Keep the instance
+    // for subsequent opens, including its focus and signal connections.
+    component DialogHost: Loader {
+        readonly property bool showing: item?.visible ?? false
+        active: false
+        function ensure() {
+            active = true;
+            return item;
         }
-        onAboutToShow: returnFocusItem = window.activeFileView
-        onShowDirectory: directory => {
-            window.pendingReportDirectory = directory;
-            window.pendingReportView = returnFocusItem;
-            copyReport.close();
-        }
-        onClosed: window.openPendingReportDirectory()
-        copyJob: copyDialog.reportJob
-        returnFocusItem: window.activeFileView
     }
-    PropertyColumnDialog {
-        id: propertyChooser
-        onOpened: window.announceOpened(accessibleName, false)
-        objectName: "propertyChooser"
-        pane: window.activeFileView
+    readonly property CopyReportDialog copyReport: copyReportLoader.item
+    DialogHost {
+        id: copyReportLoader
+        objectName: "copyReportLoader"
+        sourceComponent: CopyReportDialog {
+            onOpened: {
+                if (window.confirmNotificationUndo && copyJob.canUndo)
+                    undoArmed = true;
+                window.confirmNotificationUndo = false;
+            }
+            onAboutToShow: returnFocusItem = window.activeFileView
+            onShowDirectory: directory => {
+                window.pendingReportDirectory = directory;
+                window.pendingReportView = returnFocusItem;
+                copyReport.close();
+            }
+            onClosed: window.openPendingReportDirectory()
+            copyJob: copyDialog.reportJob
+            returnFocusItem: window.activeFileView
+        }
+    }
+    DialogHost {
+        id: propertyChooserLoader
+        objectName: "propertyChooserLoader"
+        sourceComponent: PropertyColumnDialog {
+            onOpened: window.announceOpened(accessibleName, false)
+            objectName: "propertyChooser"
+            pane: window.activeFileView
+        }
     }
     PropertiesDialog {
         id: properties
@@ -4010,18 +4035,22 @@ ApplicationWindow {
             window.beginTransfer(owner, "", target, -1, "");
         }
     }
-    MoveDialog {
-        id: moveDialog
-        property var ownerModel: null
-        writeAllowed: !!ownerModel && !ownerModel.volumeReadOnly
-        onMoveRequested: (directory, sources) => {
-            if (ownerModel && !ownerModel.volumeReadOnly)
-                ownerModel.moveSourcesTo(sources, directory);
-            else
-                trashErrorBanner.show(qsTr(
-                                          "The selection could not be captured. Select the files again."));
+    readonly property MoveDialog moveDialog: moveDialogLoader.item
+    DialogHost {
+        id: moveDialogLoader
+        objectName: "moveDialogLoader"
+        sourceComponent: MoveDialog {
+            property var ownerModel: null
+            writeAllowed: !!ownerModel && !ownerModel.volumeReadOnly
+            onMoveRequested: (directory, sources) => {
+                if (ownerModel && !ownerModel.volumeReadOnly)
+                    ownerModel.moveSourcesTo(sources, directory);
+                else
+                    trashErrorBanner.show(qsTr(
+                                              "The selection could not be captured. Select the files again."));
+            }
+            returnFocusItem: window.activeFileView
         }
-        returnFocusItem: window.activeFileView
     }
     TrashPanel {
         id: trashPanel
@@ -4240,22 +4269,26 @@ ApplicationWindow {
             target: tarDialog.owner
         }
     }
-    PermanentDeleteDialog {
-        id: permanentDelete
-        property var ownerModel: null
-        writeAllowed: !!ownerModel && !ownerModel.volumeReadOnly
-        property bool treeSources: false
-        onConfirmed: sources => {
-            if (ownerModel && !ownerModel.volumeReadOnly) {
-                if (treeSources)
-                    ownerModel.deleteTreeSourcesPermanently(sources);
-                else
-                    ownerModel.deleteSourcesPermanently(sources);
-            } else
-                trashErrorBanner.show(qsTr(
-                                          "The selection could not be captured. Select the files again."));
+    readonly property PermanentDeleteDialog permanentDelete: permanentDeleteLoader.item
+    DialogHost {
+        id: permanentDeleteLoader
+        objectName: "permanentDeleteLoader"
+        sourceComponent: PermanentDeleteDialog {
+            property var ownerModel: null
+            writeAllowed: !!ownerModel && !ownerModel.volumeReadOnly
+            property bool treeSources: false
+            onConfirmed: sources => {
+                if (ownerModel && !ownerModel.volumeReadOnly) {
+                    if (treeSources)
+                        ownerModel.deleteTreeSourcesPermanently(sources);
+                    else
+                        ownerModel.deleteSourcesPermanently(sources);
+                } else
+                    trashErrorBanner.show(qsTr(
+                                              "The selection could not be captured. Select the files again."));
+            }
+            returnFocusItem: window.activeFileView
         }
-        returnFocusItem: window.activeFileView
     }
     CopyDialog {
         id: copyDialog
@@ -5811,7 +5844,8 @@ ApplicationWindow {
                     }
                     MetadataTip {
                         limitLines: false
-                        visible: preferencesDiagnostic.visible && (preferencesDiagnostic.hovered || preferencesDiagnostic.activeFocus)
+                        visible: preferencesDiagnostic.visible && (preferencesDiagnostic.hovered
+                                                                   || preferencesDiagnostic.activeFocus)
                         text: hicsPreferences.details
                     }
                     HoverHandler {
@@ -6070,7 +6104,8 @@ ApplicationWindow {
                 }
                 MetadataTip {
                     limitLines: false
-                    visible: pasteDiagnostic.visible && (pasteErrorHover.hovered || pasteDiagnostic.activeFocus)
+                    visible: pasteDiagnostic.visible && (pasteErrorHover.hovered
+                                                         || pasteDiagnostic.activeFocus)
                     text: pasteDiagnostic.text
                 }
                 color: Theme.error
@@ -6578,6 +6613,8 @@ ApplicationWindow {
     }
     BatchRenameModel {
         id: batchRenameModel
+        // Undo for moves and trash also runs before the first batch rename.
+        readonly property var operationReport: previewJson.length ? JSON.parse(previewJson) : ({})
         onCanUndoChanged: if (!busy)
                               window.publishMoveNotice()
         onMoveConflict: path => {
@@ -6827,9 +6864,13 @@ ApplicationWindow {
             }
         }
     }
-    BatchRenameDialog {
-        id: batchRenameDialog
-        renameModel: batchRenameModel
+    readonly property BatchRenameDialog batchRenameDialog: batchRenameDialogLoader.item
+    DialogHost {
+        id: batchRenameDialogLoader
+        objectName: "batchRenameDialogLoader"
+        sourceComponent: BatchRenameDialog {
+            renameModel: batchRenameModel
+        }
     }
     readonly property bool extractionUndoAvailable: !!window.completionTarget?.archive && !
                                                     !extraction.report.publishedOp && window.folder
@@ -6850,8 +6891,8 @@ ApplicationWindow {
     }
     BatchUndoBar {
         id: batchUndoBar
-        outcome: batchRenameDialog.report.outcome || ""
-        trashRestored: batchRenameDialog.report.trashRestored || 0
+        outcome: batchRenameModel.operationReport.outcome || ""
+        trashRestored: batchRenameModel.operationReport.trashRestored || 0
         undoKey: window.keysFor("undo", ["Ctrl+Z"])[0] || ""
         renameModel: batchRenameModel
         blocked: window.anyModalOpen || window.activeFileView.contextMenuShowing
@@ -6869,7 +6910,8 @@ ApplicationWindow {
             window.undoLast();
         }
         function onBatchRenameRequested(sources, owner) {
-            batchRenameDialog.showFor(sources, window.activeFileView, owner.location);
+            batchRenameDialogLoader.ensure().showFor(sources, window.activeFileView,
+                                                     owner.location);
         }
         function onNewTabRequested(row) {
             const model = window.activeFileView.activeDirectoryModel;
@@ -7168,11 +7210,11 @@ ApplicationWindow {
                 "fullscreen", window.visibility === Window.FullScreen ? qsTr("Exit full screen") :
                                                                         qsTr("Full screen"),
                 "fullscreen", window.fullscreenKeys, "", () => window.toggleFullScreen()), action(
-                "crashReports", qsTr("Show crash reports"), "info", [], "", () => Qt.callLater(() => crashReports.open(
-                                                                                                         ))), action(
-                "keyboardEdit", qsTr("Edit shortcuts"), "edit", [], "", () => Qt.callLater(()
-                                                                                           => keyEditor.open(
-                                                                                                  ))), action(
+                "crashReports", qsTr("Show crash reports"), "info", [], "", () => Qt.callLater(() => crashReportsLoader.ensure(
+                                                                                                         ).open())),
+            action("keyboardEdit", qsTr("Edit shortcuts"), "edit", [], "", () => Qt.callLater(()
+                                                                                              => keyEditor.open(
+                                                                                                     ))), action(
                 "toggleTheme", qsTr("Color scheme"), "contrast", ["Ctrl+Alt+K"], preferencesReason, (
                     ) => hicsPreferences.requestThemeMode((Theme.themeMode + 1) % 3)), action(
                 "toggleDensity", qsTr("Compact rows"), "view_list", ["Ctrl+Alt+D"],
@@ -7632,8 +7674,8 @@ ApplicationWindow {
                                                                       === "list" ? "" : unavailable,
                                                                       () => {
                                                                           Qt.callLater(()
-                                                                                       => propertyChooser.open(
-                                                                                              ));
+                                                                                       => propertyChooserLoader.ensure(
+                                                                                              ).open());
                                                                       }), action("ownerColumn", qsTr(
                                                                                      "Owner column"),
                                                                                  "person", [], "", (
@@ -7838,9 +7880,12 @@ ApplicationWindow {
         id: telemetryDialog
         returnFocusItem: window.activeFileView
     }
-    CrashReportsDialog {
-        id: crashReports
-        returnFocusItem: window.activeFileView
+    DialogHost {
+        id: crashReportsLoader
+        objectName: "crashReportsLoader"
+        sourceComponent: CrashReportsDialog {
+            returnFocusItem: window.activeFileView
+        }
     }
     // Default file gestures stay with the projection. Only explicit overrides
     // need a new Qt shortcut, scoped away from editors and IME composition.

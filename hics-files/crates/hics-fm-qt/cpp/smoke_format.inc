@@ -36,7 +36,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
                 QLocale::setDefault(locale);
                 // Exercise the production QML detail formatter without claiming
                 // that this synthetic numeric fixture is a visible report scenario.
-                auto* report = root->findChild<QObject*>("copyReportDialog");
+                auto* report = reportForObservation(root);
                 const QVariant row = QVariantMap{{QStringLiteral("uri"), QStringLiteral("file:///synthetic")},
                     {QStringLiteral("completedSteps"), QVariantList{}},
                     {QStringLiteral("completedStepCount"), 12345}};

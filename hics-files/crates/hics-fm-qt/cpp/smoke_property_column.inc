@@ -6,7 +6,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_PROPERTY")) {
                         id.startsWith("user.") ? QStringLiteral("user.") : id;
     auto* chooser = root->findChild<QObject*>("propertyChooser");
     auto* viewport = view->findChild<QQuickItem*>("listViewport");
-    if (!chooser || !viewport) { fail("missing chooser or viewport"); return; }
+    if (!viewport || (stage >= 103 && stage <= 105 && !chooser)) { fail("missing chooser or viewport"); return; }
     static QElapsedTimer step;
     auto advance = [&](int next) { stage = next; step.restart(); };
     // Arm after the popup has opened. A busy renderer may not have laid out the
@@ -42,7 +42,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_PROPERTY")) {
         advance(102); return;
     }
     if (stage == 102) {
-        if (!chooser->property("opened").toBool() || !painted()) return;
+        if (!chooser || !chooser->property("opened").toBool() || !painted()) return;
         auto* button = visual(window->contentItem(), qPrintable("propertyOption-"+option));
         if (!button) { fail("property option"); return; }
         const auto point = button->mapToScene(QPointF(button->width()/2, button->height()/2));

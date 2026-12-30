@@ -33,9 +33,7 @@ Dialog {
                                             find ? find.pasteFailed : false) || (replacement
                                                                                  ? replacement.pasteFailed :
                                                                                    false)
-    readonly property var report: renameModel.previewJson.length ? JSON.parse(
-                                                                       renameModel.previewJson) : (
-                                                                       {})
+    readonly property var report: renameModel.operationReport
     readonly property var rows: report.rows || []
     readonly property bool canSubmit: !initializing && !composing && !renameModel.busy &&
                                       !writingPreset && renameModel.canApply && !!sourceOwner

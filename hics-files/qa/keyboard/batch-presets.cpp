@@ -31,7 +31,6 @@ static bool displayed(QQuickItem *item, QQuickItem *viewport, const QString &bef
 static void run(QQuickWindow *w, QAbstractItemModel *model) {
     auto item = [&](const char *name) { return w->findChild<QQuickItem *>(name); };
     auto *view = item("folderView");
-    auto *dialog = w->findChild<QObject *>("batchRenameDialog");
     auto *batch = w->findChild<QObject *>("batchRenameModel");
     auto check = [&](bool ok, const char *step) {
         if (ok)
@@ -60,7 +59,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     auto reach = [&](const char *name, bool back = false) {
         return tabTo(item(name), name, back);
     };
-    check(view && dialog && batch, "controls");
+    check(view && batch, "controls");
     struct stat a {}, b {};
     check(::stat("/work/home/a.txt", &a) == 0 && ::stat("/work/home/b.txt", &b) == 0 &&
           a.st_ino != b.st_ino, "sources");
@@ -98,6 +97,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     key(Qt::Key_A, Qt::ControlModifier);
     wait([&] { return view->property("selectionCount").toInt() == 2; }, "two selected files");
     key(Qt::Key_R, Qt::ControlModifier | Qt::ShiftModifier);
+    auto *dialog = w->findChild<QObject *>("batchRenameDialog");
+    check(dialog, "batch dialog created by shortcut");
     wait([&] {
         auto *pattern = item("batchRenamePattern");
         auto *presets = item("batchRenamePresets");

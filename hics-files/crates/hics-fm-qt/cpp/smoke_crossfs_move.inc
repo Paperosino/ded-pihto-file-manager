@@ -12,7 +12,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
         auto* viewport = root->findChild<QQuickItem*>("listViewport");
         auto* dialog = root->findChild<QObject*>("moveDialog");
         auto* destination = root->findChild<QObject*>("moveDestinationModel");
-        if (!view || !viewport || !dialog || !destination) { fail("missing product view/picker"); return; }
+        if (!view || !viewport || (cross.stage >= 2 && (!dialog || !destination))) { fail("missing product view/picker"); return; }
         auto clickItem = [&](QQuickItem* item) {
             if (!item || !item->isVisible() || !item->isEnabled() || item->width() <= 0 || item->height() <= 0) return false;
             const auto rect = item->mapRectToScene(item->boundingRect());

@@ -38,7 +38,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         || scenario == "validation" || scenario == "order" || scenario == "presets"
         || scenario == "failure" || scenario == "bar" || scenario == "hover"
         || scenario == "folders" || scenario == "empty";
-    if (!view || (batchFlow && (!batch || !dialog || !field || !applyButton))) {
+    // Single-selection validation and restart Undo never request the editor.
+    const bool editorRequested = batchFlow && p.stage >= 3 && scenario != "validation";
+    if (!view || (batchFlow && !batch) || (editorRequested && (!dialog || !field || !applyButton))) {
         fail("missing controls"); return;
     }
     const auto home = QDir::cleanPath(qEnvironmentVariable("HOME"));

@@ -58,7 +58,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FROZEN_SOURCES") == 1) {
         }
         return -1;
     };
-    if (!view || !dialog) { fail("missing real view/dialog"); return; }
+    if (!view || (stage >= 2 && !dialog)) { fail("missing real view/dialog"); return; }
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
         || model->property("sorting").toBool() || !frameReady()) return;
     if (stage == 0) {

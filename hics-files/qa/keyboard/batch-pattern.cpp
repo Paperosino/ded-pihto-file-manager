@@ -37,7 +37,6 @@ static void exercise(QQuickWindow *window, QQuickItem *view,
   const bool effect = mode == "scope" || mode == "case" ||
                       mode == "translit" || mode == "conflicts";
   auto *batch = window->findChild<QObject *>("batchRenameModel");
-  auto *dialog = window->findChild<QObject *>("batchRenameDialog");
   auto fail = [&](const char *step) {
     auto *focus = window->activeFocusItem();
     std::fprintf(stderr, "FAIL batch-pattern %s %s focus=%s text=%s rows=%d\n",
@@ -49,7 +48,7 @@ static void exercise(QQuickWindow *window, QQuickItem *view,
       qCritical() << batch->property("error") << batch->property("previewJson");
     std::_Exit(EXIT_FAILURE);
   };
-  if ((!effect && !regex && mode != "range") || !batch || !dialog ||
+  if ((!effect && !regex && mode != "range") || !batch ||
       !batch->property("canRedo").isValid())
     fail("fixture");
   auto wait = [&](auto condition, const char *step) {
@@ -109,7 +108,8 @@ static void exercise(QQuickWindow *window, QQuickItem *view,
   }, "default preview");
   auto *apply = window->findChild<QQuickItem *>("batchRenameApply");
   auto *preview = window->findChild<QQuickItem *>("batchRenamePreview");
-  if (!apply || !preview)
+  auto *dialog = window->findChild<QObject *>("batchRenameDialog");
+  if (!dialog || !apply || !preview)
     fail("controls");
   const QString first = mode == "translit" ? "12-еж.txt" : "12-alpha.txt";
   const QString second = mode == "translit" ? "34-щука.bin" : "34-bravo.bin";

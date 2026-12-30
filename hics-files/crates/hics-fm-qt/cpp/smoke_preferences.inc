@@ -181,7 +181,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
             QCoreApplication::sendEvent(window, &down);
             QCoreApplication::sendEvent(window, &up);
         };
-        if (!dialog || !QDir::homePath().startsWith("/var/tmp/dpfm/") ||
+        if ((stage >= 4 && !dialog) || !QDir::homePath().startsWith("/var/tmp/dpfm/") ||
             !QFile::exists(QDir::homePath()+"/../preferences-fixture")) {
             fail("missing crash viewer or private profile"); return;
         }
@@ -211,7 +211,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
             key(Qt::Key_Return);
             stage = 3;
         } else if (stage == 3) {
-            if (!dialog->property("opened").toBool() || dialog->property("loading").toBool()) return;
+            if (!dialog || !dialog->property("opened").toBool() || dialog->property("loading").toBool()) return;
             const auto scale = qEnvironmentVariableIntValue("HICS_FM_EXPECT_REPORT_SCALE");
             if (preferences->property("uiScale").toInt() != scale) { fail("unexpected report scale"); return; }
             // The async reply can arrive after this frame's layout. Require

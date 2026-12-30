@@ -36,7 +36,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     auto* tree = projection && projection->objectName() == "treeViewport" ? projection : nullptr;
     auto* menu = root->findChild<QObject*>("treeContextMenu");
     auto* dialog = root->findChild<QObject*>(move ? "moveDialog" : "permanentDeleteDialog");
-    if (!view || !dialog) { fail("missing real controls"); return; }
+    if (!view || (stage > 8 && stage != 90 && !dialog)) { fail("missing real controls"); return; }
     if (!root->property("fontsReady").toBool() || model->property("busy").toBool()
         || model->property("refreshing").toBool() || model->property("sorting").toBool()
         || view->property("switching").toBool()) return;
@@ -214,7 +214,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
         return;
     }
     if (stage == 8) {
-        if (!dialog->property("opened").toBool() || menu->property("visible").toBool() || !readyFrame()) return;
+        if (!dialog || !dialog->property("opened").toBool() || menu->property("visible").toBool() || !readyFrame()) return;
         if (dialog->property("sourcesJson").toString() != captured) { fail("dialog did not freeze exact mixed receipts"); return; }
         if (!move) {
             auto* summary = dialog->findChild<QQuickItem*>("permanentDeleteSummary");

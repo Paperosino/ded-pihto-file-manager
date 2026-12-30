@@ -6,7 +6,7 @@ if (mode.startsWith("rename-")) {
     auto *dialog = find("batchRenameDialog");
     auto *model = find("batchRenameModel");
     auto *foreign = find("patternDialog");
-    check(dialog && model && foreign);
+    check(model && foreign && (step < 3 || dialog));
     const bool away = mode.contains("away");
     const bool blocked = mode.contains("blocked");
     const bool retired = mode.contains("retired-") || mode.endsWith("expired") || mode.endsWith("closed");
