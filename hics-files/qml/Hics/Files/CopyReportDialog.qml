@@ -618,7 +618,8 @@ Dialog {
                                                                                    "/")))
                 objectName: "showCopyReportDirectory"
                 visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0
-                text: qsTr("Show in folder")
+                text: qsTr("Show report in folder")
+                wrapText: true
             }
             ToolbarButton {
                 id: closeReport

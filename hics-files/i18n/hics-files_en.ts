@@ -481,8 +481,12 @@
             <translation>The first 200 results are shown. Totals include every processed item.</translation>
         </message>
         <message>
-            <source>Report</source>
-            <translation>Report</translation>
+            <source>Show report</source>
+            <translation>Show report</translation>
+        </message>
+        <message>
+            <source>Show copied files</source>
+            <translation>Show copied files</translation>
         </message>
         <message>
             <source>Resume</source>
@@ -846,8 +850,8 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Results</translation>
         </message>
         <message>
-            <source>Show in folder</source>
-            <translation>Show in folder</translation>
+            <source>Show report in folder</source>
+            <translation>Show report in folder</translation>
         </message>
         <message>
             <source>Close</source>

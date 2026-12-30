@@ -485,8 +485,12 @@
             <translation>Показаны первые 200 результатов. Общие счётчики включают все обработанные элементы.</translation>
         </message>
         <message>
-            <source>Report</source>
-            <translation>Отчёт</translation>
+            <source>Show report</source>
+            <translation>Показать отчёт</translation>
+        </message>
+        <message>
+            <source>Show copied files</source>
+            <translation>Показать скопированные файлы</translation>
         </message>
         <message>
             <source>Resume</source>
@@ -856,8 +860,8 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Результаты</translation>
         </message>
         <message>
-            <source>Show in folder</source>
-            <translation>Показать в папке</translation>
+            <source>Show report in folder</source>
+            <translation>Показать отчёт в папке</translation>
         </message>
         <message>
             <source>Close</source>

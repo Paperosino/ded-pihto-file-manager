@@ -184,6 +184,8 @@ Dialog {
                                                                              job.conflictDetail) :
                                                                          null
     property bool minimized: false
+    property var publishedBatch: null
+    signal revealPublished(string directory, string sources)
     signal reportRequested
     signal directoryChanged(string directory)
     signal entriesPublished(string directory, string sources)
@@ -243,6 +245,7 @@ Dialog {
     }
     function showFor(sources, initialTarget, locked) {
         if (!job.busy && !destination.creatingDirectory) {
+            publishedBatch = null;
             automaticPaste = null;
             pasteSourceCount = 0;
             resumeSourceIndex = -1;
@@ -1537,11 +1540,27 @@ Dialog {
             anchors.rightMargin: Theme.dialogInset
             anchors.verticalCenter: parent.verticalCenter
             ToolbarButton {
+                objectName: "copyRevealPublished"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.columnSpan: copyActions.columns
+                visible: !job.busy && dialog.publishedBatch !== null
+                text: qsTr("Show copied files")
+                wrapText: true
+                symbol: "folder_open"
+                onClicked: {
+                    const batch = dialog.publishedBatch;
+                    if (batch && !job.busy)
+                        dialog.revealPublished(batch.directory, batch.sources);
+                }
+            }
+            ToolbarButton {
                 onClicked: dialog.reportRequested()
                 objectName: "copyCompletedReport"
                 Layout.fillWidth: true
                 visible: !job.busy && job.hasReport
-                text: qsTr("Report")
+                text: qsTr("Show report")
+                wrapText: true
             }
             ToolbarButton {
                 onClicked: job.requestPause(!job.pauseRequested)
@@ -1630,8 +1649,13 @@ Dialog {
     CopyJob {
         id: job
         onDirectoryChanged: directory => dialog.directoryChanged(directory)
-        onEntriesPublished: (directory, sources) => dialog.entriesPublished(directory, sources)
-        onBusyChanged: if (!busy) {
+        onEntriesPublished: (directory, sources) => {
+            dialog.publishedBatch = { directory, sources };
+            dialog.entriesPublished(directory, sources);
+        }
+        onBusyChanged: if (busy) {
+                           dialog.publishedBatch = null;
+                       } else {
                            // Continue must resubmit exactly the policy that triggered the space prompt.
                            if (dialog.report.phase !== 6)
                                conflictActions.request = "";

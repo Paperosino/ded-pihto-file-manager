@@ -485,8 +485,12 @@
             <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíŕšţ 200 ŕéšúĺţš áŕé šĥóŵń. Ţóţáĺš íńĉĺúđé éṽéŕý ṕŕóĉéššéđ íţém.························</translation>
         </message>
         <message>
-            <source>Report</source>
-            <translation>Ĥíĉš Fíĺéš: Ŕéṕóŕţ··</translation>
+            <source>Show report</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ ŕéṕóŕţ···</translation>
+        </message>
+        <message>
+            <source>Show copied files</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ ĉóṕíéđ ƒíĺéš·····</translation>
         </message>
         <message>
             <source>Resume</source>
@@ -856,8 +860,8 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ŕéšúĺţš··</translation>
         </message>
         <message>
-            <source>Show in folder</source>
-            <translation>Ĥíĉš Fíĺéš: Šĥóŵ íń ƒóĺđéŕ····</translation>
+            <source>Show report in folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ ŕéṕóŕţ íń ƒóĺđéŕ·······</translation>
         </message>
         <message>
             <source>Close</source>

@@ -4455,6 +4455,13 @@ ApplicationWindow {
         peerLocation: window.otherFileView ? window.otherFileView.activeLocation : ""
         openLocations: window.tabLocations
         placeEntries: placesModel.entries
+        onRevealPublished: (directory, sources) => {
+            const target = window.activeFileView;
+            if (!target.navigateTo(directory))
+                return;
+            copyDialog.close();
+            target.stagePublished(directory, sources);
+        }
         onMoveDecision: proceed => pasteJob.resolveMove(proceed)
         onEntriesPublished: (directory, sources) => {
             const ticket = copyDialog.automaticPaste;
