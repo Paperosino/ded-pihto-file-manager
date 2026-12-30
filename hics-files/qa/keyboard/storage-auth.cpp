@@ -96,6 +96,23 @@ static void exercise(QQuickWindow *window, QQuickItem *view) {
     auto *connect = item("serverConnect");
     if (!connect || !connect->isEnabled() || !connect->hasActiveFocus()) fail("Agent username should focus Connect");
     fprintf(stderr, "PASS keyboard SSH agent focus Connect\n");
+    reach("sshAgent");
+    key(Qt::Key_Space);
+    reach("remoteSecret");
+    type("temporary");
+    auto *remember = reach("rememberPassword");
+    if (!remember->property("checked").toBool()) key(Qt::Key_Space);
+    reach("forgetPassword");
+    key(Qt::Key_Space);
+    if (!secret->property("text").toString().isEmpty())
+        fail("Forget retained the typed secret");
+    reach("remoteSecret");
+    type("temporary");
+    auto *system = reach("systemMode");
+    key(Qt::Key_Space);
+    if (!system->property("checked").toBool() || agent->property("checked").toBool()
+        || remember->property("checked").toBool() || !secret->property("text").toString().isEmpty())
+        fail("System route retained native credentials");
     key(Qt::Key_Escape);
     if (!QTest::qWaitFor([&] { return view->hasActiveFocus() && !user->isVisible(); }))
         fail("Escape did not restore file focus");

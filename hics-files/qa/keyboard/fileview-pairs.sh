@@ -37,6 +37,7 @@ for mode in pointer keys; do
     log="$root/fileview-pairs.log"
     if [[ $mode == keys ]]; then
         grep -Fx "PASS hovered b preview properties and portal descriptor z" "$log"
+        grep -Fx "PASS child column properties and return" "$log"
     fi
     if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$log" >&2 ||
        ! grep -Fx "PASS fileview-pairs $mode" "$log" ||

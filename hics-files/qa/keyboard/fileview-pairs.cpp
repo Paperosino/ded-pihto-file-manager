@@ -295,8 +295,36 @@ static void run(QQuickWindow *w, QAbstractItemModel *model, QQuickItem *view) {
                    model->index(0, 0).data(uri).toString() == url("a/child.txt");
         },
         "open folder and check child");
+    const auto openedChild = model->index(0, 0).data(uri).toString();
+    if (keys) {
+        QTest::keyClick(w, Qt::Key_Left, Qt::AltModifier);
+        expect([&] { return ready() && model->property("location").toString() == home &&
+                            model->rowCount() == 3; }, "return from tree child");
+        QTest::keyClick(w, Qt::Key_3, Qt::ControlModifier);
+        auto columns = [&] { return pane("columnsView"); };
+        expect([&] { return columns() && columns()->isVisible() && ready(); }, "columns");
+        QTest::keyClick(w, Qt::Key_Home);
+        expect([&] { return columns()->property("currentUri").toString() == url("a"); },
+               "parent cursor");
+        QTest::keyClick(w, Qt::Key_Right);
+        const auto child = url("a/child.txt");
+        expect([&] { return columns()->property("currentUri").toString() == child &&
+                            columns()->property("activeLocation").toString() == url("a"); },
+               "child cursor");
+        QTest::keyClick(w, Qt::Key_Return, Qt::AltModifier);
+        auto *dialog = w->findChild<QObject *>("propertiesDialog");
+        auto *details = w->findChild<QObject *>("propertiesModel");
+        expect([&] { return dialog && details && dialog->property("opened").toBool() &&
+                            details->property("requestedUri").toString() == child; },
+               "properties from child column");
+        QTest::keyClick(w, Qt::Key_Escape);
+        expect([&] { return ready() && !dialog->property("visible").toBool() &&
+                            columns()->property("currentUri").toString() == child; },
+               "return to child cursor");
+        fprintf(stderr, "PASS child column properties and return\n");
+    }
     fprintf(stderr, "RESULT child %s\nPASS fileview-pairs %s\n",
-            qPrintable(model->index(0, 0).data(uri).toString()), qPrintable(input));
+            qPrintable(openedChild), qPrintable(input));
     qApp->quit();
 }
 

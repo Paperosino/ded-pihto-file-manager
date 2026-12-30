@@ -38,7 +38,8 @@ Item {
     qFatal("Cannot open SelectFolder");
   auto *list = picker->findChild<QQuickItem *>("pickerFolderList");
   auto *confirm = picker->findChild<QQuickItem *>("pickerConfirm");
-  if (!list || !confirm)
+  auto *up = picker->findChild<QQuickItem *>("pickerUpButton");
+  if (!list || !confirm || !up)
     qFatal("Missing picker controls");
   auto key = [&](Qt::Key k) { QTest::keyClick(window, k); };
   auto focus = [&](QQuickItem *item) {
@@ -68,6 +69,12 @@ Item {
   ready(archive);
   focus(list);
   key(Qt::Key_Space);
+  ready(archive + "docs");
+  focus(up);
+  key(Qt::Key_Space);
+  ready(archive);
+  focus(list);
+  key(Qt::Key_Return);
   ready(archive + "docs");
   fprintf(stderr, "confirm nested folder\n");
   focus(confirm);
