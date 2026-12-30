@@ -1,0 +1,78 @@
+{
+  "errors": [
+    "xfs: absolute existing directory required",
+    "tmpfs: absolute existing directory required"
+  ],
+  "tolerance_percent": 15,
+  "results": {
+    "ext4-10000": {
+      "budget": 60000000,
+      "sample": 3047562,
+      "verdict": "pass"
+    },
+    "ext4-100000": {
+      "budget": 450000000,
+      "sample": 28546926,
+      "verdict": "pass"
+    },
+    "xfs-100000": {
+      "budget": 400000000,
+      "sample": null,
+      "verdict": "missing"
+    },
+    "tmpfs-10000": {
+      "budget": 25000000,
+      "sample": null,
+      "verdict": "missing"
+    },
+    "ring": {
+      "budget": 350000000,
+      "sample": 46653945,
+      "verdict": "pass"
+    },
+    "fallback": {
+      "budget": 700000000,
+      "sample": 103834880,
+      "verdict": "pass"
+    },
+    "stat": {
+      "budget": 4000,
+      "sample": 773.3055956461417,
+      "verdict": "pass"
+    },
+    "first": {
+      "budget": 25000000,
+      "sample": 608069,
+      "verdict": "pass"
+    },
+    "memory": {
+      "budget": 12582912,
+      "sample": 1358080,
+      "verdict": "pass"
+    },
+    "cache": {
+      "budget": 67108864,
+      "sample": 3953512,
+      "verdict": "pass"
+    },
+    "watch": {
+      "budget": 120,
+      "sample": 20,
+      "verdict": "pass"
+    },
+    "read": {
+      "budget": 20000,
+      "sample": 2521.1042994810973,
+      "verdict": "pass"
+    },
+    "mount": {
+      "budget": 5000000,
+      "sample": 332370,
+      "verdict": "pass"
+    }
+  },
+  "profile": {
+    "sha": "6f1436119168983a69d1449bbbd455233841dbaa",
+    "dirty": true
+  }
+}

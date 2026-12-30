@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-152",
   "spec": "| REQ-ENG-152 | Каждое обновление major-версии MUST проходить полный набор тестов и бенчмарков; обновление, ломающее бюджет, откатывается. | MUST | новые версии часто медленнее | `bench` job |",
-  "build": "ff21eaddb02063d2facefedf1e710145e9e8f689",
-  "review": "Локальная самопроверка 28.12.2026. Команды и ограничения в SUPPLY-17b16dd7.md. Предыдущие наблюдения сохранены.",
+  "build": "Rust 1.99.0, core 6f143611, локальная проверка правил major на базе 6f143611",
+  "review": "30.12.2026. Команды и границы в SUPPLY_CHAIN.md. Полный стенд PR отсутствует.",
   "criteria": [
     {
       "condition": "PR запускает десять серий CPU в release с проверкой состава и числа замеров.",
@@ -17,9 +17,9 @@
       "verdict": "PASS"
     },
     {
-      "condition": "PR проверяет ядро по ревизиям с Rust 1.85.0 и --locked.",
-      "expected": "PR проверяет ядро по ревизиям с Rust 1.85.0 и --locked.",
-      "observed": "На ff82aa53 из git archive выполнены check --all-targets и 380 тестов. Подставленное падение test остановило следующий SHA.",
+      "condition": "PR проверяет ядро по ревизиям с Rust 1.99.0 и --locked.",
+      "expected": "PR проверяет ядро по ревизиям с Rust 1.99.0 и --locked.",
+      "observed": "На 6f143611 через commit_suite.run(core=True) из git archive выполнены check --all-targets и 441 тест. На ff82aa53 ранее проверен останов при отказе.",
       "route": "script:ci-reports",
       "check": "script:ci-reports",
       "probes": [
@@ -37,7 +37,7 @@
       "route": "docs/implementation/audits/SUPPLY-17b16dd7.md",
       "check": "scripts/test-major-gate.py",
       "expected": "Контроль состава измерений и порогов",
-      "observed": "12 тестов прошли на локальных данных.",
+      "observed": "17 проверок major и 11 проверок VFS прошли. Отказ этапа VFS и отчёт с чужой ревизией отклонены. Проверены 47 заданий и 141 результат XML.",
       "verdict": "PASS",
       "reason": "",
       "basis": "",
@@ -57,5 +57,5 @@
       "probes": []
     }
   ],
-  "criteria_change": "Дополнена локальная проверка. Условия и вердикты сохранены. Добавлены проверка локальных данных ff21eadd и граница внешней приёмки."
+  "criteria_change": "Синхронизация версии с утверждённой Rust 1.99.0 и files-pr-core.yml. Состав критериев и нормативы сохранены."
 }

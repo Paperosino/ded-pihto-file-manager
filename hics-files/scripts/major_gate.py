@@ -7,6 +7,7 @@ import sys
 
 import chapter_ci
 import perf_gate
+import vfs_budgets
 
 LOCK = ["flock", "-w", "900", "/var/tmp/dpfm/qa.lock"]
 
@@ -79,14 +80,17 @@ def run(output, sha):
         subprocess.run(command, cwd=chapter_ci.ROOT, check=True)
         candidate(sha)
 
-    # A slow chapter workload should not erase independent T7/archive evidence.
+    # A slow chapter workload should not erase independent T7/archive/VFS evidence.
     rejected = []
     for label, script in (("chapter", "scripts/run-chapter-ci.sh"),
-                          ("supplementary", "scripts/major-budgets.sh")):
+                          ("supplementary", "scripts/major-budgets.sh"),
+                          ("vfs", "scripts/major-vfs.sh")):
         try:
             subprocess.run([*LOCK, "bash", script, str(output)], cwd=chapter_ci.ROOT, check=True)
             if label == "chapter":
                 verify(load_report(output), sha)
+            elif label == "vfs":
+                vfs_budgets.verify_candidate(load_report(output.with_name(output.stem + "-vfs.json")), sha)
             else:
                 verify_t7(load_report(output.with_name(output.stem + "-t7.json")), sha)
                 archive = load_report(output.with_name(output.stem + "-archive.json"))
@@ -98,7 +102,7 @@ def run(output, sha):
         candidate(sha)
     if rejected:
         raise ValueError("rejected candidate suites: " + ", ".join(rejected))
-    print("PASS candidate", sha, "59 chapter budgets, T7 CPU and 13 archive budgets within limits")
+    print("PASS candidate", sha, "59 chapter budgets, T7 CPU, 13 archive and 13 VFS budgets within limits")
 
 
 if __name__ == "__main__":

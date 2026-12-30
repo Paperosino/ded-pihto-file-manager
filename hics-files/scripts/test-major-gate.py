@@ -14,6 +14,7 @@ from unittest.mock import patch
 import chapter_ci
 from chapter_fixture import chapter_fixture
 import perf_gate
+import vfs_budgets
 import supply_bench_qa as qa
 from supply_bench_pr import coverage, hosted
 from ci_reports import FOLDER, MARKER, render
@@ -141,6 +142,7 @@ class Admission(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch("chapter_ci.git", side_effect=self.git):
             path = Path(tmp) / "report.json"
             calls = []
+            vfs_sha = self.sha
             def replay(command, *, cwd, check):
                 self.assertTrue(check)
                 calls.append(command)
@@ -148,28 +150,37 @@ class Admission(unittest.TestCase):
                     raise subprocess.CalledProcessError(1, command)
                 if "scripts/run-chapter-ci.sh" in command:
                     path.write_text(json.dumps(self.report))
+                if "scripts/major-vfs.sh" in command:
+                    data = vfs_budgets.report(vfs_budgets.BUDGET, [])
+                    data["profile"] = dict(sha=vfs_sha, dirty=False)
+                    path.with_name("report-vfs.json").write_text(json.dumps(data))
                 if "scripts/major-budgets.sh" in command:
                     path.with_name("report-t7.json").write_text(json.dumps(self.cpu_fixture()))
                     path.with_name("report-archive.json").write_text('{"passed":true}')
             with patch("subprocess.run", side_effect=replay), patch("builtins.print"):
-                for failing in range(1, 7):
+                for failing in range(1, 8):
                     with self.subTest(failing=failing), self.assertRaises((ValueError, subprocess.CalledProcessError)):
                         calls.clear()
                         path.unlink(missing_ok=True)
                         run(path, self.sha)
-                    self.assertEqual(len(calls), failing if failing <= 4 else 6)
+                    self.assertEqual(len(calls), failing if failing <= 4 else 7)
                 failing = None
                 calls.clear()
                 path.unlink()
                 run(path, self.sha)
-                self.assertEqual(len(calls), 6)
+                self.assertEqual(len(calls), 7)
                 self.assertIn("scripts/supply_bench_qa.py", calls[3])
                 self.assertNotIn("--all-features", calls[1])
                 self.assertIn("--all-features", calls[2])
                 for cmd in calls[1:3]:
                     for flag in ("--workspace", "--locked", "--offline"):
                         self.assertIn(flag, cmd)
-                self.assertIn("scripts/major-budgets.sh", calls[-1])
+                self.assertIn("scripts/major-budgets.sh", calls[-2])
+                self.assertIn("scripts/major-vfs.sh", calls[-1])
+                vfs_sha = "b" * 40 if self.sha != "b" * 40 else "a" * 40
+                path.unlink()
+                with self.assertRaisesRegex(ValueError, "vfs"):
+                    run(path, self.sha)
                 with self.assertRaisesRegex(ValueError, "fresh output"):
                     run(path, self.sha)
 
@@ -379,7 +390,7 @@ class Admission(unittest.TestCase):
                                       capture_output=True, timeout=5).returncode
             stem.with_suffix(".json").write_text("{}")
             self.assertEqual(scan(), 0)
-            for suffix in (".json", "-archive.json", "-t7.json"):
+            for suffix in (".json", "-archive.json", "-t7.json", "-vfs.json"):
                 file = Path(str(stem)+suffix)
                 file.unlink(missing_ok=True)
                 file.symlink_to(stem.parent)
