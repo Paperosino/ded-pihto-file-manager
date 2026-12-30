@@ -6633,7 +6633,8 @@
         "docs/qa/deny-20261228.json",
         "docs/qa/audit-20261228.json",
         "docs/qa/supply-20261229-reviewed.json",
-        "docs/qa/supply-20261229-utc.json"
+        "docs/qa/supply-20261229-utc.json",
+        "docs/implementation/audits/external-924c9bd0.md"
       ],
       "remaining": "Локальная проверка deny прошла. Нет результата scan/deny на реальном PR для этого графа. Публикация исключена из текущего задания."
     },
@@ -6737,7 +6738,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-152.json",
-        "script:ci-reports"
+        "script:ci-reports",
+        "docs/implementation/audits/external-924c9bd0.md"
       ],
       "remaining": "Нужны реальный PR, проверка отказа защиты ветки и оставшиеся специальные бюджеты, включая VFS."
     },
@@ -18499,9 +18501,10 @@
       ],
       "verification_evidence": [
         "scripts/test-chapter-flames.py",
-        "docs/implementation/audits/perf006-0901.md"
+        "docs/implementation/audits/perf006-0901.md",
+        "docs/implementation/audits/external-924c9bd0.md"
       ],
-      "remaining": "Нужны реальные профили всех 59 бюджетов из CI на актуальной ревизии и проверка комплекта. На локальном хосте нет perf, FlameGraph и стенда ext4."
+      "remaining": "Нужны профили всех 59 бюджетов на hics-performance с perf и FlameGraph и проверка опубликованного комплекта. На SATA есть ext4, но нет инструментов и выделенного CI."
     },
     {
       "id": "REQ-PERF-010",
@@ -19192,7 +19195,8 @@
         "docs/implementation/audits/criteria/REQ-PLAN-003.json",
         "script:ci-reports",
         "script:view-budgets",
-        "script:view-actions"
+        "script:view-actions",
+        "docs/implementation/audits/external-924c9bd0.md"
       ],
       "remaining": "Нет реального PR с измерением всех 59 бюджетов. Для восьми нужен выделенный изолированный пул."
     },
@@ -26699,7 +26703,8 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-010.json",
         "script:ci-reports",
-        "script:core-isolation"
+        "script:core-isolation",
+        "docs/implementation/audits/external-924c9bd0.md"
       ],
       "remaining": "Нет реального PR с тёплым кэшем и временем всех обязательных заданий, включая perf. Лимиты 22 и 25 минут для критического пути не подтверждены."
     },
@@ -28007,7 +28012,8 @@
         "gui:COPY",
         "docs/qa/REQ-TEST-120-candidate.md",
         "script:nightly-receipts",
-        "script:ci-reports"
+        "script:ci-reports",
+        "docs/implementation/audits/external-924c9bd0.md"
       ],
       "remaining": "Нужны реальные результаты всех 24 конфигураций с четырёх runner одной попытки nightly."
     },
@@ -28050,7 +28056,8 @@
         "script:direction",
         "gui:VIEWS",
         "gui:COPY",
-        "script:interaction-lifecycle"
+        "script:interaction-lifecycle",
+        "docs/implementation/audits/external-924c9bd0.md"
       ],
       "remaining": "Нужны независимо утверждённые эталоны rtl-ar, rtl-ru и rtl-en отдельным MR. Снимки кандидата и проверка геометрии пройдены."
     },

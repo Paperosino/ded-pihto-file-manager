@@ -23,7 +23,7 @@
       "expected": "PASS 59 chapter profiles и SHA-256 отчёта, артефакт доступен в GitHub Actions",
       "observed": "Локальный сбор остановлен до нагрузки при отсутствии perf. Реальный артефакт не получен",
       "verdict": "FAIL",
-      "reason": "Нужны реальные профили всех 59 бюджетов из CI на актуальной ревизии и проверка комплекта. На локальном хосте нет perf, FlameGraph и стенда ext4.",
+      "reason": "Нужны профили всех 59 бюджетов на hics-performance с perf и FlameGraph и проверка опубликованного комплекта. На SATA есть ext4, но нет инструментов и выделенного CI.",
       "basis": "",
       "probes": [
         "script:chapter-profiles"
