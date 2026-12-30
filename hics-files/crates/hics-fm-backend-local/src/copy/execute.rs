@@ -88,7 +88,7 @@ pub(super) fn ordered_window(
         && !context.direct_copy_confirmed
         && let Ok(_permit) = crate::blocking::SLOTS.clone().try_acquire_owned()
     {
-        // Establish clone support once before either lane can speculate.
+        // Establish clone support once before preparing any successor.
         window.files = &files[..1];
         let mut prefix = window.lane(0, None, &checkpoint);
         if prefix.first().is_none_or(Result::is_err) {
@@ -96,24 +96,52 @@ pub(super) fn ordered_window(
         }
         window.files = &files[1..];
         let trace = |index, point| checkpoint(index + 1, point);
+        // A successful reflink on this mount predicts a longer preparation
+        // gap. Never queue for capacity while holding the current permits.
+        let extra = prefix[0]
+            .as_ref()
+            .ok()
+            .filter(|receipt| receipt.method == CopyMethod::Reflink)
+            .and_then(|_| crate::blocking::SLOTS.clone().try_acquire_owned().ok());
+        let width = if extra.is_some() { 3 } else { 2 };
         let output = std::thread::scope(|scope| {
-            let (to_odd, from_even) = std::sync::mpsc::sync_channel(1);
-            let (to_even, from_odd) = std::sync::mpsc::sync_channel(1);
-            let worker = std::thread::Builder::new()
-                .name("private-copy".into())
-                .spawn_scoped(scope, || {
-                    window.lane(1, Some(Turn { send: to_even, receive: from_even }), trace)
-                })
-                .ok()?;
-            let first = window.lane(0, Some(Turn { send: to_odd, receive: from_odd }), trace);
-            let second = match worker.join() {
-                Ok(results) => results,
-                Err(panic) => std::panic::resume_unwind(panic),
-            };
+            // Start the whole ring before touching the suffix. Dropping the
+            // start senders on spawn failure leaves it safe to run serially.
+            let mut workers = Vec::with_capacity(width - 1);
+            let mut starts = Vec::with_capacity(width - 1);
+            for lane in 1..width {
+                let (start, ready) = std::sync::mpsc::sync_channel(1);
+                let worker_window = &window;
+                workers.push(
+                    std::thread::Builder::new()
+                        .name("private-copy".into())
+                        .spawn_scoped(scope, move || {
+                            ready.recv().map_or_else(
+                                |_| Vec::new(),
+                                |turn| worker_window.lane(lane, Some(turn), trace),
+                            )
+                        })
+                        .ok()?,
+                );
+                starts.push(start);
+            }
+            let (send, mut receive) = std::sync::mpsc::sync_channel(1);
+            for start in starts {
+                let (next, incoming) = std::sync::mpsc::sync_channel(1);
+                start.send(Turn { send: next, receive, width }).ok()?;
+                receive = incoming;
+            }
+            let mut lanes = Vec::with_capacity(width);
+            lanes.push(window.lane(0, Some(Turn { send, receive, width }), trace).into_iter());
+            for worker in workers {
+                match worker.join() {
+                    Ok(results) => lanes.push(results.into_iter()),
+                    Err(panic) => std::panic::resume_unwind(panic),
+                }
+            }
             let mut prefix = Vec::with_capacity(window.files.len());
-            let mut lanes = [first.into_iter(), second.into_iter()];
             for index in 0..window.files.len() {
-                let Some(result) = lanes[index % 2].next() else { break };
+                let Some(result) = lanes[index % width].next() else { break };
                 let stop = result.is_err();
                 prefix.push(result);
                 if stop {
@@ -128,9 +156,10 @@ pub(super) fn ordered_window(
     Ok(window.lane(0, None, checkpoint))
 }
 
-// At most one unpublished successor. A failed lane drops its sender,
-// so the peer cannot publish past a conflict, cancellation or panic.
+// At most two unpublished successors. A failed lane drops its sender,
+// so successors cannot publish past a conflict, cancellation or panic.
 struct Turn {
+    width: usize,
     send: std::sync::mpsc::SyncSender<()>,
     receive: std::sync::mpsc::Receiver<()>,
 }
@@ -152,7 +181,7 @@ impl PrivateWindow<'_> {
         turn: Option<Turn>,
         checkpoint: impl Fn(usize, Checkpoint),
     ) -> Vec<Result<CopyReceipt, VfsError>> {
-        let stride = if turn.is_some() { 2 } else { 1 };
+        let stride = turn.as_ref().map_or(1, |ticket| ticket.width);
         let mut results = Vec::with_capacity(self.files.len().div_ceil(stride));
         let mut descriptors = None;
 
@@ -1388,7 +1417,7 @@ mod tests {
     #[test]
     fn ordered_window_cancellation_before_publication_keeps_exact_prefix()
     -> Result<(), Box<dyn std::error::Error>> {
-        for stop in [1, 2, 15, 16] {
+        for stop in [1, 2, 3, 14, 15, 16] {
             let root = tempfile::tempdir()?;
             let dst = root.path().join("dst");
             fs::create_dir(&dst)?;

@@ -328,7 +328,7 @@ async fn declined_window_preserves_per_file_progress_and_cancellation() -> TestR
 
 #[tokio::test]
 async fn ordered_window_stops_both_lanes_at_first_conflict() -> TestResult {
-    for conflict in [0, 1, 2, 15, 16, 31, 32] {
+    for conflict in [0, 1, 2, 3, 14, 15, 16, 31, 32] {
         let dir = tempfile::tempdir()?;
         let root = dir.path();
         let dst = root.join("dst");

@@ -4,8 +4,8 @@ use super::*;
 impl crate::LocalBackend {
     /// Admit at most 64 independent regular files in a bounded read-only probe,
     /// then issue one mutation job with private data defaults, without journal or Undo.
-    /// A spare blocking permit allows a second lane to prepare the next inode.
-    /// Publication is sequential and both lanes finish before the job returns.
+    /// Each extra lane needs a spare blocking permit. A third lane requires a reflink.
+    /// Publication is sequential and all lanes finish before the job returns.
     /// The caller must handle the returned prefix, including the first failed item.
     /// An empty prefix declines the entire window before any file is published.
     ///
