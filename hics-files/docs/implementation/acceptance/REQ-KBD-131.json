@@ -1,0 +1,216 @@
+{
+  "id": "REQ-KBD-131",
+  "schema": 2,
+  "sources": "dfce45c280981dfbe364931a00f26de447213d119d11c8da6bba32aa0b6787da",
+  "requirement": "a728df11d44133786055d0ddfb22f65527a88d5134f499b85e465a5ddb19bed5",
+  "matrix": "eddd1333e22ac83ad446a174dc9cbb314f00b3046d46b4cefe3aab6fbb88ba7f",
+  "spec": "a11ba27b2451676e1a6246d0635ea2ba1768494ea54b3a3743b4ef36c3703468",
+  "status": "PASS",
+  "mode": "development",
+  "base": "abe8ea572acb5dc6c7fc4ac1b53a8a542981b292",
+  "binary": "85a5c886ae5bbf03ecbcf32f28a3e2f2cb9bfc9d0e5d8eb04f6c0c076b9014c1",
+  "cli": "9fed8807f5cf454193b876853ca81de2c245f2184d7a7d13a09a7d68e77fa80a",
+  "environment": "056d7900b8a78b9ff98d4860ce6d9bc6328baa33faceb8b07cd055f624e1bdaf",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fdf7b08bcd17433289b897bc8ea8ca7fa2a7990ea1a24d4b16a837b499351653"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "59d8a9315bcac6dfe9b91e4a1689ccdded9ab0d7043172c5388294e650935e07",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0c89a08ca48c90d8873472d3285d01bcb887e963a3eb429ee2e5185452b5f1d9",
+      "cacheKey": "1b65a095cbbd97b4f0eaa450190d9b8f6681406ed6f574ec171af38545839c85",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c8d0f7239beb79e78c0b1c54992b6224b5a917221c348f72d33caeeb0f5a7ba2",
+      "cacheKey": "6f267afe691c08d21775aa53ac87d0ae555f20cbaeb19170c4d99c76560b5135",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "151263edba244f14f63220d375d6e30cdc96c93584b32bdcacb3a4bfa8a604cb",
+      "cacheKey": "6355bf2bd8f1fc4b808249fec637df8c9e9e8637c18025705c9b8ed2b4c5773f",
+      "reused": false
+    },
+    "script:command-palette": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "004959c16b746c2237f07f2e44d44f9174313f67556c64ae474b59155f5e9048"
+    },
+    "script:keyboard": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b2108630a8b4f2f2fb845aa2923a23669fe9cc984e3c94cb581f498395e5f47b"
+    },
+    "script:keyboard-archive-write": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "175e4434b939f33303f73c51f5bfe99d02301e392cdb76daee4d14702eae0ec7"
+    },
+    "script:keyboard-controls": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7c112734d0dcc0e921faf21adc6460c33632d7ac4045652e85ed87411ba1bdc"
+    },
+    "script:keyboard-dav": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b95db0cf3e69143f0bf609bd0cea0781e313c4f32da38ff10c018387deb3bd29"
+    },
+    "script:keyboard-extended": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "153c80693f5bc690636da14bfced018e1414ff587738f5f25ab8a0b8c046b995"
+    },
+    "script:keyboard-functional": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1551e25a0e0f85434ed867327fc3296ad5e56671f7ed9df8c58e8301b4c6c316"
+    },
+    "script:keyboard-jpeg": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1dd8ae46440755b05f9fe49b14e062133cb98f386a01b3b997bdaecbeefb3a3d"
+    },
+    "script:keyboard-routes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6e24aaf9fd160d1ed9a35ce000ac0bd2c27ae9cb59cf25c3b25a677a15889925"
+    },
+    "script:keyboard-terminal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1c6a1d2062a67cab5fff1a3afbc52e74347bf77601ae61fa65ad272e40cf0f62"
+    },
+    "script:keyboard-workflows": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf19946d8df7c7752bcae7566a8bf890cc82518b0b95e7a7c2aba2b5d31e58c0"
+    },
+    "script:portal-keyboard": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "94ed58495a545b2d69d776502631c7cbcb5b0e4c39a19b3adf1a7e6cec7dfa99"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "588a9dccf13873bfa541da217ad9f81c1a6f45c4a6e31b7c0feafbf89cd0db19",
+      "cacheKey": "2605c1f0aca20056c1edc2edeefe0ab143efd5d4f0c63374fbe89d26d2a08477",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "2897f8e92c398d988bc6c9c0658b41a0442e70415fa37b5398f4f03e4f9e66da",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fa454356150aa61d8559c25952401f1a165979713b5f09e18170072604b80bb8",
+      "cacheKey": "7bf625db470b47c7f20dc7da7e3f6fd437c7a6b6dddc7eb356a4dae0662adad3",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c1f31615a1f3d5b850557da990799a1573937b4afc6b904d721cde9c07d9e656",
+      "cacheKey": "33f537f6fcc91264b32bbe1acc4b4e01f336ef61b8af9b94cbc984eb0fc61720",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "14167384716520e313b919cd5efb733c171f80b13aad7dc6552b5d0f5b4faf2a",
+      "cacheKey": "d4643fd18744858c9cb780b7824df8df6af722da2afd3ab249fb288696964645",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "722506a906283a1f53762646b57bd921fcdfe23ffb5e272965413e9377c8afb9"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ab45a9513959a2ef7a92ae382171f39851492b6ca29c6dcfa691155f79b9317"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "299ba10d07e1d8724eef4106105f4e21fa87e255d0290df33bebd52a6b8cc2f2"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7a896d6120d8e93f08530f14e2966734352f9f202ff2a4373ebe2627c9487b56"
+    }
+  },
+  "frames": {
+    "COLUMNS": {
+      "path": "COLUMNS/frames/1381908-32.png",
+      "png": "441648b8ab376b36fd8bc252e63f8655ae4971fbb2bb5b62dc4b8b9ab7729941",
+      "observation": "В списке выделена папка folder. В серии колонок рамка переходит со столбца папки на nested, соседние строки видны."
+    },
+    "DISPLAY_DARK": {
+      "path": "DISPLAY_DARK/frames/1382002-22.png",
+      "png": "8be44eb56c1826246086ba43bcee403c13e5322accf4b5ddb4f72a1b98f48ba4",
+      "observation": "В тёмном режиме выделение file2.txt заметно на тёмной поверхности, галочка и размер 11 Б читаются."
+    },
+    "DISPLAY_LIGHT": {
+      "path": "DISPLAY_LIGHT/frames/1382090-21.png",
+      "png": "041f123d02795a56ff0e980f75592f98229a2ed9458f24e5da3d8aa4bb3e7966",
+      "observation": "В светлой схеме рамка file2.txt проходит по строке под folder, имена и размеры на одной высоте."
+    },
+    "GALLERY": {
+      "path": "GALLERY/frames/1382184-48.png",
+      "png": "4b6c8e5b9f2871628aaf99311e0c9f2e2dc31689625890c5057535178849e82b",
+      "observation": "Зелёный BMP совпадает с выделенной миниатюрой, фокус на «Свойства», рядом счётчик 3 из 5."
+    },
+    "PALETTE": {
+      "path": "PALETTE/frames/1382579-26.png",
+      "png": "0ca296f522a01c0cf1fc2f85bc251f8be85674dfc7e5481da99ad63165ca9a06",
+      "observation": "Под строкой поиска выделено «Дерево», справа видна подсказка Ctrl+4, ниже список остальных команд."
+    },
+    "REPORT": {
+      "path": "REPORT/frames/1382927-15.png",
+      "png": "e41b49034a614d18b68954a68066292e9d8704ddc9586a1e7a70f6422af87cfb",
+      "observation": "Сводка показывает 102 копии и одну ошибку. Причина у folder видна над записью file2.txt, фокус на «Сводка»."
+    },
+    "SEARCH": {
+      "path": "SEARCH/frames/1383211-48.png",
+      "png": "bf659b18e53611772dcf6ba20118a975d98a39bcf7d424f70410872e77cfb239",
+      "observation": "В узком окне фокус на сохранении в места, предупреждение о неполном поиске над локальным результатом Квартальный.txt."
+    },
+    "STORAGE": {
+      "path": "STORAGE/frames/1383423-48.png",
+      "png": "6d72fd1ff0acc917115f29a98e89f71f4a10983e75747594692de907dec56060",
+      "observation": "В диалоге сети видны ожидание ответа и кнопка отмены, рамка фокуса вокруг закрытия справа вверху."
+    },
+    "TREE": {
+      "path": "TREE/frames/1383539-4.png",
+      "png": "1d89742ac3fcf3330f4bbb1bc5ad21b3a26cd21229210b0b0a5c7fedd32f9358",
+      "observation": "В панели инструментов выбран режим дерева, рамка на folder, две строки файлов ниже не перекрыты."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1383602-5.png",
+      "png": "93b4977c3d597306e13bea339c770ac4a6cab04ef60ec9df64244f1a8ecdb007",
+      "observation": "В режиме значков папка и два файла расположены рядом. Уведомление о размере 32 px не закрывает подписи."
+    }
+  }
+}

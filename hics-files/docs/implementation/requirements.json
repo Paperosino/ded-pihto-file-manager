@@ -11668,7 +11668,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1130,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/HicsFileManager.qml",
         "qml/Hics/Files/CommandPalette.qml"
@@ -11686,9 +11686,15 @@
         "qa/keyboard/split.cpp",
         "qa/keyboard/grouping.cpp",
         "qa/keyboard/equivalence.py",
-        "docs/implementation/audits/fast29-keyboard-plan.md"
-      ],
-      "remaining": "После отдельных успешных проверок 11 сценариев на двух сборках нужен единый прогон с восемью сценами GUI. Для §8.2 остаются эквиваленты перетаскивания, управление прерванной операцией и конфликтами, открытие через SFTP FUSE и отмена передачи ста фотографий MTP, полный цикл сохранённых запросов и свойств, порталы и действия расширений. Достижимость запуска из §8.2.7 проверять отдельно от нормативов производительности."
+        "docs/implementation/audits/fast29-keyboard-plan.md",
+        "qa/keyboard/sftp-bridge.sh",
+        "qa/keyboard/batch-pattern.sh",
+        "qa/drop-routing/paired.sh",
+        "qa/keyboard/speech.sh",
+        "qa/table-view/run.sh",
+        "scripts/test-virtual-rows.py",
+        "docs/implementation/acceptance/REQ-KBD-131.json"
+      ]
     },
     {
       "id": "REQ-KBD-132",

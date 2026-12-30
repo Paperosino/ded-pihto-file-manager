@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-KBD-131",
   "spec": "| REQ-KBD-131 | Полная работа без мыши: любой сценарий §8.2 достижим с клавиатуры | MUST | §4/80 | прогон сценариев с отключённой мышью |",
-  "build": "cf433 и cf433b на 9a6fe82f, APP 157456d1, CLI 403200b0. После исправления палитры и сочетаний отдельные проверки cf435 и lead434 на APP f21ef2bb, CLI 403200b0. Старые наблюдения привязаны к указанным в них запускам. kbd137–154 на 079d3d7e, APP 85a5c886. Журналы в /mnt/SSD200/recovery.lKF5Eb2k. kbd157–162 APP 0d434b9d после сборки стенда MTP, без изменений crates и QML. kbd163–168 APP 0d434b9d.",
-  "review": "Проверены журналы в /var/tmp/dpfm/integrate-b4a0255c. В cf433 остановка на script:command-palette до общего захвата GUI. В cf433b прошли девять сценариев, отказал статический script:keyboard. После исправления оба этапа прошли отдельно. Наблюдения относятся к указанным сборкам. Достижимость каждого сценария §8.2 без мыши ещё не подтверждена.",
+  "build": "cf433 и cf433b на 9a6fe82f, APP 157456d1, CLI 403200b0. После исправления палитры и сочетаний отдельные проверки cf435 и lead434 на APP f21ef2bb, CLI 403200b0. Старые наблюдения привязаны к указанным в них запускам. kbd137–154 на 079d3d7e, APP 85a5c886. Журналы в /mnt/SSD200/recovery.lKF5Eb2k. kbd157–162 APP 0d434b9d после сборки стенда MTP, без изменений crates и QML. kbd163–168 APP 0d434b9d. kbd173–174 APP 0d434b9d, KVM. Итоговый SHA в протоколе.",
+  "review": "Диагностика на Linux и KVM, отдельные действия AT-SPI, Qt, Weston и Flatpak приведены в fast29-keyboard-plan.md. Используются клавиатурные запуски до сравнений с мышью либо отдельные процессы. Бюджеты производительности не входят в доступность запуска. Общий прогон и восемь сцен GUI проверяются протоколом.",
   "criteria": [
     {
       "condition": "§8.2.1 Смена представления и навигация",
@@ -82,7 +82,8 @@
         "script:keyboard-extended",
         "script:keyboard-terminal",
         "script:keyboard-workflows",
-        "script:keyboard-functional"
+        "script:keyboard-functional",
+        "gui:VIEWS"
       ]
     },
     {
@@ -98,22 +99,23 @@
         "script:keyboard-controls",
         "script:keyboard-workflows",
         "script:keyboard-routes",
-        "script:keyboard-dav"
+        "script:keyboard-dav",
+        "gui:REPORT"
       ]
     },
     {
       "condition": "§8.2.4 Авторизация, монтирование и архивные операции",
       "route": "Клавиатурный маршрут без указателя в приложении",
       "expected": "Завершить пользовательский сценарий без указателя с проверкой результата",
-      "observed": "Проверены очистка учётных данных FTP, режимы FTPS и SSH-агента, возврат фокуса и 11 архивных сценариев с проверкой на диске. kbd9 проверил прерванную загрузку DAV с ручным повтором, cf404 проверил шесть исходов редактирования архивов. Не подтверждены клавиатурное открытие внешней программой через SFTP FUSE и отмена передачи ста фотографий MTP. cf433b. Подтверждены анонимный FTP, два режима FTPS и SSH-агент с очисткой пароля, повтор загрузки DAV вручную, запрет записи, ZIP и TAR с независимой проверкой, отмена и конфликт имён. Сборка 4931c8e3 прошла клавиатурный цикл UDisks с частной шиной, отказами и извлечением и скачивание DCIM/Album/camera.txt в KVM MTP с независимым cmp. См. KEYBOARD_VIEW_ACCEPTANCE.md за 30 декабря.",
-      "check": "script:keyboard-dav + script:keyboard-archive-write. Частичная проверка, см. docs/implementation/audits/fast29-keyboard-plan.md.",
-      "verdict": "NOT RUN",
+      "observed": "kbd137 DAV и запись архивов. kbd148 FTP, FTPS, SSH agent, 11 архивных маршрутов включая RAR4 и RAR5. strict124 UDisks через клавиатуру. kbd156 DAVS 401, обрыв, таймаут, повтор. kbd159 SFTP из адресной строки и CLI. kbd173 KVM MTP Escape при импорте 100 JPEG, получен 1, повторное подключение и скачивание вложенного файла. kbd174 KVM SFTP Mount read-only, cat прочитал local preview, Unmount, проверено отсутствие монтирования.",
+      "check": "См. §8.2.4 fast29-keyboard-plan.md, включая qa/keyboard/sftp-bridge.sh и HICS_KBD_MTP=1.",
+      "verdict": "PASS",
       "probes": [
         "script:keyboard-dav",
         "script:keyboard-archive-write",
-        "script:keyboard-functional"
-      ],
-      "reason": "Не подтверждены все клавиатурные сценарии монтирования и авторизации на устройствах."
+        "script:keyboard-functional",
+        "gui:STORAGE"
+      ]
     },
     {
       "condition": "§8.2.5 Сохранённые запросы, теги и пользовательские свойства",
@@ -126,7 +128,8 @@
         "script:keyboard-jpeg",
         "script:keyboard-controls",
         "script:keyboard-extended",
-        "script:keyboard-routes"
+        "script:keyboard-routes",
+        "gui:SEARCH"
       ]
     },
     {
@@ -177,7 +180,8 @@
         "script:keyboard-routes",
         "script:keyboard-extended",
         "script:portal-keyboard",
-        "script:command-palette"
+        "script:command-palette",
+        "gui:PALETTE"
       ]
     }
   ]
