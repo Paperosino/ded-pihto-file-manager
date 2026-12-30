@@ -18967,7 +18967,7 @@
         "rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows",
         "rust:hics-fm-qt:row::tests::mime_worker::compact_index_preserves_encoded_paths_and_distinct_observations"
       ],
-      "remaining": "Первый кадр 556,50 мс, отклик 666,23 мс при бюджете 400 мс. Локальная серия ui5384. Нужна проверка на NVMe ext4 и Btrfs в обоих разрешениях."
+      "remaining": "Первый кадр 522,34 мс, отклик 630,69 мс при бюджете 400 мс. Локальная серия ui5528 на e74347d9. Нужна проверка на NVMe ext4 и Btrfs в обоих разрешениях."
     },
     {
       "id": "REQ-PERF-177",
@@ -19003,7 +19003,7 @@
         "rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows",
         "rust:hics-fm-qt:row::tests::mime_worker::compact_index_preserves_encoded_paths_and_distinct_observations"
       ],
-      "remaining": "Окна 629,60 / 1000,41 мс для 0 / 10 000 при бюджете 120 мс. Вкладки 28,46 / 52,48 мс. Локальная серия ui5384. Нужна проверка на NVMe ext4 и Btrfs в обоих разрешениях."
+      "remaining": "Окна 611,46 / 981,98 мс для 0 / 10 000 при бюджете 120 мс. Вкладки 30,03 / 52,36 мс. Локальная серия ui5528 на e74347d9. Нужна проверка на NVMe ext4 и Btrfs в обоих разрешениях."
     },
     {
       "id": "REQ-PERF-201",
@@ -31564,7 +31564,7 @@
         "rust:hics-fm-qt:model::listing::projection_preserves_offsets_across_hidden_and_folded_rows",
         "rust:hics-fm-qt:row::tests::mime_worker::compact_index_preserves_encoded_paths_and_distinct_observations"
       ],
-      "remaining": "Первый кадр 556,50 мс, отклик 666,23 мс при бюджете 400 мс. Локальная серия ui5384. Нужна проверка на NVMe ext4 и Btrfs в обоих разрешениях."
+      "remaining": "Первый кадр 522,34 мс, отклик 630,69 мс при бюджете 400 мс. Локальная серия ui5528 на e74347d9. Нужна проверка на NVMe ext4 и Btrfs в обоих разрешениях."
     },
     {
       "id": "REQ-UX-002",
