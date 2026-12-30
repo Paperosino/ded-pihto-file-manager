@@ -6900,7 +6900,8 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1249,
       "level": "MUST",
-      "status": "partial",
+      "status": "not-applicable",
+      "decision": "Временно неприменимо по решению владельца до появления предыдущего MAJOR. При переходе вернуть в partial и проверить миграцию на реальном файле.",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/view_store.rs",
         "crates/hics-fm-qt/src/view_store/tab_views.rs",
@@ -17639,10 +17640,12 @@
       "source": "docs/spec/07-file-operations.md",
       "line": 622,
       "level": "MUST",
-      "status": "unassessed",
+      "status": "excluded",
+      "related": "REQ-OPS-944",
+      "decision": "Владелец исключил исторический ID без самостоятельной нормы. Строка 622 относится к OPS-944. История сохранена в RECOVERY.md, повторный зачёт запрещён.",
       "implementation_evidence": [],
       "verification_evidence": [],
-      "remaining": "Historical ID missing from the specification. The old line now contains OPS-944, which has its own entry. Do not count it twice or infer a replacement."
+      "remaining": ""
     },
     {
       "id": "REQ-OPS-131",

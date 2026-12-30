@@ -1,5 +1,9 @@
 # Передача разработки HICS Files
 
+После решения владельца · [Внешняя приёмка](EXTERNAL_ACCEPTANCE.md). 1858 met, 18 partial, 1 excluded, 1 not-applicable. Применимых 1876.
+
+## До решения владельца
+
 30 декабря · [Итоги приёмки и действия по каждому ID](sessions/20261230-acceptance.md). 1858 met, 19 partial, 1 unassessed. UX-003, KBD-001 и KBD-131 приняты.
 
 ## Предыдущие записи на 29 декабря

@@ -23,7 +23,7 @@ import re
 import sys
 from pathlib import Path
 
-STATUSES = {"unassessed", "partial", "met", "not-applicable", "blocked"}
+STATUSES = {"unassessed", "partial", "met", "not-applicable", "excluded", "blocked"}
 REQUIRED_FIELDS = {"id", "source", "line", "level", "status"}
 TABLE_ID = re.compile(r"^\|\s*`?(REQ-[A-Z0-9]+-[0-9]{3})\b", re.M)
 
@@ -76,12 +76,23 @@ def main(argv: list[str]) -> int:
             problems.append(f"{rid}: duplicate id")
         seen.add(rid)
         status = entry["status"]
-        if error := check_anchor(entry, sources):
-            if (rid == "REQ-OPS-130" and status == "unassessed" and rid not in table_ids
-                    and entry.get("remaining") and entry["source"] in sources):
-                print(f"WARNING {error}, retained as unresolved historical ID")
+        if rid == "REQ-OPS-130":
+            if (status != "excluded" or rid in table_ids or entry.get("related") != "REQ-OPS-944"
+                    or "REQ-OPS-944" not in table_ids or not entry.get("decision")
+                    or entry["source"] != "docs/spec/07-file-operations.md" or entry["line"] != 622):
+                problems.append(f"{rid}: invalid historical exclusion")
+        elif status == "excluded":
+            problems.append(f"{rid}: no approved exclusion")
+        elif error := check_anchor(entry, sources):
+            problems.append(error)
+        if status == "not-applicable":
+            if rid != "REQ-ENG-162" or not entry.get("decision") or not entry.get("remaining"):
+                problems.append(f"{rid}: temporary exception requires an approved return condition")
             else:
-                problems.append(error)
+                import tomllib
+                version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+                if version.split(".")[0] != "0":
+                    problems.append(f"{rid}: major change, reopen migration acceptance")
         if status not in STATUSES:
             problems.append(f"{rid}: unknown status {status!r}")
         if status == "met":
@@ -89,6 +100,8 @@ def main(argv: list[str]) -> int:
                 if not entry.get(field):
                     problems.append(f"{rid}: status met requires {field}")
 
+    if "REQ-OPS-130" not in seen:
+        problems.append("REQ-OPS-130: missing historical record")
     problems.extend(f"{rid}: missing requirement" for rid in sorted(table_ids - seen))
     if problems:
         print("check-requirements: violations\n" + "\n".join(problems[:40]))
@@ -98,11 +111,12 @@ def main(argv: list[str]) -> int:
 
     counts = Counter(entry["status"] for entry in requirements)
     total = len(requirements)
+    active = total - counts["excluded"] - counts["not-applicable"]
     met = counts.get("met", 0)
     print(
         f"check-requirements: PASS ({total} requirements, "
         + ", ".join(f"{name}={count}" for name, count in sorted(counts.items()))
-        + f"; met = {met * 100 / total:.1f}%)"
+        + f"; active met = {met}/{active} ({met * 100 / active:.2f}%))"
     )
     return 0
 

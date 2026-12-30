@@ -45,7 +45,7 @@ def inventory(docs, registry):
             groups[area, name].append(int(num))
     require(not refs-known.keys(), "PLAN-007", str(refs-known.keys()))
     active = {r["id"]: r["source"] for r in registry if not (
-        r["id"] == "REQ-OPS-130" and r["status"] == "unassessed" and r.get("remaining")
+        r["id"] == "REQ-OPS-130" and r["status"] == "excluded" and r.get("related") == "REQ-OPS-944"
         and r["id"] not in known)}
     require(len(registry) == len({r["id"] for r in registry}) and known == active,
             "PLAN-007", str(set(active.items()) ^ set(known.items()))[:300])

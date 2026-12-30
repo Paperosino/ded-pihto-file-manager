@@ -27,12 +27,16 @@ class Anchors(unittest.TestCase):
         original = (root / "docs/implementation/requirements.json").read_text()
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "registry.json"
-            for rid in ["REQ-OPS-944", "REQ-OPS-130"]:
+            for rid in ["REQ-OPS-944", "REQ-OPS-130", "REQ-ENG-162", "REQ-OPS-132"]:
                 doc = json.loads(original)
                 rows = doc["requirements"]
                 item = next(r for r in rows if r["id"] == rid)
                 if rid == "REQ-OPS-944":
                     rows.remove(item)
+                elif rid == "REQ-ENG-162":
+                    item.pop("decision")
+                elif rid == "REQ-OPS-132":
+                    item.update(status="excluded")
                 else:
                     item.update(status="met", implementation_evidence=["fixture"],
                                 verification_evidence=["fixture"])
