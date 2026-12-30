@@ -18791,6 +18791,8 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_dispatch.rs",
+        "crates/hics-fm-backend-local/src/copy/observe.rs",
         "crates/hics-fm-qt/src/copy_window.rs",
         "crates/hics-fm-backend-local/src/copy.rs",
         "docs/implementation/COPY.md",
@@ -18834,7 +18836,7 @@
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
         "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
       ],
-      "remaining": "F5 normal на ext4 SATA 1038/1009/1035 мс при бюджете 250 мс, 34 синхронизации журнала. На эталоне §3 нужны восемь серий F5 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), в каждой один прогрев и три замера без диагностики."
+      "remaining": "a1b397f6, f5515. F5 normal с прогрессом, 5000 × 4096 байт, NVMe Btrfs, labwc Wayland/OpenGL, медианы 634/635/634/649 мс при бюджете 250 мс. Нужны сокращение критического пути и восемь эталонных серий на Hyprland 0.56.2 (NVMe ext4 и Btrfs × 1920×1080 и 2560×1440 × 1,25 и 1,5), по одному прогреву и три замера."
     },
     {
       "id": "REQ-PERF-173",
