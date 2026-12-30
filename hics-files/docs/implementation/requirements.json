@@ -9965,7 +9965,7 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 77,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/FilterBar.qml",
         "qml/Hics/Files/HicsFileManager.qml"
@@ -9984,9 +9984,16 @@
         "qa/keyboard/split.cpp",
         "qa/keyboard/grouping.cpp",
         "qa/keyboard/equivalence.py",
-        "docs/implementation/audits/fast29-keyboard-actions.md"
-      ],
-      "remaining": "В cf433b карта §13 содержит 95 строк Qt, 30 отдельных маршрутов приложения и выделенный маршрут 71 без исключений. Проверить соответствие всех действий мыши клавиатурным сценариям за пределами карты, включая сигналы статического аудита и динамические меню."
+        "docs/implementation/audits/fast29-keyboard-actions.md",
+        "docs/implementation/audits/fast29-keyboard-plan.md",
+        "qa/keyboard/fileview-pairs.cpp",
+        "qa/keyboard/panel-actions.sh",
+        "docs/implementation/audits/kbd001-view.md",
+        "docs/implementation/audits/kbd001-drop.md",
+        "docs/implementation/audits/kbd001-controls.md",
+        "docs/implementation/audits/kbd001-main.md",
+        "docs/implementation/acceptance/REQ-KBD-001.json"
+      ]
     },
     {
       "id": "REQ-KBD-002",

@@ -61,7 +61,7 @@ CONTROLS = {
                       "consent properties permissions restore conflict purge empty".split()],
     "routes-paste-modes": ["PASS keyboard 28", "PASS keyboard 29", "PASS keyboard 30"],
     "fileview-pairs": ["PASS fileview-pairs pointer", "PASS hovered b preview properties and portal descriptor z",
-                       "PASS fileview-pairs keys", "RESULT selection file:///work/home/b.txt|file:///work/home/z.txt",
+                       "PASS child column properties and return", "PASS fileview-pairs keys", "RESULT selection file:///work/home/b.txt|file:///work/home/z.txt",
                        "RESULT context file:///work/home/z.txt", "RESULT preview file:///work/home/z.txt",
                        "RESULT child file:///work/home/a/child.txt"],
 }
@@ -132,6 +132,11 @@ class Functional(unittest.TestCase):
     def test_missing_conflict_is_not_a_complete_panel_run(self):
         lines = [line for line in CONTROLS["panel-actions"] if "conflict" not in line]
         (self.root / "panel-actions.expected").write_text("\n".join(lines) + "\n")
+        self.invoke(1, "controls")
+
+    def test_missing_child_column_is_not_a_complete_pair(self):
+        lines = [line for line in CONTROLS["fileview-pairs"] if "child column" not in line]
+        (self.root / "fileview-pairs.expected").write_text("\n".join(lines) + "\n")
         self.invoke(1, "controls")
 
     def test_controls(self):

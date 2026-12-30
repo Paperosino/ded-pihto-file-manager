@@ -54,7 +54,7 @@ if [[ ${3:-} == controls ]]; then
     run_suite panel-actions '' "PASS panel "{consent,properties,permissions,restore,conflict,purge,empty}
     run_suite routes paste-modes "PASS keyboard "{28,29,30}
     run_suite fileview-pairs '' 'PASS fileview-pairs pointer' \
-        'PASS hovered b preview properties and portal descriptor z' 'PASS fileview-pairs keys' \
+        'PASS hovered b preview properties and portal descriptor z' 'PASS child column properties and return' 'PASS fileview-pairs keys' \
         'RESULT selection file:///work/home/b.txt|file:///work/home/z.txt' \
         'RESULT context file:///work/home/z.txt' 'RESULT preview file:///work/home/z.txt' \
         'RESULT child file:///work/home/a/child.txt'

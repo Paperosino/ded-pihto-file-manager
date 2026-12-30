@@ -1,0 +1,191 @@
+{
+  "id": "REQ-KBD-001",
+  "schema": 2,
+  "sources": "caa6a20c6eaffe2e1041c8320737c6d0aa77bb4692f1d5fb5efe0311b0e647eb",
+  "requirement": "992394d467e0dbe922e6eaf124f60cbcd6a398cc0a42d41c698070a17733d8f8",
+  "matrix": "769e4022257b3376494994a6f9e08cf0bae34e31e3135203a9ed456ebe000074",
+  "spec": "58157eb29f16a53e65aa6f1461cc2cd7c4d642d01c99066d5080e08c5625a475",
+  "status": "PASS",
+  "mode": "development",
+  "base": "baa536b0bf556fc2dad8732a1e5afae3c669dab2",
+  "binary": "4a43612b1b10e39ff6fe4a1f3241d18927cdc729c03c3af429e5beb2358760a0",
+  "cli": "9fed8807f5cf454193b876853ca81de2c245f2184d7a7d13a09a7d68e77fa80a",
+  "environment": "056d7900b8a78b9ff98d4860ce6d9bc6328baa33faceb8b07cd055f624e1bdaf",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ccb105600b0d38c0781da007e0042191262e42f2029039e710667d0c863b361e"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "88e758630ffaba229e54bf581286059f065b4a29b56cb766e88aef5af3f54597",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7e4ba4141cd45b162a05320228eb8cec0438e7c085b509656c6b75fcecad8214",
+      "cacheKey": "295ba67511f7248a7982b2b131ee384248ed5708ecd9e6e29f554cb5fc1181f0",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6a5655aa01407bba61dbb9a32010bd6cda21345eb7e08188491a181e10d0f285",
+      "cacheKey": "2b8c0ef9be33b2eb849fb85d32325ff11d86c9d9c6ce43554c2efb5641bb7c78",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "55dc2641b68d69cc943273c3149b67579427b389e3fa63f0cd58a241f2c8e256",
+      "cacheKey": "7372c83e7dc8554c50f47041c7eb5b8e33dfca0b78f20e02b1bf95a8a58b7d9e",
+      "reused": false
+    },
+    "script:address-reject": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "91fc22b884e3f953be6f553704b2237684998409ccc078b128b66e54f08b34e0"
+    },
+    "script:address-web": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "794497fc436d2f8868148288a82bfd1368345976d3c612070405aa4c84227a34"
+    },
+    "script:keyboard": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "27c960dd52a26327f133fa18067e10ae809914c25a9cb7cfba6daa321a8fbf83"
+    },
+    "script:keyboard-controls": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ee1e3933e2671c0c80be63162a760c28018d178fbb33afb002f70b6c0c1f370d"
+    },
+    "script:keyboard-extended": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ce2f11f9500507ae7c3df3d1e9515902fc979b3b49d04a456fcc731252e45328"
+    },
+    "script:keyboard-functional": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1551e25a0e0f85434ed867327fc3296ad5e56671f7ed9df8c58e8301b4c6c316"
+    },
+    "script:keyboard-routes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6e24aaf9fd160d1ed9a35ce000ac0bd2c27ae9cb59cf25c3b25a677a15889925"
+    },
+    "script:keyboard-terminal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1c6a1d2062a67cab5fff1a3afbc52e74347bf77601ae61fa65ad272e40cf0f62"
+    },
+    "script:keyboard-workflows": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf19946d8df7c7752bcae7566a8bf890cc82518b0b95e7a7c2aba2b5d31e58c0"
+    },
+    "script:portal-keyboard": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "72025f4558c5875ab4c10429d0e28c06a56fdbe1a469eedf98750b652c6d1a0f"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "588a9dccf13873bfa541da217ad9f81c1a6f45c4a6e31b7c0feafbf89cd0db19",
+      "cacheKey": "d666b2e17867eaa2fb6f4738a811e85b629c8cb7df6ffb431ec3cb30050a4886",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "12ddebd3a88d73d9f8212720991ad8619730e08f854d055dfd8bbdd4e23e859e",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97ad005c6ad644e90efec3bb08c1b1688edf238728d9fa9e44d01a0a5bca3789",
+      "cacheKey": "2ee144d00da186c3c5512b50d748481e3a98f82d6bdfa5b7f41ea99cd1c7840e",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c1f31615a1f3d5b850557da990799a1573937b4afc6b904d721cde9c07d9e656",
+      "cacheKey": "c3b4babd9cec51bd2408d21e984e9a9aaf250434e2fa59d3e6efc7d7915ac330",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "14167384716520e313b919cd5efb733c171f80b13aad7dc6552b5d0f5b4faf2a",
+      "cacheKey": "8c3078561257f2f6d2962ecdc5f1ea161317b6e9e0ff91d3dc54454dfa7c1a4e",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "70ee86b38111036bc330bf002d293d40479325377d1d7136f37d254449f99a48"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4594d9bee54fcc4935ac1a8aaa524f4930968f51b14e20e1452e3e4e663114c1"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ba46f92871adcab92d1df4ae8c8cb2dbb39e96699e51bf9f9705c0e382592c34"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "29a2d284b3ec31e2095f011821a6d169a4fa784ba2cbd83957224c39592abab5"
+    }
+  },
+  "frames": {
+    "COLUMNS": {
+      "path": "COLUMNS/frames/1615276-30.png",
+      "png": "d840e92f462a910e4f6f17d68bfa408abc6ea734ae0b976a6d7353f99d24c03f",
+      "observation": "В итоговом списке выделена folder. На промежуточных кадрах рамка перемещается во вторую колонку на nested, первая остаётся видимой."
+    },
+    "FILTER": {
+      "path": "FILTER/frames/1615374-5.png",
+      "png": "628d1ddeaeb95ac89cf83d3866bdc5beb31542e1cb3dcd6cc6f829994fb1f6b6",
+      "observation": "Фокус обводит пустое поле фильтра по имени, справа видны регистр и выбор режима, под полем три строки."
+    },
+    "KEYS": {
+      "path": "KEYS/frames/1615433-7.png",
+      "png": "4ab8a7105c4f28e73094319d20fc277b2a3777496978b18a47c580d341e74bfc",
+      "observation": "Панель вернулась к списку с folder и двумя файлами, внизу выделено 0 из 3, перекрывающего окна нет."
+    },
+    "PALETTE": {
+      "path": "PALETTE/frames/1615511-26.png",
+      "png": "5b3c97c724cf1c5da8129b0e616baa5d067973bf164d632c4f411fa212b7a092",
+      "observation": "В палитре выделено Дерево с Ctrl+4, поле поиска и кнопка закрытия над списком, нижняя строка частично видна на границе прокрутки."
+    },
+    "QUICKVIEW": {
+      "path": "QUICKVIEW/frames/1615578-22.png",
+      "png": "e67e7ebe6b16caf1e2db6c241edfe0f4d307e36d797a0d474e05ccce75e9c3b8",
+      "observation": "После закрытия выделен file2.txt. В текстовом просмотре виден фокус на Слайдшоу, на ошибке и таймауте остаются кнопки управления."
+    },
+    "STORAGE": {
+      "path": "STORAGE/frames/1615860-48.png",
+      "png": "5caf763311904065c076d76cdb77ada60d77e9f17dfacf0d5e281d7ee8185606",
+      "observation": "В диалоге Сеть и диски видна рамка Test volume, рядом с адресом размещена Отмена, строка ожидания не перекрывает том."
+    },
+    "TREE": {
+      "path": "TREE/frames/1615968-4.png",
+      "png": "6ef02f7bcc5dcd9563213324cb0eba29e91a865d5882f26f599f6d2f73f93f34",
+      "observation": "Рамка курсора на folder без заливки выделения. Внизу виден нулевой счётчик выбора, файлы под папкой не перекрыты."
+    }
+  }
+}
