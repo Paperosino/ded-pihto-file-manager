@@ -464,6 +464,14 @@ impl qobject::FolderModel {
             .and_then(|entry| entry.resolve_uri(self.rust().uri.as_ref()?).ok());
         QString::from(&uri.map(|uri| uri.to_string()).unwrap_or_default())
     }
+    /// Only visible indices cross the bridge. Preview never rewrites the selection.
+    pub fn selected_preview_rows_json(&self) -> QString {
+        let state = self.rust();
+        let mut rows: Vec<_> =
+            state.selection.ids().filter_map(|id| state.row_by_id.get(&id).copied()).collect();
+        rows.sort_unstable();
+        QString::from(&serde_json::json!(rows).to_string())
+    }
     pub fn selected_uris_json(&self) -> QString {
         let Some(parent) = self.rust().uri.as_ref() else {
             return QString::from("[]");

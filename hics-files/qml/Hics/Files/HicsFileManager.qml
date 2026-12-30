@@ -5570,7 +5570,7 @@ ApplicationWindow {
                 onTreeActivationRequested: (uri, name) => window.activateUriWithGesture(
                                                               view.activeDirectoryModel, uri, name,
                                                               false)
-                onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri,
+                onTreeQuickViewRequested: (uri, name, directory) => quickView.showFromView(view, name, uri,
                                                                                       directory)
                 onTreeOpenWithRequested: (uri, name) => window.activateUriWithGesture(
                                                             view.activeDirectoryModel, uri, name,
@@ -5592,7 +5592,7 @@ ApplicationWindow {
                 onQuickViewRequested: row => {
                     const uri = view.activeDirectoryModel.rowUri(row);
                     if (uri.length && !view.activeDirectoryModel.busy)
-                        quickView.showFor(view.activeDirectoryModel.rowName(row), uri,
+                        quickView.showFromView(view, view.activeDirectoryModel.rowName(row), uri,
                                           view.activeDirectoryModel.isDirectoryRow(row));
                 }
                 onPermanentDeleteRequested: window.showPermanentDeleteFor(view)
@@ -5712,7 +5712,7 @@ ApplicationWindow {
                         onTreeActivationRequested: (uri, name) => window.activateUriWithGesture(
                                                                       secondaryView.activeDirectoryModel,
                                                                       uri, name, false)
-                        onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name,
+                        onTreeQuickViewRequested: (uri, name, directory) => quickView.showFromView(secondaryView, name,
                                                                                               uri, directory)
                         onTreeOpenWithRequested: (uri, name) => window.activateUriWithGesture(
                                                                     secondaryView.activeDirectoryModel,
@@ -5748,7 +5748,7 @@ ApplicationWindow {
                         onQuickViewRequested: row => {
                             const uri = secondaryView.activeDirectoryModel.rowUri(row);
                             if (uri.length && !secondaryView.activeDirectoryModel.busy)
-                                quickView.showFor(secondaryView.activeDirectoryModel.rowName(row),
+                                quickView.showFromView(secondaryView, secondaryView.activeDirectoryModel.rowName(row),
                                                   uri, secondaryView.activeDirectoryModel.isDirectoryRow(
                                                       row));
                         }

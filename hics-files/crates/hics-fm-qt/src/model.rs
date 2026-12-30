@@ -502,6 +502,9 @@ pub(crate) mod qobject {
         #[cxx_name = "sourceNamesJson"]
         fn source_names_json(self: &FolderModel, sources_json: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "selectedPreviewRowsJson"]
+        fn selected_preview_rows_json(self: &FolderModel) -> QString;
+        #[qinvokable]
         #[cxx_name = "selectedUrisJson"]
         fn selected_uris_json(self: &FolderModel) -> QString;
         /// Snapshot the given visible rows as `selectSources` expects them: a band hit is a

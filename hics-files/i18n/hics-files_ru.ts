@@ -3622,6 +3622,11 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>QuickView</name>
         <message>
+            <source>Selected %1 of %2 · %3</source>
+            <extracomment>%1 is the current selection position, %2 the selection size, %3 the file name.</extracomment>
+            <translation>Из выбранных %1 из %2 · %3</translation>
+        </message>
+        <message>
             <source>Copy preview image</source>
             <translation>Скопировать изображение предпросмотра</translation>
         </message>

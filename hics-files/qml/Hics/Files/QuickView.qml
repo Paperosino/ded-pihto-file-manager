@@ -19,6 +19,33 @@ Dialog {
                                                                        && returnFocusItem.readyTreeItem.rows.length
                                                                        > 1 : returnFocusItem.activeDirectoryModel.count
                                                                        > 1)
+    property var selectionView: null
+    property string previewIdentity: ""
+    property int lastPosition: 0
+    readonly property var selectedRows: {
+        if (!selectionView)
+            return [];
+        const model = selectionView.activeDirectoryModel;
+        model.selectionRevision;
+        model.count;
+        model.sorting;
+        model.refreshing;
+        if (!selectionView.treeActive)
+            return JSON.parse(model.selectedPreviewRowsJson());
+        const tree = selectionView.readyTreeItem;
+        if (!tree)
+            return [];
+        const selected = new Set(tree.selectedUris);
+        return tree.rows.filter(item => selected.has(item.uri));
+    }
+    readonly property int previewPosition: {
+        if (!selectionView)
+            return -1;
+        if (selectionView.treeActive)
+            return selectedRows.findIndex(item => item.uri === entryUri);
+        return selectedRows.indexOf(selectionView.activeDirectoryModel.rowForIdentity(previewIdentity));
+    }
+    onSelectedRowsChanged: Qt.callLater(reconcilePreview)
     property bool playing: false
     /// The name a screen reader hears: the dialog kind and the file being previewed.
     //: %1 is a displayed file or folder name.
@@ -84,7 +111,57 @@ Dialog {
     /// it. The probe and the accessibility bridge use this instead of reading focus
     /// themselves (REQ-A11Y-016).
     signal a11yOpened(bool focusInside)
+    function showFromView(view, name, uri, directory) {
+        selectionView = view.selectionCount > 1 ? view : null;
+        if (!selectionView) {
+            showFor(name, uri, directory);
+            return;
+        }
+        const index = view.treeActive ? selectedRows.findIndex(item => item.uri === uri) :
+                                       selectedRows.indexOf(view.currentIndex);
+        if (!showSelected(Math.max(0, index)))
+            selectionView = null;
+    }
+    function showSelected(position) {
+        const item = selectedRows[position];
+        if (item === undefined)
+            return false;
+        const model = selectionView.activeDirectoryModel;
+        if (selectionView.treeActive) {
+            if (!model.treeIsSelected(item.uri))
+                return false;
+            showFor(item.name, item.uri, item.directory);
+        } else {
+            const uri = model.rowUri(item);
+            if (!uri.length || !model.isRowSelected(item))
+                return false;
+            previewIdentity = model.rowIdentity(item);
+            showFor(model.rowName(item), uri, model.isDirectoryRow(item));
+        }
+        lastPosition = position;
+        return true;
+    }
+    function reconcilePreview() {
+        if (!selectionView || !opened)
+            return;
+        const model = selectionView.activeDirectoryModel;
+        if (model.busy || model.refreshing || model.sorting)
+            return;
+        if (previewPosition >= 0)
+            lastPosition = previewPosition;
+        else if (!showSelected(Math.min(lastPosition, selectedRows.length - 1)))
+            close();
+    }
     function browseTarget(delta, wrap) {
+        if (selectionView) {
+            const count = selectedRows.length;
+            const model = selectionView.activeDirectoryModel;
+            if (!opened || model.busy || model.refreshing || model.sorting ||
+                    count < 2 || previewPosition < 0)
+                return -1;
+            const next = previewPosition + delta;
+            return wrap ? (next + count) % count : next >= 0 && next < count ? next : -1;
+        }
         const view = returnFocusItem;
         if (!view || !opened || !canBrowse)
             return -1;
@@ -101,6 +178,8 @@ Dialog {
         const next = browseTarget(delta, wrap);
         if (next < 0)
             return false;
+        if (selectionView)
+            return showSelected(next);
         const view = returnFocusItem;
         const model = view.activeDirectoryModel;
         const tree = view.readyTreeItem;
@@ -235,6 +314,8 @@ Dialog {
         stopMedia();
     }
     onClosed: {
+        selectionView = null;
+        previewIdentity = "";
         releaseFolder();
         fullPreviewDelay.stop();
         stopMedia();
@@ -272,7 +353,10 @@ Dialog {
     }
     header: Label {
         objectName: "quickViewHeader"
-        text: quickView.entryName
+        //: %1 is the current selection position, %2 the selection size, %3 the file name.
+        text: quickView.selectionView ? qsTr("Selected %1 of %2 · %3").arg(
+                  quickView.previewPosition + 1).arg(quickView.selectedRows.length).arg(
+                  quickView.entryName) : quickView.entryName
         elide: Text.ElideMiddle
         textFormat: Text.PlainText
         font.pixelSize: Theme.fontLarge
@@ -517,7 +601,7 @@ Dialog {
                 text: quickView.playing ? qsTr("Stop slideshow") : qsTr("Slideshow")
                 compact: externalAction.visible || quickView.width < Theme.scaled(640)
                 checked: quickView.playing
-                enabled: quickView.canBrowse
+                enabled: quickView.selectionView ? quickView.selectedRows.length > 1 : quickView.canBrowse
             }
             ToolbarButton {
                 id: nextButton
