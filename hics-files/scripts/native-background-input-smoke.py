@@ -29,7 +29,7 @@ parser.add_argument('--single-click-open', action='store_true', help='Additional
 parser.add_argument('--view-mode', choices=('list', 'icons'), default='list', help='Projection configured before native pointer delivery')
 parser.add_argument('--split-band', action='store_true', help='Capture a drag across the pane divider in a restored split')
 parser.add_argument('--scroll', type=int, help='Test selection edge scrolling at a configured speed')
-parser.add_argument('--drop', choices=('folder','file','background','cancel','external','external-source','multiple','self','replaced','split'), help='Real Wayland file drag instead of plain clicks')
+parser.add_argument('--drop', choices=('folder','file','return-file','conflict','background','cancel','external','external-source','multiple','self','replaced','split'), help='Real Wayland file drag instead of plain clicks')
 a = parser.parse_args()
 if a.drop and a.single_click_open:
     parser.error('choose a single input scenario')
@@ -48,6 +48,11 @@ home.mkdir(mode=0o700)
 (home / 'folder').mkdir()
 (home / 'file2.txt').write_bytes(b'second file')
 (home / 'file10.txt').write_bytes(b'tenth file')
+moving = a.drop in ('folder', 'multiple', 'split')
+returns = a.drop in ('background', 'self', 'return-file')
+journal = output/'state/hics-fm/undo.jsonl'
+if a.drop == 'conflict':
+    (home/'folder/file2.txt').write_bytes(b'existing')
 if a.scroll:
     config = output/'config/hics-fm'
     config.mkdir(parents=True)
@@ -85,6 +90,7 @@ env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', HOME=str(home),
            HICS_FM_SMOKE_NATIVE_BACKGROUND='1', HICS_FM_NATIVE_INPUT_STATE=str(state_path),
            HICS_FM_NATIVE_SINGLE_CLICK='1' if a.single_click_open else '0',
            HICS_FM_NATIVE_VIEW_MODE=a.view_mode,
+           HICS_FM_NATIVE_MOVE_ROWS='2' if a.drop == 'multiple' else '1' if moving else '0',
            HICS_FM_NATIVE_INPUT_SOCKET=str(control), HICS_FM_SMOKE_OUTPUT=str(output/'frame.png'),
            HICS_FM_NATIVE_SCROLL='1' if a.scroll else '0', HICS_FM_EXPECTED_ROWS='203' if a.scroll else '3', WAYLAND_DEBUG='1',
            LD_LIBRARY_PATH=str(prefix/'lib')+':'+str(prefix/'lib/weston')+':'+qt.library_path,
@@ -94,6 +100,10 @@ if a.qt_input_trace:
         'qt.quick.handler.dispatch', 'qt.quick.pointer', 'qt.quick.pointer.localization',
         'qt.quick.mouse.target', 'qt.quick.mouse', 'qt.quick.handler.tap'))
 modules = list((prefix/'lib/libweston-15').glob('*.so')) + list((prefix/'lib/weston').glob('*.so'))
+# Kiosk hides the receiving surface when a foreign source is mapped.
+shell = 'desktop-shell.so' if a.drop == 'external-source' else 'kiosk-shell.so'
+if a.drop == 'external-source':
+    modules.extend(prefix/'lib/weston'/name for name in ('weston-desktop-shell', 'weston-keyboard'))
 env['WESTON_MODULE_MAP'] = ';'.join(p.name+'='+str(p) for p in modules)
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
 result = dict(status='running', qtInputTrace=a.qt_input_trace, viewMode=a.view_mode, mode='pending-open-cancellation' if a.single_click_open else 'background-selection-clearing',
@@ -130,7 +140,7 @@ try:
     sock.settimeout(2)
     with (output/'session.log').open('w') as log:
         process = subprocess.Popen([str(prefix/'bin/weston'), '--backend=headless', '--renderer=pixman', '--fake-seat',
-            '--shell=kiosk-shell.so', '--width=1100', '--height=760', '--idle-time=0', '--no-config',
+            f'--shell={shell}', '--width=1100', '--height=760', '--idle-time=0', '--no-config',
             '--socket=private-native-background', '--modules='+str(module), '--', str(binary), '--smoke-test'],
             env=env, stdout=log, stderr=log, start_new_session=True)
         ready = wait_state(lambda s: s['selectedCount'] == 0 and s['pendingOpenRow'] < 0)
@@ -186,12 +196,24 @@ try:
             peer = subprocess.Popen([sys.executable, '-B', str(Path(__file__).with_name('native-drop-source.py')), str(output)],
                                     env=dict(env, HICS_NATIVE_SOURCE=str(src)), stdout=log, stderr=log)
             wait_state(lambda s: (output/'mapped').exists())
-            command(f"move {peer.pid} 160 80")
+            # GTK's map signal can precede the compositor's first scene rebuild.
+            def mapped_source(_):
+                fixture_check(peer.poll() is None, invariant='GTK source exited before input')
+                text = f"move {peer.pid} 160 80"
+                sock.sendto(text.encode(), str(control))
+                reply = sock.recv(4096).decode()
+                result['commands'].append(dict(command=text, reply=reply))
+                if reply.startswith("ERROR surface PID not uniquely mapped matches=0 "):
+                    return False
+                fixture_check(reply.startswith("OK "), invariant=reply)
+                return True
+            wait_state(mapped_source)
             command('button 1')
-            command(f"move {peer.pid} 180 90")
+            wait_state(lambda s: (output/'pressed').exists())
+            command(f"move {peer.pid} 220 100")
             wait_state(lambda s: (output/'drag-begin').exists())
             command(f"move {ready['pid']} {ready['rowX']} {ready['rowY']}")
-            wait_state(lambda s: s['dropUri'].endswith('/folder'))
+            wait_state(lambda s: s['dropUri'].endswith('/folder') and not s['dropPending'])
             wait_state(lambda s: (output/'frame.png.drag.png').exists())
             command('button 0')
             wait_state(lambda s: not s['dropUri'] and not s['dropReason'])
@@ -202,10 +224,12 @@ try:
             fixture_check(peer.wait(timeout=4) == 0, invariant='external GTK source failed')
             fixture_check(src.read_bytes() == b'foreign drop source' and src.stat().st_ino == stamp)
         elif a.drop:
-            result.update(mode="wayland-file-drop-"+a.drop, assertions=["native start_drag", "copy-only", "source preserved", "verified disk result"])
+            result.update(mode="wayland-file-drop-"+a.drop, assertions=["native start_drag", "copy-only transport", "same-FS move" if moving else "source preserved", "verified disk result"])
             src = home/'file2.txt'
             dst = home/'folder/file2.txt'
             stamp = src.stat().st_ino
+            second_stamp = (home/'file10.txt').stat().st_ino
+            before = journal.read_bytes() if journal.exists() else b''
             def move(x,y):
                 command(f"move {ready['pid']} {x} {y}")
             x, y = ready['sourceX'], ready['sourceY']
@@ -254,15 +278,22 @@ try:
                 wait_state(lambda s: s['dropUri'].endswith('/folder'))
                 move(200, 30)
                 wait_state(lambda s: not s['dropUri'])
-            elif a.drop in ('file', 'self'):
-                move(x+5,y)
+            elif a.drop == 'file':
+                move(x, y + ready['sourceY'] - ready['rowY'])
                 wait_state(lambda s: bool(s['dropReason']) and not s['dropUri'])
+            elif a.drop in ('self', 'return-file'):
+                move(x+5,y)
+                wait_state(lambda s: s['dropReturning'] and not s['dropReason'])
             elif a.drop == 'background':
                 move(ready['backgroundX'],ready['backgroundY']-140)
                 wait_state(lambda s: s['dropUri'].endswith('/home'))
             else:
                 move(ready['rowX'],ready['rowY'])
                 wait_state(lambda s: s['dropUri'].endswith('/folder'))
+            if returns:
+                wait_state(lambda s: s['dropReturning'] and not s['dropReason'])
+            if a.drop in ('folder', 'multiple', 'conflict'):
+                wait_state(lambda s: s['dropMode'] == 'move' and not s['dropPending'])
             if a.drop == 'replaced':
                 (home/'folder').rename(output/'original-folder')
                 (home/'folder').mkdir()
@@ -276,14 +307,33 @@ try:
             if a.drop == 'external':
                 fixture_check(peer.wait(timeout=4)==0, invariant='external receiver failed')
                 fixture_check((output/'received').read_bytes().splitlines(), '==', [src.as_uri().encode()])
-            if a.drop in ('folder','multiple','split'):
+            if returns or a.drop == 'cancel':
+                final = wait_state(lambda s: not s['dropPending'] and s['pasteJobsIdle'] and not s['dropUri'])
+                fixture_check(not final['lastDropReason'] and not final['pasteError'] and not final['anyModalOpen'])
+                fixture_check(final['dropSerial'], '==', ready['dropSerial'])
+                fixture_check(not final['lastDropGate'] and not final['pendingTransfer'])
+                fixture_check(journal.read_bytes() if journal.exists() else b'', '==', before)
+            if a.drop == 'conflict':
+                wait_state(lambda s: s['dropSerial'] > ready['dropSerial'] and
+                           (s['pasteError'] or s['anyModalOpen']))
+                fixture_check(dst.read_bytes(), '==', b'existing')
+            if moving:
                 wait_state(lambda s: dst.is_file() and dst.read_bytes() == b'second file')
                 if a.drop=='multiple':
                     second = home/'folder/file10.txt'
                     wait_state(lambda s: second.is_file() and second.read_bytes()==b'tenth file')
-                    fixture_check(second.stat().st_ino, '!=', (home/'file10.txt').stat().st_ino)
-                fixture_check(dst.stat().st_ino, '!=', stamp)
-            fixture_check(src.read_bytes()==b'second file' and src.stat().st_ino==stamp)
+                    fixture_check(second.stat().st_ino, '==', second_stamp)
+                    fixture_check(not (home/'file10.txt').exists())
+                fixture_check(dst.stat().st_ino, '==', stamp)
+                wait_state(lambda s: s['pasteJobsIdle'] and s['lastDropGate'].get('mode') == 'move'
+                           and s['visibleRows'] == (1 if a.drop == 'multiple' else 2)
+                           and not src.exists() and journal.exists())
+                records = [json.loads(line) for line in journal.read_bytes()[len(before):].splitlines()]
+                committed = {r['op'] for r in records if r['k'] == 'op.commit'}
+                fixture_check(any(r['k'] == 'step.done' and r['op'] in committed
+                                  and r.get('created') == dst.as_uri() for r in records))
+            else:
+                fixture_check(src.read_bytes()==b'second file' and src.stat().st_ino==stamp)
         else:
             command(f"move {ready['pid']} {ready['rowX']} {ready['rowY']}")
             command('button 1')
@@ -319,15 +369,20 @@ try:
         if a.drop == 'external-source':
             fixture_check((output/'drag-end').exists(), invariant='GTK drag source did not complete')
             fixture_check('.receive("text/uri-list",' in text, invariant='product did not request the GTK URI list')
-        fixture_check(sorted(p.name for p in home.iterdir()), '==', ['file10.txt','file2.txt','folder'])
-        fixture_check(sorted(p.name for p in (home/'folder').iterdir()), '==', ['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop in ('folder','split') else ['foreign-drop.txt'] if a.drop=='external-source' else [])
+        expected_home = ['folder'] if a.drop == 'multiple' else ['file10.txt','folder'] if moving else ['file10.txt','file2.txt','folder']
+        fixture_check(sorted(p.name for p in home.iterdir()), '==', expected_home)
+        fixture_check(sorted(p.name for p in (home/'folder').iterdir()), '==', ['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop in ('folder','split','conflict') else ['foreign-drop.txt'] if a.drop=='external-source' else [])
         if a.drop == 'replaced':
             fixture_check(not list((output/'original-folder').iterdir()))
         if a.drop == 'external-source':
             fixture_check(src.stat().st_ino==stamp and src.read_bytes()==b'foreign drop source')
+        elif moving:
+            fixture_check(not src.exists() and dst.stat().st_ino == stamp)
         else:
             fixture_check(src.stat().st_ino==stamp and src.read_bytes()==b'second file')
-        fixture_check((home/'file10.txt').read_bytes(), '==', b'tenth file')
+        if returns or a.drop == 'cancel':
+            fixture_check(journal.read_bytes() if journal.exists() else b'', '==', before)
+        fixture_check((home/('folder/file10.txt' if a.drop=='multiple' else 'file10.txt')).read_bytes(), '==', b'tenth file')
         print("PASS native Wayland drag", a.drop, a.view_mode)
     elif a.single_click_open:
         print('PASS: actual root received native row click, background cancelled observed pending open and cleared selection')

@@ -101,47 +101,125 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
         urls.append(QUrl(entry.toMap().value("uri").toString()));
       mime.setUrls(urls);
       check(!urls.isEmpty(), "offer");
-      for (int row : {-1, rows == "[1]" ? 1 : 0}) {
-        if (scenario == 2 && row >= 0)
-          continue;
-        QPoint pos(area->width() / 2, area->height() - 20);
-        if (row >= 0) {
-          pos = eval(QString("viewport.itemAtIndex(%1).mapToItem(null, 40, 12)")
+      for (bool fast : {true, false}) {
+        for (int row : {-1, rows == "[1]" ? 1 : 0}) {
+          if (scenario == 2 && row >= 0)
+            continue;
+          QPoint pos(area->width() / 2, area->height() - 20);
+          if (row >= 0) {
+            pos =
+                eval(QString("viewport.itemAtIndex(%1).mapToItem(null, 40, 12)")
                          .arg(row))
                     .toPoint();
-        }
-        if (row < 0)
-          pos = area->mapToScene(pos).toPoint();
-        QDragEnterEvent enter(pos, Qt::CopyAction, &mime, Qt::LeftButton,
+          }
+          if (row < 0)
+            pos = area->mapToScene(pos).toPoint();
+          QDragEnterEvent enter(pos, Qt::CopyAction, &mime, Qt::LeftButton,
+                                Qt::NoModifier);
+          QCoreApplication::sendEvent(w, &enter);
+          QDragMoveEvent move(pos, Qt::CopyAction, &mime, Qt::LeftButton,
                               Qt::NoModifier);
-        QCoreApplication::sendEvent(w, &enter);
-        QDragMoveEvent move(pos, Qt::CopyAction, &mime, Qt::LeftButton,
-                            Qt::NoModifier);
-        QCoreApplication::sendEvent(w, &move);
-        check(QTest::qWaitFor(
-                  [&] { return !area->property("pending").toBool(); }),
-              "inspection");
-        fprintf(
-            stderr, "row=%d at=%d,%d state=%s\n", row, pos.x(), pos.y(),
-            qPrintable(eval("JSON.stringify([host.otherModalOpen,folder.busy,"
-                            "folder.refreshing,rowIndex,ordinaryDrag,returning,"
-                            "reason,destination,host.dragCopyOnly])")
-                           .toString()));
-        check(area->property("returning").toBool() &&
-                  area->property("rowIndex").toInt() == row,
-              "hit");
-        QDropEvent drop(pos, Qt::CopyAction, &mime, Qt::LeftButton,
-                        Qt::NoModifier);
-        QCoreApplication::sendEvent(w, &drop);
-        check(!drop.isAccepted() &&
-                  w->property("dropSerial").toInt() == serial &&
-                  area->property("lastReason").toString().isEmpty() &&
-                  area->property("destination").toString().isEmpty() &&
-                  !area->property("returning").toBool(),
-              "no job or feedback");
+          QCoreApplication::sendEvent(w, &move);
+          if (!fast) {
+            check(QTest::qWaitFor(
+                      [&] { return !area->property("pending").toBool(); }),
+                  "inspection");
+            fprintf(
+                stderr, "row=%d at=%d,%d state=%s\n", row, pos.x(), pos.y(),
+                qPrintable(
+                    eval("JSON.stringify([host.otherModalOpen,folder.busy,"
+                         "folder.refreshing,rowIndex,ordinaryDrag,returning,"
+                         "reason,destination,host.dragCopyOnly])")
+                        .toString()));
+            check(area->property("returning").toBool() &&
+                      area->property("rowIndex").toInt() == row,
+                  "hit");
+          } else {
+            check(area->property("pending").toBool() &&
+                      area->property("rowIndex").toInt() == row,
+                  "release precedes callback");
+          }
+          QDropEvent drop(pos, Qt::CopyAction, &mime, Qt::LeftButton,
+                          Qt::NoModifier);
+          QCoreApplication::sendEvent(w, &drop);
+          if (fast) {
+            check(area->property("releasedUri").toString().size() > 0,
+                  "retain inspection");
+            check(QTest::qWaitFor([&] {
+                    return area->property("releasedUri").toString().isEmpty();
+                  }),
+                  "finish released inspection");
+          }
+          check(!drop.isAccepted() &&
+                    w->property("dropSerial").toInt() == serial &&
+                    area->property("lastReason").toString().isEmpty() &&
+                    area->property("destination").toString().isEmpty() &&
+                    !area->property("returning").toBool(),
+                "no job or feedback");
+        }
       }
     }
   }
+  // Navigate the second pane away, then hover over a namesake, a folder
+  // and the background using a real source snapshot from the first pane.
+  eval("host.draggingUris = null");
+  check(eval("folder.openDirectory('/work/other')").toBool(),
+        "open foreign pane");
+  check(QTest::qWaitFor([&] {
+          return eval("folder.count===9 && !folder.busy && !folder.refreshing "
+                      "&& !!viewport.itemAtIndex(1)")
+              .toBool();
+        }),
+        "foreign pane listing");
+  QString frozen;
+  check(QMetaObject::invokeMethod(model, "sourcesSnapshotForRows",
+                                  Q_RETURN_ARG(QString, frozen),
+                                  Q_ARG(QString, QString("[1]"))) &&
+            frozen.contains("file:///work/home/file"),
+        "original pane still supplies file");
+  w->setProperty("dragSnapshot", frozen);
+  eval("host.draggingUris = new Set(['file:///work/home/file'])");
+  QMimeData mime;
+  mime.setUrls({QUrl("file:///work/home/file")});
+  auto rowPoint = [&](int n) {
+    return eval(
+               QString("viewport.itemAtIndex(%1).mapToItem(null,40,12)").arg(n))
+        .toPoint();
+  };
+  QDragEnterEvent enter(rowPoint(1), Qt::CopyAction, &mime, Qt::LeftButton,
+                        Qt::NoModifier);
+  QCoreApplication::sendEvent(w, &enter);
+  for (int row : {1, 0, -1}) {
+    const auto pt =
+        row < 0 ? area->mapToScene(QPointF(64, area->height() - 10)).toPoint()
+                : rowPoint(row);
+    QDragMoveEvent move(pt, Qt::CopyAction, &mime, Qt::LeftButton,
+                        Qt::NoModifier);
+    QCoreApplication::sendEvent(w, &move);
+    check(QTest::qWaitFor([&] { return !area->property("pending").toBool(); }),
+          "foreign inspection");
+    if (row == 1) {
+      check(eval("folder.rowUri(1)==='file:///work/other/file' && !!reason && "
+                 "!destination && !returning")
+                .toBool(),
+            "foreign file unavailable before release");
+    } else {
+      const auto expected =
+          row < 0 ? "file:///work/other" : "file:///work/other/nested";
+      check(area->property("destination").toString() == expected &&
+                eval("!reason && !returning && mode==='move' && !!capture && "
+                     "!!observed")
+                    .toBool(),
+            "folder and background preview move");
+    }
+  }
+  QDragLeaveEvent leave;
+  QCoreApplication::sendEvent(w, &leave);
+  check(eval("!destination && !reason && !lastReason && !containsDrag")
+                .toBool() &&
+            w->property("dropSerial").toInt() == serial,
+        "leave without mutation");
+  fprintf(stderr, "PASS peer namesake, nested folder, background, leave\n");
   fprintf(stderr,
           "PASS internal return split alias single file, folder, group on "
           "background and own row\n");

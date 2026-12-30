@@ -11,7 +11,9 @@ export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
 probe=qa/experience/return-drop.cpp
 options=()
-mkdir "$base/home/folder"
+mkdir "$base/home/folder" "$base/other" "$base/other/nested"
+printf 'foreign' > "$base/other/file"
+touch "$base/other"/z{1..7}
 mkdir "$base/alias"
 printf 'keep' > "$base/home/file"
 before=$(stat -c '%d:%i:%s:%y:%z' "$base/home/"{folder,file})
@@ -32,3 +34,6 @@ grep '^PASS internal return' "$base/preview.log"
 test "$before" = "$(stat -c '%d:%i:%s:%y:%z' "$base/home/"{folder,file})"
 test "$(cat "$base/home/file")" = keep
 test "$(find "$base/home" -mindepth 1 | wc -l)" = 2
+grep '^PASS peer namesake' "$base/preview.log"
+test "$(cat "$base/other/file")" = foreign
+test ! -s "$base/state/hics-fm/undo.jsonl"

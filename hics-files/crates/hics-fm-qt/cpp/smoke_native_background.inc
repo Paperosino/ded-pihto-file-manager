@@ -41,7 +41,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
         return;
     }
     const bool scrolling = qEnvironmentVariableIntValue("HICS_FM_NATIVE_SCROLL") == 1;
-    if (view && viewport && projection && projection->rowCount() == (scrolling ? 203 : 3) && !model->property("busy").toBool() && window->isExposed()) {
+    // A real move removes exactly the requested entries from the source.
+    // Keep reporting until the model and the transfer queue have both settled.
+    const int moved = qEnvironmentVariableIntValue("HICS_FM_NATIVE_MOVE_ROWS");
+    const int rows = projection ? projection->rowCount() : -1;
+    const bool afterMove = !scrolling && (moved == 1 || moved == 2)
+        && root->property("dropSerial").toInt() > 0 && rows == 3 - moved;
+    if (view && viewport && (rows == (scrolling ? 203 : 3) || afterMove)
+        && !model->property("busy").toBool() && window->isExposed()) {
         static bool connected = false;
         if (!connected) {
             connected = true;
@@ -105,6 +112,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 {"bandActive", view->property("bandActive").toBool()},
                 {"gapY", rowItem->mapToScene(QPointF(0, rowItem->height()+1)).y()},
                 {"sourceX",source.x()}, {"sourceY",source.y()},
+                {"visibleRows",rows},
+                {"dropSerial",root->property("dropSerial").toInt()},
+                {"dropReturning",receiver && receiver->property("returning").toBool()},
+                {"dropPending",receiver && (receiver->property("pending").toBool()
+                    || !receiver->property("releasedUri").toString().isEmpty())},
+                {"dropMode",receiver ? receiver->property("mode").toString() : QString()},
                 {"dropUri",receiver ? receiver->property("destination").toString() : QString()},
                 {"dropReason",receiver ? receiver->property("reason").toString() : QString()},
                 {"lastDropRaw",receiver ? receiver->property("lastRaw").toString() : QString()},

@@ -20,7 +20,7 @@ var folder={canonicalLocation:()=>"file:///A",rowUri:()=>row,rowIdentity:()=>"id
 var ownerView={transferProblem:()=>errors++},event={x:1,y:1,supportedActions:7,
     formats:[],getDataAsString:()=>offered,accept:()=>acks++};
 var viewport={indexAt:()=>row?0:-1,itemAtIndex:()=>({mapToItem:()=>({x:0,y:0})})};
-var jobs=0,errors=0,acks=0,invalidated=false,portalDrag=false,cut=false;
+var releasedUri="",jobs=0,errors=0,acks=0,invalidated=false,portalDrag=false,cut=false;
 function expect(ok, label) { if (!ok) throw Error(label); }
 function setup(uri) { clearTarget(); row=uri; locate(event); }
 """
@@ -33,6 +33,29 @@ for (const uri of ["",own]) {
     release(event);
     expect(!destination && !returning && !reason && !jobs && !acks && !errors, "silent return");
 }
+setup(own);
+const early = destination;
+release(event);
+expect(early && releasedUri===early && !destination && !errors, "retain only inspection");
+checked("file:///wrong","",false,"",false,true);
+expect(releasedUri===early,"ignore stale target");
+checked(early,"",false,"",false,true);
+expect(!releasedUri && !errors && !acks && !jobs,"early return without mutation");
+setup(child);
+const refused = destination;
+release(event);
+checked(refused,"",false,"",false,false);
+expect(errors===1 && !jobs && !acks && lastReason,"unverified drop remains refused");
+errors=0;
+setup("");
+checked(destination,"target",false,"",false,false);
+expect(invalidated && reason.includes("file list") && !destination,"unsupported source");
+const unsupported = reason;
+invalidated=false;
+folder.busy=true;
+setup("");
+expect(reason && reason!==unsupported && !pending,"busy target has distinct feedback");
+folder.busy=false;
 setup(other);
 expect(reason && !pending, "foreign file with the same basename is unavailable before release");
 setup(child);

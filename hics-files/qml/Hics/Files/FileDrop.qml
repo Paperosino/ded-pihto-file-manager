@@ -15,6 +15,7 @@ DropArea {
     property string observed: ""
     property bool ordinaryDrag: false
     property bool returning: false
+    property string releasedUri: ""
     property bool ownRow: false
     property bool sameDevice: false
     property int allowedActions: 0
@@ -63,7 +64,7 @@ DropArea {
     }
     function clearTarget() {
         stopHold();
-        if (host && host.dropReceiver === target)
+        if (!releasedUri && host && host.dropReceiver === target)
             host.inspectDrop(null, "");
         destination = "";
         identity = "";
@@ -83,6 +84,19 @@ DropArea {
         reason = message;
     }
     function checked(uri, snapshot, readOnly, sources, same, unchanged) {
+        // An early release is never a deferred write. Complete only the
+        // pending identity check, so a genuine refusal is still explained.
+        if (releasedUri && uri === releasedUri) {
+            releasedUri = "";
+            if (host.dropReceiver === target)
+                host.dropReceiver = null;
+            if (!unchanged) {
+                lastReason = readOnly ? qsTr("Read-only folder") : qsTr(
+                                           "The destination is unavailable.");
+                ownerView.transferProblem(lastReason);
+            }
+            return;
+        }
         if (uri !== destination || !pending)
             return;
         pending = false;
@@ -99,6 +113,9 @@ DropArea {
             invalidated = true;
             rejectTarget(readOnly ? qsTr("Read-only folder") : qsTr(
                                         "The destination is unavailable."));
+        } else if (!sources && !portalDrag && offered && !Format.webDrop(offered).length) {
+            invalidated = true;
+            rejectTarget(qsTr("Cannot copy this file list here. Use local files and a different folder."));
         } else {
             capture = snapshot;
             observed = sources;
@@ -271,8 +288,10 @@ DropArea {
         const shown = mode;
         locate(drop);
         drop.accepted = false;
-        if (returning && ordinaryDrag && previous === destination && pinned === identity
+        if ((returning || pending) && ordinaryDrag && previous === destination && pinned === identity
                 && offered === drop.getDataAsString("text/uri-list")) {
+            if (pending)
+                releasedUri = destination;
             leaveTree();
             clearTarget();
             lastReason = "";

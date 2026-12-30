@@ -836,6 +836,8 @@ ApplicationWindow {
         window.announceOpened(qsTr("Download in browser"), false);
     }
     function inspectDrop(receiver, uri) {
+        if (dropReceiver && dropReceiver.releasedUri)
+            dropReceiver.releasedUri = "";
         dropReceiver = receiver;
         if (receiver?.ordinaryDrag)
             pasteJob.inspectDragReturn(uri, receiver.offered, dragSnapshot);
