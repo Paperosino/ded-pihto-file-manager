@@ -32,6 +32,7 @@ public:
     Q_INVOKABLE bool openWebDrop(const QString& raw) const;
     Q_INVOKABLE bool dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink);
     Q_INVOKABLE bool dragTab(QObject* owner, const QString& uri, const QColor& surface, const QColor& ink);
+    Q_INVOKABLE void copyPlainPath(const QString& path) const;
     Q_INVOKABLE bool copyTab(QObject* owner, const QString& uri);
     Q_INVOKABLE bool pasteTab(QObject* owner);
     Q_INVOKABLE void observeDragWindow(QObject* window);

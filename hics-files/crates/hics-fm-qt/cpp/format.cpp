@@ -1,5 +1,6 @@
 #include <QKeySequence>
 #include "format.h"
+#include "filename_clipboard_reader.h"
 #include <QFontMetricsF>
 #include <QTextBoundaryFinder>
 #include "relative_time.h"
@@ -432,6 +433,11 @@ QString FormatHelper::displayName(const QString& value) const
         clean += c;
     }
     return clean.isEmpty() ? clean : QChar(0x2068) + clean + QChar(0x2069);
+}
+
+void FormatHelper::copyPlainPath(const QString& path) const
+{
+    if (!path.isEmpty()) hics::FilenameClipboardReader::publishText(path);
 }
 
 QString FormatHelper::displayPath(const QString& value) const

@@ -37,6 +37,44 @@ Dialog {
             return [];
         }
     }
+    // Compare components once per listing, independently of filter and order.
+    readonly property var pathHints: {
+        const groups = new Map();
+        const hints = new Map();
+        for (const entry of entries) {
+            const parts = entry.original.split("/");
+            const leaf = parts[parts.length - 1];
+            if (!groups.has(leaf))
+                groups.set(leaf, []);
+            groups.get(leaf).push({key: entry.key, parts});
+        }
+        for (const group of groups.values()) {
+            if (group.length < 2)
+                continue;
+            const first = group[0].parts;
+            let prefix = first.length;
+            let suffix = first.length;
+            for (const item of group) {
+                const parts = item.parts;
+                let i = 0;
+                while (i < prefix && first[i] === parts[i])
+                    ++i;
+                prefix = i;
+                i = 0;
+                while (i < suffix && first[first.length - i - 1] === parts[parts.length - i - 1])
+                    ++i;
+                suffix = i;
+            }
+            if (prefix === first.length && suffix === first.length)
+                continue;
+            for (const item of group) {
+                const end = item.parts.length - suffix;
+                const start = Math.min(prefix, end);
+                hints.set(item.key, item.parts.slice(start, end).join("/") || item.parts[end - 1] || "/");
+            }
+        }
+        return hints;
+    }
     property bool newestFirst: true
     // DeletionDate is a local wall clock. Do not shift it through a time zone
     // or substitute mtime when the trash record is missing or malformed.
@@ -174,6 +212,7 @@ Dialog {
     property int removedIndex: -1
     /// Signal payload: the entry name to restore.
     signal openOriginal(string original)
+
     function findVisualItem(item, name) {
         if (!item)
             return null;
@@ -643,9 +682,21 @@ Dialog {
                                 font.family: Theme.fontFamily
                             }
                             Label {
+                                objectName: "trashHint-" + row.index
+                                visible: text.length > 0
+                                text: Format.displayPath(panel.pathHints.get(row.modelData.key) || "")
+                                color: Theme.primary
+                                font.bold: true
+                                font.pixelSize: Theme.fontSmall
+                                wrapMode: Text.Wrap
+                                Layout.fillWidth: true
+                                textFormat: Text.PlainText
+                            }
+                            Label {
+                                objectName: "trashPath-" + row.index
                                 text: Format.displayPath(row.modelData.original)
                                 color: Theme.mOnSurfaceVariant
-                                elide: Text.ElideMiddle
+                                wrapMode: Text.Wrap
                                 Layout.fillWidth: true
                                 font.pixelSize: Theme.fontSmall
                                 textFormat: Text.PlainText
@@ -680,6 +731,14 @@ Dialog {
                                 Layout.fillWidth: true
                                 font.pixelSize: Theme.fontSmall
                             }
+                        }
+                        ToolbarButton {
+                            onClicked: Format.copyPlainPath(row.modelData.original)
+                            objectName: "trashCopyPath-" + row.index
+                            symbol: "content_copy"
+                            text: qsTranslate("StorageDialog", "Copy path")
+                            Accessible.description: Format.displayPath(row.modelData.original)
+                            compact: true
                         }
                         ToolbarButton {
                             onClicked: {
