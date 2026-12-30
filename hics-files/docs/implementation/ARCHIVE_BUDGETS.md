@@ -8,7 +8,7 @@
 
 Из `hics-files` на выделенном Linux-стенде с обычными зависимостями CLI нужны
 Python 3.11+, GNU cp, findmnt, fincore, 7z, bubblewrap, рабочие FUSE3 и
-fusermount3. В TMPDIR требуется не менее 16 ГиБ свободного места на ext4
+fusermount3. В каталоге измерения /var/tmp/dpfm/ext4 требуется не менее 16 ГиБ свободного места на ext4
 напрямую на NVMe. Запускать обычным пользователем. Стенд с другим устройством
 или ФС даёт диагностические числа и ненулевой код. Временный каталог стенда
 и /var/tmp для штатного декодера должны находиться на диске.
@@ -20,7 +20,10 @@ mkdir -p "$TMPDIR"
 python3 -B scripts/test-archive-budgets.py
 cargo build --offline --locked --release -p hics-fm-cli --bin hics-fm-cli
 cargo build --offline --locked --release -p hics-fm-backend-local --example hics-fm-bench
-"$CARGO_TARGET_DIR/release/examples/hics-fm-bench" archive > "$TMPDIR/archive.json"
+report=$(mktemp "$TMPDIR/archive-XXXXXXXX.json")
+echo "$report"
+TMPDIR=/var/tmp/dpfm/ext4 flock /var/tmp/dpfm/qa.lock \
+  "$CARGO_TARGET_DIR/release/examples/hics-fm-bench" archive > "$report"
 ```
 
 [Workflow](../../../.github/workflows/files-archive-budgets.yml) запускается
@@ -42,7 +45,7 @@ cargo build --offline --locked --release -p hics-fm-backend-local --example hics
 ненулевом коде бенчмарка. Её можно повторить отдельно.
 
 ```bash
-python3 -B scripts/check-archive-budgets.py "$TMPDIR/archive.json"
+python3 -B scripts/check-archive-budgets.py "$report"
 ```
 
 Команда заново вычисляет 13 пределов по §12.1, в том числе оба множителя
@@ -277,3 +280,28 @@ SHA-256 release
 ноль зарегистрированных раннеров репозитория. Для завершения требуется
 hics-performance на NVMe/ext4 с FUSE и запуск workflow с публикацией
 JSON и JUnit одной попытки. Локальные результаты в CI не публиковались.
+
+## 30 декабря · 0f7e4f40, проверка извлечения отдельно от создания больших архивов
+
+[Измерения и хеши release](audits/archive-extraction-0f7e4f40.json).
+Rust 1.99, ext4 SATA, те же флаги сборки и проверка байтов каждого файла.
+Код CLI и бенчмарка совпадает с указанной ревизией. Изменения Qt в
+рабочем дереве не входят в эти цели. Локальные журналы arc5445–5448
+в /mnt/SSD200/recovery.lKF5Eb2k. Двенадцать тестов валидатора прошли.
+
+* arc5445. Один прогрев и пять перемешанных раундов на одних входах.
+  Медианы для 4 МиБ в мс — store 16,34, deflate 20,16, LZMA 23,29.
+  Запись такого же блока во временный файл с fsync заняла 10,12 мс.
+* arc5446. Три последовательных вызова extraction_cases с новыми
+  каталогами. Распаковка 10 000 файлов заняла 965, 19 898 и 2 655 мс.
+  Store занял 17, 980 и 941 мс. В двух медленных запусках store на
+  фазу write пришлось 976 и 937 мс. Открытие в обоих заняло менее 5 мс.
+* arc5447 и arc5448. При чередовании с отдельной записью и strace
+  задержка порядка 700 мс не воспроизвелась. В трёх раундах arc5448
+  fsync контрольного файла занял 24–26 мс. Store вышел за предел 25 мс
+  в двух раундах, 10 000 файлов уложились во всех трёх (980–988 мс).
+  Нельзя приписывать задержку конкретному системному вызову без трассы
+  медленного прогона. Удалять синхронизации оснований нет.
+
+Серии не объединяются в нормативный результат. Прежний отказ полного
+прогона остаётся в силе. Нужен запуск на NVMe ext4 в hics-performance.
