@@ -11,7 +11,7 @@
   {"id": "H10", "priority": "P1", "status": "met", "sha": "bab800553daa43633841a682ca7b89cb80456bea", "evidence": "trash-batch.md"},
   {"id": "H11", "priority": "P1", "status": "met", "sha": "838f6ff5e7e08cc1f4f96759127546378824eaea", "evidence": "trash-path.md"},
   {"id": "H12", "priority": "P0", "status": "met", "sha": "2016e0a08100b95e68d0984f36a9a235f59eef69", "evidence": "quick-boundaries.md"},
-  {"id": "H13", "priority": "P0", "status": "unassessed"},
+  {"id": "H13", "priority": "P0", "status": "met", "sha": "bf758f8b3e79bd1110c7f88ee117ebe36d5ee77f", "evidence": "quick-selection.md"},
   {"id": "H14", "priority": "P1", "status": "unassessed"},
   {"id": "H15", "priority": "P1", "status": "unassessed"},
   {"id": "H16", "priority": "P1", "status": "unassessed"},
