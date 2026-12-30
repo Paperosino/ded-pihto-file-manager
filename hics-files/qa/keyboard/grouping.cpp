@@ -114,6 +114,31 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
   closed(2);
   if (order() != "d.jpg c.jpg b.txt a.txt")
     fail("group menu ordering");
+  // REQ-KBD-001. Reach the actual strip without assigning focus in the probe.
+  auto fold = [&](const char *name, const QString &expected) {
+    auto *button = view->findChild<QQuickItem *>(name);
+    if (!button || !QTest::qWaitFor([&] {
+          return button->isVisible() && button->isEnabled();
+        }))
+      fail(name);
+    for (int n = 0; n < 128 && !button->hasActiveFocus(); ++n) {
+      QTest::keyClick(w, Qt::Key_Tab);
+      QCoreApplication::processEvents();
+    }
+    if (!button->hasActiveFocus())
+      fail("Tab did not reach group action");
+    QTest::keyClick(w, Qt::Key_Space);
+    if (!QTest::qWaitFor([&] { return order() == expected; }))
+      fail("group contents after Space");
+  };
+  fold("collapseGroup", "b.txt a.txt");
+  fold("collapseGroup", "");
+  fold("expandGroup", "b.txt a.txt");
+  fold("expandGroup", "d.jpg c.jpg b.txt a.txt");
+  QTest::keyClick(w, Qt::Key_Tab);
+  if (!w->activeFocusItem() || !w->activeFocusItem()->isVisible())
+    fail("focus lost after restoring groups");
+  fprintf(stderr, "PASS keyboard group fold and LIFO restore\n");
   fprintf(stderr, "PASS grouping shortcut context cancel extension focus\n");
   fprintf(stderr, "PASS grouping ten criteria and independent size order\n");
   qApp->quit();
