@@ -15,3 +15,21 @@
 
 Не запускался исключённый владельцем профиль many-large. Никакой локальный
 результат в этой таблице не заменяет требуемую публикацию или внешний вердикт.
+
+## TEST-120 · завершение попытки от 29 декабря
+
+При повторной сверке 30 декабря [попытка 1](https://github.com/Paperosino/ded-pihto-file-manager/actions/runs/52480592938)
+на fcd6fc10 завершилась cancelled. У всех четырёх compatibility runner_id=0,
+список steps пуст, completed_at=2026-12-30T08:20:23Z. Единственный архив
+files-nightly-verify-1-0-junit-pzgUFAtT11LR содержит result.xml с tests=1,
+failures=1 для verify. Отказал шаг Require all 24 systems from this workflow
+attempt. Это отказ сводки при отсутствии гостевых результатов. Ни одна
+конфигурация не запускалась.
+
+В [следующей попытке](https://github.com/Paperosino/ded-pihto-file-manager/actions/runs/52706914994)
+на cb5d2630 четыре задания queued с runner_id=0. В API репозитория
+actions/runners total_count=0. Для каждого задания нужны self-hosted,
+linux, files-nightly и соответствующая метка agent-1…4. Workflow и скрипты
+nightly с cb5d2630 до 29961c20 не менялись. Код приложения изменился.
+Для итогового решения нужна одна полная плановая попытка на принимаемой
+ревизии. Объединять квитанции разных запусков нельзя.
