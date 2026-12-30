@@ -17721,7 +17721,7 @@
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
         "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
       ],
-      "remaining": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс. Не подтверждён пофайловый путь на реальных FAT/NTFS, сети и зависшем томе."
+      "remaining": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс."
     },
     {
       "id": "REQ-OPS-133",

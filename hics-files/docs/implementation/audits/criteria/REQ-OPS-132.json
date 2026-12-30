@@ -240,8 +240,8 @@
     {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
-      "reason": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс. Не подтверждён пофайловый путь на реальных FAT/NTFS, сети и зависшем томе.",
-      "observed": "copy220 release verify ×3, SATA ext4 242,11 мс, cp 161,83 мс. copy221 NVMe Btrfs ×1 227,28 мс, cp 137,77 мс. 79 окон без fallback. См. BATCH_COPY_MEASUREMENTS.md.",
+      "reason": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс.",
+      "observed": "copy220 release verify ×3, SATA ext4 242,11 мс, cp 161,83 мс. copy221 NVMe Btrfs ×1 227,28 мс, cp 137,77 мс. 79 окон без fallback. См. BATCH_COPY_MEASUREMENTS.md. copy226-fat и copy227, KVM 6.18.68, подтверждены vfat и ntfs3, пофайловый прогресс на NFS, отказ от окна при остановленном nfsd, отмена и таймаут.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
       "probes": [
@@ -251,7 +251,8 @@
         "gui:COPY",
         "script:slow-copy",
         "script:copy-perf",
-        "script:batch-trace"
+        "script:batch-trace",
+        "script:cancel-nfs"
       ]
     },
     {

@@ -20,7 +20,7 @@ base=/var/tmp/dpfm
 [[ $EUID != 0 && ${TMPDIR:-} == "$base/tmp" && -O $base && -O $TMPDIR &&
    $(realpath -e "$TMPDIR") == "$TMPDIR" && $(findmnt -no FSTYPE -T "$TMPDIR") == btrfs &&
    -r /dev/kvm && -w /dev/kvm && ! -L $base/qa.lock ]]
-for tool in mkfs.ext4 mkfs.fat mkntfs ntfscp ntfscat mcopy modinfo zstd strip ldd qemu-system-x86_64 timeout; do
+for tool in debugfs mkfs.ext4 mkfs.fat mkntfs ntfscp ntfscat mcopy modinfo zstd strip ldd qemu-system-x86_64 timeout; do
     command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
 if [[ ! /proc/self/fd/9 -ef "$base/qa.lock" ]]; then
@@ -34,7 +34,7 @@ mkdir -p root/{usr/{bin,lib},proc,dev,sys,work,fat,ntfs,run,etc}
 for i in bin lib lib64; do ln -s "usr/${i%64}" "root/$i"; done
 strip -o root/usr/bin/native "$binary"
 strip -o root/usr/bin/ops "$ops"
-for tool in bash chmod mount insmod setpriv umount; do
+for tool in bash chmod sync mount insmod setpriv umount; do
     install -m 755 "/usr/bin/$tool" "root/usr/bin/$tool"
 done
 for exe in root/usr/bin/*; do LC_ALL=C ldd "$exe"; done >libraries
@@ -58,6 +58,9 @@ export PATH=/usr/bin
 mount -t proc proc /proc
 trap 'echo b >/proc/sysrq-trigger' EXIT
 mount -t sysfs sysfs /sys
+# The serial FIFO can still contain the last test lines at SysRq reset.
+# Keep the entire report on the disposable root, including the final marker.
+exec >/report 2>&1
 echo "Guest kernel $(</proc/sys/kernel/osrelease)"
 for module in nls_cp437 nls_iso8859-1 nls_utf8 fat vfat ntfs3; do
     if [[ -f /$module.ko ]]; then insmod "/$module.ko"; fi
@@ -78,6 +81,7 @@ umount /ntfs
 umount /fat
 umount /work
 echo 'PASS copy_mounts_native ext4 vfat ntfs3'
+sync
 GUEST
 chmod 755 root/init
 mkfs.ext4 -q -F -d root root.img 384M
@@ -100,7 +104,8 @@ if ! timeout -k 5 90 qemu-system-x86_64 -accel kvm -cpu host -m 512 -smp 2 \
     tail -60 boot.log >&2
     exit 1
 fi
-tr -d '\r' <boot.log >report
+debugfs -R 'cat /report' root.img >report
+if [[ ! -s report ]]; then tail -60 boot.log >&2; exit 1; fi
 cat report
 for line in "Guest kernel $release" \
     'test native_sources_decline_before_local_prefix_and_resume_per_file ... ok' \

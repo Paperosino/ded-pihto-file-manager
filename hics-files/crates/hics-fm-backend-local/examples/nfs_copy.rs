@@ -42,6 +42,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if std::fs::read_link("/proc/1/exe")? != std::path::Path::new("/usr/bin/bash") {
         return Err("requires isolated mount guest".into());
     }
+    if op.as_deref() == Some("--mixed-live") {
+        return runtime.block_on(mixed_window(false));
+    }
     if std::path::Path::new("/nfs-budget").is_file() {
         return runtime.block_on(benchmark());
     }
@@ -58,6 +61,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let input = Uri::parse("file:///export/probe")?;
         let output = Uri::parse("file:///mnt/hics-frozen-copy")?;
         let parent = OpContext::new(DirGeneration(1));
+        mixed_window(true).await?;
         let cancelled = parent.child();
         let copy = async |direction: &str, source: &Uri, target: &Uri, ctx: &OpContext| {
             let begin = Instant::now();
@@ -131,6 +135,54 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     runtime.shutdown_background();
     result
+}
+
+// Exercise admission before the ordinary NFS timeout checks. An otherwise
+// eligible local first item must not leave a published prefix.
+async fn mixed_window(frozen: bool) -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_backend_local::batch_directory;
+    use hics_fm_vfs::CopyProgress;
+    use std::{fs, sync::Arc};
+
+    let dir = if frozen { "/run/window-frozen" } else { "/run/window-live" };
+    fs::create_dir(dir)?;
+    let parent = Uri::from_absolute_bytes(dir.as_bytes())?;
+    let mut ctx = OpContext::new(DirGeneration(1));
+    let fd = batch_directory(parent.clone(), ctx.child()).await.ok_or("local admission")?;
+    ctx.batch_directory = Some((parent, fd));
+    let a = format!("{dir}/a");
+    let b = format!("{dir}/b");
+    let pairs = [
+        (Uri::parse("file:///export/local-first")?, Uri::from_absolute_bytes(a.as_bytes())?),
+        (Uri::parse("file:///mnt/remote-second")?, Uri::from_absolute_bytes(b.as_bytes())?),
+    ];
+    let prefix = tokio::time::timeout(
+        Duration::from_secs(2),
+        LocalBackend.copy_private_window(&pairs, ctx.child()),
+    )
+    .await??;
+    assert!(prefix.is_empty(), "unexpected mixed prefix: {prefix:?}");
+    assert_eq!(fs::read_dir(dir)?.count(), 0);
+    if frozen {
+        println!("PASS: frozen NFS mixed window declined before publication");
+        return Ok(());
+    }
+    let mounts = MountPlan::load().await;
+    ctx.batch_directory = None;
+    let progress = Arc::new(CopyProgress::default());
+    ctx.copy_progress = Some(progress.clone());
+    for ((src, dst), bytes) in pairs.iter().zip([5, 6]) {
+        let child = mounts.copy_context(src, dst, &ctx);
+        let receipt =
+            LocalBackend.copy_file(src, dst, CopyFileOptions::private_data(), child).await?;
+        assert_eq!(receipt.logical_bytes, bytes);
+        assert_eq!(progress.snapshot().logical_bytes, bytes);
+    }
+    assert_eq!(progress.snapshot().attempt, 2);
+    assert_eq!(fs::read(a)?, b"first");
+    assert_eq!(fs::read(b)?, b"second");
+    println!("PASS: live NFS mixed window declined with per-file progress");
+    Ok(())
 }
 
 async fn acl_denial() -> Result<(), Box<dyn std::error::Error>> {

@@ -160,6 +160,9 @@ echo 'root:x:0:' >root/etc/group
 echo '127.0.0.1 localhost' >root/etc/hosts
 echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check)' >root/etc/exports
 touch root/etc/fstab root/export/probe
+printf first >root/export/local-first
+printf second >root/export/remote-second
+chmod 644 root/export/{local-first,remote-second}
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     echo '/export 127.0.0.1(rw,fsid=0,sync,no_subtree_check,root_squash,anonuid=65534,anongid=65534)' >root/etc/exports
     mkdir -p root/var/lib/rpcbind
@@ -195,10 +198,10 @@ if [[ ! -f /native-only ]];then
 modprobe nfsd
 modprobe nfsv4
 mount -t nfsd nfsd /proc/fs/nfsd
-if [[ -f /nfs-budget || -f /nfs-squash ]];then
-    echo 10 >/proc/fs/nfsd/nfsv4leasetime
-    echo 10 >/proc/fs/nfsd/nfsv4gracetime
-fi
+# All profiles now open real files. Metadata-only probes can succeed
+# inside the NFSv4 grace period while an ordinary OPEN still blocks.
+echo 10 >/proc/fs/nfsd/nfsv4leasetime
+echo 10 >/proc/fs/nfsd/nfsv4gracetime
 versions=(-N 3)
 if [[ -f /nfs-squash ]]; then
     modprobe nfsv3
@@ -218,9 +221,8 @@ check stale
 umount /mnt
 timeout 10 mount -i -t nfs -o addr=127.0.0.1,clientaddr=127.0.0.1,vers=4.2,hard,actimeo=0 127.0.0.1:/ /mnt
 stat /mnt/probe
+timeout 25 cat /mnt/probe >/dev/null
 if [[ -f /nfs-budget || -f /nfs-squash ]];then
-    # Separate the server's state recovery period from the first read of the measured file.
-    timeout 25 cat /mnt/probe >/dev/null
     timeout 40 nfs-copy
     if [[ -f /nfs-squash ]]; then
         # Linux exposes POSIX ACLs via the NFSv3 ACL extension.
@@ -253,6 +255,7 @@ if [[ -f /nfs-budget || -f /nfs-squash ]];then
 fi
 grep nfs /proc/self/mountinfo
 check live
+timeout 15 nfs-copy --mixed-live
 umount /mnt
 timeout 10 mount -i -t nfs -o addr=127.0.0.1,clientaddr=127.0.0.1,vers=4.2,hard,actimeo=0 127.0.0.1:/ /mnt
 rpc.nfsd 0
@@ -464,6 +467,8 @@ PYTHON
         }
     done
 elif [[ ${HICS_NATIVE_ONLY:-0} == 0 && ${HICS_NFS_BENCH:-0} == 0 ]]; then
+    grep -q "^PASS: frozen NFS mixed window declined before publication" boot.log
+    grep -q "^PASS: live NFS mixed window declined with per-file progress" boot.log
     probe_modes=(cancel timeout)
     if [[ -n $sshfs_package ]]; then probe_modes+=(frozen); fi
     for probe_mode in "${probe_modes[@]}"; do
