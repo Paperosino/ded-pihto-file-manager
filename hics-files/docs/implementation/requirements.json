@@ -17727,7 +17727,9 @@
         "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
         "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset",
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
-        "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
+        "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations",
+        "rust:hics-fm-backend-local:copy::execute::tests::ordered_window_cancellation_before_publication_keeps_exact_prefix",
+        "rust:hics-fm-backend-local:ordered_window_stops_both_lanes_at_first_conflict"
       ],
       "remaining": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс."
     },
@@ -18779,7 +18781,9 @@
         "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
         "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset",
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
-        "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
+        "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations",
+        "rust:hics-fm-backend-local:copy::execute::tests::ordered_window_cancellation_before_publication_keeps_exact_prefix",
+        "rust:hics-fm-backend-local:ordered_window_stops_both_lanes_at_first_conflict"
       ],
       "remaining": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс и ≤1,5× cp."
     },
@@ -19049,7 +19053,9 @@
         "rust:hics-fm-backend-local:copy::execute::tests::anonymous_publish_refuses_dangling_links_and_pins_stage",
         "rust:hics-fm-ops:journal::retention::tests::interleaved_rotation_retains_exact_bytes_for_every_subset",
         "rust:hics-fm-backend-local:namespace::tests::copy_observation_rejects_foreign_mount_and_recovers_partial_masks",
-        "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations"
+        "rust:hics-fm-backend-local:copy::source_check::tests::forced_baseline_reuses_only_complete_matching_observations",
+        "rust:hics-fm-backend-local:copy::execute::tests::ordered_window_cancellation_before_publication_keeps_exact_prefix",
+        "rust:hics-fm-backend-local:ordered_window_stops_both_lanes_at_first_conflict"
       ],
       "remaining": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс."
     },

@@ -64,11 +64,13 @@
     {
       "condition": "Пакетное открытие без смены источника",
       "expected": "Закреплённый каталог дескрипторов не подменяет идентичность файла.",
-      "observed": "После замены имён проверены независимые дескрипторы исходных inode в окне 64.",
+      "observed": "После замены имён проверены независимые дескрипторы исходных inode в окне 64. priv5541 на хосте подтвердил подмену 64 имён, остановку на конфликте и отмену до публикации.",
       "route": "crates/hics-fm-backend-local/src/copy/execute.rs",
       "check": "rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps",
       "probes": [
-        "rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps"
+        "rust:hics-fm-backend-local:copy::execute::tests::private_window_reopens_each_live_inode_after_source_swaps",
+        "rust:hics-fm-backend-local:copy::execute::tests::ordered_window_cancellation_before_publication_keeps_exact_prefix",
+        "rust:hics-fm-backend-local:ordered_window_stops_both_lanes_at_first_conflict"
       ],
       "verdict": "PASS"
     },
@@ -188,7 +190,7 @@
       "condition": "5000 × 4 КиБ local→local, batch: ≤120 мс (не хуже 1.5× `cp`)",
       "verdict": "FAIL",
       "reason": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс и ≤1,5× cp.",
-      "observed": "copy220 release verify ×3, SATA ext4 242,11 мс, cp 161,83 мс. copy221 NVMe Btrfs ×1 227,28 мс, cp 137,77 мс. 79 окон без fallback. См. BATCH_COPY_MEASUREMENTS.md.",
+      "observed": "a895746d, priv5540 release verify ×4, SATA ext4 170,49 мс против 240,22 до изменения, cp 162,35 мс. priv5542 ext4/Btrfs по 5000 публикаций, 79 окон без fallback. Выделенной серии нет. См. BATCH_COPY_MEASUREMENTS.md.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Фактические замеры",
       "probes": [
@@ -201,7 +203,7 @@
       "route": "docs/implementation/audits/PERF-facb53ec.md",
       "check": "only_local_copy_returns_fresh_reopened_snapshot и verify many-small",
       "expected": "Сохранить отказы при подмене, ≤120 мс и ≤1,5× cp.",
-      "observed": "copy220 release verify ×3, SATA ext4 242,11 мс, cp 161,83 мс. copy221 NVMe Btrfs ×1 227,28 мс, cp 137,77 мс. 79 окон без fallback. См. BATCH_COPY_MEASUREMENTS.md.",
+      "observed": "a895746d, priv5540 release verify ×4, SATA ext4 170,49 мс против 240,22 до изменения, cp 162,35 мс. priv5542 ext4/Btrfs по 5000 публикаций, 79 окон без fallback. Выделенной серии нет. См. BATCH_COPY_MEASUREMENTS.md.",
       "verdict": "NOT RUN",
       "probes": [
         "rust:hics-fm-backend-local:namespace::tests::only_local_copy_returns_fresh_reopened_snapshot",
@@ -216,7 +218,7 @@
       "expected": "30 попыток без трассировки. В каждой 79 окон и 5000 файлов без отката. Медиана ≤120 мс и ≤1,5× cp без потери половины наносекунды.",
       "route": "docs/implementation/audits/fast29-batch-admission.md",
       "check": "На эталонном CI выполнить bench many-small и scripts/check_copy_series.py. script:copy-perf проверяет только логику порогов.",
-      "observed": "copy220 release verify ×3, SATA ext4 242,11 мс, cp 161,83 мс. copy221 NVMe Btrfs ×1 227,28 мс, cp 137,77 мс. 79 окон без fallback. См. BATCH_COPY_MEASUREMENTS.md.",
+      "observed": "a895746d, priv5540 release verify ×4, SATA ext4 170,49 мс против 240,22 до изменения, cp 162,35 мс. priv5542 ext4/Btrfs по 5000 публикаций, 79 окон без fallback. Выделенной серии нет. См. BATCH_COPY_MEASUREMENTS.md.",
       "probes": [
         "script:copy-perf"
       ],
