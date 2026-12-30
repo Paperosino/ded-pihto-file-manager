@@ -43,9 +43,20 @@ if (const int mode = qEnvironmentVariableIntValue("HICS_FM_TEST_NAVIGATION"); mo
         }
     };
     if(!stage) {
-        home=model->property("location").toString();
+        // Wayland can finish the listing before the compositor grants keyboard
+        // focus. Sending Ctrl+4 then loses the only shortcut of this probe.
+        const bool treeMode = mode <= 2 || mode == 6;
+        if (treeMode && (!window->isExposed() || !window->isActive())) {
+            later();
+            return;
+        }
         view->forceActiveFocus();
-        if((mode<=2 || mode==6)) key(Qt::Key_4);
+        if (treeMode && (!view->hasActiveFocus() || !root->property("viewModeKeysEnabled").toBool())) {
+            later();
+            return;
+        }
+        home=model->property("location").toString();
+        if(treeMode) key(Qt::Key_4);
         else key(Qt::Key_T);
         ++stage; later(); return;
     }
