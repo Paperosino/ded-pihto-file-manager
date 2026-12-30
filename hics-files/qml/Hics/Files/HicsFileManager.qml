@@ -311,6 +311,57 @@ ApplicationWindow {
                 tabNotice.show(tabMenu.transferError);
         }
     }
+    // Presentation only. Switching, DnD and session persistence retain tabLocations.
+    function describeTab(location) {
+        const saved = placesModel.savedName(location);
+        const canonical = primaryFolder.canonicalLocation(location);
+        let parts = [];
+        let address = canonical;
+        if (canonical) {
+            // The common byte-aware formatter handles literal percent signs and invalid UTF-8.
+            parts = JSON.parse(primaryFolder.crumbLabels(canonical));
+            if (canonical.startsWith("archive://") && canonical.endsWith("!/") && parts.length)
+                parts[0] = parts[0].replace(/!$/, "");
+            if (canonical.startsWith("search://"))
+                parts.unshift(saved || qsTr("Find files"));
+            else if (canonical === primaryFolder.homeLocation() && canonical !== "file:///")
+                parts[0] = qsTr("Home");
+        } else {
+            // Never show userinfo, query or fragment. Decode only individual path components.
+            const remote = /^([a-z][a-z0-9+.-]*:\/\/)([^/?#]*)([^?#]*)/i.exec(location);
+            if (remote) {
+                const host = remote[2].split("@").pop();
+                address = remote[1] + host + remote[3];
+                parts = remote[3].split("/").filter(Boolean).reverse().map(part => {
+                    try {
+                        return decodeURIComponent(part).replace(/[\x00-\x1f\x7f]/g, "�");
+                    } catch (error) {
+                        return part;
+                    }
+                });
+                parts.push(host || remote[1]);
+            }
+        }
+        return {parts: parts.length ? parts : ["/"], address: address || "/"};
+    }
+    function describeTabs(locations) {
+        const rows = locations.map(location => describeTab(location));
+        return rows.map(row => {
+            let depth = 1;
+            for (const other of rows) {
+                if (other.address === row.address)
+                    continue;
+                let shared = 0;
+                while (shared < row.parts.length && row.parts[shared] === other.parts[shared])
+                    ++shared;
+                depth = Math.max(depth, shared + 1);
+            }
+            const suffix = row.parts.slice(1, depth).reverse().join("/").replace(/^\/\//, "/");
+            const label = depth > row.parts.length ? row.address :
+                          row.parts[0] + (suffix ? " — " + suffix : "");
+            return {title: Format.displayName(label), detail: Format.displayPath(row.address)};
+        });
+    }
     function switchTab(index) {
         if (primaryFolder.busy || previewReturnTab >= 0 || index < 0 || index >= tabLocations.length
                 || index === activeTab)
@@ -5207,6 +5258,7 @@ ApplicationWindow {
             spacing: Theme.spaceXS
             TabBar {
                 id: tabBar
+                readonly property var labels: window.describeTabs(window.tabLocations)
                 // Repeater may replace the checked button while currentIndex is
                 // unchanged. Reconcile only once the final delegates are installed.
                 function syncCheckedTab() {
@@ -5276,10 +5328,16 @@ ApplicationWindow {
                             elide: Text.ElideMiddle
                         }
                         implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-                        text: placesModel.savedName(modelData) || String(modelData).replace(
-                                  /^file:\/\//, "").split("/").filter(Boolean).slice(-1)[0] || qsTr(
-                                  "Home")
-
+                        text: tabBar.labels[index]?.title ?? ""
+                        hoverEnabled: true
+                        Accessible.name: text
+                        Accessible.description: tabBar.labels[index]?.detail ?? ""
+                        MetadataTip {
+                            objectName: "locationTabTip" + locationTab.index
+                            text: locationTab.Accessible.description
+                            limitLines: false
+                            visible: locationTab.hovered || locationTab.activeFocus
+                        }
                         objectName: "locationTab" + index
                         TapHandler {
                             onTapped: locationTab.showMenu()
