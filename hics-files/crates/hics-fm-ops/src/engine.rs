@@ -1094,8 +1094,12 @@ impl OperationEngine {
                             scheme: "archive",
                         })
                     } else if pending_commit.as_ref().is_some_and(|window| window.grouped)
-                        && let Some(request) =
-                            self.0.backend.copy_and_observe(&source, &target, options, &context)
+                        && let Some(request) = pending_commit
+                            .as_deref_mut()
+                            .and_then(|window| window.staged.pop_front())
+                            .or_else(|| {
+                                self.0.backend.copy_and_observe(&source, &target, options, &context)
+                            })
                     {
                         request.await.map(|copy| {
                             published_stat = copy.observation;

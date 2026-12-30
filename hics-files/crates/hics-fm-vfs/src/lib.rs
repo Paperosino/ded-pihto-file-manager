@@ -654,6 +654,17 @@ pub trait VfsBackend: Send + Sync + 'static {
         })
     }
 
+    /// Optional anonymous preparation after durable admission. Each returned
+    /// request authorizes its own publication on first poll only. Drop the
+    /// unpolled suffix on the first failure. No visible speculative names.
+    fn stage_window(
+        &self,
+        _files: &[(Uri, Uri, CopyFileOptions, u64)],
+        _context: &OpContext,
+    ) -> Option<std::collections::VecDeque<ObservedCopyRequest>> {
+        None
+    }
+
     /// Optional local window optimization. None declines before issuing any work.
     /// Once started, never replay the mutation. Check the published name with
     /// NoFollow and Refresh under its own deadline, independent of cancellation.

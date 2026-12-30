@@ -121,13 +121,13 @@ pub(super) fn local_copy(
 
 // A local destination alone cannot authorize an in-process batch. A source
 // may be on a different mount or reached through a symlink in a parent.
-enum Route {
+pub(super) enum Route {
     Isolate,
     Local,
     Pinned(File),
 }
 
-fn route(pair: &[Uri; 2], cx: &OpContext) -> Result<Route, VfsError> {
+pub(super) fn route(pair: &[Uri; 2], cx: &OpContext) -> Result<Route, VfsError> {
     if !crate::mounted_read::registered() {
         return Ok(Route::Local);
     }

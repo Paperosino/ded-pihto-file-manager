@@ -33,23 +33,7 @@ pub(crate) fn request(
             let Some(receipt) = admission::local_copy(&pair, options, None, true, cx)? else {
                 return Ok(None);
             };
-            // Publication wins over cancellation. The lookup is a separate
-            // operation on the current spelling, never a stat of the output fd.
-            let deadline = Instant::now() + STAT_LIMIT;
-            let mut read = OpContext::new(cx.generation);
-            read.deadline = Some(deadline);
-            let observation = if send.send((receipt, deadline)).is_ok() {
-                let result = crate::metadata::local_stat(
-                    &pair[1],
-                    Follow::NoFollow,
-                    StatSync::Refresh,
-                    &read,
-                );
-                read.check().and(result).transpose()
-            } else {
-                None
-            };
-            Ok(Some(ObservedCopy { receipt, observation }))
+            observe(receipt, &pair, cx, send)
         });
         if let Some(copy) = finish(worker, published).await? {
             return Ok(copy);
@@ -87,6 +71,166 @@ async fn finish(
         Ok(None) => VfsError::InvalidInput("lost published copy observation".into()),
     };
     Ok(Some(ObservedCopy { receipt, observation: Some(Err(error)) }))
+}
+
+fn observe(
+    receipt: CopyReceipt,
+    pair: &[Uri; 2],
+    cx: &OpContext,
+    send: oneshot::Sender<Published>,
+) -> Result<Option<ObservedCopy>, VfsError> {
+    // Publication wins over cancellation. The lookup is a separate
+    // operation on the current spelling, never a stat of the output fd.
+    let deadline = Instant::now() + STAT_LIMIT;
+    let mut read = OpContext::new(cx.generation);
+    read.deadline = Some(deadline);
+    let observation = if send.send((receipt, deadline)).is_ok() {
+        let result =
+            crate::metadata::local_stat(&pair[1], Follow::NoFollow, StatSync::Refresh, &read);
+        read.check().and(result).transpose()
+    } else {
+        None
+    };
+    Ok(Some(ObservedCopy { receipt, observation }))
+}
+
+use std::collections::VecDeque;
+use std::sync::{Arc, LazyLock};
+const WIDTH: usize = 4;
+pub(super) const STAGE_LIMIT: u64 = 64 * 1024;
+static STAGING: LazyLock<Arc<tokio::sync::Semaphore>> =
+    LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(WIDTH)));
+
+// One active speculative window per process. Each lane keeps one anonymous
+// inode at most, and retains its local I/O permit through a stalled lookup.
+// No lane can occupy a Tokio worker while waiting for the engine.
+pub(super) enum Gate {
+    Waiting(oneshot::Receiver<()>),
+    Declined,
+    Authorized,
+}
+
+impl Gate {
+    pub(super) fn decline(&mut self) -> VfsError {
+        *self = Self::Declined;
+        unsupported("anonymous staging")
+    }
+
+    pub(super) fn wait(&mut self) -> Result<(), VfsError> {
+        let Self::Waiting(receiver) = std::mem::replace(self, Self::Authorized) else {
+            return Err(VfsError::Cancelled);
+        };
+        receiver.blocking_recv().map_err(|_| VfsError::Cancelled)
+    }
+}
+
+struct Job {
+    context: OpContext,
+    pair: [Uri; 2],
+    options: CopyFileOptions,
+    gate: oneshot::Receiver<()>,
+    published: oneshot::Sender<Published>,
+    done: oneshot::Sender<Result<Option<ObservedCopy>, VfsError>>,
+}
+impl Job {
+    fn run(self) {
+        let cx = &self.context;
+        let mut gate = Gate::Waiting(self.gate);
+        let result = (|| {
+            cx.blocking_copy_step()?;
+            let admission::Route::Pinned(pin) = admission::route(&self.pair, cx)? else {
+                return Ok(None);
+            };
+            let receipt = execute::queued(&self.pair, self.options, cx, pin, &mut gate)?;
+            observe(receipt, &self.pair, cx, self.published)
+        })();
+        // Only an explicit capability decline may fall back. Propagate real I/O failures.
+        let _ = self.done.send(if matches!(gate, Gate::Declined) { Ok(None) } else { result });
+    }
+}
+pub(crate) fn stage_window(
+    files: &[(Uri, Uri, CopyFileOptions, u64)],
+    context: &OpContext,
+) -> Option<VecDeque<ObservedCopyRequest>> {
+    if !(32..=256).contains(&files.len())
+        || context.direct_copy_confirmed
+        || context.portal_sources.is_some()
+        || context.copy_progress.is_some()
+        || !crate::mounted_read::registered()
+        || tracing::enabled!(target:"hics_fm_vfs",tracing::Level::DEBUG)
+    {
+        return None;
+    }
+    let (parent, _) = context.batch_directory.as_ref()?;
+    if files.iter().any(|(s, t, o, n)| {
+        !s.is_local()
+            || !t.is_local()
+            || o.strict_durability
+            || o.expected_source.is_none()
+            || o.expected_target_parent.is_none()
+            || *n > STAGE_LIMIT
+            || crate::namespace::split_entry(t).map_or(true, |(dir, _)| dir != parent.local_bytes())
+    }) {
+        return None;
+    }
+    // Reserve without waiting. Release each lane independently so a single
+    // blocked observation cannot retain the other three local I/O permits.
+    let runtime = tokio::runtime::Handle::try_current().ok()?;
+    let mut resources = Vec::with_capacity(WIDTH);
+    for _ in 0..WIDTH {
+        resources.push((
+            STAGING.clone().try_acquire_owned().ok()?,
+            crate::blocking::SLOTS.clone().try_acquire_owned().ok()?,
+        ));
+    }
+    let mut jobs: [Vec<Job>; WIDTH] = std::array::from_fn(|_| Vec::new());
+    let mut requests = VecDeque::<ObservedCopyRequest>::new();
+    for (i, (from, to, options, _)) in files.iter().enumerate() {
+        let (go, gate) = oneshot::channel();
+        let (published, signal) = oneshot::channel();
+        let (done, result) = oneshot::channel();
+        let fallback = request(from, to, *options, context)?;
+        let stage = context.child();
+        let cancel = stage.cancellation.clone().drop_guard();
+        jobs[i % WIDTH].push(Job {
+            context: stage,
+            pair: [from.clone(), to.clone()],
+            options: *options,
+            gate,
+            published,
+            done,
+        });
+        requests.push_back(hics_fm_vfs::boxed_request(async move {
+            // The engine polls exactly one request under its directory gates.
+            // Dropping a suffix also wakes preparation paused before the gate.
+            let _cancel = cancel;
+            let _ = go.send(());
+            let worker =
+                async move { result.await.map_err(|e| VfsError::worker_failure("copy.stage", e))? };
+            match finish(worker, signal).await? {
+                Some(copy) => Ok(copy),
+                None => fallback.await,
+            }
+        }));
+    }
+    for (lane, held) in jobs.into_iter().zip(resources) {
+        let runtime = runtime.clone();
+        std::thread::Builder::new()
+            .name("copy-stage".into())
+            .spawn(move || {
+                let _held = held;
+                // blocking_copy_step uses the runtime to await pause and cancellation.
+                let _entered = runtime.enter();
+                for job in lane {
+                    if job.done.is_closed() {
+                        break;
+                    }
+                    job.run();
+                }
+            })
+            .ok()?;
+    }
+    Some(requests)
 }
 
 #[cfg(test)]

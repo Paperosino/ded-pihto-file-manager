@@ -183,6 +183,7 @@ fn clone_hint(
 enum Input<'a> {
     Single,
     Admitted(File),
+    Queued(File, &'a mut observe::Gate),
     Window(WindowTarget<'a>),
 }
 
@@ -200,6 +201,16 @@ pub(super) fn copy_admitted(
     execute(from, to, options, None, context, Input::Admitted(pin), |_| {})
 }
 
+pub(super) fn queued(
+    pair: &[Uri; 2],
+    options: CopyFileOptions,
+    cx: &OpContext,
+    pin: File,
+    gate: &mut observe::Gate,
+) -> Result<CopyReceipt, VfsError> {
+    execute(&pair[0], &pair[1], options, None, cx, Input::Queued(pin, gate), |_| {})
+}
+
 fn execute(
     from: &Uri,
     to: &Uri,
@@ -213,7 +224,12 @@ fn execute(
     if options.preserve_acl && !options.preserve_mode {
         return Err(VfsError::InvalidInput("preserving ACL requires preserving mode".into()));
     }
+    let mut queued = None;
     let (window, admitted) = match input {
+        Input::Queued(file, gate) => {
+            queued = Some(gate);
+            (None, Some(file))
+        },
         Input::Single => (None, None),
         Input::Admitted(file) => (None, Some(file)),
         Input::Window(target) => (Some(target), None),
@@ -266,6 +282,11 @@ fn execute(
         return Err(VfsError::SourceChanged { uri: from.clone() });
     }
     let initial = pinned.metadata().map_err(|e| VfsError::from_io(e, from))?;
+    if initial.size() > observe::STAGE_LIMIT
+        && let Some(gate) = queued.as_deref_mut()
+    {
+        return Err(gate.decline());
+    }
     if !initial.is_file() {
         return Err(unsupported("copy_file requires a regular source without following symlinks"));
     }
@@ -403,6 +424,9 @@ fn execute(
                 // descriptor and no-clobber link/rename; the payload is never visible
                 // under the final name before verification.
                 context.check()?;
+                if let Some(gate) = queued.as_deref_mut() {
+                    return Err(gate.decline());
+                }
                 let (stage, file) = nfs_stage::Stage::create(target).map_err(map_target)?;
                 named_stage = Some(stage);
                 file
@@ -685,6 +709,24 @@ fn execute(
                     .local_identity
             },
         };
+        // The speculative pin preceded the engine's directory locks. Once
+        // admitted, verify the live route and name before the ordinary final
+        // content and parent checks. Consuming the gate forbids any replay.
+        if let Some(gate) = queued {
+            gate.wait()?;
+            context.blocking_copy_step()?;
+            let admission::Route::Pinned(live) =
+                admission::route(&[from.clone(), to.clone()], context)?
+            else {
+                return Err(VfsError::SourceChanged { uri: from.clone() });
+            };
+            let current =
+                crate::sys::stat_at(live.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+                    .map_err(|e| VfsError::from_io(e, from))?;
+            if current.local_identity != options.expected_source {
+                return Err(VfsError::SourceChanged { uri: from.clone() });
+            }
+        }
         checkpoint(Checkpoint::BeforePublish);
         context.blocking_copy_step()?;
         // A pause may have lasted arbitrarily long after the previous observation, so the

@@ -37,6 +37,7 @@ async fn drive<T: Send + 'static>(
 #[derive(Default)]
 pub(super) struct WindowLog {
     pub grouped: bool,
+    pub staged: VecDeque<hics_fm_vfs::ObservedCopyRequest>,
     gates: Option<DirectoryGates>,
     remaining: VecDeque<(OpId, ObjectIdentity)>,
     pub deferred: Vec<OpId>,
@@ -277,6 +278,14 @@ impl OperationEngine {
             // The hint lives only as long as this bounded group. Never share
             // it with a subsequent admission or the per-file fallback.
             ctx.rejected_clone_mount = Some(Arc::default());
+            // Poll only the current ticket inside run, under the usual gates.
+            // A failed receipt prevents authorization of every later stage.
+            if pending_commit.grouped && pending_commit.sources.len() == requests.len()
+                && let Some(staged) = engine.0.backend.stage_window(&requests, &ctx)
+                && staged.len() == requests.len()
+            {
+                pending_commit.staged = staged;
+            }
             let mut results = Vec::with_capacity(requests.len());
             for (source, target, options, _) in requests {
                 if let Err(e) = ctx.copy_step().await {
@@ -298,6 +307,7 @@ impl OperationEngine {
                     break;
                 }
             }
+            pending_commit.staged.clear();
             // Unclaimed operations never entered the backend. Do not abort
             // an attempted operation whose publication outcome is uncertain.
             let WindowLog { remaining, deferred, .. } = pending_commit;

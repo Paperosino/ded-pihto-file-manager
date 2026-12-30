@@ -262,6 +262,14 @@ impl VfsBackend for LocalBackend {
         )
     }
 
+    fn stage_window(
+        &self,
+        files: &[(Uri, Uri, hics_fm_vfs::CopyFileOptions, u64)],
+        context: &OpContext,
+    ) -> Option<std::collections::VecDeque<hics_fm_vfs::ObservedCopyRequest>> {
+        copy::observe::stage_window(files, context)
+    }
+
     fn copy_and_observe(
         &self,
         from: &Uri,
