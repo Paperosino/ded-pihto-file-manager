@@ -286,6 +286,18 @@
             <translation>При создании ссылки будет проверено свободное имя.</translation>
         </message>
         <message>
+            <source>Open tab</source>
+            <translation>Открытая вкладка</translation>
+        </message>
+        <message>
+            <source>Other panel</source>
+            <translation>Другая панель</translation>
+        </message>
+        <message>
+            <source>Choose destination</source>
+            <translation>Выбрать назначение</translation>
+        </message>
+        <message>
             <source>Destination folder</source>
             <translation>Папка назначения</translation>
         </message>

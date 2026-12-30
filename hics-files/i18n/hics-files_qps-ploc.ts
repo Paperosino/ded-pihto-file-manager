@@ -286,6 +286,18 @@
             <translation>Ĥíĉš Fíĺéš: Á ƒŕéé ńámé ŵíĺĺ ƀé ĉĥéĉķéđ ŵĥéń ĉŕéáţíńĝ ţĥé ĺíńķ.·················</translation>
         </message>
         <message>
+            <source>Open tab</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ţáƀ··</translation>
+        </message>
+        <message>
+            <source>Other panel</source>
+            <translation>Ĥíĉš Fíĺéš: Óţĥéŕ ṕáńéĺ···</translation>
+        </message>
+        <message>
+            <source>Choose destination</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé đéšţíńáţíóń······</translation>
+        </message>
+        <message>
             <source>Destination folder</source>
             <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń ƒóĺđéŕ······</translation>
         </message>

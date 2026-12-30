@@ -26,6 +26,32 @@ Dialog {
     }
     readonly property CopyJob reportJob: job
     property bool pathEdited: false
+    property string peerLocation: ""
+    property var openLocations: []
+    property string placeEntries: ""
+    property string pickedUri: ""
+    property bool choosingShortcut: false
+    function shortcuts() {
+        const rows = [];
+        const seen = new Set();
+        function add(location, label, icon) {
+            if (!location || location.startsWith("search://"))
+                return;
+            const uri = destination.localDestination(location);
+            if (!uri || seen.has(uri))
+                return;
+            seen.add(uri);
+            rows.push({ uri, label, icon });
+        }
+        add(peerLocation, qsTr("Other panel"), "view_column");
+        for (const location of openLocations)
+            add(location, qsTr("Open tab"), "tab");
+        for (const row of placeEntries ? JSON.parse(placeEntries) : []) {
+            if (row.bookmarkId && row.available)
+                add(row.uri, row.label, "bookmark");
+        }
+        return rows;
+    }
     property bool creatingTarget: false
     readonly property bool pasteBusy: (copyPathPaste ? copyPathPaste.busy : false) || (
                                           copyTargetNamePaste ? copyTargetNamePaste.busy : false)
@@ -220,6 +246,8 @@ Dialog {
             automaticPaste = null;
             pasteSourceCount = 0;
             resumeSourceIndex = -1;
+            choosingShortcut = false;
+            pickedUri = "";
             showComparison(-1);
             frozenUri = locked ? initialTarget : "";
             portalImport = false;
@@ -742,6 +770,52 @@ Dialog {
                 color: Theme.mOnSurfaceVariant
                 Accessible.name: text
             }
+            ToolbarButton {
+                objectName: "copyDestinations"
+                Layout.fillWidth: true
+                visible: dialog.canBrowse && !dialog.frozenUri
+                enabled: !destination.busy
+                checked: dialog.choosingShortcut
+                text: qsTr("Choose destination")
+                symbol: "folder_open"
+                trailingSymbol: checked ? "expand_less" : "expand_more"
+                wrapText: true
+                onClicked: dialog.choosingShortcut = !dialog.choosingShortcut
+            }
+            Repeater {
+                model: dialog.choosingShortcut && dialog.canBrowse ? dialog.shortcuts() : []
+                delegate: ToolbarButton {
+                    required property var modelData
+                    objectName: "copyShortcut"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: modelData.label + "\n" + modelData.uri
+                    textAlignment: Text.AlignLeft
+                    symbol: modelData.icon
+                    wrapText: true
+                    enabled: !destination.busy
+                    onClicked: {
+                        const uri = modelData.uri;
+                        dialog.pathEdited = false;
+                        path.text = uri;
+                        dialog.pickedUri = uri;
+                        dialog.reconcileDecisions();
+                        dialog.choosingShortcut = false;
+                        destination.openDirectory(uri);
+                        path.forceActiveFocus();
+                    }
+                }
+            }
+            Label {
+                objectName: "copyPickedPath"
+                Layout.fillWidth: true
+                visible: dialog.pickedUri.length > 0 && dialog.canBrowse
+                text: dialog.pickedUri
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.onSurface
+                Accessible.name: text
+            }
             Label {
                 text: qsTr("Destination folder")
                 color: Theme.mOnSurfaceVariant
@@ -751,6 +825,8 @@ Dialog {
                 TextField {
                     id: path
                     onTextChanged: {
+                        if (dialog.pickedUri && destination.localDestination(text) !== dialog.pickedUri)
+                            dialog.pickedUri = "";
                         dialog.exceptions = [];
                         if (!job.busy)
                             job.inspectConflicts("", "", false);

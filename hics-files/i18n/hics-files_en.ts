@@ -285,6 +285,18 @@
             <translation>A free name will be checked when creating the link.</translation>
         </message>
         <message>
+            <source>Open tab</source>
+            <translation>Open tab</translation>
+        </message>
+        <message>
+            <source>Other panel</source>
+            <translation>Other panel</translation>
+        </message>
+        <message>
+            <source>Choose destination</source>
+            <translation>Choose destination</translation>
+        </message>
+        <message>
             <source>Destination folder</source>
             <translation>Destination folder</translation>
         </message>

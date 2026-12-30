@@ -4452,6 +4452,9 @@ ApplicationWindow {
     }
     CopyDialog {
         id: copyDialog
+        peerLocation: window.otherFileView ? window.otherFileView.activeLocation : ""
+        openLocations: window.tabLocations
+        placeEntries: placesModel.entries
         onMoveDecision: proceed => pasteJob.resolveMove(proceed)
         onEntriesPublished: (directory, sources) => {
             const ticket = copyDialog.automaticPaste;
