@@ -402,6 +402,9 @@ pub struct OpContext {
     /// Shared open directory for a bounded local copy group. Consumers must check
     /// both the descriptor and the current path against the expected identity.
     pub batch_directory: Option<(Uri, std::sync::Arc<std::fs::File>)>,
+    /// Negative reflink hint for one admitted copy window. The backend must
+    /// independently match both live unique mount IDs before skipping an ioctl.
+    pub rejected_clone_mount: Option<std::sync::Arc<std::sync::OnceLock<u64>>>,
     /// Creation undo only. Require the original parent and an empty child.
     pub creation_parent: Option<LocalIdentity>,
     /// Publication observations shared only by children of this copy job.
@@ -1137,6 +1140,7 @@ impl OpContext {
             exchange_guard: None,
             portal_sources: None,
             batch_directory: None,
+            rejected_clone_mount: None,
             creation_parent: None,
             copy_publications: None,
             copy_undo: None,
@@ -1160,6 +1164,7 @@ impl OpContext {
             exchange_guard: self.exchange_guard.clone(),
             portal_sources: self.portal_sources.clone(),
             batch_directory: self.batch_directory.clone(),
+            rejected_clone_mount: self.rejected_clone_mount.clone(),
             creation_parent: self.creation_parent,
             copy_publications: self.copy_publications.clone(),
             copy_undo: self.copy_undo,

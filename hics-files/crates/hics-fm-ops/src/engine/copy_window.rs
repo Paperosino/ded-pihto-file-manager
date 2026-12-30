@@ -149,7 +149,7 @@ impl OperationEngine {
             return Ok(declined("invalid_window"));
         }
         let directory = directory.clone();
-        self.admitted(context, move |engine, ctx| async move {
+        self.admitted(context, move |engine, mut ctx| async move {
             // Advice only. A racing creator is still protected by the
             // backend's no-replace publication. Any ambiguity declines the
             // entire window before the first namespace change.
@@ -243,6 +243,9 @@ impl OperationEngine {
             } else {
                 requests
             };
+            // The hint lives only as long as this bounded group. Never share
+            // it with a subsequent admission or the per-file fallback.
+            ctx.rejected_clone_mount = Some(Arc::default());
             let mut results = Vec::with_capacity(requests.len());
             for (source, target, options, _) in requests {
                 if let Err(e) = ctx.copy_step().await {

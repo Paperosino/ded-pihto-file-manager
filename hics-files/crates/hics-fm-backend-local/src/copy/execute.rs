@@ -8,7 +8,7 @@ struct WindowTarget<'a> {
     fd: &'a File,
     identity: hics_fm_vfs::LocalIdentity,
     descriptors: &'a mut Option<crate::namespace::ProcDirectory>,
-    ext_clone_rejected: &'a mut bool,
+    ext_clone_rejected: &'a std::sync::OnceLock<u64>,
 }
 
 pub(crate) fn copy_inner(
@@ -63,7 +63,7 @@ pub(super) fn private_window(
     let mut results = Vec::with_capacity(files.len());
     let root = crate::namespace::open(b"/", parent)?;
     let mut descriptors = None;
-    let mut ext_clone_rejected = false;
+    let ext_clone_rejected = std::sync::OnceLock::new();
     let mut component = Vec::with_capacity(256);
     for (from, to) in files {
         component.clear();
@@ -85,7 +85,7 @@ pub(super) fn private_window(
             fd,
             identity,
             descriptors: &mut descriptors,
-            ext_clone_rejected: &mut ext_clone_rejected,
+            ext_clone_rejected: &ext_clone_rejected,
         };
         let result = execute(
             &from,
@@ -172,6 +172,14 @@ fn finish_anonymous_link(
     }
 }
 
+fn clone_hint(
+    cache: Option<&std::sync::OnceLock<u64>>,
+    source: Option<u64>,
+    destination: Option<u64>,
+) -> Option<(&std::sync::OnceLock<u64>, u64)> {
+    cache.zip(destination).filter(|(_, id)| source == Some(*id))
+}
+
 fn execute(
     from: &Uri,
     to: &Uri,
@@ -199,7 +207,13 @@ fn execute(
         None => {
             let (parent, name) = crate::namespace::split(to)?;
             owned_name = name;
-            (parent, owned_name.as_c_str(), None, &mut single, None)
+            (
+                parent,
+                owned_name.as_c_str(),
+                None,
+                &mut single,
+                context.rejected_clone_mount.as_deref(),
+            )
         },
     };
     let pinned = match root {
@@ -282,6 +296,7 @@ fn execute(
         owned_target = crate::namespace::open(target_parent, to)?;
         &owned_target
     };
+    let mut live_mount = destination_mount;
     if let Some(expected) = options.expected_target_parent {
         let actual = crate::sys::stat_at(
             target.as_raw_fd(),
@@ -294,6 +309,7 @@ fn execute(
         if !actual.is_some_and(|actual| expected.matches_observation(actual)) {
             return Err(VfsError::DestinationChanged { uri: to.clone() });
         }
+        live_mount = actual.and_then(|id| id.mount_id);
     }
     // A worker can pin its own parent instead of receiving a batch fd.
     // In both cases the captured name must still resolve to the selected directory.
@@ -386,7 +402,9 @@ fn execute(
         let mut cloned = false;
         // Only a negative capability on this pinned ext mount is reusable.
         // Mixed mounts and file-specific refusals on XFS/Btrfs stay independent.
-        let skip_clone = same_local_mount && ext_clone_rejected.as_deref() == Some(&true);
+        let clone_scope =
+            clone_hint(ext_clone_rejected, observed.and_then(|src| src.mount_id), live_mount);
+        let skip_clone = clone_scope.is_some_and(|(cache, id)| cache.get() == Some(&id));
         if options.reflink
             && !skip_clone
             && (same_local_mount || initial.dev() == output.metadata().map_err(map_target)?.dev())
@@ -401,13 +419,12 @@ fn execute(
                 if !capability_error(&error) && error.raw_os_error() != Some(libc::ENOTTY) {
                     return Err(map_target(error));
                 }
-                if same_local_mount
-                    && error.raw_os_error() == Some(libc::EOPNOTSUPP)
-                    && let Some(rejected) = ext_clone_rejected
+                if error.raw_os_error() == Some(libc::EOPNOTSUPP)
+                    && let Some((cache, id)) = clone_scope
                     && crate::sys::copy_io::filesystem(target)
                         .is_ok_and(|fs| fs.f_type == libc::EXT4_SUPER_MAGIC)
                 {
-                    *rejected = true;
+                    let _ = cache.set(id);
                 }
                 output.set_len(0).map_err(map_target)?;
             }
@@ -726,6 +743,25 @@ fn execute(
 mod tests {
     use super::*;
     use std::{fs, path::Path, sync::Arc};
+
+    #[test]
+    fn clone_hint_requires_live_matching_mounts_and_shared_window() {
+        let mut context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let independent = context.child();
+        context.rejected_clone_mount = Some(Arc::default());
+        let child = context.child();
+        let cache = child.rejected_clone_mount.as_deref();
+        for (src, dst) in [(None, None), (Some(7), None), (None, Some(7)), (Some(7), Some(8))] {
+            assert!(clone_hint(cache, src, dst).is_none(), "unverified mount pair");
+        }
+        assert!(
+            clone_hint(cache, Some(7), Some(7)).is_some_and(|(slot, id)| slot.set(id).is_ok()),
+            "record refusal"
+        );
+        let parent = context.rejected_clone_mount.as_deref();
+        assert_eq!(parent.and_then(|slot| slot.get()), Some(&7), "shared within window");
+        assert!(independent.rejected_clone_mount.is_none(), "independent window");
+    }
 
     fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
         Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())
