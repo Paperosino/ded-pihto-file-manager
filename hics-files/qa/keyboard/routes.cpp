@@ -2,6 +2,7 @@
 #include <QClipboard>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJSValue>
 #include <QJsonArray>
@@ -183,8 +184,8 @@ static void probe() {
                summary->property("text").toString().endsWith(
                    QString("Not processed: %1").arg(rows - processed())))
       }
-    } else if (id == 21 || id == 22) {
-      const bool move = id == 22;
+    } else if (id == 21 || id == 22 || (id >= 28 && id <= 30)) {
+      const bool move = id == 22 || id == 28;
       const QString home = "/work/home", parent = home + "/p";
       const QString child = parent + "/q", source = child + "/a";
       auto at = [&](const QString &path) {
@@ -197,7 +198,7 @@ static void probe() {
       }
       ctrl(Qt::Key_A);
       EXPECT(count() == 1)
-      ctrl(move ? Qt::Key_X : Qt::Key_C);
+      ctrl(id == 22 ? Qt::Key_X : Qt::Key_C);
       auto copied = [&] {
         auto *data = QGuiApplication::clipboard()->mimeData();
         return data && data->urls() == QList<QUrl>{QUrl::fromLocalFile(source)};
@@ -208,9 +209,46 @@ static void probe() {
         EXPECT(at(path) && model->rowCount() == 1)
       }
       EXPECT(copied() && view->property("pasteEnabled").toBool())
-      ctrl(Qt::Key_V);
+      if (id >= 28) {
+        auto *menu = view->findChild<QObject *>("keyboardPasteAsMenu");
+        for (bool cancel : {true, false}) {
+          key(Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+          EXPECT(menu && menu->property("opened").toBool() &&
+                 menu->property("currentIndex").toInt() == 0)
+          for (int n = 0; n < id - 28; ++n)
+            key(Qt::Key_Down);
+          const QString action = id == 28 ? "pasteMove" : id == 29 ? "pasteCopy" : "pasteLink";
+          EXPECT(w->activeFocusItem() &&
+                 w->activeFocusItem()->property("actionId").toString() == action)
+          key(cancel ? Qt::Key_Escape : Qt::Key_Return);
+          EXPECT(!menu->property("visible").toBool())
+          if (cancel) {
+            EXPECT(at(home) && copied() && readFile(source) == "source" &&
+                   !QFileInfo::exists(home + "/a") && !QFileInfo(home + "/a").isSymLink())
+          }
+        }
+      } else {
+        ctrl(Qt::Key_V);
+      }
+      if (id == 30) {
+        auto *dialog = w->findChild<QObject *>("copyDialog");
+        auto completed = [&] {
+          if (!dialog || !dialog->property("opened").toBool())
+            return false;
+          const auto report = dialog->property("report").value<QJSValue>();
+          return report.property("phase").toInt() == 3 &&
+                 report.property("symbolicLinks").toBool() &&
+                 report.property("copied").toInt() == 1;
+        };
+        EXPECT(completed())
+        key(Qt::Key_Escape);
+        EXPECT(!dialog->property("visible").toBool())
+      }
       EXPECT(w->property("transferJobsIdle").toBool() && at(home) &&
              model->rowCount() == 2 && readFile(home + "/a") == "source")
+      const QFileInfo target(home + "/a");
+      EXPECT(target.isSymLink() == (id == 30) &&
+             (id != 30 || target.symLinkTarget() == source))
       EXPECT(QDir(child).exists() && !QFile::exists(parent + "/a") &&
              (move ? !QFile::exists(source) : readFile(source) == "source"))
     } else if (id == 17) {

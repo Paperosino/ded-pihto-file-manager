@@ -15,6 +15,8 @@ elif [[ ${3:-} == bytes ]]; then
     cases=(27)
 elif [[ ${3:-} == ancestors ]]; then
     cases=(21 22)
+elif [[ ${3:-} == paste-modes ]]; then
+    cases=(28 29 30)
 elif [[ ${3:-} == transfers ]]; then
     cases=(23 24)
 elif [[ ${3:-} == pause || ${3:-} == cancel-paused ]]; then
@@ -42,7 +44,7 @@ PYTHON
             printf 'new%s' "$n" >"$fixture/home/$n.txt"
             printf 'old%s' "$n" >"$fixture/dest/$n.txt"
         done
-    elif (( mode == 21 || mode == 22 )); then
+    elif (( mode == 21 || mode == 22 || (mode >= 28 && mode <= 30) )); then
         mkdir -p "$fixture/home/p/q"
         printf 'source' >"$fixture/home/p/q/a"
     else
