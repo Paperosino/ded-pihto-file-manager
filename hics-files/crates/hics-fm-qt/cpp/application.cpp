@@ -7760,6 +7760,21 @@ void SmokeProbe::check() {
                 QQmlExpression position(qmlContext(list),list,QStringLiteral("positionViewAtIndex(%1, ListView.Contain); forceLayout()").arg(targetRow));
                 position.evaluate();
                 if (position.hasError()) { qWarning()<<position.error();finishSmoke(252);return; }
+                // The picker is itself inside a ScrollView. Positioning its ListView
+                // alone can leave the destination below the dialog's clipped body.
+                auto* scroll = root->findChild<QQuickItem*>("copyScroll");
+                auto* viewport = scroll ? scroll->property("contentItem").value<QQuickItem*>() : nullptr;
+                QQuickItem* rowItem = nullptr;
+                if (!viewport || !QMetaObject::invokeMethod(list, "itemAtIndex",
+                        Q_RETURN_ARG(QQuickItem*, rowItem), Q_ARG(int, targetRow)) || !rowItem) {
+                    finishSmoke(252);return;
+                }
+                const auto rect = rowItem->mapRectToItem(viewport, rowItem->boundingRect());
+                if (rect.top() < 0 || rect.bottom() > viewport->height()) {
+                    const auto maximum = qMax(0.0, viewport->property("contentHeight").toReal() - viewport->height());
+                    const auto offset = viewport->property("contentY").toReal() + rect.center().y() - viewport->height()/2;
+                    viewport->setProperty("contentY", qBound(0.0, offset, maximum));
+                }
                 m_copyJobGrab=window->contentItem()->grabToImage();
                 connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobGrab->saveToFile(m_output+".target.png");m_copyJobTargetPrimed=true;m_copyJobGrab.clear();check(); });return;
             }
