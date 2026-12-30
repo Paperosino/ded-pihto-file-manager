@@ -2,15 +2,15 @@
   "version": 1,
   "id": "REQ-PERF-006",
   "spec": "| REQ-PERF-006 | Каждый бюджет MUST сопровождаться профилем (flame graph), приложенным к отчёту. | SHOULD |",
-  "build": "6d33a05b + сборщик профилей главы 19",
-  "review": "Локальная самопроверка механизма на синтетических SVG. Нативный прогон и проверка опубликованного артефакта остаются открыты.",
+  "build": "7698aeea + исправление записи пользовательских стеков, perf 7.4-1",
+  "review": "30.12.2026. Локальная диагностика caches и отдельные тесты на синтетических SVG. См. audits/perf006-0901.md.",
   "criteria": [
     {
       "condition": "Привязать приложения к каждому бюджету и отвергать подмену, пропуск или смену среды",
       "route": "scripts/chapter_profiles.py → chapter-budgets.yml",
       "check": "python3 -B scripts/test-chapter-flames.py",
       "expected": "Все 59 записей связаны с маршрутами и хешами SVG, сбой не публикует часть набора",
-      "observed": "5 тестов прошли, включая 34 группы, отказ рендера, изменённый манифест и старую машину",
+      "observed": "8 тестов прошли, включая 34 группы, отказ рендера, изменённый манифест и старую машину",
       "verdict": "PASS",
       "reason": "",
       "basis": "",
@@ -21,9 +21,9 @@
       "route": "scripts/chapter_profiles.py → chapter-budgets.yml",
       "check": "python3 -B scripts/chapter_profiles.py --check REPORT GRAPHS",
       "expected": "PASS 59 chapter profiles и SHA-256 отчёта, артефакт доступен в GitHub Actions",
-      "observed": "Локальный сбор остановлен до нагрузки при отсутствии perf. Реальный артефакт не получен",
+      "observed": "Локально проверен один маршрут caches (два бюджета), 195 образцов. Комплект из 59 профилей на hics-performance не получен.",
       "verdict": "FAIL",
-      "reason": "Нужны профили всех 59 бюджетов на hics-performance с perf и FlameGraph и проверка опубликованного комплекта. На SATA есть ext4, но нет инструментов и выделенного CI.",
+      "reason": "Нужны чистая ревизия на hics-performance с perf и FlameGraph, повтор 34 маршрутов, проверка и публикация комплекта из 59 профилей.",
       "basis": "",
       "probes": [
         "script:chapter-profiles"

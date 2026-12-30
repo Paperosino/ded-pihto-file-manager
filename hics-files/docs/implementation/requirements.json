@@ -18510,7 +18510,7 @@
         "docs/implementation/audits/perf006-0901.md",
         "docs/implementation/audits/external-924c9bd0.md"
       ],
-      "remaining": "Нужны профили всех 59 бюджетов на hics-performance с perf и FlameGraph и проверка опубликованного комплекта. На SATA есть ext4, но нет инструментов и выделенного CI."
+      "remaining": "Нужны чистая ревизия на hics-performance с perf и FlameGraph, повтор 34 маршрутов, проверка и публикация комплекта из 59 профилей."
     },
     {
       "id": "REQ-PERF-010",

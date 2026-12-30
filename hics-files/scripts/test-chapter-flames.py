@@ -47,6 +47,10 @@ class Attachments(unittest.TestCase):
             with self.subTest(route=route), tempfile.TemporaryDirectory(dir=self.directory) as work:
                 capture.return_value = b"\n".join(json.dumps(r).encode() for r in rows)
                 folded = chapter_profiles.record([r["name"] for r in rows], Path(work))
+                command = capture.call_args.args[0]
+                self.assertIn("--user-callchains", command)
+                self.assertIn("--fields=-period", run.call_args_list[-2].args[0])
+                self.assertEqual(command[command.index("--call-graph") + 1], "dwarf,8192")
                 self.assertEqual(folded.read_bytes(), b"stack 1")
 
     def test_complete(self):

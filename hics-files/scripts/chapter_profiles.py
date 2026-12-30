@@ -14,7 +14,7 @@ import chapter_ci
 from chapter_flames import load_report, plan, verify
 
 
-MODE = "route replay, cpu-clock:u 99 Hz, DWARF 8192"
+MODE = "route replay, cpu-clock:u 99 Hz, DWARF 8192, user callchains, unweighted samples"
 
 
 def record(names, work):
@@ -24,7 +24,7 @@ def record(names, work):
         command.extend(["--run", name])
     output = subprocess.check_output(
         ["perf", "record", "-e", "cpu-clock:u", "-F", "99", "--call-graph",
-         "dwarf,8192", "--no-buildid-cache", "-o", data, "--", *command],
+         "dwarf,8192", "--user-callchains", "--no-buildid-cache", "-o", data, "--", *command],
         timeout=3600)
     # A successful perf process alone does not establish which workloads ran.
     # Profiling can perturb timing, so validate evidence, not the original times.
@@ -33,7 +33,9 @@ def record(names, work):
                                   {name: catalog[name] for name in names})
     trace = work / "trace"
     with trace.open("xb") as out:
-        subprocess.run(["perf", "script", "-i", data], stdout=out, check=True, timeout=600)
+        # stackcollapse-perf.pl otherwise sums cpu-clock periods in ns
+        # while flamegraph.pl labels the resulting values as samples.
+        subprocess.run(["perf", "script", "--fields=-period", "-i", data], stdout=out, check=True, timeout=600)
     folded = work / "folded"
     with folded.open("xb") as out:
         subprocess.run(["stackcollapse-perf.pl", trace], stdout=out, check=True, timeout=300)
