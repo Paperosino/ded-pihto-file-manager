@@ -37,40 +37,45 @@ Button {
                   })
     focusPolicy: Qt.StrongFocus
     Accessible.name: text
-    contentItem: RowLayout {
-        spacing: Theme.small
-        MaterialIcon {
-            visible: control.symbol.length > 0
-            symbol: control.symbol
-            color: control.contentColor
-            opacity: control.enabled ? 1 : 0.72
-        }
-        Text {
-            visible: !control.compact || !control.symbol.length
-            text: control.text
-            font: control.font
-            color: control.contentColor
-            opacity: control.enabled ? 1 : 0.72
-            textFormat: Text.PlainText
-            horizontalAlignment: control.textAlignment
-            verticalAlignment: Text.AlignVCenter
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            wrapMode: control.wrapText ? Text.Wrap : Text.NoWrap
-        }
-        // A missing trailing glyph occupies no layout slot and needs no texture cache.
-        Loader {
-            active: control.trailingSymbol.length > 0
-            visible: active
-            sourceComponent: MaterialIcon {
-                symbol: control.trailingSymbol
+    // Detached popup buttons keep their action and accessible name. Build
+    // the label synchronously on window attachment, before the first layout.
+    contentItem: Loader {
+        active: control.Window.window !== null
+        sourceComponent: RowLayout {
+            spacing: Theme.small
+            MaterialIcon {
+                visible: control.symbol.length > 0
+                symbol: control.symbol
                 color: control.contentColor
                 opacity: control.enabled ? 1 : 0.72
             }
+            Text {
+                visible: !control.compact || !control.symbol.length
+                text: control.text
+                font: control.font
+                color: control.contentColor
+                opacity: control.enabled ? 1 : 0.72
+                textFormat: Text.PlainText
+                horizontalAlignment: control.textAlignment
+                verticalAlignment: Text.AlignVCenter
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                wrapMode: control.wrapText ? Text.Wrap : Text.NoWrap
+            }
+            // A missing trailing glyph occupies no layout slot and needs no texture cache.
+            Loader {
+                active: control.trailingSymbol.length > 0
+                visible: active
+                sourceComponent: MaterialIcon {
+                    symbol: control.trailingSymbol
+                    color: control.contentColor
+                    opacity: control.enabled ? 1 : 0.72
+                }
+            }
         }
     }
-    // Background geometry is owned by Button. Keep label measurements and
-    // keyboard/focus handling alive, but allocate paint and motion only on show.
+    // Background geometry is owned by Button. Keep keyboard and focus
+    // handling alive, but allocate paint and motion only on show.
     background: Loader {
         active: control.visible
         sourceComponent: Rectangle {
