@@ -216,7 +216,9 @@ class Gate(unittest.TestCase):
             with self.assertRaises(ValueError):
                 display(bad, "1.25", "6.9.0", "1920x1080")
         env = dict(sha="a"*40, binary_sha256="b"*64)
-        rows = [dict(parse(LOG), display=observed, wall_ms=ms) for ms in (450, 249, 250)]
+        rows = [dict(parse(LOG), display=observed, case="F5/5000x4096/normal/wayland/opengl/v1", wall_ms=ms) for ms in (450, 249, 250)]
+        with self.assertRaises(ValueError):
+            summarize(env, env, [rows[0] | {"case": CASE}, *rows[1:]])
         result = summarize(env, env, rows)
         self.assertEqual((result["median_ms"], result["p95_ms"]), (250, 450))
         self.assertTrue(result["within_budget"])
@@ -237,6 +239,12 @@ class Gate(unittest.TestCase):
             progress = "MEASURE progress 0:0:0 1:0:0 2:64:0 3:5000:0 4:5000:64 5:5000:320 0:5000:5000\n"
             return LOG + progress + "".join(f"SYNC {kind} calls={calls} ns=100 errors=0\n"
                                  for kind, calls in (("journal",journal),("other",files),("directory",files)))
+        from f5_journal_series import wayland_sample
+        probe = "MEASURE display wayland opengl qt=6.9.0 dpr_milli=1250 mhz=60000 logical=1536x864"
+        row = wayland_sample(log(34, 19) + probe, "1.25", "6.9.0", "1920x1080")
+        self.assertEqual(row["case"], "F5/5000x4096/normal/wayland/opengl/v1")
+        with self.assertRaises(ValueError):
+            wayland_sample(log(34, 19), "1.25", "6.9.0", "1920x1080")
         for files in (0,2500,5000):
             calls = 34 if files == 0 else 5080
             rotations = 19 if not files else 72

@@ -15,6 +15,9 @@ from perf_gate import ROOT, environment, output
 from view_budgets import COPY, F5, SPEC, inventory
 
 
+WAYLAND_CASE = "F5/5000x4096/normal/wayland/opengl/v1"
+
+
 def display(log, scale, qt, mode):
     if any(line.startswith("MEASURE f5_stages_ns") for line in log.splitlines()):
         raise ValueError("diagnostic F5 stage trace in a budget sample")
@@ -36,6 +39,14 @@ def display(log, scale, qt, mode):
                 logical_size=[width, height], platform="wayland", api="opengl")
 
 
+def wayland_sample(log, scale, qt, mode):
+    row = verify(log, 0)
+    # Replace the shared parser's offscreen label only after Qt validation.
+    row["display"] = display(log, scale, qt, mode)
+    row["case"] = WAYLAND_CASE
+    return row
+
+
 def metadata(binary, directory):
     env = environment(directory)
     if env["dirty"] or env["fs"] not in ("ext4", "btrfs"):
@@ -52,6 +63,8 @@ def summarize(before, after, samples):
     if before != after:
         raise ValueError("runner, Git revision or executable changed during series")
     median = checked_samples(samples)
+    if any(row.get("case") != WAYLAND_CASE for row in samples):
+        raise ValueError("unexpected F5 profile in Wayland series")
     if any(row["display"] != samples[0]["display"] for row in samples):
         raise ValueError("display changed during series")
     limit, unit = COPY[F5]
@@ -84,8 +97,7 @@ def collect(binary, directory, scale, mode):
                                cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT,
                                timeout=420, check=True)
             text = log.read_text()
-            row = verify(text, 0)
-            row["display"] = display(text, scale, before["qt"], mode)
+            row = wayland_sample(text, scale, before["qt"], mode)
             journal = fixture / "bench/state/hics-fm/undo.jsonl"
             with journal.open("rb") as stream:
                 verify_normal_history([json.loads(line) for line in stream])
