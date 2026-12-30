@@ -53,7 +53,7 @@ MenuItem {
                             "opsz": Theme.menuTextPointSize
                         })
     implicitWidth: labelMetrics.advanceWidth + horizontalPadding * 2 + Theme.iconSizes[1] * 2 + spacing
-                   * 2 + (shortcutLabel ? keys.width + spacing : 0)
+                   * 2 + (shortcutLabel ? keyMetrics.advanceWidth + spacing : 0)
     implicitHeight: Math.max(Theme.touchTargetSize, Theme.space4XL, contentItem.implicitHeight
                              + topPadding + bottomPadding)
     Accessible.role: choice ? Accessible.RadioButton : Accessible.MenuItem
@@ -61,56 +61,68 @@ MenuItem {
     Accessible.checkable: checkable
     Accessible.checked: checked
 
-    contentItem: RowLayout {
-        spacing: menuControl.spacing
-        Loader {
-            active: menuControl.visible && menuControl.symbol.length > 0
-            Layout.preferredWidth: Theme.iconSizes[1]
-            Layout.preferredHeight: Theme.iconSizes[1]
-            sourceComponent: MaterialIcon {
-                symbol: menuControl.symbol
-                font.pixelSize: Theme.iconSizes[1]
-                color: !menuControl.enabled || menuControl.checked ? menuControl.foreground :
-                                                                     Theme.onSurfaceVariant
+    // Keep the native menu entry measurable while closed. Build its visual
+    // tree synchronously when the popup exposes the row, before painting.
+    contentItem: Loader {
+        active: menuControl.visible
+        sourceComponent: RowLayout {
+            spacing: menuControl.spacing
+            Loader {
+                active: menuControl.visible && menuControl.symbol.length > 0
+                Layout.preferredWidth: Theme.iconSizes[1]
+                Layout.preferredHeight: Theme.iconSizes[1]
+                sourceComponent: MaterialIcon {
+                    symbol: menuControl.symbol
+                    font.pixelSize: Theme.iconSizes[1]
+                    color: !menuControl.enabled || menuControl.checked ? menuControl.foreground :
+                                                                         Theme.onSurfaceVariant
+                }
             }
-        }
-        Text {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            text: menuControl.text
-            font: menuControl.font
-            color: menuControl.foreground
-            textFormat: Text.PlainText
-            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-            verticalAlignment: Text.AlignVCenter
-        }
-        Text {
-            id: keys
-            visible: text.length > 0
-            text: menuControl.shortcutLabel
-            textFormat: Text.PlainText
-            font: menuControl.font
-            color: menuControl.foreground
-        }
-        Loader {
-            visible: !menuControl.subMenu && !menuControl.shortcutLabel
-            active: visible && menuControl.checked
-            Layout.preferredWidth: Theme.iconSizes[1]
-            Layout.preferredHeight: Theme.iconSizes[1]
-            sourceComponent: MaterialIcon {
-                symbol: "check"
-                font.pixelSize: Theme.iconSizes[1]
+            Text {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: menuControl.text
+                font: menuControl.font
+                color: menuControl.foreground
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                verticalAlignment: Text.AlignVCenter
+            }
+            Text {
+                visible: text.length > 0
+                text: menuControl.shortcutLabel
+                textFormat: Text.PlainText
+                font: menuControl.font
                 color: menuControl.foreground
             }
+            Loader {
+                visible: !menuControl.subMenu && !menuControl.shortcutLabel
+                active: visible && menuControl.checked
+                Layout.preferredWidth: Theme.iconSizes[1]
+                Layout.preferredHeight: Theme.iconSizes[1]
+                sourceComponent: MaterialIcon {
+                    symbol: "check"
+                    font.pixelSize: Theme.iconSizes[1]
+                    color: menuControl.foreground
+                }
+            }
         }
     }
 
-    background: MenuPlate {
-        control: menuControl
-        firstChoice: menuControl.firstChoice
-        lastChoice: menuControl.lastChoice
+    background: Loader {
+        active: menuControl.visible
+        sourceComponent: MenuPlate {
+            control: menuControl
+            firstChoice: menuControl.firstChoice
+            lastChoice: menuControl.lastChoice
+        }
     }
 
+    TextMetrics {
+        id: keyMetrics
+        text: menuControl.shortcutLabel
+        font: menuControl.font
+    }
     TextMetrics {
         id: labelMetrics
         text: menuControl.text
