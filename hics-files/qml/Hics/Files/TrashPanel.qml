@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 // Trash panel: lists the freedesktop trash, restores single entries and empties it.
 //
@@ -36,6 +37,39 @@ Dialog {
             return [];
         }
     }
+    property bool newestFirst: true
+    // DeletionDate is a local wall clock. Do not shift it through a time zone
+    // or substitute mtime when the trash record is missing or malformed.
+    function deletionKey(value) {
+        if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(value))
+            return "";
+        const date = new Date(value + "Z");
+        return !isNaN(date.getTime()) && date.toISOString().slice(0, 19) === value ? value : "";
+    }
+    function volume(scope) {
+        if (!scope)
+            return qsTr("Home trash · original volume unknown");
+        const mount = scope.replace(/\/\.Trash(?:-|\/)\d+$/, "") || "/";
+        //: %1 is the original volume mount point.
+        return qsTr("Volume: %1").arg(Format.displayPath(mount));
+    }
+    readonly property var orderedEntries: {
+        const direction = newestFirst ? -1 : 1;
+        const rows = entries.map(entry => ({ entry, stamp: deletionKey(entry.date) }));
+        rows.sort((a, b) => {
+            if (a.stamp === b.stamp)
+                return 0;
+            if (!a.stamp || !b.stamp)
+                return a.stamp ? -1 : 1;
+            return a.stamp < b.stamp ? -direction : direction;
+        });
+        return rows.map(row => row.entry);
+    }
+    readonly property string filterTerm: trashFilter.text.trim().toLocaleLowerCase()
+    readonly property var shownEntries: !filterTerm ? orderedEntries :
+                                        orderedEntries.filter(entry =>
+                                            entry.name.toLocaleLowerCase().includes(filterTerm)
+                                            || entry.original.toLocaleLowerCase().includes(filterTerm))
     readonly property var problems: {
         try {
             return JSON.parse(trashModel.problems);
@@ -65,7 +99,7 @@ Dialog {
         return null;
     }
     function focusRow(index) {
-        if (index < 0 || index >= entries.length)
+        if (index < 0 || index >= shownEntries.length)
             return false;
         const rowItem = entryList.itemAtIndex(index);
         const restore = rowItem ? findVisualItem(rowItem, "trashRestore-" + index) : null;
@@ -107,7 +141,7 @@ Dialog {
             focusPurgeAction();
             return;
         }
-        const count = entries.length;
+        const count = shownEntries.length;
         const neighbour = count > 0 ? Math.min(Math.max(0, index), count - 1) : -1;
         if (!focusRow(neighbour))
             closeButton.forceActiveFocus();
@@ -157,9 +191,11 @@ Dialog {
     }
     onAboutToHide: {
         awaitingListing = false;
+        filterPaste.invalidateScope();
         trashModel.cancelListing();
     }
     onOpened: {
+        trashFilter.clear();
         awaitingListing = true;
         trashModel.refresh();
         closeButton.forceActiveFocus();
@@ -357,6 +393,66 @@ Dialog {
             Accessible.role: Accessible.StaticText
         }
 
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spaceL
+            Layout.rightMargin: Theme.spaceL
+            Layout.topMargin: Theme.spaceS
+            spacing: Theme.spaceS
+            TextField {
+                id: trashFilter
+                objectName: "trashFilter"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredHeight: Theme.touchTargetSize
+                leftPadding: Theme.spaceM
+                rightPadding: Theme.spaceM
+                color: Theme.onSurface
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.onPrimaryContainer
+                placeholderTextColor: Theme.onSurfaceVariant
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontNormal
+                placeholderText: qsTr("Filter by name or original folder")
+                Accessible.name: placeholderText
+                ContextMenu.menu: TextPasteMenu {
+                    editor: trashFilter
+                    policy: filterPaste
+                }
+                background: Rectangle {
+                    color: Theme.surfaceContainerLow
+                    radius: Theme.radiusMedium
+                    border.color: trashFilter.activeFocus ? Theme.focusRingColor : Theme.outline
+                    border.width: trashFilter.activeFocus ? Theme.focusStrokeWidth : 1
+                }
+                FilenamePastePolicy {
+                    id: filterPaste
+                    target: trashFilter
+                    plainText: true
+                }
+            }
+            ToolbarButton {
+                onClicked: {
+                    trashFilter.clear();
+                    trashFilter.forceActiveFocus();
+                }
+                visible: trashFilter.text.length > 0
+                objectName: "trashFilterReset"
+                compact: true
+                text: qsTr("Clear filter")
+                symbol: "close"
+            }
+            ToolbarButton {
+                onClicked: panel.newestFirst = !panel.newestFirst
+                objectName: "trashDateOrder"
+                compact: panel.width < 520
+                text: panel.newestFirst ? qsTr("Newest first") : qsTr("Oldest first")
+                symbol: panel.newestFirst ? "arrow_downward" : "arrow_upward"
+            }
+        }
+        TextPasteStatus {
+            policy: filterPaste
+        }
         ScrollView {
             id: listScroll
             objectName: "trashPanelScroll"
@@ -368,7 +464,7 @@ Dialog {
             ListView {
                 id: entryList
                 objectName: "trashPanelList"
-                model: panel.entries
+                model: panel.shownEntries
                 spacing: Theme.spaceXS
                 boundsBehavior: Flickable.StopAtBounds
 
@@ -377,7 +473,7 @@ Dialog {
                     required property int index
                     required property var modelData
                     width: entryList.width
-                    height: Math.max(Theme.touchTargetSize, Theme.scaled(64))
+                    height: Math.max(Theme.touchTargetSize, details.implicitHeight + Theme.spaceM * 2)
                     radius: Theme.radiusMedium
                     color: rowHover.hovered ? Theme.surfaceContainer : "transparent"
 
@@ -386,6 +482,7 @@ Dialog {
                     }
 
                     RowLayout {
+                        id: details
                         anchors.fill: parent
                         anchors.leftMargin: Theme.spaceL
                         anchors.rightMargin: Theme.spaceS
@@ -403,13 +500,29 @@ Dialog {
                                 Layout.fillWidth: true
                                 font.family: Theme.fontFamily
                             }
-                            //: %1 is the original path, %2 the trash directory it lives in.
                             Label {
-                                text: row.modelData.scope ? qsTr("%1 (in %2)").arg(
-                                                                Format.displayPath(
-                                                                    row.modelData.original)).arg(
-                                                                row.modelData.scope) :
-                                                            row.modelData.original
+                                text: Format.displayPath(row.modelData.original)
+                                color: Theme.mOnSurfaceVariant
+                                elide: Text.ElideMiddle
+                                Layout.fillWidth: true
+                                font.pixelSize: Theme.fontSmall
+                                textFormat: Text.PlainText
+                            }
+                            Label {
+                                readonly property string stamp: panel.deletionKey(row.modelData.date)
+                                objectName: "trashDate-" + row.index
+                                //: %1 is the local deletion date and time from the trash record.
+                                text: stamp ? qsTr("Deleted %1").arg(stamp.replace("T", " ")) :
+                                              qsTr("Deletion date unknown")
+                                color: Theme.mOnSurfaceVariant
+                                font.pixelSize: Theme.fontSmall
+                                textFormat: Text.PlainText
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                            Label {
+                                objectName: "trashVolume-" + row.index
+                                text: panel.volume(row.modelData.scope)
                                 color: Theme.mOnSurfaceVariant
                                 elide: Text.ElideMiddle
                                 Layout.fillWidth: true
@@ -472,9 +585,9 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
-            visible: panel.entries.length === 0 && !trashModel.busy && !trashModel.error.length &&
+            visible: !panel.shownEntries.length && !trashModel.busy && !trashModel.error.length &&
                      !panel.problems.length
-            text: qsTr("The trash is empty.")
+            text: panel.entries.length ? qsTr("No matching items in the trash.") : qsTr("The trash is empty.")
             color: Theme.mOnSurfaceVariant
             horizontalAlignment: Text.AlignHCenter
         }
@@ -582,7 +695,9 @@ Dialog {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Delete every object in the trash permanently? They cannot be restored.")
+                objectName: "trashEmptyScope"
+                text: panel.filterTerm ? qsTr("Empty the entire trash, including items hidden by the filter? This cannot be undone.") :
+                                         qsTr("Delete every object in the trash permanently? They cannot be restored.")
                 color: Theme.mOnSurface
                 wrapMode: Text.Wrap
                 font.family: Theme.fontFamily

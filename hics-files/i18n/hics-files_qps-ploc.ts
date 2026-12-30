@@ -4067,6 +4067,48 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>TrashPanel</name>
         <message>
+            <source>Empty the entire trash, including items hidden by the filter? This cannot be undone.</source>
+            <translation>Ĥíĉš Fíĺéš: Émṕţý ţĥé éńţíŕé ţŕášĥ, íńĉĺúđíńĝ íţémš ĥíđđéń ƀý ţĥé ƒíĺţéŕ? Ţĥíš ĉáńńóţ ƀé úńđóńé.·····························</translation>
+        </message>
+        <message>
+            <source>No matching items in the trash.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ íţémš íń ţĥé ţŕášĥ.··········</translation>
+        </message>
+        <message>
+            <source>Deletion date unknown</source>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţíóń đáţé úńķńóŵń·······</translation>
+        </message>
+        <message>
+            <source>Deleted %1</source>
+            <extracomment>%1 is the local deletion date and time from the trash record.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţéđ %1···</translation>
+        </message>
+        <message>
+            <source>Oldest first</source>
+            <translation>Ĥíĉš Fíĺéš: Óĺđéšţ ƒíŕšţ····</translation>
+        </message>
+        <message>
+            <source>Newest first</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵéšţ ƒíŕšţ····</translation>
+        </message>
+        <message>
+            <source>Clear filter</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ ƒíĺţéŕ····</translation>
+        </message>
+        <message>
+            <source>Filter by name or original folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺţéŕ ƀý ńámé óŕ óŕíĝíńáĺ ƒóĺđéŕ···········</translation>
+        </message>
+        <message>
+            <source>Volume: %1</source>
+            <extracomment>%1 is the original volume mount point.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ṽóĺúmé: %1···</translation>
+        </message>
+        <message>
+            <source>Home trash · original volume unknown</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥómé ţŕášĥ · óŕíĝíńáĺ ṽóĺúmé úńķńóŵń············</translation>
+        </message>
+        <message>
             <source>Trash operation failed. Refresh to check the result.</source>
             <translation>Ĥíĉš Fíĺéš: Ţŕášĥ óṕéŕáţíóń ƒáíĺéđ. Ŕéƒŕéšĥ ţó ĉĥéĉķ ţĥé ŕéšúĺţ.··················</translation>
         </message>
@@ -4131,11 +4173,6 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Restoring from Trash…</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕíńĝ ƒŕóm Ţŕášĥ…·······</translation>
-        </message>
-        <message>
-            <source>%1 (in %2)</source>
-            <extracomment>%1 is the original path, %2 the trash directory it lives in.</extracomment>
-            <translation>Ĥíĉš Fíĺéš: %1 (íń %2)···</translation>
         </message>
         <message>
             <source>The original path is taken — restoring will offer a new name</source>

@@ -4067,6 +4067,48 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>TrashPanel</name>
         <message>
+            <source>Empty the entire trash, including items hidden by the filter? This cannot be undone.</source>
+            <translation>Очистить всю корзину, включая скрытые фильтром объекты? Это действие нельзя отменить.</translation>
+        </message>
+        <message>
+            <source>No matching items in the trash.</source>
+            <translation>В корзине нет совпадений.</translation>
+        </message>
+        <message>
+            <source>Deletion date unknown</source>
+            <translation>Дата удаления неизвестна</translation>
+        </message>
+        <message>
+            <source>Deleted %1</source>
+            <extracomment>%1 is the local deletion date and time from the trash record.</extracomment>
+            <translation>Удалено %1</translation>
+        </message>
+        <message>
+            <source>Oldest first</source>
+            <translation>Сначала старые</translation>
+        </message>
+        <message>
+            <source>Newest first</source>
+            <translation>Сначала новые</translation>
+        </message>
+        <message>
+            <source>Clear filter</source>
+            <translation>Сбросить фильтр</translation>
+        </message>
+        <message>
+            <source>Filter by name or original folder</source>
+            <translation>Фильтр по имени или исходной папке</translation>
+        </message>
+        <message>
+            <source>Volume: %1</source>
+            <extracomment>%1 is the original volume mount point.</extracomment>
+            <translation>Том: %1</translation>
+        </message>
+        <message>
+            <source>Home trash · original volume unknown</source>
+            <translation>Домашняя корзина · исходный том неизвестен</translation>
+        </message>
+        <message>
             <source>Trash operation failed. Refresh to check the result.</source>
             <translation>Ошибка операции с корзиной. Обновите список, чтобы проверить результат.</translation>
         </message>
@@ -4131,11 +4173,6 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Restoring from Trash…</source>
             <translation>Восстанавливаем из корзины…</translation>
-        </message>
-        <message>
-            <source>%1 (in %2)</source>
-            <extracomment>%1 is the original path, %2 the trash directory it lives in.</extracomment>
-            <translation>%1 (в %2)</translation>
         </message>
         <message>
             <source>The original path is taken — restoring will offer a new name</source>

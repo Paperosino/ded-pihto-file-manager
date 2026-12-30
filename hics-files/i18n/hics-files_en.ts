@@ -4037,6 +4037,48 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>TrashPanel</name>
         <message>
+            <source>Empty the entire trash, including items hidden by the filter? This cannot be undone.</source>
+            <translation>Empty the entire trash, including items hidden by the filter? This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>No matching items in the trash.</source>
+            <translation>No matching items in the trash.</translation>
+        </message>
+        <message>
+            <source>Deletion date unknown</source>
+            <translation>Deletion date unknown</translation>
+        </message>
+        <message>
+            <source>Deleted %1</source>
+            <extracomment>%1 is the local deletion date and time from the trash record.</extracomment>
+            <translation>Deleted %1</translation>
+        </message>
+        <message>
+            <source>Oldest first</source>
+            <translation>Oldest first</translation>
+        </message>
+        <message>
+            <source>Newest first</source>
+            <translation>Newest first</translation>
+        </message>
+        <message>
+            <source>Clear filter</source>
+            <translation>Clear filter</translation>
+        </message>
+        <message>
+            <source>Filter by name or original folder</source>
+            <translation>Filter by name or original folder</translation>
+        </message>
+        <message>
+            <source>Volume: %1</source>
+            <extracomment>%1 is the original volume mount point.</extracomment>
+            <translation>Volume: %1</translation>
+        </message>
+        <message>
+            <source>Home trash · original volume unknown</source>
+            <translation>Home trash · original volume unknown</translation>
+        </message>
+        <message>
             <source>Trash operation failed. Refresh to check the result.</source>
             <translation>Trash operation failed. Refresh to check the result.</translation>
         </message>
@@ -4098,11 +4140,6 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Restoring from Trash…</source>
             <translation>Restoring from Trash…</translation>
-        </message>
-        <message>
-            <source>%1 (in %2)</source>
-            <extracomment>%1 is the original path, %2 the trash directory it lives in.</extracomment>
-            <translation>%1 (in %2)</translation>
         </message>
         <message>
             <source>The original path is taken — restoring will offer a new name</source>
