@@ -360,3 +360,23 @@ backend-archive, time в core и windows-link у Jiff для других пла
   чтобы транзитивный пакет тоже проверялся. Обновить object_store,
   когда он устранит эту зависимость, затем снять исключение и повторить
   проверку графа, S3 и обоих сканеров.
+
+## ENG-147 · повтор сканирования 30.12.2026
+
+В [запуске 52745841293](https://github.com/Paperosino/ded-pihto-file-manager/actions/runs/52745841293)
+на push отказали три задания. audit и deny обнаружили
+[RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html)
+в zbus 6.9.0. В policy отсутствовал ring при offline metadata.
+Перед тестами policy добавлен cargo fetch --locked из hics-files.
+Сами тесты продолжают требовать offline metadata.
+
+Qt, CLI и GVFS используют zbus 6.11.1. В lock также обновлены
+zbus_macros, zbus_utils, zocket и zruntime. При смене графа повторно
+проверены обратные зависимости chrono 0.4.46 через cargo tree --locked
+--offline --all-features -i chrono и Cargo.lock. Единственный родитель
+object_store 0.14.3. Сохранены исходные срок 29.01.2027 и границы
+исключения RUSTSEC-2026-0543. Обновлены контрольные суммы для этого графа.
+
+[Локальный отчёт](../qa/supply-20261230-utc.json) охватывает все четыре
+секции deny, audit и проверку лицензий. Для ENG-147 остаётся реальный
+PR с успешным scan (deny). Результат на чистом hosted runner ещё не получен.

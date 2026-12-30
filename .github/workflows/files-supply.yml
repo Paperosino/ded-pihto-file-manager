@@ -18,6 +18,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Populate the locked graph for offline policy tests
+        working-directory: hics-files
+        run: cargo fetch --locked
       - run: python3 -B hics-files/scripts/test-supply.py
       - run: python3 -B hics-files/scripts/supply_policy.py --branches
       - if: github.event_name == 'pull_request'

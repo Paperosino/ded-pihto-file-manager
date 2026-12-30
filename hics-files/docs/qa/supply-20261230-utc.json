@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-30",
+  "scope": "local only",
+  "rust": "1.99.0",
+  "cargo_deny": "0.22.3",
+  "cargo_audit": "0.23.0",
+  "rustsec": "3231c6234257742c4c9db43aa07cf9eaad7f9279",
+  "lock": "c2406a287b20bfc98b281a2dcc0d2a5cbbf082f548c1b1ce3548004774bfe325",
+  "policy": "3a0fd95589bb7443e38c60ae18f33069a39cf7daaf6ef8da4def221dbc25acae",
+  "manifest_graph": "32863515419a0a459db71b8072b08b842a984cef363079c2262ca2d08f6a5106",
+  "deny": {
+    "advisories": {
+      "errors": 0,
+      "helps": 0,
+      "notes": 2,
+      "warnings": 0
+    },
+    "bans": {
+      "errors": 0,
+      "helps": 0,
+      "notes": 37,
+      "warnings": 0
+    },
+    "licenses": {
+      "errors": 0,
+      "helps": 520,
+      "notes": 0,
+      "warnings": 0
+    },
+    "sources": {
+      "errors": 0,
+      "helps": 0,
+      "notes": 0,
+      "warnings": 0
+    }
+  },
+  "audit_vulnerabilities": 0,
+  "audit_warnings": [
+    [
+      "unmaintained",
+      "chrono",
+      "0.4.46",
+      "RUSTSEC-2026-0543"
+    ]
+  ],
+  "status": [
+    "deny 0",
+    "deny-check 0",
+    "audit 0",
+    "audit-check 0",
+    "licenses 0"
+  ],
+  "sha256": {
+    "deny": "d2488dcd45b436150e907439df02156e7e70f442086a7b21e9caa3ea2f4e9a8c",
+    "audit": "448984b0579d5cde8a5f78aac803cead53ede9d16888724b10536a2a3398ffe7"
+  }
+}

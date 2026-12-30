@@ -6634,6 +6634,7 @@
         "docs/qa/audit-20261228.json",
         "docs/qa/supply-20261229-reviewed.json",
         "docs/qa/supply-20261229-utc.json",
+        "docs/qa/supply-20261230-utc.json",
         "docs/implementation/audits/external-924c9bd0.md"
       ],
       "remaining": "Локальная проверка deny прошла. Нет результата scan/deny на реальном PR для этого графа. Публикация исключена из текущего задания."

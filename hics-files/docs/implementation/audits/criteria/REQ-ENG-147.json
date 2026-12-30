@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-147",
   "spec": "| REQ-ENG-147 | `cargo deny check` MUST проходить на каждый PR и MUST проверять все четыре секции. | MUST | [20](20-security.md) REQ-SEC-120 | job `deny` |",
-  "build": "Rust 1.99.0, Cargo.lock 654ecdc8, cargo-deny 0.22.3, cargo-audit 0.23.0, RustSec d64a489f",
-  "review": "29.12.2026. Смена прямых зависимостей проверена независимо. У chrono остался только object_store. В deny проверены также транзитивные unmaintained и unsound.",
+  "build": "Rust 1.99.0, Cargo.lock c2406a28, cargo-deny 0.22.3, cargo-audit 0.23.0, RustSec 3231c623",
+  "review": "30.12.2026. zbus 6.11.1 после RUSTSEC-2026-0740. Единственный родитель chrono 0.4.46 в графе всех функций — object_store 0.14.3. Срок исключения не изменён.",
   "criteria": [
     {
       "condition": "CI запускает cargo-deny на каждый PR и проверяет все четыре секции (advisories, bans, licenses, sources)",
@@ -21,7 +21,7 @@
     {
       "condition": "Все четыре секции cargo-deny проходят на зафиксированном графе",
       "route": "cargo deny --locked --workspace --all-features --format json check advisories bans licenses sources",
-      "check": "docs/qa/supply-20261229-utc.json",
+      "check": "docs/qa/supply-20261230-utc.json",
       "expected": "errors=0 во всех четырёх секциях",
       "observed": "Во всех четырёх секциях ноль ошибок и предупреждений. Код возврата сканера и проверки отчёта 0.",
       "verdict": "PASS",
