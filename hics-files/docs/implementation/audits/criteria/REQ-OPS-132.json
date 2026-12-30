@@ -243,7 +243,7 @@
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
       "reason": "Нужна выделенная серия 30 × 5000 на эталоне NVMe ext4/Btrfs с бюджетом 120 мс.",
-      "observed": "a895746d, priv5540 release verify ×4, SATA ext4 170,49 мс против 240,22 до изменения, cp 162,35 мс. priv5542 ext4/Btrfs по 5000 публикаций, 79 окон без fallback. Выделенной серии нет. См. BATCH_COPY_MEASUREMENTS.md.",
+      "observed": "d0d10de0, priv5552 release verify ×4 на каждой ФС. SATA ext4 171,71 мс, cp 160,25. NVMe Btrfs 151,65 мс, cp 140,20. По 5000 публикаций в 79 окнах без fallback. Выделенной серии нет. См. BATCH_COPY_MEASUREMENTS.md.",
       "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
       "check": "Замеры",
       "probes": [
@@ -314,7 +314,7 @@
       "expected": "30 попыток без трассировки. В каждой 79 окон и 5000 файлов без отката. Медиана ≤120 мс без потери половины наносекунды. Сравнение с cp оценивается по REQ-PERF-171.",
       "route": "docs/implementation/audits/fast29-batch-admission.md",
       "check": "На эталонном CI выполнить bench many-small и scripts/check_copy_series.py. script:copy-perf проверяет только логику порогов.",
-      "observed": "a895746d, priv5540 release verify ×4, SATA ext4 170,49 мс против 240,22 до изменения, cp 162,35 мс. priv5542 ext4/Btrfs по 5000 публикаций, 79 окон без fallback. Выделенной серии нет. См. BATCH_COPY_MEASUREMENTS.md.",
+      "observed": "d0d10de0, priv5552 release verify ×4 на каждой ФС. SATA ext4 171,71 мс, cp 160,25. NVMe Btrfs 151,65 мс, cp 140,20. По 5000 публикаций в 79 окнах без fallback. Выделенной серии нет. См. BATCH_COPY_MEASUREMENTS.md.",
       "probes": [
         "script:copy-perf"
       ],
