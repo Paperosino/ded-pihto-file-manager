@@ -661,7 +661,7 @@ def audit_script(stage,text):
                 "addition tar", "addition cancel", "addition duplicate")
         ], "incomplete keyboard archive edit and refusal evidence")
     elif stage=="script:keyboard-controls":
-        require(text.splitlines() == ["PASS keyboard controls 9 suites"],
+        require(text.splitlines() == ["PASS keyboard controls 14 suites"],
                 "incomplete or duplicated keyboard control summary")
     elif stage=="script:keyboard-terminal":
         require(text.splitlines() == ["PASS terminal panel visible-output cwd same-shell focus"],

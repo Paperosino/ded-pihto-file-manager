@@ -48,7 +48,17 @@ if [[ ${3:-} == controls ]]; then
     run_suite tag-cycle local "PASS keyboard tag-cycle local-"{seed,create,conflict,rename,remove,reopen}" and disk evidence"
     run_suite tag-color '' "PASS tag color "{cancel,keyboard,pointer,clear}" and disk evidence"
     run_suite annotation-keys '' "PASS keyboard annotation "{edit,reopen}" and disk evidence"
-    echo 'PASS keyboard controls 9 suites'
+    run_suite diagnostic '' 'PASS preferences details Tab Backtab'
+    run_suite menu-options '' 'PASS menu autoscroll_max_px_s = 800' 'PASS menu drag_open_folder_ms = 900' \
+        'PASS menu theme_mode = 2' 'PASS menu ui_scale = 125'
+    run_suite panel-actions '' "PASS panel "{consent,properties,permissions,restore,conflict,purge,empty}
+    run_suite routes paste-modes "PASS keyboard "{28,29,30}
+    run_suite fileview-pairs '' 'PASS fileview-pairs pointer' \
+        'PASS hovered b preview properties and portal descriptor z' 'PASS fileview-pairs keys' \
+        'RESULT selection file:///work/home/b.txt|file:///work/home/z.txt' \
+        'RESULT context file:///work/home/z.txt' 'RESULT preview file:///work/home/z.txt' \
+        'RESULT child file:///work/home/a/child.txt'
+    echo 'PASS keyboard controls 14 suites'
     exit 0
 fi
 

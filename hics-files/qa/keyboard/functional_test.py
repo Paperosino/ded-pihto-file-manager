@@ -54,6 +54,16 @@ CONTROLS = {
     "tag-cycle-local": evidence("tag-cycle", "local-seed local-create local-conflict local-rename local-remove local-reopen"),
     "tag-color": [f"PASS tag color {v} and disk evidence" for v in ("cancel", "keyboard", "pointer", "clear")],
     "annotation-keys": evidence("annotation", "edit reopen"),
+    "diagnostic": ["PASS preferences details Tab Backtab"],
+    "menu-options": ["PASS menu autoscroll_max_px_s = 800", "PASS menu drag_open_folder_ms = 900",
+                     "PASS menu theme_mode = 2", "PASS menu ui_scale = 125"],
+    "panel-actions": ["PASS panel " + item for item in
+                      "consent properties permissions restore conflict purge empty".split()],
+    "routes-paste-modes": ["PASS keyboard 28", "PASS keyboard 29", "PASS keyboard 30"],
+    "fileview-pairs": ["PASS fileview-pairs pointer", "PASS hovered b preview properties and portal descriptor z",
+                       "PASS fileview-pairs keys", "RESULT selection file:///work/home/b.txt|file:///work/home/z.txt",
+                       "RESULT context file:///work/home/z.txt", "RESULT preview file:///work/home/z.txt",
+                       "RESULT child file:///work/home/a/child.txt"],
 }
 
 WORKFLOWS = {
@@ -73,6 +83,9 @@ if [[ $label == batch-presets ]]; then
     label+="-$3"
 elif [[ $label == tag-cycle && $# == 3 ]]; then
     [[ $3 == local ]]
+    label+="-$3"
+elif [[ $label == routes ]]; then
+    [[ $# == 3 && $3 == paste-modes ]]
     label+="-$3"
 elif [[ $label == meta-extended ]]; then
     [[ $# == 3 && ( $3 == restart || $3 == conflicts ) ]]
@@ -101,7 +114,7 @@ class Functional(unittest.TestCase):
         app.write_text("#!/bin/sh\nexit 99\n")
         app.chmod(0o700)
         for label, lines in (EXPECTED | WORKFLOWS | CONTROLS).items():
-            name = "meta-extended" if label.startswith("meta-extended-") else label.removesuffix("-manage").removesuffix("-local")
+            name = "meta-extended" if label.startswith("meta-extended-") else label.removesuffix("-manage").removesuffix("-local").removesuffix("-paste-modes")
             (self.scripts / f"{name}.sh").write_text(STUB)
             (self.root / f"{label}.expected").write_text("\n".join(lines) + "\n")
 
@@ -111,10 +124,15 @@ class Functional(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stderr)
         marker = "PASS keyboard workflows 4 suites\n" if args else MARKER
         if args == ("controls",):
-            marker = "PASS keyboard controls 9 suites\n"
+            marker = "PASS keyboard controls 14 suites\n"
         self.assertEqual(result.stdout, "" if code else marker)
         if code:
             self.assertNotIn(marker, result.stderr)
+
+    def test_missing_conflict_is_not_a_complete_panel_run(self):
+        lines = [line for line in CONTROLS["panel-actions"] if "conflict" not in line]
+        (self.root / "panel-actions.expected").write_text("\n".join(lines) + "\n")
+        self.invoke(1, "controls")
 
     def test_controls(self):
         self.invoke(0, "controls")
