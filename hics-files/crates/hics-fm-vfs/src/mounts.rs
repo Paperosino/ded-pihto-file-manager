@@ -129,6 +129,21 @@ impl Monitor {
     }
 }
 
+// F5 tests both endpoints against every mount. Reject disjoint absolute
+// prefixes without constructing two component iterators per unrelated row.
+// A slash or dot can introduce a skipped component, so defer to Path then.
+fn under(path: &Path, point: &Path) -> bool {
+    if let ([b'/', a, ..], [b'/', b, ..]) =
+        (path.as_os_str().as_bytes(), point.as_os_str().as_bytes())
+        && a != b
+        && !matches!(a, b'/' | b'.')
+        && !matches!(b, b'/' | b'.')
+    {
+        return false;
+    }
+    path.starts_with(point)
+}
+
 impl MountPlan {
     /// Check the entire mount chain, and optionally nested mounts, without
     /// looking up the path. Stacked records cannot prove a local route.
@@ -149,12 +164,12 @@ impl MountPlan {
     /// resolved by record order or mount ID. Do not guess which layer is
     /// visible, even for a descendant that may belong to a hidden layer.
     pub fn at(&self, path: &Path) -> Option<&Volume> {
-        if self.2.iter().any(|point| path.starts_with(point)) {
+        if self.2.iter().any(|point| under(path, point)) {
             return None;
         }
         self.1
             .values()
-            .filter(|row| path.starts_with(&row.point))
+            .filter(|row| under(path, &row.point))
             .max_by_key(|row| row.point.as_os_str().len())
     }
 
@@ -278,7 +293,7 @@ impl MountPlan {
         let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
         self.0
             .iter()
-            .filter(|(mount, _)| path.starts_with(mount))
+            .filter(|(mount, _)| under(path, mount))
             .max_by_key(|(mount, _)| mount.as_os_str().len())
             .and_then(|(_, volume)| *volume)
     }
@@ -682,6 +697,42 @@ mod tests {
             Ok(Vec::new())
         })?;
         Ok(())
+    }
+
+    #[test]
+    fn mount_prefix_matches_path_components_for_raw_and_redundant_paths() {
+        let cases: &[&[u8]] = &[
+            b"",
+            b"/",
+            b"//",
+            b"/.",
+            b"/./mnt",
+            b"//mnt",
+            b"/mnt",
+            b"/mnt2",
+            b"/mnt//a",
+            b"/mnt/./a",
+            b"/mnt/a",
+            b"/mnt/../a",
+            b"/dev",
+            b"/.hidden",
+            b"mnt",
+            b"./mnt",
+            b"/\xff",
+            b"/\xff/x",
+            b"/\xfe",
+        ];
+        for raw in cases {
+            for prefix in cases {
+                let path = Path::new(OsStr::from_bytes(raw));
+                let point = Path::new(OsStr::from_bytes(prefix));
+                assert_eq!(
+                    under(path, point),
+                    path.starts_with(point),
+                    "mount classification mismatch for {path:?} under {point:?}"
+                );
+            }
+        }
     }
 
     #[test]
