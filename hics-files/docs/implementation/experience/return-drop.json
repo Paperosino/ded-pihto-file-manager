@@ -1,0 +1,139 @@
+{
+  "source": "ca36235fae5ecad06809b6aadda20e0164fb5e8a",
+  "build": "dev",
+  "app": "0e0a3c4cec291820665c7b24500ad241f4eb4b4c3228debcd2510491b350046b",
+  "wayland": {
+    "folder": {
+      "run": "ux5597-folder",
+      "result": "0b14d1f9cd87734762bcbfdf76a338ccefdf6548b73c5325d3e8d0f16d325ab5",
+      "frame": "fbfb3e6c1ca8e8c776c6d7c4b57ebee6276976cf091037e5cdd8afba75251b03",
+      "serial": 1,
+      "action": "move",
+      "undoRecords": [
+        "op.begin",
+        "step.done",
+        "op.commit"
+      ]
+    },
+    "multiple": {
+      "run": "ux5597-multiple",
+      "result": "9d656df02a8fe32527ee0a8b0f3a82f6c0d8848be58245721d0b98deb28d53b2",
+      "frame": "e7ae3751a48f56f0cfbdc96de412c957ee7e1a878361820cd1b658d66c5299ae",
+      "serial": 1,
+      "action": "move",
+      "undoRecords": [
+        "batch.begin",
+        "batch.plan",
+        "batch.plan",
+        "batch.ready",
+        "step.done",
+        "step.done",
+        "step.done",
+        "step.done",
+        "op.commit"
+      ]
+    },
+    "split": {
+      "run": "ux5597-split",
+      "result": "2302c16608ef1d18f8dbbd3cab656f6843b73d6fdf7dd08aa7e35a03726e4c54",
+      "frame": "51622389498ce8a6a3fbea558913ebe3ab2d120fecaef79e7e9511c741c7c2ce",
+      "serial": 1,
+      "action": "move",
+      "undoRecords": [
+        "op.begin",
+        "step.done",
+        "op.commit"
+      ]
+    },
+    "return-file": {
+      "run": "ux5597-return-file",
+      "result": "76c7f73b131df398c941d6ce0083838401c1c7fd31b1b6edfb80a3a643d4fdc4",
+      "frame": "ce225bcf0ba8ae0bfc0039b5e405e0692e6a6e5c5c5bb50d2821d1abb4f23a7d",
+      "serial": 0,
+      "action": null,
+      "undoRecords": []
+    },
+    "self": {
+      "run": "ux5597-self",
+      "result": "cd563fc019c99da6485b3bc0e380cf098443eefbe984e1906a5b282500b129ea",
+      "frame": "cf624fa95c38661c60b16ec39940861d71df93d7ada9c73ab61793df5a2a0783",
+      "serial": 0,
+      "action": null,
+      "undoRecords": []
+    },
+    "background": {
+      "run": "ux5597-background",
+      "result": "461116579d48cc32a8e24b27bceccf72eca452ca652f234315d587522b175887",
+      "frame": "241095ef4c5f51d404f89841df2b1f4c1bd624c2302f26be80cd3c90161fd395",
+      "serial": 0,
+      "action": null,
+      "undoRecords": []
+    },
+    "cancel": {
+      "run": "ux5597-cancel",
+      "result": "896eff25d9b93bf0d0408e31a9f261bbb1a5aacba0d9730e5a77dbdd5338027b",
+      "frame": "8fde3620885fcd764023450a25feb7731096f7faad8ab1872d00505419d177fb",
+      "serial": 0,
+      "action": null,
+      "undoRecords": []
+    },
+    "file": {
+      "run": "ux5597-file",
+      "result": "ce398095b8799e67c2b660c879318c1bacd4d137fa1c8a5236a02163826acba3",
+      "frame": "594dab1d41d9ddcfb509115e5ab9120d3e67c95e3e93f2c6d87f63948120507b",
+      "serial": 0,
+      "action": null,
+      "undoRecords": []
+    },
+    "conflict": {
+      "run": "ux5597-conflict",
+      "result": "123a2ac9289fac1c22caec9d32ee9678fcf121416962087e9baafd9e64b52d6d",
+      "frame": "97e46256f78b1d3c97a84b80e408637eeea0f645546e1cdc70b53e4aaca3bea3",
+      "serial": 1,
+      "action": "move",
+      "undoRecords": []
+    },
+    "replaced": {
+      "run": "ux5597-replaced",
+      "result": "71187f8e4d17d00dfd280427e8afbe607dad5de2a28c67db5b7bc8a113e7eeb2",
+      "frame": "26608c435f01337eb6b98e6b63a34d65d8dd60fe29b85ea3d57a030be36c089f",
+      "serial": 0,
+      "action": null,
+      "undoRecords": []
+    },
+    "external-source": {
+      "run": "ux5603-external-source",
+      "result": "0f34ac3d27463307b450099c9474d087f9557e9b77176e5f4bcc3c0ab8309af5",
+      "frame": "416dd6cfb7d3a06a00103c29230bcabd2803c8e69ea9b5ca475c98c2e3d72e78",
+      "serial": 1,
+      "action": "copy",
+      "undoRecords": [
+        "op.begin",
+        "step.done",
+        "op.commit",
+        "copy.batch"
+      ]
+    },
+    "external": {
+      "run": "ux5603-external",
+      "result": "e8e645a24997d16fea8c4e0a2b3fe34db057d0aabbabc241dee0b63b9532e3e8",
+      "frame": "0887f6e3cce2e9de09441fe2852dd500e9c5361480a9397b3f1cb2859355626d",
+      "serial": 0,
+      "action": null,
+      "undoRecords": []
+    }
+  },
+  "qt": {
+    "1": "c35a847acfe127edb741030f4608b291b978e2dad359b73c761ca94e9d2558f2",
+    "2": "1286d9ddd0c5093e1825247f4fd5a17e84e528a48e67585c55eb511766365466",
+    "3": "36230f358d4509bd4166bc00c71b32705bcd302d5e5c9afac6be8a4b552c86f8",
+    "4": "a1c76c0caa104a9f007dba5e480cf4c1354ad98f0c291bcd7cfa94523a61bcf1",
+    "5": "3baddd0289404af674e5daf62fa53201932ae923da274c85991534b13320634f",
+    "6": "31a1ede2a49b477f116981e7b71baabbe3aa4c17147683da651084f53c9824b0",
+    "7": "3ae0f2b42441a5c1511fc03e64900db75b5b41815978d9a1b7e9ed47d6e702cb",
+    "8": "623f8bbde5eb348badb8625404e1520f3d670c3eeded685eaa4f268eae323b1b",
+    "9": "7a7ea9229564fbc9f91992c9ae8aca100bb06f7ea725372dedcc2a3b3e274ff6",
+    "10": "1dd684a0e2a865099c27ddbd71fbe5e5d82980525b1af36b2fb08c302ce9906e"
+  },
+  "f11-native11": "d6d27469d280b3480efd043c815a68926faaaf31a68586d9ae75b8d18169afd6"
+}
