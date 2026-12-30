@@ -6,6 +6,8 @@
 #include "desktop_progress.h"
 #include "portal_provider.h"
 #include <QFontDatabase>
+#include <system_error>
+#include <thread>
 #include <QScreen>
 #include <QRegularExpression>
 #include <QUuid>
@@ -615,6 +617,21 @@ void load_ui(QQmlApplicationEngine& engine) {
             QTimer::singleShot(0, &engine, [] { QCoreApplication::exit(1); });
         }
         return;
+    }
+    // QFontDatabase is thread-safe. Populate Qt's own database while the
+    // engine loads QML, before the first label needs system fallback fonts.
+    // Scope the worker to load_ui even when root creation fails.
+    std::jthread fonts;
+    try {
+        fonts = std::jthread([] {
+            try {
+                (void)QFontDatabase::families();
+            } catch (const std::exception&) {
+                qWarning("Font discovery deferred to first text layout");
+            }
+        });
+    } catch (const std::system_error&) {
+        qWarning("Font worker unavailable, using normal Qt font discovery");
     }
     engine.load(QUrl(QStringLiteral("qrc:/hics/files/HicsFileManager.qml")));
 }
