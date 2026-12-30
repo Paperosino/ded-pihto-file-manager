@@ -180,18 +180,53 @@ Dialog {
         return plain(folder.slice(0, match.index)) + "<b><u>" + plain(match[0])
                 + "</u></b>" + plain(folder.slice(end));
     }
-    function pick(hit) {
-        if (search.busy || !hit || (recentMode && input.inputMethodComposing))
+    signal previewResult(var hit)
+    signal openResult(var source, var hit)
+    property int resultGeneration: 0
+    property string resolvingAction: ""
+    property var opening: null
+    readonly property var selectedHit: results.model[results.currentIndex] || null
+    readonly property bool actionsReady: visible && !!owner && !!selectedHit
+                                         && !search.busy && !debounce.running
+                                         && !input.inputMethodComposing && !loadingDefinition
+    function focusResults() {
+        if (selectedHit)
+            results.forceActiveFocus();
+        else
+            input.forceActiveFocus();
+    }
+    function pick(hit, action = "reveal") {
+        // QML wraps delegate modelData separately from the original JavaScript row.
+        // Resolve by URI, never by the old position in a replaced model.
+        if (!actionsReady || !hit || !hit.uri)
             return;
+        hit = results.model.find(row => row.uri === hit.uri);
+        if (!hit)
+            return;
+        if (action === "copy") {
+            owner.activeDirectoryModel.copyUris([hit.uri], 0);
+            return;
+        }
         if (recentMode) {
             unavailable = false;
+            resolvingAction = action;
             resolvingUri = hit.uri;
             search.resolveRecent(hit.uri);
             return;
         }
+        perform(hit, action);
+    }
+    function perform(hit, action) {
         const view = owner;
-        close();
-        reveal(view, hit);
+        if (action === "preview") {
+            previewResult(hit);
+        } else if (action === "open") {
+            opening = hit;
+            close();
+        } else {
+            close();
+            reveal(view, hit);
+        }
     }
     function suspendIdle() {
         systemSleeping = true;
@@ -241,7 +276,12 @@ Dialog {
         searchPaste.invalidateScope();
         if (owner && owner.visible)
             owner.forceActiveFocus();
+        const source = owner;
+        const hit = opening;
         owner = null;
+        opening = null;
+        if (hit)
+            openResult(source, hit);
         if (!systemSleeping)
             search.idle();
     }
@@ -754,6 +794,7 @@ Dialog {
             Layout.fillHeight: true
             ListView {
                 id: results
+                Keys.onSpacePressed: dialog.pick(dialog.selectedHit, "preview")
                 Keys.onReturnPressed: dialog.pick(model[currentIndex])
                 Keys.onEnterPressed: dialog.pick(model[currentIndex])
                 Keys.onUpPressed: event => {
@@ -780,6 +821,7 @@ Dialog {
                                                  || pattern.test(row.folder)) : rows;
                 }
                 onModelChanged: {
+                    ++dialog.resultGeneration;
                     if (dialog.recentMode) {
                         currentIndex = model.length ? 0 : -1;
                         positionViewAtBeginning();
@@ -804,8 +846,15 @@ Dialog {
                                                                                    "Folder scan"))
                     Keys.onReturnPressed: dialog.pick(hit.modelData)
                     Keys.onEnterPressed: dialog.pick(hit.modelData)
-                    Keys.onSpacePressed: dialog.pick(hit.modelData)
-                    onClicked: dialog.pick(modelData)
+                    property string pressedResult: ""
+                    Keys.onSpacePressed: dialog.pick(hit.modelData, "preview")
+                    onPressed: pressedResult = modelData.uri
+                    onCanceled: pressedResult = ""
+                    onClicked: {
+                        if (!pressedResult || pressedResult === modelData.uri)
+                            dialog.pick(modelData);
+                        pressedResult = "";
+                    }
                     objectName: "searchResult-" + index
                     width: ListView.view.width
                     height: Math.max(Theme.touchTargetSize, implicitHeight)
@@ -1062,6 +1111,50 @@ Dialog {
                 primarySymbol: "search"
             }
         }
+        Flow {
+            visible: !!dialog.selectedHit
+            Layout.fillWidth: true
+            spacing: Theme.spaceS
+            ResultAction {
+                objectName: "openSearchResult"
+                operation: "open"
+                text: qsTr("Open")
+                symbol: "open_in_new"
+            }
+            ResultAction {
+                objectName: "revealSearchResult"
+                operation: "reveal"
+                text: qsTr("Show in folder")
+                symbol: "folder"
+            }
+            ResultAction {
+                objectName: "copySearchResult"
+                operation: "copy"
+                text: dialog.selectedHit && dialog.selectedHit.uri.startsWith("file:///")
+                      ? qsTr("Copy path") : qsTr("Copy address")
+                symbol: "link"
+            }
+        }
+    }
+    component ResultAction: ToolbarButton {
+        required property string operation
+        property string armedUri: ""
+        property int armedGeneration: -1
+        onPressed: {
+            armedUri = dialog.selectedHit?.uri || "";
+            armedGeneration = dialog.resultGeneration;
+        }
+        onCanceled: armedGeneration = -1
+        onClicked: {
+            const hit = dialog.selectedHit;
+            const valid = armedGeneration < 0 || (armedGeneration === dialog.resultGeneration
+                                                   && armedUri === hit?.uri);
+            armedGeneration = -1;
+            if (valid)
+                dialog.pick(hit, operation);
+        }
+        enabled: dialog.actionsReady
+        compact: dialog.width < 580
     }
     enter: Transition {
         NumberAnimation {
@@ -1137,9 +1230,9 @@ Dialog {
                 results.currentIndex = results.count ? 0 : -1;
                 return;
             }
-            const view = dialog.owner;
-            dialog.close();
-            dialog.reveal(view, JSON.parse(result));
+            const hit = JSON.parse(result);
+            if (hit.uri === dialog.resolvingUri && results.model.some(row => row.uri === hit.uri))
+                dialog.perform(hit, dialog.resolvingAction);
         }
         target: search
     }

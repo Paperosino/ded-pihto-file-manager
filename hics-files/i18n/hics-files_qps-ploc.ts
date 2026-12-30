@@ -5929,6 +5929,22 @@ Details: %2</source>
     <context>
         <name>SearchDialog</name>
         <message>
+            <source>Copy address</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý áđđŕéšš····</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ṕáţĥ···</translation>
+        </message>
+        <message>
+            <source>Show in folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ íń ƒóĺđéŕ····</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń·</translation>
+        </message>
+        <message>
             <source>Search by name or folder</source>
             <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ƀý ńámé óŕ ƒóĺđéŕ········</translation>
         </message>

@@ -347,6 +347,12 @@ void FolderModelShim::startClipboard(ClipboardJob job) {
         m_clipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris), names] {
             QStringList lines;
             for (const auto& uri : snapshot) {
+                // Only canonical local files have a native path. Keep provider
+                // addresses encoded, including escaped delimiters and fragments.
+                if (!names && !uri.startsWith(QStringLiteral("file:///"))) {
+                    lines.append(uri);
+                    continue;
+                }
                 const auto encoded = names ? uri.mid(uri.lastIndexOf('/') + 1).toUtf8() : uri.mid(7).toUtf8();
                 const auto bytes = QByteArray::fromPercentEncoding(encoded);
                 const auto decoded = QString::fromUtf8(bytes);

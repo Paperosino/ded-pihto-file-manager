@@ -1428,20 +1428,22 @@ ApplicationWindow {
                                           sourceView.treeCurrentName, ask, false, doubleClick);
             return;
         }
-        const uri = folder.rowUri(row);
+        activateEntry(sourceView, folder.rowUri(row), folder.rowName(row),
+                      folder.isDirectoryRow(row), ask, doubleClick, row);
+    }
+    function activateEntry(sourceView, uri, name, directory, ask, doubleClick, row) {
+        const folder = sourceView.activeDirectoryModel;
         if (uri.startsWith("archive://")) {
-            if (folder.isDirectoryRow(row))
+            if (directory)
                 sourceView.navigateTo(uri);
             else {
-                const name = folder.rowName(row);
                 const location = folder.location;
                 preparingMember = true;
                 Format.prepareExternalMember(uri, local => {
                     window.preparingMember = false;
                     if (!folder || !sourceView || window.activeFileView !== sourceView
                             || sourceView.activeDirectoryModel !== folder || folder.location
-                            !== location || folder.busy || window.otherModalOpen || folder.rowUri(
-                                row) !== uri)
+                            !== location || folder.busy || window.otherModalOpen || (row >= 0 && folder.rowUri(row) !== uri))
                         return;
                     if (!local.length)
                         window.announceError(qsTr("Unpack this file before opening it."));
@@ -1451,7 +1453,7 @@ ApplicationWindow {
             }
             return;
         }
-        if (!ask && !folder.isDirectoryRow(row) && /\.hicsquery$/i.test(folder.rowName(row))) {
+        if (!ask && !directory && /\.hicsquery$/i.test(name)) {
             if (uri.startsWith("file:")) {
                 sourceView.navigateTo(uri.replace("file:", "search:"));
                 return;
@@ -1459,11 +1461,11 @@ ApplicationWindow {
             searchDialog.showPortable(sourceView, uri);
             return;
         }
-        if (!ask && !folder.isDirectoryRow(row) && folder.archiveCandidate(folder.rowName(row))) {
+        if (!ask && !directory && folder.archiveCandidate(name)) {
             folder.openPickerArchive(uri, true);
             return;
         }
-        window.activateUriWithGesture(folder, uri, folder.rowName(row), ask, false, doubleClick);
+        window.activateUriWithGesture(folder, uri, name, ask, false, doubleClick);
     }
     function toggleFullScreen() {
         if (visibility === Window.FullScreen) {
@@ -4144,8 +4146,13 @@ ApplicationWindow {
         onOpenRequested: (uri, name) => window.activateUriWithGesture(
                                             window.activeFileView.activeDirectoryModel, uri, name,
                                             false, true)
-        onClosed: window.finishPreviewTab()
-        onAboutToShow: returnFocusItem = window.activeFileView
+        onClosed: {
+            if (searchDialog.visible)
+                searchDialog.focusResults();
+            else
+                window.finishPreviewTab();
+        }
+        onAboutToShow: returnFocusItem = searchDialog.visible ? null : window.activeFileView
         returnFocusItem: window.activeFileView
     }
     FilePicker {
@@ -6771,6 +6778,15 @@ ApplicationWindow {
     SearchDialog {
         id: searchDialog
         onPlacesChanged: placesModel.refresh()
+        onPreviewResult: hit => quickView.showFor(hit.name, hit.uri, !!hit.directory)
+        onOpenResult: (source, hit) => {
+            if (!source || source !== window.activeFileView || window.preparingMember)
+                return;
+            if (hit.directory)
+                source.navigateTo(hit.uri);
+            else
+                window.activateEntry(source, hit.uri, hit.name, false, false, false, -1);
+        }
         onReveal: (view, hit) => {
             if (!view || view !== window.activeFileView)
                 return;

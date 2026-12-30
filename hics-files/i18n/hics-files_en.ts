@@ -5893,6 +5893,22 @@ Details: %2</translation>
     <context>
         <name>SearchDialog</name>
         <message>
+            <source>Copy address</source>
+            <translation>Copy address</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Copy path</translation>
+        </message>
+        <message>
+            <source>Show in folder</source>
+            <translation>Show in folder</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
             <source>Search by name or folder</source>
             <translation>Search by name or folder</translation>
         </message>

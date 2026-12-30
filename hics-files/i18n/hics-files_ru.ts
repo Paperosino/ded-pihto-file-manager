@@ -5929,6 +5929,22 @@ Details: %2</source>
     <context>
         <name>SearchDialog</name>
         <message>
+            <source>Copy address</source>
+            <translation>Копировать адрес</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Копировать путь</translation>
+        </message>
+        <message>
+            <source>Show in folder</source>
+            <translation>Показать в папке</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
             <source>Search by name or folder</source>
             <translation>Поиск по имени или папке</translation>
         </message>
