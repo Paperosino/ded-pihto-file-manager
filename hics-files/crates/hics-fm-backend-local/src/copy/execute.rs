@@ -183,7 +183,7 @@ fn clone_hint(
 enum Input<'a> {
     Single,
     Admitted(File),
-    Queued(File, &'a mut observe::Gate),
+    Queued(File, &'a mut observe::Gate, Option<&'a crate::namespace::LocalRoot>),
     Window(WindowTarget<'a>),
 }
 
@@ -207,8 +207,9 @@ pub(super) fn queued(
     cx: &OpContext,
     pin: File,
     gate: &mut observe::Gate,
+    root: Option<&crate::namespace::LocalRoot>,
 ) -> Result<CopyReceipt, VfsError> {
-    execute(&pair[0], &pair[1], options, None, cx, Input::Queued(pin, gate), |_| {})
+    execute(&pair[0], &pair[1], options, None, cx, Input::Queued(pin, gate, root), |_| {})
 }
 
 fn execute(
@@ -226,8 +227,8 @@ fn execute(
     }
     let mut queued = None;
     let (window, admitted) = match input {
-        Input::Queued(file, gate) => {
-            queued = Some(gate);
+        Input::Queued(file, gate, base) => {
+            queued = Some((gate, base));
             (None, Some(file))
         },
         Input::Single => (None, None),
@@ -283,7 +284,7 @@ fn execute(
     }
     let initial = pinned.metadata().map_err(|e| VfsError::from_io(e, from))?;
     if initial.size() > observe::STAGE_LIMIT
-        && let Some(gate) = queued.as_deref_mut()
+        && let Some((gate, _)) = queued.as_mut()
     {
         return Err(gate.decline());
     }
@@ -424,7 +425,7 @@ fn execute(
                 // descriptor and no-clobber link/rename; the payload is never visible
                 // under the final name before verification.
                 context.check()?;
-                if let Some(gate) = queued.as_deref_mut() {
+                if let Some((gate, _)) = queued.as_mut() {
                     return Err(gate.decline());
                 }
                 let (stage, file) = nfs_stage::Stage::create(target).map_err(map_target)?;
@@ -712,11 +713,11 @@ fn execute(
         // The speculative pin preceded the engine's directory locks. Once
         // admitted, verify the live route and name before the ordinary final
         // content and parent checks. Consuming the gate forbids any replay.
-        if let Some(gate) = queued {
+        if let Some((gate, base)) = queued {
             gate.wait()?;
             context.blocking_copy_step()?;
             let admission::Route::Pinned(live) =
-                admission::route(&[from.clone(), to.clone()], context)?
+                admission::route_at(&[from.clone(), to.clone()], context, base)?
             else {
                 return Err(VfsError::SourceChanged { uri: from.clone() });
             };

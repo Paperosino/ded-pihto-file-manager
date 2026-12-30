@@ -296,7 +296,7 @@ pub(crate) fn entry(path: &[u8], flags: i32) -> io::Result<File> {
 }
 
 pub(crate) fn absolute(path: &[u8], flags: i32, mode: u32) -> io::Result<std::os::fd::OwnedFd> {
-    resolve_absolute(path, flags, mode, false)
+    resolve_absolute(path, flags, mode, false, None)
 }
 
 /// Retain the descriptor from the no-links lookup. Never reopen the spelling
@@ -305,7 +305,35 @@ pub(crate) fn local_entry(path: &[u8], flags: i32) -> io::Result<Option<File>> {
     if !crate::mounted_read::registered() {
         return entry(path, flags).map(Some);
     }
-    match resolve_absolute(path, flags, 0, true) {
+    local_entry_at(path, flags, None)
+}
+
+// Only the process root is shared within one bounded worker lane. Every
+// component below it is resolved again under the normal no-links policy.
+pub(crate) struct LocalRoot(File);
+
+impl LocalRoot {
+    pub(crate) fn pin() -> io::Result<Self> {
+        use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
+        let root = File::from(retry_resolution(|| {
+            openat2(
+                CWD,
+                c"/",
+                OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+                Mode::empty(),
+                ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
+            )
+        })?);
+        Ok(Self(root))
+    }
+}
+
+pub(crate) fn local_entry_at(
+    path: &[u8],
+    flags: i32,
+    pinned: Option<&LocalRoot>,
+) -> io::Result<Option<File>> {
+    match resolve_absolute(path, flags, 0, true, pinned) {
         Ok(fd) => Ok(Some(File::from(fd))),
         Err(e) if matches!(e.raw_os_error(), Some(libc::ELOOP | libc::EXDEV)) => Ok(None),
         Err(e) => Err(e),
@@ -317,8 +345,9 @@ fn resolve_absolute(
     flags: i32,
     mode: u32,
     no_links: bool,
+    pinned: Option<&LocalRoot>,
 ) -> io::Result<std::os::fd::OwnedFd> {
-    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
     if !path.starts_with(b"/") {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -332,24 +361,23 @@ fn resolve_absolute(
         path = tail;
     }
     let path = if path.is_empty() { b".".as_slice() } else { path };
-    let root = File::from(retry_resolution(|| {
-        openat2(
-            CWD,
-            c"/",
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-            Mode::empty(),
-            ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
-        )
-    })?);
+    let owned;
+    let root = match pinned {
+        Some(root) => &root.0,
+        None => {
+            owned = LocalRoot::pin()?;
+            &owned.0
+        },
+    };
     let flags = OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC;
     let mode = Mode::from_raw_mode(mode);
     let mut mask = ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS;
     if no_links {
         mask |= ResolveFlags::NO_SYMLINKS;
     }
-    retry_resolution(|| match openat2(&root, path, flags, mode, mask) {
+    retry_resolution(|| match openat2(root, path, flags, mode, mask) {
         Err(rustix::io::Errno::XDEV) if !no_links => {
-            observation::enter(&root, path, flags, mode, mask)
+            observation::enter(root, path, flags, mode, mask)
         },
         result => result,
     })
@@ -766,6 +794,36 @@ mod tests {
         fs::create_dir(&base)?;
         fs::write(base.join("file"), b"replacement")?;
         assert_eq!(std::io::read_to_string(opened(&dir, c"file", libc::O_RDONLY, 0)?)?, "original");
+        Ok(())
+    }
+
+    #[test]
+    fn pinned_root_rewalks_replaced_ancestors_and_refuses_symlinks() -> io::Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let temp = tempfile::tempdir()?;
+        let live = temp.path().join("live");
+        let retired = temp.path().join("retired");
+        let path = live.join("item");
+        fs::create_dir(&live)?;
+        fs::write(&path, "original")?;
+        let base = LocalRoot::pin()?;
+        let pin = || {
+            local_entry_at(
+                path.as_os_str().as_bytes(),
+                libc::O_PATH | libc::O_NOFOLLOW,
+                Some(&base),
+            )
+        };
+        let old = pin()?.ok_or(io::ErrorKind::NotFound)?;
+        fs::rename(&live, &retired)?;
+        symlink(&retired, &live)?;
+        assert!(pin()?.is_none(), "must reject even a link to the original parent");
+        fs::remove_file(&live)?;
+        fs::create_dir(&live)?;
+        fs::write(&path, "replacement")?;
+        let current = pin()?.ok_or(io::ErrorKind::NotFound)?;
+        assert_ne!(old.metadata()?.ino(), current.metadata()?.ino(), "stale ancestor");
+        assert_eq!(current.metadata()?.ino(), fs::metadata(path)?.ino(), "wrong leaf");
         Ok(())
     }
 

@@ -58,7 +58,7 @@ impl crate::LocalBackend {
                 let paths: Vec<_> =
                     files.iter().flat_map(|(from, to)| [from.clone(), to.uri().clone()]).collect();
                 if crate::mounted_read::isolate(&paths)
-                    || files.iter().any(|(from, _)| local_pin(from.local_bytes()).is_none())
+                    || files.iter().any(|(from, _)| local_pin(from.local_bytes(), None).is_none())
                 {
                     return Ok(Vec::new());
                 }
@@ -128,6 +128,14 @@ pub(super) enum Route {
 }
 
 pub(super) fn route(pair: &[Uri; 2], cx: &OpContext) -> Result<Route, VfsError> {
+    route_at(pair, cx, None)
+}
+
+pub(super) fn route_at(
+    pair: &[Uri; 2],
+    cx: &OpContext,
+    root: Option<&crate::namespace::LocalRoot>,
+) -> Result<Route, VfsError> {
     if !crate::mounted_read::registered() {
         return Ok(Route::Local);
     }
@@ -141,15 +149,15 @@ pub(super) fn route(pair: &[Uri; 2], cx: &OpContext) -> Result<Route, VfsError> 
         }
         Route::Local
     } else {
-        let Some(pin) = local_pin(from.local_bytes()) else { return Ok(Route::Isolate) };
+        let Some(pin) = local_pin(from.local_bytes(), root) else { return Ok(Route::Isolate) };
         Route::Pinned(pin)
     };
     let (parent, _) = crate::namespace::split_entry(to)?;
-    Ok(if local_pin(parent).is_some() { source } else { Route::Isolate })
+    Ok(if local_pin(parent, root).is_some() { source } else { Route::Isolate })
 }
 
-fn local_pin(path: &[u8]) -> Option<File> {
-    crate::namespace::local_entry(path, libc::O_PATH | libc::O_NOFOLLOW)
+fn local_pin(path: &[u8], root: Option<&crate::namespace::LocalRoot>) -> Option<File> {
+    crate::namespace::local_entry_at(path, libc::O_PATH | libc::O_NOFOLLOW, root)
         .ok()?
         .filter(|file| !crate::mounted_read::remote(file))
 }

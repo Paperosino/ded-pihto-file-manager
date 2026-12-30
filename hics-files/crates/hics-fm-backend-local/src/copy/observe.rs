@@ -133,15 +133,15 @@ struct Job {
     done: oneshot::Sender<Result<Option<ObservedCopy>, VfsError>>,
 }
 impl Job {
-    fn run(self) {
+    fn run(self, root: Option<&crate::namespace::LocalRoot>) {
         let cx = &self.context;
         let mut gate = Gate::Waiting(self.gate);
         let result = (|| {
             cx.blocking_copy_step()?;
-            let admission::Route::Pinned(pin) = admission::route(&self.pair, cx)? else {
+            let admission::Route::Pinned(pin) = admission::route_at(&self.pair, cx, root)? else {
                 return Ok(None);
             };
-            let receipt = execute::queued(&self.pair, self.options, cx, pin, &mut gate)?;
+            let receipt = execute::queued(&self.pair, self.options, cx, pin, &mut gate, root)?;
             observe(receipt, &self.pair, cx, self.published)
         })();
         // Only an explicit capability decline may fall back. Propagate real I/O failures.
@@ -221,11 +221,12 @@ pub(crate) fn stage_window(
                 let _held = held;
                 // blocking_copy_step uses the runtime to await pause and cancellation.
                 let _entered = runtime.enter();
+                let root = crate::namespace::LocalRoot::pin().ok();
                 for job in lane {
                     if job.done.is_closed() {
                         break;
                     }
-                    job.run();
+                    job.run(root.as_ref());
                 }
             })
             .ok()?;
