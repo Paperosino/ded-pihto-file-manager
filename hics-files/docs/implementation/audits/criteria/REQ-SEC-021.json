@@ -716,7 +716,7 @@
       "expected": "Строгий openat2 с O_EMPTYPATH, BENEATH, NO_MAGICLINKS, NO_SYMLINKS и NO_XDEV. Не более трёх повторов EAGAIN. Диагностировать числовой переход на 6.18 отдельно, resolve=0 не удовлетворяет строгой границе.",
       "route": "docs/implementation/audits/fast29-batch-admission.md",
       "check": "copy_reopen_trace.py на двух ядрах, контроль EAGAIN и подмена имени после закрепления",
-      "observed": "74683cff. На 6.18.68 после EINVAL для O_EMPTYPATH повторное открытие закреплённого файла через procfs использует resolve=0 в VFS, copy и окне из трёх файлов. Строгий контракт не выполнен.",
+      "observed": "74683cff. На 6.18.68 после EINVAL для O_EMPTYPATH повторное открытие закреплённого файла через procfs использует resolve=0 в VFS, copy и окне из трёх файлов. Строгий контракт не выполнен. 2cd27466, fd5572/5573. Все пять именованных Rust-проб PASS, включая предел EAGAIN. KVM 7.4.0 strict PASS в VFS, local и window. На 6.18.68 все три строгие проверки FAIL после EINVAL. См. audits/fd-74683cff.md.",
       "probes": [
         "rust:hics-fm-backend-local:copy::reopen::tests::only_unknown_flag_allows_legacy_reopen",
         "rust:hics-fm-backend-local:copy::reopen::tests::detached_pin_keeps_read_only_cursor_and_rejects_replacement_link",
@@ -724,7 +724,7 @@
         "rust:hics-fm-backend-local:copy::execute::tests::window_source_rewalks_swapped_parents_and_pins_leaf_links",
         "rust:hics-fm-vfs:resolution::tests::three_retries_only_for_unstable_resolution"
       ],
-      "verdict": "NOT RUN",
+      "verdict": "FAIL",
       "reason": "На 6.18.68 после EINVAL для O_EMPTYPATH повторное открытие закреплённого файла через procfs использует resolve=0 в VFS, copy и окне из трёх файлов. Строгий контракт не выполнен."
     }
   ],
