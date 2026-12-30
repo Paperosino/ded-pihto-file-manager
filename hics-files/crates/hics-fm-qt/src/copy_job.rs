@@ -39,6 +39,15 @@ mod qobject {
             index: i32,
         );
         #[qinvokable]
+        #[cxx_name = "rememberConflicts"]
+        fn remember_conflicts(self: Pin<&mut CopyJob>, indices: &QString);
+        #[qinvokable]
+        #[cxx_name = "sameConflictFolder"]
+        fn same_conflict_folder(self: &CopyJob) -> bool;
+        #[qinvokable]
+        #[cxx_name = "sameConflict"]
+        fn same_conflict(self: &CopyJob, index: i32) -> bool;
+        #[qinvokable]
         #[cxx_name = "inspectConflicts"]
         fn inspect_conflicts(
             self: Pin<&mut CopyJob>,
@@ -160,6 +169,7 @@ pub struct CopyJobRust {
     link_request: Option<(String, String, Uri, hics_fm_vfs::LocalIdentity)>,
     conflict_rows: QString,
     observed_conflicts: Option<Arc<conflicts::Scan>>,
+    remembered_conflicts: Option<Arc<conflicts::Scan>>,
     conflict_detail: QString,
     detail_probe: CancellationToken,
     probe: CancellationToken,

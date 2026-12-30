@@ -116,6 +116,18 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Some files changed. Review their conflicts again.</source>
+            <translation>Ĥíĉš Fíĺéš: Šómé ƒíĺéš ĉĥáńĝéđ. Ŕéṽíéŵ ţĥéíŕ ĉóńƒĺíĉţš áĝáíń.·················</translation>
+        </message>
+        <message>
+            <source>Individual decisions are paused for this address.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńđíṽíđúáĺ đéĉíšíóńš áŕé ṕáúšéđ ƒóŕ ţĥíš áđđŕéšš.·················</translation>
+        </message>
+        <message>
+            <source>Destination changed. Review conflicts again.</source>
+            <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń ĉĥáńĝéđ. Ŕéṽíéŵ ĉóńƒĺíĉţš áĝáíń.···············</translation>
+        </message>
+        <message>
             <source>External documents · Keep both on conflicts</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţéŕńáĺ đóĉúméńţš · Ķééṕ ƀóţĥ óń ĉóńƒĺíĉţš···············</translation>
         </message>

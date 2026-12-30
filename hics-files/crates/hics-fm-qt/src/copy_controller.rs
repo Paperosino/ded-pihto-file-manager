@@ -73,6 +73,7 @@ impl qobject::CopyJob {
     }
     pub fn reset(mut self: Pin<&mut Self>) {
         if !*self.busy() {
+            self.as_mut().rust_mut().remembered_conflicts = None;
             self.as_mut().rust_mut().space_prompt = None;
             self.as_mut().set_snapshot(QString::default());
         }
@@ -447,13 +448,25 @@ impl qobject::CopyJob {
             self.as_mut().set_snapshot(QString::from(&error.encode(true)));
             return;
         };
+        let mut guard = guard;
         let resolutions = if let Some(decision) = &policy.decision {
-            let Some(selected) = self
-                .rust()
-                .observed_conflicts
-                .as_ref()
-                .filter(|_| links == LinkMode::None)
-                .and_then(|scan| scan.resolve(&sources, &target, decision))
+            let Some(selected) =
+                self.rust()
+                    .observed_conflicts
+                    .as_ref()
+                    .filter(|_| links == LinkMode::None)
+                    .and_then(|scan| {
+                        let (dir, observed) = scan.folder.as_ref()?;
+                        if guard.as_ref().is_some_and(|(uri, id)| {
+                            uri != dir || !id.matches_observation(*observed)
+                        }) {
+                            return None;
+                        }
+                        if guard.is_none() {
+                            guard = scan.folder.clone();
+                        }
+                        scan.resolve(&sources, &target, decision)
+                    })
             else {
                 let error = Report::failure(crate::model::message("job_changed", &[]).to_string());
                 self.as_mut().set_snapshot(QString::from(&error.encode(true)));

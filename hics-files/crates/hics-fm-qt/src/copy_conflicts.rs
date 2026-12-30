@@ -70,7 +70,9 @@ impl Observation {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Scan {
+    pub(super) folder: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
     sources: String,
     target: String,
     observed: BTreeMap<usize, Observation>,
@@ -93,7 +95,77 @@ impl Scan {
     }
 }
 
+async fn folder_guard(
+    sources: &str,
+    target: &str,
+    ctx: &OpContext,
+) -> Option<(Uri, hics_fm_vfs::LocalIdentity)> {
+    let (_, dir) = parse_request_for_copy(sources, target, true).ok()?;
+    let info =
+        LocalBackend.stat(&dir, Follow::NoFollow, StatSync::Refresh, ctx.child()).await.ok()?;
+    (info.kind == EntryKind::Directory).then_some((dir, info.local_identity?))
+}
+
+impl Scan {
+    fn same_folder(&self, other: &Self) -> bool {
+        matches!((&self.folder,&other.folder),(Some((_,left)),Some((_,right))) if left.matches_observation(*right))
+    }
+    async fn revalidate(&mut self, saved: &Self, ctx: &OpContext) {
+        if !self.same_folder(saved) || self.sources != saved.sources {
+            return;
+        }
+        let Ok((items, _)) = parse_request_for_copy(&self.sources, &self.target, true) else {
+            self.observed.clear();
+            return;
+        };
+        for index in saved.observed.keys() {
+            if !self.observed.contains_key(index) {
+                continue;
+            }
+            let Some(source) = items.get(*index) else {
+                self.observed.remove(index);
+                continue;
+            };
+            let live = LocalBackend
+                .stat(&source.uri, Follow::NoFollow, StatSync::Refresh, ctx.child())
+                .await
+                .ok()
+                .and_then(|s| s.local_identity);
+            if !matches!((source.expected,live),(Some(expected),Some(actual)) if expected.matches_observation(actual))
+            {
+                self.observed.remove(index);
+            }
+        }
+    }
+}
+
 impl qobject::CopyJob {
+    pub fn remember_conflicts(mut self: Pin<&mut Self>, indices: &QString) {
+        let saved = ConflictPolicy::decode(false, &indices.to_string()).and_then(|policy| {
+            if policy.exceptions.is_empty() {
+                return None;
+            }
+            let scan = self.rust().observed_conflicts.as_ref()?;
+            let mut selected = scan.as_ref().clone();
+            selected.observed.retain(|i, _| policy.exceptions.contains(i));
+            Some(Arc::new(selected))
+        });
+        self.as_mut().rust_mut().remembered_conflicts = saved;
+    }
+    pub fn same_conflict_folder(&self) -> bool {
+        let state = self.rust();
+        matches!((&state.remembered_conflicts,&state.observed_conflicts),(Some(saved),Some(now)) if saved.same_folder(now))
+    }
+    pub fn same_conflict(&self, index: i32) -> bool {
+        let state = self.rust();
+        let (Ok(i), Some(saved), Some(now)) =
+            (usize::try_from(index), &state.remembered_conflicts, &state.observed_conflicts)
+        else {
+            return false;
+        };
+        saved.observed.get(&i).is_some_and(|before| now.observed.get(&i) == Some(before))
+    }
+
     pub fn inspect_conflicts(
         mut self: Pin<&mut Self>,
         sources: &QString,
@@ -114,22 +186,27 @@ impl qobject::CopyJob {
         if sources.is_empty() || target.is_empty() {
             return;
         }
+        let saved = self.rust().remembered_conflicts.clone();
         let qt_rows = self.qt_thread();
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let mut ctx = OpContext::new(DirGeneration(0));
             ctx.cancellation = token.clone();
             ctx.deadline = Some(Instant::now() + std::time::Duration::from_secs(10));
-            let mut observed = BTreeMap::new();
-            let rows = crate::worker::recover_worker(
-                "copy.conflicts",
-                scan(&sources, &target, &ctx, Some(&mut observed)),
-            )
+            let (rows, snapshot) = crate::worker::recover_worker("copy.conflicts", async {
+                let folder = folder_guard(&sources, &target, &ctx).await;
+                let mut observed = BTreeMap::new();
+                let rows = scan(&sources, &target, &ctx, Some(&mut observed)).await;
+                let mut snapshot =
+                    Scan { folder, sources: sources.clone(), target: target.clone(), observed };
+                if let Some(saved) = saved.as_ref() {
+                    snapshot.revalidate(saved, &ctx).await;
+                }
+                let valid = rows.is_some().then(|| Arc::new(snapshot));
+                (rows, valid)
+            })
             .await
             .unwrap_or_default();
-            let snapshot = rows.as_ref().map(|_| {
-                Arc::new(Scan { sources: sources.clone(), target: target.clone(), observed })
-            });
             let rows_token = token.clone();
             crate::delivery(qt_rows.queue(move |mut model| {
                 crate::require_gui_thread();
@@ -492,7 +569,12 @@ mod tests {
             let mut observed = BTreeMap::new();
             let rows = scan(&encoded, target.as_str(), &ctx(), Some(&mut observed)).await;
             assert_eq!(rows, Some(vec![0, 1]), "expected both original collisions");
-            let snapshot = Scan { sources: encoded.clone(), target: target.to_string(), observed };
+            let snapshot = Scan {
+                folder: folder_guard(&encoded, target.as_str(), &ctx()).await,
+                sources: encoded.clone(),
+                target: target.to_string(),
+                observed,
+            };
             let options = |index: usize| -> Result<BatchOptions, Box<dyn Error>> {
                 let raw = json!({"action":"replace","indices":[index]}).to_string();
                 let decision = ConflictPolicy::decode(false, &raw)

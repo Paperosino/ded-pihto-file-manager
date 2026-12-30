@@ -116,6 +116,18 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Some files changed. Review their conflicts again.</source>
+            <translation>Некоторые файлы изменились. Проверьте их конфликты заново.</translation>
+        </message>
+        <message>
+            <source>Individual decisions are paused for this address.</source>
+            <translation>Для этого адреса прежние решения пока не применяются.</translation>
+        </message>
+        <message>
+            <source>Destination changed. Review conflicts again.</source>
+            <translation>Папка назначения изменилась. Проверьте конфликты заново.</translation>
+        </message>
+        <message>
             <source>External documents · Keep both on conflicts</source>
             <translation>Внешние документы · При совпадении имён сохранить оба файла</translation>
         </message>

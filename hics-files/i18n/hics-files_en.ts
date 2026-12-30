@@ -116,6 +116,18 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Some files changed. Review their conflicts again.</source>
+            <translation>Some files changed. Review their conflicts again.</translation>
+        </message>
+        <message>
+            <source>Individual decisions are paused for this address.</source>
+            <translation>Individual decisions are paused for this address.</translation>
+        </message>
+        <message>
+            <source>Destination changed. Review conflicts again.</source>
+            <translation>Destination changed. Review conflicts again.</translation>
+        </message>
+        <message>
             <source>External documents · Keep both on conflicts</source>
             <translation>External documents · Keep both on conflicts</translation>
         </message>

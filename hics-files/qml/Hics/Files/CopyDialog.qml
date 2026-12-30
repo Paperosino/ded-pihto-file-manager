@@ -99,6 +99,39 @@ Dialog {
     }
     property bool waitingForScan: false
     property var exceptions: []
+    property var savedDecisions: []
+    property string decisionPath: ""
+    property string decisionNotice: ""
+    function forgetDecisions() {
+        savedDecisions = [];
+        exceptions = [];
+        decisionPath = "";
+        decisionNotice = "";
+        job.rememberConflicts("[]");
+    }
+    function reconcileDecisions() {
+        if (!savedDecisions.length || !conflicts || job.busy || report.phase !== 0)
+            return;
+        if (!job.sameConflictFolder()) {
+            exceptions = [];
+            if (!pathEdited || path.text === decisionPath) {
+                forgetDecisions();
+                decisionNotice = qsTr("Destination changed. Review conflicts again.");
+            } else {
+                decisionNotice = qsTr("Individual decisions are paused for this address.");
+            }
+            return;
+        }
+        const retained = savedDecisions.filter(index => job.sameConflict(index));
+        if (retained.length !== savedDecisions.length)
+            decisionNotice = qsTr("Some files changed. Review their conflicts again.");
+        else if (decisionNotice === qsTr("Individual decisions are paused for this address."))
+            decisionNotice = "";
+        savedDecisions = retained;
+        exceptions = retained;
+        if (!retained.length)
+            decisionPath = "";
+    }
     readonly property int currentSource: comparing && conflicts && pairIndex < conflicts.length
                                          ? conflicts[pairIndex] : -1
     readonly property bool pairKeepBoth: keepBoth.checked !== exceptions.includes(currentSource)
@@ -155,6 +188,10 @@ Dialog {
             return;
         exceptions = exceptions.includes(index) ? exceptions.filter(i => i !== index) : exceptions.concat(
                                                       [index]);
+        decisionPath = exceptions.length ? path.text : "";
+        decisionNotice = "";
+        savedDecisions = exceptions;
+        job.rememberConflicts(JSON.stringify(exceptions));
     }
     function submit() {
         return submitWithPolicy(false);
@@ -189,7 +226,7 @@ Dialog {
             frozenTarget = "";
             linkMode = false;
             waitingForScan = false;
-            exceptions = [];
+            forgetDecisions();
             conflictActions.request = "";
             creatingTarget = false;
             keepBoth.checked = false;
@@ -256,6 +293,7 @@ Dialog {
                                  === 0);
     }
     onConflictsChanged: {
+        reconcileDecisions();
         if (movePending && visible && conflicts)
             startButton.forceActiveFocus();
         if (visible && waitingForScan && conflicts !== null) {
@@ -275,7 +313,7 @@ Dialog {
     }
     onVisibleChanged: Qt.callLater(refreshConflicts)
     onSourcesJsonChanged: {
-        exceptions = [];
+        forgetDecisions();
         conflictActions.request = "";
         Qt.callLater(refreshConflicts);
     }
@@ -429,6 +467,7 @@ Dialog {
                     enabled: dialog.pairIndex > 0
                 }
                 ToolbarButton {
+                    objectName: "copyNextConflict"
                     onClicked: dialog.showComparison(dialog.pairIndex + 1)
                     compact: dialog.width < 560
                     visible: dialog.comparing && dialog.conflictsLeft > 1
@@ -450,7 +489,7 @@ Dialog {
                                                     "Keep both for this conflict")
                 }
                 ToolbarButton {
-                    onClicked: dialog.exceptions = []
+                    onClicked: dialog.forgetDecisions()
                     objectName: "copyClearDecisions"
                     visible: dialog.exceptions.length > 0 && dialog.canCompare
                     symbol: "undo"
@@ -694,6 +733,16 @@ Dialog {
                 }
             }
             Label {
+                objectName: "copyDecisionNotice"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: dialog.decisionNotice
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.mOnSurfaceVariant
+                Accessible.name: text
+            }
+            Label {
                 text: qsTr("Destination folder")
                 color: Theme.mOnSurfaceVariant
             }
@@ -703,12 +752,24 @@ Dialog {
                     id: path
                     onTextChanged: {
                         dialog.exceptions = [];
+                        if (!job.busy)
+                            job.inspectConflicts("", "", false);
                         conflictActions.request = "";
                         Qt.callLater(dialog.refreshConflicts);
+                    }
+                    Keys.onEscapePressed: event => {
+                        event.accepted = !inputMethodComposing && dialog.savedDecisions.length > 0 &&
+                                         text !== dialog.decisionPath;
+                        if (event.accepted) {
+                            dialog.pathEdited = false;
+                            text = dialog.decisionPath;
+                            cursorPosition = text.length;
+                        }
                     }
                     onTextEdited: dialog.pathEdited = true
                     onAccepted: if (!inputMethodComposing) {
                                     dialog.pathEdited = false;
+                                    dialog.reconcileDecisions();
                                     destination.openDirectory(text);
                                 }
                     objectName: "copyDestinationPath"
@@ -735,6 +796,7 @@ Dialog {
                 ToolbarButton {
                     onClicked: {
                         dialog.pathEdited = false;
+                        dialog.reconcileDecisions();
                         destination.openDirectory(path.text);
                     }
                     text: qsTr("Go")
@@ -782,7 +844,7 @@ Dialog {
                 }
                 ToolbarButton {
                     id: keepBoth
-                    onCheckedChanged: dialog.exceptions = []
+                    onCheckedChanged: dialog.forgetDecisions()
                     objectName: "copyKeepBoth"
                     text: qsTr("Keep both for all conflicts")
                     symbol: checked ? "check" : ""
@@ -1438,7 +1500,8 @@ Dialog {
                                                                                                 "Link") : qsTr(
                                                                                                 "Copy")
                 symbol: dialog.linkMode ? "link" : "content_copy"
-                enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0
+                enabled: dialog.choosingTarget && !destination.busy
+                         && (!dialog.savedDecisions.length || dialog.conflicts !== null) && path.text.length > 0
                          && dialog.sourcesJson.length > 2
             }
             ToolbarButton {
