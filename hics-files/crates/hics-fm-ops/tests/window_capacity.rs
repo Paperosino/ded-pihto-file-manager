@@ -22,6 +22,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Case {
     Publish,
+    LostDriver,
     Replaced,
     SwappedAfterProbe,
     TruncatedProbe,
@@ -50,6 +51,7 @@ impl VfsBackend for Meter {
         LocalBackend.list(u, o, c)
     }
     fn stat_siblings(&self, u: &[Uri], s: StatSync, n: usize, c: OpContext) -> Option<StatGroup> {
+        assert!(self.case != Case::LostDriver, "injected window driver failure");
         if self.case == Case::TimeoutStat {
             return Some(Box::pin(std::future::pending()));
         }
@@ -153,6 +155,20 @@ async fn scenario(case: Case) -> TestResult {
     }
     if case == Case::TimeoutStat {
         ctx.deadline = Some(std::time::Instant::now() + Duration::from_millis(100));
+    }
+    if case == Case::LostDriver {
+        use hics_fm_ops::OperationError;
+        let first = engine.copy_regular_window(requests.clone(), vec![], ctx.child()).await;
+        assert!(
+            matches!(first, Err(OperationError::WorkerFailure { .. })),
+            "driver loss must be reported"
+        );
+        let retry = engine.copy_regular_window(requests, vec![], ctx).await;
+        assert!(
+            matches!(retry, Err(OperationError::RecoveryRequired)),
+            "driver loss requires recovery"
+        );
+        return Ok(());
     }
     let result = tokio::time::timeout(
         Duration::from_secs(3),
@@ -268,4 +284,23 @@ async fn source_group_rechecks_pinned_file_after_probe_and_declines_short_rows()
     scenario(Case::Publish).await?;
     scenario(Case::SwappedAfterProbe).await?;
     scenario(Case::TruncatedProbe).await
+}
+
+#[test]
+fn normal_window_leaves_the_only_blocking_slot_for_backend_io() -> TestResult {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()?;
+    let result = runtime.block_on(async {
+        tokio::time::timeout(Duration::from_secs(15), scenario(Case::Publish)).await
+    });
+    runtime.shutdown_background();
+    result??;
+    Ok(())
+}
+
+#[tokio::test]
+async fn lost_window_driver_blocks_replay_until_recovery() -> TestResult {
+    scenario(Case::LostDriver).await
 }

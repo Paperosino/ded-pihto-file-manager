@@ -3,6 +3,37 @@
 use super::*;
 use std::collections::VecDeque;
 
+// Scoped to the dedicated window driver. Tokio does not propagate task
+// locals into separately spawned tasks, including backend workers.
+tokio::task_local! { pub(super) static DRIVER: (); }
+
+// admitted() holds one of RUNNING slots until the result is delivered.
+// Never occupy a Tokio blocking slot while awaiting a backend using that pool.
+// Start before journal admission so a spawn failure leaves no reserved intents.
+async fn drive<T: Send + 'static>(
+    engine: OperationEngine,
+    grouped: bool,
+    work: impl Future<Output = Result<T, OperationError>> + Send + 'static,
+) -> Result<T, OperationError> {
+    if !grouped {
+        return work.await;
+    }
+    let runtime = tokio::runtime::Handle::current();
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    std::thread::Builder::new()
+        .name("copy-window".into())
+        .spawn(move || {
+            let result = runtime.block_on(DRIVER.scope((), work));
+            crate::deliver_terminal(sender, result);
+        })
+        .map_err(|error| OperationError::worker_failure("copy-window", error))?;
+    receiver.await.map_err(|error| {
+        // A lost driver may have published a prefix without its final fence.
+        engine.0.paused.store(true, Ordering::Release);
+        OperationError::worker_failure("copy-window", error)
+    })?
+}
+
 #[derive(Default)]
 pub(super) struct WindowLog {
     pub grouped: bool,
@@ -149,7 +180,8 @@ impl OperationEngine {
             return Ok(declined("invalid_window"));
         }
         let directory = directory.clone();
-        self.admitted(context, move |engine, mut ctx| async move {
+        let grouped = requests.iter().all(|r| !r.2.strict_durability);
+        self.admitted(context, move |engine, mut ctx| drive(engine.clone(), grouped, async move {
             // Advice only. A racing creator is still protected by the
             // backend's no-replace publication. Any ambiguity declines the
             // entire window before the first namespace change.
@@ -190,7 +222,6 @@ impl OperationEngine {
             // Keep admission and rotation in the same journal turn. No
             // competing writer can consume the freshly reclaimed slots before
             // Begin, and strict copies still only reserve per operation.
-            let grouped = requests.iter().all(|r| !r.2.strict_durability);
             let mut pending_commit = WindowLog::default();
             // Refresh siblings in one worker before writing the intents.
             // Never retain an incomplete result or reuse it after a failed
@@ -291,7 +322,7 @@ impl OperationEngine {
             }
             tracing::debug!(target:"hics_files", component="ops/copy", count, completed = results.len(), grouped, elapsed_us = started.elapsed().as_micros(), "window finished");
             Ok(results)
-        })
+        }))
         .await
     }
 }

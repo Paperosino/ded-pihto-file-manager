@@ -415,15 +415,26 @@ impl OperationEngine {
         work: impl FnOnce(&mut Journal) -> Result<T, OperationError> + Send + 'static,
     ) -> Result<T, OperationError> {
         let mut journal = self.0.journal.clone().lock_owned().await;
-        let result = tokio::task::spawn_blocking(move || {
+        let execute = move || {
             let result = work(&mut journal);
             // Release the owned journal/lock before Tokio publishes the task result.
             // Otherwise execute/drain can finish while the task cell still retains the
             // last journal Arc, and immediate recovery inspection races its flock.
             drop(journal);
             result
-        })
-        .await;
+        };
+        let result = if copy_window::DRIVER.try_with(|_| ()).is_ok() {
+            // Already on a blocking thread. Retain the same poison policy.
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(execute)) {
+                Ok(value) => Ok(value),
+                Err(payload) => {
+                    self.0.paused.store(true, Ordering::Release);
+                    std::panic::resume_unwind(payload)
+                },
+            }
+        } else {
+            tokio::task::spawn_blocking(execute).await
+        };
         let result = match result {
             Ok(result) => result,
             Err(error) => {
