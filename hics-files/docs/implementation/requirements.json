@@ -21312,7 +21312,7 @@
       "source": "docs/spec/20-security.md",
       "line": 130,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/sys/native.rs",
         "crates/hics-fm-backend-local/src/namespace.rs",
@@ -21346,7 +21346,8 @@
         "crates/hics-fm-backend-local/src/copy_stream.rs",
         "crates/hics-fm-backend-local/src/hardlink.rs",
         "crates/hics-fm-backend-local/src/prepare.rs",
-        "docs/implementation/ANCESTRY_RECHECK.md"
+        "docs/implementation/ANCESTRY_RECHECK.md",
+        "docs/implementation/audits/fd-74683cff.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -21433,9 +21434,9 @@
         "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info",
         "rust:hics-fm-backend-local:hardlink::tests::pinned_inode_is_linked_when_source_path_is_replaced_after_final_check",
         "rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link",
-        "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects"
-      ],
-      "remaining": "Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
+        "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects",
+        "docs/implementation/acceptance/REQ-SEC-020.json"
+      ]
     },
     {
       "id": "REQ-SEC-021",
@@ -21478,7 +21479,8 @@
         "crates/hics-fm-backend-local/src/retirement.rs",
         "crates/hics-fm-backend-local/src/copy_stream.rs",
         "crates/hics-fm-backend-local/src/hardlink.rs",
-        "docs/implementation/ANCESTRY_RECHECK.md"
+        "docs/implementation/ANCESTRY_RECHECK.md",
+        "docs/implementation/audits/fd-74683cff.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -21565,7 +21567,7 @@
         "rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link",
         "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects"
       ],
-      "remaining": "Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
+      "remaining": "На 6.18.68 после EINVAL для O_EMPTYPATH повторное открытие закреплённого файла через procfs использует resolve=0 в VFS, copy и окне из трёх файлов. Строгий контракт не выполнен."
     },
     {
       "id": "REQ-SEC-022",
@@ -32304,7 +32306,7 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1284,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/sys/native.rs",
         "crates/hics-fm-backend-local/src/namespace.rs",
@@ -32335,7 +32337,8 @@
         "crates/hics-fm-backend-local/src/copy_stream.rs",
         "crates/hics-fm-backend-local/src/hardlink.rs",
         "crates/hics-fm-backend-local/src/prepare.rs",
-        "docs/implementation/ANCESTRY_RECHECK.md"
+        "docs/implementation/ANCESTRY_RECHECK.md",
+        "docs/implementation/audits/fd-74683cff.md"
       ],
       "verification_evidence": [
         "docs/implementation/RECOVERY.md",
@@ -32420,9 +32423,9 @@
         "rust:hics-fm-backend-local:trash::tests::info_bounds::receipt_rechecks_contents_and_refuses_redirected_info",
         "rust:hics-fm-backend-local:hardlink::tests::pinned_inode_is_linked_when_source_path_is_replaced_after_final_check",
         "rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link",
-        "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects"
-      ],
-      "remaining": "KVM local/window на 7.4 PASS, на 6.18 числовое открытие resolve=0 не прошло строгую проверку. Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
+        "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects",
+        "docs/implementation/acceptance/REQ-VFS-032.json"
+      ]
     },
     {
       "id": "REQ-VFS-033",
@@ -32462,7 +32465,8 @@
         "crates/hics-fm-backend-local/src/retirement.rs",
         "crates/hics-fm-backend-local/src/copy_stream.rs",
         "crates/hics-fm-backend-local/src/hardlink.rs",
-        "docs/implementation/ANCESTRY_RECHECK.md"
+        "docs/implementation/ANCESTRY_RECHECK.md",
+        "docs/implementation/audits/fd-74683cff.md"
       ],
       "verification_evidence": [
         "docs/implementation/RECOVERY.md",
@@ -32545,7 +32549,7 @@
         "rust:hics-fm-backend-local:hardlink::tests::rechecks_target_parent_and_refuses_dangling_link",
         "rust:hics-fm-backend-local:watch::tests::budget_uses_one_pinned_directory_and_rejects_redirects"
       ],
-      "remaining": "KVM local/window на 7.4 PASS, на 6.18 числовое открытие resolve=0 не прошло строгую проверку. Открыты исключения входа в procfs для inotify, mmap Tantivy и повторного открытия O_PATH, полнота покрытия за пределами 17 трассировок и интервал между проверкой и заменой."
+      "remaining": "На 6.18.68 после EINVAL для O_EMPTYPATH повторное открытие закреплённого файла через procfs использует resolve=0 в VFS, copy и окне из трёх файлов. Строгий контракт не выполнен."
     },
     {
       "id": "REQ-VFS-034",
