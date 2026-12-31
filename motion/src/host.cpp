@@ -217,7 +217,9 @@ bool MotionHost::insert(MotionScalar *channel, const Key &key) {
         return existing.value() == channel;
     if (channel->host_)
         return false;
-    channel->spring_.rebaseTime(timestamp());
+    const auto now = timestamp();
+    channel->spring_.rebaseTime(now);
+    channel->deadline_.restart(now);
     channel->host_ = this;
     channels_.insert(key, channel);
     connect(channel, &MotionScalar::targetChanged, this, &MotionHost::requestFrame);

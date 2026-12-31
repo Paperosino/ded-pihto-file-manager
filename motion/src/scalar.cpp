@@ -1,5 +1,6 @@
 #include "scalar.h"
 #include "host.h"
+#include <QDebug>
 #include <limits>
 #include <cmath>
 
@@ -35,6 +36,14 @@ hics::motion::Clock::time_point MotionScalar::timestamp() const {
     return owner ? owner->timestamp() : hics::motion::Clock::now();
 }
 
+void MotionScalar::setPurpose(MotionPolicy::Purpose purpose) {
+    if (purpose < MotionPolicy::Transition || purpose > MotionPolicy::LongOperation || purpose == deadline_.purpose)
+        return;
+    deadline_.purpose = purpose;
+    deadline_.restart(timestamp());
+    emit purposeChanged();
+}
+
 void MotionScalar::setTarget(double goal) {
     if (disposing_ || spring_.sameTarget(goal))
         return;
@@ -43,10 +52,12 @@ void MotionScalar::setTarget(double goal) {
         return;
     }
     const bool running = active();
-    if (spring_.retarget(timestamp(), goal) == hics::motion::Step::invalid) {
+    const auto now = timestamp();
+    if (spring_.retarget(now, goal) == hics::motion::Step::invalid) {
         qWarning("Invalid motion target for channel unit");
         return;
     }
+    deadline_.restart(now);
     if (!active())
         presented_ = spring_.state();
     QPointer<MotionScalar> guard(this);
@@ -66,7 +77,12 @@ void MotionScalar::sample() {
 
 void MotionScalar::sampleAt(hics::motion::Clock::time_point now) {
     if (active()) {
-        spring_.advance(now);
+        spring_.advance(deadline_.sampleTime(now));
+        if (active() && deadline_.expired(now)) {
+            qWarning() << "Hics.Motion timeout scalar" << id_;
+            finish(QStringLiteral("Skipped"));
+            return;
+        }
         presented_ = spring_.state();
         QPointer<MotionScalar> guard(this);
         if (!active())

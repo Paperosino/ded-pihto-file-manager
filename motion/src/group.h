@@ -1,4 +1,5 @@
 #pragma once
+#include "deadline.h"
 #include <QPointer>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
@@ -10,6 +11,7 @@
 class MotionGroup : public QObject {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(MotionPolicy::Purpose purpose READ purpose WRITE setPurpose NOTIFY purposeChanged FINAL)
     Q_PROPERTY(QVariantMap snapshot READ snapshot NOTIFY changed FINAL)
     Q_PROPERTY(QString requestId READ requestId NOTIFY changed FINAL)
     Q_PROPERTY(bool running READ running NOTIFY changed FINAL)
@@ -17,6 +19,8 @@ public:
     explicit MotionGroup(QObject *parent = nullptr);
     ~MotionGroup() override;
     QVariantMap snapshot() const { return snapshot_; }
+    MotionPolicy::Purpose purpose() const { return deadline_.purpose; }
+    void setPurpose(MotionPolicy::Purpose purpose);
     QString requestId() const { return id_; }
     bool running() const { return running_; }
     Q_INVOKABLE QString retarget(const QVariantMap &targets, const QString &caption, int delayMs);
@@ -24,11 +28,13 @@ public:
     Q_INVOKABLE void cancel();
 
 signals:
+    void purposeChanged();
     void changed();
     void finished(const QString &id, const QString &outcome);
 
 private:
     friend class MotionHost;
+    MotionDeadline deadline_;
     using Time = hics::motion::Clock::time_point;
     using Spring = hics::motion::Spring;
     enum Part { Geometry, Mask, Background, Text, Actions, Count };
@@ -44,6 +50,7 @@ private:
     Time reveal_{};
     Time started_{};
     bool delayed_ = false, running_ = false;
+    int delayMs_ = 0;
     double textGoal_ = 0;
     QString id_, caption_;
     QVariantMap snapshot_;

@@ -207,8 +207,71 @@ static bool redirect() {
     return step(1s) && rect() == goal && !group.running() && host.outcome(next) == "Settled";
 }
 
+class SlowScalar : public MotionScalar {
+public:
+    SlowScalar() : MotionScalar(hics::motion::Unit::Fraction, nullptr, 0.001) {}
+};
+
+static bool deadline(MotionPolicy::Purpose purpose) {
+    QQuickWindow window;
+    window.show();
+    ManualHost host;
+    host.setParentItem(window.contentItem());
+    host.componentComplete();
+    SlowScalar slow;
+    MotionScalar normal;
+    MotionGroup group, path;
+    if (!host.track(&slow) || !host.track(&normal) || !host.trackGroup(&group) || !host.trackGroup(&path))
+        return false;
+    slow.setPurpose(purpose);
+    group.setPurpose(purpose);
+    path.setPurpose(purpose);
+    slow.setTarget(1);
+    normal.setTarget(1);
+    const auto id = slow.requestId();
+    const QVariantMap goals{{"geometry", 1}, {"mask", 1}, {"text", 1}, {"actions", 1}, {"background", 1}};
+    const auto caption = group.retarget(goals, "late", 5000);
+    const QRectF goal(1e20, 2, 20, 30);
+    const auto route = path.retargetPath({}, goal);
+    auto step = [&](auto elapsed) {
+        host.at = hics::motion::Clock::time_point(elapsed);
+        host.updates = 0;
+        return QMetaObject::invokeMethod(&window, "afterAnimating", Qt::DirectConnection);
+    };
+    if (!step(1499ms) || !slow.active() || !group.running() || !path.running()
+        || host.outcome(normal.requestId()) != "Settled")
+        return false;
+    slow.setTarget(1);
+    if (group.retarget(goals, "late", 5000) != caption || path.retargetPath({}, goal) != route
+        || slow.requestId() != id || !step(1500ms))
+        return false;
+    if (purpose != MotionPolicy::Transition)
+        return step(2000ms) && slow.active() && group.running() && path.running()
+            && host.completedCount() == "1" && host.updates == 1;
+    if (host.updates || slow.active() || slow.value() != 1 || slow.velocity() != 0
+        || path.running() || path.snapshot()["windowRect"].toRectF() != goal
+        || group.running() || group.snapshot()["text"].toDouble() != 1
+        || host.outcome(id) != "Skipped" || host.outcome(route) != "Skipped"
+        || host.outcome(caption) != "Skipped" || host.completedCount() != "4")
+        return false;
+    if (!step(1600ms) || host.updates || host.completedCount() != "4")
+        return false;
+    slow.setTarget(0);
+    const auto old = slow.requestId();
+    if (!step(3000ms))
+        return false;
+    slow.setTarget(0.5);
+    return host.outcome(old) == "Superseded" && step(3100ms) && slow.active()
+        && step(4600ms) && !slow.active() && slow.value() == 0.5 && host.updates == 0
+        && host.completedCount() == "6";
+}
+
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
+    for (auto purpose : {MotionPolicy::Transition, MotionPolicy::Gesture,
+                         MotionPolicy::WaitingForData, MotionPolicy::LongOperation})
+        if (!deadline(purpose))
+            return 8;
     if (!redirect())
         return 7;
     MotionScalar fraction;
