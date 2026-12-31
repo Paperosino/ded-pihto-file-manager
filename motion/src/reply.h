@@ -18,6 +18,7 @@ public:
 
 signals:
     void due(const QString &ticket);
+    void invalidated(const QString &ticket);
 
 private:
     bool valid(const QString &ticket) const;

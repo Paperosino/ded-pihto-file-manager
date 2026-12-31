@@ -31,12 +31,17 @@ QString MotionReply::begin(QQuickItem *recipient) {
     recipient_ = recipient;
     window_ = recipient->window();
     ticket_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto invalidate = [this, ticket = ticket_] {
+        if (ticket != ticket_) return;
+        cancel();
+        emit invalidated(ticket);
+    };
     subscriptions_ = {
-        connect(recipient, &QObject::destroyed, this, &MotionReply::cancel),
-        connect(recipient, &QQuickItem::windowChanged, this, &MotionReply::cancel),
-        connect(recipient, &QQuickItem::visibleChanged, this, &MotionReply::cancel),
-        connect(window_, &QObject::destroyed, this, &MotionReply::cancel),
-        connect(window_, &QWindow::visibleChanged, this, &MotionReply::cancel)
+        connect(recipient, &QObject::destroyed, this, invalidate),
+        connect(recipient, &QQuickItem::windowChanged, this, invalidate),
+        connect(recipient, &QQuickItem::visibleChanged, this, invalidate),
+        connect(window_, &QObject::destroyed, this, invalidate),
+        connect(window_, &QWindow::visibleChanged, this, invalidate)
     };
     return ticket_;
 }
