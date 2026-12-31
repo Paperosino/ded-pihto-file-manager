@@ -2,6 +2,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <algorithm>
+#include <cmath>
 
 MotionMorphImage::MotionMorphImage(QQuickItem *parent) : QQuickPaintedItem(parent) {
     auto repaint = [this] { update(); };
@@ -10,8 +11,24 @@ MotionMorphImage::MotionMorphImage(QQuickItem *parent) : QQuickPaintedItem(paren
     connect(this, &MotionMorphImage::radiiChanged, this, repaint);
     connect(this, &MotionMorphImage::maskChanged, this, repaint);
     connect(this, &MotionMorphImage::drawChanged, this, repaint);
+    connect(this, &MotionMorphImage::focalPointChanged, this, repaint);
     connect(this, &MotionMorphImage::coverChanged, this, repaint);
     connect(this, &MotionMorphImage::backgroundChanged, this, repaint);
+}
+
+QRectF MotionMorphImage::placement(QSizeF source, QSizeF surface, QPointF focus, bool cover) const {
+    if (source.isEmpty() || surface.isEmpty())
+        return {};
+    const auto x = surface.width()/source.width(), y = surface.height()/source.height();
+    const auto size = source * (cover ? std::max(x, y) : std::min(x, y));
+    // Center the point of interest up to the nearest crop or letterbox limit.
+    auto origin = [](double extent, double scaled, double coordinate) {
+        const double point = std::isfinite(coordinate) ? std::clamp(coordinate, 0., 1.) : .5;
+        const double slack = extent - scaled;
+        return std::clamp(extent/2 - point*scaled, std::min(0., slack), std::max(0., slack));
+    };
+    return {QPointF(origin(surface.width(), size.width(), focus.x()),
+                    origin(surface.height(), size.height(), focus.y())), size};
 }
 
 void MotionMorphImage::paint(QPainter *painter) {
@@ -45,9 +62,6 @@ void MotionMorphImage::paint(QPainter *painter) {
     painter->fillRect(box, background_);
     if (!draw_ || !ready())
         return;
-    const double x = width() / image_.width(), y = height() / image_.height();
-    const QSizeF size = QSizeF(image_.size()) * (cover_ ? std::max(x, y) : std::min(x, y));
-    QRectF destination(QPointF(), size);
-    destination.moveCenter(box.center());
+    const auto destination = placement(image_.size(), box.size(), focus_, cover_);
     painter->drawImage(destination, image_, QRectF(image_.rect()));
 }

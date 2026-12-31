@@ -32,6 +32,7 @@ Item {
 
     property color surfaceColor: "#675080"
     property Component content: null
+    property alias focalPoint: raster.focalPoint
     property alias image: raster.image
     readonly property bool running: path.running || phase.running
     readonly property bool fading: stateData.local && running
@@ -136,11 +137,12 @@ Item {
         Loader {
             active: proxy.visible && !raster.ready && morph.contentMode !== MotionMorph.Surface
             sourceComponent: morph.content
-            anchors.centerIn: parent
-            scale: width <= 0 || height <= 0 ? 0
-                : morph.contentMode === MotionMorph.Cover
-                ? Math.max(proxy.width / width, proxy.height / height)
-                : Math.min(proxy.width / width, proxy.height / height)
+            readonly property rect destination: raster.placement(Qt.size(width, height),
+                Qt.size(proxy.width, proxy.height), morph.focalPoint, raster.cover)
+            transformOrigin: Item.TopLeft
+            x: destination.x
+            y: destination.y
+            scale: width > 0 ? destination.width / width : 0
         }
     }
 }

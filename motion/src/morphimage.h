@@ -14,11 +14,13 @@ class MotionMorphImage : public QQuickPaintedItem {
     Q_PROPERTY(QVector4D radii MEMBER radii_ NOTIFY radiiChanged FINAL)
     Q_PROPERTY(QRectF maskRect MEMBER mask_ NOTIFY maskChanged FINAL)
     Q_PROPERTY(bool drawImage MEMBER draw_ NOTIFY drawChanged FINAL)
+    Q_PROPERTY(QPointF focalPoint MEMBER focus_ NOTIFY focalPointChanged FINAL)
     Q_PROPERTY(bool cover MEMBER cover_ NOTIFY coverChanged FINAL)
     Q_PROPERTY(QColor background MEMBER background_ NOTIFY backgroundChanged FINAL)
 public:
     explicit MotionMorphImage(QQuickItem *parent = nullptr);
     bool ready() const { return !image_.isNull(); }
+    Q_INVOKABLE QRectF placement(QSizeF source, QSizeF surface, QPointF focus, bool cover) const;
     void paint(QPainter *painter) override;
 signals:
     void imageChanged();
@@ -26,6 +28,7 @@ signals:
     void radiiChanged();
     void maskChanged();
     void drawChanged();
+    void focalPointChanged();
     void coverChanged();
     void backgroundChanged();
 private:
@@ -34,6 +37,7 @@ private:
     QVector4D radii_{-1,-1,-1,-1};
     QRectF mask_{0,0,1,1};
     bool draw_ = true;
+    QPointF focus_{0.5, 0.5};
     bool cover_ = false;
     QColor background_;
 };
