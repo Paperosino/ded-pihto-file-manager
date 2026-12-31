@@ -166,7 +166,7 @@
   {"id": "HM-BLB-003", "priority": "P0", "status": "met", "sha": "97b07cd5d305afbde6ce013014981ff2644a9f1c", "evidence": "motion-reveal.md"},
   {"id": "HM-BLB-004", "priority": "P0", "status": "met", "sha": "355a3c3d5a8a8dd1de3b34acb385cc81e39e8530", "evidence": "motion-sides.md"},
   {"id": "HM-BLB-005", "priority": "P0", "status": "met", "sha": "e041b7d8eea8f26a1b70aed101c9bac5e555826e", "evidence": "motion-overflow.md"},
-  {"id": "HM-BLB-006", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-BLB-006", "priority": "P0", "status": "met", "sha": "2ba4e265ac8126b63bbd11a118d8a1e620c580ca", "evidence": "motion-binding.md"},
   {"id": "HM-BLB-007", "priority": "P0", "status": "unassessed"},
   {"id": "HM-BLB-008", "priority": "P0", "status": "unassessed"},
   {"id": "HM-BLB-009", "priority": "P0", "status": "unassessed"},
