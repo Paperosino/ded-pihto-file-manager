@@ -145,7 +145,7 @@ Item {
         if (phase.owner)
             phase.retarget(expanded ? 1 : 0)
     }
-    visible: needsDialog ? expanded : (progress > 0 || departure.value > 0) && bodyRect.width > 0 && bodyRect.height > 0
+    visible: needsDialog ? expanded : (expanded || progress > 0 || departure.value > 0) && bodyRect.width > 0 && bodyRect.height > 0
     enabled: expanded
     component Surface: MotionBlobSurface {
         required property var geometry
@@ -168,6 +168,7 @@ Item {
     }
     Item {
         id: boundary
+        enabled: false
         visible: !blob.needsDialog
         x: blob.workArea.x
         y: blob.workArea.y
@@ -197,7 +198,7 @@ Item {
             }
         }
     }
-    Item {
+    MotionBlobMask {
         id: mask
         x: blob.actualEdge === Qt.LeftEdge ? blob.bodyRect.right - width : blob.bodyRect.x
         y: blob.actualEdge === Qt.TopEdge ? blob.bodyRect.bottom - height : blob.bodyRect.y
@@ -244,8 +245,8 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         interactive: blob.scrollable
-        Controls.ScrollBar.vertical: Controls.ScrollBar {}
-        Controls.ScrollBar.horizontal: Controls.ScrollBar {}
+        Controls.ScrollBar.vertical: Controls.ScrollBar { enabled: viewport.contentHeight > viewport.height }
+        Controls.ScrollBar.horizontal: Controls.ScrollBar { enabled: viewport.contentWidth > viewport.width }
         function revealFocus(): void {
             const current = blob.Window.window?.activeFocusItem
             if (!current || !blob.scrollable)

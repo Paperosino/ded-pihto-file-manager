@@ -31,3 +31,14 @@ private:
     QColor color_, shadowColor_;
     qreal shadowRadius_ = 0;
 };
+
+// Retain keyboard focus while the content is still clipped. A pointer
+// captured before the mask shrank cannot activate a now-hidden row.
+class MotionBlobMask : public QQuickItem {
+    Q_OBJECT
+    QML_ELEMENT
+public:
+    explicit MotionBlobMask(QQuickItem *parent = nullptr);
+protected:
+    bool childMouseEventFilter(QQuickItem *item, QEvent *event) override;
+};

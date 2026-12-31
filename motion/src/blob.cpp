@@ -1,5 +1,6 @@
 #include "blob.h"
 #include <QPainter>
+#include <QMouseEvent>
 #include <QPainterPath>
 #include <algorithm>
 #include <cmath>
@@ -220,4 +221,26 @@ void MotionBlobSurface::paint(QPainter *painter) {
         painter->restore();
     }
     painter->fillPath(curves.fill, color_);
+}
+
+MotionBlobMask::MotionBlobMask(QQuickItem *parent) : QQuickItem(parent) {
+    setFiltersChildMouseEvents(true);
+}
+
+bool MotionBlobMask::childMouseEventFilter(QQuickItem *item, QEvent *event) {
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) {
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        if (!contains(mapFromScene(mouse->scenePosition()))) {
+            event->ignore();
+            return true;
+        }
+    }
+    if (event->type() == QEvent::MouseButtonRelease) {
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        if (!contains(mapFromScene(mouse->scenePosition()))) {
+            item->ungrabMouse();
+            return true;
+        }
+    }
+    return QQuickItem::childMouseEventFilter(item,event);
 }
