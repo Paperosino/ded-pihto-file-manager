@@ -1,5 +1,6 @@
 #pragma once
 #include <QHash>
+#include <optional>
 #include <QPointer>
 #include <QQuickItem>
 #include <QtQml/qqmlregistration.h>
@@ -29,6 +30,7 @@ public:
                                     const QString &objectId, const QString &generation,
                                     const QString &group) const;
 
+    Q_INVOKABLE quint64 clockRegressions() const { return regressions_; }
     Q_INVOKABLE QString outcome(const QString &id) const;
     Q_INVOKABLE QString issuedCount() const { return QString::number(issued_); }
     Q_INVOKABLE QString completedCount() const { return QString::number(completed_); }
@@ -39,11 +41,16 @@ signals:
     void policyChanged();
 
 protected:
+    using Time = hics::motion::Clock::time_point;
+    virtual Time readTime() const { return hics::motion::Clock::now(); }
     void componentComplete() override;
 
 private:
     friend class MotionScalar;
     friend class MotionGroup;
+    Time timestamp();
+    std::optional<Time> frameTime_, lastTime_;
+    quint64 regressions_ = 0;
     QList<QPointer<MotionGroup>> groups_;
     void begin(MotionScalar *channel);
     struct Receipt {

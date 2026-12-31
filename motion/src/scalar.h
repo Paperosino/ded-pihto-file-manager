@@ -34,6 +34,8 @@ signals:
 
 private:
     friend class MotionHost;
+    hics::motion::Clock::time_point timestamp() const;
+    void sampleAt(hics::motion::Clock::time_point now);
     void finish(const QString &outcome);
     void complete(const QString &outcome);
     QString id_;

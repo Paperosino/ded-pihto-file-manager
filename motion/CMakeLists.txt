@@ -191,3 +191,12 @@ if(HICS_MOTION_TESTS)
     set_tests_properties(MotionQuick.policy PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionClockTests tests/clock.cpp)
+    target_include_directories(MotionClockTests PRIVATE src)
+    target_link_libraries(MotionClockTests PRIVATE MotionQuick MotionCore)
+    add_test(NAME MotionQuick.clock COMMAND MotionClockTests)
+    set_tests_properties(MotionQuick.clock PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()

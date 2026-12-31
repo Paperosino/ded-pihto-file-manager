@@ -1,0 +1,85 @@
+#include "host.h"
+#include <QGuiApplication>
+#include <QQuickWindow>
+#include <array>
+#include <cmath>
+
+class ManualHost : public MotionHost {
+public:
+    using MotionHost::componentComplete;
+    mutable int reads = 0;
+    Time at{};
+    Time readTime() const override {
+        ++reads;
+        return at;
+    }
+};
+
+using namespace std::chrono_literals;
+using Trace = std::array<hics::motion::State, 12>;
+
+static bool run(int hz, Trace &trace) {
+    QQuickWindow window;
+    window.show();
+    ManualHost host;
+    host.setParentItem(window.contentItem());
+    host.componentComplete();
+    MotionScalar a, b;
+    MotionGroup group;
+    if (!host.track(&a) || !host.track(&b) || !host.trackGroup(&group))
+        return false;
+    a.setTarget(1);
+    b.setTarget(1);
+    group.retarget({{"geometry", 1}, {"mask", 1}, {"text", 1}, {"actions", 1}, {"background", 1}},
+                   "ready", 0);
+    auto step = [&] {
+        host.reads = 0;
+        return QMetaObject::invokeMethod(&window, "afterAnimating", Qt::DirectConnection)
+            && host.reads == 1 && std::isfinite(a.value()) && std::isfinite(a.velocity())
+            && a.value() == b.value() && a.velocity() == b.velocity()
+            && a.value() == group.snapshot()["geometry"].toDouble();
+    };
+    if (!step() || a.value() != 0 || a.velocity() != 0)
+        return false;
+    for (int i = 1; i <= hz; ++i) {
+        const auto ns = 1000000000LL * i / hz;
+        host.at = hics::motion::Clock::time_point(std::chrono::nanoseconds(ns));
+        if (!step())
+            return false;
+        if (i == hz / 12) {
+            const auto x = a.value(), v = a.velocity();
+            const auto frame = group.snapshot();
+            if (frame["timeNs"].toLongLong() != ns || !(x > 0 && v > 0) || !step()
+                || a.value() != x || a.velocity() != v || host.clockRegressions())
+                return false;
+            host.at -= 5ms;
+            if (!step() || a.value() != x || a.velocity() != v || group.snapshot() != frame
+                || host.clockRegressions() != 1)
+                return false;
+            host.at += 5ms;
+        }
+        if (i % (hz / 12) == 0)
+            trace[i / (hz / 12) - 1] = {a.value(), a.velocity()};
+    }
+    return host.clockRegressions() == 1 && !a.active() && !b.active() && !group.running()
+        && a.value() == 1 && a.velocity() == 0 && host.completedCount() == "3";
+}
+
+int main(int argc, char **argv) {
+    QGuiApplication app(argc, argv);
+    Trace base{}, candidate{};
+    if (!run(60, base))
+        return 1;
+    for (int hz : {120, 144}) {
+        if (!run(hz, candidate))
+            return 2;
+        double dx = 0, dv = 0;
+        for (size_t i = 0; i < base.size(); ++i) {
+            dx = std::max(dx, std::abs(base[i].value - candidate[i].value));
+            dv = std::max(dv, std::abs(base[i].velocity - candidate[i].velocity));
+        }
+        qInfo() << hz << "Hz vs 60 Hz max error" << dx << dv;
+        if (dx > 1e-12 || dv > 1e-12)
+            return 3;
+    }
+}

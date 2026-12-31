@@ -56,7 +56,7 @@ QString MotionGroup::retarget(const QVariantMap &targets, const QString &caption
         if (!ok || !std::isfinite(goals[i]) || goals[i] < 0 || goals[i] > 1)
             return {};
     }
-    const auto now = Clock::now();
+    const auto now = host->timestamp();
     if (running_)
         advance(now);
     const QString previous = running_ ? id_ : QString{};
@@ -105,7 +105,8 @@ void MotionGroup::sample(Time now) {
 }
 
 void MotionGroup::cancel() {
-    finish(Clock::now(), QStringLiteral("Cancelled"));
+    if (auto *host = static_cast<MotionHost *>(owner_.data()))
+        finish(host->timestamp(), QStringLiteral("Cancelled"));
 }
 
 void MotionGroup::finish(Time now, const QString &result, bool notify) {

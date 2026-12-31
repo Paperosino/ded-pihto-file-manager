@@ -71,6 +71,18 @@ QString MotionHost::outcome(const QString &id) const {
     return {};
 }
 
+MotionHost::Time MotionHost::timestamp() {
+    if (frameTime_)
+        return *frameTime_;
+    const auto now = readTime();
+    if (lastTime_ && now < *lastTime_) {
+        ++regressions_;
+        return *lastTime_;
+    }
+    lastTime_ = now;
+    return now;
+}
+
 void MotionHost::setPolicy(MotionPolicy::Mode mode) {
     if (closing_ || mode == policy_ || mode < MotionPolicy::Full || mode > MotionPolicy::Off)
         return;
@@ -78,7 +90,7 @@ void MotionHost::setPolicy(MotionPolicy::Mode mode) {
     if (mode != MotionPolicy::Full) {
         const auto channels = channels_;
         const auto groups = groups_;
-        const auto now = hics::motion::Clock::now();
+        const auto now = timestamp();
         QPointer<MotionHost> guard(this);
         const bool sampling = sampling_;
         sampling_ = true;
@@ -205,6 +217,7 @@ bool MotionHost::insert(MotionScalar *channel, const Key &key) {
         return existing.value() == channel;
     if (channel->host_)
         return false;
+    channel->spring_.rebaseTime(timestamp());
     channel->host_ = this;
     channels_.insert(key, channel);
     connect(channel, &MotionScalar::targetChanged, this, &MotionHost::requestFrame);
@@ -222,6 +235,9 @@ bool MotionHost::trackGroup(MotionGroup *group) {
         return false;
     if (group->owner_)
         return group->owner_ == this;
+    const auto now = timestamp();
+    for (auto &part : group->parts_)
+        part.rebaseTime(now);
     group->owner_ = this;
     groups_.append(group);
     connect(group, &QObject::destroyed, this, [this] {
@@ -244,7 +260,8 @@ void MotionHost::tick() {
     const auto snapshot = channels_;
     const QPointer<QObject> original = driver_;
     QPointer<MotionHost> guard(this);
-    const auto now = hics::motion::Clock::now();
+    const auto now = timestamp();
+    frameTime_ = now;
     const auto groups = groups_;
     for (auto group : groups) {
         if (!original)
@@ -258,10 +275,11 @@ void MotionHost::tick() {
         if (!original)
             break;
         if (channel)
-            channel->sample();
+            channel->sampleAt(now);
         if (!guard)
             return;
     }
+    frameTime_.reset();
     sampling_ = false;
     deliver();
     if (guard)

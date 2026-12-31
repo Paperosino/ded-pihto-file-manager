@@ -28,11 +28,16 @@ void MotionScalar::finish(const QString &outcome) {
 void MotionScalar::cancel() { finish(QStringLiteral("Cancelled")); }
 void MotionScalar::skip() { finish(QStringLiteral("Skipped")); }
 
+hics::motion::Clock::time_point MotionScalar::timestamp() const {
+    auto *owner = static_cast<MotionHost *>(host_.data());
+    return owner ? owner->timestamp() : hics::motion::Clock::now();
+}
+
 void MotionScalar::setTarget(double goal) {
     if (disposing_ || spring_.sameTarget(goal))
         return;
     const bool running = active();
-    if (spring_.retarget(hics::motion::Clock::now(), goal) == hics::motion::Step::invalid) {
+    if (spring_.retarget(timestamp(), goal) == hics::motion::Step::invalid) {
         qWarning("MotionScalar requires a finite target between zero and one");
         return;
     }
@@ -50,8 +55,12 @@ void MotionScalar::setTarget(double goal) {
 }
 
 void MotionScalar::sample() {
+    sampleAt(timestamp());
+}
+
+void MotionScalar::sampleAt(hics::motion::Clock::time_point now) {
     if (active()) {
-        spring_.advance(hics::motion::Clock::now());
+        spring_.advance(now);
         presented_ = spring_.state();
         QPointer<MotionScalar> guard(this);
         if (!active())
