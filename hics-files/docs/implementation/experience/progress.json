@@ -185,7 +185,7 @@
   {"id": "HM-INP-011", "priority": "P1", "status": "met", "sha": "8ec7f81e2d9622ded7099aad41d0373f73584e60", "evidence": "motion-gestures.md"},
   {"id": "HM-RND-001", "priority": "P0", "status": "met", "sha": "57df8a5ba14293f61071783589ad0019e9c388e4", "evidence": "motion-renderloop.md"},
   {"id": "HM-RND-002", "priority": "P0", "status": "met", "sha": "8f82d4b3b8fc91610b751022e0123de45e678280", "evidence": "motion-render-midpoint.md"},
-  {"id": "HM-RND-003", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-RND-003", "priority": "P0", "status": "met", "sha": "7537cabd2089d3511fb795d75562f96678486d7f", "evidence": "motion-render-idle.md"},
   {"id": "HM-RND-004", "priority": "P0", "status": "unassessed"},
   {"id": "HM-RND-005", "priority": "P0", "status": "unassessed"},
   {"id": "HM-RND-006", "priority": "P0", "status": "unassessed"},
