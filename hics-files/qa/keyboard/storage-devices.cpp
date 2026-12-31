@@ -175,11 +175,48 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
         wait([&] { return location(home); }, "return home");
         press("storageButton");
         wait([&] { return fixture(true); }, "mounted volume");
+        bool animated = false;
+        QObject observer;
+        QObject::connect(w, &QQuickWindow::afterAnimating, &observer, [&] {
+            auto *label = item("driveRemovalStatus");
+            if (label && label->mapToItem(label->parentItem(), QPointF()).y() > label->y())
+                animated = true;
+        });
         press("unmountVolume-0");
-        wait([&] { return problem("busy") && fixture(true); }, "busy");
+        auto text = [&](const char *id) {
+            auto *label = item(id);
+            return label ? label->property("text").toString() : QString();
+        };
+        auto status = [&] { return text("driveRemovalStatus"); };
+        wait([&] { return problem("busy") && fixture(true) &&
+            text("storageError").contains("drive is busy"); }, "busy");
         press("unmountVolume-0");
-        wait([&] { return problem("") && fixture(false); }, "unmounted");
+        wait([&] { return problem("") && fixture(false) &&
+            status() == "Volume unmounted · Test volume"; }, "unmounted");
         press("unmountVolume-0");
+        wait([&] { return problem("denied") && fixture(false) &&
+            text("storageError").contains("Permission to manage the drive was denied") &&
+            status().isEmpty(); }, "eject denied");
+        if (!w->grabWindow().save(home + "/../denied.png")) fail("denial capture");
+        press("unmountVolume-0");
+        wait([&] { return problem("") && fixture(false) &&
+            status().contains("drive state could not be verified"); }, "retained drive");
+        press("unmountVolume-0");
+        wait([&] { return QFile::exists(home + "/../eject-pending"); }, "pending bus call");
+        QElapsedTimer hold;
+        hold.start();
+        wait([&] {
+            if (idle() || devices().isEmpty() || !item("unmountVolume-0") ||
+                item("unmountVolume-0")->isEnabled() ||
+                status() != "Ejection requested · Test volume" ||
+                text("serverStatus") != QStringLiteral("Waiting for the system…"))
+                fail("lost pending drive or false success");
+            return hold.elapsed() > 600;
+        }, "pending drive");
+        if (!animated || !w->grabWindow().save(home + "/../waiting.png")) fail("pending frame");
+        QFile release(home + "/../eject-release");
+        if (!release.open(QIODevice::NewOnly | QIODevice::WriteOnly)) fail("release");
+        release.close();
         wait([&] {
             if (!problem("")) return false;
             for (const auto &device : devices())
@@ -187,6 +224,9 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
                     return false;
             return true;
         }, "ejected");
+        if (status() != "Drive ejected · Test volume" || item("unmountVolume-0") ||
+            !w->grabWindow().save(home + "/../ejected.png")) fail("unconfirmed ejection");
+        std::fprintf(stderr, "PASS drive motion pending retained denied confirmed\n");
         std::fprintf(stderr, "PASS: keyboard mount denied retry busy unmount eject\n");
     }
     qApp->quit();

@@ -7153,6 +7153,22 @@ Details: %2</source>
             <source>Read-only volume</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéáđ-óńĺý ṽóĺúmé·····</translation>
         </message>
+        <message>
+            <source>Volume unmounted</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽóĺúmé úńmóúńţéđ·····</translation>
+        </message>
+        <message>
+            <source>Drive ejected</source>
+            <translation>Ĥíĉš Fíĺéš: Đŕíṽé éĵéĉţéđ····</translation>
+        </message>
+        <message>
+            <source>Unmount requested</source>
+            <translation>Ĥíĉš Fíĺéš: Úńmóúńţ ŕéqúéšţéđ·····</translation>
+        </message>
+        <message>
+            <source>Ejection requested</source>
+            <translation>Ĥíĉš Fíĺéš: Éĵéĉţíóń ŕéqúéšţéđ······</translation>
+        </message>
     </context>
     <context>
         <name>ArchiveActions</name>

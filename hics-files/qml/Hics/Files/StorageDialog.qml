@@ -133,6 +133,8 @@ Dialog {
         owner = view;
         if (view?.motionStage)
             view.motionStage.track(connectionStatus.arrival);
+        if (view?.motionStage)
+            view.motionStage.track(removal.arrival);
         const model = view.activeDirectoryModel;
         localPath = view.activeLocation;
         localFolder = model.localDestination(localPath);
@@ -1160,7 +1162,9 @@ Dialog {
                             && dialog.useNative ? 1 : 0
                 }
                 transform: Translate {
-                    y: connectionStatus.arrival.target ? Theme.spaceXS * (1 - connectionStatus.arrival.value) : 0
+                    y: connectionStatus.arrival.target ? Theme.spaceXS * (1
+                                                                          - connectionStatus.arrival.value) :
+                                                         0
                 }
                 objectName: "serverStatus"
                 Layout.fillWidth: true
@@ -1827,6 +1831,77 @@ Dialog {
                 text: qsTr("Copy command")
             }
         }
+        Label {
+            id: removal
+            property string action: ""
+            property string deviceId: ""
+            property string drive: ""
+            property string label: ""
+            property bool refreshed: false
+            property bool pending: false
+            property bool confirmed: false
+            readonly property HM.MotionValue arrival: HM.MotionValue {
+                profile: HM.MotionProfile.Compact
+                target: removal.visible ? 1 : 0
+            }
+            function begin(kind, row) {
+                deviceId = row.id;
+                drive = row.drive || "";
+                label = row.label || row.device || row.id;
+                action = kind;
+                refreshed = false;
+                confirmed = false;
+                pending = true;
+            }
+            function finish() {
+                if (!pending)
+                    return;
+                pending = false;
+                if (service.failure) {
+                    action = "";
+                    return;
+                }
+                if (!refreshed || !service.devices.length)
+                    return;
+                const rows = JSON.parse(service.devices);
+                confirmed = action === "eject" ? !rows.some(row => row.id === deviceId || (drive
+                                                                                           && row.drive
+                                                                                           === drive)) :
+                                                 rows.some(row => row.id === deviceId && !row.uri);
+            }
+            objectName: "driveRemovalStatus"
+            Layout.fillWidth: true
+            visible: !!action && !dialog.listing && !dialog.showNfs
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.onSurface
+            font.pixelSize: Theme.fontLarge
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+            text: !action ? "" : pending ? (action === "eject" ? qsTr("Ejection requested") : qsTr(
+                                                                     "Unmount requested")) + " · "
+                                           + label : confirmed ? (action === "eject" ? qsTr(
+                                                                                           "Drive ejected") :
+                                                                                       qsTr("Volume unmounted"))
+                                                                 + " · " + label : qsTr(
+                                                                     "The drive state could not be verified. Refresh before retrying.")
+            transform: Translate {
+                y: Theme.spaceXS * (1 - removal.arrival.value)
+            }
+            Connections {
+                function onDevicesChanged() {
+                    if (removal.pending && service.busy)
+                        removal.refreshed = true;
+                }
+                function onBusyChanged() {
+                    if (!service.busy)
+                        removal.finish();
+                    else if (!removal.pending)
+                        removal.action = "";
+                }
+                target: service
+            }
+        }
         ListView {
             id: volumes
             onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0)
@@ -1849,6 +1924,10 @@ Dialog {
                 required property int index
                 required property var modelData
                 function perform(action) {
+                    if (service.busy || service.waiting)
+                        return;
+                    if (!modelData.gvfs && (action === "eject" || action === "unmount"))
+                        removal.begin(action, modelData);
                     dialog.openingVolume = modelData.network ? modelData.id : "";
                     service.request(modelData.gvfs ? "gvfsOpen" : action, JSON.stringify(
                                         modelData));

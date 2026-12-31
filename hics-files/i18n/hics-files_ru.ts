@@ -7153,6 +7153,22 @@ Details: %2</source>
             <source>Read-only volume</source>
             <translation>Том доступен только для чтения</translation>
         </message>
+        <message>
+            <source>Volume unmounted</source>
+            <translation>Том размонтирован</translation>
+        </message>
+        <message>
+            <source>Drive ejected</source>
+            <translation>Диск извлечён</translation>
+        </message>
+        <message>
+            <source>Unmount requested</source>
+            <translation>Запрошено размонтирование</translation>
+        </message>
+        <message>
+            <source>Ejection requested</source>
+            <translation>Запрошено извлечение</translation>
+        </message>
     </context>
     <context>
         <name>ArchiveActions</name>

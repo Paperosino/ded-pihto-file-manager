@@ -7109,6 +7109,22 @@ Details: %2</translation>
             <source>Read-only volume</source>
             <translation>Read-only volume</translation>
         </message>
+        <message>
+            <source>Volume unmounted</source>
+            <translation>Volume unmounted</translation>
+        </message>
+        <message>
+            <source>Drive ejected</source>
+            <translation>Drive ejected</translation>
+        </message>
+        <message>
+            <source>Unmount requested</source>
+            <translation>Unmount requested</translation>
+        </message>
+        <message>
+            <source>Ejection requested</source>
+            <translation>Ejection requested</translation>
+        </message>
     </context>
     <context>
         <name>ArchiveActions</name>

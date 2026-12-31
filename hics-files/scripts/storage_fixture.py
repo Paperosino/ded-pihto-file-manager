@@ -155,10 +155,35 @@ DRIVE_PATH = ROOT + '/drives/test'
 
 
 class Drive(dbus.service.Object):
-    @dbus.service.method(DRIVE, in_signature='a{sv}', out_signature='')
-    def Eject(self, options):
+    removal_case = None
+
+    @dbus.service.method(DRIVE, in_signature='a{sv}', out_signature='', async_callbacks=('done', 'fail'))
+    def Eject(self, options, done, fail):
         fixture_check(not options and not self.volume.mounted)
-        self.volume.calls.append('eject')
+        calls = self.volume.calls
+        if self.removal_case is None:
+            calls.append('eject')
+            done()
+            return
+        if 'eject-denied' not in calls:
+            calls.append('eject-denied')
+            fail(dbus.exceptions.DBusException('denied', name='org.freedesktop.UDisks2.Error.NotAuthorized'))
+            return
+        if 'eject-retained' not in calls:
+            calls.append('eject-retained')
+            done()  # Successful method return, but GetManagedObjects still lists it.
+            return
+        calls.append('eject-request')
+        (self.removal_case / 'eject-pending').touch(exist_ok=False)
+
+        def release():
+            if not (self.removal_case / 'eject-release').exists():
+                return True
+            calls.append('eject')
+            done()
+            return False
+
+        GLib.timeout_add(20, release)
 
 
 class Manager(dbus.service.Object):
@@ -221,6 +246,7 @@ def run_storage(env, binary, case, *, keyboard=None):
             authority.add_to_connection(policy_bus, AUTH_PATH)
             drive = Drive(bus, DRIVE_PATH)
             drive.volume = manager.volume
+            drive.removal_case = case if keyboard is not None else None
             loop = GLib.MainLoop()
             deadline = time.monotonic() + 42
             command = [binary, '--smoke-test'] if keyboard is None else [binary]
@@ -267,4 +293,8 @@ def run_storage(env, binary, case, *, keyboard=None):
             fixture_check(authority.decisions, '==', list(zip(manager.volume.requests, [False, True])))
             fixture_check(manager.volume.pending is None)
             manager.volume.check_unmounted()
-            fixture_check(manager.volume.calls, '==', ['denied', 'bus-denied', 'mount', 'unmount', 'unmount', 'eject'])
+            prefix = ['denied', 'bus-denied', 'mount', 'unmount', 'unmount']
+            if keyboard is not None:
+                prefix.extend(['eject-denied', 'eject-retained', 'eject-request'])
+                fixture_check(data.splitlines().count(b'PASS drive motion pending retained denied confirmed'), '==', 1)
+            fixture_check(manager.volume.calls, '==', prefix + ['eject'])
