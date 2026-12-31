@@ -613,3 +613,32 @@ surfaceColor. Для Contain и Cover можно передать явно ра�
 в content с собственными размерами. Он масштабируется равномерно, область
 отсечения прямоугольная. Автоматического снимка содержимого нет.
 cornerProfile задаёт начальный и конечный радиусы поверхности в px.
+
+### MotionAnchor
+
+Привяжите ключ к устойчивой идентичности объекта в модели. Поколение
+меняется при замене объекта с тем же ID. Обе строки обязательны для
+доступного снимка. Пример внутри делегата ListView с id row и ролями
+stableId и objectGeneration.
+
+```qml
+property bool pooled: false
+ListView.onPooled: pooled = true
+ListView.onReused: pooled = false
+MotionAnchor {
+    id: anchor
+    item: row.pooled ? null : row
+    motionKey: "main/files/" + row.stableId + "/geometry"
+    generation: String(row.objectGeneration)
+}
+```
+
+resolve() вычисляет снимок по запросу в GUI-потоке. rect и visibleRect
+заданы в логических координатах окна window. visibleRect ограничивает
+видимый фрагмент после отсечения окном и clip предков. Перекрытие
+соседними окнами и произвольные графические маски не измеряются.
+Снимок не содержит делегата. Перед использованием проверьте available,
+совпадение окна с целевым и anchor.isCurrent(snapshot). После изменения
+геометрии разрешите объект заново. При смене item, окна, ключа или поколения
+прежний token недействителен даже после возврата исходных значений.
+При переиспользовании без смены этих свойств вызовите invalidate().
