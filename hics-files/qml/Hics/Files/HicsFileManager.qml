@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Motion 1.0 as HM
 import "TerminalKeys.js" as TerminalKeys
 import Hics.Native
 
@@ -4143,8 +4144,16 @@ ApplicationWindow {
                            batchRenameModel.restoreUndo()
         objectName: "trashModel"
     }
+    HM.MotionHost {
+        id: windowMotionStage
+        parent: Overlay.overlay
+        anchors.fill: parent
+        z: quickView.z + 1
+        policy: Motion.reduced ? HM.MotionPolicy.Off : HM.MotionPolicy.Full
+    }
     QuickView {
         id: quickView
+        motionStage: windowMotionStage
         onOpenRequested: (uri, name) => window.activateUriWithGesture(
                                             window.activeFileView.activeDirectoryModel, uri, name,
                                             false, true)

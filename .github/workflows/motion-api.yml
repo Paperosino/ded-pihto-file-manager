@@ -34,3 +34,5 @@ jobs:
         run: bash motion/tests/install.sh "$RUNNER_TEMP/motion-api"
       - name: Test each adapter without its sibling
         run: bash motion/tests/adapters.sh "$RUNNER_TEMP/motion-api/relocated" "$RUNNER_TEMP/motion-adapters"
+      - name: Test embedded module without an external plugin
+        run: bash motion/tests/embedded.sh "$RUNNER_TEMP/motion-embedded"

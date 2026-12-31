@@ -63,6 +63,9 @@ class Supply(unittest.TestCase):
         probe.write_text("#[test] fn probe() { assert_eq!(1, 2); }")
         bad = commit("broken outside core")
         probe.write_text("#[test] fn probe() { assert_eq!(1, 1); }")
+        (root/"motion").mkdir()
+        (root/"motion/CMakeLists.txt").write_text("project(Motion)")
+        git("add", "motion")
         tip = commit("repaired")
         git("checkout", "-q", "--detach", base)
         target = commit("target advanced")
@@ -78,6 +81,7 @@ class Supply(unittest.TestCase):
             self.assertIn("--locked", args)
             if args[1]=="check":
                 self.assertIn("--all-targets", args)
+            self.assertEqual((kw["cwd"].parent/"motion/CMakeLists.txt").is_file(), len(calls)>=4)
             calls.append(args[1])
             subprocess.run(args, **kw, capture_output=True, text=True)
         with self.assertRaises(subprocess.CalledProcessError) as failure:

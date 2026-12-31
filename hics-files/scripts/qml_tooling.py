@@ -19,6 +19,12 @@ def generate(out, destination, registrar, version):
     # Tooling must not load a second runtime plugin. The application links it.
     (files / "qmldir").write_text("module Hics.Files\ntypeinfo plugin.qmltypes\n")
     (files / "plugin.qmltypes").write_bytes((source / "plugin.qmltypes").read_bytes())
+    # Match the embedded module, including its QML composites. Never install a plugin.
+    motion = out / "motion/lib/qt6/qml/Hics/Motion"
+    imports = destination / "Hics/Motion"
+    imports.mkdir(parents=True, exist_ok=True)
+    for name in ["qmldir", "MotionQuick.qmltypes", *(p.name for p in motion.glob("*.qml"))]:
+        (imports / name).write_bytes((motion / name).read_bytes())
     for module, release, stems in (
         ("Blobs", (1, 0), ["blobgroup", "blobshape", "blobinvertedrect"]),
         ("Native", version, ["thumbnail_item", "menu_control", "passive_tap_observer",

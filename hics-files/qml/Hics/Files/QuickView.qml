@@ -4,10 +4,42 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtMultimedia
 import Hics.Files 1.0
+import Hics.Motion 1.0 as HM
 
 /// Same-window preview. The helper receives a pinned file descriptor, never this URI.
 Dialog {
     id: quickView
+    required property HM.MotionHost motionStage
+    readonly property HM.MotionMorph flight: HM.MotionMorph {
+        host: quickView.motionStage
+        motionKey: quickView.entryUri
+        surfaceColor: Theme.surfaceContainerHigh
+        placeholderTextColor: Theme.onSurface
+        placeholderType: quickView.entryName
+        placeholderIcon: MaterialIcon {
+            symbol: quickView.directory ? "folder" : "description"
+            color: Theme.onSurface
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        targetRect: Qt.rect((host.width - quickView.width) / 2, (host.height - quickView.height) / 2,
+                            quickView.width, quickView.height)
+        cornerProfile: Qt.point(0, Theme.blobLargeRadius)
+    }
+    function updateFlightSource() {
+        const view = sourceView;
+        const row = view ? view.currentIndex : -1;
+        const item = view && row >= 0 && !view.treeActive && sourceModel.rowUri(row) === entryUri
+                && sourceModel.rowIdentity(row) === previewIdentity ? view.currentItem : null;
+        flight.sourceRect = item && item.visible && item.opacity > 0
+                ? item.mapToItem(null, Qt.rect(0, 0, item.width, item.height)) : Qt.rect(0, 0, 0, 0);
+    }
+    popupType: Popup.Item
+    opacity: flight.running && !flight.fading ? 0 : 1
+    onAboutToShow: {
+        updateFlightSource();
+        flight.expanded = true;
+    }
     property string entryName: ""
     property string entryUri: ""
     property bool directory: false
@@ -391,6 +423,8 @@ Dialog {
                                                                           && quickView.contentItem.activeFocus)));
     }
     onAboutToHide: {
+        updateFlightSource();
+        flight.expanded = false;
         // Do not flash an unsupported-file message while the cancelled request fades out.
         progress.cancelling = progress.pending;
         fullPreviewDelay.stop();
@@ -910,26 +944,6 @@ Dialog {
                 symbol: compact ? "close" : ""
                 text: qsTr("Close")
             }
-        }
-    }
-    enter: Transition {
-        NumberAnimation {
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: Motion.popupEffectsDuration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Motion.popupEffectsCurve
-        }
-    }
-    exit: Transition {
-        NumberAnimation {
-            property: "opacity"
-            from: 1
-            to: 0
-            duration: Motion.popupEffectsDuration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Motion.popupEffectsCurve
         }
     }
     Connections {

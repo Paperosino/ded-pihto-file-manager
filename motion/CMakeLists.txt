@@ -80,7 +80,13 @@ set_source_files_properties(src/MotionTypePlaceholder.qml PROPERTIES QT_RESOURCE
 set_source_files_properties(src/MotionMorph.qml PROPERTIES QT_RESOURCE_ALIAS MotionMorph.qml)
 set_source_files_properties(src/MotionPresets.qml PROPERTIES QT_RESOURCE_ALIAS MotionPresets.qml)
 set_source_files_properties(src/MotionPriority.qml PROPERTIES QT_RESOURCE_ALIAS MotionPriority.qml)
-qt_add_qml_module(MotionQuick SHARED
+option(HICS_MOTION_EMBEDDED "Build a self-registering archive for non-CMake consumers" OFF)
+if(HICS_MOTION_EMBEDDED)
+    set(motion_kind STATIC NO_PLUGIN)
+else()
+    set(motion_kind SHARED)
+endif()
+qt_add_qml_module(MotionQuick ${motion_kind}
     URI Hics.Motion VERSION 1.0
     NO_CACHEGEN
     QML_FILES src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml src/MotionTypePlaceholder.qml src/MotionBlob.qml src/MotionFocusRoute.qml src/MotionLoad.qml src/MotionProgress.qml src/MotionReflow.qml src/MotionReflowRow.qml src/MotionTransfer.qml src/MotionPopupPolicy.qml src/MotionDiagnostics.qml
@@ -90,6 +96,21 @@ qt_add_resources(MotionQuick motion_defaults PREFIX "/hics/motion" FILES tokens-
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
 target_link_libraries(MotionQuick PUBLIC Qt6::Quick PRIVATE MotionCore)
+
+if(HICS_MOTION_EMBEDDED)
+    # Fold Qt's separate resource object libraries into the same archive.
+    # Consumers link this archive whole so static registration runs before QML.
+    get_property(local_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    add_library(MotionEmbedded STATIC $<TARGET_OBJECTS:MotionQuick> $<TARGET_OBJECTS:MotionCore>)
+    foreach(part IN LISTS local_targets)
+        get_target_property(kind "${part}" TYPE)
+        if(kind STREQUAL "OBJECT_LIBRARY" AND part MATCHES "^MotionQuick_")
+            target_sources(MotionEmbedded PRIVATE $<TARGET_OBJECTS:${part}>)
+        endif()
+    endforeach()
+    set_target_properties(MotionEmbedded PROPERTIES AUTOMOC OFF LINKER_LANGUAGE CXX)
+    return()
+endif()
 
 set(module_dir "${motion_qml_dir}/Hics/Motion")
 install(TARGETS MotionQuick EXPORT HicsMotionTargets LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})

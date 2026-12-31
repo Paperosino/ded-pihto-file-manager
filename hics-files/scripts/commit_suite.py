@@ -30,7 +30,10 @@ def run(revs, execute=subprocess.run, *, core=False, hosted=False):
         with tempfile.TemporaryDirectory(prefix="commit-") as tmp:
             print("Checking", sha, flush=True)
             with tempfile.TemporaryFile() as archive:
-                subprocess.run(["git","archive",sha,"hics-files"],cwd=ROOT,stdout=archive,check=True)
+                roots = ["hics-files"]
+                if git("ls-tree", "--name-only", sha, "--", "motion").strip() == "motion":
+                    roots.append("motion")
+                subprocess.run(["git","archive",sha,*roots],cwd=ROOT,stdout=archive,check=True)
                 archive.seek(0)
                 with tarfile.open(fileobj=archive) as source:
                     source.extractall(tmp,filter=fresh_member)

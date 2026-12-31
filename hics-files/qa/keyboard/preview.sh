@@ -8,7 +8,11 @@ mkdir "$base"
 mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
-python3 -B scripts/view_profile.py "$base/config"
+if [[ ${3:-} == motion ]]; then
+    python3 -B scripts/view_profile.py "$base/config" --name-order
+else
+    python3 -B scripts/view_profile.py "$base/config"
+fi
 probe=qa/keyboard/preview.cpp
 options=()
 if [[ ${3:-} == folder-source ]]; then
@@ -16,6 +20,10 @@ if [[ ${3:-} == folder-source ]]; then
     cp qml/Hics/Files/{QuickView,FileView}.qml "$base/"
     mkdir "$base/home/folder" "$base/home/empty"
     touch "$base/home/folder/a" "$base/home/folder/b"
+elif [[ ${3:-} == motion ]]; then
+    probe=qa/keyboard/preview-motion.cpp
+    printf %s Alpha >"$base/home/a.txt"
+    printf %s Beta >"$base/home/b.txt"
 elif [[ ${3:-} == commands ]]; then
     probe=qa/keyboard/commands.cpp
     printf 'keyboard-only source\n' > "$base/home/source.txt"

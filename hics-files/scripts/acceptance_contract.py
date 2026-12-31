@@ -98,7 +98,18 @@ def sources(snapshot, root):
                 listing = (git("ls-files", "-z", "--", folder) if snapshot.ref == ""
                            else git("ls-tree", "-r", "--name-only", "-z", snapshot.ref, "--", folder))
                 workflows = {name.decode() for name in listing.split(b"\0") if name.endswith((b".yaml", b".yml"))}
-        for path in (*sorted(workflows), "docs/qa/required-platforms.json", "docs/qa/contract-review.json",
+        motion = set()
+        if "crates/hics-fm-qt/motion_build.rs" in records:
+            paths = ["../motion/"+name for name in
+                     ("src", "include", "cmake", "tokens-v1.json", "CMakeLists.txt")]
+            if snapshot.ref is None:
+                listing = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths)
+            elif snapshot.ref == "":
+                listing = git("ls-files", "-z", "--", *paths)
+            else:
+                listing = git("ls-tree", "-r", "--name-only", "-z", snapshot.ref, "--", *paths)
+            motion = {name.decode() for name in listing.split(b"\0") if name}
+        for path in (*sorted(motion), *sorted(workflows), "docs/qa/required-platforms.json", "docs/qa/contract-review.json",
                      "docs/qa/defects/contract-floor.md", "docs/spec/00-vision.md",
                      "docs/spec/14-keyboard.md", "docs/spec/22-testing-qa.md", "docs/spec/26-risks.md", "../.github/workflows/files-contracts.yml",
                      *(["docs/qa/coverage.py","docs/qa/feature-steps.txt","docs/known-differences.md",
@@ -993,7 +1004,7 @@ def plan(key, matrix, paths, strict=True):
         cases.update(("ACL","DEFAULT"))
     # Cross-screen smoke for shared changes belongs to GUI contracts only.
     # A sibling dialog touched on a long comparison branch is not a dependency.
-    if cases and any(p.startswith(("qml/","i18n/","crates/hics-fm-qt/","data/fonts/")) for p in paths):
+    if cases and any(p.startswith(("qml/","i18n/","crates/hics-fm-qt/","data/fonts/","../motion/")) for p in paths):
         cases.add("VIEWS")
     stages=list(COMMON)
     stages.extend(sorted(n for n in names if not n.startswith("gui:")))

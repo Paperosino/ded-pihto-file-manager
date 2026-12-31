@@ -234,6 +234,7 @@ fn menu_private_includes() -> Result<Vec<std::path::PathBuf>, Box<dyn std::error
 }
 
 mod file_manager_codegen;
+mod motion_build;
 mod qml_cache;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     file_manager_codegen::generate()?;
@@ -326,6 +327,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=cpp/smoke_a11y.inc");
     let wayland = pkg_config::Config::new().atleast_version("1.20").probe("wayland-client")?;
     compile_blob_shaders()?;
+    motion_build::embed()?;
     let ui_cache = qml_cache::generate()?;
     let builder =
         cxx_qt_build::CxxQtBuilder::new_qml_module(cxx_qt_build::QmlModule::new("Hics.Files"))
