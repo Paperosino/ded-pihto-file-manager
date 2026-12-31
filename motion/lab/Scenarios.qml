@@ -87,12 +87,13 @@ ApplicationWindow {
         deterministic = true
         picker.currentIndex = sceneIndex
         reset(false)
+        view.panelPair = spec.film === true && spec.scene === "resize"
         let random = spec.seed
         const frames = []
         let commands = 0
         if (spec.frames) replay.forceActiveFocus()
         function snapshot(point, direction) {
-            if (!spec.frames) return true
+            if (!spec.frames || (spec.film && point !== "film")) return true
             const file = frames.length + ".png"
             const board = win.view
             const crop = board.mapToItem(null, Qt.rect(0,0,board.width,board.height))
@@ -102,6 +103,7 @@ ApplicationWindow {
                 focus:win.activeFocusItem?.objectName ?? ""}, board.projection(crop)))
             return true
         }
+        if (spec.film && !snapshot("film", 0)) return ""
         function advanceTo(time) {
             while (win.ms < time) {
                 random = (Math.imul(1664525, random) + 1013904223) >>> 0
@@ -110,7 +112,10 @@ ApplicationWindow {
                 win.ms += dt
                 win.view.clock.advance(dt * 1000)
                 if (!win.view.clock.sampleFrame()) return false
-                if (spec.frames) {
+                if (spec.film) {
+                    if (win.ms === Math.round(frames.length * 1000 / 60)
+                            && win.ms < spec.expect.atMs && !snapshot("film", 0)) return false
+                } else if (spec.frames) {
                     const current = win.view.position
                     for (const q of [.25,.5,.75]) {
                         if (((previous < q && current >= q) || (previous > q && current <= q))
@@ -333,10 +338,12 @@ ApplicationWindow {
             readonly property real fraction: flight.targetVisible ? 1 :
                 (flight.windowRect.width - sourceWidth) / Math.max(1, target.width - sourceWidth)
             readonly property real sourceWidth: (width - 60) / 3
+            property bool panelPair: false
+            clip: panelPair
             property bool panelOpen: false
             function redirectPanel(): void {
                 if (panelOpen) panelTarget.morphPath(Qt.rect(width,0,0,height),
-                    Qt.rect(width * .55,0,width * .45,height),25)
+                    Qt.rect(panelPair ? 0 : width * .55,0,panelPair ? width : width * .45,height),25)
             }
             onWidthChanged: redirectPanel()
             onHeightChanged: redirectPanel()
@@ -540,15 +547,28 @@ ApplicationWindow {
                     onClicked: win.manual("Enter")
                 }
             }
+            // The outgoing and incoming surfaces share the same moving edge.
+            Rectangle {
+                visible: b.panelPair
+                width: b.width
+                height: b.height
+                x: panel.x - width
+                color: win.theme.field
+                Label { anchors.centerIn: parent; text: "A"; color: win.theme.ink }
+            }
             Rectangle {
                 id: panel
-                x: panelTarget.snapshot.windowRect?.x ?? 0
-                width: panelTarget.snapshot.windowRect?.width ?? 0
+                x: panelTarget.snapshot.windowRect?.x ?? (b.panelPair ? b.width : 0)
+                width: b.panelPair ? b.width : panelTarget.snapshot.windowRect?.width ?? 0
                 height: parent.height
-                color: win.theme.field
+                color: b.panelPair ? win.theme.accent : win.theme.field
                 clip: true
-                radius: 16
-                Label { anchors.centerIn: parent; text: "Panel · " + Math.round(panel.width) }
+                radius: b.panelPair ? 0 : 16
+                Label {
+                    anchors.centerIn: parent
+                    text: b.panelPair ? "B" : "Panel · " + Math.round(panel.width)
+                    color: b.panelPair ? win.theme.onAccent : win.theme.ink
+                }
             }
             MotionDragArea {
                 id: drag

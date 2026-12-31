@@ -32,7 +32,7 @@ bool valid(const QJsonObject &spec) {
 }
 }
 
-int runManual(QQmlApplicationEngine &engine, const QString &source, const QString &destination, const QString &frames) {
+int runManual(QQmlApplicationEngine &engine, const QString &source, const QString &destination, const QString &frames, bool film) {
     QFile input(source);
     if (!input.open(QIODevice::ReadOnly)) return 2;
     const auto bytes = input.read(256 * 1024 + 1);
@@ -42,7 +42,14 @@ int runManual(QQmlApplicationEngine &engine, const QString &source, const QStrin
         return 2;
     }
     if (!frames.isEmpty()) {
-        if (spec["scene"] != "reverse" || !QDir().mkdir(frames)) return 4;
+        if (film) {
+            const auto scene = spec["scene"].toString();
+            const auto duration = spec["expect"].toObject()["atMs"].toInt();
+            if ((scene != "reverse" && scene != "menu" && scene != "resize")
+                || duration < 1 || duration > 2000) return 4;
+            spec.insert("film", true);
+        } else if (spec["scene"] != "reverse") return 4;
+        if (!QDir().mkdir(frames)) return 4;
         spec.insert("frames", frames);
     }
     bool warnings = false;
