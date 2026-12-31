@@ -113,7 +113,7 @@
   {"id": "HM-ARC-001", "priority": "P0", "status": "met", "sha": "0fbcf46d5acf1c904cea5e90221419214e083ab6", "evidence": "motion-standalone.md"},
   {"id": "HM-ARC-002", "priority": "P0", "status": "met", "sha": "4b7e8fd994eacebb24e0fdeb2b9f12bcb2e02272", "evidence": "motion-import.md"},
   {"id": "HM-ARC-003", "priority": "P0", "status": "met", "sha": "b2670914a99b77a7f492b8d7f18ce6baa28949a9", "evidence": "motion-independence.md"},
-  {"id": "HM-ARC-004", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-ARC-004", "priority": "P0", "status": "met", "sha": "2d18b84a85a0dcecf8bbe5afab1f82379dc5fff9", "evidence": "motion-compatibility.md"},
   {"id": "HM-ARC-005", "priority": "P0", "status": "unassessed"},
   {"id": "HM-ARC-006", "priority": "P0", "status": "unassessed"},
   {"id": "HM-ARC-007", "priority": "P1", "status": "unassessed"},

@@ -7,7 +7,7 @@
 | hics-files/CMakeLists.txt | Qt 6.9 | qml/Hics/Files/Motion.qml, паспорта M01–M12, мгновенное завершение при reduced motion, scripts/check-motion.py. В 23 QML-файлах есть Behavior on или NumberAnimation. В SearchDialog.qml цвет фона результата меняется через Motion.hoverDuration. |
 | hyprstack-shell/CMakeLists.txt | Qt 6.9 | shell/components/MotionSpring.qml интегрирует с подшагами и ограничивает dt до 32 мс. В 157 QML-файлах shell есть Behavior on или NumberAnimation. В modules/nexus/common/AudioDeviceList.qml анимируются fill и opacity. Нативные эффекты композитора остаются отдельными. |
 
-Минимальная ветка Qt 6.9, вторая 6.12. Локально Qt Core и Quick 6.12.1, CMake 4.5.2, Ninja, Linux. 6.9 пока не проверена. Оба приложения сохраняют свои ограничения. В частности частная сборка Wayland для буфера DPFM не является зависимостью Motion. Общий код использует только публичные API.
+Минимальная ветка Qt 6.9, вторая 6.12. Локально Qt Core и Quick 6.12.1, CMake 4.5.2, Ninja, Linux. На этапе M0 ветка 6.9 ещё не проверялась. Результаты для Motion см. в [матрице совместимости](motion-compatibility.md). Оба приложения сохраняют свои ограничения. В частности частная сборка Wayland для буфера DPFM не является зависимостью Motion. Общий код использует только публичные API.
 
 Бюджеты сохраняются по разделам DYN и PERF исходного ТЗ. Для 32 элементов и одного морфинга GUI p95 ≤1 мс, p99 ≤2 мс, минимум 1000 активных кадров на сценарий для p99. Первая отправка с видимым изменением p95 ≤2 периодов. Временные поверхности 1080p DPR 1 ≤32 МиБ. Холодный запуск отдельно. Это нормативы, замеров производительности ещё нет.
 
