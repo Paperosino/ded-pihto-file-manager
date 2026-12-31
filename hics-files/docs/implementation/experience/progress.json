@@ -140,7 +140,7 @@
   {"id": "HM-TOK-001", "priority": "P0", "status": "met", "sha": "d01f465a24a2232f325c223fe52abec0f4bf6cd2", "evidence": "motion-theme.md"},
   {"id": "HM-TOK-002", "priority": "P0", "status": "met", "sha": "1f125083cbe9c9fc03c8d98bfee3c290f27f50ba", "evidence": "motion-modes.md"},
   {"id": "HM-TOK-003", "priority": "P0", "status": "met", "sha": "a1d8923480e99c67ba4932bebf02fcc3a5182a2e", "evidence": "motion-presets.md"},
-  {"id": "HM-TOK-004", "priority": "P1", "status": "unassessed"},
+  {"id": "HM-TOK-004", "priority": "P1", "status": "met", "sha": "0f8e2f825e09038d0ae0054a907924052534b020", "evidence": "motion-tokens.md"},
   {"id": "HM-API-001", "priority": "P0", "status": "unassessed"},
   {"id": "HM-API-002", "priority": "P0", "status": "unassessed"},
   {"id": "HM-API-003", "priority": "P0", "status": "unassessed"},
