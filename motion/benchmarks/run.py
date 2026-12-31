@@ -1,0 +1,92 @@
+"""Paired Motion bench. Never reuse an output directory or mix stands."""
+import argparse
+import csv
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+
+
+def inspect(rows, mode, diagnostic):
+    if not rows or int(rows[0]["tick"]) != 0 or int(rows[-1]["tick"]) != 80:
+        raise ValueError("incomplete frame sequence")
+    previous = 0
+    ticks = set()
+    moving = 0
+    done = False
+    for row in rows:
+        if not diagnostic and (int(row["width"]) != 1920 or int(row["height"]) != 1080
+                               or abs(float(row["hz"]) - 60) > 0.1 or float(row["dpr"]) != 1):
+            raise ValueError("expected 1920x1080 at 60 Hz and DPR 1")
+        timestamp = int(row["submitted"])
+        if timestamp <= previous:
+            raise ValueError("non-monotone frame trace")
+        previous = timestamp
+        tick = int(row["tick"])
+        ticks.add(tick)
+        if tick == 0:
+            continue
+        if not int(row["input"]) <= int(row["model"]) < timestamp:
+            raise ValueError("invalid command timestamps")
+        if int(row["settled"]):
+            if float(row["extent"]) != 512:
+                raise ValueError("wrong endpoint")
+            done = True
+        elif done or mode == "Off":
+            raise ValueError("unexpected transition")
+        elif 92 < float(row["extent"]) < 512:
+            moving += 1
+    if not done or ticks != set(range(81)) or (mode == "Full" and not moving):
+        raise ValueError("missing samples")
+    return moving if mode == "Full" else len(rows) - 1
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("sample", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--diagnostic", action="store_true")
+    parser.add_argument("--cold", choices=["Full", "Off"])
+    args = parser.parse_args()
+    args.out.mkdir(exist_ok=False)
+    exe = args.sample.resolve()
+    digest = hashlib.sha256(exe.read_bytes()).hexdigest()
+    info = {"diagnostic": args.diagnostic, "sha256": digest, "platform": os.getenv("QT_QPA_PLATFORM")}
+    (args.out / "environment.json").write_text(json.dumps(info))
+
+    def capture(name, mode):
+        path = args.out / f"{name}-{mode}.csv"
+        with path.open("xb") as stream:
+            result = subprocess.run([exe, mode], stdout=stream, stderr=subprocess.PIPE, timeout=20, check=True)
+        path.with_suffix(".log").write_bytes(result.stderr)
+        if not args.diagnostic and b"platform=wayland\n" not in result.stderr.splitlines(keepends=True):
+            raise ValueError("native Wayland required")
+        with path.open() as stream:
+            return inspect(list(csv.DictReader(stream)), mode, args.diagnostic)
+
+    if args.cold:
+        capture("cold", args.cold)
+        return
+
+    modes = ["Full", "Off"]
+    counts = dict.fromkeys(modes, 0)
+    if not args.diagnostic:
+        for i in range(5):
+            capture(f"warm-{i}", modes[i % 2])
+    for pair in range(60):
+        name = "pair" if pair < 30 else "extra"
+        for mode in modes[::1 if pair % 2 == 0 else -1]:
+            counts[mode] += capture(f"{name}-{pair:02}", mode)
+        if args.diagnostic or (pair >= 29 and min(counts.values()) >= 1000):
+            break
+    if not args.diagnostic and min(counts.values()) < 1000:
+        raise ValueError("insufficient active frames")
+    if hashlib.sha256(exe.read_bytes()).hexdigest() != digest:
+        raise ValueError("binary changed")
+    (args.out / "counts.json").write_text(json.dumps(counts))
+    print(counts)
+
+
+if __name__ == "__main__":
+    main()

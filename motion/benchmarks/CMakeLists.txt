@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.24)
+project(MotionBench LANGUAGES CXX)
+find_package(HicsMotion 1.0 REQUIRED COMPONENTS Core Quick)
+configure_file(Scene.qml Scene.qml COPYONLY)
+add_executable(sample sample.cpp)
+target_link_libraries(sample PRIVATE Qt6::Quick)
+target_compile_definitions(sample PRIVATE MOTION_IMPORTS="${HicsMotion_QML_IMPORT_PATH}")
