@@ -89,6 +89,10 @@ Item {
         function onBeforeMotionSample(): void {
             const src = morph.currentSource()
             const dst = morph.resolve(morph.targetItem, morph.targetRect)
+            if (!morph.syncClips()) {
+                morph.finishWithoutProxy()
+                return
+            }
             if (!morph.valid(src) || !morph.valid(dst)) {
                 morph.localFade(morph.windowRect)
                 return
@@ -103,6 +107,12 @@ Item {
     MotionGroup { id: path }
     MotionValue { id: phase; profile: morph.profile }
 
+    function syncClips(): bool {
+        const source = stateData.token.length ? stateData.anchor?.item ?? null
+            : valid(sourceRect) ? null : sourceItem
+        return frame.sync(source, valid(targetRect) ? null : targetItem)
+    }
+
     function valid(r: rect): bool {
         return isFinite(r.x) && isFinite(r.y) && isFinite(r.width) && isFinite(r.height)
             && r.width > 0 && r.height > 0
@@ -113,7 +123,7 @@ Item {
             return explicitRect
         if (!item || !host || !host.Window.window || item.Window.window !== host.Window.window)
             return Qt.rect(0, 0, 0, 0)
-        return item.mapToItem(null, Qt.rect(0, 0, item.width, item.height))
+        return frame.endpoint(item)
     }
 
     // Resolve only after layout. Never fall back to a previous row's
@@ -135,7 +145,7 @@ Item {
                 return missing
             stateData.anchor = anchor
             stateData.token = snapshot.token
-            result = snapshot.rect
+            result = frame.endpoint(anchor.item)
         }
         return result
     }
@@ -148,7 +158,7 @@ Item {
                 return missing
             const snapshot = anchor.resolve()
             return snapshot.available && snapshot.window === host.Window.window
-                && snapshot.token === stateData.token ? snapshot.rect : missing
+                && snapshot.token === stateData.token ? frame.endpoint(anchor.item) : missing
         }
         const rect = resolve(sourceItem, sourceRect)
         const win = host.Window.window
@@ -189,6 +199,10 @@ Item {
         const src = resolveSource()
         const dst = resolve(targetItem, targetRect)
         const goal = expanded ? 1 : 0
+        if (!syncClips()) {
+            finishWithoutProxy()
+            return
+        }
         if (!valid(src) || !valid(dst) || !valid(currentSource())) {
             localFade(running && valid(windowRect) ? windowRect : valid(dst) ? dst : src)
             return
@@ -202,6 +216,10 @@ Item {
 
     function reset(): void {
         images.discard()
+        finishWithoutProxy()
+    }
+
+    function finishWithoutProxy(): void {
         path.cancel()
         phase.snap(expanded ? 1 : 0)
         stateData.local = false
@@ -222,15 +240,22 @@ Item {
     onSourceRectChanged: if (running) refresh()
     onTargetRectChanged: if (running) refresh()
 
-    Rectangle {
-        id: proxy
+    MotionMorphClip {
+        id: frame
         z: morph.layerOrder
         parent: morph.host ? morph.host.visualLayer : null
-        readonly property rect box: parent ? parent.mapFromItem(null, morph.windowRect) : Qt.rect(0, 0, 0, 0)
-        x: box.x
-        y: box.y
-        width: box.width
-        height: box.height
+        width: morph.windowRect.width
+        height: morph.windowRect.height
+        visible: morph.presentation === MotionMorph.Proxy
+        Accessible.ignored: true
+    }
+    Rectangle {
+        id: proxy
+        parent: frame.plane
+        x: morph.windowRect.x
+        y: morph.windowRect.y
+        width: morph.windowRect.width
+        height: morph.windowRect.height
         topLeftRadius: morph.radii.x
         topRightRadius: morph.radii.y
         bottomRightRadius: morph.radii.z
