@@ -49,6 +49,7 @@ public:
 signals:
     void requestFinished(const QString &id, const QString &outcome);
     void activeCountChanged();
+    void beforeMotionSample();
     void frameStatsChanged();
     void attachedChanged();
     void policyChanged();

@@ -379,3 +379,12 @@ if(HICS_MOTION_TESTS)
     set_tests_properties(MotionQuick.selection PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionLossTests tests/loss.cpp)
+    target_include_directories(MotionLossTests PRIVATE src)
+    target_link_libraries(MotionLossTests PRIVATE MotionQuick MotionCore Qt6::Test)
+    add_dependencies(MotionLossTests MotionQuickplugin)
+    add_test(NAME MotionQuick.loss COMMAND MotionLossTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.loss PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()

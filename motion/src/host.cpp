@@ -353,6 +353,11 @@ void MotionHost::tick() {
         ++frames_;
     }
     frameTime_ = now;
+    if (count) {
+        emit beforeMotionSample();
+        if (!guard)
+            return;
+    }
     const auto groups = groups_;
     for (auto group : groups) {
         if (!original)

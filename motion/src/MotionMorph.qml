@@ -73,6 +73,16 @@ Item {
         property MotionHost owner
         property bool local: false
         property rect frozen
+        property MotionAnchor anchor
+        property string token
+        property real fadeStart: 1
+    }
+    Connections {
+        target: morph.running && !stateData.local ? stateData.owner : null
+        function onBeforeMotionSample(): void {
+            if (!morph.currentSource() || !morph.valid(morph.resolve(morph.targetItem, morph.targetRect)))
+                morph.localFade(morph.windowRect)
+        }
     }
     MotionGroup { id: path }
     MotionValue { id: phase; profile: morph.profile }
@@ -93,6 +103,8 @@ Item {
     // Resolve only after layout. Never fall back to a previous row's
     // coordinates when the application supplies a model identity.
     function resolveSource(): rect {
+        stateData.anchor = null
+        stateData.token = ""
         if (!sourceGeneration.length && !sourceAnchors.length)
             return resolve(sourceItem, sourceRect)
         const missing = Qt.rect(0, 0, 0, 0)
@@ -105,9 +117,53 @@ Item {
                 continue
             if (valid(result))
                 return missing
+            stateData.anchor = anchor
+            stateData.token = snapshot.token
             result = snapshot.rect
         }
         return result
+    }
+
+    function currentSource(): bool {
+        if (stateData.token.length) {
+            const anchor = stateData.anchor
+            if (!anchor || sourceAnchors.indexOf(anchor) < 0)
+                return false
+            const snapshot = anchor.resolve()
+            return snapshot.available && snapshot.window === host.Window.window
+                && snapshot.token === stateData.token
+        }
+        const rect = resolve(sourceItem, sourceRect)
+        const win = host.Window.window
+        if (!win || !valid(rect) || rect.x >= win.width || rect.y >= win.height
+            || rect.x + rect.width <= 0 || rect.y + rect.height <= 0)
+            return false
+        if (!valid(sourceRect) && sourceItem) {
+            for (let p = sourceItem.parent; p; p = p.parent) {
+                if (!p.visible || p.opacity <= 0)
+                    return false
+                if (p.clip) {
+                    const local = p.mapFromItem(null, rect)
+                    if (local.x >= p.width || local.y >= p.height
+                        || local.x + local.width <= 0 || local.y + local.height <= 0)
+                        return false
+                }
+            }
+        }
+        return true
+    }
+
+    function localFade(here: rect): void {
+        const goal = expanded ? 1 : 0
+        if (!stateData.local)
+            stateData.fadeStart = running && !expanded ? Math.max(phase.value, 0.000001) : 1
+        stateData.frozen = here
+        stateData.local = true
+        path.cancel()
+        if (fallback === MotionMorph.Instant || !valid(here))
+            phase.snap(goal)
+        else
+            phase.retarget(goal)
     }
 
     function refresh(): void {
@@ -116,15 +172,8 @@ Item {
         const src = resolveSource()
         const dst = resolve(targetItem, targetRect)
         const goal = expanded ? 1 : 0
-        if (!valid(src) || !valid(dst)) {
-            const here = running && valid(windowRect) ? windowRect : valid(dst) ? dst : src
-            stateData.frozen = here
-            stateData.local = true
-            path.cancel()
-            if (fallback === MotionMorph.Instant || !valid(here))
-                phase.snap(goal)
-            else
-                phase.retarget(goal)
+        if (!valid(src) || !valid(dst) || !currentSource()) {
+            localFade(running && valid(windowRect) ? windowRect : valid(dst) ? dst : src)
             return
         }
         const start = stateData.local && running ? stateData.frozen : expanded ? src : dst
@@ -169,7 +218,7 @@ Item {
         bottomLeftRadius: morph.radii.w
         color: raster.visible ? "transparent" : morph.surfaceColor
         visible: morph.presentation === MotionMorph.Proxy
-        opacity: stateData.local ? phase.value : 1
+        opacity: stateData.local ? Math.min(1, phase.value / stateData.fadeStart) : 1
         clip: true
         Accessible.ignored: true
         MotionMorphImage {
