@@ -12,7 +12,9 @@ Window {
         panelState.visible = !panelState.visible
         panelState.backingWindowVisible = false
         if (panelState.visible)
-            Qt.callLater(ready)
+            readiness.defer(readiness.begin(panel.contentItem), 0)
+        else
+            readiness.cancel()
     }
 
     // Mirror PanelWindow readiness without requiring a Wayland compositor.
@@ -21,7 +23,13 @@ Window {
         property bool visible: false
         property bool backingWindowVisible: false
     }
-    function ready(): void { panelState.backingWindowVisible = panelState.visible }
+    MotionReply {
+        id: readiness
+        onDue: function(ticket) {
+            if (readiness.accept(ticket))
+                panelState.backingWindowVisible = panelState.visible
+        }
+    }
     Presentation {
         id: channel
         objectName: "channel"

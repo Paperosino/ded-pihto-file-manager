@@ -1,0 +1,61 @@
+#include "reply.h"
+#include <QQmlEngine>
+#include <QQuickWindow>
+#include <QUuid>
+
+MotionReply::MotionReply(QObject *parent) : QObject(parent) {
+    timer_.setSingleShot(true);
+    timer_.setTimerType(Qt::PreciseTimer);
+    connect(&timer_, &QTimer::timeout, this, [this] {
+        const auto ticket = ticket_;
+        if (valid(ticket))
+            emit due(ticket);
+    });
+}
+
+void MotionReply::cancel() {
+    timer_.stop();
+    ticket_.clear();
+    for (const auto &connection : std::as_const(subscriptions_))
+        disconnect(connection);
+    subscriptions_.clear();
+    recipient_.clear();
+    window_.clear();
+}
+
+QString MotionReply::begin(QQuickItem *recipient) {
+    cancel();
+    if (!recipient || !recipient->window() || !recipient->isVisible()
+        || !recipient->window()->isVisible() || qmlEngine(recipient) != qmlEngine(this))
+        return {};
+    recipient_ = recipient;
+    window_ = recipient->window();
+    ticket_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    subscriptions_ = {
+        connect(recipient, &QObject::destroyed, this, &MotionReply::cancel),
+        connect(recipient, &QQuickItem::windowChanged, this, &MotionReply::cancel),
+        connect(recipient, &QQuickItem::visibleChanged, this, &MotionReply::cancel),
+        connect(window_, &QObject::destroyed, this, &MotionReply::cancel),
+        connect(window_, &QWindow::visibleChanged, this, &MotionReply::cancel)
+    };
+    return ticket_;
+}
+
+bool MotionReply::valid(const QString &ticket) const {
+    return !ticket.isEmpty() && ticket == ticket_ && recipient_ && window_
+        && recipient_->window() == window_ && recipient_->isVisible() && window_->isVisible();
+}
+
+bool MotionReply::accept(const QString &ticket) {
+    if (!valid(ticket))
+        return false;
+    cancel();
+    return true;
+}
+
+bool MotionReply::defer(const QString &ticket, int delayMs) {
+    if (!valid(ticket) || delayMs < 0)
+        return false;
+    timer_.start(delayMs);
+    return true;
+}

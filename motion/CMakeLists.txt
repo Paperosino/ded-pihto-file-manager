@@ -64,7 +64,7 @@ endif()
 qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
     DEPENDENCIES QtQuick
-    SOURCES src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
+    SOURCES src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
 target_link_libraries(MotionQuick PUBLIC Qt6::Quick PRIVATE MotionCore)
@@ -157,5 +157,14 @@ if(HICS_MOTION_TESTS)
     target_link_libraries(MotionReentryTests PRIVATE MotionQuick MotionCore)
     add_test(NAME MotionQuick.reentry COMMAND MotionReentryTests)
     set_tests_properties(MotionQuick.reentry PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionLifetimeTests tests/lifetime.cpp)
+    target_include_directories(MotionLifetimeTests PRIVATE src)
+    target_link_libraries(MotionLifetimeTests PRIVATE MotionQuick)
+    add_test(NAME MotionQuick.lifetime COMMAND MotionLifetimeTests)
+    set_tests_properties(MotionQuick.lifetime PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
