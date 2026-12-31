@@ -6630,17 +6630,6 @@ ApplicationWindow {
             color: Theme.mOnSurfaceVariant
             Accessible.role: Accessible.StaticText
         }
-        ToolbarButton {
-            onClicked: window.selectionStatusView.clearVisibleSelection()
-            objectName: "clearAllSelectionButton"
-            visible: window.selectionStatusView.retainedSelectionCount > 0
-            Layout.maximumWidth: parent.width
-            text: qsTr("Clear all selection")
-            symbol: "deselect"
-            wrapText: true
-            font.family: Theme.fontFamily
-            font.pointSize: Theme.bodySmallPointSize
-        }
         Label {
             objectName: "vimStatus"
             visible: window.vimMode
@@ -6664,6 +6653,7 @@ ApplicationWindow {
                 text: Format.pair(qsTr("%1: %2"), qsTr("File operations"), Format.number(operations.records.length))
             }
             Label {
+                id: footerCount
                 // The status line may be elided; the pseudolocale probe asserts `truncated`
                 // is false at the default width (REQ-I18N-042).
                 readonly property bool truncated: contentWidth > width + 1
@@ -6677,7 +6667,7 @@ ApplicationWindow {
                                                                                                    window.selectionStatusModel.refreshing
                                                                                                    ? qsTr("Refreshing folder…") :
                                                                                                      "")
-                readonly property string selectionText: window.selectionStatusModel.watchMechanism
+                readonly property string selectionText: footerToggle.checked && window.selectionStatusModel.watchMechanism
                                                         === "polling" ?
                                                             //: %1 is the current count or position, %Ln the total number of entries.
                                                             qsTr("Selected: %1 of %Ln · auto-refresh by polling",
@@ -6691,7 +6681,7 @@ ApplicationWindow {
                                                                  || 0).arg(Format.number(
                                                                                window.selectionStatusView.selectionCount))
                 objectName: "statusLabel"
-                Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 // REQ-VIEW-114: the selected count stays visible next to transient messages.
@@ -6699,6 +6689,17 @@ ApplicationWindow {
                 text: transientText.length ? Format.pair(qsTr("%1: %2"), transientText,
                                                          selectionText) : selectionText
                 color: Theme.mOnSurfaceVariant
+            }
+            ToolbarButton {
+                onClicked: window.selectionStatusView.clearVisibleSelection()
+                objectName: "clearAllSelectionButton"
+                visible: window.selectionStatusView.retainedSelectionCount > 0
+                text: qsTr("Clear all selection")
+                symbol: "deselect"
+                compact: true
+            }
+            Item {
+                Layout.fillWidth: true
             }
             ToolbarButton {
                 onClicked: window.selectionStatusView.searchPrefix(false, true, true)
@@ -6733,6 +6734,7 @@ ApplicationWindow {
                          !window.selectionStatusModel.busy && !window.selectionStatusModel.sorting
             }
             Label {
+                id: footerSelectionSize
                 objectName: "statusSelectionSize"
                 visible: window.selectionStatusModel !== null
                 textFormat: Text.PlainText
@@ -6745,6 +6747,7 @@ ApplicationWindow {
                 color: Theme.mOnSurfaceVariant
             }
             Label {
+                id: footerFreeSpace
                 objectName: "statusFreeSpace"
                 visible: text.length > 0 && (window.selectionStatusModel.volumeFreeBytes
                                              || "").length > 0
@@ -6757,6 +6760,25 @@ ApplicationWindow {
                                                                              || ""))
                 color: Theme.mOnSurfaceVariant
             }
+            ToolbarButton {
+                id: footerToggle
+                objectName: "statusDetailsToggle"
+                checkable: true
+                compact: true
+                text: checked ? qsTranslate("CopyReportDialog", "Hide details")
+                              : qsTranslate("CopyReportDialog", "Details")
+                symbol: checked ? "expand_less" : "expand_more"
+            }
+        }
+        Label {
+            objectName: "statusDetails"
+            visible: footerToggle.checked
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: [footerCount.text, footerSelectionSize.text,
+                   footerFreeSpace.visible ? footerFreeSpace.text : ""].filter(t => t.length).join(" · ")
+            color: Theme.mOnSurfaceVariant
         }
     }
     // Preserve the shared button's focus/hover/pressed and reduced-motion
