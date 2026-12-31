@@ -21,8 +21,8 @@ public:
     Q_INVOKABLE void skip();
     using QObject::QObject;
     double target() const { return spring_.target(); }
-    double value() const { return spring_.state().value; }
-    double velocity() const { return spring_.state().velocity; }
+    double value() const { return presented_.value; }
+    double velocity() const { return presented_.velocity; }
     bool active() const { return spring_.active(); }
     void setTarget(double goal);
     Q_INVOKABLE void sample();
@@ -40,5 +40,7 @@ private:
     bool pending_ = false;
     bool disposing_ = false;
     QPointer<QObject> host_;
+    // Integrate every command, expose only the most recent presentation sample.
+    hics::motion::State presented_;
     hics::motion::Spring spring_{hics::motion::Clock::now()};
 };
