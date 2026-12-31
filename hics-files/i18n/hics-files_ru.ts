@@ -2993,6 +2993,83 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <source>Find tabs and windows</source>
             <translation>Поиск по вкладкам и окнам</translation>
         </message>
+        <message>
+            <source>Apply selection (%1)</source>
+            <extracomment>%1 is the number of items that will be selected after confirmation.</extracomment>
+            <translation>Применить выделение (%1)</translation>
+        </message>
+        <message>
+            <source>Checking selection…</source>
+            <translation>Проверка выделения…</translation>
+        </message>
+        <message>
+            <source>Forget selection</source>
+            <translation>Забыть выборку</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
+        </message>
+        <message>
+            <source>Selection name</source>
+            <translation>Имя выборки</translation>
+        </message>
+        <message>
+            <source>Named selections in this window</source>
+            <translation>Именованные выделения в этом окне</translation>
+        </message>
+        <message>
+            <source>Missing or ambiguous, skipped</source>
+            <translation>Не найдено или неоднозначно, пропущено</translation>
+        </message>
+        <message>
+            <source>Replaced, skipped</source>
+            <translation>Подмена, пропущено</translation>
+        </message>
+        <message>
+            <source>Renamed</source>
+            <translation>Переименовано</translation>
+        </message>
+        <message>
+            <source>The selection changed. Review it again.</source>
+            <translation>Выборка изменилась. Проверьте её ещё раз.</translation>
+        </message>
+        <message>
+            <source>Cannot apply this selection.</source>
+            <translation>Не удалось применить выделение.</translation>
+        </message>
+        <message>
+            <source>Cannot compare selections. Refresh the folder and retry.</source>
+            <translation>Не удалось сравнить выборки. Обновите папку и повторите.</translation>
+        </message>
+        <message>
+            <source>Selection storage is full. Remove a saved selection.</source>
+            <translation>Память выделений заполнена. Удалите сохранённую выборку.</translation>
+        </message>
+        <message>
+            <source>Cannot capture this selection.</source>
+            <translation>Не удалось запомнить выделение.</translation>
+        </message>
+        <message>
+            <source>That name is already in use.</source>
+            <translation>Это имя уже занято.</translation>
+        </message>
+        <message>
+            <source>Intersection</source>
+            <translation>Пересечь</translation>
+        </message>
+        <message>
+            <source>Subtract saved</source>
+            <translation>Вычесть сохранённое</translation>
+        </message>
+        <message>
+            <source>Union</source>
+            <translation>Объединить</translation>
+        </message>
+        <message>
+            <source>Named selections</source>
+            <translation>Именованные выделения</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

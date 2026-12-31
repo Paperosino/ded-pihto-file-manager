@@ -721,6 +721,9 @@ pub(crate) mod qobject {
         #[cxx_name = "selectSources"]
         fn select_sources(self: Pin<&mut FolderModel>, sources_json: &QString) -> i32;
         #[qinvokable]
+        #[cxx_name = "namedSelectionPlan"]
+        fn named_selection_plan(self: &FolderModel, saved: &QString, operation: i32) -> QString;
+        #[qinvokable]
         #[cxx_name = "anchorRange"]
         fn anchor_range(self: Pin<&mut FolderModel>, row: i32);
         /// Cursor-only user navigation in the current visible projection.
@@ -908,6 +911,7 @@ mod listing;
 mod listing_pace;
 #[path = "model/mutations.rs"]
 mod mutations;
+mod named_selection;
 #[path = "model/namespace_edits.rs"]
 mod namespace_edits;
 #[path = "model/navigation.rs"]

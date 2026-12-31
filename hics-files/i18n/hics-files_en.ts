@@ -2968,6 +2968,83 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <source>Find tabs and windows</source>
             <translation>Find tabs and windows</translation>
         </message>
+        <message>
+            <source>Apply selection (%1)</source>
+            <extracomment>%1 is the number of items that will be selected after confirmation.</extracomment>
+            <translation>Apply selection (%1)</translation>
+        </message>
+        <message>
+            <source>Checking selection…</source>
+            <translation>Checking selection…</translation>
+        </message>
+        <message>
+            <source>Forget selection</source>
+            <translation>Forget selection</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>Selection name</source>
+            <translation>Selection name</translation>
+        </message>
+        <message>
+            <source>Named selections in this window</source>
+            <translation>Named selections in this window</translation>
+        </message>
+        <message>
+            <source>Missing or ambiguous, skipped</source>
+            <translation>Missing or ambiguous, skipped</translation>
+        </message>
+        <message>
+            <source>Replaced, skipped</source>
+            <translation>Replaced, skipped</translation>
+        </message>
+        <message>
+            <source>Renamed</source>
+            <translation>Renamed</translation>
+        </message>
+        <message>
+            <source>The selection changed. Review it again.</source>
+            <translation>The selection changed. Review it again.</translation>
+        </message>
+        <message>
+            <source>Cannot apply this selection.</source>
+            <translation>Cannot apply this selection.</translation>
+        </message>
+        <message>
+            <source>Cannot compare selections. Refresh the folder and retry.</source>
+            <translation>Cannot compare selections. Refresh the folder and retry.</translation>
+        </message>
+        <message>
+            <source>Selection storage is full. Remove a saved selection.</source>
+            <translation>Selection storage is full. Remove a saved selection.</translation>
+        </message>
+        <message>
+            <source>Cannot capture this selection.</source>
+            <translation>Cannot capture this selection.</translation>
+        </message>
+        <message>
+            <source>That name is already in use.</source>
+            <translation>That name is already in use.</translation>
+        </message>
+        <message>
+            <source>Intersection</source>
+            <translation>Intersection</translation>
+        </message>
+        <message>
+            <source>Subtract saved</source>
+            <translation>Subtract saved</translation>
+        </message>
+        <message>
+            <source>Union</source>
+            <translation>Union</translation>
+        </message>
+        <message>
+            <source>Named selections</source>
+            <translation>Named selections</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

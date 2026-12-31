@@ -86,7 +86,7 @@ ApplicationWindow {
                                               || propertyChooserLoader.showing || tarDialog.visible
                                               || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
-                                              || commandPalette.visible || patternDialog.visible
+                                              || commandPalette.visible || patternDialog.visible || namedSets.visible
                                               || undoConflict.visible || properties.visible
                                               || appChooser.visible || riskDialog.visible
                                               || recoveryDialog.visible || searchDialog.visible || !
@@ -2225,6 +2225,12 @@ ApplicationWindow {
                             onTriggered: registry.dispatch("all")
                             objectName: "selectAllAction"
                             text: qsTr("Select all")
+                        }
+                        HicsMenuItem {
+                            onTriggered: registry.dispatch("namedSelections")
+                            objectName: "namedSelectionsAction"
+                            text: qsTr("Named selections")
+                            enabled: namedSets.available
                         }
                         HicsMenuItem {
                             onTriggered: registry.dispatch("pattern")
@@ -7239,6 +7245,273 @@ ApplicationWindow {
                  !window.activeFileView.typeAheadComposing && !address.inputMethodComposing
     }
     Dialog {
+        id: namedSets
+        property var saved: []
+        property var chosen: null
+        property int operation: 0
+        property string revision: ""
+        property string issue: ""
+        property bool pending: false
+        property bool applying: false
+        property bool refreshed: false
+        readonly property var source: window.activeFileView.activeDirectoryModel
+        readonly property bool available: !!source && !window.activeFileView.treeActive &&
+                                          !source.busy && !source.refreshing && !source.error.length &&
+                                          !window.activeFileView.offProjectionSelectionCount &&
+                                          source.canonicalLocation(source.location).startsWith("file:")
+        readonly property string root: source ? source.canonicalLocation(source.location) : ""
+        readonly property var preview: revision ? JSON.parse(revision) : null
+        readonly property var operations: [qsTr("Replace selection"), qsTr("Union"), qsTr("Subtract saved"), qsTr("Intersection")]
+        function save() {
+            if (!saveSet.enabled)
+                return;
+            const name = setName.text.trim();
+            const snapshot = source.selectedSourcesJson();
+            if (saved.some(item => item.root === root && item.name === name)) {
+                issue = qsTr("That name is already in use.");
+                return;
+            }
+            if (!snapshot || snapshot === "[]" || !JSON.parse(snapshot).every(row => row.identity)) {
+                issue = qsTr("Cannot capture this selection.");
+                return;
+            }
+            if (saved.length >= 32 || saved.reduce((n, item) => n + item.snapshot.length, snapshot.length) > 4194304) {
+                issue = qsTr("Selection storage is full. Remove a saved selection.");
+                return;
+            }
+            chosen = {name, root, snapshot};
+            saved = saved.concat([chosen]);
+            setName.clear();
+            revision = "";
+            issue = "";
+        }
+        function compare(index, apply) {
+            if (!chosen || chosen.root !== root || !available || pending)
+                return;
+            operation = index;
+            applying = apply;
+            pending = true;
+            refreshed = false;
+            issue = "";
+            source.requestHardRefresh();
+            if (!source.refreshing)
+                finish();
+        }
+        function finish() {
+            if (!pending || !visible || source?.refreshing)
+                return;
+            pending = false;
+            const next = refreshed && available && chosen?.root === root ?
+                         source.namedSelectionPlan(chosen.snapshot, operation) : "";
+            if (!next) {
+                revision = "";
+                issue = qsTr("Cannot compare selections. Refresh the folder and retry.");
+                return;
+            }
+            if (applying && revision === next) {
+                if (source.selectSources(preview.receipts) === preview.count)
+                    close();
+                else
+                    issue = qsTr("Cannot apply this selection.");
+                return;
+            }
+            revision = next;
+            if (applying)
+                issue = qsTr("The selection changed. Review it again.");
+        }
+        function describe(change) {
+            const paths = change.slice(1).filter(Boolean).map(uri => {
+                const leaf = uri.split("/").pop();
+                try { return Format.displayName(decodeURIComponent(leaf)); }
+                catch (error) { return Format.displayName(leaf); }
+            });
+            const label = change[0] === "renamed" ? qsTr("Renamed") :
+                          change[0] === "replaced" ? qsTr("Replaced, skipped") : qsTr("Missing or ambiguous, skipped");
+            return Format.pair(qsTr("%1: %2"), label, paths.join(" → "));
+        }
+        onOpened: {
+            chosen = null;
+            revision = "";
+            issue = "";
+            setName.clear();
+            setName.forceActiveFocus();
+        }
+        onClosed: {
+            pending = false;
+            setPaste.invalidateScope();
+            window.activeFileView.forceActiveFocus();
+        }
+        objectName: "namedSelectionDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.space2XL * 23, (parent?.width ?? 640) - Theme.spaceXL)
+        height: Math.min(Theme.space2XL * 21, (parent?.height ?? 480) - Theme.spaceXL)
+        padding: Theme.spaceM
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            radius: Theme.radiusLarge
+            color: Theme.surfaceContainerHigh
+            border.color: Theme.outline
+            border.width: 1
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceS
+            RowLayout {
+                Label {
+                    Layout.fillWidth: true
+                    color: Theme.onSurface
+                    text: qsTr("Named selections in this window")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontNormal
+                }
+                ToolbarButton {
+                    onClicked: namedSets.close()
+                    symbol: "close"
+                    text: qsTr("Close")
+                }
+            }
+            RowLayout {
+                TextField {
+                    id: setName
+                    onAccepted: namedSets.save()
+                    objectName: "selectionName"
+                    Layout.fillWidth: true
+                    maximumLength: 80
+                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                    placeholderText: qsTr("Selection name")
+                    Accessible.name: placeholderText
+                    color: Theme.onSurface
+                    placeholderTextColor: Theme.onSurfaceVariant
+                    selectByMouse: true
+                    font.family: Theme.fontFamily
+                    selectionColor: Theme.primaryContainer
+                    selectedTextColor: Theme.onPrimaryContainer
+                    background: Rectangle {
+                        radius: Theme.radiusSmall
+                        color: Theme.surfaceContainer
+                        border.color: setName.activeFocus ? Theme.focusRingColor : Theme.outline
+                        border.width: setName.activeFocus ? Theme.focusStrokeWidth : 1
+                    }
+                    ContextMenu.menu: TextPasteMenu { editor: setName; policy: setPaste }
+                }
+                ToolbarButton {
+                    id: saveSet
+                    onClicked: namedSets.save()
+                    objectName: "saveNamedSelection"
+                    text: qsTr("Save")
+                    enabled: namedSets.available && !namedSets.pending && namedSets.source.selectedCount > 0 && !!setName.text.trim()
+                }
+            }
+            ListView {
+                id: setList
+                objectName: "namedSelectionList"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: namedSets.saved
+                ScrollBar.vertical: ScrollBar {}
+                delegate: RowLayout {
+                    id: savedRow
+                    required property var modelData
+                    required property int index
+                    readonly property bool selectedSet: namedSets.chosen?.root === modelData.root && namedSets.chosen?.name === modelData.name
+                    width: setList.width
+                    enabled: !namedSets.pending
+                    ToolbarButton {
+                        onClicked: {
+                            namedSets.chosen = savedRow.modelData;
+                            namedSets.revision = "";
+                            namedSets.issue = "";
+                        }
+                        objectName: "chooseSet" + savedRow.index
+                        Layout.fillWidth: true
+                        text: savedRow.modelData.name
+                        toolTipText: Format.displayPath(savedRow.modelData.root)
+                        checked: savedRow.selectedSet
+                        enabled: savedRow.modelData.root === namedSets.root
+                    }
+                    ToolbarButton {
+                        onClicked: {
+                            if (savedRow.selectedSet) {
+                                namedSets.chosen = null;
+                                namedSets.revision = "";
+                            }
+                            namedSets.saved = namedSets.saved.filter((item, index) => index !== savedRow.index);
+                        }
+                        objectName: "forgetSet" + savedRow.index
+                        text: qsTr("Forget selection")
+                        symbol: "delete"
+                        compact: true
+                    }
+                }
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.spaceXS
+                Repeater {
+                    model: namedSets.operations
+                    delegate: ToolbarButton {
+                        required property int index
+                        required property string modelData
+                        onClicked: namedSets.compare(index, false)
+                        objectName: "compareSet" + index
+                        text: modelData
+                        checked: !!namedSets.preview && namedSets.operation === index
+                        enabled: namedSets.available && !!namedSets.chosen && !namedSets.pending
+                    }
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                color: Theme.onSurface
+                text: namedSets.pending ? qsTr("Checking selection…") : namedSets.issue
+                wrapMode: Text.Wrap
+            }
+            ListView {
+                id: changedList
+                objectName: "selectionChanges"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: count > 0
+                clip: true
+                model: namedSets.preview?.changes ?? []
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Label {
+                    required property var modelData
+                    width: changedList.width
+                    text: namedSets.describe(modelData)
+                    color: Theme.onSurface
+                    wrapMode: Text.WrapAnywhere
+                    textFormat: Text.PlainText
+                }
+            }
+            ToolbarButton {
+                onClicked: namedSets.compare(namedSets.operation, true)
+                objectName: "applyNamedSelection"
+                Layout.fillWidth: true
+                visible: !!namedSets.preview
+                enabled: namedSets.available && !namedSets.pending
+                //: %1 is the number of items that will be selected after confirmation.
+                text: qsTr("Apply selection (%1)").arg(Format.number(namedSets.preview?.count ?? 0))
+            }
+        }
+        FilenamePastePolicy { id: setPaste; target: setName; plainText: true }
+        Connections {
+            function onRefreshApplied() {
+                if (namedSets.pending)
+                    namedSets.refreshed = true;
+            }
+            function onRefreshingChanged() {
+                if (namedSets.pending && !target.refreshing)
+                    Qt.callLater(namedSets.finish);
+            }
+            target: namedSets.source
+        }
+    }
+    Dialog {
         id: patternDialog
         property FolderModel source: null
         property bool tree: false
@@ -8271,6 +8544,8 @@ ApplicationWindow {
                                                                          ? "" : qsTr(
                                                                                "Folder is empty")), (
                                                                     ) => patternDialog.begin()),
+            action("namedSelections", qsTr("Named selections"), "select_all", [],
+                   namedSets.available ? "" : unavailable, () => namedSets.open()),
             action("all", qsTr("Select all"), "select_all", ["Ctrl+A"], busy, () => activeFileView.selectAllVisible(
                                                                                         )), action(
                 "invert", qsTr("Invert selection"), "select_all", ["Ctrl+Shift+A"], busy || (

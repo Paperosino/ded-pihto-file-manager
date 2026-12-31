@@ -2993,6 +2993,83 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <source>Find tabs and windows</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíńđ ţáƀš áńđ ŵíńđóŵš·······</translation>
         </message>
+        <message>
+            <source>Apply selection (%1)</source>
+            <extracomment>%1 is the number of items that will be selected after confirmation.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý šéĺéĉţíóń (%1)·······</translation>
+        </message>
+        <message>
+            <source>Checking selection…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ šéĺéĉţíóń…······</translation>
+        </message>
+        <message>
+            <source>Forget selection</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóŕĝéţ šéĺéĉţíóń·····</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
+        </message>
+        <message>
+            <source>Selection name</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń ńámé····</translation>
+        </message>
+        <message>
+            <source>Named selections in this window</source>
+            <translation>Ĥíĉš Fíĺéš: Ńáméđ šéĺéĉţíóńš íń ţĥíš ŵíńđóŵ··········</translation>
+        </message>
+        <message>
+            <source>Missing or ambiguous, skipped</source>
+            <translation>Ĥíĉš Fíĺéš: Míššíńĝ óŕ ámƀíĝúóúš, šķíṕṕéđ··········</translation>
+        </message>
+        <message>
+            <source>Replaced, skipped</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉéđ, šķíṕṕéđ·····</translation>
+        </message>
+        <message>
+            <source>Renamed</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéńáméđ··</translation>
+        </message>
+        <message>
+            <source>The selection changed. Review it again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šéĺéĉţíóń ĉĥáńĝéđ. Ŕéṽíéŵ íţ áĝáíń.·············</translation>
+        </message>
+        <message>
+            <source>Cannot apply this selection.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ áṕṕĺý ţĥíš šéĺéĉţíóń.·········</translation>
+        </message>
+        <message>
+            <source>Cannot compare selections. Refresh the folder and retry.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉómṕáŕé šéĺéĉţíóńš. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ áńđ ŕéţŕý.···················</translation>
+        </message>
+        <message>
+            <source>Selection storage is full. Remove a saved selection.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń šţóŕáĝé íš ƒúĺĺ. Ŕémóṽé á šáṽéđ šéĺéĉţíóń.··················</translation>
+        </message>
+        <message>
+            <source>Cannot capture this selection.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉáṕţúŕé ţĥíš šéĺéĉţíóń.··········</translation>
+        </message>
+        <message>
+            <source>That name is already in use.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥáţ ńámé íš áĺŕéáđý íń úšé.·········</translation>
+        </message>
+        <message>
+            <source>Intersection</source>
+            <translation>Ĥíĉš Fíĺéš: Íńţéŕšéĉţíóń····</translation>
+        </message>
+        <message>
+            <source>Subtract saved</source>
+            <translation>Ĥíĉš Fíĺéš: Šúƀţŕáĉţ šáṽéđ····</translation>
+        </message>
+        <message>
+            <source>Union</source>
+            <translation>Ĥíĉš Fíĺéš: Úńíóń·</translation>
+        </message>
+        <message>
+            <source>Named selections</source>
+            <translation>Ĥíĉš Fíĺéš: Ńáméđ šéĺéĉţíóńš·····</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
