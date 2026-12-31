@@ -1,0 +1,10 @@
+{
+    "schema": 1,
+    "omega": {
+        "feedback": 48,
+        "compact": 34,
+        "spatial": 25,
+        "expansive": 20,
+        "settle": 30
+    }
+}

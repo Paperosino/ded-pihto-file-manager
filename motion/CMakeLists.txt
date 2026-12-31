@@ -25,11 +25,13 @@ endif()
 
 install(TARGETS MotionCore EXPORT HicsMotionTargets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+set(token_dir "${CMAKE_INSTALL_DATADIR}/HicsMotion")
+install(FILES tokens-v1.json DESTINATION "${token_dir}")
 set(package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/HicsMotion")
 set(motion_qml_dir "${CMAKE_INSTALL_LIBDIR}/qt6/qml")
 configure_package_config_file(cmake/HicsMotionConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/HicsMotionConfig.cmake"
-    INSTALL_DESTINATION "${package_dir}" PATH_VARS motion_qml_dir)
+    INSTALL_DESTINATION "${package_dir}" PATH_VARS motion_qml_dir token_dir)
 write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/HicsMotionConfigVersion.cmake"
     COMPATIBILITY SameMajorVersion)
 install(EXPORT HicsMotionTargets NAMESPACE Hics:: DESTINATION "${package_dir}")
@@ -58,7 +60,8 @@ qt_standard_project_setup(REQUIRES 6.9)
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${motion_qml_dir}")
 qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
-    SOURCES src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
+    DEPENDENCIES QtQuick
+    SOURCES src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
 target_link_libraries(MotionQuick PUBLIC Qt6::Quick PRIVATE MotionCore)

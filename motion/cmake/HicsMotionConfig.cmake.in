@@ -1,4 +1,5 @@
 @PACKAGE_INIT@
+set_and_check(HicsMotion_TOKENS_V1 "@PACKAGE_token_dir@/tokens-v1.json")
 include(CMakeFindDependencyMacro)
 set(HicsMotion_Core_FOUND TRUE)
 set(HicsMotion_Quick_FOUND @HICS_MOTION_QUICK@)

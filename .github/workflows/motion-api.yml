@@ -1,0 +1,34 @@
+name: HICS Motion public API
+on:
+  pull_request:
+    paths: ['motion/**', '.github/workflows/motion-api.yml']
+  push:
+    paths: ['motion/**', '.github/workflows/motion-api.yml']
+permissions:
+  contents: read
+jobs:
+  frozen-clients:
+    runs-on: ubuntu-24.04
+    container: archlinux:base
+    timeout-minutes: 15
+    steps:
+      - name: Install build tools and Qt Quick
+        run: pacman -Syu --noconfirm --needed git base-devel cmake ninja qt6-base qt6-declarative mesa ttf-dejavu
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Preserve published examples on pull requests
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git ls-tree -d --name-only "$BASE" -- motion/tests/api/ > /tmp/versions
+          while read -r directory; do
+            git diff --exit-code "$BASE" HEAD -- "$directory"
+          done < /tmp/versions
+      - name: Install, relocate and compile all contract versions
+        run: bash motion/tests/install.sh "$RUNNER_TEMP/motion-api"

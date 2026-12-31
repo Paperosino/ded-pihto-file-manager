@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.24)
+project(FrozenConsumer LANGUAGES CXX)
+find_package(HicsMotion 1.0 REQUIRED COMPONENTS Core Quick)
+add_executable(contract main.cpp)
+target_link_libraries(contract PRIVATE Hics::MotionCore Hics::MotionQuick)
+configure_file(Contract.qml Contract.qml COPYONLY)
+target_compile_definitions(contract PRIVATE IMPORTS="${HicsMotion_QML_IMPORT_PATH}" TOKENS="${HicsMotion_TOKENS_V1}")

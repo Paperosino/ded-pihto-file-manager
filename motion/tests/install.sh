@@ -48,3 +48,26 @@ mv hidden-module "$imports/Hics/Motion"
 trap - EXIT
 timeout 10 client/plugin_consumer
 echo 'PASS relocated package, types, lint, consumer and MotionLab'
+# Build the original consumer against the relocated package, never the source tree.
+for baseline in "$source_dir"/tests/api/*; do
+    version=$(basename "$baseline")
+    (cd "$baseline"; sha256sum -c SHA256SUMS)
+    cp -r "$baseline" "example-$version"
+    cmake -S "example-$version" "${sdk[@]}" -B "contract-$version" -G Ninja \
+        -DCMAKE_PREFIX_PATH="$work/relocated"
+    cmake --build "contract-$version" -j2
+    "${QT_BIN_DIR:-/usr/lib/qt6/bin}/qmllint" -I "$imports" --max-warnings 0 "example-$version/Contract.qml"
+    timeout 10 "contract-$version/contract"
+done
+# The frozen consumer must reject an incompatible token file.
+tokens="$work/relocated/share/HicsMotion/tokens-v1.json"
+mv "$tokens" "$work/saved-tokens"
+trap 'mv "$work/saved-tokens" "$tokens"' EXIT
+sed 's/"schema": 1/"schema": 2/' "$work/saved-tokens" >"$tokens"
+status=0
+timeout 10 contract-1.0/contract || status=$?
+test "$status" = 2
+mv "$work/saved-tokens" "$tokens"
+trap - EXIT
+timeout 10 contract-1.0/contract
+echo 'PASS incompatible token schema rejected and original restored'

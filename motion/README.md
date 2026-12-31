@@ -89,3 +89,25 @@ bash tests/compatibility.sh /path/qt-6.9 /usr /path/qt-6.8 /new/workspace
 не останавливает монотонные часы пружины. При следующей выборке учитывается
 прошедшее время. При уничтожении окна служба удаляется вместе с ним.
 Тест MotionQuick.windows запускает три окна на двух QQmlEngine.
+
+### Публичный контракт 1.0
+
+Первая база сравнения находится в tests/api/1.0. Это контракт исходного кода
+и QML. Двоичную совместимость между сборками Qt он не гарантирует.
+
+| Поверхность | Имена и смысл |
+|---|---|
+| CMake | HicsMotion 1.0, компоненты Core и Quick, цели Hics::MotionCore и Hics::MotionQuick, пути HicsMotion_QML_IMPORT_PATH и HicsMotion_TOKENS_V1 |
+| hics::motion | Clock (steady_clock), State с double value и velocity, Step со значениями idle=0, running=1, settled=2, backward=3, invalid=4 |
+| Spring | Конструктор с точкой времени и необязательной частотой, advance, retarget, state, target, active |
+| Hics.Motion 1.0 | MotionHost (QQuickItem), attached, attachedChanged, track(MotionScalar*) |
+| MotionScalar | Записываемая target, читаемые value, velocity, active, сигналы targetChanged и sampled, метод sample() |
+| MotionPolicy.Mode | Full=0, Reduced=1, Off=2. Здесь закреплены значения перечисления. Поведение переходов при смене политики проверяется отдельно. |
+| tokens-v1.json | Объект со schema=1 и объектом omega. Положительные угловые частоты пружин в рад/с. feedback 48, compact 34, spatial 25, expansive 20, settle 30. |
+
+При выпуске следующей минорной версии добавьте каталог tests/api с новым
+номером версии рядом с сохранёнными примерами. Оставляйте существующие
+каталоги и контрольные суммы без изменений. Для несовместимого формата
+используйте отдельный номер схемы и файл. Проверка tests/install.sh собирает
+все сохранённые клиенты после переноса установки. В CI motion-api.yml также
+проверяет неизменность существующих каталогов относительно базы PR.
