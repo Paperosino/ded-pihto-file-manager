@@ -34,6 +34,7 @@ imports=$(cat client/import-path)
 test -s "$imports/Hics/Motion/MotionQuick.qmltypes"
 grep -q 'Hics.Motion/MotionScalar 1.0' "$imports/Hics/Motion/MotionQuick.qmltypes"
 "${QT_BIN_DIR:-/usr/lib/qt6/bin}/qmllint" -I "$imports" --max-warnings 0 sample/Probe.qml
+"${QT_BIN_DIR:-/usr/lib/qt6/bin}/qmllint" -I "$imports" --max-warnings 0 "$imports/Hics/Motion/MotionPriority.qml"
 timeout 10 client/consumer
 timeout 10 client/plugin_consumer
 timeout 10 relocated/bin/MotionLab --smoke

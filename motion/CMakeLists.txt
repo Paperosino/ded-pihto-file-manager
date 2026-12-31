@@ -61,8 +61,11 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${motion_qml_dir}")
 if(NOT PROJECT_IS_TOP_LEVEL)
     set(HicsMotion_QML_IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}" PARENT_SCOPE)
 endif()
+set_source_files_properties(src/MotionPriority.qml PROPERTIES QT_RESOURCE_ALIAS MotionPriority.qml)
 qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
+    NO_CACHEGEN
+    QML_FILES src/MotionPriority.qml
     DEPENDENCIES QtQuick
     SOURCES src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
@@ -74,6 +77,7 @@ install(TARGETS MotionQuick EXPORT HicsMotionTargets LIBRARY DESTINATION ${CMAKE
 install(TARGETS MotionQuickplugin LIBRARY DESTINATION "${module_dir}")
 set_target_properties(MotionQuickplugin PROPERTIES INSTALL_RPATH "$ORIGIN/../../../..")
 install(FILES "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/qmldir"
+              src/MotionPriority.qml
               "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/MotionQuick.qmltypes"
         DESTINATION "${module_dir}")
 
@@ -166,5 +170,15 @@ if(HICS_MOTION_TESTS)
     target_link_libraries(MotionLifetimeTests PRIVATE MotionQuick)
     add_test(NAME MotionQuick.lifetime COMMAND MotionLifetimeTests)
     set_tests_properties(MotionQuick.lifetime PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
+
+if(HICS_MOTION_TESTS)
+    find_package(Qt6 6.9 REQUIRED COMPONENTS Test)
+    qt_add_executable(MotionPriorityTests tests/priority.cpp)
+    target_link_libraries(MotionPriorityTests PRIVATE Qt6::Quick Qt6::Test)
+    add_dependencies(MotionPriorityTests MotionQuickplugin)
+    add_test(NAME MotionQuick.priority COMMAND MotionPriorityTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.priority PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()

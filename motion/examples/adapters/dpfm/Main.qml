@@ -20,12 +20,24 @@ Window {
         selectedCount: directory.selectedCount
     }
     MotionHost {
+        id: host
         anchors.fill: parent
         Component.onCompleted: track(channel)
+        HoverHandler { id: hover }
+        MotionPriority {
+            id: highlight
+            recipient: host
+            authorized: true
+            policy: MotionPolicy.Full
+            modelValue: view.applied ? 1 : 0
+            commandActive: channel.active || view.applied
+            commandValue: channel.value
+            decorationValue: hover.hovered ? 0.12 : 0
+        }
         Rectangle {
             anchors.fill: parent
             color: "#63519c"
-            opacity: channel.value
+            opacity: highlight.value
         }
         Text {
             anchors.centerIn: parent
