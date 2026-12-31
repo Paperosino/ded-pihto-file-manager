@@ -67,7 +67,7 @@
   {"id": "B03", "priority": "P0", "status": "met", "sha": "800623fe6b9c406245fc130b34b5252a4b2d561f", "evidence": "disk-usage.md"},
   {"id": "B04", "priority": "P1", "status": "met", "sha": "70e38171df1fad50d978b3c2d9a55e2d396f0b4c", "evidence": "folder-update.md"},
   {"id": "B05", "priority": "P2", "status": "deferred", "reason": "outside-v1-ch17", "evidence": "pair-sync-scope.md"},
-  {"id": "B06", "priority": "P1", "status": "unassessed"},
+  {"id": "B06", "priority": "P1", "status": "met", "sha": "c50b121a25c29c2e3a779bb06c49eafa5a1aa833", "evidence": "checksums.md"},
   {"id": "B07", "priority": "P1", "status": "unassessed"},
   {"id": "B08", "priority": "P1", "status": "unassessed"},
   {"id": "B09", "priority": "P1", "status": "unassessed"},
