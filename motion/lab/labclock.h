@@ -6,6 +6,9 @@
 class LabClock : public MotionHost {
     Q_OBJECT
 public:
+    Q_INVOKABLE QString saveTrace(const QString &json);
+    Q_INVOKABLE void pointer(QQuickItem *area, bool press);
+    Q_INVOKABLE void loseGrab(QQuickItem *area) { if (area && area->window() == window()) area->ungrabMouse(); }
     Q_INVOKABLE void advance(int microseconds) {
         if (microseconds > 0) {
             now_ += std::chrono::microseconds(microseconds);

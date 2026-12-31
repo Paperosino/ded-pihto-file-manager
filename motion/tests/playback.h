@@ -68,6 +68,13 @@ inline int testPlayback(QQuickWindow *window) {
         VERIFY(QTest::qWaitFor([&] { return !scripted(); }));
         VERIFY(prop("effectiveMode").toInt() == mode && x() == 1);
     }
+    click("scenes");
+    VERIFY(QTest::qWaitFor([&] {
+        for (auto *other : QGuiApplication::topLevelWindows())
+            if (other != window && other->isVisible() && other->findChild<QObject *>("picker"))
+                return true;
+        return false;
+    }));
 #undef VERIFY
     return 0;
 }

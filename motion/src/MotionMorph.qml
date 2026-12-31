@@ -77,6 +77,8 @@ Item {
     readonly property bool sourceVisible: presentation === MotionMorph.Source
     readonly property bool targetVisible: presentation === MotionMorph.Target
     readonly property bool fading: stateData.local && running
+    readonly property point originVelocity: path.snapshot.originVelocity ?? Qt.point(0, 0)
+    readonly property point sizeVelocity: path.snapshot.sizeVelocity ?? Qt.point(0, 0)
     readonly property rect windowRect: stateData.local ? stateData.frozen
         : path.snapshot.windowRect ?? Qt.rect(0, 0, 0, 0)
     readonly property real radius: Math.max(0, Math.min(windowRect.width / 2, windowRect.height / 2,

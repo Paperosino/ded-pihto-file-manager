@@ -10,7 +10,7 @@ int main(int argc, char** argv) {
     qmlRegisterType<LabClock>("Hics.LabClock", 1, 0, "LabClock");
     QQmlApplicationEngine engine;
     engine.addImportPath(QCoreApplication::applicationDirPath() + "/" LAB_IMPORTS);
-    engine.loadFromModule("Hics.MotionLab", app.arguments().contains("--nested") ? "Nested" : "Main");
+    engine.loadFromModule("Hics.MotionLab", app.arguments().contains("--nested") ? "Nested" : app.arguments().contains("--scenes") ? "Scenarios" : "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
     if (!app.arguments().contains("--smoke") && !app.arguments().contains("--themes"))

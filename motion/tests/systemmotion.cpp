@@ -7,6 +7,7 @@
 #include <QQmlApplicationEngine>
 #include <QTest>
 #include "playback.h"
+#include "scenes.h"
 #include <memory>
 
 int main(int argc, char **argv) {
@@ -21,6 +22,8 @@ int main(int argc, char **argv) {
     engine.load(QUrl::fromLocalFile(QString::fromLocal8Bit(argv[2])));
     auto *root = engine.rootObjects().value(0);
     if (!root) return 1;
+    if (argc == 4 && QByteArray(argv[3]) == "--scenes")
+        return testScenes(qobject_cast<QQuickWindow *>(root)) || warned;
     if (argc == 4 && QByteArray(argv[3]) == "--playback")
         return testPlayback(qobject_cast<QQuickWindow *>(root)) || warned;
     auto *mode = root->findChild<QObject *>("mode");

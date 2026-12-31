@@ -116,6 +116,14 @@ ApplicationWindow {
         }
     }
 
+    Loader {
+        id: studio
+        active: false
+        sourceComponent: Scenarios {
+            systemReduced: lab.systemReduced
+            onClosing: Qt.callLater(function() { studio.active = false })
+        }
+    }
     component ActionButton: Button {
         id: action
         property bool primary: false
@@ -409,6 +417,12 @@ ApplicationWindow {
                 objectName: "pause"
                 text: lab.paused ? qsTr("Resume") : qsTr("Pause")
                 onClicked: lab.paused = !lab.paused
+            }
+            ActionButton {
+                leftPadding: 8; rightPadding: 8
+                objectName: "scenes"
+                text: qsTr("Scenes")
+                onClicked: { studio.active = true; studio.item.requestActivate() }
             }
             ActionButton {
                 objectName: "step"
