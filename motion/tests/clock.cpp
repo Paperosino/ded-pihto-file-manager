@@ -152,8 +152,65 @@ static bool settles(MotionScalar &channel, double goal, double distance, double 
     return false;
 }
 
+static bool redirect() {
+    QQuickWindow window;
+    window.resize(640, 380);
+    window.show();
+    ManualHost host;
+    host.setParentItem(window.contentItem());
+    host.componentComplete();
+    MotionGroup group;
+    if (!host.trackGroup(&group))
+        return false;
+    QQuickItem layer(window.contentItem());
+    layer.setPosition({40, 30});
+    const auto first = layer.mapRectToScene({8.125, 12, 72, 60});
+    const auto last = layer.mapRectToScene({window.width() - 210.0, 130, 140, 90});
+    const auto id = group.retargetPath(first, last);
+    auto step = [&](auto elapsed) {
+        host.at = hics::motion::Clock::time_point(elapsed);
+        return QMetaObject::invokeMethod(&window, "afterAnimating", Qt::DirectConnection);
+    };
+    auto rect = [&] { return group.snapshot()["windowRect"].toRectF(); };
+    auto features = [](QRectF r) {
+        return std::array{r.left(), r.top(), r.right(), r.bottom(), r.center().x(), r.center().y()};
+    };
+    if (id.isEmpty() || rect() != first || !step(60ms - 1us))
+        return false;
+    const auto before = features(rect());
+    if (!step(60ms))
+        return false;
+    const auto frame = group.snapshot();
+    const auto at = features(rect());
+    const auto v = frame["originVelocity"].toPointF(), size = frame["sizeVelocity"].toPointF();
+    const auto velocity = features(QRectF(v, QSizeF(size.x(), size.y())));
+    window.resize(390, 510);
+    layer.setPosition({9, 41});
+    const auto goal = layer.mapRectToScene({17, window.height() - 170.0, 56, 44});
+    const auto next = group.retargetPath(layer.mapRectToScene({1, 2, 3, 4}), goal);
+    const auto updated = group.snapshot();
+    if (next.isEmpty() || next == id || host.outcome(id) != "Superseded"
+        || features(rect()) != at || updated["originVelocity"].toPointF() != v
+        || updated["sizeVelocity"].toPointF() != size || !step(60ms + 1us))
+        return false;
+    const auto after = features(rect());
+    double maxError = 0;
+    for (size_t i = 0; i < at.size(); ++i) {
+        const double left = (at[i] - before[i]) * 1e6;
+        const double right = (after[i] - at[i]) * 1e6;
+        if (!(std::abs(velocity[i]) > 1 && std::abs(left - velocity[i]) < 0.3
+              && std::abs(right - velocity[i]) < 0.3))
+            return false;
+        maxError = std::max({maxError, std::abs(left - velocity[i]), std::abs(right - velocity[i])});
+    }
+    qInfo() << "redirect max one-sided velocity error px/s" << maxError;
+    return step(1s) && rect() == goal && !group.running() && host.outcome(next) == "Settled";
+}
+
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
+    if (!redirect())
+        return 7;
     MotionScalar fraction;
     MotionCoordinate coordinate;
     if (!settles(fraction, 1, 0.002, 0.02) || !settles(coordinate, -125, 0.25, 2))

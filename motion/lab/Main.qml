@@ -18,10 +18,14 @@ ApplicationWindow {
         target: lab.expanded ? 1 : 0
     }
 
+    MotionGroup { id: path }
     MotionHost {
         policy: motionOff.checked ? MotionPolicy.Off : MotionPolicy.Full
         anchors.fill: parent
-        Component.onCompleted: track(spring)
+        Component.onCompleted: {
+            track(spring)
+            trackGroup(path)
+        }
     }
 
     Column {
@@ -39,11 +43,31 @@ ApplicationWindow {
             height: 120
             radius: 24
             color: lab.palette.alternateBase
+            property bool ready: false
+            function redirect() {
+                if (!ready)
+                    return
+                const origin = mapToItem(null, 0, 0)
+                const initial = Qt.rect(origin.x + 16, origin.y + 24, 72, 72)
+                const right = Qt.rect(origin.x + width - 112, origin.y + 16, 96, 88)
+                path.retargetPath(initial, lab.expanded ? right : initial)
+            }
+            onWidthChanged: redirect()
+            Component.onCompleted: Qt.callLater(function() {
+                trackArea.ready = true
+                trackArea.redirect()
+            })
+            Connections {
+                target: lab
+                function onExpandedChanged() { trackArea.redirect() }
+            }
             Rectangle {
                 id: marker
+                readonly property rect frame: path.snapshot.windowRect ?? Qt.rect(0, 0, 72, 72)
+                readonly property point localOrigin: trackArea.mapFromItem(null, frame.x, frame.y)
                 MotionBounds {
                     id: shape
-                    requestedSize: Qt.size(72, 72)
+                    requestedSize: Qt.size(marker.frame.width, marker.frame.height)
                     requestedRadius: 24
                     requestedOpacity: 0.85 + 0.15 * spring.value
                 }
@@ -51,13 +75,8 @@ ApplicationWindow {
                 height: shape.height
                 radius: shape.radius
                 opacity: shape.opacity
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 16
-                transform: MotionOffset {
-                    channel: spring
-                    travel: Qt.point(trackArea.width - marker.width - 32, 0)
-                }
+                x: localOrigin.x
+                y: localOrigin.y
                 color: lab.palette.highlight
             }
         }

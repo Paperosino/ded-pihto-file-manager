@@ -2,6 +2,7 @@
 #include "host.h"
 #include <cmath>
 #include <algorithm>
+#include <limits>
 
 using hics::motion::Clock;
 
@@ -26,6 +27,11 @@ void MotionGroup::detach() {
 }
 
 void MotionGroup::advance(Time now) {
+    if (path_) {
+        for (auto &axis : *path_)
+            axis.advance(now);
+        return;
+    }
     if (delayed_ && now >= reveal_) {
         delayed_ = false;
         parts_[Text].retarget(reveal_, textGoal_);
@@ -39,6 +45,16 @@ void MotionGroup::publish(Time now) {
     frame.insert("requestId", id_);
     frame.insert("timeNs", QString::number(std::chrono::duration_cast<std::chrono::nanoseconds>(
         now.time_since_epoch()).count()));
+    if (path_) {
+        const auto &axes = *path_;
+        const auto x = axes[0].state(), y = axes[1].state();
+        const auto w = axes[2].state(), h = axes[3].state();
+        frame.insert("windowRect", QRectF(x.value, y.value, w.value, h.value));
+        frame.insert("originVelocity", QPointF(x.velocity, y.velocity));
+        frame.insert("sizeVelocity", QPointF(w.velocity, h.velocity));
+        snapshot_.swap(frame);
+        return;
+    }
     frame.insert("caption", delayed_ || parts_[Text].state().value == 0 ? QString{} : caption_);
     for (int i = 0; i < Count; ++i)
         frame.insert(names[i], parts_[i].state().value);
@@ -47,7 +63,7 @@ void MotionGroup::publish(Time now) {
 
 QString MotionGroup::retarget(const QVariantMap &targets, const QString &caption, int delayMs) {
     auto *host = static_cast<MotionHost *>(owner_.data());
-    if (!host || host->closing_ || delayMs < 0 || targets.size() != Count)
+    if (path_ || !host || host->closing_ || delayMs < 0 || targets.size() != Count)
         return {};
     std::array<double, Count> goals;
     for (int i = 0; i < Count; ++i) {
@@ -59,11 +75,6 @@ QString MotionGroup::retarget(const QVariantMap &targets, const QString &caption
     const auto now = host->timestamp();
     if (running_)
         advance(now);
-    const QString previous = running_ ? id_ : QString{};
-    const QString current = QString::number(++host->issued_);
-    id_ = current;
-    started_ = now;
-    running_ = true;
     // A delay is owned by this generation. No queued timer can later revive it.
     if (caption != caption_)
         parts_[Text] = Spring(now);
@@ -73,6 +84,40 @@ QString MotionGroup::retarget(const QVariantMap &targets, const QString &caption
     reveal_ = now + std::chrono::milliseconds(delayMs);
     for (int i = 0; i < Count; ++i)
         parts_[i].retarget(now, i == Text && delayed_ ? 0 : goals[i]);
+    return submit(now);
+}
+
+QString MotionGroup::retargetPath(QRectF initial, QRectF destination) {
+    auto *host = static_cast<MotionHost *>(owner_.data());
+    auto valid = [](QRectF rect) {
+        constexpr double limit = std::numeric_limits<float>::max() / 4;
+        return rect.width() >= 0 && rect.height() >= 0 && rect.width() <= limit
+            && rect.height() <= limit && std::abs(rect.x()) <= limit && std::abs(rect.y()) <= limit;
+    };
+    if (!host || host->closing_ || (!path_ && !id_.isEmpty()) || !valid(destination)
+        || (!path_ && !valid(initial)))
+        return {};
+    const auto now = host->timestamp();
+    if (!path_) {
+        path_.emplace(std::array{Spring::atPixel(now, initial.x()), Spring::atPixel(now, initial.y()),
+                                 Spring::atPixel(now, initial.width()), Spring::atPixel(now, initial.height())});
+    } else {
+        // Sample the old trajectory once, including axes whose goals stay put.
+        advance(now);
+    }
+    const std::array goals{destination.x(), destination.y(), destination.width(), destination.height()};
+    for (size_t i = 0; i < goals.size(); ++i)
+        (*path_)[i].retarget(now, goals[i]);
+    return submit(now);
+}
+
+QString MotionGroup::submit(Time now) {
+    auto *host = static_cast<MotionHost *>(owner_.data());
+    const QString previous = running_ ? id_ : QString{};
+    const QString current = QString::number(++host->issued_);
+    id_ = current;
+    started_ = now;
+    running_ = true;
     if (host->policy() != MotionPolicy::Full) {
         finish(now, QStringLiteral("Skipped"));
         return current;
@@ -92,7 +137,9 @@ void MotionGroup::sample(Time now) {
         return;
     advance(now);
     publish(now);
-    if (delayed_ || std::any_of(parts_.begin(), parts_.end(), [](const auto &p) { return p.active(); })) {
+    const auto moving = [](const auto &p) { return p.active(); };
+    if (delayed_ || (path_ ? std::any_of(path_->begin(), path_->end(), moving)
+                           : std::any_of(parts_.begin(), parts_.end(), moving))) {
         emit changed();
         return;
     }
@@ -113,9 +160,14 @@ void MotionGroup::finish(Time now, const QString &result, bool notify) {
     if (!running_)
         return;
     delayed_ = running_ = false;
-    parts_[Text].retarget(now, textGoal_);
-    for (auto &part : parts_)
-        part.finish();
+    if (path_) {
+        for (auto &axis : *path_)
+            axis.finish();
+    } else {
+        parts_[Text].retarget(now, textGoal_);
+        for (auto &part : parts_)
+            part.finish();
+    }
     publish(now);
     const auto done = id_;
     QPointer<MotionGroup> guard(this);

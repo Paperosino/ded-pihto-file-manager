@@ -14,6 +14,14 @@ Spring::Spring(Clock::time_point start, Unit unit, double frequency)
         throw std::invalid_argument("angular frequency must be finite and positive");
 }
 
+Spring Spring::atPixel(Clock::time_point start, double position) {
+    Spring spring(start, Unit::LogicalPixel);
+    if (!std::isfinite(position) || std::abs(position) > std::numeric_limits<float>::max())
+        throw std::invalid_argument("invalid pixel origin");
+    spring.target_ = spring.state_.value = position;
+    return spring;
+}
+
 Step Spring::advance(Clock::time_point now) {
     if (now < last_)
         return Step::backward;
