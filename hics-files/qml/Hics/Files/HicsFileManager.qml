@@ -44,9 +44,8 @@ ApplicationWindow {
     readonly property int typeAheadNextKey: Qt.Key_F3
     // Per-tab cursor trails are parallel to locations. Identical paths are distinct tabs.
     property var jumpLists: []
-    // Keep only the most recently closed tab in this window. Its native
-    // history and selection stay parked until restored or superseded.
-    property var lastClosedTab: null
+    // Window-local undo stack. Keep native navigation parked for whole groups only.
+    property var closedTabGroups: []
     property int nextTabKey: 0
     property Item applicationMenuReturnFocus: null
     property bool changingLocationTabs: false
@@ -510,7 +509,7 @@ ApplicationWindow {
         return activateLocationWithHistory(locations, logs, index, duplicate);
     }
     function activateLocationWithHistory(locations, logs, index, duplicate, retained
-                                         = lastClosedTab) {
+                                         = closedTabGroups) {
         const previous = trail(activeTab);
         const next = logs[index];
         if (previous !== next && view.newFolderEditing)
@@ -537,8 +536,9 @@ ApplicationWindow {
               && view.mode === "list" && !view.renamingEntry && !view.pendingSearchHit &&
               !view.pendingPublication;
         const live = logs.map(entry => entry.key);
-        if (retained)
-            live.push(retained.log.key);
+        for (const group of retained)
+            for (const entry of group.entries)
+                live.push(entry.log.key);
         changingLocationTabs = true;
         const accepted = primaryFolder.activateLocationTab(locations[index], JSON.stringify(
                                                                [previous.key, next.key, duplicate,
@@ -546,10 +546,14 @@ ApplicationWindow {
         changingLocationTabs = false;
         if (!accepted)
             return;
-        lastClosedTab = retained;
+        closedTabGroups = retained;
         jumpLists = logs;
-        activeTab = index;
+        // Never point Fusion's TabBar at an index outside its current model.
+        if (index < tabLocations.length)
+            activeTab = index;
         tabLocations = locations;
+        if (activeTab !== index)
+            activeTab = index;
         if (previous !== next) {
             view.returnHistory = layout?.history ? layout.history.slice() : [];
             view.columnsHistory = layout?.columnsHistory?.slice() ?? [];
@@ -634,24 +638,34 @@ ApplicationWindow {
             current: i === activeTab
         }));
         const previous = entries[activeTab];
-        let retained = lastClosedTab;
-        if (operation === "close") {
-            if (entries.length === 1) {
+        let retained = closedTabGroups;
+        if (operation === "close" || operation === "left" || operation === "right") {
+            if (entries.length === 1 && operation === "close") {
                 if (splitOpen)
                     toggleSplit();
                 return;
             }
-            retained = {
-                index,
-                uri: entries[index].uri,
-                log: entries[index].log
-            };
-            entries.splice(index, 1);
-        } else if (operation === "left")
-            entries.splice(0, index);
-        else if (operation === "right")
-            entries.splice(index + 1);
-        else if (operation === "duplicate") {
+            const start = operation === "left" ? 0 : operation === "right" ? index + 1 : index;
+            const count = operation === "left" ? index : operation === "right" ? entries.length - start : 1;
+            if (!count)
+                return;
+            const removed = entries.splice(start, count);
+            // Only model locations, never connection forms or raw remote credentials.
+            const valid = uri => primaryFolder.canonicalLocation(uri).length > 0;
+            if (count <= 128 && removed.every(item => valid(item.uri) && item.log.items.every(valid))) {
+                const focusKey = operation === "close" ? removed[0].log.key : previous.log.key;
+                retained = retained.slice(-15);
+                let total = count;
+                for (let i = retained.length - 1; i >= 0; --i) {
+                    total += retained[i].entries.length;
+                    if (total > 128) {
+                        retained = retained.slice(i + 1);
+                        break;
+                    }
+                }
+                retained.push({index: start, entries: removed, focusKey});
+            }
+        } else if (operation === "duplicate") {
             const source = entries[index];
             previous.current = false;
             entries.splice(index + 1, 0, {
@@ -676,16 +690,18 @@ ApplicationWindow {
                                     retained);
     }
     function restoreTab() {
-        const closed = lastClosedTab;
+        const closed = closedTabGroups[closedTabGroups.length - 1];
         if (!closed || !canReceiveTab)
             return;
         trail(tabLocations.length - 1);
         const index = Math.min(closed.index, tabLocations.length);
         const locations = tabLocations.slice();
         const logs = jumpLists.slice();
-        locations.splice(index, 0, closed.uri);
-        logs.splice(index, 0, closed.log);
-        activateLocationWithHistory(locations, logs, index, 0, null);
+        locations.splice(index, 0, ...closed.entries.map(entry => entry.uri));
+        logs.splice(index, 0, ...closed.entries.map(entry => entry.log));
+        const focus = logs.findIndex(log => log.key === closed.focusKey);
+        activateLocationWithHistory(locations, logs, focus < 0 ? index : focus, 0,
+                                    closedTabGroups.slice(0, -1));
     }
     function closeTab() {
         arrangeTabs("close", activeTab);
@@ -6984,7 +7000,7 @@ ApplicationWindow {
         onActivated: registry.dispatch("restoreTab")
         sequences: window.keysFor("restoreTab", ["Ctrl+Shift+T"])
         autoRepeat: false
-        enabled: window.navigationKeysEnabled && window.canReceiveTab && !!window.lastClosedTab
+        enabled: window.navigationKeysEnabled && window.canReceiveTab && window.closedTabGroups.length > 0
     }
     Shortcut {
         onActivated: registry.dispatch("duplicateTab")
@@ -8017,7 +8033,7 @@ ApplicationWindow {
                     activeFileView.focusContent();
                     activeFileView.navigateHome();
                 }), action("restoreTab", qsTr("Reopen closed tab"), "history", ["Ctrl+Shift+T"],
-                           window.lastClosedTab && window.canReceiveTab ? "" : unavailable, ()
+                           window.closedTabGroups.length > 0 && window.canReceiveTab ? "" : unavailable, ()
                            => window.restoreTab()), action("duplicateTab", qsTr("Duplicate tab"),
                                                            "add", ["Ctrl+Shift+D"], window.tabBlockReason, ()
                                                            => window.arrangeTabs("duplicate",

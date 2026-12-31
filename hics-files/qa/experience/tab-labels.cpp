@@ -1,3 +1,4 @@
+#include <QDir>
 #include <QAbstractItemModel>
 #include <QAccessible>
 #include <QFile>
@@ -82,10 +83,13 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     QTest::keyClick(w, Qt::Key_Return);
   };
   auto phase = qgetenv("SESSION_STEP");
+  if (phase == "restore" && eval("window.closedTabGroups.length") != "0")
+    std::exit(1);
   if (phase == "create") {
     QTest::keyClick(w, Qt::Key_T, Qt::ControlModifier);
     check(1, "/work/home", "Home");
 #include "tab-close.inc"
+#include "tab-groups.inc"
     for (QString n : QStringList{"Мои фото", "Ёж", "50%", "#", "😀", "%20"}) {
       go(n);
       check(1, "/work/home/" + n, n);

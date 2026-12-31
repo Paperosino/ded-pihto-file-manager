@@ -26,11 +26,12 @@ class RestoreTests(unittest.TestCase):
         self.engine = QJSEngine()
         self.js("""
             var tabLocations = ["A", "B", "C", "D"], activeTab = 1;
-            var jumpLists = [], nextTabKey = 0, lastClosedTab = null;
+            var jumpLists = [], nextTabKey = 0, closedTabGroups = [], tabsReady = true;
             var previewReturnTab = -1, secondaryActive = false, canReceiveTab = true;
             var changingLocationTabs = false, closingWindow = false;
             var accepted = true, live, request, focus = 0;
             var primaryFolder = {
+                canonicalLocation(uri) { return uri.includes("://") ? "" : uri; },
                 activateLocationTab(uri, transition) {
                     request = JSON.parse(transition);
                     live = request[3];
@@ -43,21 +44,35 @@ class RestoreTests(unittest.TestCase):
                 forceActiveFocus() { ++focus; }
             };
         """)
-        for fn in ("activateLocation", "trail", "arrangeTabs", "switchTab", "restoreTab"):
+        for fn in ("activateLocation", "activateLocationWithHistory", "trail", "arrangeTabs", "switchTab", "restoreTab"):
             block, = re.findall(r"^    function " + fn + r"\(.*?^    }", SOURCE, re.M | re.S)
             self.js(block)
 
+    def test_left_group_keeps_surviving_focus_and_rejects_without_popping(self):
+        self.js('switchTab(3); arrangeTabs("left", 2); accepted = false; restoreTab()')
+        self.assertEqual(self.js("[activeTab, tabLocations.join(''), closedTabGroups.length]"), [1, "CD", 1])
+        self.js("accepted = true; restoreTab()")
+        self.assertEqual(self.js("[activeTab, tabLocations.join('')]"), [3, "ABCD"])
+
+    def test_bound_and_no_credentials(self):
+        self.js('tabLocations[2] = "sftp://user:secret@nas/"; arrangeTabs("close", 2)')
+        self.assertEqual(self.js("closedTabGroups.length"), 0)
+        self.js('for(let i=0;i<20;i++){arrangeTabs("duplicate",0); arrangeTabs("close",1)}')
+        self.assertEqual(self.js("[closedTabGroups.length, live.length]"), [16, 19])
+        self.js('for(let i=0;i<2;i++){for(let j=0;j<70;j++) arrangeTabs("duplicate",2); arrangeTabs("right",2)}')
+        self.assertEqual(self.js("[closedTabGroups.length, live.length]"), [1, 73])
+
     def test_native_rejection_leaves_recovery_available(self):
         self.js('accepted = false; arrangeTabs("close", 1)')
-        self.assertEqual(self.js("[tabLocations.length, lastClosedTab, focus]"), [4, None, 0])
+        self.assertEqual(self.js("[tabLocations.length, closedTabGroups.length, focus]"), [4, 0, 0])
         self.js('accepted = true; arrangeTabs("close", 1); switchTab(2)')
         self.assertEqual(self.js("live"), [1, 3, 4, 2])
         self.js("accepted = false; restoreTab()")
-        self.assertEqual(self.js("[activeTab, tabLocations.length, lastClosedTab.uri]"), [2, 3, "B"])
+        self.assertEqual(self.js("[activeTab, tabLocations.length, closedTabGroups[0].entries[0].uri]"), [2, 3, "B"])
         self.js("view.zoomLevel = 1; accepted = true; restoreTab(); restoreTab()")
         self.assertEqual(self.js("live"), [1, 2, 3, 4])
         self.assertEqual(self.js("tabLocations.join('')"), "ABCD")
-        self.assertEqual(self.js("[activeTab, lastClosedTab, view.zoomLevel, focus]"), [1, None, 3, 3])
+        self.assertEqual(self.js("[activeTab, closedTabGroups.length, view.zoomLevel, focus]"), [1, 0, 3, 3])
 
     def test_fresh_close_after_reopening_and_history_switch(self):
         self.js('arrangeTabs("close", 1); restoreTab(); switchTab(3)')
@@ -67,7 +82,7 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(self.js("request.slice(0, 3)"), [3, 4, 0])
         self.assertEqual(self.js("tabLocations[activeTab]"), "/work/gone")
         self.js('arrangeTabs("close", 3); restoreTab()')
-        self.assertEqual(self.js("[activeTab, lastClosedTab, live]"), [3, None, [1, 2, 3, 4]])
+        self.assertEqual(self.js("[activeTab, closedTabGroups.length, live]"), [3, 0, [1, 2, 3, 4]])
 
     def test_recovery_report_requires_correct_row_and_cleared_error(self):
         check = Path(__file__).resolve().parents[2] / "qa/keyboard/check-tab-recovery.sh"
@@ -92,9 +107,9 @@ class RestoreTests(unittest.TestCase):
             (base / "gone").mkdir()
             self.assertFalse(accepted(marker))
 
-    def test_inactive_close_supersedes_one_saved_key(self):
+    def test_inactive_closes_retain_both_keys(self):
         self.js('arrangeTabs("close", 1); arrangeTabs("close", 2)')
-        self.assertEqual(self.js("live"), [1, 3, 4])
+        self.assertEqual(self.js("live"), [1, 3, 2, 4])
         self.js("canReceiveTab = false; restoreTab()")
         self.assertEqual(self.js("tabLocations.join('')"), "AC")
         self.js("canReceiveTab = true; restoreTab()")

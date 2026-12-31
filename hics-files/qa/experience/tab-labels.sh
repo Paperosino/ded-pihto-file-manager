@@ -13,7 +13,7 @@ esac
 mkdir -- "$2"
 out=$(realpath -e "$2")
 mkdir -p "$out"/{home,run,cache,config,data,state,storage}
-for name in 'Мои фото' Ёж 50% %20 '#' 😀 A/common/Фото B/common/Фото; do
+for name in 'Мои фото' Ёж 50% %20 '#' 😀 A/common/Фото B/common/Фото gvfs/sftp:host=offline; do
     mkdir -p "$out/home/$name"
     printf '%s' "$name" >"$out/home/$name/marker"
 done
@@ -70,6 +70,8 @@ for phase in ("create", "restore"):
         result = subprocess.run(["/app"], env=dict(os.environ, LD_PRELOAD=os.environ["TAB_PRELOAD"], SESSION_STEP=phase),
                                 stdout=stream, stderr=subprocess.STDOUT, timeout=40)
     text = log.read_text(errors="replace")
+    if phase == "create" and text.count("PASS grouped reopen order focus history offline") != 1:
+        raise RuntimeError(text[-1300:])
     if result.returncode or text.count("PASS tab labels " + phase) != 1 or any(
             flag in text for flag in ("hics-fm-qml:", "Binding loop", "Ambiguous shortcut")):
         raise RuntimeError(text[-1300:])
