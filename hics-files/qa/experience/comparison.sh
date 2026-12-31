@@ -28,6 +28,12 @@ touch -h -d @12345 "$base"/{home,right}/{nested/test,nested/loop,denied,time,spa
 touch -d @12345.000000012 "$base/right/time"
 chmod 000 "$base/right/denied"
 trap 'chmod 600 "$base/right/denied"' EXIT
+if [[ ${3:-} == duplicates ]]; then
+    cp "$base/home/nested/test" "$base/home/copy"
+    ln "$base/home/copy" "$base/home/link"
+    printf xyz >"$base/home/different"
+    ln "$base/home/size" "$base/home/only-alias"
+fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
@@ -36,7 +42,7 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
-    PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app \
+    PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so CHECK_MODE="${3:-compare}" /app \
     >"$base/preview.log" 2>&1 || { tail -30 "$base/preview.log" >&2; exit 1; }
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/preview.log" >&2; then
     exit 1

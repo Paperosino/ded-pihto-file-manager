@@ -1813,6 +1813,9 @@ ApplicationWindow {
                                     actionId: "split"
                                 }
                                 ApplicationCommand {
+                                    actionId: "findDuplicates"
+                                }
+                                ApplicationCommand {
                                     actionId: "compareFolders"
                                 }
                                 ApplicationCommand {
@@ -8432,6 +8435,8 @@ ApplicationWindow {
                                                               && !window.otherFileView.activeDirectoryModel.busy
                                                               ? busy : unavailable, ()
                                                               => window.sendToOtherPanel()), action(
+                "findDuplicates", qsTr("Find exact duplicates"), "file_copy", [], busy,
+                () => compareFolders.showDuplicates(activeFolder.canonicalLocation(activeFileView.activeLocation))), action(
                 "compareFolders", qsTr("Compare folders"), "view_column", [],
                 window.otherFileView && !window.otherFileView.activeDirectoryModel.busy
                 ? busy : unavailable, () => {

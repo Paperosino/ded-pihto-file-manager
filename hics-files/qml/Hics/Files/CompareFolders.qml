@@ -7,6 +7,7 @@ import Hics.Native
 
 Dialog {
     id: dialog
+    property bool duplicateMode: false
     property string first: ""
     property string second: ""
     property int filterIndex: 0
@@ -20,7 +21,17 @@ Dialog {
         bytes: qsTr("Different contents"), equal: qsTr("Same contents"),
         metadata: qsTr("Same metadata")
     })
+    function showDuplicates(root) {
+        duplicateMode = true;
+        first = root;
+        second = "";
+        filterIndex = 0;
+        offset = 0;
+        open();
+        comparison.duplicates(root);
+    }
     function showPair(a, b) {
+        duplicateMode = false;
         first = a;
         second = b;
         filterIndex = 0;
@@ -50,23 +61,36 @@ Dialog {
         Label {
             Layout.fillWidth: true
             color: Theme.onSurface
-            text: qsTr("Compare folders")
+            text: dialog.duplicateMode ? qsTr("Exact duplicates") : qsTr("Compare folders")
             font.bold: true
         }
         Repeater {
-            model: [dialog.first, dialog.second]
+            model: dialog.duplicateMode ? [dialog.first] : [dialog.first, dialog.second]
             delegate: Label {
                 required property int index
                 required property string modelData
                 Layout.fillWidth: true
                 color: Theme.onSurface
                 textFormat: Text.PlainText
-                text: (index ? qsTr("Right") : qsTr("Left")) + "  " + modelData
+                text: dialog.duplicateMode ? modelData : (index ? qsTr("Right") : qsTr("Left")) + "  " + modelData
                 elide: Text.ElideMiddle
             }
         }
+        Label {
+            Layout.fillWidth: true
+            objectName: "duplicateSummary"
+            visible: dialog.duplicateMode && comparison.phase === 2
+            color: Theme.onSurface
+            //: %1 is the number of duplicate groups, %2 is logical size, %3 is the number of unchecked entries.
+            text: visible ? qsTr("Groups: %1 · Potential logical savings: %2 · Not checked: %3").arg(
+                        dialog.pageData.sets).arg(Format.dataSizeText(dialog.pageData.savings)).arg(
+                        dialog.pageData.skipped) : ""
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.StaticText
+        }
         Flow {
             Layout.fillWidth: true
+            visible: !dialog.duplicateMode
             Repeater {
                 model: [qsTr("All"), dialog.labels.left, dialog.labels.right,
                         qsTr("Different"), dialog.labels.unknown]
@@ -106,10 +130,15 @@ Dialog {
             ScrollBar.vertical: ScrollBar {}
             delegate: RowLayout {
                 required property var modelData
+                readonly property string detail: !modelData.set ? dialog.labels[modelData.state]
+                    //: %1 is the group number, %2 is the size of one file.
+                    : modelData.linked ? qsTr("Group %1 · %2 · Hard link").arg(modelData.set).arg(Format.dataSizeText(modelData.size))
+                    //: %1 is the group number, %2 is the size of one file.
+                    : qsTr("Group %1 · %2").arg(modelData.set).arg(Format.dataSizeText(modelData.size))
                 width: results.width - Theme.spaceL
                 height: Math.max(Theme.scaled(36), implicitHeight)
                 Accessible.role: Accessible.ListItem
-                Accessible.name: modelData.path + " " + dialog.labels[modelData.state]
+                Accessible.name: modelData.path + " " + detail
                 Label {
                     Layout.fillWidth: true
                     color: Theme.onSurface
@@ -121,7 +150,7 @@ Dialog {
                 Label {
                     Layout.maximumWidth: results.width * 0.45
                     color: Theme.onSurface
-                    text: dialog.labels[parent.modelData.state]
+                    text: parent.detail
                     wrapMode: Text.Wrap
                 }
             }
@@ -141,6 +170,7 @@ Dialog {
             ToolbarButton {
                 onClicked: dialog.start(true)
                 objectName: "compareBytes"
+                visible: !dialog.duplicateMode
                 enabled: comparison.phase !== 1
                 text: qsTr("Compare contents")
             }

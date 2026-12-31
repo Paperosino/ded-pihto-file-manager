@@ -15,6 +15,8 @@ mod qobject {
         #[qinvokable]
         fn compare(self: Pin<&mut FolderComparison>, left: &QString, right: &QString, bytes: bool);
         #[qinvokable]
+        fn duplicates(self: Pin<&mut FolderComparison>, root: &QString);
+        #[qinvokable]
         fn cancel(self: Pin<&mut FolderComparison>);
         #[qinvokable]
         fn page(self: &FolderComparison, filter: i32, offset: i32) -> QString;
@@ -54,7 +56,13 @@ impl qobject::FolderComparison {
         self.as_mut().rust_mut().report = plan::Report::default();
         self.update_phase(0);
     }
-    fn compare(mut self: Pin<&mut Self>, left: &QString, right: &QString, bytes: bool) {
+    fn compare(self: Pin<&mut Self>, left: &QString, right: &QString, bytes: bool) {
+        self.launch(left, right, Some(bytes));
+    }
+    fn duplicates(self: Pin<&mut Self>, root: &QString) {
+        self.launch(root, root, None);
+    }
+    fn launch(mut self: Pin<&mut Self>, left: &QString, right: &QString, mode: Option<bool>) {
         self.as_mut().cancel();
         let parse = |value: &QString| {
             Uri::parse(&value.to_string()).ok().filter(|uri| uri.to_local_path().is_ok())
@@ -71,7 +79,10 @@ impl qobject::FolderComparison {
         self.as_mut().rust_mut().token = Some(token.clone());
         self.update_phase(1);
         runtime.spawn(async move {
-            let result = plan::compare(a, b, bytes, cx).await;
+            let result = match mode {
+                Some(bytes) => plan::compare(a, b, bytes, cx).await,
+                None => plan::duplicates::scan(a, cx).await,
+            };
             if token.is_cancelled() {
                 return;
             }
@@ -99,6 +110,14 @@ impl qobject::FolderComparison {
         };
         let start = usize::try_from(offset).unwrap_or_default().min(group.len());
         let items = group[start..group.len().min(start + 100)].join(",");
-        QString::from(&format!(r#"{{"total":{},"rows":[{}]}}"#, group.len(), items))
+        let report = &self.rust().report;
+        QString::from(&format!(
+            r#"{{"total":{},"rows":[{}],"sets":{},"savings":"{}","skipped":{}}}"#,
+            group.len(),
+            items,
+            report.sets,
+            report.savings,
+            report.skipped
+        ))
     }
 }

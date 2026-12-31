@@ -50,6 +50,55 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
                       rect.center().toPoint());
   };
   w->resize(1024, 720);
+  if (qgetenv("CHECK_MODE") == "duplicates") {
+    auto registry = w->findChild<QObject *>("actionRegistry");
+    auto dialog = w->findChild<QObject *>("compareFolders");
+    auto model = w->findChild<QObject *>("folderComparison");
+    QVariant ok;
+    require(dialog && model && registry &&
+                QMetaObject::invokeMethod(
+                    registry, "dispatch", Q_RETURN_ARG(QVariant, ok),
+                    Q_ARG(QVariant, QVariant("findDuplicates"))) &&
+                ok.toBool(),
+            "duplicates command");
+    wait([&] { return model->property("phase").toInt() == 2; },
+         "duplicates ready");
+    frame();
+    auto page = dialog->property("pageData").value<QJSValue>();
+    require(page.property("sets").toInt() == 2 &&
+                page.property("savings").toString() == "3" &&
+                page.property("skipped").toInt() == 0 &&
+                page.property("total").toInt() == 6,
+            "duplicate accounting");
+    QSet<QString> actual;
+    for (int i = 0; i < 6; i++) {
+      auto row = page.property("rows").property(i);
+      auto path = row.property("path").toString();
+      actual.insert(path);
+      bool linked = path == "copy" || path == "link";
+      bool empty = path == "kind" || path == "time" || path == "left";
+      require(row.property("linked").toBool() == linked &&
+                  row.property("size").toString() == (empty ? "0" : "3") &&
+                  row.property("set").toInt() == (empty ? 2 : 1),
+              "group members");
+    }
+    require(actual == QSet<QString>{"kind", "time", "left", "nested/test",
+                                    "copy", "link"},
+            "exact names");
+    w->resize(640, 480);
+    frame();
+    require(visibleItem(w->contentItem(), "duplicateSummary") &&
+                !visibleItem(w->contentItem(), "compareBytes"),
+            "duplicate controls");
+    require(w->grabWindow().save("/work/duplicates.png"), "duplicate frame");
+    click("closeComparison");
+    wait([&] { return !dialog->property("visible").toBool(); }, "dismiss");
+    fprintf(
+        stderr,
+        "PASS compare duplicates hardlinks zero size exact groups readonly\n");
+    qApp->quit();
+    return;
+  }
   QTest::keyClick(w, Qt::Key_E, Qt::ControlModifier | Qt::AltModifier);
   QObject *right = nullptr;
   wait(

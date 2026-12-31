@@ -9,6 +9,8 @@ use std::collections::{BTreeMap, VecDeque};
 
 const LIMIT: usize = 50000;
 const PATH_BUDGET: usize = 16 * 1024 * 1024;
+#[path = "duplicates.rs"]
+pub(crate) mod duplicates;
 type Children = BTreeMap<Vec<u8>, Node>;
 
 #[derive(Debug)]
@@ -19,6 +21,7 @@ struct Node {
     kind: EntryKind,
     size: Option<u64>,
     modified: Option<Timestamp>,
+    links: Option<u32>,
 }
 
 impl Node {
@@ -65,6 +68,7 @@ async fn children(dir: &Uri, cx: &OpContext, budget: &mut usize) -> Result<Child
                     kind: entry.kind,
                     size: entry.size,
                     modified: entry.modified,
+                    links: entry.nlink,
                     identity: entry.local_identity,
                 };
                 if rows.insert(key, node).is_some() {
@@ -153,6 +157,9 @@ async fn classify(a: Option<&Node>, b: Option<&Node>, bytes: bool, cx: &OpContex
 #[derive(Default)]
 pub(super) struct Report {
     pub groups: [Vec<String>; 5],
+    pub sets: usize,
+    pub savings: u64,
+    pub skipped: usize,
 }
 
 impl Report {

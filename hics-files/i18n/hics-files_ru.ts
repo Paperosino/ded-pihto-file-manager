@@ -1510,6 +1510,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Find exact duplicates</source>
+            <translation>Найти точные дубликаты</translation>
+        </message>
+        <message>
             <source>Compare folders</source>
             <translation>Сравнить папки</translation>
         </message>
@@ -9388,6 +9392,25 @@ Changed: %2. Errors: %3.</source>
     </context>
     <context>
         <name>CompareFolders</name>
+        <message>
+            <source>Group %1 · %2 · Hard link</source>
+            <extracomment>%1 is the group number, %2 is the size of one file.</extracomment>
+            <translation>Группа %1 · %2 · Жёсткая ссылка</translation>
+        </message>
+        <message>
+            <source>Group %1 · %2</source>
+            <extracomment>%1 is the group number, %2 is the size of one file.</extracomment>
+            <translation>Группа %1 · %2</translation>
+        </message>
+        <message>
+            <source>Groups: %1 · Potential logical savings: %2 · Not checked: %3</source>
+            <extracomment>%1 is the number of duplicate groups, %2 is logical size, %3 is the number of unchecked entries.</extracomment>
+            <translation>Групп — %1 · Возможная экономия по размеру файлов — %2 · Не проверено — %3</translation>
+        </message>
+        <message>
+            <source>Exact duplicates</source>
+            <translation>Точные дубликаты</translation>
+        </message>
         <message>
             <source>Only on left</source>
             <translation>Только слева</translation>
