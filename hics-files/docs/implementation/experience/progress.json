@@ -231,7 +231,7 @@
   {"id": "HM-TST-003", "priority": "P0", "status": "met", "sha": "4b0544a33d6f3cd230122a0dba07368b48912e53", "evidence": "motion-lab-control.md"},
   {"id": "HM-TST-004", "priority": "P0", "status": "met", "sha": "1e630dc417932b24826e18fff9804424a43a70da", "evidence": "motion-lab-manual.md"},
   {"id": "HM-TST-005", "priority": "P0", "status": "met", "sha": "c00943aae320f46bd7ba162ac94af17ca136b53c", "evidence": "motion-lab-frames.md"},
-  {"id": "HM-TST-006", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-TST-006", "priority": "P0", "status": "met", "sha": "2b9caae7ba2a10676dc2864d3232556b33fa6da5", "evidence": "motion-lab-controls.md"},
   {"id": "HM-TST-007", "priority": "P0", "status": "unassessed"},
   {"id": "HM-TST-008", "priority": "P0", "status": "unassessed"},
   {"id": "HM-TST-009", "priority": "P1", "status": "unassessed"},
