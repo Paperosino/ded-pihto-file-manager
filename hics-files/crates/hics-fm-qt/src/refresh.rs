@@ -212,8 +212,11 @@ impl qobject::FolderModel {
         let manual = start.is_some();
         self.as_mut().set_manual_refresh_active(manual);
         // Same-directory refresh changes refreshing, not busy or location.
-        // Query space only after admission, using this scan's generation.
-        if matches!(pending, Pending::Hard(_))
+        // Soft refresh can retire the initial free-space probe before its
+        // first reply. Replace that missing observation on the new generation.
+        let missing = uri.scheme() == hics_fm_core::UriScheme::File
+            && self.volume_free_bytes().to_string().is_empty();
+        if (matches!(pending, Pending::Hard(_)) || missing)
             && self.rust().owns_refresh(generation, serial)
             && !token.is_cancelled()
         {

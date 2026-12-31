@@ -2869,6 +2869,30 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <source>Create symbolic link here</source>
             <translation>Create symbolic link here</translation>
         </message>
+        <message>
+            <source>Selection size: %1</source>
+            <extracomment>%1 is the full logical size of the current selection.</extracomment>
+            <translation>Selection size: %1</translation>
+        </message>
+        <message>
+            <source>Partial: %1</source>
+            <extracomment>%1 sums only the selected items with a known size.</extracomment>
+            <translation>Partial: %1</translation>
+        </message>
+        <message>
+            <source>Size unknown</source>
+            <translation>Size unknown</translation>
+        </message>
+        <message>
+            <source>Items: %1</source>
+            <extracomment>%1 is the visible entry count, without a selection.</extracomment>
+            <translation>Items: %1</translation>
+        </message>
+        <message>
+            <source>Items: %1 · auto-refresh by polling</source>
+            <extracomment>%1 is the visible entry count, without a selection.</extracomment>
+            <translation>Items: %1 · auto-refresh by polling</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

@@ -533,6 +533,7 @@ impl qobject::FolderModel {
             .collect();
         let count = i32::try_from(indices.len()).unwrap_or(i32::MAX);
         let mut total = 0u128;
+        let mut sized = 0i32;
         let mut summary = crate::properties_registry::Summary::default();
         let parent = state.uri.as_ref().filter(|_| count > 1);
         let cache = parent.and_then(|_| state.mime_rows.read().ok()).filter(|c| !c.is_empty());
@@ -553,9 +554,16 @@ impl qobject::FolderModel {
                     });
                 summary.add(mime, entry.size, entry.modified.map(|stamp| stamp.sec));
             }
-            total = total.saturating_add(u128::from(entry.size.unwrap_or_default()));
+            // Directory inode lengths do not measure their contents.
+            if entry.kind != hics_fm_vfs::EntryKind::Directory
+                && let Some(bytes) = entry.size
+            {
+                sized = sized.saturating_add(1);
+                total = total.saturating_add(u128::from(bytes));
+            }
         }
         drop(cache);
+        self.as_mut().set_sized_selection_count(sized);
         self.as_mut().set_selected_count(count);
         self.as_mut().set_selection_facts(QString::from(&summary.json()));
         self.as_mut().set_selected_size_bytes(QString::from(&total.to_string()));
@@ -694,7 +702,8 @@ impl qobject::FolderModel {
             self.as_mut().rust_mut().selection.select_all(&ids);
             self.as_mut().publish_selection_roles();
             self.as_mut().publish_selected_count();
-            let tree_size = self.compute_tree_selected_size_bytes();
+            let (tree_size, sized) = self.compute_tree_selected_size_bytes();
+            self.as_mut().set_tree_sized_selection_count(sized);
             let tree_size = QString::from(&tree_size.to_string());
             if self.rust().tree_selected_size_bytes != tree_size {
                 self.as_mut().set_tree_selected_size_bytes(tree_size);

@@ -2894,6 +2894,30 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <source>Create symbolic link here</source>
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé šýmƀóĺíĉ ĺíńķ ĥéŕé········</translation>
         </message>
+        <message>
+            <source>Selection size: %1</source>
+            <extracomment>%1 is the full logical size of the current selection.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń šížé: %1······</translation>
+        </message>
+        <message>
+            <source>Partial: %1</source>
+            <extracomment>%1 sums only the selected items with a known size.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ṕáŕţíáĺ: %1···</translation>
+        </message>
+        <message>
+            <source>Size unknown</source>
+            <translation>Ĥíĉš Fíĺéš: Šížé úńķńóŵń····</translation>
+        </message>
+        <message>
+            <source>Items: %1</source>
+            <extracomment>%1 is the visible entry count, without a selection.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Íţémš: %1···</translation>
+        </message>
+        <message>
+            <source>Items: %1 · auto-refresh by polling</source>
+            <extracomment>%1 is the visible entry count, without a selection.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Íţémš: %1 · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ············</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

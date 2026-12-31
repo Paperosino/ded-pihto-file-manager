@@ -12,7 +12,14 @@ python3 -B scripts/view_profile.py "$base/config"
 case "$4" in 100|125|150) echo -e "\n[a11y]\nui_scale = $4" >> "$base/config/hics-fm/config.toml" ;; *) exit 2 ;; esac
 probe=qa/experience/footer.cpp
 options=()
+if [[ $3 == sizes ]]; then
+    mkdir "$base/home/folder"
+    truncate -s 987654 "$base/home/folder/nested"
+    touch "$base/home/zero"
+    printf abcd >"$base/home/four"
+elif [[ $3 != empty ]]; then
 for n in {001..080}; do echo abc >"$base/home/file$n"; done
+fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \

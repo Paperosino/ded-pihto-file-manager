@@ -6692,7 +6692,18 @@ ApplicationWindow {
                                                                                                    window.selectionStatusModel.refreshing
                                                                                                    ? qsTr("Refreshing folder…") :
                                                                                                      "")
-                readonly property string selectionText: footerToggle.checked && window.selectionStatusModel.watchMechanism
+                readonly property string selectionText: window.selectionStatusView.selectionCount > 0
+                                                        ? selectedText : objectText
+                readonly property string objectText: {
+                    const total = Format.number(window.selectionStatusView.statusTotal);
+                    if (footerToggle.checked && window.selectionStatusModel.watchMechanism === "polling") {
+                        //: %1 is the visible entry count, without a selection.
+                        return qsTr("Items: %1 · auto-refresh by polling").arg(total);
+                    }
+                    //: %1 is the visible entry count, without a selection.
+                    return qsTr("Items: %1").arg(total);
+                }
+                readonly property string selectedText: footerToggle.checked && window.selectionStatusModel.watchMechanism
                                                         === "polling" ?
                                                             //: %1 is the current count or position, %Ln the total number of entries.
                                                             qsTr("Selected: %1 of %Ln · auto-refresh by polling",
@@ -6760,15 +6771,28 @@ ApplicationWindow {
             }
             Label {
                 id: footerSelectionSize
+                readonly property int known: window.selectionStatusView.treeActive
+                                             ? window.selectionStatusModel.treeSizedSelectionCount
+                                             : window.selectionStatusModel.sizedSelectionCount
                 objectName: "statusSelectionSize"
-                visible: window.selectionStatusModel !== null
+                visible: text.length > 0
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 Layout.maximumWidth: Math.max(Theme.scaled(80), window.width * 0.28)
-                //: %1 is a localized storage amount including the unit.
-                text: qsTranslate("CopyReportDialog", "Data size: %1").arg(Format.dataSizeText(
-                                                                               window.selectionStatusView.selectionSizeBytes
-                                                                               || "0"))
+                text: {
+                    const count = window.selectionStatusView.selectionCount;
+                    if (!count)
+                        return "";
+                    if (!known)
+                        return qsTr("Size unknown");
+                    const amount = Format.dataSizeText(window.selectionStatusView.selectionSizeBytes);
+                    if (known < count) {
+                        //: %1 sums only the selected items with a known size.
+                        return qsTr("Partial: %1").arg(amount);
+                    }
+                    //: %1 is the full logical size of the current selection.
+                    return qsTr("Selection size: %1").arg(amount);
+                }
                 color: Theme.mOnSurfaceVariant
             }
             Label {

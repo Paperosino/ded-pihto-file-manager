@@ -99,7 +99,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     const auto available = locale.formattedDataSize(fs.f_bavail * fs.f_frsize, 2, QLocale::DataSizeSIFormat);
     const auto status = field(item("statusLabel"));
     return (status == "Selected: 3 of 12" || status == "Selected: 3 of 12 · auto-refresh by polling") &&
-           field(item("statusSelectionSize")) == QString("Data size: %1 B").arg(three) &&
+           field(item("statusSelectionSize")) == QString("Selection size: %1 B").arg(three) &&
            field(item("statusFreeSpace")) == "Available ≈ " + available.simplified();
   }, "three-file status and statvfs");
   check(w->grabWindow().save("/work/three.png"), "status frame");

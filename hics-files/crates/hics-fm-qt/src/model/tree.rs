@@ -185,14 +185,16 @@ impl qobject::FolderModel {
         let path = path.to_string();
         self.tree_selected_receipts().iter().any(|(uri, _)| uri == &path)
     }
-    pub(super) fn compute_tree_selected_size_bytes(&self) -> u128 {
+    pub(super) fn compute_tree_selected_size_bytes(&self) -> (u128, i32) {
         let selected = self.tree_selected_receipts();
         let sources =
             self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         selected
             .iter()
             .filter_map(|(uri, _)| sources.get(uri).and_then(|fact| fact.bytes))
-            .fold(0u128, |total, bytes| total.saturating_add(u128::from(bytes)))
+            .fold((0u128, 0i32), |(total, n), bytes| {
+                (total.saturating_add(u128::from(bytes)), n.saturating_add(1))
+            })
     }
 
     /// Record the current view state for the folder being shown (REQ-VIEW-001/006).
@@ -243,7 +245,11 @@ impl qobject::FolderModel {
                                 entry.nlink,
                                 entry.kind == EntryKind::Directory,
                             ),
-                            bytes: entry.size,
+                            bytes: if entry.kind == EntryKind::Directory {
+                                None
+                            } else {
+                                entry.size
+                            },
                             modified: entry.modified.map(|time| time.sec),
                         },
                     );
@@ -412,7 +418,13 @@ impl qobject::FolderModel {
                                 snapshot: snapshot.to_string(),
                                 other_links: value.get("otherLinks").and_then(|v| v.as_bool())
                                     == Some(true),
-                                bytes: value.get("sizeBytes").and_then(|v| v.as_u64()),
+                                bytes: if value.get("directory").and_then(|v| v.as_bool())
+                                    == Some(false)
+                                {
+                                    value.get("sizeBytes").and_then(|v| v.as_u64())
+                                } else {
+                                    None
+                                },
                                 modified: value.get("modified").and_then(|v| v.as_i64()),
                             },
                         );

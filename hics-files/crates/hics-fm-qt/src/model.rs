@@ -116,6 +116,8 @@ pub(crate) mod qobject {
         #[qproperty(i32, sort_field, cxx_name = "sortField")]
         #[qproperty(bool, mix_directories, cxx_name = "mixDirectories")]
         #[qproperty(bool, show_hidden, cxx_name = "showHidden")]
+        #[qproperty(i32, sized_selection_count, cxx_name = "sizedSelectionCount")]
+        #[qproperty(i32, tree_sized_selection_count, cxx_name = "treeSizedSelectionCount")]
         #[qproperty(i32, selected_count, cxx_name = "selectedCount")]
         /// Sum of the logical sizes of the visible selected rows as a decimal u128 string
         /// (REQ-VIEW-114); "0" when nothing selected.
@@ -1065,6 +1067,8 @@ pub struct FolderModelRust {
     projecting: bool,
     pending_navigation: Option<(Uri, bool)>,
     visible: Vec<usize>,
+    sized_selection_count: i32,
+    tree_sized_selection_count: i32,
     selected_count: i32,
     selection_facts: QString,
     selected_size_bytes: QString,

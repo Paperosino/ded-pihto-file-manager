@@ -45,6 +45,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     frame();
     check(label->property("contentHeight").toDouble() > 17, "large text");
   }
+#include "footer-sizes.inc"
   bool fixed = qgetenv("FOOTER_MODE") == "fixed";
   check(QTest::qWaitFor([&] { return v->property("count").toInt() == 80; }),
         "file count");

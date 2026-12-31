@@ -10137,11 +10137,13 @@ void SmokeProbe::check() {
                 QTimer::singleShot(40, this, &SmokeProbe::check);
                 return;
             }
-            if (!narrowLabel->isVisible() || !narrowSize->isVisible() || !narrowBar->isVisible()
+            const int selected = narrowFolder->property("selectedCount").toInt();
+            const auto sizeLabel = narrowSize->property("text").toString();
+            if (!narrowLabel->isVisible() || !narrowBar->isVisible()
                 || !narrowLabel->property("text").toString().contains(FormatHelper().number(narrowFolder->property("count").toInt()))
-                || !narrowSize->property("text").toString().contains(FormatHelper().dataSizeText(
-                    narrowFolder->property("selectedSizeBytes").toString().isEmpty() ? QStringLiteral("0")
-                        : narrowFolder->property("selectedSizeBytes").toString()))) {
+                || (selected == 0 && (narrowSize->isVisible() || !sizeLabel.isEmpty()))
+                || (selected > 0 && (!narrowSize->isVisible() || !sizeLabel.contains(FormatHelper().dataSizeText(
+                    narrowFolder->property("selectedSizeBytes").toString()))))) {
                 std::fprintf(stderr, "narrow-status: count/size labels missing or wrong (%s / %s)\n",
                     qPrintable(narrowLabel->property("text").toString()),
                     qPrintable(narrowSize->property("text").toString()));
