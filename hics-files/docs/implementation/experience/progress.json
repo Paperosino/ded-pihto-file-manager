@@ -195,7 +195,7 @@
   {"id": "HM-RND-010", "priority": "P1", "status": "met", "sha": "5e270de15055c05ced6126ed4998760b1dda99e0", "evidence": "motion-render-screens.md"},
   {"id": "HM-RND-011", "priority": "P2", "status": "deferred"},
   {"id": "HM-DPF-001", "priority": "P1", "status": "met", "sha": "ed91af507fe5302bc7ff25668f00fb864e101de6", "evidence": "motion-dpf-preview.md"},
-  {"id": "HM-DPF-002", "priority": "P1", "status": "unassessed"},
+  {"id": "HM-DPF-002", "priority": "P1", "status": "met", "sha": "1b3398874be0888c3b165f53308a4cdbf014ac1c", "evidence": "motion-dpf-folder.md"},
   {"id": "HM-DPF-003", "priority": "P1", "status": "unassessed"},
   {"id": "HM-DPF-004", "priority": "P1", "status": "unassessed"},
   {"id": "HM-DPF-005", "priority": "P1", "status": "unassessed"},
