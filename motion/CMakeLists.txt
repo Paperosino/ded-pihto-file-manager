@@ -58,6 +58,9 @@ find_package(Qt6 6.9 REQUIRED COMPONENTS Core Qml Quick)
 message(STATUS "HICS Motion Qt ${Qt6_VERSION} from ${Qt6_DIR}")
 qt_standard_project_setup(REQUIRES 6.9)
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${motion_qml_dir}")
+if(NOT PROJECT_IS_TOP_LEVEL)
+    set(HicsMotion_QML_IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}" PARENT_SCOPE)
+endif()
 qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
     DEPENDENCIES QtQuick

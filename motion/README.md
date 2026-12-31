@@ -111,3 +111,31 @@ bash tests/compatibility.sh /path/qt-6.9 /usr /path/qt-6.8 /new/workspace
 используйте отдельный номер схемы и файл. Проверка tests/install.sh собирает
 все сохранённые клиенты после переноса установки. В CI motion-api.yml также
 проверяет неизменность существующих каталогов относительно базы PR.
+
+### Отдельные потребители
+
+В examples/adapters находятся два проекта с общим загрузчиком. В сборку
+попадает только выбранная пара Main.qml и Presentation.qml. Для запуска
+нажмите на область окна. Повторное нажатие меняет направление движения.
+
+```sh
+cmake -S examples/adapters -B demo-files -G Ninja -DADAPTER=dpfm -DCMAKE_PREFIX_PATH=/path/to/install
+cmake --build demo-files --target adapter
+./demo-files/adapter
+cmake -S examples/adapters -B demo-panel -G Ninja -DADAPTER=hics -DMOTION_SOURCE="$PWD"
+cmake --build demo-panel --target adapter
+./demo-panel/adapter
+```
+
+В DPFM привяжите selectedCount адаптера к activeDirectoryModel.selectedCount
+из FileView.qml с нулём при отсутствии модели. В HICS привяжите requestedVisible
+и backingWindowVisible к visible и backingWindowVisible компонента PanelWindow,
+как в shell/modules/session/LogoutBlockersWindow.qml. Подключайте канал к
+существующему MotionHost окна. Значение value управляет только декором.
+Фокус, выбор и видимость поверхности остаются у потребителя. Примеры
+используют локальные модели для воспроизведения этих входов. В рабочие
+приложения они автоматически не встраиваются.
+
+Команда `bash tests/adapters.sh /path/to/install /new/workspace` по очереди
+собирает каждый пример без файлов второго, против пакета и через add_subdirectory.
+Для варианта из исходников копируются только библиотека и её файлы сборки.

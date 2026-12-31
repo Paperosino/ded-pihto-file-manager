@@ -32,3 +32,5 @@ jobs:
           done < /tmp/versions
       - name: Install, relocate and compile all contract versions
         run: bash motion/tests/install.sh "$RUNNER_TEMP/motion-api"
+      - name: Test each adapter without its sibling
+        run: bash motion/tests/adapters.sh "$RUNNER_TEMP/motion-api/relocated" "$RUNNER_TEMP/motion-adapters"
