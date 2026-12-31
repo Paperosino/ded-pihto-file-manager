@@ -136,7 +136,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
             && model->property("filterErrorStart").toInt() == 5
             && model->property("filterErrorLength").toInt() == 5; }, "bad size span");
         // Return activates the error label, not the query editor.
-        for (const char *id : {"filterCase", "filterMode", "filterError"}) {
+        for (const char *id : {"resetFilter", "filterCase", "filterMode", "filterError"}) {
             key(Qt::Key_Tab);
             expect([&] { return item(id) && item(id)->hasActiveFocus(); }, id);
         }

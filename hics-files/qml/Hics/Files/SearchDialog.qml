@@ -4,9 +4,23 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
 import Hics.Native
+import Hics.Motion 1.0 as HM
 
 Dialog {
     id: dialog
+    required property HM.MotionHost motionStage
+    // Motion follows committed UI state. No completion handler can open the
+    // popup, submit a query or resurrect a previous snapshot.
+    readonly property bool querySurface: visible && !recentMode && !branchMode &&
+                                         !loadingDefinition
+    readonly property HM.MotionValue filtersMotion: HM.MotionValue {
+        target: dialog.querySurface && dialog.opened ? 1 : 0
+        profile: HM.MotionProfile.Compact
+    }
+    readonly property HM.MotionValue hitsMotion: HM.MotionValue {
+        target: dialog.querySurface && input.text.trim().length && results.count ? 1 : 0
+        profile: HM.MotionProfile.Compact
+    }
     // The overlay can still have the previous size on the first resize frame.
     readonly property var hostWindow: parent ? parent.Window.window : null
     readonly property real hostWidth: hostWindow ? hostWindow.width : (parent ? parent.width : 0)
@@ -272,8 +286,12 @@ Dialog {
         search.cancel();
         searchPaste.invalidateScope();
     }
-    Component.onCompleted: if (!systemSleeping)
-                               search.idle()
+    Component.onCompleted: {
+        motionStage.track(filtersMotion);
+        motionStage.track(hitsMotion);
+        if (!systemSleeping)
+            search.idle();
+    }
     onClosed: {
         branchMode = false;
         recentMode = false;
@@ -520,6 +538,10 @@ Dialog {
             policy: searchPaste
         }
         Flow {
+            objectName: "searchFilters"
+            transform: Translate {
+                y: dialog.querySurface ? Theme.spaceXS * (dialog.filtersMotion.value - 1) : 0
+            }
             visible: !dialog.recentMode && !dialog.branchMode
             Layout.fillWidth: true
             spacing: Theme.spaceXS
@@ -808,6 +830,10 @@ Dialog {
             Layout.fillHeight: true
             ListView {
                 id: results
+                transform: Translate {
+                    y: dialog.querySurface && results.count
+                       ? Theme.spaceXS * (1 - dialog.hitsMotion.value) : 0
+                }
                 Keys.onSpacePressed: dialog.pick(dialog.selectedHit, "preview")
                 Keys.onReturnPressed: dialog.pick(model[currentIndex])
                 Keys.onEnterPressed: dialog.pick(model[currentIndex])

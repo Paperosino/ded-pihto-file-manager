@@ -32,6 +32,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *folder) {
   auto item = [w](const char *id) { return w->findChild<QQuickItem *>(id); };
   auto *view = item("folderView"), *query = item("searchQuery"),
        *hits = item("searchResults");
+  auto *reset = item("resetFilter");
   auto *needle = item("filterNeedle"), *toggle = item("filterCase"),
        *mode = item("filterMode");
   auto *next = item("searchNextPage"), *prev = item("searchPrevPage");
@@ -103,6 +104,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *folder) {
     wait([&] { return files(plain) && !toggle->property("checked").toBool(); },
          "both cases");
     if (keyboard) {
+      key(Qt::Key_Tab);
+      wait([&] { return reset && reset->hasActiveFocus(); }, "reset filter focus");
       key(Qt::Key_Tab);
       wait([&] { return toggle->hasActiveFocus(); }, "filter case focus");
     }
@@ -199,6 +202,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *folder) {
     if (keyboard) {
       key(Qt::Key_Backtab, Qt::ShiftModifier);
       wait([&] { return toggle->hasActiveFocus(); }, "case focus restored");
+      key(Qt::Key_Backtab, Qt::ShiftModifier);
+      wait([&] { return reset && reset->hasActiveFocus(); }, "reset focus restored");
       key(Qt::Key_Backtab, Qt::ShiftModifier);
     } else
       click(needle);

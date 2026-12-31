@@ -6800,6 +6800,7 @@ ApplicationWindow {
     }
     SearchDialog {
         id: searchDialog
+        motionStage: windowMotionStage
         onPlacesChanged: placesModel.refresh()
         onPreviewResult: hit => quickView.showFor(hit.name, hit.uri, !!hit.directory)
         onOpenResult: (source, hit) => {
