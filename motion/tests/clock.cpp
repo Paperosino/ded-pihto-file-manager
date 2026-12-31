@@ -158,6 +158,69 @@ static bool settles(MotionScalar &channel, double goal, double distance, double 
     return false;
 }
 
+// The last displayed sample is deliberately stale. Neither the old pixels nor
+// the supplied initial rectangle may determine the next trajectory.
+static bool reverseBetweenFrames() {
+    QQuickWindow window;
+    window.show();
+    ManualHost host;
+    host.setParentItem(window.contentItem());
+    host.componentComplete();
+    MotionScalar scalar;
+    MotionGroup path;
+    if (!host.track(&scalar) || !host.trackGroup(&path))
+        return false;
+    const QRectF from(220, 30, 180, 40), to(20, 90, 60, 120);
+    const auto request = path.morphPath(from, to, 25);
+    scalar.setTarget(1);
+    auto frame = [&](auto elapsed) {
+        host.at = hics::motion::Clock::time_point(elapsed);
+        return QMetaObject::invokeMethod(&window, "afterAnimating", Qt::DirectConnection);
+    };
+    if (request.isEmpty() || !frame(17ms))
+        return false;
+    const auto stale = path.snapshot()["windowRect"].toRectF();
+    const double displayed = scalar.value();
+    // Positive root of (1 + 25t) exp(-25t) = 1/2 rounded to nanoseconds.
+    constexpr auto half = 67133880ns;
+    const double t = std::chrono::duration<double>(half).count();
+    const double x = 1 - (1 + 25*t)*std::exp(-25*t);
+    const double v = 625*t*std::exp(-25*t);
+    if (std::abs(x-0.5)>1e-8 || displayed>=0.1)
+        return false;
+    host.at = hics::motion::Clock::time_point(half);
+    scalar.setTarget(0);
+    const auto reversed = path.morphPath(stale, from, 25);
+    if (reversed.isEmpty() || reversed==request || scalar.value()!=displayed)
+        return false;
+    auto matches = [&](auto elapsed, double value, double speed) {
+        const auto snapshot = path.snapshot();
+        const auto rect = snapshot["windowRect"].toRectF();
+        const auto origin = snapshot["originVelocity"].toPointF();
+        const auto size = snapshot["sizeVelocity"].toPointF();
+        auto axis = [&](double position, double velocity, double start, double span) {
+            return std::abs(position-start-span*value)<1e-8
+                && std::abs(velocity-span*speed)<1e-8;
+        };
+        return snapshot["timeNs"].toLongLong()==elapsed.count()
+            && axis(rect.x(),origin.x(),220,-200) && axis(rect.y(),origin.y(),30,60)
+            && axis(rect.width(),size.x(),180,-120) && axis(rect.height(),size.y(),40,80);
+    };
+    if (!matches(half,x,v))
+        return false;
+    for (auto delta : {16ms, 48ms, 120ms}) {
+        const double dt = std::chrono::duration<double>(delta).count();
+        const double expected = (x + (v+25*x)*dt)*std::exp(-25*dt);
+        const double speed = (v - 25*(v+25*x)*dt)*std::exp(-25*dt);
+        if (!frame(half+delta) || !matches(half+delta,expected,speed)
+            || std::abs(scalar.value()-expected)>1e-10 || std::abs(scalar.velocity()-speed)>1e-10)
+            return false;
+    }
+    qInfo() << "reverse between frames" << displayed << x << v << scalar.value();
+    return frame(half+1s) && !scalar.active() && scalar.value()==0
+        && matches(half+1s,0,0);
+}
+
 static bool redirect() {
     QQuickWindow window;
     window.resize(640, 380);
@@ -326,6 +389,8 @@ int main(int argc, char **argv) {
             return 8;
     if (!reducedOpacity())
         return 9;
+    if (!reverseBetweenFrames())
+        return 10;
     if (!redirect())
         return 7;
     MotionScalar fraction;
