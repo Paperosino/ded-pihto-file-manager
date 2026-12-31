@@ -8,7 +8,7 @@ mkdir "$base"
 mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
-if [[ ${3:-} == menu-motion || ${3:-} == motion || ${3:-} == folder-motion ]]; then
+if [[ ${3:-} == views-motion || ${3:-} == menu-motion || ${3:-} == motion || ${3:-} == folder-motion ]]; then
     python3 -B scripts/view_profile.py "$base/config" --name-order
 else
     python3 -B scripts/view_profile.py "$base/config"
@@ -20,6 +20,10 @@ if [[ ${3:-} == folder-source ]]; then
     cp qml/Hics/Files/{QuickView,FileView}.qml "$base/"
     mkdir "$base/home/folder" "$base/home/empty"
     touch "$base/home/folder/a" "$base/home/folder/b"
+elif [[ ${3:-} == views-motion ]]; then
+    probe=qa/keyboard/views-motion.cpp
+    options+=(QT_FORCE_STDERR_LOGGING=1)
+    touch "$base/home"/{a,b,c,d}.txt
 elif [[ ${3:-} == folder-motion ]]; then
     probe=qa/keyboard/folder-motion.cpp
     mkdir -p "$base/home/A/B"
@@ -78,6 +82,7 @@ if [[ ${3:-} == navigation-source || ${3:-} == navigation ]]; then
     bash qa/keyboard/check-tab-recovery.sh "$base"
 fi
 case ${3:-} in
+    views-motion) grep -Fx "PASS views motion five projections sorting zoom focus" "$base/preview.log" ;;
     menu-motion) grep -Fx "PASS menu motion pointer key list grid multi disabled rename" "$base/preview.log" ;;
     folder-motion) grep -Fx "PASS folder motion A/B delayed back twice cursor scroll selection focus" "$base/preview.log" ;;
     commands) python3 -B qa/keyboard/command_effects.py "$base" ;;
