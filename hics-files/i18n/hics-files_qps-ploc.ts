@@ -116,6 +116,10 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Review conflicts</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṽíéŵ ĉóńƒĺíĉţš·····</translation>
+        </message>
+        <message>
             <source>View differences</source>
             <translation>Ĥíĉš Fíĺéš: Ṽíéŵ đíƒƒéŕéńĉéš·····</translation>
         </message>
@@ -9762,6 +9766,83 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>ConflictTable</name>
+        <message>
+            <source>Conflicts · %1    Actions · %2</source>
+            <extracomment>%1 counts conflicts and %2 counts assigned actions.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţš · %1    Áĉţíóńš · %2··········</translation>
+        </message>
+        <message>
+            <source>Conflicts · %1    Selected · %2</source>
+            <extracomment>%1 counts conflicts and %2 counts selected rows.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţš · %1    Šéĺéĉţéđ · %2··········</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé··</translation>
+        </message>
+        <message>
+            <source>Merge</source>
+            <translation>Ĥíĉš Fíĺéš: Méŕĝé·</translation>
+        </message>
+        <message>
+            <source>Keep both</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ ƀóţĥ···</translation>
+        </message>
+        <message>
+            <source>Skip if occupied</source>
+            <translation>Ĥíĉš Fíĺéš: Šķíṕ íƒ óĉĉúṕíéđ·····</translation>
+        </message>
+        <message>
+            <source>Refresh the conflict list.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ ţĥé ĉóńƒĺíĉţ ĺíšţ.·········</translation>
+        </message>
+        <message>
+            <source>Reading conflicts…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ĉóńƒĺíĉţš…······</translation>
+        </message>
+        <message>
+            <source>All</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ·</translation>
+        </message>
+        <message>
+            <source>Files</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺéš·</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕš··</translation>
+        </message>
+        <message>
+            <source>Clear selection</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ šéĺéĉţíóń·····</translation>
+        </message>
+        <message>
+            <source>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup. Merge skips occupied files. Permissions, ownership, ACLs or attributes may not transfer. Check the report.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé éẋĉĥáńĝéš ţĥé éńţíŕé íţém, íńĉĺúđíńĝ ƒóĺđéŕ ĉóńţéńţš. Ţĥé éẋíšţíńĝ méţáđáţá móṽéš ţó á ƀáĉķúṕ. Méŕĝé šķíṕš óĉĉúṕíéđ ƒíĺéš. Ṕéŕmíššíóńš, óŵńéŕšĥíṕ, ÁĈĹš óŕ áţţŕíƀúţéš máý ńóţ ţŕáńšƒéŕ. Ĉĥéĉķ ţĥé ŕéṕóŕţ.·········································································</translation>
+        </message>
+        <message>
+            <source>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ŕóŵš, ţĥéń ĉĥóóšé áń áĉţíóń. Ńéŵ ĉóńƒĺíĉţš áŕé šķíṕṕéđ. Šúĝĝéšţéđ ńáméš áŕé ĉĥéĉķéđ áĝáíń ƀéƒóŕé ŵŕíţíńĝ.·······································</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Edit</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ·</translation>
+        </message>
+        <message>
+            <source>Review plan</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṽíéŵ ṕĺáń···</translation>
+        </message>
+        <message>
+            <source>Apply and copy</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý áńđ ĉóṕý····</translation>
         </message>
     </context>
 </TS>

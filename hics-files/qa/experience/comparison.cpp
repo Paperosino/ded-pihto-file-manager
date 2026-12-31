@@ -52,6 +52,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
   };
   w->resize(1024, 720);
 #include "checksums.inc"
+#include "conflict-table.inc"
 #include "usage.inc"
   if (qgetenv("CHECK_MODE") == "duplicates") {
     auto registry = w->findChild<QObject *>("actionRegistry");

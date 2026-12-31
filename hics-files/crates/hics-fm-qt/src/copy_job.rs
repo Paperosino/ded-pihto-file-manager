@@ -10,6 +10,7 @@ mod qobject {
         #[qobject]
         #[qml_element]
         #[qproperty(QString, update_guard, cxx_name = "updateGuard")]
+        #[qproperty(QString, conflict_table, cxx_name = "conflictTable")]
         #[qproperty(QString, conflict_detail, cxx_name = "conflictDetail")]
         #[qproperty(QString, hardlink_scanned, cxx_name = "hardlinkScanned")]
         #[qproperty(bool, hardlink_ready, cxx_name = "hardlinkReady")]
@@ -31,6 +32,9 @@ mod qobject {
         #[qproperty(bool, pause_requested, cxx_name = "pauseRequested")]
         #[qproperty(bool, can_undo, cxx_name = "canUndo")]
         type CopyJob = super::CopyJobRust;
+        #[qinvokable]
+        #[cxx_name = "reviewConflicts"]
+        fn review_conflicts(self: Pin<&mut CopyJob>, enabled: bool);
         #[qinvokable]
         #[cxx_name = "compareConflict"]
         fn compare_conflict(
@@ -172,6 +176,8 @@ pub struct CopyJobRust {
     conflict_rows: QString,
     observed_conflicts: Option<Arc<conflicts::Scan>>,
     remembered_conflicts: Option<Arc<conflicts::Scan>>,
+    conflict_table: QString,
+    table_probe: CancellationToken,
     conflict_detail: QString,
     detail_probe: CancellationToken,
     probe: CancellationToken,
@@ -276,6 +282,7 @@ struct ConflictNaming<'a> {
 impl Drop for CopyJobRust {
     fn drop(&mut self) {
         self.detail_probe.cancel();
+        self.table_probe.cancel();
         self.probe.cancel();
         self.cancellation.cancel();
         self.page_cancellation.cancel();

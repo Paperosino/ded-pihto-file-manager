@@ -166,6 +166,12 @@ Dialog {
             }
         }
     }
+    Shortcut {
+        onActivated: root.close()
+        sequence: "Escape"
+        autoRepeat: false
+        enabled: root.opened
+    }
     PreviewModel { id: incoming }
     PreviewModel { id: existing }
 }

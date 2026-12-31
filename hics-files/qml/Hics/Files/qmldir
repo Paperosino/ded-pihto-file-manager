@@ -60,6 +60,7 @@ PlacesSidebar 1.0 PlacesSidebar.qml
 BookmarkEditor 1.0 BookmarkEditor.qml
 CompareFolders 1.0 CompareFolders.qml
 ConflictPreview 1.0 ConflictPreview.qml
+ConflictTable 1.0 ConflictTable.qml
 ChecksumDialog 1.0 ChecksumDialog.qml
 DiskUsage 1.0 DiskUsage.qml
 

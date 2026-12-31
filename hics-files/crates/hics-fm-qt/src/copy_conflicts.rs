@@ -11,9 +11,67 @@ pub(super) enum Resolution {
 
 #[derive(PartialEq, Eq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Decision {
+struct SingleDecision {
     pub(super) action: Resolution,
     pub(super) indices: std::collections::BTreeSet<usize>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Groups {
+    replace: Vec<usize>,
+    merge: Vec<usize>,
+    both: Vec<usize>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum Wire {
+    Single(SingleDecision),
+    Groups(Groups),
+}
+
+#[derive(PartialEq, Eq)]
+pub(super) struct Decision {
+    actions: BTreeMap<usize, Resolution>,
+    both: std::collections::BTreeSet<usize>,
+}
+impl Decision {
+    pub(super) fn replaces(&self) -> bool {
+        self.actions.values().any(|a| *a == Resolution::Replace)
+    }
+    fn decode(encoded: &str) -> Option<Self> {
+        let mut actions = BTreeMap::new();
+        let mut both = std::collections::BTreeSet::new();
+        match serde_json::from_str(encoded).ok()? {
+            Wire::Single(single) => {
+                for i in single.indices {
+                    actions.insert(i, single.action);
+                }
+            },
+            Wire::Groups(groups) => {
+                for (indices, action) in
+                    [(groups.replace, Resolution::Replace), (groups.merge, Resolution::Merge)]
+                {
+                    for i in indices {
+                        if actions.insert(i, action).is_some() {
+                            return None;
+                        }
+                    }
+                }
+                for i in groups.both {
+                    if actions.contains_key(&i) || !both.insert(i) {
+                        return None;
+                    }
+                }
+            },
+        }
+        if actions.is_empty() && both.is_empty() || actions.keys().chain(&both).any(|i| *i >= 10000)
+        {
+            return None;
+        }
+        Some(Self { actions, both })
+    }
 }
 
 #[derive(PartialEq, Eq)]
@@ -28,14 +86,14 @@ impl ConflictPolicy {
             return None;
         }
         if encoded.trim_start().starts_with('{') {
-            let decision: Decision = serde_json::from_str(encoded).ok()?;
-            if keep_both || decision.indices.is_empty() || decision.indices.last()? >= &10000 {
+            let decision = Decision::decode(encoded)?;
+            if keep_both {
                 return None;
             }
             return Some(Self {
+                exceptions: decision.both.clone(),
                 decision: Some(decision),
                 keep_both,
-                exceptions: Default::default(),
             });
         }
         let exceptions: std::collections::BTreeSet<usize> = if encoded.is_empty() {
@@ -87,10 +145,13 @@ impl Scan {
         if self.sources != sources || self.target != target {
             return None;
         }
+        if decision.both.iter().any(|i| !self.observed.contains_key(i)) {
+            return None;
+        }
         decision
-            .indices
+            .actions
             .iter()
-            .map(|&index| Some((index, (decision.action, *self.observed.get(&index)?))))
+            .map(|(&index, &action)| Some((index, (action, *self.observed.get(&index)?))))
             .collect()
     }
 }
@@ -179,6 +240,7 @@ impl qobject::CopyJob {
         self.as_mut().set_hardlink_scanned(QString::default());
         let token = CancellationToken::new();
         self.as_mut().rust_mut().probe = token.clone();
+        self.as_mut().review_conflicts(false);
         self.as_mut().set_conflict_rows(QString::default());
         let Some(runtime) = crate::runtime_handle() else { return };
         let sources = sources.to_string();
@@ -242,6 +304,45 @@ impl qobject::CopyJob {
 }
 
 impl qobject::CopyJob {
+    pub fn review_conflicts(mut self: Pin<&mut Self>, enabled: bool) {
+        self.rust().table_probe.cancel();
+        self.as_mut().set_conflict_table(QString::default());
+        if !enabled {
+            return;
+        }
+        let (Some(scan), Some(runtime)) =
+            (self.rust().observed_conflicts.clone(), crate::runtime_handle())
+        else {
+            self.as_mut().set_conflict_table(QString::from("null"));
+            return;
+        };
+        let rows = self.conflict_rows().to_string();
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().table_probe = token.clone();
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let mut context = OpContext::new(DirGeneration(0));
+            context.cancellation = token.clone();
+            context.deadline = Some(Instant::now() + std::time::Duration::from_secs(60));
+            let table =
+                crate::worker::recover_worker("copy.review", review(&scan, &rows, &context))
+                    .await
+                    .unwrap_or_default()
+                    .unwrap_or_else(|| "null".to_owned());
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if !token.is_cancelled()
+                    && model
+                        .rust()
+                        .observed_conflicts
+                        .as_ref()
+                        .is_some_and(|s| Arc::ptr_eq(s, &scan))
+                {
+                    model.as_mut().set_conflict_table(QString::from(&table));
+                }
+            }));
+        });
+    }
     pub fn compare_conflict(
         mut self: Pin<&mut Self>,
         sources: &QString,
@@ -360,6 +461,40 @@ async fn comparison(sources: &str, target: &str, index: usize, ctx: &OpContext) 
     ctx.check().ok()?;
     let (items, dir) = parse_request(sources, target).ok()?;
     local_pair(&items, &dir, ctx).await?;
+    pair_facts(&items, &dir, index, ctx).await
+}
+
+async fn review(scan: &Scan, rows: &str, ctx: &OpContext) -> Option<String> {
+    let indices: Vec<usize> = serde_json::from_str(rows).ok()?;
+    let (items, dir) = parse_request(&scan.sources, &scan.target).ok()?;
+    local_pair(&items, &dir, ctx).await?;
+    let mut list = Vec::new();
+    for index in indices {
+        ctx.check().ok()?;
+        let source = &items.get(index)?.uri;
+        let leaf = source.local_bytes().rsplit(|b| *b == b'/').next()?;
+        let name = EntryName::new(leaf.to_vec()).ok()?;
+        let pair = pair_facts(&items, &dir, index, ctx).await;
+        let left = pair
+            .as_ref()
+            .and_then(|v| v.get("left"))
+            .and_then(|v| v.get("kind"))
+            .and_then(Value::as_str);
+        let right = pair
+            .as_ref()
+            .and_then(|v| v.get("right"))
+            .and_then(|v| v.get("kind"))
+            .and_then(Value::as_str);
+        let known = scan.observed.contains_key(&index) && pair.is_some();
+        let kind = if known && left == right { left.unwrap_or("other") } else { "other" };
+        let candidate = pair.as_ref().and_then(|v| v.get("candidate")).and_then(Value::as_str);
+        list.push(json!({"index":index,"source":source.as_str(),"name":name.edit_text(),"kind":kind,"candidate":candidate,"known":known}));
+    }
+    ctx.check().ok()?;
+    Some(json!(list).to_string())
+}
+
+async fn pair_facts(items: &[Source], dir: &Uri, index: usize, ctx: &OpContext) -> Option<Value> {
     let source = &items.get(index)?.uri;
     let leaf = source.local_bytes().rsplit(|b| *b == b'/').next()?;
     let name = EntryName::new(leaf.to_vec()).ok()?;
@@ -379,7 +514,7 @@ async fn comparison(sources: &str, target: &str, index: usize, ctx: &OpContext) 
     ctx.check().ok()?;
     let mut candidate = None;
     let limit = LocalBackend
-        .filesystem_space(&dir, ctx.child())
+        .filesystem_space(dir, ctx.child())
         .await
         .ok()
         .and_then(|s| s.max_name_bytes)
@@ -531,6 +666,10 @@ mod tests {
             for raw in [
                 r#"{"action":"replace","indices":[]}"#,
                 r#"{"action":"merge","indices":[10000]}"#,
+                r#"{"replace":[2],"merge":[2],"both":[]}"#,
+                r#"{"replace":[0],"merge":[],"both":[0]}"#,
+                r#"{"replace":[],"merge":[],"both":[10000]}"#,
+                r#"{"replace":[],"merge":[],"both":[1,1]}"#,
                 r#"{"action":"remove","indices":[0]}"#,
                 r#"{"action":"replace","indices":[0],"all":true}"#,
             ] {
@@ -575,6 +714,31 @@ mod tests {
                 target: target.to_string(),
                 observed,
             };
+            let mixed = ConflictPolicy::decode(false, r#"{"replace":[1],"merge":[],"both":[0]}"#)
+                .ok_or("mixed")?;
+            assert_eq!(
+                mixed.exceptions.iter().copied().collect::<Vec<_>>(),
+                [0],
+                "keep both applies to source zero only"
+            );
+            let selection = snapshot
+                .resolve(
+                    &encoded,
+                    target.as_str(),
+                    mixed.decision.as_ref().ok_or("missing decision")?,
+                )
+                .ok_or("resolution")?;
+            assert_eq!(
+                selection.keys().copied().collect::<Vec<_>>(),
+                [1],
+                "only source one is replaced"
+            );
+            let extra =
+                Decision::decode(r#"{"replace":[1],"merge":[],"both":[2]}"#).ok_or("extra")?;
+            assert!(
+                snapshot.resolve(&encoded, target.as_str(), &extra).is_none(),
+                "unknown row must not inherit keep both"
+            );
             let options = |index: usize| -> Result<BatchOptions, Box<dyn Error>> {
                 let raw = json!({"action":"replace","indices":[index]}).to_string();
                 let decision = ConflictPolicy::decode(false, &raw)

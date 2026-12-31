@@ -116,6 +116,10 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Review conflicts</source>
+            <translation>Review conflicts</translation>
+        </message>
+        <message>
             <source>View differences</source>
             <translation>View differences</translation>
         </message>
@@ -9715,6 +9719,83 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Close</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ConflictTable</name>
+        <message>
+            <source>Conflicts · %1    Actions · %2</source>
+            <extracomment>%1 counts conflicts and %2 counts assigned actions.</extracomment>
+            <translation>Conflicts · %1    Actions · %2</translation>
+        </message>
+        <message>
+            <source>Conflicts · %1    Selected · %2</source>
+            <extracomment>%1 counts conflicts and %2 counts selected rows.</extracomment>
+            <translation>Conflicts · %1    Selected · %2</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Replace</translation>
+        </message>
+        <message>
+            <source>Merge</source>
+            <translation>Merge</translation>
+        </message>
+        <message>
+            <source>Keep both</source>
+            <translation>Keep both</translation>
+        </message>
+        <message>
+            <source>Skip if occupied</source>
+            <translation>Skip if occupied</translation>
+        </message>
+        <message>
+            <source>Refresh the conflict list.</source>
+            <translation>Refresh the conflict list.</translation>
+        </message>
+        <message>
+            <source>Reading conflicts…</source>
+            <translation>Reading conflicts…</translation>
+        </message>
+        <message>
+            <source>All</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <source>Files</source>
+            <translation>Files</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Folders</translation>
+        </message>
+        <message>
+            <source>Clear selection</source>
+            <translation>Clear selection</translation>
+        </message>
+        <message>
+            <source>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup. Merge skips occupied files. Permissions, ownership, ACLs or attributes may not transfer. Check the report.</source>
+            <translation>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup. Merge skips occupied files. Permissions, ownership, ACLs or attributes may not transfer. Check the report.</translation>
+        </message>
+        <message>
+            <source>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</source>
+            <translation>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Edit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>Review plan</source>
+            <translation>Review plan</translation>
+        </message>
+        <message>
+            <source>Apply and copy</source>
+            <translation>Apply and copy</translation>
         </message>
     </context>
 </TS>

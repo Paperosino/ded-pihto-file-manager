@@ -116,6 +116,10 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Review conflicts</source>
+            <translation>Таблица конфликтов</translation>
+        </message>
+        <message>
             <source>View differences</source>
             <translation>Просмотреть различия</translation>
         </message>
@@ -9762,6 +9766,83 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
+        <name>ConflictTable</name>
+        <message>
+            <source>Conflicts · %1    Actions · %2</source>
+            <extracomment>%1 counts conflicts and %2 counts assigned actions.</extracomment>
+            <translation>Конфликты · %1    Решения · %2</translation>
+        </message>
+        <message>
+            <source>Conflicts · %1    Selected · %2</source>
+            <extracomment>%1 counts conflicts and %2 counts selected rows.</extracomment>
+            <translation>Конфликты · %1    Выбрано · %2</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Заменить</translation>
+        </message>
+        <message>
+            <source>Merge</source>
+            <translation>Дополнить</translation>
+        </message>
+        <message>
+            <source>Keep both</source>
+            <translation>Оставить оба</translation>
+        </message>
+        <message>
+            <source>Skip if occupied</source>
+            <translation>Пропустить, если занято</translation>
+        </message>
+        <message>
+            <source>Refresh the conflict list.</source>
+            <translation>Обновите список конфликтов.</translation>
+        </message>
+        <message>
+            <source>Reading conflicts…</source>
+            <translation>Чтение конфликтов…</translation>
+        </message>
+        <message>
+            <source>All</source>
+            <translation>Все</translation>
+        </message>
+        <message>
+            <source>Files</source>
+            <translation>Файлы</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Папки</translation>
+        </message>
+        <message>
+            <source>Clear selection</source>
+            <translation>Снять выделение</translation>
+        </message>
+        <message>
+            <source>Replace exchanges the entire item, including folder contents. The existing metadata moves to a backup. Merge skips occupied files. Permissions, ownership, ACLs or attributes may not transfer. Check the report.</source>
+            <translation>Замена затрагивает весь объект, включая содержимое папки. Прежние метаданные сохраняются в резервной копии. При объединении занятые файлы пропускаются. Права, владелец, ACL и атрибуты могут не перенестись. Проверьте отчёт.</translation>
+        </message>
+        <message>
+            <source>Select rows, then choose an action. New conflicts are skipped. Suggested names are checked again before writing.</source>
+            <translation>Выберите строки и назначьте действие. Новые конфликты пропускаются. Предложенные имена проверяются повторно перед записью.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Edit</source>
+            <translation>Изменить</translation>
+        </message>
+        <message>
+            <source>Review plan</source>
+            <translation>Проверить план</translation>
+        </message>
+        <message>
+            <source>Apply and copy</source>
+            <translation>Применить и копировать</translation>
         </message>
     </context>
 </TS>

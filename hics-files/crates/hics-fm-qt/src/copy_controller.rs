@@ -673,10 +673,7 @@ impl qobject::CopyJob {
                             // Copy-batch Undo removes creations. It cannot reverse an
                             // exchange, including one in a mixed selection.
                             if !report.created_targets.is_empty()
-                                && !policy
-                                    .decision
-                                    .as_ref()
-                                    .is_some_and(|d| d.action == Resolution::Replace)
+                                && !policy.decision.as_ref().is_some_and(|d| d.replaces())
                             {
                                 let entries = report
                                     .created_targets

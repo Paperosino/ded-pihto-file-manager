@@ -385,7 +385,7 @@ Dialog {
     width: Math.min(720, parent ? parent.width - 32 : 720)
     padding: Theme.dialogInset
     modal: true
-    closePolicy: differenceView.visible ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: differenceView.visible || conflictTable.visible ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -450,6 +450,28 @@ Dialog {
                                         qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten.")
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
+            }
+            ToolbarButton {
+                id: batchReview
+                onClicked: conflictTable.open()
+                objectName: "reviewConflicts"
+                visible: dialog.canCompare && dialog.conflictsLeft > 0 && !dialog.creatingLinks
+                         && !dialog.movePending && !dialog.portalImport && dialog.report.phase === 0
+                         && !keepBoth.checked && !dialog.exceptions.length
+                enabled: startButton.enabled && !dialog.pasteBusy
+                text: qsTr("Review conflicts")
+            }
+            ConflictTable {
+                id: conflictTable
+                onApplyPlan: encoded => {
+                    if (batchReview.visible && batchReview.enabled) {
+                        conflictActions.request = encoded;
+                        dialog.submit();
+                    }
+                }
+                objectName: "conflictTable"
+                job: dialog.reportJob
+                available: dialog.visible && batchReview.visible && batchReview.enabled
             }
             RowLayout {
                 Layout.fillWidth: true

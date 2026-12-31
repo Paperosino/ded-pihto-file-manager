@@ -97,6 +97,20 @@ PNG
     printf stay >"$base/right/skip"
     printf keep >"$base/right/untouched"
 fi
+if [[ ${3:-} == table* ]]; then
+    right_mode=--bind
+    mv "$base/home" "$base/unused-home"
+    mv "$base/right" "$base/unused-right"
+    trap 'chmod 600 "$base/unused-right/denied"' EXIT
+    mkdir -p "$base"/{home,right}/group
+    printf added >"$base/home/group/add"
+    printf preserved >"$base/right/group/keep"
+    for name in alpha.txt beta.txt; do
+        printf new >"$base/home/$name"
+        printf old >"$base/right/$name"
+    done
+    printf fresh >"$base/home/late"
+fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
