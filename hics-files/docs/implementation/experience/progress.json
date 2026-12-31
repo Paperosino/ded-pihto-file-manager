@@ -216,7 +216,7 @@
   {"id": "HM-APP-001", "priority": "P1", "status": "met", "sha": "22ad5d7a8d3f6f016c1935c364da07dfca6129d9", "evidence": "motion-app-button.md"},
   {"id": "HM-APP-002", "priority": "P1", "status": "met", "sha": "24cd659fb5a1a04caced01b453e508479ebf971c", "evidence": "motion-app-form.md"},
   {"id": "HM-APP-003", "priority": "P1", "status": "met", "sha": "308873ac84dc5ac74f583a0c06c94fd5aa6a18d0", "evidence": "motion-app-navigation.md"},
-  {"id": "HM-APP-004", "priority": "P1", "status": "unassessed"},
+  {"id": "HM-APP-004", "priority": "P1", "status": "met", "sha": "619af62ab409ec647104e3bda4f6c40b24a15406", "evidence": "motion-app-gallery.md"},
   {"id": "HM-APP-005", "priority": "P2", "status": "deferred"},
   {"id": "HM-PRF-001", "priority": "P0", "status": "unassessed"},
   {"id": "HM-PRF-002", "priority": "P0", "status": "unassessed"},
