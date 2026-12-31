@@ -16,7 +16,10 @@ class Manager(dbus.service.Object):
     @dbus.service.method("org.freedesktop.DBus.ObjectManager", out_signature="a{oa{sa{sv}}}")
     def GetManagedObjects(self):
         rows = {}
-        for name in ("alpha", "beta", "external", "system", "ignore", "pseudo"):
+        names = ("alpha", "beta", "external", "system", "ignore", "pseudo")
+        if os.environ.get("TEST_SECTIONS"):
+            names += tuple(f"disk{i:02}" for i in range(24))
+        for name in names:
             points = [] if name == "external" and not self.third else [
                 dbus.ByteArray(f"/work/{name}\0".encode())]
             block = dict(DeviceNumber=dbus.UInt64(42), IdLabel="Data", IdUUID=name,

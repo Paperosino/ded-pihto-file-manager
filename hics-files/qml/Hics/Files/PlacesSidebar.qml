@@ -157,6 +157,9 @@ Rectangle {
         const focusedId = destinations.currentIndex >= 0 && destinations.currentIndex < rows.count
               ? rows.get(destinations.currentIndex).id : "";
         const y = destinations.contentY;
+        const anchor = focusedId.startsWith("section/") ? destinations.currentItem : null;
+        const offset = anchor ? anchor.y - y : 0;
+        const pinned = anchor && offset >= 0 && offset + anchor.height <= destinations.height;
         const query = filterText.trim().toLocaleLowerCase();
         const desired = [];
         function appendGroup(group, title, items) {
@@ -230,29 +233,51 @@ Rectangle {
                                                                       => row.bookmarkId.length).sort(
                         (a, b) => a.bookmarkIndex - b.bookmarkIndex));
         appendTags(desired, query);
-        for (let i = 0; i < desired.length; ++i) {
-            let at = i;
-            while (at < rows.count && rows.get(at).id !== desired[i].id)
-                ++at;
-            if (at === rows.count)
-                rows.insert(i, desired[i]);
-            else {
-                if (at !== i)
-                    rows.move(at, i, 1);
-                rows.set(i, desired[i]);
-            }
+        // Remove a collapsed run in place. Moving the surviving suffix first
+        // would displace every delegate below the section.
+        const wanted = new Set(desired.map(row => row.id));
+        const retained = new Set();
+        for (let end = rows.count; end > 0;) {
+            let start = end;
+            while (start > 0 && !wanted.has(rows.get(start - 1).id))
+                --start;
+            if (start < end)
+                rows.remove(start, end - start);
+            if (start > 0)
+                retained.add(rows.get(start - 1).id);
+            end = start - 1;
         }
-        while (rows.count > desired.length)
-            rows.remove(rows.count - 1);
+        for (let i = 0; i < desired.length;) {
+            const next = desired[i];
+            if (!retained.has(next.id)) {
+                let end = i + 1;
+                while (end < desired.length && !retained.has(desired[end].id))
+                    ++end;
+                rows.insert(i, desired.slice(i, end));
+                i = end;
+                continue;
+            }
+            if (rows.get(i).id !== next.id)
+                rows.move(positionOf(next.id), i, 1);
+            const current = rows.get(i);
+            for (const role of Object.keys(next)) {
+                if (current[role] !== next[role])
+                    rows.setProperty(i, role, next[role]);
+            }
+            ++i;
+        }
         let focused = -1;
         for (let i = 0; i < rows.count; ++i)
             if (rows.get(i).id === focusedId)
                 focused = i;
         destinations.currentIndex = focused >= 0 ? focused : Math.min(destinations.currentIndex, rows.count
                                                                       - 1);
-        destinations.contentY = Math.max(destinations.originY, Math.min(y, destinations.originY + Math.max(
-                                                                            0, destinations.contentHeight
-                                                                            - destinations.height)));
+        if (pinned && focused >= 0)
+            destinations.forceLayout();
+        const target = pinned && focused >= 0 && destinations.currentItem
+                     ? destinations.currentItem.y - offset : y;
+        const bottom = destinations.originY + Math.max(0, destinations.contentHeight - destinations.height);
+        destinations.contentY = Math.max(destinations.originY, Math.min(target, bottom));
     }
     function updateRows() {
         const focusedId = destinations.currentIndex >= 0 && destinations.currentIndex < rows.count
@@ -483,44 +508,76 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: Theme.spaceS
         spacing: Theme.spaceS
-        RowLayout {
+        // A pending section write must not push the list away from the pointer.
+        // Reserve the larger header height in either state, including wrapped translations.
+        Item {
             Layout.fillWidth: true
-            spacing: 0
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Places")
-                color: Theme.mOnSurface
-                font.bold: true
-                elide: Text.ElideRight
-            }
-            ToolbarButton {
-                id: addBookmarkButton
-                onClicked: sidebar.addCurrent()
-                objectName: "addBookmarkButton"
-                text: qsTr("Add bookmark")
-                symbol: "bookmark_add"
-                compact: true
-                enabled: sidebar.places.ready && !sidebar.places.busy
-                         && sidebar.currentLocation.length > 0
-            }
-            ToolbarButton {
-                onClicked: sidebar.places.importBookmarks()
-                objectName: "importBookmarksButton"
-                text: qsTr("Import bookmarks from GTK and KDE")
-                symbol: "download"
-                compact: true
-                enabled: sidebar.places.ready && !sidebar.places.busy
-            }
-            ToolbarButton {
-                onClicked: {
-                    sidebar.places.refresh();
-                    sidebar.places.refreshTags();
+            implicitHeight: Math.max(normalHeader.implicitHeight, progressHeader.implicitHeight)
+            RowLayout {
+                id: normalHeader
+                anchors.fill: parent
+                visible: !sidebar.places.busy || editor.visible
+                spacing: 0
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Places")
+                    color: Theme.mOnSurface
+                    font.bold: true
+                    elide: Text.ElideRight
                 }
-                objectName: "refreshPlacesButton"
-                text: qsTr("Refresh places")
-                symbol: "refresh"
-                compact: true
-                enabled: !sidebar.places.busy
+                ToolbarButton {
+                    id: addBookmarkButton
+                    onClicked: sidebar.addCurrent()
+                    objectName: "addBookmarkButton"
+                    text: qsTr("Add bookmark")
+                    symbol: "bookmark_add"
+                    compact: true
+                    enabled: sidebar.places.ready && !sidebar.places.busy
+                             && sidebar.currentLocation.length > 0
+                }
+                ToolbarButton {
+                    onClicked: sidebar.places.importBookmarks()
+                    objectName: "importBookmarksButton"
+                    text: qsTr("Import bookmarks from GTK and KDE")
+                    symbol: "download"
+                    compact: true
+                    enabled: sidebar.places.ready && !sidebar.places.busy
+                }
+                ToolbarButton {
+                    onClicked: {
+                        sidebar.places.refresh();
+                        sidebar.places.refreshTags();
+                    }
+                    objectName: "refreshPlacesButton"
+                    text: qsTr("Refresh places")
+                    symbol: "refresh"
+                    compact: true
+                    enabled: !sidebar.places.busy
+                }
+            }
+            RowLayout {
+                id: progressHeader
+                anchors.fill: parent
+                visible: sidebar.places.busy && !editor.visible
+                spacing: Theme.spaceXS
+                Label {
+                    Layout.fillWidth: true
+                    objectName: "placesWriteStatus"
+                    text: sidebar.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…") : qsTr(
+                                                            "Updating places…")
+                    Accessible.role: Accessible.AlertMessage
+                    color: Theme.mOnSurfaceVariant
+                    wrapMode: Text.Wrap
+                }
+                ToolbarButton {
+                    onClicked: sidebar.places.cancelBookmarkEdit()
+                    objectName: "cancelBookmarkEdit"
+                    compact: true
+                    visible: sidebar.places.editingBookmarks && !editor.visible
+                    enabled: !sidebar.places.editStopping
+                    text: qsTranslate("PropertiesDialog", "Cancel")
+                    symbol: "close"
+                }
             }
         }
         TextField {
@@ -569,24 +626,6 @@ Rectangle {
         TextPasteStatus {
             objectName: "placesPasteStatus"
             policy: placeSearchPaste
-        }
-        Label {
-            Layout.fillWidth: true
-            objectName: "placesWriteStatus"
-            visible: sidebar.places.busy && !editor.visible
-            text: sidebar.places.editStopping ? qsTranslate("CopyDialog", "Cancelling…") : qsTr(
-                                                    "Updating places…")
-            Accessible.role: Accessible.AlertMessage
-            color: Theme.mOnSurfaceVariant
-            wrapMode: Text.Wrap
-        }
-        ToolbarButton {
-            objectName: "cancelBookmarkEdit"
-            visible: sidebar.places.editingBookmarks && !editor.visible
-            enabled: !sidebar.places.editStopping
-            text: qsTranslate("PropertiesDialog", "Cancel")
-            symbol: "close"
-            onClicked: sidebar.places.cancelBookmarkEdit()
         }
         Label {
             objectName: "bookmarkImportNotice"
