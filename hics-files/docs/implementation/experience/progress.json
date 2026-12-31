@@ -147,7 +147,7 @@
   {"id": "HM-API-004", "priority": "P0", "status": "met", "sha": "f6030e8386406046be21fc1d24dfccc76f3d493a", "evidence": "motion-anchor.md"},
   {"id": "HM-API-005", "priority": "P0", "status": "met", "sha": "be9e63c72a7b2ebfea397eaa0ebd0cf7a33d1d56", "evidence": "motion-group-api.md"},
   {"id": "HM-API-006", "priority": "P0", "status": "met", "sha": "66d1f98ad65aa44d4f9f16b3d4f8c0d5df11670a", "evidence": "motion-blob-api.md"},
-  {"id": "HM-API-007", "priority": "P1", "status": "unassessed"},
+  {"id": "HM-API-007", "priority": "P1", "status": "met", "sha": "612418b9bd5e2830919afdec2e0ebf06951d2139", "evidence": "motion-reflow.md"},
   {"id": "HM-API-008", "priority": "P1", "status": "unassessed"},
   {"id": "HM-API-009", "priority": "P1", "status": "unassessed"},
   {"id": "HM-MOR-001", "priority": "P0", "status": "unassessed"},
