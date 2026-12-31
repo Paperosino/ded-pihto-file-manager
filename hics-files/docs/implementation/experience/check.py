@@ -43,6 +43,9 @@ if __name__ == "__main__":
     require({item["id"]: item["priority"] for item in queue} == expected, "queue drift")
     for item in queue:
         require(item["status"] in {"unassessed", "partial", "met", "deferred"}, item["id"])
+        if item["id"].startswith("HM-SHL-"):
+            require(item["status"] == "deferred" and item.get("reason") == "owner-shell-hold",
+                    f'{item["id"]} deferred by owner')
         if item["status"] == "met":
             require(item.get("evidence") and (ROOT / item["evidence"]).is_file(), item["id"])
     print("111 UX + 126 Motion · IDs, priorities and CSV acceptance fields checked")
