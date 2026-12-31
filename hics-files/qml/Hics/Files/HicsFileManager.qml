@@ -5585,6 +5585,7 @@ ApplicationWindow {
             }
             FileView {
                 id: view
+                motionStage: windowMotionStage
                 onActivated: window.secondaryActive = false
                 onTreeActivationRequested: (uri, name) => window.activateUriWithGesture(
                                                               view.activeDirectoryModel, uri, name,
@@ -5722,6 +5723,7 @@ ApplicationWindow {
                     readonly property FileView fileView: secondaryView
                     FileView {
                         id: secondaryView
+                        motionStage: windowMotionStage
                         onActiveLocationChanged: if (window.splitOpen && !window.restoringSplit)
                                                      Qt.callLater(window.saveSplit)
                         onActiveDirectoryModelChanged: if (window.splitOpen &&

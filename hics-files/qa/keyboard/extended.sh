@@ -9,7 +9,7 @@ done
 bash qa/keyboard/side-preview.sh "$1" "$2/side-preview" | tee "$2/side-preview.log"
 bash qa/keyboard/side-preview.sh "$1" "$2/preview-context" context | tee "$2/preview-context.log"
 bash qa/keyboard/preview.sh "$1" "$2/navigation" navigation
-for mode in motion history history-columns commands; do
+for mode in folder-motion motion history history-columns commands; do
     bash qa/keyboard/preview.sh "$1" "$2/$mode" "$mode"
 done
 bash qa/keyboard/surfaces.sh "$1" "$2/bookmarks" bookmarks

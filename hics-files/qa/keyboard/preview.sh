@@ -8,7 +8,7 @@ mkdir "$base"
 mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
-if [[ ${3:-} == motion ]]; then
+if [[ ${3:-} == motion || ${3:-} == folder-motion ]]; then
     python3 -B scripts/view_profile.py "$base/config" --name-order
 else
     python3 -B scripts/view_profile.py "$base/config"
@@ -20,6 +20,13 @@ if [[ ${3:-} == folder-source ]]; then
     cp qml/Hics/Files/{QuickView,FileView}.qml "$base/"
     mkdir "$base/home/folder" "$base/home/empty"
     touch "$base/home/folder/a" "$base/home/folder/b"
+elif [[ ${3:-} == folder-motion ]]; then
+    probe=qa/keyboard/folder-motion.cpp
+    mkdir -p "$base/home/A/B"
+    mkdir "$base/home"/{00..59}
+    touch "$base/home/A/file10.txt" "$base/home/A/B/leaf"
+    cc -std=c11 -Wall -Wextra -Werror -fPIC -shared qa/listing-cancel/hold.c -o "$base/hold.so" -ldl
+    options+=(HICS_FM_DISABLE_IO_URING=1 LD_PRELOAD=/work/hold.so:/probe.so QT_FORCE_STDERR_LOGGING=1)
 elif [[ ${3:-} == motion ]]; then
     probe=qa/keyboard/preview-motion.cpp
     printf %s Alpha >"$base/home/a.txt"
@@ -67,6 +74,7 @@ if [[ ${3:-} == navigation-source || ${3:-} == navigation ]]; then
     bash qa/keyboard/check-tab-recovery.sh "$base"
 fi
 case ${3:-} in
+    folder-motion) grep -Fx "PASS folder motion A/B delayed back twice cursor scroll selection focus" "$base/preview.log" ;;
     commands) python3 -B qa/keyboard/command_effects.py "$base" ;;
     history)
         grep -Fx "PASS history default cancel seek forward back focus" "$base/preview.log"

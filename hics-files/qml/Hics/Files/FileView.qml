@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Window
 import Hics.Files 1.0
 import Hics.Native
+import Hics.Motion 1.0 as HM
 
 FocusScope {
     id: root
@@ -2020,6 +2021,73 @@ FocusScope {
     // SelectionContext already maintains the 16 selections per pane. Keep
     // only cursor and leading-item observations here. Listing IDs expire on
     // navigation, so restore by URI plus observed identity, never row number.
+    required property HM.MotionHost motionStage
+    readonly property HM.MotionMorph folderFlight: HM.MotionMorph {
+        id: flight
+        host: root.motionStage
+        motionKey: ""
+        surfaceColor: Theme.surfaceContainerHigh
+        placeholderTextColor: Theme.onSurface
+        placeholderType: label
+        placeholderIcon: MaterialIcon {
+            symbol: "folder"
+            color: Theme.onSurface
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        property string label: ""
+        property string locationKey: ""
+        property var departure: null
+
+        function card() {
+            const pane = root.returnViewport();
+            const row = root.treeActive && pane ? pane.currentIndex : root.currentIndex;
+            if (!pane || row < 0 || !root.visible || root.activeDirectoryModel !== root.directoryModel)
+                return null;
+            const treeRow = root.treeActive ? pane.rows[row] : null;
+            const model = root.directoryModel;
+            if (root.treeActive ? !treeRow?.directory : row >= model.count || !model.isDirectoryRow(row))
+                return null;
+            const item = pane.itemAtIndex(row);
+            if (!item || !item.visible || !item.opacity)
+                return null;
+            const bounds = pane.mapToItem(null, Qt.rect(0, 0, pane.width, pane.height));
+            const rect = item.mapToItem(null, Qt.rect(0, 0, item.width, item.height));
+            const x = Math.max(bounds.x, rect.x);
+            const y = Math.max(bounds.y, rect.y);
+            const w = Math.min(bounds.right, rect.right) - x;
+            const h = Math.min(bounds.bottom, rect.bottom) - y;
+            if (!(w > 0 && h > 0))
+                return null;
+            return {key: treeRow ? treeRow.uri : model.rowUri(row),
+                    name: treeRow ? treeRow.name : model.rowName(row),
+                    box: Qt.rect(x, y, w, h), area: bounds};
+        }
+        function travel(card, entering) {
+            motionKey = "";
+            expanded = !entering;
+            sourceRect = card.box;
+            targetRect = card.area;
+            label = card.name;
+            motionKey = card.key;
+            expanded = entering;
+        }
+        function navigate(key) {
+            const start = departure;
+            departure = null;
+            motionKey = "";
+            locationKey = key;
+            if (start && start.key === key)
+                travel(start, true);
+        }
+        function restored(pending) {
+            if (pending.input !== root.externalInputRevision || locationKey !== pending.receipt.key)
+                return;
+            const end = card();
+            if (end && end.key === pending.child)
+                travel(end, false);
+        }
+    }
     property var returnHistory: []
     property var pendingReturn: null
     function returnViewport() {
@@ -2107,6 +2175,9 @@ FocusScope {
             else
                 currentIndex = cursor;
             pane.currentIndex = cursor;
+            // Resolve the destination only after the saved scroll has been applied.
+            if (pending.child)
+                Qt.callLater(flight.restored, pending);
         }
         if (first < 0)
             return;
@@ -2135,16 +2206,20 @@ FocusScope {
         function onLeavingDirectory() {
             root.refreshAnchor = null;
             ++root.zoomGeneration;
+            flight.departure = flight.card();
             root.rememberDirectory();
         }
         function onLocationChanged() {
             root.pendingReturn = null;
             const key = root.directoryModel.canonicalLocation(root.directoryModel.location);
+            const child = flight.locationKey;
+            flight.navigate(key);
             const receipt = root.returnHistory.find(item => item.key === key);
             if (!receipt || root.pendingSearchHit)
                 return;
             root.pendingReturn = {
                 receipt: receipt,
+                child: child,
                 input: root.externalInputRevision
             };
         }
@@ -2303,8 +2378,36 @@ FocusScope {
             activeDirectoryModel.moveSelectionCursor(currentIndex);
         if (jumpOwner && jumpOwner.vimMode && !jumpOwner.secondaryActive)
             jumpOwner.rememberJump(activeDirectoryModel.rowUri(currentIndex));
-        if (loader.item)
+        if (loader.item) {
             loader.item.positionViewAtIndex(currentIndex, ListView.Contain);
+            // Revealing the selection footer can invalidate the first Contain
+            // while ListView is laying out a distant keyboard destination.
+            if (mode === "list" && !treeActive && !columnsActive && !galleryActive) {
+                const pane = loader.item.viewport;
+                const row = currentIndex;
+                const input = externalInputRevision;
+                const generation = zoomGeneration;
+                Qt.callLater(() => {
+                    if (!pane || !loader.item || pane !== loader.item.viewport || row !== currentIndex
+                            || generation !== zoomGeneration || input !== externalInputRevision
+                            || pane.moving || pane.dragging || !root.activeFocus)
+                        return;
+                    pane.forceLayout();
+                    // ListView retains currentItem outside its delegate cache,
+                    // where itemAtIndex(row) can already be null.
+                    const item = pane.currentItem;
+                    if (!item || pane.currentIndex !== row)
+                        return;
+                    const top = item.y;
+                    const bottom = top + item.height - pane.height;
+                    if (top < pane.contentY || bottom > pane.contentY) {
+                        const limit = pane.originY + Math.max(0, pane.contentHeight - pane.height);
+                        const next = top < pane.contentY ? top : bottom;
+                        pane.contentY = Math.max(pane.originY, Math.min(next, limit));
+                    }
+                });
+            }
+        }
     }
     function containVisibleCursorAfterShrink(viewport, previousHeight) {
         if (previousHeight <= 0 || viewport.height >= previousHeight || !root.activeFocus
