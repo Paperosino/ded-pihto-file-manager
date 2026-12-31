@@ -1510,6 +1510,26 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>No matching visits</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ ṽíšíţš······</translation>
+        </message>
+        <message>
+            <source>Remove from history</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé ƒŕóm ĥíšţóŕý······</translation>
+        </message>
+        <message>
+            <source>Clear history</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ ĥíšţóŕý····</translation>
+        </message>
+        <message>
+            <source>Find a visited folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńđ á ṽíšíţéđ ƒóĺđéŕ·······</translation>
+        </message>
+        <message>
+            <source>Search this pane’s history</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ţĥíš ṕáńé’š ĥíšţóŕý·········</translation>
+        </message>
+        <message>
             <source>Volume disconnected. Open Home</source>
             <translation>Ĥíĉš Fíĺéš: Ṽóĺúmé đíšĉóńńéĉţéđ. Óṕéń Ĥómé··········</translation>
         </message>

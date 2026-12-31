@@ -705,6 +705,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "historyJson"]
         fn history_json(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "forgetHistory"]
+        fn forget_history(self: Pin<&mut FolderModel>, index: i32, snapshot: &QString) -> bool;
         /// Seek to a retained visit and list it through the normal navigation path.
         #[qinvokable]
         #[cxx_name = "goHistory"]

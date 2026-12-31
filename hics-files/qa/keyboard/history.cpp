@@ -38,6 +38,9 @@ static void probe(QQuickWindow *window, QQuickItem *view) {
     QTest::keyClick(window, code, mods);
   };
   auto wait = [&](auto condition, const char *step) {
+#ifdef HICS_VISIT_TEST
+    fprintf(stderr,"stage %s\n",step);
+#endif
     if (!QTest::qWaitFor(condition, 5000))
       qFatal("Failed %s (columns=%d location=%s focus=%s)", step, columns,
              qPrintable(view->property("activeLocation").toString()),
@@ -85,13 +88,21 @@ static void probe(QQuickWindow *window, QQuickItem *view) {
         view->property("canNavigateForward").toBool() != (cursor < 2))
       qFatal("Wrong history branch or cursor %d, expected %d", position, cursor);
   };
+#ifdef HICS_VISIT_TEST
+  // The list restores its current location, Columns restores its base.
+  at(qEnvironmentVariableIsSet("CHECK_RESTART") && !columns ? 2 : 0);
+#else
   at(0);
+#endif
   if (columns) {
     key(Qt::Key_3, Qt::ControlModifier);
     wait([&] { return view->property("columnsActive").toBool() &&
                       view->findChild<QQuickItem *>("columnsView"); }, "enter Columns");
     at(0);
   }
+#ifdef HICS_VISIT_TEST
+#include "../experience/visit-open.inc"
+#endif
   for (int i = 1; i <= 2; ++i) {
     key(Qt::Key_Home);
     if (columns) {
@@ -103,6 +114,9 @@ static void probe(QQuickWindow *window, QQuickItem *view) {
     at(i);
   }
   snapshot(2);
+#ifdef HICS_VISIT_TEST
+#include "../experience/visit-search.inc"
+#endif
   if (!columns) {
     for (int index : {-1, 3, 0, 2}) {
       bool result = false;

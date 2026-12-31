@@ -172,7 +172,8 @@ Item {
         }
         const rect = resolve(sourceItem, sourceRect)
         const win = host.Window.window
-        if (!win || !valid(rect) || rect.x >= win.contentItem.width || rect.y >= win.contentItem.height
+        // Scene coordinates include ApplicationWindow headers and footers.
+        if (!win || !valid(rect) || rect.x >= win.width || rect.y >= win.height
             || rect.x + rect.width <= 0 || rect.y + rect.height <= 0)
             return missing
         if (!valid(sourceRect) && sourceItem) {

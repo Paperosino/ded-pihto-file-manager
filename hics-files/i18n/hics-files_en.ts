@@ -1497,6 +1497,26 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>No matching visits</source>
+            <translation>No matching visits</translation>
+        </message>
+        <message>
+            <source>Remove from history</source>
+            <translation>Remove from history</translation>
+        </message>
+        <message>
+            <source>Clear history</source>
+            <translation>Clear history</translation>
+        </message>
+        <message>
+            <source>Find a visited folder</source>
+            <translation>Find a visited folder</translation>
+        </message>
+        <message>
+            <source>Search this pane’s history</source>
+            <translation>Search this pane’s history</translation>
+        </message>
+        <message>
             <source>Volume disconnected. Open Home</source>
             <translation>Volume disconnected. Open Home</translation>
         </message>

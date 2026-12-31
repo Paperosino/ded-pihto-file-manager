@@ -86,7 +86,7 @@ ApplicationWindow {
                                               || propertyChooserLoader.showing || tarDialog.visible
                                               || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
-                                              || commandPalette.visible || patternDialog.visible || namedSets.visible
+                                              || commandPalette.visible || patternDialog.visible || namedSets.visible || visitFinder.visible
                                               || undoConflict.visible || properties.visible
                                               || appChooser.visible || riskDialog.visible
                                               || recoveryDialog.visible || searchDialog.visible || !
@@ -1834,6 +1834,9 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "historyList"
+                                }
+                                ApplicationCommand {
+                                    actionId: "findVisit"
                                 }
                             }
                             HicsMenu {
@@ -7246,6 +7249,196 @@ ApplicationWindow {
                  !window.activeFileView.typeAheadComposing && !address.inputMethodComposing
     }
     Dialog {
+        id: visitFinder
+        property var source: null
+        property var pane: null
+        property int tab: -1
+        property bool columns: false
+        property var visits: ({items: [], at: -1})
+        readonly property var matches: {
+            const query = visitQuery.text.trim().toLocaleLowerCase();
+            return addresses.filter(row => row.index !== visits.at && row.key.includes(query)).reverse();
+        }
+        readonly property var addresses: visits.items.map((uri, index) => {
+            const address = window.describeTab(uri).address;
+            let path = address;
+            try {
+                path = decodeURI(address).replace(/[\x00-\x1f\x7f]/g, "�");
+            } catch (error) {
+                // Invalid UTF-8 remains searchable in the original escaped form.
+            }
+            return {index, path: Format.displayPath(path), key: path.toLocaleLowerCase()};
+        })
+        function show() {
+            pane = window.activeFileView;
+            source = window.activeFolder;
+            tab = window.activeTab;
+            columns = pane.columnsActive;
+            if (columns)
+                pane.recordColumnsLocation();
+            visits = historyMenu.snapshot(pane);
+            visitQuery.clear();
+            open();
+        }
+        function run(index, remove) {
+            if (!pane || !source || pane !== window.activeFileView || source !== window.activeFolder ||
+                    tab !== window.activeTab || columns !== pane.columnsActive || source.busy ||
+                    source.refreshing || JSON.stringify(visits) !== JSON.stringify(historyMenu.snapshot(pane))) {
+                close();
+                return;
+            }
+            if (index >= visits.items.length || index === visits.at)
+                return;
+            if (!remove) {
+                if (index < 0)
+                    return;
+                const delta = index - visits.at;
+                close();
+                if (columns)
+                    pane.navigateHistory(delta);
+                else
+                    source.goHistory(index);
+                return;
+            }
+            if (columns) {
+                const remaining = visits.items.slice();
+                if (index < 0) {
+                    pane.columnsHistory = [remaining[visits.at]];
+                    pane.columnsHistoryIndex = 0;
+                } else {
+                    remaining.splice(index, 1);
+                    pane.columnsHistory = remaining;
+                    pane.columnsHistoryIndex = visits.at - (index < visits.at ? 1 : 0);
+                }
+            } else if (!source.forgetHistory(index, source.historyJson())) {
+                close();
+                return;
+            }
+            visits = historyMenu.snapshot(pane);
+            visitQuery.forceActiveFocus();
+        }
+        onOpened: visitQuery.forceActiveFocus()
+        onClosed: {
+            visitPaste.invalidateScope();
+            visits = ({items: [], at: -1});
+            visitQuery.clear();
+            if (pane === window.activeFileView)
+                pane.forceActiveFocus();
+        }
+        objectName: "visitFinder"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.space2XL * 21, (parent?.width ?? 640) - Theme.spaceXL)
+        height: Math.min(Theme.space2XL * 16, (parent?.height ?? 480) - Theme.spaceXL)
+        padding: Theme.spaceM
+        modal: true
+        focus: true
+        background: Rectangle {
+            radius: Theme.radiusLarge
+            color: Theme.surfaceContainerHigh
+            border.color: Theme.outline
+            border.width: 1
+        }
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                text: qsTr("Search this pane’s history")
+                wrapMode: Text.Wrap
+            }
+            TextField {
+                id: visitQuery
+                onAccepted: {
+                    if (visitResults.currentItem)
+                        visitFinder.run(visitResults.currentItem.modelData.index, false);
+                }
+                Keys.onDownPressed: visitResults.incrementCurrentIndex()
+                Keys.onUpPressed: visitResults.decrementCurrentIndex()
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Delete && event.modifiers === Qt.ControlModifier &&
+                            !inputMethodComposing && visitResults.currentItem) {
+                        visitFinder.run(visitResults.currentItem.modelData.index, true);
+                        event.accepted = true;
+                    }
+                }
+                objectName: "visitQuery"
+                Layout.fillWidth: true
+                maximumLength: 1024
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                placeholderText: qsTr("Find a visited folder")
+                Accessible.name: placeholderText
+                color: Theme.onSurface
+                placeholderTextColor: Theme.onSurfaceVariant
+                selectByMouse: true
+                font.family: Theme.fontFamily
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.onPrimaryContainer
+                background: Rectangle {
+                    radius: Theme.radiusSmall
+                    color: Theme.surfaceContainer
+                    border.color: visitQuery.activeFocus ? Theme.focusRingColor : Theme.outline
+                    border.width: visitQuery.activeFocus ? Theme.focusStrokeWidth : 1
+                }
+                ContextMenu.menu: TextPasteMenu { editor: visitQuery; policy: visitPaste }
+            }
+            ListView {
+                id: visitResults
+                onModelChanged: currentIndex = model?.length ? 0 : -1
+                objectName: "visitResults"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: visitFinder.matches
+                ScrollBar.vertical: ScrollBar {}
+                delegate: RowLayout {
+                    id: visitRow
+                    required property var modelData
+                    required property int index
+                    width: visitResults.width
+                    ToolbarButton {
+                        onClicked: visitFinder.run(visitRow.modelData.index, false)
+                        Layout.fillWidth: true
+                        text: visitRow.modelData.path
+                        toolTipText: text
+                        checked: visitResults.currentIndex === visitRow.index
+                    }
+                    ToolbarButton {
+                        onClicked: visitFinder.run(visitRow.modelData.index, true)
+                        objectName: "forgetVisit" + visitRow.index
+                        text: qsTr("Remove from history")
+                        Accessible.name: Format.pair(qsTr("%1: %2"), text, visitRow.modelData.path)
+                        symbol: "delete"
+                        compact: true
+                    }
+                }
+                Label {
+                    anchors.centerIn: parent
+                    width: parent.width
+                    visible: !visitResults.count
+                    text: qsTr("No matching visits")
+                    color: Theme.onSurfaceVariant
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                }
+            }
+            TextPasteStatus { policy: visitPaste }
+            Flow {
+                Layout.fillWidth: true
+                ToolbarButton {
+                    onClicked: visitFinder.run(-1, true)
+                    objectName: "clearVisits"
+                    enabled: visitFinder.visits.items.length > 1
+                    text: qsTr("Clear history")
+                }
+                ToolbarButton {
+                    onClicked: visitFinder.close()
+                    text: qsTr("Close")
+                }
+            }
+        }
+        FilenamePastePolicy { id: visitPaste; target: visitQuery; plainText: true }
+    }
+    Dialog {
         id: namedSets
         property var saved: []
         property var chosen: null
@@ -8178,6 +8371,9 @@ ApplicationWindow {
                                                                               ? "" : qsTr(
                                                                                     "No navigation history"),
                                                                () => window.showHistory()), action(
+                "findVisit", qsTr("Search this pane’s history"), "search", [],
+                window.historyAvailable && !window.activeFolder.busy && !window.activeFolder.refreshing ?
+                "" : qsTr("No navigation history"), () => visitFinder.show()), action(
                 "elementHelp", qsTr("Element help"), "help", ["Ctrl+F1", "Ctrl+Alt+Shift+H"],
                 helpTargetAvailable ? "" : qsTr("No focused control"), () => window.showElementHelp(
                                                                                  )), action(

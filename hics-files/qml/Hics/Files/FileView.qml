@@ -2151,6 +2151,8 @@ FocusScope {
                     box: Qt.rect(x, y, w, h), area: bounds};
         }
         function travel(card, entering) {
+            if (root.externalModalOpen)
+                return;
             motionKey = "";
             expanded = !entering;
             sourceRect = card.box;
@@ -5131,6 +5133,8 @@ FocusScope {
     onPaneActiveChanged: if (!paneActive)
                              outsideRenameAttempt = null
     onExternalModalOpenChanged: if (externalModalOpen) {
+                                    flight.departure = null;
+                                    flight.reset();
                                     outsideRenameAttempt = null;
                                     if (band)
                                         cancelBand();

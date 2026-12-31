@@ -31,6 +31,45 @@ pub struct NavigationHistory {
     cursor: usize,
 }
 impl NavigationHistory {
+    /// Forget a visit by position without navigating. None clears both branches.
+    /// The current position remains the anchor for subsequent navigation.
+    ///
+    /// ```
+    /// use hics_fm_core::{NavigationHistory, Uri};
+    /// let mut history = NavigationHistory::default();
+    /// for path in ["/a", "/b", "/a", "/c"] {
+    ///     history.visit(Uri::from_absolute_bytes(path.as_bytes()).unwrap());
+    /// }
+    /// let current = history.back();
+    /// assert!(!history.forget(Some(2)));
+    /// assert!(history.forget(Some(0)));
+    /// assert_eq!(history.cursor(), 1);
+    /// assert_eq!(history.current(), current.as_ref());
+    /// assert!(history.can_forward());
+    /// assert!(history.forget(None));
+    /// assert!(!history.can_back() && !history.can_forward());
+    /// assert_eq!(history.current(), current.as_ref());
+    /// ```
+    pub fn forget(&mut self, index: Option<usize>) -> bool {
+        if let Some(i) = index {
+            if i >= self.visits.len() || i == self.cursor {
+                return false;
+            }
+            self.visits.remove(i);
+            if i < self.cursor {
+                self.cursor -= 1;
+            }
+        } else {
+            if self.visits.len() < 2 {
+                return false;
+            }
+            self.visits.drain(..self.cursor);
+            self.visits.truncate(1);
+            self.cursor = 0;
+        }
+        true
+    }
+
     /// Maximum retained visits per view.
     ///
     /// ```

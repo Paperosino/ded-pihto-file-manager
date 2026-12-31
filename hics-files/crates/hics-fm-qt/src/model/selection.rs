@@ -209,6 +209,24 @@ impl qobject::FolderModel {
             .to_string(),
         )
     }
+    /// Reject a stale dialog or a pending navigation before editing either branch.
+    pub fn forget_history(mut self: Pin<&mut Self>, index: i32, snapshot: &QString) -> bool {
+        if index < -1
+            || self.rust().busy
+            || self.rust().refreshing
+            || &self.history_json() != snapshot
+        {
+            return false;
+        }
+        if !self.as_mut().rust_mut().history.forget(usize::try_from(index).ok()) {
+            return false;
+        }
+        let history = &self.rust().history;
+        let (back, forward) = (history.can_back(), history.can_forward());
+        self.as_mut().set_can_back(back);
+        self.as_mut().set_can_forward(forward);
+        true
+    }
     /// Seek to a retained visit and start listing it through the normal navigation path.
     pub fn go_history(mut self: Pin<&mut Self>, index: i32) -> bool {
         let Ok(index) = usize::try_from(index) else { return false };
