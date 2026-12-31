@@ -219,7 +219,7 @@
   {"id": "HM-APP-004", "priority": "P1", "status": "met", "sha": "619af62ab409ec647104e3bda4f6c40b24a15406", "evidence": "motion-app-gallery.md"},
   {"id": "HM-APP-005", "priority": "P2", "status": "deferred"},
   {"id": "HM-PRF-001", "priority": "P0", "status": "unassessed"},
-  {"id": "HM-PRF-002", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-PRF-002", "priority": "P0", "status": "partial", "sha": "ce72a92cff3e5f2b4d36d8ec9ffaffad32d01770", "evidence": "motion-prf-cpu.md"},
   {"id": "HM-PRF-003", "priority": "P0", "status": "unassessed"},
   {"id": "HM-PRF-004", "priority": "P0", "status": "unassessed"},
   {"id": "HM-PRF-005", "priority": "P0", "status": "met", "sha": "94f2bdb1f640c4ce3a0c6124772495706480c5bf", "evidence": "motion-prf-surfaces.md"},
