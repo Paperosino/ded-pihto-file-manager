@@ -7,6 +7,8 @@ Item {
     required property MotionHost host
     required property string motionKey
     property Item sourceItem: null
+    property list<MotionAnchor> sourceAnchors
+    property string sourceGeneration: ""
     property Item targetItem: null
     property rect sourceRect: Qt.rect(0, 0, 0, 0)
     property rect targetRect: Qt.rect(0, 0, 0, 0)
@@ -88,10 +90,30 @@ Item {
         return item.mapToItem(null, Qt.rect(0, 0, item.width, item.height))
     }
 
+    // Resolve only after layout. Never fall back to a previous row's
+    // coordinates when the application supplies a model identity.
+    function resolveSource(): rect {
+        if (!sourceGeneration.length && !sourceAnchors.length)
+            return resolve(sourceItem, sourceRect)
+        const missing = Qt.rect(0, 0, 0, 0)
+        let result = missing
+        for (const anchor of sourceAnchors) {
+            if (!anchor || anchor.motionKey !== motionKey || anchor.generation !== sourceGeneration)
+                continue
+            const snapshot = anchor.resolve()
+            if (!snapshot.available || snapshot.window !== host.Window.window)
+                continue
+            if (valid(result))
+                return missing
+            result = snapshot.rect
+        }
+        return result
+    }
+
     function refresh(): void {
         if (!host || host !== stateData.owner || !motionKey.length)
             return
-        const src = resolve(sourceItem, sourceRect)
+        const src = resolveSource()
         const dst = resolve(targetItem, targetRect)
         const goal = expanded ? 1 : 0
         if (!valid(src) || !valid(dst)) {
@@ -125,6 +147,7 @@ Item {
         }
     }
     onExpandedChanged: refresh()
+    onSourceGenerationChanged: if (stateData.owner) reset()
     onMotionKeyChanged: if (stateData.owner) reset()
     onHostChanged: if (stateData.owner && host !== stateData.owner) reset()
     onSourceItemChanged: if (running) refresh()

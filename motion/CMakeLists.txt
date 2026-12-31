@@ -370,3 +370,12 @@ if(HICS_MOTION_TESTS)
     set_tests_properties(MotionQuick.resolution PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionSelectionTests tests/selection.cpp)
+    target_include_directories(MotionSelectionTests PRIVATE src)
+    target_link_libraries(MotionSelectionTests PRIVATE MotionQuick MotionCore Qt6::Test)
+    add_dependencies(MotionSelectionTests MotionQuickplugin)
+    add_test(NAME MotionQuick.selection COMMAND MotionSelectionTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.selection PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
