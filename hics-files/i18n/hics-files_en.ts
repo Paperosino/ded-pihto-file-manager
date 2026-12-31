@@ -6652,6 +6652,47 @@ Details: %2</translation>
             <source>Type</source>
             <translation>Type</translation>
         </message>
+        <message>
+            <source>Repeat folder scan</source>
+            <translation>Repeat folder scan</translation>
+        </message>
+        <message>
+            <source>Scan file names instead</source>
+            <translation>Scan file names instead</translation>
+        </message>
+        <message>
+            <source>Only the first 32 locations are listed.</source>
+            <translation>Only the first 32 locations are listed.</translation>
+        </message>
+        <message>
+            <source>%1: %2</source>
+            <extracomment>%1 explains a gap, %2 is the accessible portion of a relative directory path.</extracomment>
+            <translation>%1: %2</translation>
+        </message>
+        <message>
+            <source>Skipped</source>
+            <translation>Skipped</translation>
+        </message>
+        <message>
+            <source>Excluded by folder settings</source>
+            <translation>Excluded by folder settings</translation>
+        </message>
+        <message>
+            <source>Index entry could not be verified</source>
+            <translation>Index entry could not be verified</translation>
+        </message>
+        <message>
+            <source>Names and metadata only. File contents were not searched.</source>
+            <translation>Names and metadata only. File contents were not searched.</translation>
+        </message>
+        <message>
+            <source>Names only. File contents were not searched.</source>
+            <translation>Names only. File contents were not searched.</translation>
+        </message>
+        <message>
+            <source>Search coverage</source>
+            <translation>Search coverage</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

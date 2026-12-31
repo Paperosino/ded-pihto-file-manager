@@ -32,6 +32,7 @@ mod extractor;
 mod profile;
 pub use extractor::document_process;
 pub use profile::SearchPaths;
+mod coverage;
 mod durable;
 mod recovery;
 use hics_fm_core::{EntryName, Uri};
@@ -72,8 +73,9 @@ struct Snapshot {
     _guard: durable::IndexLock,
 }
 type Stamp = (u64, u64, u64, i64, i64);
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone)]
 struct Scan {
+    coverage: coverage::Coverage,
     entries: usize,
     errors: usize,
     skipped: usize,
@@ -113,7 +115,7 @@ impl Scan {
         }
     }
 
-    fn incomplete(self) -> bool {
+    fn incomplete(&self) -> bool {
         self.limited || self.errors != 0 || self.excluded
     }
 }
@@ -368,6 +370,7 @@ fn walk(
         }
         Ok(())
     };
+    let notes = scan.coverage.clone();
     let walker = WalkBuilder::new(root)
         .sort_by_file_path(move |a, b| scan_order(&priority, a, b))
         .follow_links(false)
@@ -423,6 +426,7 @@ fn walk(
                     || match marker_present(path) {
                         Ok(false) => true,
                         Ok(true) => {
+                            notes.note("excluded", path);
                             if let Some(history) = &markers {
                                 match history.lock() {
                                     Ok(mut pending) if pending.len() < MAX_DOCS => pending.push(
@@ -442,6 +446,7 @@ fn walk(
                                 fatal.store(true, Ordering::Release);
                             }
                             skipped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            notes.note("skipped", path);
                             if error.kind() == std::io::ErrorKind::PermissionDenied {
                                 blocked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                             }
@@ -471,6 +476,9 @@ fn walk(
                 if let Some(io) = error.io_error() {
                     recovery::check(io)?;
                 }
+                if let ignore::Error::WithPath { path, .. } = &error {
+                    scan.coverage.note("skipped", path);
+                }
                 scan.skip(error.io_error());
                 continue;
             },
@@ -479,6 +487,7 @@ fn walk(
             Ok(meta) => meta,
             Err(error) => {
                 recovery::check(&error)?;
+                scan.coverage.note("skipped", entry.path().parent().unwrap_or(root));
                 scan.skip(Some(&error));
                 continue;
             },
@@ -538,7 +547,11 @@ fn visible(root: &fs::File, relative: &Path, listing: &Listing) -> bool {
     }) else {
         return false;
     };
-    hics_fm_backend_local::linux::check_readable(&fs::File::from(fd), listing.directory).is_ok()
+    let file = fs::File::from(fd);
+    file.metadata().is_ok_and(|m| {
+        (m.dev(), m.ino(), m.len(), m.is_dir())
+            == (listing.device, listing.inode, listing.size, listing.directory)
+    }) && hics_fm_backend_local::linux::check_readable(&file, listing.directory).is_ok()
 }
 
 // With no positive posting list, evaluate exclusions on the bounded walker.
@@ -963,6 +976,7 @@ mod tests {
             assert_eq!(report["partial"], true);
             assert_eq!(report["skipped"], 1);
             assert_eq!(report["denied"], 1);
+            assert_eq!(report["coverage"], json!([{"reason":"skipped","folder":"3"}]));
             let rows = report["rows"].as_array().ok_or("rows")?;
             assert_eq!(rows.len(), 9);
             assert!(
@@ -1235,7 +1249,10 @@ mod tests {
         assert_eq!(a["partial"], false);
         assert_eq!(a["rows"].as_array().map(Vec::len), Some(1));
         assert_eq!(a["rows"], query("АРТаЛ", false)?["rows"]);
-        assert_eq!(query("кв", true)?["reused"], true);
+        let warm = query("кв", true)?;
+        assert_eq!(warm["reused"], true);
+        assert_eq!(a["coverage"], json!([{"folder":"private","reason":"excluded"}]));
+        assert_eq!(warm["coverage"], a["coverage"]);
         fs::write(root.join(".gitignore"), "ignored/\nsub/\n")?;
         assert_eq!(query("кв", true)?["rows"], json!([]));
         fs::write(root.join(".gitignore"), "ignored/\n")?;

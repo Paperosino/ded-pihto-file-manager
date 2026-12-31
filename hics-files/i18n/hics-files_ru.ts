@@ -6691,6 +6691,47 @@ Details: %2</source>
             <source>Type</source>
             <translation>Тип</translation>
         </message>
+        <message>
+            <source>Repeat folder scan</source>
+            <translation>Повторить обход папок</translation>
+        </message>
+        <message>
+            <source>Scan file names instead</source>
+            <translation>Искать по именам файлов</translation>
+        </message>
+        <message>
+            <source>Only the first 32 locations are listed.</source>
+            <translation>Показаны только первые 32 расположения.</translation>
+        </message>
+        <message>
+            <source>%1: %2</source>
+            <extracomment>%1 explains a gap, %2 is the accessible portion of a relative directory path.</extracomment>
+            <translation>%1: %2</translation>
+        </message>
+        <message>
+            <source>Skipped</source>
+            <translation>Пропущено</translation>
+        </message>
+        <message>
+            <source>Excluded by folder settings</source>
+            <translation>Исключено настройками папки</translation>
+        </message>
+        <message>
+            <source>Index entry could not be verified</source>
+            <translation>Не удалось подтвердить запись индекса</translation>
+        </message>
+        <message>
+            <source>Names and metadata only. File contents were not searched.</source>
+            <translation>Поиск по именам и метаданным. Содержимое файлов не проверялось.</translation>
+        </message>
+        <message>
+            <source>Names only. File contents were not searched.</source>
+            <translation>Поиск только по именам. Содержимое файлов не проверялось.</translation>
+        </message>
+        <message>
+            <source>Search coverage</source>
+            <translation>Область поиска</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

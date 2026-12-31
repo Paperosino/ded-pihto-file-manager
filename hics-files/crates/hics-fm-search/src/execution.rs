@@ -124,6 +124,7 @@ pub(super) fn run(
                 {
                     rows.push((p.to_owned(), listing_hit(p, &listing)?));
                 } else {
+                    scan.coverage.note("stale", p.parent().unwrap_or(root));
                     scan.errors += 1;
                 }
                 continue;
@@ -150,11 +151,13 @@ pub(super) fn run(
                 if key != durable::file_key(m.dev(), m.ino())
                     || expected != serde_json::to_vec(&stamp(&m))?
                 {
+                    scan.coverage.note("stale", p.parent().unwrap_or(root));
                     scan.errors += 1;
                     continue;
                 }
                 let relative = p.strip_prefix(root)?;
                 let Some(file) = content::open(root_fd, relative, &m) else {
+                    scan.coverage.note("stale", p.parent().unwrap_or(root));
                     scan.errors += 1;
                     continue;
                 };
@@ -169,11 +172,13 @@ pub(super) fn run(
                 }
                 rows.push((path, row));
             } else {
+                scan.coverage.note("stale", p.parent().unwrap_or(root));
                 scan.errors += 1;
             }
         }
     } else {
         let mut hidden = 0;
+        let notes = coverage::Coverage::default();
         scan = walk(None, root, respect, &cancel, None, 32, |p, m, _| {
             if p == root {
                 return Ok(true);
@@ -183,6 +188,7 @@ pub(super) fn run(
                     Ok(value) => value,
                     Err(SearchError::Io(error)) => {
                         recovery::check(&error)?;
+                        notes.note("skipped", p.parent().unwrap_or(root));
                         hidden += 1;
                         return Ok(true);
                     },
@@ -198,12 +204,16 @@ pub(super) fn run(
                 if visible(root_fd, p.strip_prefix(root)?, &Listing::from(m)) {
                     rows.push((p.to_owned(), hit(p, m)?));
                 } else {
+                    notes.note("skipped", p.parent().unwrap_or(root));
                     hidden += 1;
                 }
             }
             Ok(true)
         })?;
         scan.errors += hidden;
+        for (reason, path) in notes.entries() {
+            scan.coverage.note(reason, &path);
+        }
     }
     selection.verify()?;
     if !full {
@@ -228,6 +238,8 @@ pub(super) fn run(
         hits.push(row);
     }
     let mut report = json!({"partial":base.is_none() || scan.incomplete(),"scanIncomplete":scan.incomplete(),"errors":scan.errors,"skipped":scan.skipped,"denied":scan.denied,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full});
+    report["coverage"] = scan.coverage.report(&selection)?;
+    report["nameOnly"] = Json::Bool(!full && conditions.is_none());
     report["rows"] = Json::Array(hits);
     if !full && base.is_some() && negative.is_empty() && bytes.is_none() {
         provider::supplement(root, text, &mut report, &cancel);

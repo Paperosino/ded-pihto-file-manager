@@ -523,14 +523,13 @@ fn build(
                 .searcher()
                 .num_docs(),
         )? + 1;
-        return Ok((
-            index,
-            Scan { entries: record.entries, ..Scan::default() },
-            mount,
-            true,
-            0,
-            refreshed,
-        ));
+        let scan = Scan { entries: record.entries, ..Scan::default() };
+        for raw in record.markers.iter().take(32) {
+            if let Some(folder) = Path::new(std::ffi::OsStr::from_bytes(raw)).parent() {
+                scan.coverage.note("excluded", folder);
+            }
+        }
+        return Ok((index, scan, mount, true, 0, refreshed));
     }
     let resumed = record.entries;
     let cursor = record.cursor.take().map(|v| PathBuf::from(std::ffi::OsString::from_vec(v)));

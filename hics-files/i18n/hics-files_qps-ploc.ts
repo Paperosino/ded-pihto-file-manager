@@ -6691,6 +6691,47 @@ Details: %2</source>
             <source>Type</source>
             <translation>Ĥíĉš Fíĺéš: Ţýṕé·</translation>
         </message>
+        <message>
+            <source>Repeat folder scan</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕéáţ ƒóĺđéŕ šĉáń······</translation>
+        </message>
+        <message>
+            <source>Scan file names instead</source>
+            <translation>Ĥíĉš Fíĺéš: Šĉáń ƒíĺé ńáméš íńšţéáđ········</translation>
+        </message>
+        <message>
+            <source>Only the first 32 locations are listed.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥé ƒíŕšţ 32 ĺóĉáţíóńš áŕé ĺíšţéđ.·············</translation>
+        </message>
+        <message>
+            <source>%1: %2</source>
+            <extracomment>%1 explains a gap, %2 is the accessible portion of a relative directory path.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1: %2··</translation>
+        </message>
+        <message>
+            <source>Skipped</source>
+            <translation>Ĥíĉš Fíĺéš: Šķíṕṕéđ··</translation>
+        </message>
+        <message>
+            <source>Excluded by folder settings</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđéđ ƀý ƒóĺđéŕ šéţţíńĝš·········</translation>
+        </message>
+        <message>
+            <source>Index entry could not be verified</source>
+            <translation>Ĥíĉš Fíĺéš: Íńđéẋ éńţŕý ĉóúĺđ ńóţ ƀé ṽéŕíƒíéđ···········</translation>
+        </message>
+        <message>
+            <source>Names and metadata only. File contents were not searched.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńáméš áńđ méţáđáţá óńĺý. Ƒíĺé ĉóńţéńţš ŵéŕé ńóţ šéáŕĉĥéđ.···················</translation>
+        </message>
+        <message>
+            <source>Names only. File contents were not searched.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńáméš óńĺý. Ƒíĺé ĉóńţéńţš ŵéŕé ńóţ šéáŕĉĥéđ.···············</translation>
+        </message>
+        <message>
+            <source>Search coverage</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĉóṽéŕáĝé·····</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

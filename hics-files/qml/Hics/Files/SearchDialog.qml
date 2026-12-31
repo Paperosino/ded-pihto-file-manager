@@ -293,6 +293,7 @@ Dialog {
             search.idle();
     }
     onClosed: {
+        coverageDialog.close();
         builder.close();
         definitions.close();
         branchMode = false;
@@ -333,6 +334,98 @@ Dialog {
         radius: Theme.radiusLarge
         color: Theme.surfaceContainerHigh
         border.color: Theme.outline
+    }
+    Dialog {
+        id: coverageDialog
+        function retry() {
+            close();
+            if (dialog.fullText) {
+                dialog.byContent = false;
+                input.text = input.text.trim().replace(/^content:/, "");
+            }
+            dialog.walk = true;
+            dialog.restart();
+            dialog.submit();
+        }
+        onClosed: if (dialog.visible)
+                      input.forceActiveFocus()
+        objectName: "coverageDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(dialog.width, Theme.space2XL * 21)
+        height: Math.min(dialog.height, Theme.space2XL * 15)
+        padding: Theme.spaceM
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            radius: Theme.radiusLarge
+            color: Theme.surfaceContainerHigh
+            border.color: Theme.outline
+            border.width: 1
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceS
+            RowLayout {
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Search coverage")
+                    color: Theme.onSurface
+                    font.pixelSize: Theme.fontNormal
+                    wrapMode: Text.Wrap
+                }
+                ToolbarButton {
+                    onClicked: coverageDialog.close()
+                    text: qsTr("Close")
+                    symbol: "close"
+                }
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+                clip: true
+                Label {
+                    objectName: "coverageExplanation"
+                    width: parent.width
+                    color: Theme.onSurface
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAnywhere
+                    text: {
+                        if (!coverageDialog.visible)
+                            return "";
+                        const lines = [Format.displayPath(dialog.queryRoot)];
+                        const report = dialog.report;
+                        lines.push(report.content ? qsTr("Indexed document text only. Skipped files are not searched.") :
+                                   report.nameOnly ? qsTr("Names only. File contents were not searched.") :
+                                   qsTr("Names and metadata only. File contents were not searched."));
+                        if (report.indexUnavailable)
+                            lines.push(qsTr("Index unavailable. Showing results from a folder scan."));
+                        if (report.scanIncomplete)
+                            lines.push(incompleteStatus.text);
+                        const notes = report.coverage || [];
+                        for (const note of notes) {
+                            const reason = note.reason === "stale" ? qsTr("Index entry could not be verified") :
+                                           note.reason === "excluded" ? qsTr("Excluded by folder settings") : qsTr("Skipped");
+                            //: %1 explains a gap, %2 is the accessible portion of a relative directory path.
+                            lines.push(Format.pair(qsTr("%1: %2"), reason, Format.displayPath(note.folder)));
+                        }
+                        if (notes.length >= 32)
+                            lines.push(qsTr("Only the first 32 locations are listed."));
+                        return lines.join("\n\n");
+                    }
+                }
+            }
+            ToolbarButton {
+                onClicked: coverageDialog.retry()
+                objectName: "repeatCoverageWalk"
+                Layout.fillWidth: true
+                text: dialog.fullText ? qsTr("Scan file names instead") : qsTr("Repeat folder scan")
+                enabled: !search.busy && !dialog.report.rootUnavailable && !dialog.report.excluded
+                symbol: "refresh"
+                wrapText: true
+            }
+        }
     }
     Dialog {
         id: builder
@@ -692,6 +785,14 @@ Dialog {
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
+                onClicked: coverageDialog.open()
+                objectName: "showSearchCoverage"
+                visible: !search.busy && !debounce.running && input.text.trim().length > 0 &&
+                         (!!dialog.report.scanIncomplete || !!dialog.report.indexUnavailable || !!dialog.report.coverage?.length)
+                text: qsTr("Search coverage")
+                symbol: "info"
+            }
+            ToolbarButton {
                 onClicked: builder.open()
                 objectName: "searchConditions"
                 text: qsTr("Conditions")
@@ -862,6 +963,7 @@ Dialog {
                                             !dialog.report.cleanupFailed)
             text: dialog.report.cleanupFailed ? qsTr(
                                                     "Indexing is off. The old index could not be deleted.") :
+                                                dialog.report.nameOnly === false && !dialog.report.content ? qsTr("Names and metadata only. File contents were not searched.") :
                                                 dialog.report.indexUnavailable ? qsTr(
                                                                                      "Index unavailable. Showing results from a folder scan.") :
                                                                                  qsTr("Searching by name without the index. Results may be incomplete.")
@@ -945,6 +1047,7 @@ Dialog {
             color: Theme.onSurfaceVariant
         }
         Label {
+            id: incompleteStatus
             Layout.fillWidth: true
             visible: !!dialog.report.scanIncomplete || !!dialog.report.rootUnavailable || !
                      !dialog.report.invalidQuery
@@ -1324,7 +1427,7 @@ Dialog {
                 anchors.fill: parent
                 visible: !!dialog.report.rows && !dialog.report.rootUnavailable &&
                          !dialog.report.invalidQuery && !dialog.report.scanIncomplete &&
-                         !results.count && !search.busy
+                         !results.count && !search.busy && !dialog.report.coverage?.length
                 reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) :
                                             dialog.report.needsIndex ? qsTr(
                                                                            "Enable indexing in settings to search file contents.") :
