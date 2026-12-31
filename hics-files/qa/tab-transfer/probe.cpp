@@ -31,7 +31,7 @@ Qt::DropAction QDrag::exec(Qt::DropActions actions, Qt::DropAction preferred) {
         types.size() != 1 || !types.first().startsWith("application/x-hics-tab-v1-") ||
         mimeData()->data(types.first()) != uri + "\r\n")
         fail("wrong tab URI offer");
-    publish("offer", types.first().toLatin1());
+    publish(qgetenv("HICS_ROLE") == "source" ? "offer" : "return-offer", types.first().toLatin1());
     return Qt::CopyAction;
 }
 static QQuickItem *visible(QQuickItem *root, const QString &name) {
@@ -57,31 +57,20 @@ static void run() {
                 model->property("totalCount").toInt() < 1) continue;
             auto *bar = visible(w->contentItem(), "locationTabBar");
             const auto count = bar ? bar->property("count").toInt() : 1;
-            if (qgetenv("HICS_ROLE") == "source") {
-                if (step == 0) {
-                    if (!QFile::exists(path("ready"))) return;
-                    QTest::keyClick(w, Qt::Key_T, Qt::ControlModifier);
-                } else if (step == 1) {
-                    auto *item = visible(w->contentItem(), "locationTab1");
-                    if (!item || !item->isVisible()) return;
-                    auto at = item->mapToScene(item->boundingRect().center()).toPoint();
-                    QTest::mouseMove(w, at);
-                    QTest::mousePress(w, Qt::LeftButton, Qt::NoModifier, at);
-                    QTest::mouseMove(w, at + QPoint(0, 30));
-                    QTest::mouseMove(w, at + QPoint(0, 170));
-                    QTest::mouseRelease(w, Qt::LeftButton, Qt::NoModifier, at + QPoint(0, 170));
-                } else {
-                    if (!QFile::exists(path("accepted"))) return;
-                    if (count != 2 || offered != 1 || w->property("activeTab").toInt() != 1)
-                        fail("source tab was moved or closed");
-                    timer->stop();
-                    qApp->quit();
-                }
-            } else if (step == 0) {
-                publish("ready", "ok");
-            } else if (step == 1) {
-                QFile offer(path("offer"));
-                if (!offer.open(QIODevice::ReadOnly)) return;
+            auto drag = [&] {
+                auto *item = visible(w->contentItem(), "locationTab1");
+                if (!item || !item->isVisible()) return false;
+                auto at = item->mapToScene(item->boundingRect().center()).toPoint();
+                QTest::mouseMove(w, at);
+                QTest::mousePress(w, Qt::LeftButton, Qt::NoModifier, at);
+                QTest::mouseMove(w, at + QPoint(0, 30));
+                QTest::mouseMove(w, at + QPoint(0, 170));
+                QTest::mouseRelease(w, Qt::LeftButton, Qt::NoModifier, at + QPoint(0, 170));
+                return true;
+            };
+            auto receive = [&](const char *name) {
+                QFile offer(path(name));
+                if (!offer.open(QIODevice::ReadOnly)) return false;
                 QMimeData mime;
                 mime.setData(QString::fromLatin1(offer.readAll()), "untrusted");
                 const QPointF pos(w->width()/2, w->height()/2);
@@ -98,13 +87,47 @@ static void run() {
                 QDropEvent drop(pos, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
                 QCoreApplication::sendEvent(w, &drop);
                 if (!drop.isAccepted()) fail("drop rejected");
-            } else {
+                return true;
+            };
+            if (qgetenv("HICS_ROLE") == "source") {
+                if (step == 0) {
+                    if (!QFile::exists(path("ready"))) return;
+                    QTest::keyClick(w, Qt::Key_T, Qt::ControlModifier);
+                } else if (step == 1) {
+                    if (!drag()) return;
+                } else if (step == 2) {
+                    if (!QFile::exists(path("accepted"))) return;
+                    if (count != 2 || offered != 1 || w->property("activeTab").toInt() != 1)
+                        fail("source tab was moved or closed");
+                    if (!receive("return-offer")) return;
+                } else if (step == 3) {
+                    if (count != 3 || w->property("activeTab").toInt() != 2) return;
+                    publish("returned", "ok");
+                } else {
+                    if (!QFile::exists(path("receiver-exited"))) return;
+                    auto *marker = visible(w->contentItem(), "tabMotionMarker");
+                    if (!marker || bar->property("dropIndex").toInt() != -1 ||
+                        count != 3 || w->property("activeTab").toInt() != 2)
+                        fail("source lost the returned tab or kept drag feedback");
+                    if (!w->grabWindow().save(path("returned.png"))) fail("missing return frame");
+                    timer->stop();
+                    qApp->quit();
+                }
+            } else if (step == 0) {
+                publish("ready", "ok");
+            } else if (step == 1) {
+                if (!receive("offer")) return;
+            } else if (step == 2) {
                 if (w->property("activeTab").toInt() != 1) return;
                 auto location = model->property("location").toString();
                 if (location.startsWith("file:")) location = QUrl(location).toLocalFile();
                 if (count != 2 || location != path("source/home")) fail("wrong target");
                 if (!w->grabWindow().save(path("transfer.png"))) fail("missing screenshot");
+                if (!drag()) return;
                 publish("accepted", "ok");
+            } else {
+                if (!QFile::exists(path("returned"))) return;
+                if (offered != 1 || count != 2) fail("return changed sender");
                 timer->stop();
                 qApp->quit();
             }

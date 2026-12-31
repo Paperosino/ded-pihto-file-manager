@@ -20,6 +20,10 @@ if [[ ${3:-} == folder-source ]]; then
     cp qml/Hics/Files/{QuickView,FileView}.qml "$base/"
     mkdir "$base/home/folder" "$base/home/empty"
     touch "$base/home/folder/a" "$base/home/folder/b"
+elif [[ ${3:-} == tabs-motion ]]; then
+    probe=qa/keyboard/tabs-motion.cpp
+    options+=(QT_FORCE_STDERR_LOGGING=1)
+    touch "$base/home/a"
 elif [[ ${3:-} == search-motion ]]; then
     probe=qa/keyboard/search-motion.cpp
     options+=(QT_FORCE_STDERR_LOGGING=1)
@@ -86,6 +90,7 @@ if [[ ${3:-} == navigation-source || ${3:-} == navigation ]]; then
     bash qa/keyboard/check-tab-recovery.sh "$base"
 fi
 case ${3:-} in
+    tabs-motion) grep -Fx "PASS tabs motion open cancel drag reorder close restore" "$base/preview.log" ;;
     search-motion) grep -Fx "PASS search motion filters results clear queued close reopen" "$base/preview.log" ;;
     views-motion) grep -Fx "PASS views motion five projections sorting zoom focus" "$base/preview.log" ;;
     menu-motion) grep -Fx "PASS menu motion pointer key list grid multi disabled rename" "$base/preview.log" ;;

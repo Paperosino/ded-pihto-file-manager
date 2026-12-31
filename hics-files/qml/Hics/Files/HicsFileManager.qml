@@ -5394,9 +5394,48 @@ ApplicationWindow {
                                          window.previousTab()
                                      else
                                          window.nextTab()
+                // The strip survives Repeater resets and nested native drag loops.
+                // Keep geometry local to this window, never retain a foreign item.
+                property int dropIndex: -1
+                readonly property int markerIndex: dropIndex < 0 ? window.activeTab : dropIndex
+                readonly property HM.MotionValue markerPosition: HM.MotionValue {
+                    profile: HM.MotionProfile.Compact
+                    readonly property real center: Math.max(0, Math.min(1, (tabBar.markerIndex + 0.5)
+                                                                         / Math.max(1, tabBar.count)))
+                    target: tabBar.mirrored ? 1 - center : center
+                }
+                readonly property HM.MotionValue markerWidth: HM.MotionValue {
+                    profile: HM.MotionProfile.Compact
+                    target: tabBar.visible && tabBar.count > 1 ? 1 / tabBar.count : 0
+                }
+                Component.onCompleted: {
+                    windowMotionStage.track(markerPosition);
+                    windowMotionStage.track(markerWidth);
+                }
                 background: Rectangle {
                     radius: Theme.radiusMedium
                     color: Theme.surfaceContainerLow
+                    Item {
+                        parent: tabBar
+                        anchors.fill: parent
+                        enabled: false
+                        clip: true
+                        z: 2
+                        Rectangle {
+                            objectName: "tabMotionMarker"
+                            readonly property real pitch: Math.max(tabBar.height * 2 + tabBar.spacing,
+                                (tabBar.availableWidth + tabBar.spacing) / Math.max(1, tabBar.count))
+                            width: Math.max(0, pitch * tabBar.count * tabBar.markerWidth.value
+                                            - tabBar.spacing - 2 * Theme.spaceM)
+                            height: Theme.focusStrokeWidth
+                            radius: height / 2
+                            color: Theme.primary
+                            x: tabBar.leftPadding + tabBar.markerPosition.value * tabBar.count * pitch
+                               - (tabBar.spacing + width) / 2 - (tabBar.contentItem.contentX ?? 0)
+                               + (tabBar.contentItem.originX ?? 0)
+                            anchors.bottom: parent.bottom
+                        }
+                    }
                 }
                 spacing: Theme.spaceXS
                 objectName: "locationTabBar"
@@ -5477,6 +5516,14 @@ ApplicationWindow {
                             onTapped: window.arrangeTabs("close", locationTab.index)
                             acceptedButtons: Qt.MiddleButton
                         }
+                        Shortcut {
+                            sequence: "Escape"
+                            enabled: tabDrag.active && !tabDrag.exported && !tabDrag.cancelled
+                            onActivated: {
+                                tabDrag.cancelled = true;
+                                tabBar.dropIndex = -1;
+                            }
+                        }
                         DragHandler {
                             id: tabDrag
                             parent: locationTab.contentItem
@@ -5488,10 +5535,12 @@ ApplicationWindow {
                                 if (!active || cancelled || exported || !pressedUri.length)
                                     return;
                                 const pt = tabBar.mapFromItem(null, centroid.scenePosition);
+                                tabBar.dropIndex = destination(pt);
                                 // Allow vertical overshoot while reordering nearby tabs.
                                 if (pt.x >= 0 && pt.x <= tabBar.width && pt.y >= -tabBar.height
                                         * 1.5 && pt.y <= tabBar.height * 2.5)
                                     return;
+                                tabBar.dropIndex = -1;
                                 exported = true;
                                 // A native drag dispatches a nested event loop. Never
                                 // reorder on release or reference the delegate afterwards.
@@ -5505,8 +5554,18 @@ ApplicationWindow {
                             }
                             onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
                                                    startTransfer()
-                            onCanceled: cancelled = true
+                            function destination(point) {
+                                const last = window.tabLocations.length - 1;
+                                const over = Math.max(0, Math.min(last, Math.floor(point.x
+                                             * (last + 1) / Math.max(1, tabBar.width))));
+                                return tabBar.mirrored ? last - over : over;
+                            }
+                            onCanceled: {
+                                cancelled = true;
+                                tabBar.dropIndex = -1;
+                            }
                             onActiveChanged: {
+                                tabBar.dropIndex = -1;
                                 if (active) {
                                     cancelled = false;
                                     exported = false;
@@ -5518,10 +5577,7 @@ ApplicationWindow {
                                 if (cancelled || exported)
                                     return;
                                 const point = tabBar.mapFromItem(null, centroid.scenePosition);
-                                const last = window.tabLocations.length - 1;
-                                const over = Math.max(0, Math.min(last, Math.floor(point.x * (last
-                                                                                              + 1) / tabBar.width)));
-                                const dest = tabBar.mirrored ? last - over : over;
+                                const dest = destination(point);
                                 // A short overshoot still reorders locally. Explain how to export.
                                 if (point.y < 0 || point.y > tabBar.height || point.x < 0
                                         || point.x > tabBar.width)

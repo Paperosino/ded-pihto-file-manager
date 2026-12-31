@@ -2,6 +2,7 @@
 from contextlib import ExitStack
 import os
 from pathlib import Path
+import re
 import select
 import subprocess as sp
 import sys
@@ -18,8 +19,9 @@ QT = FIX / "hics-qt-wayland-v2-6.12.1/runtime"
 LABWC = Path(os.environ.get("HICS_TAB_LABWC", str(LAB / "labwc-build/labwc")))
 MODE = os.environ.get("HICS_TAB_MODE", "fallback")
 KEYS = MODE == "keyboard"
-if MODE not in ("native", "fallback", "keyboard"):
-    raise SystemExit("HICS_TAB_MODE must be native, fallback or keyboard")
+LOSS = MODE == "receiver-loss"
+if not LOSS and MODE not in ("native", "fallback", "keyboard"):
+    raise SystemExit("HICS_TAB_MODE must be native, fallback, keyboard or receiver-loss")
 
 
 def stop(proc):
@@ -30,6 +32,18 @@ def stop(proc):
         except sp.TimeoutExpired:
             proc.kill()
             proc.wait()
+
+
+def build_pointer(run, env):
+    src = ROOT / "tooling/filename-paste-policy/virtual-pointer"
+    xml = src / "wlr-virtual-pointer-unstable-v1.xml"
+    for mode, name in (("client-header", "virtual-pointer.h"),
+                       ("private-code", "virtual-pointer-protocol.c")):
+        sp.run(["wayland-scanner", mode, xml, run / name], env=env, check=True, timeout=10)
+    binary = run / "virtual-pointer"
+    sp.run(["cc", "-I", run, src / "virtual-pointer.c", run / "virtual-pointer-protocol.c",
+            "-o", binary, "-lwayland-client"], env=env, check=True, timeout=30)
+    return binary
 
 
 def build_keyboard(run, env):
@@ -135,7 +149,7 @@ def main(binary, output):
         wait_for(run / "wayland-0")
         env["WAYLAND_DISPLAY"] = "wayland-0"
         kind = "virtual-keyboard" if KEYS else "virtual-pointer"
-        executable = build_keyboard(run, env) if KEYS else FIX / "native-v2-tools" / kind / kind
+        executable = build_keyboard(run, env) if KEYS else build_pointer(run, env)
         device = launch(kind, [executable], True,
                         TMPDIR=str(FIX / "tmp" if KEYS else run))
         if not select.select([device.stdout], [], [], 5)[0] or device.stdout.readline().strip() != b"ready":
@@ -159,6 +173,7 @@ def main(binary, output):
                    XDG_CONFIG_HOME=str(profile / "config"), XDG_CACHE_HOME=str(profile / "cache"),
                    XDG_DATA_HOME=str(profile / "data"), XDG_STATE_HOME=str(profile / "state"),
                    HICS_HANDOFF=str(output),
+                   HICS_TAB_LOSS="1" if LOSS else "0",
                    HICS_TAB_KEYS="1" if KEYS else "0", LANG="en_US.UTF-8" if KEYS else env["LANG"],
                    QT_QPA_PLATFORM="wayland", QT_QUICK_BACKEND="software",
                    QT_WAYLAND_DISABLE_WINDOWDECORATION="1", LD_PRELOAD=str(probe),
@@ -173,10 +188,37 @@ def main(binary, output):
             send("button 272 1")
             for dx, dy in [(x, y + 30), (x, y + 170), (1100, 360), (1110, 365)]:
                 send(f"move {dx} {dy}")
+            if LOSS:
+                # Close our receiver only after Wayland has routed the live offer.
+                deadline = time.monotonic() + 8
+                while True:
+                    trace = (output / "target.log").read_bytes()
+                    if (b"application/x-hics-tab-v1-" in trace
+                            and re.search(rb"wl_data_device#\d+\.enter\(", trace)):
+                        break
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("tab did not reach target")
+                    time.sleep(.04)
+                (output / "close-receiver").touch()
+                if children["target"].wait(timeout=8):
+                    raise RuntimeError("receiver exit failed")
             send("button 272 0")
+            if LOSS:
+                (output / "released").touch()
         for role in ("target", "source"):
             if children[role].wait(timeout=15):
                 raise RuntimeError(role + " failed")
+        if LOSS:
+            trace = (output / "source.log").read_bytes()
+            drag = re.search(rb"get_xdg_toplevel_drag\(new id (xdg_toplevel_drag_v1#\d+),", trace)
+            if (not drag or drag[1] + b".attach(" not in trace or drag[1] + b".destroy(" not in trace
+                    or b".start_drag(" not in trace or not (output / "retained").is_file()
+                    or not (output / "origin.png").stat().st_size
+                    or (output / "source/home/marker #1").read_text() != "source"
+                    or list((output / "target/home").iterdir()) != [output / "target/home/other"]):
+                raise RuntimeError("incomplete receiver loss evidence")
+            print("PASS Wayland receiver closed during drag, preview destroyed and origin retained")
+            return
         for artifact in ("accepted", "retained", "transfer.png", "origin.png"):
             if not (output / artifact).stat().st_size:
                 raise RuntimeError(artifact)

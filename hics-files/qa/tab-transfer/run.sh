@@ -28,9 +28,11 @@ receiver=$!
 launch source "$2" &
 sender=$!
 wait "$receiver"
+touch "$base/receiver-exited"
 wait "$sender"
 ' _ "$base" "$binary"
 test ! -e "$base/target/home/marker #1"
 test "$(cat "$base/source/home/marker #1")" = source
 test -s "$base/transfer.png"
+test -s "$base/returned.png"
 printf 'PASS tab drag: two instances, URI transfer, origin retained, no file mutation\n'

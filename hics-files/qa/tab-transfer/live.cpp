@@ -142,6 +142,28 @@ static void observe() {
                 else publish("receiver");
                 return;
             }
+            if (qgetenv("HICS_TAB_LOSS") == "1") {
+                if (!source && QFile::exists(path("close-receiver"))) {
+                    if (count != 1 || location != qEnvironmentVariable("HOME"))
+                        qFatal("receiver changed before release");
+                    timer->stop();
+                    qApp->quit();
+                    return;
+                }
+                if (source && QFile::exists(path("released"))) {
+                    if (count != 2 || w->property("activeTab").toInt() != 1 ||
+                        location != path("source/home"))
+                        qFatal("origin changed after receiver exit");
+                    if (bar->property("dropIndex").toInt() != -1) return;
+                    for (auto *other : QGuiApplication::allWindows())
+                        if (other != w && other->isVisible()) return;
+                    if (!w->grabWindow().save(path("origin.png"))) qFatal("missing origin");
+                    publish("retained");
+                    timer->stop();
+                    qApp->quit();
+                    return;
+                }
+            }
             if (count != 2 || w->property("activeTab").toInt() != 1 ||
                 location != path("source/home")) continue;
             if (source && !QFile::exists(path("accepted"))) {
