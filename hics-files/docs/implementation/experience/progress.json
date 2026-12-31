@@ -233,7 +233,7 @@
   {"id": "HM-TST-005", "priority": "P0", "status": "met", "sha": "c00943aae320f46bd7ba162ac94af17ca136b53c", "evidence": "motion-lab-frames.md"},
   {"id": "HM-TST-006", "priority": "P0", "status": "met", "sha": "2b9caae7ba2a10676dc2864d3232556b33fa6da5", "evidence": "motion-lab-controls.md"},
   {"id": "HM-TST-007", "priority": "P0", "status": "met", "sha": "3b61b2d6834a764c6d97089a31f45407041caa3c", "evidence": "motion-lab-variants.md"},
-  {"id": "HM-TST-008", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-TST-008", "priority": "P0", "status": "met", "sha": "dc6032dd9a19945aaf2cf6e7c4d19b27b90ee760", "evidence": "motion-lab-protocol.md"},
   {"id": "HM-TST-009", "priority": "P1", "status": "unassessed"},
   {"id": "HM-TST-010", "priority": "P1", "status": "unassessed"}
 ]
