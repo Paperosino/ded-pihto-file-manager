@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from view_profile import decline_telemetry
+from view_profile import decline_telemetry, motion_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,7 +38,7 @@ def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False
         opengl=False, expected=None):
     with tempfile.TemporaryDirectory() as tmp:
         decline_telemetry(tmp)
-        env = dict(HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, TMPDIR=tmp,
+        env = dict(**motion_environment(), HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, TMPDIR=tmp,
                    QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                    BENCH_ROWS=str(count), BENCH_SECONDS=str(seconds))
         for name in ("DATA", "CACHE", "CONFIG", "STATE"):

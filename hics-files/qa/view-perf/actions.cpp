@@ -1,3 +1,4 @@
+#include "motion_mode.h"
 // QTest drives the actual window. Check the synchronized scene, then time
 // the corresponding swap. Never attribute a queued older frame to a new key.
 #include <QAbstractItemModel>
@@ -273,6 +274,9 @@ class Actions final : public QObject {
             return;
         }
         if (stage == Done) {
+            // QTest can deliver nested frames before the outer key handler returns.
+            if (times.contains("rows"))
+                return;
             times.insert("rows", count);
             fprintf(stdout, "%s\n", QJsonDocument(times).toJson(QJsonDocument::Compact).constData());
             QCoreApplication::quit();
@@ -281,6 +285,7 @@ class Actions final : public QObject {
     }
     bool eventFilter(QObject *obj, QEvent *event) override {
         if (!window && event->type() == QEvent::Show && (window = qobject_cast<QQuickWindow *>(obj))) {
+            checkMotionMode(window);
             connect(
                 window, &QQuickWindow::afterSynchronizing, this,
                 [this] { synchronized.store(ready() ? int(stage) : -1); }, Qt::DirectConnection);

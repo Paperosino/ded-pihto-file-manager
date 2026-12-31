@@ -1,3 +1,4 @@
+#include "motion_mode.h"
 // External observer. Only the resident application's QML launches new windows.
 #include "frame_content.h"
 #include <QGuiApplication>
@@ -63,6 +64,7 @@ class Probe final : public QObject {
     bool eventFilter(QObject *obj, QEvent *event) override {
         if (window || event->type() != QEvent::Show || !(window = qobject_cast<QQuickWindow*>(obj)))
             return false;
+        checkMotionMode(window);
         if (qEnvironmentVariableIsSet("FM_COLD_CACHE") && qEnvironmentVariableIsSet("HICS_FM_VIEW_STORE_FILE")) {
             auto *folder = window->property("folder").value<QObject*>();
             if (!folder) qFatal("missing window folder at show");

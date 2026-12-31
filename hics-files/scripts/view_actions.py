@@ -7,7 +7,7 @@ import statistics
 import subprocess
 import tempfile
 
-from view_profile import decline_telemetry
+from view_profile import decline_telemetry, motion_environment, prepare_name_order
 from view_budgets import ACTIONS, SPEC, inventory
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,7 +61,8 @@ def measure(binary, runs):
             for _ in range(runs):
                 with tempfile.TemporaryDirectory(dir=work) as profile:
                     decline_telemetry(profile)
-                    env = dict(HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=profile,
+                    prepare_name_order(Path(profile) / "CONFIG")
+                    env = dict(**motion_environment(), HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=profile,
                                TMPDIR=profile, ACTION_ROWS=str(size), LD_PRELOAD=str(probe),
                                QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
                     for name in ("DATA", "CACHE", "CONFIG", "STATE"):

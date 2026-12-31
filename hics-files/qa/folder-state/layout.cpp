@@ -1,3 +1,4 @@
+#include "../view-perf/motion_mode.h"
 #include <QElapsedTimer>
 #include <QDir>
 #include <QDBusConnection>
@@ -73,6 +74,11 @@ static void run() {
             auto *reg = find("actionRegistry");
             if (!m || !v || !reg || m->property("busy").toBool() ||
                 m->property("refreshing").toBool()) continue;
+            static bool checkedMotion = false;
+            if (!checkedMotion) {
+                checkMotionMode(w);
+                checkedMotion = true;
+            }
             auto path = m->property("location").toString();
             auto check = [&](bool ok) {
                 if (!ok) {

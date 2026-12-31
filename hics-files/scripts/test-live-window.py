@@ -10,7 +10,7 @@ import statistics
 import subprocess
 import tempfile
 import time
-from view_profile import decline_telemetry
+from view_profile import decline_telemetry, motion_environment
 
 
 def run(binary, probe, base, count, socket, entries=1, cold=False):
@@ -31,7 +31,7 @@ def run(binary, probe, base, count, socket, entries=1, cold=False):
         (work / "CONFIG/hics-fm/views.json").write_text(json.dumps({
             "version": 1, "views": {}, "paneSession": {"primary": target.as_uri()},
         }))
-        env = dict(PATH="/usr/bin:/bin", HOME=str(home), TMPDIR=tmp, XDG_RUNTIME_DIR=tmp,
+        env = dict(**motion_environment(), PATH="/usr/bin:/bin", HOME=str(home), TMPDIR=tmp, XDG_RUNTIME_DIR=tmp,
                    QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                    FM_WINDOW_LIBRARY=str(probe), LD_PRELOAD=str(probe),
                    FM_WINDOW_TARGET=str(target), FM_WINDOW_OUTPUT=str(reports),

@@ -1,3 +1,4 @@
+#include "motion_mode.h"
 #include <QJsonArray>
 #include <QAbstractItemModel>
 // External Qt observer, loaded only into the isolated benchmark process.
@@ -79,6 +80,7 @@ class Observer final : public QObject {
 
     bool eventFilter(QObject *obj, QEvent *event) override {
         if (!window && event->type() == QEvent::Show && (window = qobject_cast<QQuickWindow*>(obj))) {
+            checkMotionMode(window);
             connect(window.data(), &QQuickWindow::afterSynchronizing, this, [this] {
                 // Capture the synchronized model, not a later queued GUI state.
                 if (!rows && target.isEmpty() && !grid) {

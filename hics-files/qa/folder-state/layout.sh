@@ -15,6 +15,12 @@ if [[ ${3:-} == profile-normal && -n ${HICS_F5_WAYLAND_SOCKET:-} ]]; then
               WAYLAND_DISPLAY="$HICS_F5_WAYLAND_SOCKET" QT_SCALE_FACTOR="$HICS_F5_SCALE"
               HICS_F5_CHECK_DISPLAY=1)
 fi
+case ${HICS_BENCH_MOTION-} in
+    Full) platform+=(HICS_BENCH_MOTION=Full HICS_FM_REDUCED_MOTION=0) ;;
+    Off) platform+=(HICS_BENCH_MOTION=Off HICS_FM_REDUCED_MOTION=1) ;;
+    "") ;;
+    *) exit 2 ;;
+esac
 policy=strict
 case ${3:-} in
     profile-normal|grouped-normal|barriers-normal) policy=normal; set -- "$1" "$2" "${3%-normal}" ;;
