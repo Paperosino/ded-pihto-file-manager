@@ -60,6 +60,43 @@ Item {
         Qt.callLater(viewport.revealFocus)
     }
 
+    // All three points are in this child's coordinates. The apex stays
+    // fixed at the last sample over the parent action, even across rows.
+    function towardSubmenu(origin: point, previous: point, sample: point): bool {
+        if (!expanded || needsDialog || bodyRect.width <= 0 || bodyRect.height <= 0)
+            return false
+        const horizontal = !vertical
+        const edge = actualEdge === Qt.RightEdge ? bodyRect.left
+                   : actualEdge === Qt.LeftEdge ? bodyRect.right
+                   : actualEdge === Qt.BottomEdge ? bodyRect.top : bodyRect.bottom
+        const start = horizontal ? origin.x : origin.y
+        const now = horizontal ? sample.x : sample.y
+        const prior = horizontal ? previous.x : previous.y
+        if (edge === start || (now - prior) * (edge - start) <= 0)
+            return false
+        const t = (now - start) / (edge - start)
+        const cross = horizontal ? origin.y : origin.x
+        const value = horizontal ? sample.y : sample.x
+        const low = horizontal ? bodyRect.top : bodyRect.left
+        const high = horizontal ? bodyRect.bottom : bodyRect.right
+        return t > 0 && t <= 1 && value >= cross + t * (low - cross)
+                && value <= cross + t * (high - cross)
+    }
+    signal submenuEnterRequested()
+    function submenuKey(key: int, inside: bool): bool {
+        const rtl = layoutDirection === Qt.RightToLeft
+        if (!inside && key === (rtl ? Qt.Key_Left : Qt.Key_Right)) {
+            submenuEnterRequested()
+            return true
+        }
+        if (inside && expanded && (key === Qt.Key_Escape
+                || key === (rtl ? Qt.Key_Right : Qt.Key_Left))) {
+            dismissRequested()
+            return true
+        }
+        return false
+    }
+
     function beginCommand(): var {
         return expanded && enabled && targetKey.length ? route.token : null
     }
