@@ -6,6 +6,57 @@ import Hics.Motion 1.0
 Item {
     id: blob
     required property rect anchor
+    readonly property string targetKey: route.target.key
+    readonly property rect activeAnchor: route.target.key.length ? route.target.rect : anchor
+    signal commandRequested(string key, string command)
+    QtObject {
+        id: route
+        property var target: ({key: "", rect: Qt.rect(0, 0, 0, 0)})
+        property var token: ({})
+        property var previous: null
+        property real previousProgress: 0
+    }
+
+    function beginCommand(): var {
+        return expanded && enabled && targetKey.length ? route.token : null
+    }
+    function invoke(ticket: var, command: string): bool {
+        if (!ticket || ticket !== beginCommand() || !command.length)
+            return false
+        const destination = route.target.key
+        route.token = ({})
+        commandRequested(destination, command)
+        return true
+    }
+    function attach(key: string, rect: rect): bool {
+        if (!key.length || !isFinite(rect.x) || !isFinite(rect.y)
+                || !isFinite(rect.width) || !isFinite(rect.height)
+                || rect.width <= 0 || rect.height <= 0) {
+            route.token = ({})
+            route.target = ({key: "", rect: Qt.rect(0, 0, 0, 0)})
+            if (expanded)
+                dismissRequested()
+            return false
+        }
+        const changed = key !== route.target.key
+        const animate = changed && expanded && phase.owner && phase.owner === host && !needsDialog
+        if (animate && progress > 0) {
+            route.previous = layout
+            route.previousProgress = progress
+        }
+        if (changed)
+            route.token = ({})
+        route.target = ({key: key, rect: rect})
+        if (animate) {
+            if (route.previous && progress > 0) {
+                departure.snap(1)
+                departure.retarget(0)
+            }
+            phase.snap(0)
+            phase.retarget(1)
+        }
+        return true
+    }
     enum Side { Start = 16, End = 17 }
     property int layoutDirection: Application.layoutDirection
     property int preferredEdge: Qt.BottomEdge
@@ -41,7 +92,7 @@ Item {
     property real revealStep: 0
     property real revealProgress: phase.owner && phase.owner === host ? phase.value : expanded ? 1 : 0
     readonly property real progress: isFinite(revealProgress) ? Math.min(1, Math.max(0, revealProgress)) : 0
-    readonly property bool running: phase.running
+    readonly property bool running: phase.running || departure.running
     readonly property var frame: surface.reveal(layout, progress)
     readonly property rect exposedBody: frame.body ?? Qt.rect(0, 0, 0, 0)
     readonly property bool vertical: actualEdge === Qt.TopEdge || actualEdge === Qt.BottomEdge
@@ -56,7 +107,7 @@ Item {
     readonly property int actualEdge: layout.edge
     readonly property rect bodyRect: layout.body
     readonly property rect attachmentRect: layout.join
-    readonly property var layout: surface.stablePlace(anchor, workArea, physicalEdge, gap,
+    readonly property var layout: surface.stablePlace(activeAnchor, workArea, physicalEdge, gap,
         joinRadius, cornerRadius, contentItem?.implicitWidth ?? 0, contentItem?.implicitHeight ?? 0)
 
     property real minimumBodyWidth: 96
@@ -65,8 +116,8 @@ Item {
     signal dismissRequested()
     readonly property bool needsDialog: contentItem && contentItem.implicitWidth > 0
         && contentItem.implicitHeight > 0 && workArea.width > 0 && workArea.height > 0
-        && anchor.width > 0 && anchor.height > 0 && anchor.right > workArea.left
-        && anchor.left < workArea.right && anchor.bottom > workArea.top && anchor.top < workArea.bottom
+        && activeAnchor.width > 0 && activeAnchor.height > 0 && activeAnchor.right > workArea.left
+        && activeAnchor.left < workArea.right && activeAnchor.bottom > workArea.top && activeAnchor.top < workArea.bottom
         && (!actualEdge || bodyRect.width < Math.min(minimumBodyWidth, contentItem.implicitWidth)
             || bodyRect.height < Math.min(minimumBodyHeight, contentItem.implicitHeight))
     readonly property bool dialogVisible: fallback.panel?.visible ?? false
@@ -74,19 +125,47 @@ Item {
         || viewport.contentWidth > viewport.width
 
     MotionValue {
+        id: departure
+        profile: MotionProfile.Compact
+    }
+    MotionValue {
         id: phase
         property MotionHost owner: null
         profile: MotionProfile.Compact
         Component.onCompleted: {
             if (blob.host && blob.host.track(phase)) {
+                blob.host.track(departure)
                 owner = blob.host
                 snap(blob.expanded ? 1 : 0)
             }
         }
     }
-    onExpandedChanged: if (phase.owner) phase.retarget(expanded ? 1 : 0)
-    visible: needsDialog ? expanded : progress > 0 && bodyRect.width > 0 && bodyRect.height > 0
+    onExpandedChanged: {
+        route.token = ({})
+        if (phase.owner)
+            phase.retarget(expanded ? 1 : 0)
+    }
+    visible: needsDialog ? expanded : (progress > 0 || departure.value > 0) && bodyRect.width > 0 && bodyRect.height > 0
     enabled: expanded
+    component Surface: MotionBlobSurface {
+        required property var geometry
+        required property real radius
+        required property color shade
+        required property color ink
+        readonly property real margin: isFinite(radius) ? Math.min(64, Math.max(0, radius)) : 0
+        readonly property rect bounds: geometry.bounds ?? geometry.box
+        // Integral texture extents at quarter-step device scales.
+        function start(value: real): real { return Math.floor((value - margin) / 4) * 4 }
+        function end(value: real): real { return Math.ceil((value + margin) / 4) * 4 }
+        readonly property rect box: Qt.rect(start(bounds.x), start(bounds.y),
+            end(bounds.x + bounds.width) - start(bounds.x),
+            end(bounds.y + bounds.height) - start(bounds.y))
+        shadowColor: shade
+        shadowRadius: margin
+        x: box.x; y: box.y
+        width: box.width; height: box.height
+        color: ink
+    }
     Item {
         id: boundary
         visible: !blob.needsDialog
@@ -98,22 +177,23 @@ Item {
         Item {
             x: -boundary.x
             y: -boundary.y
-            MotionBlobSurface {
+            Loader {
+                active: departure.value > 0 && !!route.previous
+                sourceComponent: Surface {
+                    geometry: route.previous
+                    radius: blob.shadowRadius
+                    shade: blob.shadowColor
+                    ink: blob.surfaceColor
+                    placement: reveal(geometry, route.previousProgress * departure.value)
+                }
+            }
+            Surface {
                 id: surface
-                readonly property real margin: isFinite(blob.shadowRadius) ? Math.min(64, Math.max(0, blob.shadowRadius)) : 0
-                readonly property rect bounds: blob.layout.bounds ?? blob.layout.box
-                // Integral texture extents at quarter-step device scales.
-                function start(value: real): real { return Math.floor((value - margin) / 4) * 4 }
-                function end(value: real): real { return Math.ceil((value + margin) / 4) * 4 }
-                readonly property rect box: Qt.rect(start(bounds.x), start(bounds.y),
-                    end(bounds.x + bounds.width) - start(bounds.x),
-                    end(bounds.y + bounds.height) - start(bounds.y))
-                shadowColor: blob.shadowColor
-                shadowRadius: margin
-                x: box.x; y: box.y
-                width: box.width; height: box.height
+                geometry: blob.layout
+                radius: blob.shadowRadius
+                shade: blob.shadowColor
+                ink: blob.surfaceColor
                 placement: blob.frame
-                color: blob.surfaceColor
             }
         }
     }
