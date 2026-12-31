@@ -1,3 +1,4 @@
+#include "manual.h"
 #include "labclock.h"
 #include "systemmotion.h"
 #include "themecheck.h"
@@ -10,6 +11,11 @@ int main(int argc, char** argv) {
     qmlRegisterType<LabClock>("Hics.LabClock", 1, 0, "LabClock");
     QQmlApplicationEngine engine;
     engine.addImportPath(QCoreApplication::applicationDirPath() + "/" LAB_IMPORTS);
+    if (app.arguments().value(1) == "--scenario") {
+        const auto args = app.arguments();
+        if (args.size() != 5 || args[3] != "--output") return 2;
+        return runManual(engine, args[2], args[4]);
+    }
     engine.loadFromModule("Hics.MotionLab", app.arguments().contains("--nested") ? "Nested" : app.arguments().contains("--scenes") ? "Scenarios" : "Main");
     if (engine.rootObjects().isEmpty())
         return 1;

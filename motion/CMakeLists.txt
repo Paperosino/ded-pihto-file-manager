@@ -140,7 +140,7 @@ if(HICS_MOTION_LAB)
             endif()
         endif()
     endif()
-    qt_add_executable(MotionLab lab/main.cpp)
+    qt_add_executable(MotionLab lab/main.cpp lab/manual.cpp)
     set_source_files_properties(lab/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
     set_source_files_properties(lab/Scenarios.qml PROPERTIES QT_RESOURCE_ALIAS Scenarios.qml)
     # Qt 6.12 AOT output imports Qt_6_PRIVATE_API. Keep the gallery source portable.
@@ -154,6 +154,11 @@ if(HICS_MOTION_LAB)
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}")
     install(TARGETS MotionLab RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     if(HICS_MOTION_TESTS)
+        find_package(Python3 REQUIRED COMPONENTS Interpreter)
+        add_test(NAME MotionLab.manual COMMAND Python3::Interpreter -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/manual.py" "$<TARGET_FILE:MotionLab>")
+        set_tests_properties(MotionLab.manual PROPERTIES TIMEOUT 60
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
         add_test(NAME MotionLab.reverse COMMAND MotionLab --smoke)
         add_test(NAME MotionLab.themes COMMAND MotionLab --themes)
         set_tests_properties(MotionLab.reverse MotionLab.themes PROPERTIES TIMEOUT 10

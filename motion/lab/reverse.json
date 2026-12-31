@@ -1,0 +1,5 @@
+{"schema":1,"scene":"reverse","seed":42,"clock":"manual","events":[
+  {"ms":0,"key":"file-A","action":"open"},
+  {"ms":90,"key":"file-A","action":"close"},
+  {"ms":145,"key":"file-A","action":"open"}],
+ "expect":{"atMs":1700,"expanded":true,"key":"file-A","activeChannels":0}}

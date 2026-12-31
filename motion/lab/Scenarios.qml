@@ -14,6 +14,7 @@ ApplicationWindow {
     title: "MotionLab · Scenarios"
     property bool systemReduced: false
     property int number: picker.currentIndex + 1
+    property bool deterministic: false
     property bool playing: false
     property bool truncated: false
     property int ms: 0
@@ -76,6 +77,51 @@ ApplicationWindow {
         view.dispatch(action)
         record(action)
     }
+    // Synchronous runner for the diagnostic process only. No wall-clock waits.
+    function runManual(input: string): string {
+        const spec = JSON.parse(input)
+        const scenes = ["reverse","preview","menu","layout","remove","scroll",
+                        "resize","access","load","grab","copy","burst"]
+        const sceneIndex = scenes.indexOf(spec.scene)
+        if (sceneIndex < 0) return ""
+        deterministic = true
+        picker.currentIndex = sceneIndex
+        reset(false)
+        let random = spec.seed
+        function advanceTo(time) {
+            while (win.ms < time) {
+                random = (Math.imul(1664525, random) + 1013904223) >>> 0
+                const dt = Math.min(12 + random % 9, time - win.ms)
+                win.ms += dt
+                win.view.clock.advance(dt * 1000)
+                if (!win.view.clock.sampleFrame()) return false
+                win.record("frame")
+            }
+            return true
+        }
+        for (const event of spec.events) {
+            if (!advanceTo(event.ms)) return ""
+            const key = event.key.slice(-1)
+            let action = plan.find(e => e[1].toLowerCase() === event.action)?.[1]
+            if (event.action === "choose" && [2,3].includes(number)) action = key
+            if (event.action === "reply" && [2,9].includes(number)) action = "Reply " + key
+            if (!action || !plan.some(e => e[1] === action)) return ""
+            const expected = ["A","B","C"].includes(action) ? action :
+                action.startsWith("Reply ") ? action.slice(-1) :
+                action === "Select B" ? "B" : view.key
+            if (key !== expected) return ""
+            manual(action)
+            trace[trace.length - 1].input = event
+        }
+        if (!advanceTo(spec.expect.atMs) || truncated) return ""
+        record("expect")
+        if (truncated) return ""
+        const state = view.stateData()
+        const actual = Object.assign({}, state, {key:"file-" + state.key,
+            expanded:state.target, activeChannels:state.active})
+        return JSON.stringify({schema:1, scene:spec.scene, seed:spec.seed,
+                               clock:"manual", actual, events:trace})
+    }
     function save(): void {
         record("export")
         if (truncated) { saved = qsTr("Timeline full. Reset and replay before export."); return }
@@ -83,7 +129,7 @@ ApplicationWindow {
             || qsTr("Could not save timeline")
     }
     FrameAnimation {
-        running: !!win.view && (win.playing || win.view.clock.activeCount > 0)
+        running: !win.deterministic && !!win.view && (win.playing || win.view.clock.activeCount > 0)
         onTriggered: {
             if (!win.view) return
             if (win.playing && win.cursor < win.plan.length) {
@@ -349,7 +395,7 @@ ApplicationWindow {
                     trackGroup(panelTarget)
                     track(dragChannel)
                 }
-                onFrameStatsChanged: win.record("frame")
+                onFrameStatsChanged: if (!win.deterministic) win.record("frame")
             }
             MotionGroup { id: control }
             MotionValue { id: spatial; profile: MotionProfile.Spatial }
