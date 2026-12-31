@@ -1,3 +1,4 @@
+#include "labclock.h"
 #include "systemmotion.h"
 #include "themecheck.h"
 #include <QGuiApplication>
@@ -6,6 +7,7 @@
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
+    qmlRegisterType<LabClock>("Hics.LabClock", 1, 0, "LabClock");
     QQmlApplicationEngine engine;
     engine.addImportPath(QCoreApplication::applicationDirPath() + "/" LAB_IMPORTS);
     engine.loadFromModule("Hics.MotionLab", app.arguments().contains("--nested") ? "Nested" : "Main");

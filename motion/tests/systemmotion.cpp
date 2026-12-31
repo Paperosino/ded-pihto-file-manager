@@ -2,15 +2,18 @@
 #include <gio/gio.h>
 #endif
 #include "../lab/systemmotion.h"
+#include "../lab/labclock.h"
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QTest>
+#include "playback.h"
 #include <memory>
 
 int main(int argc, char **argv) {
     // Never change a desktop setting, even when invoked outside CTest.
     qputenv("GSETTINGS_BACKEND", "memory");
     QGuiApplication app(argc, argv);
+    qmlRegisterType<LabClock>("Hics.LabClock", 1, 0, "LabClock");
     QQmlApplicationEngine engine;
     engine.addImportPath(argv[1]);
     bool warned = false;
@@ -18,6 +21,8 @@ int main(int argc, char **argv) {
     engine.load(QUrl::fromLocalFile(QString::fromLocal8Bit(argv[2])));
     auto *root = engine.rootObjects().value(0);
     if (!root) return 1;
+    if (argc == 4 && QByteArray(argv[3]) == "--playback")
+        return testPlayback(qobject_cast<QQuickWindow *>(root)) || warned;
     auto *mode = root->findChild<QObject *>("mode");
     auto *spring = root->findChild<QObject *>("channel");
     if (!mode || !spring) return 2;

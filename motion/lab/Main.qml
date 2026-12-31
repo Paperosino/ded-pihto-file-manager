@@ -2,13 +2,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import Hics.Motion
+import Hics.LabClock 1.0
 
 ApplicationWindow {
     id: lab
-    width: 640
-    height: 456
+    width: 740
+    height: 700
     minimumWidth: 380
-    minimumHeight: 456
+    minimumHeight: 680
     visible: true
     title: scene.name.length ? scene.name + " · HICS MotionLab" : "HICS MotionLab"
     property alias expanded: scene.expanded
@@ -55,7 +56,56 @@ ApplicationWindow {
     MotionOpacity { id: fade; target: lab.expanded ? 1 : 0 }
     MotionScalar { id: dragSpring }
     MotionGroup { id: path }
-    MotionHost {
+    property bool paused: false
+    property bool scripted: false
+    property int elapsedUs: 0
+    property int cursor: 0
+    readonly property var cues: [[0, 90, 145], [0, 500], [0, 50, 100, 150, 200]]
+    readonly property real rate: speed.value / 10
+
+    function manual(): void {
+        scripted = false
+        paused = false
+    }
+    function replay(): void {
+        scripted = false
+        lab.expanded = false
+        clock.finishVisuals()
+        plot.samples = []
+        plot.points = 0
+        plot.requestPaint()
+        elapsedUs = 0
+        cursor = 0
+        scripted = true
+        paused = false
+        advance(0)
+    }
+    function advance(us: int): void {
+        const end = elapsedUs + us
+        const plan = cues[choice.currentIndex]
+        while (scripted && cursor < plan.length && plan[cursor] * 1000 <= end) {
+            const when = plan[cursor] * 1000
+            clock.advance(when - elapsedUs)
+            elapsedUs = when
+            lab.expanded = cursor % 2 === 0
+            ++cursor
+        }
+        clock.advance(end - elapsedUs)
+        elapsedUs = end
+        if (scripted && !clock.activeCount)
+            plot.record()
+        if (scripted && cursor === plan.length && !clock.activeCount)
+            scripted = false
+    }
+    FrameAnimation {
+        id: playback
+        running: !lab.paused && (lab.scripted || clock.activeCount > 0)
+        onTriggered: lab.advance(Math.round(frameTime * lab.rate * 1000000))
+    }
+    LabClock {
+        id: clock
+        objectName: "clock"
+        onFrameStatsChanged: plot.record()
         theme: windowTheme
         anchors.fill: parent
         Component.onCompleted: {
@@ -227,6 +277,148 @@ ApplicationWindow {
             font.pixelSize: lab.t.metric
             color: lab.t.secondary
         }
+        Canvas {
+            id: plot
+            objectName: "plot"
+            width: parent.width
+            height: 94
+            property var samples: []
+            property int points: 0
+            readonly property color positionColor: lab.t.accent
+            readonly property color speedColor: lab.t.focus
+            onPositionColorChanged: requestPaint()
+            onSpeedColorChanged: requestPaint()
+            function record(): void {
+                const last = samples[samples.length - 1]
+                if (last && last[0] === lab.elapsedUs)
+                    return
+                samples.push([lab.elapsedUs, spring.value, spring.velocity])
+                if (samples.length > 360)
+                    samples.shift()
+                points = samples.length
+                requestPaint()
+            }
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                ctx.lineWidth = 2
+                const end = Math.max(1000000, lab.elapsedUs)
+                for (let k = 1; k <= 2; ++k) {
+                    ctx.strokeStyle = k === 1 ? positionColor : speedColor
+                    ctx.fillStyle = ctx.strokeStyle
+                    ctx.font = "14px sans-serif"
+                    ctx.fillText(k === 1 ? "x" : "v", 2, k === 1 ? 25 : 74)
+                    ctx.beginPath()
+                    ctx.moveTo(20, k === 1 ? 42 : 71)
+                    ctx.lineTo(width, k === 1 ? 42 : 71)
+                    ctx.globalAlpha = 0.35
+                    ctx.stroke()
+                    ctx.globalAlpha = 1
+                    ctx.beginPath()
+                    for (let i = 0; i < samples.length; ++i) {
+                        const point = samples[i]
+                        const px = width - (end - point[0]) / 1000000 * (width - 22)
+                        if (px < 20)
+                            continue
+                        const py = k === 1 ? 42 - 38 * point[1] : 71 - 2 * point[2]
+                        ctx.lineTo(px, py)
+                    }
+                    ctx.stroke()
+                }
+            }
+        }
+        Row {
+            spacing: lab.t.gap
+            width: parent.width
+            ComboBox {
+                id: choice
+                objectName: "choice"
+                width: parent.width * 0.44
+                height: lab.t.control
+                Accessible.name: qsTr("Scene")
+                model: [qsTr("Double reversal"), qsTr("Round trip"), qsTr("Rapid changes")]
+                onActivated: lab.replay()
+                contentItem: Text {
+                    text: choice.displayText
+                    font: choice.font
+                    leftPadding: lab.t.inset
+                    rightPadding: 24
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    color: lab.t.ink
+                }
+                indicator: Text {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: lab.t.ink
+                    text: choice.down ? "▴" : "▾"
+                }
+                background: Rectangle {
+                    color: lab.t.surface
+                    radius: lab.t.controlRadius
+                    border.color: choice.visualFocus ? lab.t.focus : lab.t.outline
+                    border.width: choice.visualFocus ? lab.t.focusWidth : lab.t.border
+                }
+            }
+            Slider {
+                id: speed
+                objectName: "speed"
+                from: 1
+                to: 20
+                stepSize: 1
+                value: 10
+                snapMode: Slider.SnapAlways
+                width: parent.width * 0.30
+                height: lab.t.control
+                Accessible.name: qsTr("Playback speed")
+                Accessible.description: lab.rate.toFixed(1) + "×"
+                background: Rectangle {
+                    x: speed.leftPadding
+                    y: (speed.height - height) / 2
+                    width: speed.availableWidth
+                    height: 5
+                    radius: height / 2
+                    color: lab.t.outline
+                }
+                handle: Rectangle {
+                    width: 22
+                    height: width
+                    radius: width / 2
+                    x: speed.leftPadding + speed.visualPosition * (speed.availableWidth - width)
+                    y: (speed.height - height) / 2
+                    color: speed.pressed ? lab.t.focus : lab.t.accent
+                    border.width: speed.visualFocus ? lab.t.focusWidth : 0
+                    border.color: lab.t.ink
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: lab.rate.toFixed(1) + "×"
+                color: lab.t.ink
+            }
+        }
+        Row {
+            spacing: lab.t.gap
+            ActionButton {
+                objectName: "replay"
+                text: qsTr("Replay")
+                onClicked: lab.replay()
+            }
+            ActionButton {
+                objectName: "pause"
+                text: lab.paused ? qsTr("Resume") : qsTr("Pause")
+                onClicked: lab.paused = !lab.paused
+            }
+            ActionButton {
+                objectName: "step"
+                text: qsTr("Step")
+                onClicked: {
+                    lab.paused = true
+                    lab.advance(16667)
+                }
+            }
+        }
         MotionDragArea {
             id: slider
             width: parent.width
@@ -234,6 +426,8 @@ ApplicationWindow {
             channel: dragSpring
             travel: width - height
             selected: lab.expanded
+            objectName: "drag"
+            onMoved: if (driven) lab.manual()
             onProposed: (endpoint, velocity) => lab.expanded = endpoint
             Rectangle {
                 anchors.fill: parent
@@ -254,6 +448,7 @@ ApplicationWindow {
                 objectName: "reverse"
                 primary: true
                 text: lab.expanded ? qsTr("Move left") : qsTr("Move right")
+                onPressed: lab.manual()
                 onClicked: lab.expanded = !lab.expanded
             }
             ComboBox {

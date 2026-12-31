@@ -126,7 +126,9 @@ install(FILES "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/qmldir"
 
 if(HICS_MOTION_LAB)
     find_package(Qt6 6.9 REQUIRED COMPONENTS QuickControls2)
-    add_library(MotionLabSystem STATIC lab/systemmotion.cpp)
+    add_library(MotionLabSystem STATIC lab/systemmotion.cpp lab/labclock.h)
+    target_include_directories(MotionLabSystem PUBLIC src)
+    target_link_libraries(MotionLabSystem PUBLIC MotionQuick MotionCore)
     target_link_libraries(MotionLabSystem PUBLIC Qt6::Quick)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(PkgConfig QUIET)
@@ -147,6 +149,7 @@ if(HICS_MOTION_LAB)
     file(RELATIVE_PATH lab_imports "/${CMAKE_INSTALL_BINDIR}" "/${motion_qml_dir}")
     target_compile_definitions(MotionLab PRIVATE LAB_IMPORTS="${lab_imports}")
     set_target_properties(MotionLab PROPERTIES
+        INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}"
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}")
     install(TARGETS MotionLab RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     if(HICS_MOTION_TESTS)
@@ -167,7 +170,8 @@ if(HICS_MOTION_TESTS)
             target_compile_definitions(MotionSystemTests PRIVATE HICS_LAB_GSETTINGS)
         endif()
         add_test(NAME MotionLab.system COMMAND MotionSystemTests "${QT_QML_OUTPUT_DIRECTORY}" "${CMAKE_CURRENT_SOURCE_DIR}/lab/Main.qml")
-        set_tests_properties(MotionLab.system PROPERTIES TIMEOUT 15
+        add_test(NAME MotionLab.playback COMMAND MotionSystemTests "${QT_QML_OUTPUT_DIRECTORY}" "${CMAKE_CURRENT_SOURCE_DIR}/lab/Main.qml" --playback)
+        set_tests_properties(MotionLab.system MotionLab.playback PROPERTIES TIMEOUT 15
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;GSETTINGS_BACKEND=memory")
     endif()
     qt_add_executable(MotionScreenTests tests/screens.cpp)

@@ -1,0 +1,22 @@
+#pragma once
+#include "host.h"
+#include <QQuickWindow>
+
+// Lab-only time domain. All channels, including group paths, share a frame.
+class LabClock : public MotionHost {
+    Q_OBJECT
+public:
+    Q_INVOKABLE void advance(int microseconds) {
+        if (microseconds > 0) {
+            now_ += std::chrono::microseconds(microseconds);
+            if (window())
+                window()->update();
+        }
+    }
+protected:
+    Time readTime() const override { return now_; }
+    // FrameAnimation supplies the next tick only while playback is enabled.
+    void scheduleUpdate() override {}
+private:
+    Time now_{};
+};
