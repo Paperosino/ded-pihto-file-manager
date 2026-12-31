@@ -3140,6 +3140,18 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>PropertiesDialog</name>
         <message>
+            <source>Time and metadata</source>
+            <translation>Time and metadata</translation>
+        </message>
+        <message>
+            <source>Access</source>
+            <translation>Access</translation>
+        </message>
+        <message>
+            <source>General</source>
+            <translation>General</translation>
+        </message>
+        <message>
             <source>… %1 more</source>
             <extracomment>%1 is the count of additional attributes omitted from the list.</extracomment>
             <translation>… %1 more</translation>

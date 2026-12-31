@@ -33,67 +33,57 @@ Dialog {
                                           != null || metadata.device.length > 0
                                           || metadata.ioBlockSize.length > 0
                                           || metadata.nameBytes.length > 0
+    readonly property list<Item> tabs: [generalTab, accessTab, datesTab, storageTab]
+    property int page: 0
+    property int groupCount: 0
+    property string groupLocation: ""
+    property string groupSize: ""
+    property string groupNames: ""
+    readonly property bool single: groupCount === 0
+    readonly property bool hasDates: metadata.created.length > 0 || metadata.modified.length > 0
+                                     || metadata.accessed.length > 0 || metadata.changed.length > 0
+    readonly property bool hasDetails: hasDates || !!extra.attributes?.length || extra.project != null
+                                       || metadata.device.length > 0 || metadata.ioBlockSize.length > 0
+    readonly property bool canNavigate: opened && single && !metadata.busy && !metadata.error.length
+                                        && !extensions.visible && !annotationDialog?.visible
+                                        && !aclDialog?.visible && !ownershipLoader.item?.visible
     property bool showRegions: false
     property bool showNameBytes: false
     property bool usageRevealPending: false
     readonly property bool savingPermissions: metadata.saving || metadata.aclSaving
     property bool showSaveProgress: false
-    onSavingPermissionsChanged: {
-        showSaveProgress = false;
-        if (savingPermissions)
-            saveDelay.restart();
-        else
-            saveDelay.stop();
+    property string pendingUsageUri: ""
+
+    function selectPage(index) {
+        page = index;
+        const viewport = detailsLoader.item.contentItem;
+        viewport.cancelFlick();
+        viewport.contentY = viewport.originY;
+        tabs[index].forceActiveFocus(Qt.ShortcutFocusReason);
     }
-    Timer {
-        id: saveDelay
-        // Leave time for layout and the first frame within the 200 ms deadline.
-        interval: 120
-        onTriggered: dialog.showSaveProgress = dialog.savingPermissions
-    }
-    Component {
-        id: saveProgress
-        Rectangle {
-            objectName: "permissionsSaveProgress"
-            color: Theme.primaryContainer
-            radius: Theme.radiusLarge
-            implicitHeight: saveActions.implicitHeight + 2 * Theme.spaceS
-            RowLayout {
-                id: saveActions
-                anchors.fill: parent
-                anchors.margins: Theme.spaceS
-                spacing: Theme.spaceS
-                BusyIndicator {
-                    Layout.preferredWidth: Theme.space2XL
-                    Layout.preferredHeight: Theme.space2XL
-                    running: !Theme.reducedMotion && visible
-                    visible: !Theme.reducedMotion
-                    Accessible.ignored: true
-                }
-                Label {
-                    objectName: "permissionsSaveStatus"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    color: Theme.onPrimaryContainer
-                    wrapMode: Text.Wrap
-                    Accessible.role: Accessible.StaticText
-                    text: metadata.stoppingSave ? qsTr(
-                                                      "Cancellation requested. Waiting for the result…") :
-                                                  qsTr("Applying permissions…")
-                }
-                ToolbarButton {
-                    objectName: "cancelPermissionsSave"
-                    visible: !dialog.aclDialog?.visible
-                    enabled: !metadata.stoppingSave
-                    text: qsTr("Cancel")
-                    onClicked: metadata.cancelSave()
-                }
+    function stepPage(step) {
+        for (let offset = 1; offset <= tabs.length; ++offset) {
+            const index = (page + offset * step + tabs.length) % tabs.length;
+            if (tabs[index].visible) {
+                selectPage(index);
+                return;
             }
         }
     }
-
-    property string pendingUsageUri: ""
-
+    function showSelection(view) {
+        const model = view.activeDirectoryModel;
+        groupLocation = model.location;
+        groupSize = view.selectionSizeBytes;
+        groupCount = view.selectionCount;
+        const names = JSON.parse(model.selectedNamesJson());
+        groupNames = names.join("\n") + (groupCount > names.length ? "\n…": "");
+        page = 0;
+        pendingUsageUri = "";
+        open();
+        const viewport = detailsLoader.item.contentItem;
+        viewport.cancelFlick();
+        viewport.contentY = viewport.originY;
+    }
     function showUsageFor(uri, name) {
         showFor(uri, name);
         pendingUsageUri = uri;
@@ -106,11 +96,15 @@ Dialog {
         const uri = pendingUsageUri;
         pendingUsageUri = "";
         if (uri === metadata.requestedUri && metadata.kind === 1 && !metadata.cloudFolder &&
-                !metadata.error.length && !metadata.measuring)
+                !metadata.error.length && !metadata.measuring) {
+            page = 3;
             metadata.measure();
+        }
     }
 
     function showFor(uri, name) {
+        groupCount = 0;
+        page = 0;
         pendingUsageUri = "";
         showRegions = false;
         showNameBytes = false;
@@ -122,6 +116,13 @@ Dialog {
         open();
     }
 
+    onSavingPermissionsChanged: {
+        showSaveProgress = false;
+        if (savingPermissions)
+            saveDelay.restart();
+        else
+            saveDelay.stop();
+    }
     onAboutToShow: {
         detailsLoader.active = true;
         annotationLoader.active = true;
@@ -224,11 +225,38 @@ Dialog {
             spacing: Theme.spaceL
             width: scroll.availableWidth
 
+            ColumnLayout {
+                objectName: "propertiesSelection"
+                visible: !dialog.single
+                Layout.fillWidth: true
+                PropertyField {
+                    Layout.fillWidth: true
+                    label: qsTr("Items")
+                    value: Format.number(dialog.groupCount)
+                }
+                PropertyField {
+                    Layout.fillWidth: true
+                    label: qsTr("Location")
+                    value: dialog.groupLocation
+                }
+                PropertyField {
+                    Layout.fillWidth: true
+                    label: qsTr("Size")
+                    value: Format.dataSizeText(dialog.groupSize)
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: dialog.groupNames
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAnywhere
+                    color: Theme.mOnSurface
+                }
+            }
             Label {
                 Accessible.role: Accessible.StaticText
                 color: Theme.mOnSurfaceVariant
                 text: qsTr("Reading properties…")
-                visible: metadata.busy
+                visible: dialog.single && metadata.busy
             }
             Label {
                 Accessible.role: Accessible.AlertMessage
@@ -236,16 +264,17 @@ Dialog {
                 color: Theme.error
                 text: metadata.error
                 textFormat: Text.PlainText
-                visible: metadata.error.length > 0
+                visible: dialog.single && metadata.error.length > 0
                 wrapMode: Text.Wrap
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.spaceL
-                visible: !metadata.busy && !metadata.error.length
+                visible: dialog.single && !metadata.busy && !metadata.error.length
 
                 PropertySection {
                     id: overviewSection
+                    visible: dialog.page === 0
 
                     Layout.fillWidth: true
                     collapsible: false
@@ -279,6 +308,42 @@ Dialog {
                             textFormat: Text.PlainText
                             wrapMode: Text.WrapAnywhere
                         }
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Location")
+                        value: metadata.requestedUri
+                    }
+                    // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
+                    // count is always shown so there is no argument about the real number.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Size")
+                        objectName: "propertiesSizeField"
+                        value: {
+                            if (metadata.cloudFolder)
+                                return "—";
+                            const exact = Format.exactBytesText(metadata.size);
+                            if (!exact.length)
+                                return qsTr("Unavailable");
+                            const human = Format.dataSizeText(metadata.size);
+                            if (Format.usesExactSizes())
+                                return human;
+                            //: %1 is the human-readable size, %2 the exact byte count.
+                            return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr(
+                                                      "Unavailable");
+                        }
+                        visible: metadata.kind !== 1
+                    }
+                    // REQ-META-028: the exact number of entries, read when the panel opens. The
+                    // text may still end in "+" if the directory could not be read at all, in
+                    // which case the link count is the only bound available.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesCountField"
+                        label: qsTr("Items")
+                        value: metadata.itemCount
+                        visible: metadata.itemCount.length > 0 && metadata.kind === 1
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -335,42 +400,6 @@ Dialog {
                         color: Theme.error
                         wrapMode: Text.Wrap
                         Accessible.role: Accessible.AlertMessage
-                    }
-                    PropertyField {
-                        Layout.fillWidth: true
-                        label: qsTr("Location")
-                        value: metadata.requestedUri
-                    }
-                    // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
-                    // count is always shown so there is no argument about the real number.
-                    PropertyField {
-                        Layout.fillWidth: true
-                        label: qsTr("Size")
-                        objectName: "propertiesSizeField"
-                        value: {
-                            if (metadata.cloudFolder)
-                                return "—";
-                            const exact = Format.exactBytesText(metadata.size);
-                            if (!exact.length)
-                                return qsTr("Unavailable");
-                            const human = Format.dataSizeText(metadata.size);
-                            if (Format.usesExactSizes())
-                                return human;
-                            //: %1 is the human-readable size, %2 the exact byte count.
-                            return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr(
-                                                      "Unavailable");
-                        }
-                        visible: metadata.kind !== 1
-                    }
-                    // REQ-META-028: the exact number of entries, read when the panel opens. The
-                    // text may still end in "+" if the directory could not be read at all, in
-                    // which case the link count is the only bound available.
-                    PropertyField {
-                        Layout.fillWidth: true
-                        objectName: "propertiesCountField"
-                        label: qsTr("Items")
-                        value: metadata.itemCount
-                        visible: metadata.itemCount.length > 0 && metadata.kind === 1
                     }
                     ToolbarButton {
 
@@ -493,8 +522,7 @@ Dialog {
                     Layout.fillWidth: true
                     objectName: "propertiesTimeSection"
                     title: qsTr("Time")
-                    visible: metadata.created.length > 0 || metadata.modified.length > 0
-                             || metadata.accessed.length > 0 || metadata.changed.length > 0
+                    visible: dialog.page === 2 && dialog.hasDates
 
                     // REQ-META-011: an absent creation time hides the row instead of showing a
                     // dash, because the filesystem cannot answer at all.
@@ -539,7 +567,7 @@ Dialog {
                     Layout.fillWidth: true
                     objectName: "propertiesSecuritySection"
                     title: qsTr("Security")
-                    visible: dialog.hasSecurity
+                    visible: dialog.page === 1 && dialog.hasSecurity
 
                     PropertyField {
                         Layout.fillWidth: true
@@ -1081,7 +1109,7 @@ Dialog {
                     Layout.fillWidth: true
                     objectName: "propertiesStorageSection"
                     title: qsTr("Storage")
-                    visible: dialog.hasStorage
+                    visible: dialog.page === 3 && dialog.hasStorage
 
                     PropertyField {
                         Layout.fillWidth: true
@@ -1231,7 +1259,8 @@ Dialog {
                     Layout.fillWidth: true
                     objectName: "propertiesAdditionalSection"
                     title: qsTr("Additional")
-                    visible: dialog.hasAdditional
+                    visible: dialog.page === 2 && (!!dialog.extra.attributes?.length || dialog.extra.project != null
+                             || metadata.device.length > 0 || metadata.ioBlockSize.length > 0)
 
                     PropertyField {
                         Layout.fillWidth: true
@@ -1312,6 +1341,7 @@ Dialog {
             id: showExtensions
             onClicked: extensions.open()
             objectName: "showExtensions"
+            visible: dialog.single
             anchors.left: parent.left
             anchors.leftMargin: Theme.space2XL
             anchors.verticalCenter: parent.verticalCenter
@@ -1331,7 +1361,7 @@ Dialog {
             anchors.right: closeButton.left
             anchors.rightMargin: Theme.spaceS
             anchors.verticalCenter: parent.verticalCenter
-            visible: !!dialog.own.revision
+            visible: dialog.single && !!dialog.own.revision
             enabled: !metadata.busy && !metadata.saving && !metadata.aclSaving &&
                      !metadata.typeDetecting && metadata.annotationStatus !== 1
             compact: editLabel.advanceWidth + closeButton.implicitWidth
@@ -1365,6 +1395,69 @@ Dialog {
             padding: Theme.space2XL
             text: qsTr("Properties")
         }
+        RowLayout {
+            id: pageStrip
+            readonly property bool iconsOnly: generalTab.labelWidth + accessTab.labelWidth
+                                              + datesTab.labelWidth + storageTab.labelWidth
+                                              + 3 * spacing > width
+            width: parent.width - 2 * Theme.space2XL
+            x: Theme.space2XL
+            visible: dialog.single && !metadata.busy && !metadata.error.length
+                     && (dialog.hasSecurity || dialog.hasDetails || dialog.hasStorage)
+            spacing: Theme.spaceXS
+            Accessible.role: Accessible.PageTabList
+            component PropertyTab: ToolbarButton {
+                id: pageButton
+                required property int index
+                required property string glyph
+                readonly property real labelWidth: visible ? Math.max(Theme.touchTargetSize,
+                                                    tabText.advanceWidth + 2 * Theme.medium + 4) : 0
+                onClicked: dialog.selectPage(index)
+                Keys.onLeftPressed: dialog.stepPage(mirrored ? 1 : -1)
+                Keys.onRightPressed: dialog.stepPage(mirrored ? -1 : 1)
+                objectName: "propertiesTab" + index
+                Layout.fillWidth: true
+                Layout.minimumWidth: Theme.touchTargetSize
+                compact: pageStrip.iconsOnly
+                symbol: compact ? glyph : ""
+                Layout.preferredWidth: compact ? Theme.touchTargetSize : labelWidth
+                checked: dialog.page === index
+                Accessible.role: Accessible.PageTab
+                Accessible.selected: checked
+                TextMetrics {
+                    id: tabText
+                    font: pageButton.font
+                    text: pageButton.text
+                }
+            }
+            PropertyTab {
+                id: generalTab
+                index: 0
+                text: qsTr("General")
+                glyph: "info"
+            }
+            PropertyTab {
+                id: accessTab
+                index: 1
+                visible: dialog.hasSecurity
+                text: qsTr("Access")
+                glyph: "lock"
+            }
+            PropertyTab {
+                id: datesTab
+                index: 2
+                visible: dialog.hasDetails
+                text: qsTr("Time and metadata")
+                glyph: "schedule"
+            }
+            PropertyTab {
+                id: storageTab
+                index: 3
+                visible: dialog.hasStorage
+                text: qsTr("Storage")
+                glyph: "storage"
+            }
+        }
         Loader {
             width: parent.width
             active: dialog.showSaveProgress && !dialog.aclDialog?.visible
@@ -1372,7 +1465,7 @@ Dialog {
         }
         Label {
             width: parent.width
-            visible: text.length > 0 && !dialog.aclDialog?.visible
+            visible: dialog.single && text.length > 0 && !dialog.aclDialog?.visible
             text: !metadata.modeEditable && metadata.modeError.length ? metadata.modeError :
                                                                         metadata.aclError
             textFormat: Text.PlainText
@@ -1381,8 +1474,54 @@ Dialog {
             Accessible.role: Accessible.AlertMessage
         }
     }
-    // REQ-UX-023: the single-line octal mode field uses the product-owned
-    // bounded async clipboard policy.
+    Timer {
+        id: saveDelay
+        // Leave time for layout and the first frame within the 200 ms deadline.
+        interval: 120
+        onTriggered: dialog.showSaveProgress = dialog.savingPermissions
+    }
+    Component {
+        id: saveProgress
+        Rectangle {
+            objectName: "permissionsSaveProgress"
+            color: Theme.primaryContainer
+            radius: Theme.radiusLarge
+            implicitHeight: saveActions.implicitHeight + 2 * Theme.spaceS
+            RowLayout {
+                id: saveActions
+                anchors.fill: parent
+                anchors.margins: Theme.spaceS
+                spacing: Theme.spaceS
+                BusyIndicator {
+                    Layout.preferredWidth: Theme.space2XL
+                    Layout.preferredHeight: Theme.space2XL
+                    running: !Theme.reducedMotion && visible
+                    visible: !Theme.reducedMotion
+                    Accessible.ignored: true
+                }
+                Label {
+                    objectName: "permissionsSaveStatus"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    color: Theme.onPrimaryContainer
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.StaticText
+                    text: metadata.stoppingSave ? qsTr(
+                                                      "Cancellation requested. Waiting for the result…") :
+                                                  qsTr("Applying permissions…")
+                }
+                ToolbarButton {
+                    objectName: "cancelPermissionsSave"
+                    visible: !dialog.aclDialog?.visible
+                    enabled: !metadata.stoppingSave
+                    text: qsTr("Cancel")
+                    onClicked: metadata.cancelSave()
+                }
+            }
+        }
+    }
+
+    // REQ-UX-023: bounded async clipboard for octal input.
     FilenamePastePolicy {
         id: octalPaste
         target: detailsLoader.item?.modeField ?? null
@@ -1390,6 +1529,16 @@ Dialog {
         blocked: metadata.saving
     }
 
+    Shortcut {
+        enabled: dialog.canNavigate
+        sequence: "Ctrl+Tab"
+        onActivated: dialog.stepPage(1)
+    }
+    Shortcut {
+        enabled: dialog.canNavigate
+        sequence: "Ctrl+Shift+Tab"
+        onActivated: dialog.stepPage(-1)
+    }
     PropertiesModel {
         id: metadata
 

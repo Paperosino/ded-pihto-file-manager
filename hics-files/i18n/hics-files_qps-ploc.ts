@@ -3168,6 +3168,18 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>PropertiesDialog</name>
         <message>
+            <source>Time and metadata</source>
+            <translation>Ĥíĉš Fíĺéš: Ţímé áńđ méţáđáţá·····</translation>
+        </message>
+        <message>
+            <source>Access</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéšš··</translation>
+        </message>
+        <message>
+            <source>General</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝéńéŕáĺ··</translation>
+        </message>
+        <message>
             <source>… %1 more</source>
             <extracomment>%1 is the count of additional attributes omitted from the list.</extracomment>
             <translation>Ĥíĉš Fíĺéš: … %1 móŕé···</translation>

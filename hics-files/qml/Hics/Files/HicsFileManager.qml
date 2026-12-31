@@ -1270,9 +1270,16 @@ ApplicationWindow {
                 properties.showFor(activeFileView.treeCurrentUri, activeFileView.treeCurrentName);
             return;
         }
-        const uri = folder.rowUri(activeFileView.currentIndex);
-        if (uri.length && !folder.busy)
-            properties.showFor(uri, folder.rowName(activeFileView.currentIndex));
+        const model = activeFileView.activeDirectoryModel;
+        if (model.busy)
+            return;
+        if (activeFileView.selectionCount > 1) {
+            properties.showSelection(activeFileView);
+            return;
+        }
+        const uri = model.rowUri(activeFileView.currentIndex);
+        if (uri.length)
+            properties.showFor(uri, model.rowName(activeFileView.currentIndex));
     }
     function focusAddress() {
         address.forceActiveFocus(Qt.ShortcutFocusReason);
@@ -5809,7 +5816,10 @@ ApplicationWindow {
                     const uri = view.activeDirectoryModel.rowUri(row);
                     if (uri.length && !view.activeDirectoryModel.busy) {
                         properties.returnFocusItem = view;
-                        properties.showFor(uri, view.activeDirectoryModel.rowName(row));
+                        if (view.selectionCount > 1 && view.activeDirectoryModel.isRowSelected(row))
+                            properties.showSelection(view);
+                        else
+                            properties.showFor(uri, view.activeDirectoryModel.rowName(row));
                     }
                 }
                 paneActive: !window.secondaryActive
@@ -5950,7 +5960,10 @@ ApplicationWindow {
                             const model = secondaryView.activeDirectoryModel;
                             if (!model.busy && model.rowUri(row).length) {
                                 properties.returnFocusItem = secondaryView;
-                                properties.showFor(model.rowUri(row), model.rowName(row));
+                                if (secondaryView.selectionCount > 1 && model.isRowSelected(row))
+                                    properties.showSelection(secondaryView);
+                                else
+                                    properties.showFor(model.rowUri(row), model.rowName(row));
                             }
                         }
                         onQuickViewRequested: row => {

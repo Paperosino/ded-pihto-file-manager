@@ -8324,6 +8324,20 @@ void SmokeProbe::check() {
     // result on disk. The fixture is the probe's own (`gui-smoke.py` sets file10.txt to 4755
     // and adds link.txt beside it), so the read-only properties probe is not extended: this
     // one writes.
+    // F12: activate the real tab before checking its fields. A hidden or
+    // missing tab is a failure, even when the backing data is present.
+    const auto propertiesPage = [&](int index) {
+        auto* panel = root->findChild<QObject*>("propertiesDialog");
+        auto* tab = root->findChild<QQuickItem*>(QStringLiteral("propertiesTab%1").arg(index));
+        if (!panel || !tab || !tab->isVisible() || !tab->isEnabled()
+            || (panel->property("page").toInt() != index && !QMetaObject::invokeMethod(tab, "click"))
+            || panel->property("page").toInt() != index || !tab->property("checked").toBool()) {
+            qWarning() << "properties tab unavailable" << index;
+            finishSmoke(44);
+            return false;
+        }
+        return true;
+    };
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PERMISSIONS") == 1 && !m_propertiesReady) {
         auto* metadata = root->findChild<QObject*>("propertiesModel");
         auto* dialog = root->findChild<QObject*>("propertiesDialog");
@@ -8448,6 +8462,21 @@ void SmokeProbe::check() {
         const bool special = metadata->property("specialBits").toBool();
         const bool editable = metadata->property("modeEditable").toBool();
         const auto modeError = metadata->property("modeError").toString();
+        // A tab click changes visibility immediately, but the scroll range
+        // belongs to the old page until the next polished frame.
+        static bool waitingForAccess = false;
+        if (waitingForAccess) return;
+        if ((m_propertiesStage == 1 || m_propertiesStage == 7)
+            && dialog->property("opened").toBool() && dialog->property("page").toInt() != 1) {
+            if (!propertiesPage(1)) return;
+            waitingForAccess = true;
+            connect(window, &QQuickWindow::frameSwapped, this, [this] {
+                waitingForAccess = false;
+                check();
+            }, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
+            window->update();
+            return;
+        }
         if (m_propertiesStage == 0) {
             m_propertiesStage = 1;
             if (!openProperties(QStringLiteral("file10.txt"))) return;
@@ -8455,6 +8484,7 @@ void SmokeProbe::check() {
         }
         if (m_propertiesStage == 1) {
             if (!dialog->property("opened").toBool()) return;
+            if (!propertiesPage(1)) return;
             // The fixture arrives with its set-user-ID bit, so a probe that cannot see it
             // fails instead of proving a file that never had one.
             std::fprintf(stderr, "permissions: file10 mode=%04o special=%d editable=%d\n", mode, special, editable);
@@ -8564,6 +8594,7 @@ void SmokeProbe::check() {
         }
         if (m_propertiesStage == 7) {
             if (!dialog->property("opened").toBool()) return;
+            if (!propertiesPage(1)) return;
             auto* note = root->findChild<QQuickItem*>("symlinkPermissionsNote");
             auto* editor = root->findChild<QQuickItem*>("permissionsEditor");
             const int kind = metadata->property("kind").toInt();
@@ -8657,6 +8688,7 @@ void SmokeProbe::check() {
             return;
         }
         if (metadata->property("busy").toBool() || !dialog->property("opened").toBool()) return;
+        if (qEnvironmentVariableIsSet("HICS_FM_TEST_OWNERSHIP") && !propertiesPage(1)) return;
 #include "smoke_ownership.inc"
 #include "smoke_annotations.inc"
 #include "smoke_extensions.inc"
@@ -8664,6 +8696,7 @@ void SmokeProbe::check() {
             && qEnvironmentVariableIntValue("HICS_FM_TEST_ACL_DEFAULT") == 1
             && !m_aclDefaultDone
             && metadata->property("kind").toInt() == 1) {
+            if (!propertiesPage(1)) return;
             auto* editor = root->findChild<QObject*>("aclEditor");
             auto* editButton = root->findChild<QQuickItem*>("editAclButton");
             if (!editor || !editButton) { finishSmoke(945); return; }
@@ -8796,6 +8829,7 @@ void SmokeProbe::check() {
                     finishSmoke(691); return;
                 }
             }
+            if (!propertiesPage(0)) return;
             auto* items = root->findChild<QQuickItem*>("propertiesCountField");
             auto* tip = root->findChild<QObject*>("propertiesPermissionsTip");
             if (!tip || tip->property("text").toString() != QCoreApplication::translate("PropertiesDialog",
@@ -8808,6 +8842,7 @@ void SmokeProbe::check() {
                 finishSmoke(45); return;
             }
             std::fprintf(stderr, "PASS: folder properties include hidden and dangling entries\n");
+            if (!propertiesPage(3)) return;
             auto* button = root->findChild<QQuickItem*>("folderMeasure");
             if (!button || !button->isVisible() || !button->isEnabled() || !metadata->property("usage").toString().isEmpty()) {
                 finishSmoke(45); return;
@@ -8908,6 +8943,7 @@ void SmokeProbe::check() {
                 && qEnvironmentVariableIsEmpty("HICS_FM_TEST_CAPABILITY_ERROR")) {
                 const auto inspection = QJsonDocument::fromJson(metadata->property("inspection").toString().toUtf8()).object();
                 const auto capabilities = inspection.value("capabilities").toObject();
+                if (!propertiesPage(1)) return;
                 auto* flow = root->findChild<QQuickItem*>("propertiesCapabilityFlow");
                 if (!flow || !flow->isVisible()
                     || (capabilities.value("permitted").toArray().isEmpty()
@@ -8921,6 +8957,7 @@ void SmokeProbe::check() {
                 auto* dialog = root->findChild<QObject*>("propertiesDialog");
                 if (!dialog || !dialog->setProperty("showRegions", true)) { finishSmoke(671); return; }
                 for (auto name : {"propertiesAccessedField", "propertiesAllocationField", "propertiesAttributesField", "propertiesRegionsField"}) {
+                    if (!propertiesPage(QString(name).contains("Allocation") || QString(name).contains("Regions") ? 3 : 2)) return;
                     auto* field = root->findChild<QQuickItem*>(name);
                     const auto value = field ? field->property("value").toString() : QString();
                     if (!field || !field->isVisible() || value.isEmpty()
@@ -8941,6 +8978,7 @@ void SmokeProbe::check() {
             const auto owner = metadata->property("owner").toString();
             std::fprintf(stderr, "properties: perms=%s owner=%s\n", qPrintable(perms),
                 qPrintable(owner));
+            if (!propertiesPage(1)) return;
             auto* permissionField = root->findChild<QQuickItem*>("propertiesPermissionsField");
             if (!permissionField || !permissionField->isVisible() || permissionField->property("value") != perms) {
                 finishSmoke(44); return;
@@ -8950,6 +8988,7 @@ void SmokeProbe::check() {
                     qPrintable(perms));
                 finishSmoke(44); return;
             }
+            if (!propertiesPage(0)) return;
             auto* typeField = root->findChild<QQuickItem*>("propertiesTypeField");
             const auto fileType = metadata->property("fileType").toString();
             if (!typeField || !typeField->isVisible() || fileType.isEmpty() || fileType.contains('/')
@@ -8957,6 +8996,7 @@ void SmokeProbe::check() {
                 qWarning() << "missing localized file type" << fileType;
                 finishSmoke(45); return;
             }
+            if (!propertiesPage(1)) return;
             auto* ownerField = root->findChild<QQuickItem*>("propertiesOwnerField");
             if (!ownerField || !ownerField->isVisible() || ownerField->property("value").toString()!=owner
                 || owner != qEnvironmentVariable("HICS_FM_EXPECT_OWNER") || owner.isEmpty()) {
@@ -9029,6 +9069,7 @@ void SmokeProbe::check() {
         if (m_propertiesStage == 1 && m_propertiesMetaChecked
             && qEnvironmentVariableIntValue("HICS_FM_TEST_ACL_EDIT") == 1
             && !m_aclEditorDone) {
+            if (!propertiesPage(1)) return;
             auto* editor = root->findChild<QObject*>("aclEditor");
             auto* editButton = root->findChild<QQuickItem*>("editAclButton");
             auto* metadata = root->findChild<QObject*>("propertiesModel");
@@ -9240,6 +9281,7 @@ void SmokeProbe::check() {
             && qEnvironmentVariableIntValue("HICS_FM_TEST_DETECT_TYPE") == 1
             && !m_detectChecked) {
             QTimer::singleShot(50, this, &SmokeProbe::check);
+            if (!propertiesPage(0)) return;
             auto* cards = qobject_cast<QAbstractItemModel*>(model);
             if (!cards) { finishSmoke(696); return; }
             int row = -1;
@@ -9425,6 +9467,7 @@ void SmokeProbe::check() {
             return;
         }
         if (m_propertiesStage == 1 && m_propertiesMetaChecked && !m_propertiesToggleChecked) {
+            if (!propertiesPage(2)) return;
             if (m_propertiesToggleGrab)
                 return;
             auto* timeHeader = root->findChild<QQuickItem*>("propertiesTimeSectionHeader");
@@ -9512,6 +9555,7 @@ void SmokeProbe::check() {
             else
                 expectedText = QCoreApplication::translate("PropertiesDialog",
                     "File capabilities could not be read.");
+            if (!propertiesPage(1)) return;
             auto* label = root->findChild<QQuickItem*>("propertiesCapabilityIssue");
             auto* scroll = root->findChild<QObject*>("propertiesScroll");
             auto* viewport = scroll
@@ -9548,6 +9592,7 @@ void SmokeProbe::check() {
         if ((syntheticCapability || realCapability)
             && m_propertiesStage == 1 && m_propertiesMetaChecked
             && !m_propertiesCapabilityChecked) {
+            if (!propertiesPage(1)) return;
             if (m_propertiesCapabilityGrab)
                 return;
             if (!m_propertiesCapabilityLayoutReady) {
