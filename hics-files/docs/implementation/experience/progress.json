@@ -55,7 +55,7 @@
   {"id": "A03", "priority": "P0", "status": "met", "sha": "5716825fdecae23f8ea3446685089510dfd9fc32", "evidence": "named-workspaces.md"},
   {"id": "A04", "priority": "P1", "status": "met", "sha": "2f0071dd5cd7a5f939efe23897849411569810f7", "evidence": "tab-policy.md"},
   {"id": "A05", "priority": "P1", "status": "met", "sha": "846e69539b6b9a8d4d52318e9569828e6ad6b61d", "evidence": "tab-finder.md"},
-  {"id": "A06", "priority": "P1", "status": "unassessed"},
+  {"id": "A06", "priority": "P1", "status": "met", "sha": "2616fe5dc2cdff86c54c94e11f117695c9ca2c07", "evidence": "search-conditions.md"},
   {"id": "A07", "priority": "P1", "status": "unassessed"},
   {"id": "A08", "priority": "P1", "status": "unassessed"},
   {"id": "A09", "priority": "P2", "status": "unassessed"},
