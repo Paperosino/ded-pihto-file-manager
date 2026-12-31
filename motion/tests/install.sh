@@ -6,11 +6,17 @@ work=$(realpath -m "$1")
 mkdir "$work"
 cd "$work"
 unset DISPLAY WAYLAND_DISPLAY QML_IMPORT_PATH QML2_IMPORT_PATH LD_LIBRARY_PATH
+sdk=()
+if [[ -n ${MOTION_QT_ROOT:-} ]]; then
+    root=$(realpath -e "$MOTION_QT_ROOT")
+    sdk=("-DQt6_ROOT=$root")
+    export LD_LIBRARY_PATH="$root/lib"
+fi
 export QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
 export XDG_RUNTIME_DIR="$work/runtime" HOME="$work/home"
 mkdir -m 700 "$XDG_RUNTIME_DIR" "$HOME"
 cp -r "$source_dir/examples/consumer" sample
-cmake -S "$source_dir" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S "$source_dir" "${sdk[@]}" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$work/original"
 cmake --build build -j2
 ctest --test-dir build --output-on-failure
@@ -22,7 +28,7 @@ if grep -RF -e "$source_dir" -e "$work/original" -e "$work/build" --include='*.c
     echo "package contains non-relocatable references" >&2
     exit 1
 fi
-cmake -S sample -B client -G Ninja -DCMAKE_PREFIX_PATH="$work/relocated"
+cmake -S sample "${sdk[@]}" -B client -G Ninja -DCMAKE_PREFIX_PATH="$work/relocated"
 cmake --build client -j2
 imports=$(cat client/import-path)
 test -s "$imports/Hics/Motion/MotionQuick.qmltypes"

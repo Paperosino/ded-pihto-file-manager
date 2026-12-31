@@ -44,7 +44,16 @@ if(NOT HICS_MOTION_QUICK)
     return()
 endif()
 
+# Respect a deliberately pinned SDK. CMake may otherwise silently prefer a
+# newer system installation when the selected version is too old.
+if(Qt6_ROOT)
+    find_package(Qt6 CONFIG REQUIRED COMPONENTS Core PATHS "${Qt6_ROOT}" NO_DEFAULT_PATH)
+    if(Qt6_VERSION VERSION_LESS 6.9)
+        message(FATAL_ERROR "HICS Motion requires Qt >= 6.9. Found Qt ${Qt6_VERSION} in ${Qt6_DIR}")
+    endif()
+endif()
 find_package(Qt6 6.9 REQUIRED COMPONENTS Core Qml Quick)
+message(STATUS "HICS Motion Qt ${Qt6_VERSION} from ${Qt6_DIR}")
 qt_standard_project_setup(REQUIRES 6.9)
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${motion_qml_dir}")
 qt_add_qml_module(MotionQuick SHARED
@@ -66,7 +75,8 @@ if(HICS_MOTION_LAB)
     find_package(Qt6 6.9 REQUIRED COMPONENTS QuickControls2)
     qt_add_executable(MotionLab lab/main.cpp)
     set_source_files_properties(lab/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
-    qt_add_qml_module(MotionLab URI Hics.MotionLab VERSION 1.0 QML_FILES lab/Main.qml)
+    # Qt 6.12 AOT output imports Qt_6_PRIVATE_API. Keep the gallery source portable.
+    qt_add_qml_module(MotionLab NO_CACHEGEN URI Hics.MotionLab VERSION 1.0 QML_FILES lab/Main.qml)
     target_link_libraries(MotionLab PRIVATE Qt6::QuickControls2 Qt6::Quick)
     add_dependencies(MotionLab MotionQuickplugin)
     file(RELATIVE_PATH lab_imports "/${CMAKE_INSTALL_BINDIR}" "/${motion_qml_dir}")
