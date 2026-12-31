@@ -64,7 +64,7 @@ endif()
 qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
     DEPENDENCIES QtQuick
-    SOURCES src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
+    SOURCES src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
 target_link_libraries(MotionQuick PUBLIC Qt6::Quick PRIVATE MotionCore)
@@ -139,5 +139,14 @@ if(HICS_MOTION_TESTS)
     add_dependencies(MotionBurstTests MotionQuickplugin)
     add_test(NAME MotionQuick.burst COMMAND MotionBurstTests "${QT_QML_OUTPUT_DIRECTORY}")
     set_tests_properties(MotionQuick.burst PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionGroupTests tests/group.cpp)
+    target_link_libraries(MotionGroupTests PRIVATE Qt6::Quick)
+    add_dependencies(MotionGroupTests MotionQuickplugin)
+    add_test(NAME MotionQuick.group COMMAND MotionGroupTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.group PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()

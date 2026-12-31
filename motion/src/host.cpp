@@ -15,6 +15,10 @@ public:
 MotionHost::~MotionHost() {
     closing_ = true;
     delete driver_.data();
+    const auto groups = groups_;
+    for (auto group : groups)
+        if (group)
+            group->detach();
     const auto channels = channels_;
     for (auto channel : channels) {
         if (channel) {
@@ -133,9 +137,23 @@ bool MotionHost::insert(MotionScalar *channel, const Key &key) {
     return true;
 }
 
+bool MotionHost::trackGroup(MotionGroup *group) {
+    if (closing_ || !group || qmlEngine(group) != qmlEngine(this))
+        return false;
+    if (group->owner_)
+        return group->owner_ == this;
+    group->owner_ = this;
+    groups_.append(group);
+    connect(group, &QObject::destroyed, this, [this] {
+        groups_.removeIf([](auto p) { return !p; });
+    });
+    return true;
+}
+
 void MotionHost::requestFrame() {
     if (!sampling_ && attached() && window() && window()->isVisible()
-        && std::any_of(channels_.cbegin(), channels_.cend(), [](auto p) { return p && p->active(); }))
+        && (std::any_of(groups_.cbegin(), groups_.cend(), [](auto g) { return g && g->running(); })
+            || std::any_of(channels_.cbegin(), channels_.cend(), [](auto p) { return p && p->active(); })))
         window()->update();
 }
 
@@ -146,6 +164,16 @@ void MotionHost::tick() {
     const auto snapshot = channels_;
     const QPointer<QObject> original = driver_;
     QPointer<MotionHost> guard(this);
+    const auto now = hics::motion::Clock::now();
+    const auto groups = groups_;
+    for (auto group : groups) {
+        if (!original)
+            break;
+        if (group)
+            group->sample(now);
+        if (!guard)
+            return;
+    }
     for (const auto &channel : snapshot) {
         if (!original)
             break;

@@ -1,0 +1,124 @@
+#include "group.h"
+#include "host.h"
+#include <cmath>
+#include <algorithm>
+
+using hics::motion::Clock;
+
+static constexpr const char *names[] = {"geometry", "mask", "background", "text", "actions"};
+
+MotionGroup::MotionGroup(QObject *parent)
+    : QObject(parent), parts_{Spring({}), Spring({}), Spring({}), Spring({}), Spring({})} {
+    publish(Clock::now());
+}
+
+MotionGroup::~MotionGroup() {
+    detach();
+}
+
+void MotionGroup::detach() {
+    auto *host = static_cast<MotionHost *>(owner_.data());
+    owner_.clear();
+    if (host && running_) {
+        running_ = false;
+        host->record(id_, QStringLiteral("Disposed"));
+    }
+}
+
+void MotionGroup::advance(Time now) {
+    if (delayed_ && now >= reveal_) {
+        delayed_ = false;
+        parts_[Text].retarget(reveal_, textGoal_);
+    }
+    for (auto &part : parts_)
+        part.advance(now);
+}
+
+void MotionGroup::publish(Time now) {
+    QVariantMap frame;
+    frame.insert("requestId", id_);
+    frame.insert("timeNs", QString::number(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        now.time_since_epoch()).count()));
+    frame.insert("caption", delayed_ || parts_[Text].state().value == 0 ? QString{} : caption_);
+    for (int i = 0; i < Count; ++i)
+        frame.insert(names[i], parts_[i].state().value);
+    snapshot_.swap(frame);
+}
+
+QString MotionGroup::retarget(const QVariantMap &targets, const QString &caption, int delayMs) {
+    auto *host = static_cast<MotionHost *>(owner_.data());
+    if (!host || host->closing_ || delayMs < 0 || targets.size() != Count)
+        return {};
+    std::array<double, Count> goals;
+    for (int i = 0; i < Count; ++i) {
+        bool ok = false;
+        goals[i] = targets.value(names[i]).toDouble(&ok);
+        if (!ok || !std::isfinite(goals[i]) || goals[i] < 0 || goals[i] > 1)
+            return {};
+    }
+    const auto now = Clock::now();
+    if (running_)
+        advance(now);
+    const QString previous = running_ ? id_ : QString{};
+    const QString current = QString::number(++host->issued_);
+    id_ = current;
+    started_ = now;
+    running_ = true;
+    // A delay is owned by this generation. No queued timer can later revive it.
+    if (caption != caption_)
+        parts_[Text] = Spring(now);
+    caption_ = caption;
+    textGoal_ = goals[Text];
+    delayed_ = delayMs > 0 && textGoal_ > 0 && parts_[Text].state().value == 0;
+    reveal_ = now + std::chrono::milliseconds(delayMs);
+    for (int i = 0; i < Count; ++i)
+        parts_[i].retarget(now, i == Text && delayed_ ? 0 : goals[i]);
+    publish(now);
+    host->requestFrame();
+    QPointer<MotionGroup> guard(this);
+    if (!previous.isEmpty()) {
+        host->record(previous, QStringLiteral("Superseded"));
+        if (guard)
+            emit finished(previous, QStringLiteral("Superseded"));
+    }
+    if (guard && id_ == current)
+        emit changed();
+    return current;
+}
+
+void MotionGroup::sample(Time now) {
+    if (!running_ || now < started_)
+        return;
+    advance(now);
+    publish(now);
+    if (delayed_ || std::any_of(parts_.begin(), parts_.end(), [](const auto &p) { return p.active(); })) {
+        emit changed();
+        return;
+    }
+    running_ = false;
+    const auto done = id_;
+    QPointer<MotionGroup> guard(this);
+    static_cast<MotionHost *>(owner_.data())->record(done, QStringLiteral("Settled"));
+    if (guard)
+        emit finished(done, QStringLiteral("Settled"));
+    if (guard && id_ == done)
+        emit changed();
+}
+
+void MotionGroup::cancel() {
+    if (!running_)
+        return;
+    const auto now = Clock::now();
+    delayed_ = running_ = false;
+    parts_[Text].retarget(now, textGoal_);
+    for (auto &part : parts_)
+        part.finish();
+    publish(now);
+    const auto done = id_;
+    QPointer<MotionGroup> guard(this);
+    static_cast<MotionHost *>(owner_.data())->record(done, QStringLiteral("Cancelled"));
+    if (guard)
+        emit finished(done, QStringLiteral("Cancelled"));
+    if (guard && id_ == done)
+        emit changed();
+}

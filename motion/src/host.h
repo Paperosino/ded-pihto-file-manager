@@ -4,6 +4,7 @@
 #include <QQuickItem>
 #include <QtQml/qqmlregistration.h>
 #include "scalar.h"
+#include "group.h"
 
 class MotionHost : public QQuickItem {
     Q_OBJECT
@@ -15,6 +16,7 @@ public:
     ~MotionHost() override;
     bool attached() const { return !driver_.isNull(); }
     Q_INVOKABLE bool track(MotionScalar *channel);
+    Q_INVOKABLE bool trackGroup(MotionGroup *group);
 
     Q_INVOKABLE bool trackKeyed(MotionScalar *channel, const QString &scope,
                                 const QString &containerId, const QString &objectId,
@@ -36,6 +38,8 @@ protected:
 
 private:
     friend class MotionScalar;
+    friend class MotionGroup;
+    QList<QPointer<MotionGroup>> groups_;
     void begin(MotionScalar *channel);
     void record(QString id, QString result);
     quint64 issued_ = 0, completed_ = 0;
