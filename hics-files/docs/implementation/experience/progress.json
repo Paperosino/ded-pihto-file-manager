@@ -199,7 +199,7 @@
   {"id": "HM-DPF-003", "priority": "P1", "status": "met", "sha": "62dce0f1b743dac66606660b72ae612d8464f6e4", "evidence": "motion-dpf-menu.md"},
   {"id": "HM-DPF-004", "priority": "P1", "status": "met", "sha": "3d0248111971640ef7791486ab4b12a1faf5dc80", "evidence": "motion-dpf-views.md"},
   {"id": "HM-DPF-005", "priority": "P1", "status": "met", "sha": "05d027600de3525a37539aa3e6a6ea4a340ab972", "evidence": "motion-dpf-search.md"},
-  {"id": "HM-DPF-006", "priority": "P1", "status": "unassessed"},
+  {"id": "HM-DPF-006", "priority": "P1", "status": "met", "sha": "44a0ee4c00450f263a1552d394bc42beab1e579a", "evidence": "motion-dpf-tabs.md"},
   {"id": "HM-DPF-007", "priority": "P1", "status": "unassessed"},
   {"id": "HM-DPF-008", "priority": "P1", "status": "unassessed"},
   {"id": "HM-DPF-009", "priority": "P1", "status": "unassessed"},
