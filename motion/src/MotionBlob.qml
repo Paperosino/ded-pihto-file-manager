@@ -17,6 +17,49 @@ Item {
         property real previousProgress: 0
     }
 
+    // The controller supplies an ordered snapshot before and after the
+    // synchronous model change. It alone decides whether to move focus.
+    signal actionFocusRequested(string key, Item control)
+    function updateActions(snapshot: var, change: var): void {
+        const window = blob.Window.window
+        const current = window?.activeFocusItem
+        const source = route.target
+        const before = current && expanded ? snapshot() : []
+        const keys = before.map(action => action.key)
+        const index = before.findIndex(action => action.control?.activeFocus)
+        change()
+        if (index < 0 || !expanded || source !== route.target || window !== blob.Window.window)
+            return
+        const focus = window.activeFocusItem
+        if (focus && focus !== current && focus !== window.contentItem)
+            return
+        const after = snapshot()
+        const available = new Map()
+        for (const action of after) {
+            let item = action.control
+            if (!item || !item.enabled || !item.visible || !action.key)
+                continue
+            while (item && item !== slot)
+                item = item.parent
+            if (item === slot)
+                available.set(action.key, action)
+        }
+        let next = available.get(keys[index])
+        // Equal distances prefer the following action in the original order.
+        for (let d = 1; !next && d < keys.length; ++d)
+            next = available.get(keys[index + d]) ?? available.get(keys[index - d])
+        if (!next && available.size) {
+            const start = Math.min(index, after.length - 1)
+            for (let d = 0; !next && d < after.length; ++d)
+                next = available.get(after[start + d]?.key) ?? available.get(after[start - d]?.key)
+        }
+        if (!next)
+            return
+        if (!next.control.activeFocus)
+            actionFocusRequested(next.key, next.control)
+        Qt.callLater(viewport.revealFocus)
+    }
+
     function beginCommand(): var {
         return expanded && enabled && targetKey.length ? route.token : null
     }
