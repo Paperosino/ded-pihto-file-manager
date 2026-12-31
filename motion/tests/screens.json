@@ -1,0 +1,8 @@
+{
+  "screens": [
+    {"name":"a-one","x":0,"y":0,"width":1000,"height":800},
+    {"name":"b-quarter","x":1000,"y":0,"width":1000,"height":800},
+    {"name":"c-half","x":2000,"y":0,"width":1000,"height":800},
+    {"name":"d-two","x":3000,"y":0,"width":1000,"height":800}
+  ]
+}

@@ -146,6 +146,12 @@ if(HICS_MOTION_TESTS)
         set_tests_properties(MotionLab.system PROPERTIES TIMEOUT 15
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;GSETTINGS_BACKEND=memory")
     endif()
+    qt_add_executable(MotionScreenTests tests/screens.cpp)
+    target_link_libraries(MotionScreenTests PRIVATE Qt6::Quick Qt6::Test)
+    add_dependencies(MotionScreenTests MotionQuickplugin)
+    add_test(NAME MotionQuick.screens COMMAND MotionScreenTests "${QT_QML_OUTPUT_DIRECTORY}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/screens.json")
+    set_tests_properties(MotionQuick.screens PROPERTIES TIMEOUT 15
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     qt_add_executable(MotionPopupTests tests/popup.cpp)
     target_link_libraries(MotionPopupTests PRIVATE Qt6::Quick Qt6::Test)
     add_dependencies(MotionPopupTests MotionQuickplugin)
