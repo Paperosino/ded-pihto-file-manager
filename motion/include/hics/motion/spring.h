@@ -27,6 +27,8 @@ public:
     // Change clock domains on attachment without changing physical state.
     void rebaseTime(Clock::time_point now) { last_ = now; }
     void finish() { state_ = {target_, 0}; active_ = false; }
+    double frequency() const { return frequency_; }
+    bool tune(Clock::time_point now, double frequency);
     Step advance(Clock::time_point now);
     Step retarget(Clock::time_point now, double goal);
     [[nodiscard]] State state() const { return state_; }

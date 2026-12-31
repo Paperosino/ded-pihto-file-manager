@@ -9,6 +9,7 @@ class MotionScalar : public QObject {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(MotionPolicy::Purpose purpose READ purpose WRITE setPurpose NOTIFY purposeChanged FINAL)
+    Q_PROPERTY(double frequency READ frequency WRITE setFrequency NOTIFY frequencyChanged FINAL)
     Q_PROPERTY(double target READ target WRITE setTarget NOTIFY targetChanged FINAL)
     Q_PROPERTY(double value READ value NOTIFY sampled FINAL)
     Q_PROPERTY(double velocity READ velocity NOTIFY sampled FINAL)
@@ -24,6 +25,8 @@ public:
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void skip();
     explicit MotionScalar(QObject *parent = nullptr) : QObject(parent) {}
+    double frequency() const { return spring_.frequency(); }
+    void setFrequency(double frequency);
     double target() const { return spring_.target(); }
     double value() const { return presented_.value; }
     double velocity() const { return presented_.velocity; }
@@ -35,6 +38,7 @@ signals:
     void purposeChanged();
     void requestIdChanged();
     void sampled();
+    void frequencyChanged();
     void targetChanged();
 
 protected:

@@ -12,8 +12,15 @@ ApplicationWindow {
     title: "HICS MotionLab"
     property bool expanded: false
 
+    MotionTheme { id: applicationTheme }
+    MotionTheme {
+        id: windowTheme
+        base: applicationTheme
+        restriction: motionOff.checked ? MotionPolicy.Off : MotionPolicy.Full
+    }
     MotionScalar {
         id: spring
+        frequency: windowTheme.omega.spatial
         objectName: "channel"
         target: lab.expanded ? 1 : 0
     }
@@ -21,7 +28,7 @@ ApplicationWindow {
     MotionScalar { id: dragSpring }
     MotionGroup { id: path }
     MotionHost {
-        policy: motionOff.checked ? MotionPolicy.Off : MotionPolicy.Full
+        theme: windowTheme
         anchors.fill: parent
         Component.onCompleted: {
             track(spring)

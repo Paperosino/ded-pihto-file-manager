@@ -429,3 +429,32 @@ proposed(endpoint, velocity), как в lab/Main.qml. Компонент пре�
 пружина settle стартует с измеренной скоростью и частотой 30 рад/с.
 При потере захвата, изменении travel или cancelGesture() компонент возвращается
 к актуальному selected с нулевой начальной скоростью, без вызова proposed.
+
+### Наследование параметров
+
+MotionTheme читает стандартные частоты из встроенного tokens-v1.json.
+Назначьте общую тему приложению, создайте отдельную тему с base для каждого
+окна и при необходимости ещё одну для компонента. Свойства frequencies и
+appearance содержат только локальные значения. Читайте итоговые карты omega
+и style. Значения заменяются по ключу, пустой объект снимает локальные
+переопределения. Циклическая связь игнорируется.
+
+```qml
+MotionTheme { id: common; frequencies: ({ compact: 36 }) }
+MotionTheme { id: local; base: common; appearance: ({ radius: 16 }) }
+MotionTheme { id: chip; base: local; frequencies: ({ compact: 40 }) }
+MotionHost {
+    anchors.fill: parent
+    theme: local
+    Component.onCompleted: track(fade)
+    MotionScalar { id: fade; frequency: chip.omega.compact }
+}
+```
+
+Смена частоты интегрирует старую траекторию до момента изменения, сохраняя
+положение, скорость, номер и срок заявки. Смена темы окна не пишет в общий
+профиль. Ограничение доступности приложения задаётся через common.restriction.
+В effectiveRestriction действует самый строгий режим по всей цепочке.
+MotionHost совмещает ограничение своей темы с запрошенной policy. Запрос Full
+не отменяет родительские Reduced или Off. При снятии ограничения возвращается
+последний запрошенный режим без повторного запуска завершённых заявок.

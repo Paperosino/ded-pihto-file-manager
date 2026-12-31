@@ -33,6 +33,16 @@ Spring Spring::released(Clock::time_point start, State state, bool endpoint) {
     return spring;
 }
 
+bool Spring::tune(Clock::time_point now, double frequency) {
+    if (!std::isfinite(frequency) || frequency <= 0 || frequency > std::numeric_limits<float>::max() || frequency == frequency_)
+        return false;
+    const auto result = advance(now);
+    if (result == Step::backward || result == Step::invalid)
+        return false;
+    frequency_ = frequency;
+    return true;
+}
+
 Step Spring::advance(Clock::time_point now) {
     if (now < last_)
         return Step::backward;

@@ -7,17 +7,21 @@
 #include "scalar.h"
 #include "group.h"
 #include "policy.h"
+#include "theme.h"
 
 class MotionHost : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(MotionPolicy::Mode policy READ policy WRITE setPolicy NOTIFY policyChanged FINAL)
+    Q_PROPERTY(MotionTheme *theme READ theme WRITE setTheme NOTIFY themeChanged FINAL)
     Q_PROPERTY(bool attached READ attached NOTIFY attachedChanged FINAL)
 
 public:
     using QQuickItem::QQuickItem;
     ~MotionHost() override;
     MotionPolicy::Mode policy() const { return policy_; }
+    MotionTheme *theme() const { return theme_; }
+    void setTheme(MotionTheme *theme);
     void setPolicy(MotionPolicy::Mode mode);
     bool attached() const { return !driver_.isNull(); }
     Q_INVOKABLE bool track(MotionScalar *channel);
@@ -39,6 +43,7 @@ signals:
     void requestFinished(const QString &id, const QString &outcome);
     void attachedChanged();
     void policyChanged();
+    void themeChanged();
 
 protected:
     using Time = hics::motion::Clock::time_point;
@@ -80,5 +85,9 @@ private:
     QHash<Key, QPointer<MotionScalar>> channels_;
     quint64 nextLocal_ = 0;
     bool sampling_ = false;
+    void resolvePolicy();
+    QPointer<MotionTheme> theme_;
+    QMetaObject::Connection themeUpdate_, themeRemoved_;
+    MotionPolicy::Mode requested_ = MotionPolicy::Full;
     MotionPolicy::Mode policy_ = MotionPolicy::Full;
 };

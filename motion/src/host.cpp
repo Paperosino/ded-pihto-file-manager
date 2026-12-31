@@ -14,6 +14,8 @@ public:
 
 MotionHost::~MotionHost() {
     closing_ = true;
+    disconnect(themeUpdate_);
+    disconnect(themeRemoved_);
     // QQuickItem detaches from its window after the derived members are gone.
     disconnect(this, &QQuickItem::windowChanged, this, &MotionHost::bindWindow);
     sampling_ = true;
@@ -84,7 +86,36 @@ MotionHost::Time MotionHost::timestamp() {
 }
 
 void MotionHost::setPolicy(MotionPolicy::Mode mode) {
-    if (closing_ || mode == policy_ || mode < MotionPolicy::Full || mode > MotionPolicy::Off)
+    if (mode < MotionPolicy::Full || mode > MotionPolicy::Off)
+        return;
+    requested_ = mode;
+    resolvePolicy();
+}
+
+void MotionHost::setTheme(MotionTheme *theme) {
+    if (theme == theme_)
+        return;
+    disconnect(themeUpdate_);
+    disconnect(themeRemoved_);
+    theme_ = theme;
+    if (theme) {
+        themeUpdate_ = connect(theme, &MotionTheme::changed, this, &MotionHost::resolvePolicy);
+        themeRemoved_ = connect(theme, &QObject::destroyed, this, [this] {
+            QPointer<MotionHost> guard(this);
+            resolvePolicy();
+            if (guard)
+                emit themeChanged();
+        });
+    }
+    QPointer<MotionHost> guard(this);
+    resolvePolicy();
+    if (guard)
+        emit themeChanged();
+}
+
+void MotionHost::resolvePolicy() {
+    const auto mode = theme_ ? std::max(requested_, theme_->effectiveRestriction()) : requested_;
+    if (closing_ || mode == policy_)
         return;
     policy_ = mode;
     if (mode != MotionPolicy::Full) {

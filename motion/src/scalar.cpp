@@ -44,6 +44,20 @@ void MotionScalar::setPurpose(MotionPolicy::Purpose purpose) {
     emit purposeChanged();
 }
 
+void MotionScalar::setFrequency(double frequency) {
+    const bool running = active();
+    if (!spring_.tune(timestamp(), frequency))
+        return;
+    presented_ = spring_.state();
+    QPointer<MotionScalar> guard(this);
+    if (running && !active())
+        complete(QStringLiteral("Settled"));
+    if (guard)
+        emit frequencyChanged();
+    if (guard && running)
+        emit sampled();
+}
+
 void MotionScalar::setTarget(double goal) {
     if (disposing_ || spring_.sameTarget(goal))
         return;
@@ -94,12 +108,15 @@ void MotionScalar::sampleAt(hics::motion::Clock::time_point now) {
 
 void MotionScalar::releaseGesture(double value, double velocity, bool endpoint) {
     const auto now = timestamp();
+    const auto previous = frequency();
     spring_ = hics::motion::Spring::released(now, {value, velocity}, endpoint);
     deadline_.restart(now);
     presented_ = spring_.state();
     QPointer<MotionScalar> guard(this);
     if (auto *owner = static_cast<MotionHost *>(host_.data()))
         owner->begin(this);
+    if (guard && frequency() != previous)
+        emit frequencyChanged();
     if (guard)
         emit targetChanged();
     if (guard)
