@@ -116,7 +116,7 @@ ApplicationWindow {
                                               || moveDialogLoader.showing || pastePicker.visible
                                               || quickView.visible || widePlaces.editorOpen || (
                                                   narrowPlacesSidebar?.editorOpen ?? false)
-    readonly property bool otherModalOpen: unrelatedModalOpen || copyDialog.visible
+    readonly property bool otherModalOpen: compareFolders.visible || unrelatedModalOpen || copyDialog.visible
                                            || operations.visible || operations.extraModal
                                            || copyReportLoader.showing
                                            || batchRenameDialogLoader.showing
@@ -1813,6 +1813,9 @@ ApplicationWindow {
                                     actionId: "split"
                                 }
                                 ApplicationCommand {
+                                    actionId: "compareFolders"
+                                }
+                                ApplicationCommand {
                                     actionId: "toggleTheme"
                                     objectName: "toggleThemeAction"
                                 }
@@ -3453,6 +3456,10 @@ ApplicationWindow {
             window.storageDialogRef?.revalidateMounts();
         }
         target: sleepMonitor
+    }
+    CompareFolders {
+        id: compareFolders
+        objectName: "compareFolders"
     }
     PlacesModel {
         id: placesModel
@@ -8425,6 +8432,13 @@ ApplicationWindow {
                                                               && !window.otherFileView.activeDirectoryModel.busy
                                                               ? busy : unavailable, ()
                                                               => window.sendToOtherPanel()), action(
+                "compareFolders", qsTr("Compare folders"), "view_column", [],
+                window.otherFileView && !window.otherFileView.activeDirectoryModel.busy
+                ? busy : unavailable, () => {
+                    const secondary = secondaryLoader.item.fileView;
+                    compareFolders.showPair(view.activeDirectoryModel.canonicalLocation(view.activeLocation),
+                                            secondary.activeDirectoryModel.canonicalLocation(secondary.activeLocation));
+                }), action(
                 "split", qsTr("Split view"), "view_column", ["Ctrl+Alt+E"], "", () => window.toggleSplit(
                                                                                           )), action(
                 "filter", qsTr("Filter this folder"), "filter_list", ["Ctrl+F"], "", () => filterBar.open()), action(

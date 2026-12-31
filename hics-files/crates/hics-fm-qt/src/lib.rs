@@ -26,6 +26,7 @@ mod operations;
 pub use operations::cleanup_abandoned_extractions;
 mod paste_job;
 pub use places::places_json;
+mod comparison;
 mod places;
 mod preferences;
 pub use preferences::install_report_reader;

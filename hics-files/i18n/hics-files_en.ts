@@ -1497,6 +1497,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Compare folders</source>
+            <translation>Compare folders</translation>
+        </message>
+        <message>
             <source>Return to results</source>
             <translation>Return to results</translation>
         </message>
@@ -9333,6 +9337,101 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Could not read or save workspaces. Check the name and current locations.</source>
             <translation>Could not read or save workspaces. Check the name and current locations.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CompareFolders</name>
+        <message>
+            <source>Only on left</source>
+            <translation>Only on left</translation>
+        </message>
+        <message>
+            <source>Only on right</source>
+            <translation>Only on right</translation>
+        </message>
+        <message>
+            <source>Not checked</source>
+            <translation>Not checked</translation>
+        </message>
+        <message>
+            <source>Different types</source>
+            <translation>Different types</translation>
+        </message>
+        <message>
+            <source>Different sizes</source>
+            <translation>Different sizes</translation>
+        </message>
+        <message>
+            <source>Different times</source>
+            <translation>Different times</translation>
+        </message>
+        <message>
+            <source>Different contents</source>
+            <translation>Different contents</translation>
+        </message>
+        <message>
+            <source>Same contents</source>
+            <translation>Same contents</translation>
+        </message>
+        <message>
+            <source>Same metadata</source>
+            <translation>Same metadata</translation>
+        </message>
+        <message>
+            <source>Compare folders</source>
+            <translation>Compare folders</translation>
+        </message>
+        <message>
+            <source>Right</source>
+            <translation>Right</translation>
+        </message>
+        <message>
+            <source>Left</source>
+            <translation>Left</translation>
+        </message>
+        <message>
+            <source>All</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <source>Different</source>
+            <translation>Different</translation>
+        </message>
+        <message>
+            <source>Comparing…</source>
+            <translation>Comparing…</translation>
+        </message>
+        <message>
+            <source>Cannot compare these folders. Use local paths within the scan limit.</source>
+            <translation>Cannot compare these folders. Use local paths within the scan limit.</translation>
+        </message>
+        <message>
+            <source>Comparison cancelled</source>
+            <translation>Comparison cancelled</translation>
+        </message>
+        <message>
+            <source>No matches</source>
+            <translation>No matches</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>Compare contents</source>
+            <translation>Compare contents</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
         </message>
     </context>
 </TS>

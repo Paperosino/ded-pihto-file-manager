@@ -1,0 +1,164 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+import Hics.Files 1.0
+import Hics.Native
+
+Dialog {
+    id: dialog
+    property string first: ""
+    property string second: ""
+    property int filterIndex: 0
+    property int offset: 0
+    readonly property var pageData: comparison.phase === 2 ? JSON.parse(
+        comparison.page(filterIndex, offset)) : ({ total: 0, rows: [] })
+    readonly property var labels: ({
+        left: qsTr("Only on left"), right: qsTr("Only on right"),
+        unknown: qsTr("Not checked"), type: qsTr("Different types"),
+        size: qsTr("Different sizes"), time: qsTr("Different times"),
+        bytes: qsTr("Different contents"), equal: qsTr("Same contents"),
+        metadata: qsTr("Same metadata")
+    })
+    function showPair(a, b) {
+        first = a;
+        second = b;
+        filterIndex = 0;
+        open();
+        start(false);
+    }
+    function start(bytes) {
+        offset = 0;
+        comparison.compare(first, second, bytes);
+    }
+    onClosed: comparison.cancel()
+    onPageDataChanged: results.positionViewAtBeginning()
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(Theme.scaled(820), (parent?.width || 0) - Theme.spaceL)
+    height: Math.min(Theme.scaled(620), (parent?.height || 0) - Theme.spaceL)
+    padding: Theme.spaceL
+    modal: true
+    focus: true
+    background: Rectangle {
+        color: Theme.surfaceContainerHigh
+        radius: Theme.radiusLarge
+        border.color: Theme.outline
+        border.width: 1
+    }
+    contentItem: ColumnLayout {
+        Label {
+            Layout.fillWidth: true
+            color: Theme.onSurface
+            text: qsTr("Compare folders")
+            font.bold: true
+        }
+        Repeater {
+            model: [dialog.first, dialog.second]
+            delegate: Label {
+                required property int index
+                required property string modelData
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                textFormat: Text.PlainText
+                text: (index ? qsTr("Right") : qsTr("Left")) + "  " + modelData
+                elide: Text.ElideMiddle
+            }
+        }
+        Flow {
+            Layout.fillWidth: true
+            Repeater {
+                model: [qsTr("All"), dialog.labels.left, dialog.labels.right,
+                        qsTr("Different"), dialog.labels.unknown]
+                delegate: ToolbarButton {
+                    required property int index
+                    required property string modelData
+                    onClicked: {
+                        dialog.offset = 0;
+                        dialog.filterIndex = index;
+                    }
+                    objectName: "comparisonFilter" + index
+                    text: modelData
+                    checked: dialog.filterIndex === index
+                }
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            color: comparison.phase === 3 ? Theme.error : Theme.onSurface
+            text: comparison.phase === 1 ? qsTr("Comparing…")
+                : comparison.phase === 3 ? qsTr("Cannot compare these folders. Use local paths within the scan limit.")
+                : comparison.phase === 0 ? qsTr("Comparison cancelled")
+                : dialog.pageData.total === 0 ? qsTr("No matches")
+                : (dialog.offset + 1) + "–" + (dialog.offset + dialog.pageData.rows.length)
+                  + " / " + dialog.pageData.total
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.StaticText
+        }
+        ListView {
+            id: results
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            objectName: "comparisonResults"
+            clip: true
+            model: dialog.pageData.rows
+            activeFocusOnTab: true
+            ScrollBar.vertical: ScrollBar {}
+            delegate: RowLayout {
+                required property var modelData
+                width: results.width - Theme.spaceL
+                height: Math.max(Theme.scaled(36), implicitHeight)
+                Accessible.role: Accessible.ListItem
+                Accessible.name: modelData.path + " " + dialog.labels[modelData.state]
+                Label {
+                    Layout.fillWidth: true
+                    color: Theme.onSurface
+                    text: parent.modelData.path
+                    textFormat: Text.PlainText
+                    elide: Text.ElideMiddle
+                    font.bold: results.activeFocus && parent.ListView.isCurrentItem
+                }
+                Label {
+                    Layout.maximumWidth: results.width * 0.45
+                    color: Theme.onSurface
+                    text: dialog.labels[parent.modelData.state]
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
+        Flow {
+            Layout.fillWidth: true
+            ToolbarButton {
+                onClicked: dialog.offset -= 100
+                visible: dialog.offset > 0
+                text: qsTr("Previous")
+            }
+            ToolbarButton {
+                onClicked: dialog.offset += 100
+                visible: dialog.offset + 100 < dialog.pageData.total
+                text: qsTr("Next")
+            }
+            ToolbarButton {
+                onClicked: dialog.start(true)
+                objectName: "compareBytes"
+                enabled: comparison.phase !== 1
+                text: qsTr("Compare contents")
+            }
+            ToolbarButton {
+                onClicked: comparison.cancel()
+                objectName: "cancelComparison"
+                visible: comparison.phase === 1
+                text: qsTr("Cancel")
+            }
+            ToolbarButton {
+                onClicked: dialog.close()
+                objectName: "closeComparison"
+                text: qsTr("Close")
+            }
+        }
+    }
+    FolderComparison {
+        id: comparison
+        objectName: "folderComparison"
+    }
+}

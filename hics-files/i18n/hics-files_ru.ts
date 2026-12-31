@@ -1510,6 +1510,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Compare folders</source>
+            <translation>Сравнить папки</translation>
+        </message>
+        <message>
             <source>Return to results</source>
             <translation>Вернуться к результатам</translation>
         </message>
@@ -9380,6 +9384,101 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Could not read or save workspaces. Check the name and current locations.</source>
             <translation>Не удалось прочитать или сохранить наборы. Проверьте имя и текущие папки.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CompareFolders</name>
+        <message>
+            <source>Only on left</source>
+            <translation>Только слева</translation>
+        </message>
+        <message>
+            <source>Only on right</source>
+            <translation>Только справа</translation>
+        </message>
+        <message>
+            <source>Not checked</source>
+            <translation>Не проверено</translation>
+        </message>
+        <message>
+            <source>Different types</source>
+            <translation>Разные типы</translation>
+        </message>
+        <message>
+            <source>Different sizes</source>
+            <translation>Разные размеры</translation>
+        </message>
+        <message>
+            <source>Different times</source>
+            <translation>Разное время</translation>
+        </message>
+        <message>
+            <source>Different contents</source>
+            <translation>Разное содержимое</translation>
+        </message>
+        <message>
+            <source>Same contents</source>
+            <translation>Содержимое совпадает</translation>
+        </message>
+        <message>
+            <source>Same metadata</source>
+            <translation>Метаданные совпадают</translation>
+        </message>
+        <message>
+            <source>Compare folders</source>
+            <translation>Сравнить папки</translation>
+        </message>
+        <message>
+            <source>Right</source>
+            <translation>Справа</translation>
+        </message>
+        <message>
+            <source>Left</source>
+            <translation>Слева</translation>
+        </message>
+        <message>
+            <source>All</source>
+            <translation>Все</translation>
+        </message>
+        <message>
+            <source>Different</source>
+            <translation>Различаются</translation>
+        </message>
+        <message>
+            <source>Comparing…</source>
+            <translation>Сравнение…</translation>
+        </message>
+        <message>
+            <source>Cannot compare these folders. Use local paths within the scan limit.</source>
+            <translation>Не удалось сравнить папки. Выберите локальные папки в пределах лимита обхода.</translation>
+        </message>
+        <message>
+            <source>Comparison cancelled</source>
+            <translation>Сравнение отменено</translation>
+        </message>
+        <message>
+            <source>No matches</source>
+            <translation>Нет совпадений</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Далее</translation>
+        </message>
+        <message>
+            <source>Compare contents</source>
+            <translation>Сверить содержимое</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
         </message>
     </context>
 </TS>

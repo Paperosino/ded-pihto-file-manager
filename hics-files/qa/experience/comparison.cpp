@@ -1,0 +1,157 @@
+#include <QAbstractItemModel>
+#include <QAccessible>
+#include <QFile>
+#include <QGuiApplication>
+#include <QJSValue>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QQmlEngine>
+#include <QQmlExpression>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QRegularExpression>
+#include <QSignalSpy>
+#include <QTest>
+#include <QTimer>
+static QQuickItem *visibleItem(QQuickItem *root, const QString &name) {
+  if (!root->isVisible())
+    return nullptr;
+  if (root->objectName() == name)
+    return root;
+  for (auto child : root->childItems())
+    if (auto found = visibleItem(child, name))
+      return found;
+  return nullptr;
+}
+static void run(QQuickWindow *w, QAbstractItemModel *) {
+  auto require = [&](bool ok, const char *text) {
+    if (!ok) {
+      fprintf(stderr, "FAIL compare %s\n", text);
+      w->grabWindow().save("/work/failure.png");
+      std::exit(1);
+    }
+  };
+  auto wait = [&](auto condition, const char *text) {
+    require(QTest::qWaitFor(condition, 10000), text);
+  };
+  auto frame = [&] {
+    QSignalSpy spy(w, &QQuickWindow::frameSwapped);
+    w->update();
+    wait([&] { return spy.count() > 0; }, "frame");
+  };
+  auto click = [&](QString name) {
+    auto item = visibleItem(w->contentItem(), name);
+    require(item && item->isVisible() && item->isEnabled(), qPrintable(name));
+    const auto rect = item->mapRectToScene(item->boundingRect());
+    require(QRectF(0, 0, w->width(), w->height()).contains(rect),
+            "button bounds");
+    QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier,
+                      rect.center().toPoint());
+  };
+  w->resize(1024, 720);
+  QTest::keyClick(w, Qt::Key_E, Qt::ControlModifier | Qt::AltModifier);
+  QObject *right = nullptr;
+  wait(
+      [&] {
+        right = w->findChild<QObject *>("folderModelSecondary");
+        return right && !right->property("busy").toBool();
+      },
+      "split");
+  require(
+      QMetaObject::invokeMethod(right, "openDirectory",
+                                Q_ARG(QString, QString("file:///work/right"))),
+      "open right");
+  wait(
+      [&] {
+        return !right->property("busy").toBool() &&
+               right->property("location").toString().endsWith("/right");
+      },
+      "right");
+  auto registry = w->findChild<QObject *>("actionRegistry");
+  QVariant success;
+  require(registry &&
+              QMetaObject::invokeMethod(
+                  registry, "dispatch", Q_RETURN_ARG(QVariant, success),
+                  Q_ARG(QVariant, QVariant("compareFolders"))) &&
+              success.toBool(),
+          "registry");
+  auto dialog = w->findChild<QObject *>("compareFolders");
+  auto model = w->findChild<QObject *>("folderComparison");
+  require(dialog && model, "objects");
+  auto done = [&] { return model->property("phase").toInt() == 2; };
+  auto rows = [&] {
+    return dialog->property("pageData").value<QJSValue>().property("rows");
+  };
+  auto has = [&](QString path, QString state) {
+    auto list = rows();
+    for (int i = 0; i < list.property("length").toInt(); i++) {
+      auto row = list.property(i);
+      if (row.property("path").toString() == path &&
+          row.property("state").toString() == state)
+        return true;
+    }
+    return false;
+  };
+  wait(done, "metadata");
+  frame();
+  require(has("nested/test", "metadata") && has("time", "time") &&
+              has("kind", "type") && has("size", "size"),
+          "metadata states");
+  click("compareBytes");
+  wait(done, "content");
+  frame();
+  require(has("nested/test", "bytes") && has("denied", "unknown") &&
+              has("nested/loop", "unknown") && has("sparse", "equal"),
+          "byte states");
+  require(w->grabWindow().save("/work/compare.png"), "save");
+  for (int n = 1; n < 5; n++) {
+    click("comparisonFilter" + QString::number(n));
+    frame();
+    const auto list = rows();
+    require(list.property("length").toInt() > 0, "nonempty");
+    for (int i = 0; i < list.property("length").toInt(); i++) {
+      const QString state = list.property(i).property("state").toString();
+      require(n == 1   ? state == "left"
+              : n == 2 ? state == "right"
+              : n == 3
+                  ? QStringList{"type", "time", "size", "bytes"}.contains(state)
+                  : state == "unknown",
+              "filter");
+    }
+  }
+  w->resize(640, 480);
+  frame();
+  require(w->grabWindow().save("/work/narrow.png"), "narrow");
+  click("compareBytes");
+  require(model->property("phase").toInt() == 1, "running");
+  frame();
+  click("cancelComparison");
+  frame();
+  require(model->property("phase").toInt() == 0 &&
+              rows().property("length").toInt() == 0,
+          "cancelled");
+  click("closeComparison");
+  wait([&] { return !dialog->property("visible").toBool(); }, "close");
+  fprintf(stderr, "PASS compare metadata bytes filters unavailable symlink "
+                  "cancel readonly\n");
+  qApp->quit();
+}
+static void start() {
+  auto *timer = new QTimer(qApp);
+  QObject::connect(timer, &QTimer::timeout, timer, [timer] {
+    for (auto *window : QGuiApplication::allWindows()) {
+      auto *w = qobject_cast<QQuickWindow *>(window);
+      if (!w || !w->isExposed())
+        continue;
+      auto *model = w->findChild<QAbstractItemModel *>("folderModel");
+      if (model && model->rowCount() && !model->property("busy").toBool()) {
+        timer->stop();
+        run(w, model);
+        return;
+      }
+    }
+  });
+  timer->start(50);
+}
+Q_COREAPP_STARTUP_FUNCTION(start)

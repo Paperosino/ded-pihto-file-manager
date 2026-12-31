@@ -1510,6 +1510,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Compare folders</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕé ƒóĺđéŕš·····</translation>
+        </message>
+        <message>
             <source>Return to results</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéţúŕń ţó ŕéšúĺţš·····</translation>
         </message>
@@ -9380,6 +9384,101 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Could not read or save workspaces. Check the name and current locations.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéáđ óŕ šáṽé ŵóŕķšṕáĉéš. Ĉĥéĉķ ţĥé ńámé áńđ ĉúŕŕéńţ ĺóĉáţíóńš.·························</translation>
+        </message>
+    </context>
+    <context>
+        <name>CompareFolders</name>
+        <message>
+            <source>Only on left</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý óń ĺéƒţ····</translation>
+        </message>
+        <message>
+            <source>Only on right</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý óń ŕíĝĥţ····</translation>
+        </message>
+        <message>
+            <source>Not checked</source>
+            <translation>Ĥíĉš Fíĺéš: Ńóţ ĉĥéĉķéđ···</translation>
+        </message>
+        <message>
+            <source>Different types</source>
+            <translation>Ĥíĉš Fíĺéš: Đíƒƒéŕéńţ ţýṕéš·····</translation>
+        </message>
+        <message>
+            <source>Different sizes</source>
+            <translation>Ĥíĉš Fíĺéš: Đíƒƒéŕéńţ šížéš·····</translation>
+        </message>
+        <message>
+            <source>Different times</source>
+            <translation>Ĥíĉš Fíĺéš: Đíƒƒéŕéńţ ţíméš·····</translation>
+        </message>
+        <message>
+            <source>Different contents</source>
+            <translation>Ĥíĉš Fíĺéš: Đíƒƒéŕéńţ ĉóńţéńţš······</translation>
+        </message>
+        <message>
+            <source>Same contents</source>
+            <translation>Ĥíĉš Fíĺéš: Šámé ĉóńţéńţš····</translation>
+        </message>
+        <message>
+            <source>Same metadata</source>
+            <translation>Ĥíĉš Fíĺéš: Šámé méţáđáţá····</translation>
+        </message>
+        <message>
+            <source>Compare folders</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕé ƒóĺđéŕš·····</translation>
+        </message>
+        <message>
+            <source>Right</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕíĝĥţ·</translation>
+        </message>
+        <message>
+            <source>Left</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺéƒţ·</translation>
+        </message>
+        <message>
+            <source>All</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ·</translation>
+        </message>
+        <message>
+            <source>Different</source>
+            <translation>Ĥíĉš Fíĺéš: Đíƒƒéŕéńţ···</translation>
+        </message>
+        <message>
+            <source>Comparing…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Cannot compare these folders. Use local paths within the scan limit.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉómṕáŕé ţĥéšé ƒóĺđéŕš. Úšé ĺóĉáĺ ṕáţĥš ŵíţĥíń ţĥé šĉáń ĺímíţ.·······················</translation>
+        </message>
+        <message>
+            <source>Comparison cancelled</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕíšóń ĉáńĉéĺĺéđ·······</translation>
+        </message>
+        <message>
+            <source>No matches</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥéš···</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš··</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ·</translation>
+        </message>
+        <message>
+            <source>Compare contents</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕé ĉóńţéńţš·····</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
         </message>
     </context>
 </TS>

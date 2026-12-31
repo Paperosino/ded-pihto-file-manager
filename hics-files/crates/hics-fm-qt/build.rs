@@ -348,6 +348,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "src/index_search.rs",
             "src/storage.rs",
             "src/places.rs",
+            "src/comparison.rs",
             "src/properties.rs",
             "src/preview.rs",
             "src/activation.rs",

@@ -80,4 +80,5 @@
 <file alias="i18n/hics-files_ru.qm">../i18n/hics-files_ru.qm</file>
 <file alias="PlacesSidebar.qml">Hics/Files/PlacesSidebar.qml</file>
 <file alias="BookmarkEditor.qml">Hics/Files/BookmarkEditor.qml</file>
+<file alias="CompareFolders.qml">Hics/Files/CompareFolders.qml</file>
 </qresource></RCC>

@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# B01 — Compare two trees mounted read-only in a packaged window.
+set -euo pipefail
+umask 077
+app=$(realpath "$1")
+base=$(realpath -m "$2")
+mkdir "$base"
+mkdir "$base"/{home,run,cache,config,data,state,storage}
+chmod 1777 "$base/storage"
+export TMPDIR="$base/run"
+python3 -B scripts/view_profile.py "$base/config"
+probe=qa/experience/comparison.cpp
+mkdir -p "$base"/{home,right}/nested
+for side in home right; do
+    path="$base/$side"
+    ln -s .. "$path/nested/loop"
+    printf secret >"$path/denied"
+    touch "$path/time"
+    truncate -s 64M "$path/sparse"
+done
+printf aaa >"$base/home/nested/test"
+printf bbb >"$base/right/nested/test"
+printf a >"$base/home/size"
+printf ab >"$base/right/size"
+touch "$base/home/left" "$base/right/right" "$base/home/kind"
+mkdir "$base/right/kind"
+touch -h -d @12345 "$base"/{home,right}/{nested/test,nested/loop,denied,time,sparse}
+touch -d @12345.000000012 "$base/right/time"
+chmod 000 "$base/right/denied"
+trap 'chmod 600 "$base/right/denied"' EXIT
+g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
+    --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
+    --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
+    --ro-bind "$base/probe.so" /probe.so --bind "$base" /work --ro-bind "$base/home" /work/home --ro-bind "$base/right" /work/right \
+    --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
+    /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
+    XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
+    PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so /app \
+    >"$base/preview.log" 2>&1 || { tail -30 "$base/preview.log" >&2; exit 1; }
+if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/preview.log" >&2; then
+    exit 1
+fi
+grep "^PASS compare" "$base/preview.log"
