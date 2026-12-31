@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# H19. APP OUT LANGUAGE mixed|changed|report|narrow
+# H19. APP OUT LANGUAGE mixed|changed|report|narrow|background|background-journal
 set -euo pipefail
 umask 077
 app=$(realpath "$1")
@@ -12,10 +12,18 @@ python3 -B scripts/view_profile.py "$base/config"
 probe=qa/experience/copy-reveal.cpp
 options=()
 mkdir "$base"/{out,other}
-for dir in home out other; do
-    for name in a b; do printf "%s-%s" "$dir" "$name" >"$base/$dir/$name.txt"; done
-done
-printf home-c >"$base/home/c.txt"
+if [[ $4 == background || $4 == background-journal ]]; then
+    for ((i=0;i<512;i++)); do
+        printf 'payload-%s' "$i" >"$base/home/$i.txt"
+    done
+    printf unavailable >"$base/home/denied.txt"
+    chmod 000 "$base/home/denied.txt"
+else
+    for dir in home out other; do
+        for name in a b; do printf "%s-%s" "$dir" "$name" >"$base/$dir/$name.txt"; done
+    done
+    printf home-c >"$base/home/c.txt"
+fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 locale=en_US.UTF-8
 if [[ ${3:-en} == ru ]]; then locale=ru_RU.UTF-8; fi

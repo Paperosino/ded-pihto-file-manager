@@ -32,9 +32,11 @@ static void probe(QQuickWindow *w, QQuickItem *) {
     std::exit(1);
   };
   auto press = [&](const char *id) {
-    auto *i = item(id);
-    check(i &&
-              QTest::qWaitFor([&] { return i->isVisible() && i->isEnabled(); }),
+    QQuickItem *i = nullptr;
+    check(QTest::qWaitFor([&] {
+            i = item(id);
+            return i && i->isVisible() && i->isEnabled();
+          }),
           id);
     i->forceActiveFocus();
     QTest::keyClick(w, Qt::Key_Space);
@@ -63,6 +65,119 @@ static void probe(QQuickWindow *w, QQuickItem *) {
           why);
   };
   enter("/work/out");
+  const bool journal = qgetenv("REVEAL_MODE") == "background-journal";
+  if (journal || qgetenv("REVEAL_MODE") == "background") {
+    auto snapshot = [&] {
+      return QJsonDocument::fromJson(job->property("snapshot").toByteArray())
+          .object();
+    };
+    auto busy = [&] { return job->property("busy").toBool(); };
+    auto visible = [&] { return dialog->property("visible").toBool(); };
+    auto *restore = item("copyRestore");
+    check(restore, "restore control");
+    check(QTest::qWaitFor([&] {
+            return field->property("text") == "/work/out" &&
+                   item("copyStart") && item("copyStart")->isEnabled();
+          }),
+          "destination");
+    press("copyStart");
+    check(busy(), "copy started");
+    press("copyMinimize");
+    check(QTest::qWaitFor(
+              [&] { return !visible() && restore->isVisible() && busy(); }),
+          "running hidden");
+    auto files = [] {
+      return QDir("/work/out").entryList({"*.txt"}, QDir::Files).size();
+    };
+    const auto before = files();
+    check(QTest::qWaitFor(
+              [&] { return files() > before && !visible() && busy(); }, 15000),
+          "published while hidden");
+    qInfo() << "hidden count" << before << files();
+    check(QTest::qWaitFor(
+              [&] {
+                return !busy() && job->property("hasReport").toBool() &&
+                       snapshot()["phase"].toInt() == 3;
+              },
+              45000),
+          "terminal report");
+    const auto result = snapshot();
+    qInfo() << "terminal" << result["phase"] << result["copied"]
+            << result["failed"] << result["error"];
+    check(!visible() && restore->isVisible() &&
+              restore->property("symbol") == "warning" &&
+              result["phase"].toInt() == 3 && result["copied"].toInt() == 512 &&
+              result["failed"].toInt() == 1 && files() == 512 &&
+              !QFile::exists("/work/out/denied.txt"),
+          "hidden failure");
+    for (int i = 0; i < 512; i++) {
+      QFile f(QString("/work/out/%1.txt").arg(i));
+      check(f.open(QIODevice::ReadOnly) &&
+                f.readAll() == "payload-" + QByteArray::number(i),
+            "copied bytes");
+    }
+    press("copyRestore");
+    check(QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }),
+          "details reopened");
+    if (journal) {
+      QTest::keyClick(w, Qt::Key_Escape);
+      check(QTest::qWaitFor([&] { return !visible() && !restore->isVisible(); }),
+            "dismiss finished card");
+      press("recoveryButton");
+      press("lastCopyReportButton");
+      qInfo() << "opened from operation journal";
+    } else {
+      press("copyCompletedReport");
+    }
+    check(QTest::qWaitFor([&] {
+            auto *report = w->findChild<QObject *>("copyReportDialog");
+            return report && report->property("opened").toBool();
+          }),
+          "report opened");
+    press("viewCopyReportResults");
+    press("copyReportProblems");
+    auto *results = item("copyReportResults");
+    const QString reason =
+        qgetenv("HICS_FM_UI_LANGUAGE") == "ru"
+            ? QStringLiteral("Недостаточно прав для копирования.")
+            : QStringLiteral("You do not have permission to copy this item.");
+    auto rendered = [&](auto &&self, QQuickItem *node,
+                        const QString &text) -> bool {
+      if (!node->isVisible() || !node->opacity())
+        return false;
+      if (node->property("text")
+                  .toString()
+                  .remove(QChar(0x2068))
+                  .remove(QChar(0x2069)) == text &&
+          results->boundingRect().contains(
+              node->mapRectToItem(results, node->boundingRect())))
+        return true;
+      for (auto *child : node->childItems())
+        if (self(self, child, text))
+          return true;
+      return false;
+    };
+    check(results && QTest::qWaitFor([&] {
+            const auto rows = QJsonDocument::fromJson(
+                                  job->property("reportPage").toByteArray())
+                                  .object()["rows"]
+                                  .toArray();
+            if (rows.size() != 1 || !results->isVisible())
+              return false;
+            const auto row = rows.first().toObject();
+            return row["status"] == "error" &&
+                   row["uri"].toString().endsWith("/denied.txt") &&
+                   !row["detail"].toString().isEmpty() &&
+                   rendered(rendered, results, "denied.txt") &&
+                   rendered(rendered, results, reason);
+          }),
+          "error identity and reason");
+    check(w->grabWindow().save("/work/problem.png"), "capture error");
+    fprintf(stderr,
+            "PASS copy reveal background 512 copied one visible error\n");
+    qApp->quit();
+    return;
+  }
   wait(0, "initial");
   press("copyCompare");
   press("copyPairDecision");
