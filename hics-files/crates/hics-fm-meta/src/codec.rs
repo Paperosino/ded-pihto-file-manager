@@ -22,9 +22,7 @@ pub(crate) fn tags(raw: &str) -> Vec<String> {
     // no backslash escaping. A backslash is an ordinary tag character, and a
     // comma cannot be part of a tag; this is the real Dolphin on-disk format.
     let mut found = BTreeSet::new();
-    raw.split(',')
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
+    hics_fm_vfs::tags::names(raw)
         .filter(|name| found.insert(key(name)))
         .map(str::to_owned)
         .collect()

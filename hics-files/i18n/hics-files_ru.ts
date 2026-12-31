@@ -6606,6 +6606,91 @@ Details: %2</source>
             <source>Smart folders</source>
             <translation>Умные папки</translation>
         </message>
+        <message>
+            <source>Edit this expression in text mode</source>
+            <translation>Редактируйте это выражение в текстовом режиме</translation>
+        </message>
+        <message>
+            <source>No tags in this folder</source>
+            <translation>В этой папке нет тегов</translation>
+        </message>
+        <message>
+            <source>Edit text</source>
+            <translation>Изменить текст</translation>
+        </message>
+        <message>
+            <source>Matches: %1</source>
+            <extracomment>%1 is the number of matches for the current search.</extracomment>
+            <translation>Найдено: %1</translation>
+        </message>
+        <message>
+            <source>Search failed</source>
+            <translation>Ошибка поиска</translation>
+        </message>
+        <message>
+            <source>Searching…</source>
+            <translation>Поиск…</translation>
+        </message>
+        <message>
+            <source>Conditions</source>
+            <translation>Условия</translation>
+        </message>
+        <message>
+            <source>Folder tags</source>
+            <translation>Теги папки</translation>
+        </message>
+        <message>
+            <source>Exclude</source>
+            <translation>Исключить</translation>
+        </message>
+        <message>
+            <source>At least 1 GiB</source>
+            <translation>От 1 ГиБ</translation>
+        </message>
+        <message>
+            <source>At least 1 MiB</source>
+            <translation>От 1 МиБ</translation>
+        </message>
+        <message>
+            <source>Under 1 MiB</source>
+            <translation>Меньше 1 МиБ</translation>
+        </message>
+        <message>
+            <source>Empty files</source>
+            <translation>Пустые файлы</translation>
+        </message>
+        <message>
+            <source>Size</source>
+            <translation>Размер</translation>
+        </message>
+        <message>
+            <source>Last 30 days</source>
+            <translation>За 30 дней</translation>
+        </message>
+        <message>
+            <source>Last 7 days</source>
+            <translation>За 7 дней</translation>
+        </message>
+        <message>
+            <source>Last 24 hours</source>
+            <translation>За сутки</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Изменены</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Папки</translation>
+        </message>
+        <message>
+            <source>Files</source>
+            <translation>Файлы</translation>
+        </message>
+        <message>
+            <source>Type</source>
+            <translation>Тип</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

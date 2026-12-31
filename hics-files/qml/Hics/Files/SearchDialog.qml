@@ -293,6 +293,7 @@ Dialog {
             search.idle();
     }
     onClosed: {
+        builder.close();
         definitions.close();
         branchMode = false;
         recentMode = false;
@@ -332,6 +333,150 @@ Dialog {
         radius: Theme.radiusLarge
         color: Theme.surfaceContainerHigh
         border.color: Theme.outline
+    }
+    Dialog {
+        id: builder
+        property var tokens: []
+        property var initialTokens: []
+        readonly property var groups: [
+            [qsTr("Type"), [["type:file", qsTr("Files")], ["type:dir", qsTr("Folders")]]],
+            [qsTr("Modified"), [["mtime:<last1d", qsTr("Last 24 hours")], ["mtime:<last7d", qsTr("Last 7 days")], ["mtime:<last30d", qsTr("Last 30 days")]]],
+            [qsTr("Size"), [["size:0", qsTr("Empty files")], ["size:<1M", qsTr("Under 1 MiB")], ["size:>=1M", qsTr("At least 1 MiB")], ["size:>=1G", qsTr("At least 1 GiB")]]],
+            [qsTr("Exclude"), [["-name:.tmp", ".tmp"], ["-name:.bak", ".bak"], ["-name:~", "~"]]],
+            [qsTr("Folder tags"), tagOptions()]
+        ]
+        function tagOptions() {
+            const tags = JSON.parse(tagSource.tagSnapshot || "{}").tags || [];
+            const names = tags.map(tag => tag.name).filter(name => !/["\\\r\n|()]/.test(name) && !/(^|\s)or(\s|$)/i.test(name));
+            for (const token of initialTokens) {
+                if (token.startsWith('"tag:') && !names.includes(token.slice(5, -1)))
+                    names.unshift(token.slice(5, -1));
+            }
+            return names.map(name => ['"tag:' + name + '"', name]);
+        }
+        function parse(text) {
+            if (/[|()]/.test(text) || /(^|\s)or(\s|$)/i.test(text))
+                return null;
+            const parts = text.match(/"tag:[^"\\\r\n]+"|[^\s]+/g) || [];
+            if (parts.join(" ") !== text.trim().replace(/ +/g, " ") && parts.join(" ") !== text.trim())
+                return null;
+            const used = new Set();
+            for (const part of parts) {
+                if (/^"tag:[^"\\\r\n]+"$/.test(part))
+                    continue;
+                const group = groups.slice(0, 4).findIndex(g => g[1].some(v => v[0] === part));
+                if (group < 0 || (group < 3 && used.has(group)))
+                    return null;
+                used.add(group);
+            }
+            return parts;
+        }
+        function toggle(group, value) {
+            const current = tokens.includes(value);
+            tokens = tokens.filter(token => token !== value && (group >= 3 || !groups[group][1].some(v => v[0] === token)));
+            if (!current)
+                tokens = tokens.concat([value]);
+            input.text = tokens.join(" ");
+        }
+        onOpened: {
+            tokens = parse(input.text) || [];
+            initialTokens = tokens;
+            tagSource.scanTags(dialog.folderUri, false);
+            toText.forceActiveFocus();
+        }
+        onClosed: {
+            tagSource.scanTags("", false);
+            if (dialog.visible)
+                input.forceActiveFocus();
+        }
+        objectName: "conditionBuilder"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(dialog.width, Theme.space2XL * 22)
+        height: Math.min(dialog.height, Theme.space2XL * 19)
+        padding: Theme.spaceM
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            radius: Theme.radiusLarge
+            color: Theme.surfaceContainerHigh
+            border.color: Theme.outline
+            border.width: 1
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceS
+            RowLayout {
+                Label {
+                    //: %1 is the number of matches for the current search.
+                    readonly property string countTemplate: qsTr("Matches: %1")
+                    objectName: "conditionCount"
+                    Layout.fillWidth: true
+                    color: Theme.onSurface
+                    text: !input.text.trim() ? qsTr("Conditions") : search.busy || debounce.running ? qsTr("Searching…") : dialog.report.failed || dialog.report.invalidQuery ? qsTr("Search failed") : countTemplate.arg(Format.number(dialog.report.totalRows || results.count))
+                }
+                ToolbarButton {
+                    id: toText
+                    onClicked: builder.close()
+                    objectName: "conditionsToText"
+                    text: qsTr("Edit text")
+                }
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                contentWidth: availableWidth
+                Column {
+                    width: parent.width
+                    spacing: Theme.spaceM
+                    Label {
+                        objectName: "conditionPreview"
+                        width: parent.width
+                        text: input.text
+                        visible: text.length > 0
+                        textFormat: Text.PlainText
+                        color: Theme.onSurface
+                        wrapMode: Text.WrapAnywhere
+                    }
+                    Repeater {
+                        model: builder.groups
+                        delegate: Column {
+                            id: section
+                            required property int index
+                            required property var modelData
+                            width: parent.width
+                            Label {
+                                text: section.modelData[0]
+                                color: Theme.onSurfaceVariant
+                            }
+                            Flow {
+                                width: parent.width
+                                spacing: Theme.spaceXS
+                                Repeater {
+                                    model: section.modelData[1]
+                                    delegate: ToolbarButton {
+                                        required property var modelData
+                                        onClicked: builder.toggle(section.index, modelData[0])
+                                        objectName: "condition-" + modelData[0]
+                                        width: Math.min(section.width, implicitWidth)
+                                        wrapText: true
+                                        text: modelData[1]
+                                        checked: builder.tokens.includes(modelData[0])
+                                    }
+                                }
+                            }
+                            Label {
+                                visible: section.index === 4 && !section.modelData[1].length
+                                text: qsTr("No tags in this folder")
+                                color: Theme.onSurfaceVariant
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        PlacesModel { id: tagSource }
     }
     Dialog {
         id: deletion
@@ -546,6 +691,13 @@ Dialog {
             visible: !dialog.recentMode && !dialog.branchMode
             Layout.fillWidth: true
             spacing: Theme.spaceXS
+            ToolbarButton {
+                onClicked: builder.open()
+                objectName: "searchConditions"
+                text: qsTr("Conditions")
+                enabled: !dialog.loadingDefinition && !dialog.fullText && input.text.length <= 4096 && builder.parse(input.text) !== null
+                toolTipText: enabled ? text : qsTr("Edit this expression in text mode")
+            }
             ToolbarButton {
                 onClicked: dialog.openBranch()
                 objectName: "branchView"

@@ -6,6 +6,7 @@ pub mod exchange;
 pub mod publication;
 pub mod resolution;
 pub mod spawner;
+pub mod tags;
 pub use diagnostics::UiError;
 pub use handle::{FileHandle, ReadRequest, ReadSource};
 pub use pause::{CopyPause, PauseObservation, PauseStatus};

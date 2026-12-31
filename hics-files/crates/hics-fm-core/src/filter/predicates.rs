@@ -8,24 +8,31 @@ use super::{FilterEntry, FilterError};
 /// the entry is treated as **not matching** and the caller sees an empty result rather
 /// than a wrong one. An entry without a bound on that field is unaffected.
 pub(super) fn bounds_match(query: &crate::Query, entry: &FilterEntry<'_>, now: i64) -> bool {
-    let size_ok = range_matches(&query.size, entry.size);
-    let time_ok = query.mtime.iter().all(|bound| {
-        match entry
-            .modified
-            .and_then(|modified| u64::try_from(modified).ok().map(|instant| (instant, modified)))
-        {
-            Some((instant, modified)) => {
-                if bound.relative {
-                    let age = u64::try_from(now.saturating_sub(modified)).unwrap_or(0);
-                    compare(age, bound.comparison, bound.value)
-                } else {
-                    compare(instant, bound.comparison, bound.value)
-                }
-            },
-            None => false,
-        }
-    });
-    size_ok && time_ok
+    query.matches_bounds(entry.size, entry.modified, now)
+}
+
+impl crate::Query {
+    /// Apply the same byte and modification-time constraints during a live search.
+    #[must_use]
+    pub fn matches_bounds(&self, size: Option<u64>, modified: Option<i64>, now: i64) -> bool {
+        let size_ok = range_matches(&self.size, size);
+        let time_ok = self.mtime.iter().all(|bound| {
+            match modified.and_then(|modified| {
+                u64::try_from(modified).ok().map(|instant| (instant, modified))
+            }) {
+                Some((instant, modified)) => {
+                    if bound.relative {
+                        let age = u64::try_from(now.saturating_sub(modified)).unwrap_or(0);
+                        compare(age, bound.comparison, bound.value)
+                    } else {
+                        compare(instant, bound.comparison, bound.value)
+                    }
+                },
+                None => false,
+            }
+        });
+        size_ok && time_ok
+    }
 }
 
 /// Evaluate a list of bounds as a conjunction.

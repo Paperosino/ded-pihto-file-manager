@@ -6606,6 +6606,91 @@ Details: %2</source>
             <source>Smart folders</source>
             <translation>Ĥíĉš Fíĺéš: Šmáŕţ ƒóĺđéŕš····</translation>
         </message>
+        <message>
+            <source>Edit this expression in text mode</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ ţĥíš éẋṕŕéššíóń íń ţéẋţ móđé···········</translation>
+        </message>
+        <message>
+            <source>No tags in this folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ţáĝš íń ţĥíš ƒóĺđéŕ·······</translation>
+        </message>
+        <message>
+            <source>Edit text</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ ţéẋţ···</translation>
+        </message>
+        <message>
+            <source>Matches: %1</source>
+            <extracomment>%1 is the number of matches for the current search.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Máţĉĥéš: %1···</translation>
+        </message>
+        <message>
+            <source>Search failed</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ƒáíĺéđ····</translation>
+        </message>
+        <message>
+            <source>Searching…</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Conditions</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńđíţíóńš···</translation>
+        </message>
+        <message>
+            <source>Folder tags</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ţáĝš···</translation>
+        </message>
+        <message>
+            <source>Exclude</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé··</translation>
+        </message>
+        <message>
+            <source>At least 1 GiB</source>
+            <translation>Ĥíĉš Fíĺéš: Áţ ĺéášţ 1 ĜíƁ····</translation>
+        </message>
+        <message>
+            <source>At least 1 MiB</source>
+            <translation>Ĥíĉš Fíĺéš: Áţ ĺéášţ 1 MíƁ····</translation>
+        </message>
+        <message>
+            <source>Under 1 MiB</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđéŕ 1 MíƁ···</translation>
+        </message>
+        <message>
+            <source>Empty files</source>
+            <translation>Ĥíĉš Fíĺéš: Émṕţý ƒíĺéš···</translation>
+        </message>
+        <message>
+            <source>Size</source>
+            <translation>Ĥíĉš Fíĺéš: Šížé·</translation>
+        </message>
+        <message>
+            <source>Last 30 days</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ 30 đáýš····</translation>
+        </message>
+        <message>
+            <source>Last 7 days</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ 7 đáýš···</translation>
+        </message>
+        <message>
+            <source>Last 24 hours</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ 24 ĥóúŕš····</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ··</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕš··</translation>
+        </message>
+        <message>
+            <source>Files</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺéš·</translation>
+        </message>
+        <message>
+            <source>Type</source>
+            <translation>Ĥíĉš Fíĺéš: Ţýṕé·</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

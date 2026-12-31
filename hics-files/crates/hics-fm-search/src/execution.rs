@@ -1,5 +1,6 @@
 //! Execute one search against the live tree or persistent index.
 use super::*;
+mod conditions;
 mod output;
 
 pub(super) fn run(
@@ -17,8 +18,9 @@ pub(super) fn run(
     if text.len() > 4096 || text.is_empty() {
         return Err("invalid query".into());
     }
-    let negative = if full { Vec::new() } else { excluded_names(text)? };
-    let base = base.filter(|_| negative.is_empty());
+    let conditions = if full { None } else { conditions::Conditions::parse(text)? };
+    let negative = if full || conditions.is_some() { Vec::new() } else { excluded_names(text)? };
+    let base = base.filter(|_| negative.is_empty() && conditions.is_none());
     let text = if !full && text.starts_with("\"-") {
         text.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(text)
     } else {
@@ -173,7 +175,23 @@ pub(super) fn run(
     } else {
         let mut hidden = 0;
         scan = walk(None, root, respect, &cancel, None, 32, |p, m, _| {
-            if p != root && matches(p)? {
+            if p == root {
+                return Ok(true);
+            }
+            let matched = if let Some(filters) = &conditions {
+                match filters.matches(root_fd, p.strip_prefix(root)?, m) {
+                    Ok(value) => value,
+                    Err(SearchError::Io(error)) => {
+                        recovery::check(&error)?;
+                        hidden += 1;
+                        return Ok(true);
+                    },
+                    Err(error) => return Err(error),
+                }
+            } else {
+                matches(p)?
+            };
+            if matched {
                 if rows.len() == MAX_ROWS {
                     return Ok(false);
                 }
@@ -189,7 +207,11 @@ pub(super) fn run(
     }
     selection.verify()?;
     if !full {
-        let term = if negative.is_empty() && bytes.is_none() { needle.as_str() } else { "" };
+        let term = if conditions.is_none() && negative.is_empty() && bytes.is_none() {
+            needle.as_str()
+        } else {
+            ""
+        };
         for (_, row) in &mut rows {
             if cancel() {
                 return Err(SearchError::Cancelled);
