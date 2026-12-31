@@ -2959,6 +2959,40 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <source>Pinned and locked</source>
             <translation>Закреплена, путь заблокирован</translation>
         </message>
+        <message>
+            <source>Tab unavailable. Try again.</source>
+            <translation>Вкладка недоступна. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>No matching tabs</source>
+            <translation>Нет подходящих вкладок</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <extracomment>%1 identifies the window and %2 the pane.</extracomment>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>Secondary pane</source>
+            <translation>Дополнительная панель</translation>
+        </message>
+        <message>
+            <source>Primary pane</source>
+            <translation>Основная панель</translation>
+        </message>
+        <message>
+            <source>This window</source>
+            <translation>Это окно</translation>
+        </message>
+        <message>
+            <source>Window %1</source>
+            <extracomment>%1 is the process number identifying the window.</extracomment>
+            <translation>Окно %1</translation>
+        </message>
+        <message>
+            <source>Find tabs and windows</source>
+            <translation>Поиск по вкладкам и окнам</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

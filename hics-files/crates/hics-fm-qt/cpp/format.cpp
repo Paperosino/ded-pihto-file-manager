@@ -1139,3 +1139,4 @@ QString FormatHelper::shortcutSheet(const QVariantList& rows) const {
     }
     return QString::fromLatin1(bytes.toHex());
 }
+#include "window_index.inc"

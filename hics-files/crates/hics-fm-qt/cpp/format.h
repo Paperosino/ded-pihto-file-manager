@@ -35,6 +35,9 @@ public:
     Q_INVOKABLE void copyPlainPath(const QString& path) const;
     Q_INVOKABLE bool copyTab(QObject* owner, const QString& uri);
     Q_INVOKABLE bool pasteTab(QObject* owner);
+    Q_INVOKABLE void registerWindowIndex(QObject* picker);
+    Q_INVOKABLE void scanWindows(bool active);
+    Q_INVOKABLE void selectWindowTab(const QString& owner, const QString& token);
     Q_INVOKABLE void observeDragWindow(QObject* window);
     Q_INVOKABLE double dragClockMs() const {
         using namespace std::chrono;
@@ -110,11 +113,14 @@ public:
     Q_INVOKABLE QString relativeTimeText(const QString& seconds, qint64 now = 0) const;
 
 signals:
+    void windowRows(const QString& owner, const QString& rows);
+    void selectionResult(bool accepted);
     void tabDropped(QObject* owner, const QString& uri);
     void touchScreenChanged();
     void clockChanged();
 
 private:
+    class WindowIndex* m_index = nullptr;
     bool receiveTab(QObject* owner, const QString& format, bool commit);
     bool m_receivingTab = false;
     bool m_touchSeen = false;

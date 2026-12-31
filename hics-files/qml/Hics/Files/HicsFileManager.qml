@@ -82,7 +82,7 @@ ApplicationWindow {
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
-    readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible
+    readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible || tabFinder.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
                                               || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
@@ -1616,6 +1616,7 @@ ApplicationWindow {
     }
     Component.onCompleted: {
         Format.observeDragWindow(window);
+        Format.registerWindowIndex(tabFinder);
         if (savedWindow) {
             const available = Format.availableSize(window);
             normalWidth = Math.max(minimumWidth, Math.min(savedWindow.width, available.width > 0
@@ -1723,6 +1724,10 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "restoreTab"
+                                }
+                                ApplicationCommand {
+                                    objectName: "findWindowTabCommand"
+                                    actionId: "findWindowTab"
                                 }
                                 ApplicationCommand {
                                     objectName: "workspaceCommand"
@@ -8098,6 +8103,7 @@ ApplicationWindow {
                     qsTr("Open selected folder in new tab"), Format.displayName(
                         window.describeTab(tabTarget).parts[0])) : qsTr("Open selected folder in new tab"),
                 "folder", ["Ctrl+Enter"], tabTargetReason, () => window.openSelectedInNewTab()),
+            action("findWindowTab", qsTr("Find tabs and windows"), "search", [], busy, () => tabFinder.open()),
             action("workspaces", qsTr("Workspaces"), "folder", [], busy, () => workspacePicker.open()),
             action("newTab", qsTr("New tab here"), "add", ["Ctrl+T"], window.tabBlockReason,
                    () => window.openNewTab(activeFileView.activeLocation)),
@@ -8824,6 +8830,232 @@ ApplicationWindow {
         onArchive: sources => tarDialog.prepare(false, false, sources)
         host: window
         archiveAvailable: !tarDialog.running && !extraction.running && !window.folder.volumeReadOnly
+    }
+    Dialog {
+        id: tabFinder
+        property var results: []
+        property bool waiting: false
+        property string issue: ""
+        function snapshotRows() {
+            if (!window.visible || !window.tabSessionReady)
+                return "[]";
+            const rows = window.tabLocations.map((location, i) => ({
+                key: String(window.trail(i).key),
+                address: window.describeTab(location).address
+            }));
+            const right = window.splitOpen && secondaryLoader.item?.fileView.activeLocation;
+            if (right)
+                rows.push({key: "right", address: window.describeTab(right).address});
+            return JSON.stringify(rows);
+        }
+        function chooseToken(token) {
+            if (!window.tabsReady || !window.visible || (window.anyModalOpen && !visible))
+                return false;
+            const i = window.jumpLists.findIndex(log => String(log.key) === token);
+            if (token === "right") {
+                if (!window.splitOpen || !secondaryLoader.item)
+                    return false;
+            } else {
+                if (i < 0 || i >= window.tabLocations.length)
+                    return false;
+                window.switchTab(i);
+                if (window.activeTab !== i)
+                    return false;
+            }
+            if (visible)
+                close();
+            if (window.visibility === Window.Minimized)
+                window.showNormal();
+            window.requestActivate();
+            Qt.callLater(token === "right" ? window.focusSecondary : window.focusPrimary);
+            return true;
+        }
+        function updateRows(owner, payload) {
+            const rows = results.filter(row => row.owner !== owner);
+            //: %1 is the process number identifying the window.
+            const label = owner ? qsTr("Window %1").arg(owner.split(".p").pop()) : qsTr("This window");
+            let entries;
+            try {
+                entries = JSON.parse(payload || "[]");
+            } catch (error) {
+                return;
+            }
+            if (!Array.isArray(entries))
+                return;
+            for (const item of entries) {
+                if (!item || typeof item.address !== "string" || typeof item.key !== "string"
+                        || !/^(right|[0-9]{1,10})$/.test(item.key))
+                    continue;
+                const side = item.key === "right" ? qsTr("Secondary pane") : qsTr("Primary pane");
+                let path = item.address.replace(/^file:\/\//, "");
+                try {
+                    path = decodeURI(path);
+                } catch (error) {
+                    // Preserve invalid UTF-8 bytes as URI escapes.
+                }
+                //: %1 identifies the window and %2 the pane.
+                rows.push({owner, key: item.key, path: Format.displayPath(path),
+                              search: path.toLocaleLowerCase(),
+                              detail: Format.pair(qsTr("%1 · %2"), label, side)});
+            }
+            results = rows;
+        }
+        function selectRow(row) {
+            if (!row || waiting)
+                return;
+            if (row.owner) {
+                waiting = true;
+                Format.selectWindowTab(row.owner, row.key);
+            } else if (!chooseToken(row.key))
+                refresh();
+        }
+        function refresh() {
+            results = [];
+            updateRows("", snapshotRows());
+            Format.scanWindows(true);
+        }
+        onOpened: {
+            waiting = false;
+            issue = "";
+            query.clear();
+            refresh();
+            query.forceActiveFocus();
+        }
+        onClosed: {
+            Format.scanWindows(false);
+            finderPaste.invalidateScope();
+            results = [];
+        }
+        objectName: "tabFinder"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.space2XL * 21, (parent?.width ?? 640) - Theme.spaceXL)
+        height: Math.min(Theme.space2XL * 17, (parent?.height ?? 480) - Theme.spaceXL)
+        padding: Theme.spaceL
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusLarge
+            border.color: Theme.outline
+            border.width: 1
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceS
+            RowLayout {
+                TextField {
+                    id: query
+                    onAccepted: tabFinder.selectRow(matches.model[matches.currentIndex])
+                    Keys.onDownPressed: matches.incrementCurrentIndex()
+                    Keys.onUpPressed: matches.decrementCurrentIndex()
+                    objectName: "tabFinderQuery"
+                    Layout.fillWidth: true
+                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                    maximumLength: 4096
+                    placeholderText: qsTr("Find tabs and windows")
+                    Accessible.name: placeholderText
+                    color: Theme.mOnSurface
+                    placeholderTextColor: Theme.mOnSurfaceVariant
+                    font.family: Theme.fontFamily
+                    font.pointSize: Theme.bodySmallPointSize
+                    padding: Theme.spaceS
+                    selectByMouse: true
+                    selectionColor: Theme.primaryContainer
+                    selectedTextColor: Theme.mOnPrimaryContainer
+                    background: Rectangle {
+                        color: Theme.surfaceContainer
+                        radius: Theme.radiusSmall
+                        border.width: query.activeFocus ? Theme.focusStrokeWidth : 1
+                        border.color: query.activeFocus ? Theme.focusRingColor : Theme.outline
+                    }
+                    ContextMenu.menu: TextPasteMenu {
+                        editor: query
+                        policy: finderPaste
+                    }
+                }
+                ToolbarButton {
+                    onClicked: tabFinder.close()
+                    symbol: "close"
+                    text: qsTr("Close")
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: tabFinder.issue || (!matches.count ? qsTr("No matching tabs") : "")
+                color: Theme.mOnSurface
+                wrapMode: Text.Wrap
+            }
+            ListView {
+                id: matches
+                objectName: "tabFinderMatches"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: tabFinder.results.filter(row => row.search.includes(query.text.trim().toLocaleLowerCase()))
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ItemDelegate {
+                    id: matchRow
+                    required property var modelData
+                    required property int index
+                    onClicked: tabFinder.selectRow(modelData)
+                    width: matches.width
+                    implicitHeight: Math.max(Theme.touchTargetSize, implicitContentHeight + Theme.spaceM)
+                    padding: Theme.spaceS
+                    Accessible.name: Format.pair(qsTr("%1: %2"), modelData.detail, modelData.path)
+                    contentItem: Column {
+                        Label {
+                            width: parent.width
+                            text: matchRow.modelData.path
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WrapAnywhere
+                            color: Theme.mOnSurface
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontNormal
+                        }
+                        Label {
+                            width: parent.width
+                            text: matchRow.modelData.detail
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: Theme.mOnSurfaceVariant
+                            font.family: Theme.fontFamily
+                            font.pointSize: Theme.bodySmallPointSize
+                        }
+                    }
+                    background: Rectangle {
+                        radius: Theme.radiusSmall
+                        color: matchRow.index === matches.currentIndex ? Theme.primaryContainer : Theme.surfaceContainer
+                        border.width: matchRow.activeFocus || matchRow.hovered ? Theme.focusStrokeWidth : 0
+                        border.color: Theme.focusRingColor
+                    }
+                }
+            }
+        }
+        FilenamePastePolicy {
+            id: finderPaste
+            target: query
+            plainText: true
+        }
+        Connections {
+            function onWindowRows(owner, rows) {
+                if (tabFinder.visible)
+                    tabFinder.updateRows(owner, rows);
+            }
+            function onSelectionResult(accepted) {
+                if (!tabFinder.waiting)
+                    return;
+                tabFinder.waiting = false;
+                if (accepted)
+                    tabFinder.close();
+                else {
+                    tabFinder.issue = qsTr("Tab unavailable. Try again.");
+                    tabFinder.refresh();
+                }
+            }
+            target: Format
+        }
     }
     WorkspaceDialog {
         id: workspacePicker

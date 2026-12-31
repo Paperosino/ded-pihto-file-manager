@@ -2959,6 +2959,40 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <source>Pinned and locked</source>
             <translation>Ĥíĉš Fíĺéš: Ṕíńńéđ áńđ ĺóĉķéđ·····</translation>
         </message>
+        <message>
+            <source>Tab unavailable. Try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáƀ úńáṽáíĺáƀĺé. Ţŕý áĝáíń.·········</translation>
+        </message>
+        <message>
+            <source>No matching tabs</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ ţáƀš·····</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <extracomment>%1 identifies the window and %2 the pane.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · %2··</translation>
+        </message>
+        <message>
+            <source>Secondary pane</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĉóńđáŕý ṕáńé····</translation>
+        </message>
+        <message>
+            <source>Primary pane</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕímáŕý ṕáńé····</translation>
+        </message>
+        <message>
+            <source>This window</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ŵíńđóŵ···</translation>
+        </message>
+        <message>
+            <source>Window %1</source>
+            <extracomment>%1 is the process number identifying the window.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŵíńđóŵ %1···</translation>
+        </message>
+        <message>
+            <source>Find tabs and windows</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńđ ţáƀš áńđ ŵíńđóŵš·······</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

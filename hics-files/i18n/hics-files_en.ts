@@ -2934,6 +2934,40 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <source>Pinned and locked</source>
             <translation>Pinned and locked</translation>
         </message>
+        <message>
+            <source>Tab unavailable. Try again.</source>
+            <translation>Tab unavailable. Try again.</translation>
+        </message>
+        <message>
+            <source>No matching tabs</source>
+            <translation>No matching tabs</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <extracomment>%1 identifies the window and %2 the pane.</extracomment>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>Secondary pane</source>
+            <translation>Secondary pane</translation>
+        </message>
+        <message>
+            <source>Primary pane</source>
+            <translation>Primary pane</translation>
+        </message>
+        <message>
+            <source>This window</source>
+            <translation>This window</translation>
+        </message>
+        <message>
+            <source>Window %1</source>
+            <extracomment>%1 is the process number identifying the window.</extracomment>
+            <translation>Window %1</translation>
+        </message>
+        <message>
+            <source>Find tabs and windows</source>
+            <translation>Find tabs and windows</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
