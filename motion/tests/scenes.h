@@ -62,15 +62,31 @@ inline int testScenes(QQuickWindow *window) {
         case 1:
             EXPECT(last["target"].toBool() && last["depth"].toInt() == 1);
             EXPECT(state("Close")["v"].toDouble() > 0);
+            EXPECT(last["x"] == last["resetX"] && last["v"].toDouble() == 0 && last["resetV"].toDouble() == 0);
             for (int time : {90,145}) {
+                QJsonObject before, after;
                 QJsonArray initial, changed;
                 for (auto event : events) {
                     const auto e = event.toObject();
                     if (e["ms"].toInt() != time) continue;
                     const auto action = e["action"].toString();
                     auto v = e["state"].toObject()["velocity"].toArray();
-                    if (action.startsWith("before ")) initial = v;
-                    if (action == "Open" || action == "Close") changed = v;
+                    if (action.startsWith("before ")) {
+                        initial = v;
+                        before = e["state"].toObject();
+                    }
+                    if (action == "Open" || action == "Close") {
+                        changed = v;
+                        after = e["state"].toObject();
+                    }
+                }
+                qInfo() << time << before["v"] << after["v"] << before["resetV"] << after["resetV"];
+                EXPECT(before["x"] == after["x"] && before["resetX"] == after["resetX"]);
+                EXPECT(qAbs(before["resetV"].toDouble()) > 1 && after["resetV"].toDouble(-1) == 0);
+                if (time == 90) {
+                    EXPECT(before["v"] == before["resetV"] && before["x"] == before["resetX"]);
+                } else {
+                    EXPECT(qAbs(before["x"].toDouble() - before["resetX"].toDouble()) > 1);
                 }
                 EXPECT(initial.size() == 4 && initial == changed && qAbs(initial.at(2).toDouble()) > 1);
             }

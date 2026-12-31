@@ -56,6 +56,7 @@ ApplicationWindow {
         if (!view) return
         if (trace.length >= 10000) { truncated = true; return }
         trace.push({ms, action, state:view.stateData()})
+        if (number === 1) comparison.requestPaint()
     }
     function reset(autoRun: bool): void {
         playing = false
@@ -71,6 +72,7 @@ ApplicationWindow {
     }
     function manual(action: string): void {
         playing = false
+        record("before " + action)
         view.dispatch(action)
         record(action)
     }
@@ -165,11 +167,63 @@ ApplicationWindow {
         id: stage
         x: 18; y: 170
         width: parent.width - 36
-        height: parent.height - 284
+        height: parent.height - 284 - comparison.height
         sourceComponent: board
     }
-    Label {
+    Canvas {
+        id: comparison
+        objectName: "velocityComparison"
         anchors.top: stage.bottom
+        x: stage.x
+        width: stage.width
+        height: win.number === 1 ? 128 : 0
+        visible: height > 0
+        Accessible.role: Accessible.Graphic
+        Accessible.name: qsTr("Width velocity, preserved versus reset")
+        onPaint: {
+            if (!visible) return
+            const ctx = getContext("2d")
+            ctx.clearRect(0, 0, width, height)
+            const history = win.trace
+            const start = Math.max(0, history.length - 360)
+            const end = Math.max(600, win.ms)
+            let peak = 1
+            for (let i = start; i < history.length; ++i) {
+                const state = history[i].state
+                peak = Math.max(peak, Math.abs(state.v), Math.abs(state.resetV))
+            }
+            ctx.strokeStyle = win.theme.outline
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.moveTo(0, 78)
+            ctx.lineTo(width, 78)
+            ctx.stroke()
+            ctx.font = "14px sans-serif"
+            for (const reset of [false, true]) {
+                const color = reset ? win.theme.focus : win.theme.accent
+                ctx.fillStyle = color
+                ctx.fillText(reset ? qsTr("Reset") : qsTr("Preserve"), reset ? 136 : 0, 22)
+                ctx.strokeStyle = color
+                ctx.lineWidth = reset ? 2 : 3
+                ctx.beginPath()
+                let first = true
+                for (let i = start; i < history.length; ++i) {
+                    const point = history[i]
+                    if (point.ms < end - 600) continue
+                    const x = 2 + (width - 4) * (1 - (end - point.ms) / 600)
+                    const y = 78 - (reset ? point.state.resetV : point.state.v) * 44 / peak
+                    if (first) ctx.moveTo(x, y)
+                    else ctx.lineTo(x, y)
+                    first = false
+                }
+                ctx.stroke()
+            }
+            ctx.fillStyle = win.theme.secondary
+            ctx.fillText("±" + Math.ceil(peak) + " px/s", width - 122, 22)
+        }
+    }
+    Label {
+        anchors.top: comparison.bottom
         anchors.topMargin: 14
         x: 18; width: parent.width - 36
         wrapMode: Text.Wrap
@@ -217,12 +271,23 @@ ApplicationWindow {
                         panelX:panel.x, panelSpeed:panelTarget.snapshot.sizeVelocity?.x ?? 0,
                         selected:cells.itemAt(order.indexOf(key))?.motionKey ?? "",
                         cancelled:load.phase === MotionLoad.Cancelled,
+                        resetX:control.snapshot.windowRect?.width ?? sourceWidth,
+                        resetV:control.snapshot.sizeVelocity?.x ?? 0,
                         x:flight.windowRect.width, v:flight.sizeVelocity.x, menu:menu.targetKey, pending:load.pending,
                         width:win.width, panel:panel.width, visibleError:status.visible && operation === "Error"}
             }
             function dispatch(a: string): void {
                 if (a === "Open" || a === "Close") {
-                    viewing = a === "Open"
+                    const next = a === "Open"
+                    if (win.number === 1 && next !== viewing) {
+                        // Only the control discards momentum. Retain its own
+                        // position, clock, endpoints and spatial frequency.
+                        const from = Qt.rect(0, 0, control.snapshot.windowRect?.width ?? sourceWidth, 1)
+                        control.cancel()
+                        control.morphPath(from, Qt.rect(0,0,next ? target.width : sourceWidth,1),
+                                          spatial.frequency)
+                    }
+                    viewing = next
                     depth = viewing ? 1 : 0
                     if (win.number === 12) ++calls
                 } else if (["A","B","C"].includes(a)) {
@@ -279,11 +344,15 @@ ApplicationWindow {
                 z: 2
                 policy: b.off ? MotionPolicy.Off : win.systemReduced ? MotionPolicy.Reduced : MotionPolicy.Full
                 Component.onCompleted: {
+                    trackGroup(control)
+                    track(spatial)
                     trackGroup(panelTarget)
                     track(dragChannel)
                 }
                 onFrameStatsChanged: win.record("frame")
             }
+            MotionGroup { id: control }
+            MotionValue { id: spatial; profile: MotionProfile.Spatial }
             MotionGroup { id: panelTarget }
             MotionScalar { id: dragChannel }
             MotionLoad { id: load }
