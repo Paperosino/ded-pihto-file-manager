@@ -7,6 +7,8 @@ class MotionBlobSurface : public QQuickPaintedItem {
     QML_ELEMENT
     Q_PROPERTY(QVariantMap placement MEMBER placement_ NOTIFY placementChanged FINAL)
     Q_PROPERTY(QColor color MEMBER color_ NOTIFY colorChanged FINAL)
+    Q_PROPERTY(QColor shadowColor MEMBER shadowColor_ NOTIFY shadowChanged FINAL)
+    Q_PROPERTY(qreal shadowRadius MEMBER shadowRadius_ NOTIFY shadowChanged FINAL)
 public:
     explicit MotionBlobSurface(QQuickItem *parent = nullptr);
     Q_INVOKABLE QVariantMap place(QRectF anchor, QRectF available, int edge, double gap,
@@ -15,7 +17,9 @@ public:
 signals:
     void placementChanged();
     void colorChanged();
+    void shadowChanged();
 private:
     QVariantMap placement_;
-    QColor color_;
+    QColor color_, shadowColor_;
+    qreal shadowRadius_ = 0;
 };

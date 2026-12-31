@@ -5,6 +5,7 @@
 #include <cmath>
 
 MotionBlobSurface::MotionBlobSurface(QQuickItem *parent) : QQuickPaintedItem(parent) {
+    connect(this, &MotionBlobSurface::shadowChanged, this, [this] { update(); });
     connect(this, &MotionBlobSurface::placementChanged, this, [this] { update(); });
     connect(this, &MotionBlobSurface::colorChanged, this, [this] { update(); });
 }
@@ -53,7 +54,8 @@ QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, 
     QRectF neck(l, forward ? seam : seam - depth, r - l, depth);
     QRectF box(std::min(l, left), forward ? seam : body.top(),
                std::max(r, body.right()) - std::min(l, left), height + depth);
-    return {{"edge", actual}, {"body", transpose(body)}, {"join", transpose(neck)},
+    const auto contact = gap == 0 ? anchor : QRectF{};
+    return {{"contact", contact}, {"bounds", transpose(box).united(contact)}, {"edge", actual}, {"body", transpose(body)}, {"join", transpose(neck)},
             {"box", transpose(box)}, {"corner", std::clamp(corner, 0., std::min(width, height) / 2)}};
 }
 
@@ -76,25 +78,64 @@ void MotionBlobSurface::paint(QPainter *painter) {
     constexpr double k = 0.55228474983;
     QPainterPath p;
     p.moveTo(a, 0);
-    p.lineTo(b, 0);
-    if (b >= r)
-        p.cubicTo(b - (b-r)*k, 0, r, d*(1-k), r, d);
-    else
-        p.cubicTo(b, d*k, r, d*(1-k), r, d);
-    p.lineTo(r, h-c);
-    p.cubicTo(r, h-c+k*c, r-c+k*c, h, r-c, h);
-    p.lineTo(l+c, h);
-    p.cubicTo(l+c-k*c, h, l, h-c+k*c, l, h-c);
-    p.lineTo(l, d);
-    if (a <= l)
-        p.cubicTo(l, d*(1-k), a+(l-a)*k, 0, a, 0);
-    else
-        p.cubicTo(l, d*(1-k), a, d*k, a, 0);
-    p.closeSubpath();
+    const auto contact = placement_.value("contact").toRectF().translated(-box.topLeft());
     const double sign = forward ? 1 : -1;
     const double offset = forward ? 0 : h;
-    painter->setTransform(vertical ? QTransform(1,0,0,sign,0,offset)
-                                   : QTransform(0,1,sign,0,offset,0), true);
+    const QTransform direction = vertical ? QTransform(1,0,0,sign,0,offset)
+                                          : QTransform(0,1,sign,0,offset,0);
+    QPainterPath outline = p;
+    if (!contact.isEmpty()) {
+        const auto button = direction.inverted().mapRect(contact);
+        outline.lineTo(button.left(),0);
+        outline.lineTo(button.topLeft());
+        outline.lineTo(button.topRight());
+        outline.lineTo(button.right(),0);
+        // Align the overlap with a device pixel boundary. Keep the
+        // button's interior transparent so its label remains untouched.
+        const auto transform = direction * QTransform::fromTranslate(
+            box.x()-x(),box.y()-y()) * painter->deviceTransform();
+        const auto origin = transform.map(QPointF(a,-0.5));
+        const auto snapped = transform.inverted().map(QPointF(qRound(origin.x()),qRound(origin.y())));
+        p.lineTo(a,snapped.y());
+        p.lineTo(b,snapped.y());
+    }
+    const auto finish = [&](QPainterPath &p) {
+        p.lineTo(b, 0);
+        if (b >= r)
+            p.cubicTo(b - (b-r)*k, 0, r, d*(1-k), r, d);
+        else
+            p.cubicTo(b, d*k, r, d*(1-k), r, d);
+        p.lineTo(r, h-c);
+        p.cubicTo(r, h-c+k*c, r-c+k*c, h, r-c, h);
+        p.lineTo(l+c, h);
+        p.cubicTo(l+c-k*c, h, l, h-c+k*c, l, h-c);
+        p.lineTo(l, d);
+        if (a <= l)
+            p.cubicTo(l, d*(1-k), a+(l-a)*k, 0, a, 0);
+        else
+            p.cubicTo(l, d*(1-k), a, d*k, a, 0);
+        p.closeSubpath();
+    };
+    finish(p);
+    finish(outline);
     painter->setRenderHint(QPainter::Antialiasing);
-    painter->fillPath(p, color_);
+    painter->translate(box.topLeft() - position());
+    const auto shape = direction.map(outline);
+    if (shadowRadius_ > 0 && shadowColor_.alpha()) {
+        painter->save();
+        QPainterPath exterior;
+        exterior.addRect(shape.boundingRect().adjusted(-shadowRadius_,-shadowRadius_,
+                                                       shadowRadius_,shadowRadius_));
+        exterior.addPath(shape);
+        painter->setClipPath(exterior, Qt::IntersectClip);
+        constexpr int layers = 12;
+        auto ink = shadowColor_;
+        ink.setAlphaF(1 - std::pow(1 - shadowColor_.alphaF(), 1.0 / layers));
+        for (int i=1; i<=layers; ++i) {
+            const double radius = shadowRadius_ * std::pow(double(i)/layers, 1.6);
+            painter->strokePath(shape, QPen(ink, 2*radius, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        }
+        painter->restore();
+    }
+    painter->fillPath(direction.map(p), color_);
 }

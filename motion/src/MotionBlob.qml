@@ -10,6 +10,8 @@ Item {
     property real joinRadius: 12
     property real cornerRadius: 18
     property color surfaceColor: "#29252e"
+    property color shadowColor: "#50000000"
+    property real shadowRadius: 10
     required property Item contentItem
     property bool expanded: false
     readonly property int actualEdge: layout.edge
@@ -21,7 +23,16 @@ Item {
     visible: expanded && bodyRect.width > 0 && bodyRect.height > 0
     MotionBlobSurface {
         id: surface
-        readonly property rect box: blob.layout.box
+        readonly property real margin: isFinite(blob.shadowRadius) ? Math.min(64, Math.max(0, blob.shadowRadius)) : 0
+        readonly property rect bounds: blob.layout.bounds ?? blob.layout.box
+        // Integral texture extents at quarter-step device scales.
+        function start(value: real): real { return Math.floor((value - margin) / 4) * 4 }
+        function end(value: real): real { return Math.ceil((value + margin) / 4) * 4 }
+        readonly property rect box: Qt.rect(start(bounds.x), start(bounds.y),
+            end(bounds.x + bounds.width) - start(bounds.x),
+            end(bounds.y + bounds.height) - start(bounds.y))
+        shadowColor: blob.shadowColor
+        shadowRadius: margin
         x: box.x; y: box.y
         width: box.width; height: box.height
         placement: blob.layout
