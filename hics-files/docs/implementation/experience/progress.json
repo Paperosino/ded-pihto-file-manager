@@ -21,7 +21,7 @@
   {"id": "H20", "priority": "P1", "status": "met", "sha": "464e250d212c3ef61edd78b9575104eee6b9f785", "evidence": "preset-undo.md"},
   {"id": "H21", "priority": "P1", "status": "met", "sha": "4b4e7637c5ae0ba1855bc28a84f1a767cb11835e", "evidence": "rename-filter.md"},
   {"id": "H22", "priority": "P1", "status": "met", "sha": "7ab16b4a983566f57d8e19c722e73b68c4328496", "evidence": "rename-highlight.md"},
-  {"id": "H23", "priority": "P1", "status": "unassessed"},
+  {"id": "H23", "priority": "P1", "status": "met", "sha": "9f6c92d73ca31704b6f3eb3db7f0dd7fe34412d6", "evidence": "picker-history.md"},
   {"id": "H24", "priority": "P1", "status": "unassessed"},
   {"id": "H25", "priority": "P0", "status": "unassessed"},
   {"id": "F01", "priority": "P0", "status": "unassessed"},
