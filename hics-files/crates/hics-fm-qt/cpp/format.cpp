@@ -22,6 +22,114 @@
 #include <QPointer>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <QQuickTextDocument>
+#include <QSyntaxHighlighter>
+#include <QTextBlock>
+
+namespace {
+// Positions are UTF-16 offsets in the plain, bidi-isolated preview. Never parse names as HTML.
+class RenameHighlight final : public QSyntaxHighlighter {
+public:
+    explicit RenameHighlight(QTextDocument* document) : QSyntaxHighlighter(document) {
+        setObjectName(QStringLiteral("batchRenameHighlight"));
+    }
+
+    void update(const QString& before, const QString& after, const QColor& background,
+                const QColor& foreground) {
+        spans.clear();
+        // Both displayed names are surrounded by FSI/PDI, including in the two-line layout.
+        const int right = document()->characterCount() - 2 - after.size();
+        if (right <= before.size())
+            return;
+        const auto leftExt = extension(before);
+        const auto rightExt = extension(after);
+        compare(QStringView(before).first(leftExt), QStringView(after).first(rightExt),
+                1, right, false);
+        compare(QStringView(before).sliced(leftExt), QStringView(after).sliced(rightExt),
+                1 + leftExt, right + rightExt, true);
+        fill = background;
+        ink = foreground;
+        rehighlight();
+    }
+
+protected:
+    void highlightBlock(const QString& text) override {
+        for (const auto& span : spans) {
+            const int start = span.start - currentBlock().position();
+            if (start < 0 || start + span.length > text.size())
+                continue;
+            QTextCharFormat style;
+            if (span.extension)
+                style.setFontItalic(true);
+            if (span.changed) {
+                style.setBackground(fill);
+                style.setForeground(ink);
+                style.setFontWeight(QFont::Bold);
+                style.setFontUnderline(true);
+            }
+            setFormat(start, span.length, style);
+        }
+    }
+
+private:
+    struct Span { int start, length; bool extension, changed; };
+    QList<Span> spans;
+    QColor fill, ink;
+
+    static int extension(const QString& name) {
+        const auto dot = name.lastIndexOf('.');
+        if (dot <= 0 || dot + 1 == name.size())
+            return name.size();
+        QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, name);
+        finder.setPosition(dot);
+        return finder.isAtBoundary() ? dot : name.size();
+    }
+
+    static QList<QStringView> clusters(QStringView value) {
+        QList<QStringView> parts;
+        QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, value);
+        qsizetype start = 0;
+        for (auto end = finder.toNextBoundary(); end >= 0; end = finder.toNextBoundary()) {
+            parts.append(value.sliced(start, end - start));
+            start = end;
+        }
+        return parts;
+    }
+
+    void compare(QStringView oldName, QStringView newName, int left, int right, bool ext) {
+        const auto a = clusters(oldName), b = clusters(newName);
+        const auto common = std::min(a.size(), b.size());
+        qsizetype head = 0, tail = 0;
+        while (head < common && a[head] == b[head])
+            ++head;
+        while (tail < common - head && a[a.size()-1-tail] == b[b.size()-1-tail])
+            ++tail;
+        const auto add = [&](const QList<QStringView>& parts, int offset) {
+            for (qsizetype i = 0; i < parts.size(); ++i) {
+                const int size = parts[i].size();
+                const bool changed = i >= head && i < parts.size() - tail;
+                if (ext || changed)
+                    spans.append({offset, size, ext, changed});
+                offset += size;
+            }
+        };
+        add(a, left);
+        add(b, right);
+    }
+};
+}
+
+void FormatHelper::highlightRename(QObject* target, const QString& before, const QString& after,
+                                   const QColor& background, const QColor& foreground) const {
+    auto* quick = qobject_cast<QQuickTextDocument*>(target);
+    auto* document = quick ? quick->textDocument() : nullptr;
+    if (!document)
+        return;
+    auto* existing = document->findChild<QSyntaxHighlighter*>(QStringLiteral("batchRenameHighlight"));
+    auto* highlighter = existing ? static_cast<RenameHighlight*>(existing) : new RenameHighlight(document);
+    highlighter->update(before, after, background, foreground);
+}
+
 static QString exportRoot()
 {
     const auto cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);

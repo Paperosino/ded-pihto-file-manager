@@ -300,8 +300,12 @@ Dialog {
         spacing: Theme.spaceM
         ScrollView {
             id: settingsScroll
+            Layout.minimumHeight: 0
+            Layout.fillHeight: true
+            Layout.verticalStretchFactor: 2
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(dialog.height * 0.52, settingsColumn.implicitHeight)
+            Layout.maximumHeight: Math.min(dialog.height * 0.52, settingsColumn.implicitHeight)
+            Layout.preferredHeight: Theme.scaled(160)
             contentWidth: availableWidth
             clip: true
             ColumnLayout {
@@ -678,7 +682,9 @@ Dialog {
             objectName: "batchRenamePreview"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: Theme.scaled(80)
+            Layout.minimumHeight: Theme.scaled(110)
+            Layout.preferredHeight: Theme.scaled(120)
+            Layout.verticalStretchFactor: 1
             clip: true
             reuseItems: true
             model: dialog.visibleRows.slice(dialog.page * 200, (dialog.page + 1) * 200)
@@ -702,24 +708,50 @@ Dialog {
                         margins: Theme.spaceM
                     }
                     spacing: Theme.spaceXS
-                    Label {
+                    TextEdit {
+                        id: nameChange
+                        objectName: "batchNameChange"
                         Layout.fillWidth: true
-                        text: Format.pair(
-                                  //: %1 is the original name and %2 the proposed name.
-                                  qsTr("%1 → %2"), modelData.old, modelData.new === null ? "—" :
-                                                                                           modelData.new)
-                        color: modelData.verdict === "Unchanged" || modelData.verdict
-                               === "Excluded" ? Theme.mOnSurfaceVariant : Theme.mOnSurface
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
+                        Layout.minimumWidth: 0
+                        readOnly: true
+                        activeFocusOnTab: false
+                        activeFocusOnPress: false
+                        selectByMouse: false
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontNormal
+                        readonly property string before: modelData.old
+                        readonly property string after: modelData.new === null ? "—" : modelData.new
+                        readonly property bool stacked: width < Theme.scaled(480)
+                        readonly property color marker: Theme.primaryContainer
+                        readonly property color markerText: Theme.onPrimaryContainer
+                        readonly property bool problem: modelData.verdict === "Conflict" ||
+                                                        modelData.verdict === "Error"
+                        //: %1 is the original name and %2 the proposed name.
+                        readonly property string pairPattern: qsTr("%1 → %2")
+                        text: Format.pair(pairPattern, "\u2068" + before + "\u2069" + (stacked ? "\n" : ""),
+                                          "\u2068" + after + "\u2069")
+                        color: problem ? Theme.onErrorContainer : modelData.verdict === "Unchanged" ||
+                               modelData.verdict === "Excluded" ? Theme.mOnSurfaceVariant : Theme.mOnSurface
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: Format.pair(pairPattern, before, after)
+                        function highlight() {
+                            Format.highlightRename(textDocument, before, after, marker, markerText);
+                        }
+                        Component.onCompleted: Qt.callLater(highlight)
+                        onTextChanged: Qt.callLater(highlight)
+                        onMarkerChanged: Qt.callLater(highlight)
+                        onMarkerTextChanged: Qt.callLater(highlight)
                     }
                     Label {
                         Layout.fillWidth: true
+                        objectName: "batchNameIssue"
                         visible: !!modelData.error
                         //: %1 is diagnostic detail supplied by the operation or system service.
                         text: qsTr("Cannot rename this item: %1").arg(dialog.describeIssue(
                                                                           modelData.error))
-                        color: Theme.error
+                        color: nameChange.problem ? Theme.onErrorContainer : Theme.error
                         wrapMode: Text.Wrap
                         textFormat: Text.PlainText
                     }
@@ -827,6 +859,7 @@ Dialog {
         ActionButton {
             onClicked: dialog.renameModel.undo()
             objectName: "batchRenameUndo"
+            visible: dialog.width >= Theme.scaled(600) || dialog.renameModel.canUndo
             text: dialog.renameModel.trashUndo ? qsTranslate("BatchUndoBar", "Restore from Trash") :
                                                  dialog.renameModel.moveUndo ? qsTr("Undo move") :
                                                                                qsTr("Undo all renames")
