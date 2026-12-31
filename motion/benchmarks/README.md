@@ -90,3 +90,13 @@ Raw times include Qt synchronization and render signals. Render intervals
 measure CPU-side elapsed time between signals, not GPU completion.
 The nearest-rank p95 budget applies to total input-to-submit, in units of
 the measured refresh period. Do not add independent percentiles.
+
+### HM-PRF-004 — submission pacing
+
+Use `python3 -B benchmarks/pacing.py results` with the same two series
+as response.py. Pass `--rehearse` only for diagnostics. Each launch starts
+from its last submission before the command. Keep every subsequent interval,
+including unchanged frames in flight. No cross-process intervals.
+The dot moves through tick 80 even after the transition. Full_morph is the
+overlapping prefix through the first settled frame, never pooled with Full.
+Report the fraction strictly over 1.5 periods and compare to 1% inclusive.

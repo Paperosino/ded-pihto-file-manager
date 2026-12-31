@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from audit import audit
+from pacing import intervals, stats
 from cpu import samples, summary
 from response import first_change, summarize
 from run import inspect
@@ -15,6 +16,27 @@ def trace(mode):
                  settled=str(int(i >= (1 if mode == "Off" else 4))),
                  extent=str(512 if i >= (1 if mode == "Off" else 4) else 92 + i))
             for i in range(81)]
+
+
+class Pacing(unittest.TestCase):
+    def test_keep_repeats(self):
+        rows = trace("Full")
+        rows.insert(1, dict(rows[0], submitted="15"))
+        rows.insert(3, dict(rows[2], submitted="22"))
+        self.assertEqual(intervals(rows, True), [5, 5, 2, 8, 10, 10])
+        self.assertEqual(len(intervals(rows)), 82)
+        with self.assertRaises(ValueError):
+            intervals(rows[:4], True)
+        with self.assertRaises(ValueError):
+            intervals(rows[2:])
+
+    def test_strict_threshold(self):
+        base = [25_000_000]*990 + [25_000_001]*10
+        self.assertEqual(stats(base, 60)["slow"], 10)
+        self.assertTrue(stats(base, 60)["within_budget"])
+        self.assertFalse(stats(base+[26_000_000], 60)["within_budget"])
+        with self.assertRaises(ValueError):
+            stats(base[1:], 60)
 
 
 class Response(unittest.TestCase):
