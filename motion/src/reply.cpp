@@ -59,3 +59,37 @@ bool MotionReply::defer(const QString &ticket, int delayMs) {
     timer_.start(delayMs);
     return true;
 }
+
+MotionImageReply::MotionImageReply(QObject *parent) : MotionReply(parent) {
+    connect(this, &MotionImageReply::baseChanged, this, [this] {
+        if (preview_.isNull())
+            emit currentChanged();
+    });
+}
+
+QString MotionImageReply::start(QQuickItem *recipient, const QImage &thumbnail) {
+    const auto ticket = thumbnail.isNull() ? QString{} : begin(recipient);
+    if (ticket.isEmpty()) {
+        discard();
+        return {};
+    }
+    preview_ = thumbnail;
+    emit currentChanged();
+    return ticket;
+}
+
+bool MotionImageReply::upgrade(const QString &ticket, const QImage &image) {
+    if (image.isNull() || !accept(ticket))
+        return false;
+    preview_ = image;
+    emit currentChanged();
+    return true;
+}
+
+void MotionImageReply::discard() {
+    cancel();
+    if (!preview_.isNull()) {
+        preview_ = {};
+        emit currentChanged();
+    }
+}

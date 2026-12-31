@@ -33,7 +33,24 @@ Item {
     property color surfaceColor: "#675080"
     property Component content: null
     property alias focalPoint: raster.focalPoint
-    property alias image: raster.image
+    property alias image: images.baseImage
+    readonly property alias displayedImage: images.current
+    MotionImageReply { id: images }
+
+    function beginImage(thumbnail: var): string {
+        if (!motionKey.length || !host || host !== stateData.owner) {
+            images.discard()
+            return ""
+        }
+        return images.start(morph, thumbnail)
+    }
+
+    function acceptImage(ticket: string, pixels: var): bool {
+        return images.upgrade(ticket, pixels)
+    }
+
+    function discardImage(): void { images.discard() }
+
     readonly property bool running: path.running || phase.running
     // A single decision for all three renderers. Only the application can
     // bind its two endpoints, so focus and interaction remain its policy.
@@ -95,6 +112,7 @@ Item {
     }
 
     function reset(): void {
+        images.discard()
         path.cancel()
         phase.snap(expanded ? 1 : 0)
         stateData.local = false
@@ -133,6 +151,7 @@ Item {
         Accessible.ignored: true
         MotionMorphImage {
             id: raster
+            image: images.current
             anchors.fill: parent
             drawImage: morph.contentMode !== MotionMorph.Surface
             visible: (ready && drawImage) || maskRect !== Qt.rect(0, 0, 1, 1)

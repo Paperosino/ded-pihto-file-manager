@@ -1,4 +1,5 @@
 #pragma once
+#include <QImage>
 #include <QPointer>
 #include <QQuickItem>
 #include <QTimer>
@@ -25,4 +26,25 @@ private:
     QList<QMetaObject::Connection> subscriptions_;
     QTimer timer_;
     QString ticket_;
+};
+
+// A decoded preview is owned independently of the geometry request.
+class MotionImageReply : public MotionReply {
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(QImage baseImage MEMBER base_ NOTIFY baseChanged FINAL)
+    Q_PROPERTY(QImage current READ current NOTIFY currentChanged FINAL)
+public:
+    explicit MotionImageReply(QObject *parent = nullptr);
+    QImage current() const { return preview_.isNull() ? base_ : preview_; }
+    Q_INVOKABLE QString start(QQuickItem *recipient, const QImage &thumbnail);
+    Q_INVOKABLE bool upgrade(const QString &ticket, const QImage &image);
+    Q_INVOKABLE void discard();
+
+signals:
+    void baseChanged();
+    void currentChanged();
+
+private:
+    QImage base_, preview_;
 };
