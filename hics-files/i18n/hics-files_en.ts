@@ -116,6 +116,10 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>View differences</source>
+            <translation>View differences</translation>
+        </message>
+        <message>
             <source>Some files changed. Review their conflicts again.</source>
             <translation>Some files changed. Review their conflicts again.</translation>
         </message>
@@ -9668,6 +9672,45 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Cancel</source>
             <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ConflictPreview</name>
+        <message>
+            <source>Loading previews…</source>
+            <translation>Loading previews…</translation>
+        </message>
+        <message>
+            <source>− Incoming   + Existing</source>
+            <translation>− Incoming   + Existing</translation>
+        </message>
+        <message>
+            <source>Image overlay</source>
+            <translation>Image overlay</translation>
+        </message>
+        <message>
+            <source>No safe preview for this pair.</source>
+            <translation>No safe preview for this pair.</translation>
+        </message>
+        <message>
+            <source>Partial preview. Differences may exist beyond this excerpt.</source>
+            <translation>Partial preview. Differences may exist beyond this excerpt.</translation>
+        </message>
+        <message>
+            <source>Incoming</source>
+            <translation>Incoming</translation>
+        </message>
+        <message>
+            <source>Overlay</source>
+            <translation>Overlay</translation>
+        </message>
+        <message>
+            <source>Existing</source>
+            <translation>Existing</translation>
         </message>
         <message>
             <source>Close</source>

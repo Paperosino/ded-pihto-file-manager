@@ -10,6 +10,8 @@ if (qgetenv("CHECK_MODE").startsWith("update")) {
   auto untouched = [&] {
     return data("untouched") == "keep" && data("skip") == "stay";
   };
+  const auto incomingSize = QFile("/work/home/change").size();
+  const auto original = data("change");
   click("updateRight");
   frame();
   require(summary().property("missing").toInt() == 3 &&
@@ -19,7 +21,8 @@ if (qgetenv("CHECK_MODE").startsWith("update")) {
   click("chooseUpdate1");
   frame();
   require(summary().property("updates").toInt() == 1 &&
-              summary().property("bytes").toString() == "14",
+              summary().property("bytes").toString() ==
+                  QString::number(7 + incomingSize),
           "one selected replacement");
   require(w->grabWindow().save("/work/plan.png"), "plan image");
   auto alter = [&] {
@@ -47,7 +50,7 @@ if (qgetenv("CHECK_MODE").startsWith("update")) {
   };
   wait([&] { return item("copyCompare") != nullptr; }, "fresh conflict");
   require(job && !job->property("updateGuard").toString().isEmpty() &&
-              data("change") == "old" && untouched(),
+              data("change") == original && untouched(),
           "waiting for decision");
   click("copyCompare");
   wait(
@@ -57,6 +60,7 @@ if (qgetenv("CHECK_MODE").startsWith("update")) {
       },
       "replace decision");
   frame();
+#include "differences.inc"
   if (qgetenv("CHECK_MODE") == "update-late")
     alter();
   click("copyReplace");

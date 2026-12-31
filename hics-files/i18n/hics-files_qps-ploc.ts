@@ -116,6 +116,10 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>View differences</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽíéŵ đíƒƒéŕéńĉéš·····</translation>
+        </message>
+        <message>
             <source>Some files changed. Review their conflicts again.</source>
             <translation>Ĥíĉš Fíĺéš: Šómé ƒíĺéš ĉĥáńĝéđ. Ŕéṽíéŵ ţĥéíŕ ĉóńƒĺíĉţš áĝáíń.·················</translation>
         </message>
@@ -9715,6 +9719,45 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Cancel</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>ConflictPreview</name>
+        <message>
+            <source>Loading previews…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóáđíńĝ ṕŕéṽíéŵš…·····</translation>
+        </message>
+        <message>
+            <source>− Incoming   + Existing</source>
+            <translation>Ĥíĉš Fíĺéš: − Íńĉómíńĝ   + Éẋíšţíńĝ········</translation>
+        </message>
+        <message>
+            <source>Image overlay</source>
+            <translation>Ĥíĉš Fíĺéš: Ímáĝé óṽéŕĺáý····</translation>
+        </message>
+        <message>
+            <source>No safe preview for this pair.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó šáƒé ṕŕéṽíéŵ ƒóŕ ţĥíš ṕáíŕ.··········</translation>
+        </message>
+        <message>
+            <source>Partial preview. Differences may exist beyond this excerpt.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáŕţíáĺ ṕŕéṽíéŵ. Đíƒƒéŕéńĉéš máý éẋíšţ ƀéýóńđ ţĥíš éẋĉéŕṕţ.····················</translation>
+        </message>
+        <message>
+            <source>Incoming</source>
+            <translation>Ĥíĉš Fíĺéš: Íńĉómíńĝ··</translation>
+        </message>
+        <message>
+            <source>Overlay</source>
+            <translation>Ĥíĉš Fíĺéš: Óṽéŕĺáý··</translation>
+        </message>
+        <message>
+            <source>Existing</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋíšţíńĝ··</translation>
         </message>
         <message>
             <source>Close</source>

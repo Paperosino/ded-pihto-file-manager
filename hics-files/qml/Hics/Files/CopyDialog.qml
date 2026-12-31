@@ -385,7 +385,7 @@ Dialog {
     width: Math.min(720, parent ? parent.width - 32 : 720)
     padding: Theme.dialogInset
     modal: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: differenceView.visible ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -541,6 +541,20 @@ Dialog {
                                                       qsTr("Checking for conflicts…")
                     color: Theme.mOnSurfaceVariant
                     wrapMode: Text.Wrap
+                }
+                ToolbarButton {
+                    id: viewDifferences
+                    onClicked: differenceView.open()
+                    objectName: "viewDifferences"
+                    visible: dialog.pair?.left.kind === "file" && dialog.pair?.right.kind === "file"
+                             && dialog.pair.left.uri.startsWith("file:") && dialog.pair.right.uri.startsWith("file:")
+                    text: qsTr("View differences")
+                }
+                ConflictPreview {
+                    id: differenceView
+                    onClosed: if (dialog.visible && viewDifferences.visible) viewDifferences.forceActiveFocus()
+                    pair: dialog.visible ? dialog.pair : null
+                    objectName: "conflictPreview"
                 }
                 GridLayout {
                     Layout.fillWidth: true

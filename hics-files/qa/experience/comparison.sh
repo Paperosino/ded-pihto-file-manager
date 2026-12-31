@@ -73,6 +73,26 @@ if [[ ${3:-} == update* ]]; then
     printf more >"$base/home/nested/child"
     printf updated >"$base/home/change"
     printf old >"$base/right/change"
+    case "$3" in
+        update-text)
+            printf 'one\n<em>two</em>\nend' >"$base/home/change"
+            printf 'one\nend' >"$base/right/change" ;;
+        update-binary)
+            printf 'abc\0binary' >"$base/home/change"
+            printf 'abc\0' >"$base/right/change" ;;
+        update-image)
+            python3 -B - "$base" <<'PNG'
+from pathlib import Path
+import zlib, struct, sys
+def chunk(tag, data):
+    return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data))
+for folder, color, size in [('home',bytes([255,0,0]),32),('right',bytes([0,0,255]),80)]:
+    header=struct.pack('>IIBBBBB',size,size,8,2,0,0,0)
+    data=zlib.compress((b'\0'+color*size)*size)
+    (Path(sys.argv[1])/folder/'change').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',header)+chunk(b'IDAT',data)+chunk(b'IEND',b''))
+PNG
+            ;;
+    esac
     printf ignored >"$base/home/skip"
     printf stay >"$base/right/skip"
     printf keep >"$base/right/untouched"

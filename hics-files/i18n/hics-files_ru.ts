@@ -116,6 +116,10 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>View differences</source>
+            <translation>Просмотреть различия</translation>
+        </message>
+        <message>
             <source>Some files changed. Review their conflicts again.</source>
             <translation>Некоторые файлы изменились. Проверьте их конфликты заново.</translation>
         </message>
@@ -9715,6 +9719,45 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Cancel</source>
             <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
+        <name>ConflictPreview</name>
+        <message>
+            <source>Loading previews…</source>
+            <translation>Загрузка предпросмотра…</translation>
+        </message>
+        <message>
+            <source>− Incoming   + Existing</source>
+            <translation>− Копируемый файл   + Существующий файл</translation>
+        </message>
+        <message>
+            <source>Image overlay</source>
+            <translation>Наложение изображений</translation>
+        </message>
+        <message>
+            <source>No safe preview for this pair.</source>
+            <translation>Безопасный просмотр этой пары недоступен.</translation>
+        </message>
+        <message>
+            <source>Partial preview. Differences may exist beyond this excerpt.</source>
+            <translation>Показан фрагмент. За его пределами возможны другие различия.</translation>
+        </message>
+        <message>
+            <source>Incoming</source>
+            <translation>Копируемый</translation>
+        </message>
+        <message>
+            <source>Overlay</source>
+            <translation>Наложение</translation>
+        </message>
+        <message>
+            <source>Existing</source>
+            <translation>Существующий</translation>
         </message>
         <message>
             <source>Close</source>
