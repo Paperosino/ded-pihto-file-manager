@@ -36,6 +36,15 @@ MenuControl {
     // Qt restores opacity/scale after closed, so initialise here, not in closed.
     property bool _motionCycleActive: false
     property bool _freshMotionEnter: false
+    property bool pageMode: false
+    property var pageParentMenu: null
+    property var pageSourceItem: null
+    property var guardParentMenu: null
+    property var guardChildMenu: null
+    property var guardSourceItem: null
+    property var guardHover: []
+    property bool guardRestorePending: false
+    property var guardPointer: null
 
     /// Import the metadata every menu delegate actually exposes.
     ///
@@ -66,6 +75,179 @@ MenuControl {
         }
         return entries;
     }
+    function parentMenu() {
+        if (!parent || parent.subMenu !== control || !parent.menu)
+            return null;
+        return parent.menu;
+    }
+    function guardEntry(item) {
+        for (let index = 0; index < guardHover.length; ++index)
+            if (guardHover[index][0] === item)
+                return index;
+        return -1;
+    }
+    function beginGuard(child, source) {
+        guardChildMenu = child;
+        guardSourceItem = source;
+        guardRestorePending = false;
+        const sourceIndex = guardEntry(source);
+        if (sourceIndex >= 0) {
+            const entry = guardHover[sourceIndex];
+            if (entry[0])
+                entry[0].hoverEnabled = entry[1];
+            guardHover.splice(sourceIndex, 1);
+        }
+        for (let index = 0; index < count; ++index) {
+            const item = itemAt(index);
+            if (!item || item === source || item.hoverEnabled === undefined)
+                continue;
+            if (item.hoverEnabled && guardEntry(item) < 0) {
+                guardHover.push([item, item.hoverEnabled]);
+                item.hoverEnabled = false;
+            }
+        }
+    }
+    function restoreGuardHover() {
+        for (const entry of guardHover) {
+            if (entry[0])
+                entry[0].hoverEnabled = entry[1];
+        }
+        guardHover = [];
+        guardRestorePending = false;
+    }
+    function endGuard() {
+        if (!guardChildMenu && guardHover.length === 0)
+            return;
+        guardChildMenu = null;
+        guardSourceItem = null;
+        guardRestorePending = guardHover.length > 0;
+    }
+    function corridorContains(point) {
+        const child = guardChildMenu;
+        const source = guardSourceItem;
+        if (!child || !source || !child.background)
+            return false;
+        const s0 = source.mapToItem(null, 0, 0);
+        const s1 = source.mapToItem(null, source.width, source.height);
+        const s = {
+            left: s0.x,
+            top: s0.y,
+            right: s1.x,
+            bottom: s1.y
+        };
+        s.centerX = (s.left + s.right) / 2;
+        s.centerY = (s.top + s.bottom) / 2;
+        const c0 = child.background.mapToItem(null, 0, 0);
+        const c1 = child.background.mapToItem(null, child.background.width,
+                                              child.background.height);
+        const c = {
+            left: c0.x,
+            top: c0.y,
+            right: c1.x,
+            bottom: c1.y
+        };
+        c.centerX = (c.left + c.right) / 2;
+        c.centerY = (c.top + c.bottom) / 2;
+        if ((point.x >= s.left && point.x <= s.right && point.y >= s.top && point.y <= s.bottom) || (
+                    point.x >= c.left && point.x <= c.right && point.y >= c.top && point.y
+                    <= c.bottom))
+            return true;
+        const childLeft = c.centerX < s.centerX;
+        const childX = childLeft ? c.right : c.left;
+        const polygon = [
+                  {
+                      x: s.centerX,
+                      y: s.centerY
+                  },
+                  {
+                      x: childX,
+                      y: c.top
+                  },
+                  {
+                      x: childX,
+                      y: c.bottom
+                  }
+              ];
+        let sign = 0;
+        for (let index = 0; index < polygon.length; ++index) {
+            const a = polygon[index];
+            const b = polygon[(index + 1) % polygon.length];
+            const cross = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
+            if (Math.abs(cross) < 0.001)
+                continue;
+            const next = cross > 0 ? 1 : -1;
+            if (!sign)
+                sign = next;
+            else if (sign !== next)
+                return false;
+        }
+        return true;
+    }
+    function updateGuard(point) {
+        const moved = !guardPointer || Math.abs(point.x - guardPointer.x) > 0.25 || Math.abs(
+                  point.y - guardPointer.y) > 0.25;
+        guardPointer = point;
+        if (guardChildMenu && guardSourceItem) {
+            if (!corridorContains(point))
+                endGuard();
+            return;
+        }
+        if (guardRestorePending && moved)
+            restoreGuardHover();
+    }
+    function armChildCascades() {
+        for (let index = 0; index < count; ++index) {
+            const item = itemAt(index);
+            if (item && item.subMenu)
+                item.subMenu.cascade = true;
+        }
+    }
+    function enterPage(menu) {
+        pageParentMenu = menu;
+        pageSourceItem = parent;
+        pageMode = true;
+        menu.opacity = 0;
+        if (menu.contentItem)
+            menu.contentItem.visible = false;
+        menu.beginGuard(control, parent);
+        cascade = false;
+        armChildCascades();
+        let hasBack = false;
+        for (let index = 0; index < count; ++index) {
+            const item = itemAt(index);
+            if (item && item.objectName === "menuPageBack")
+                hasBack = true;
+        }
+        if (!hasBack) {
+            const back = pageBackComponent.createObject(contentItem);
+            if (back)
+                insertItem(Math.min(1, count), back);
+        }
+    }
+    function leavePage() {
+        if (!pageMode)
+            return;
+        const menu = pageParentMenu;
+        const source = pageSourceItem;
+        pageMode = false;
+        pageParentMenu = null;
+        pageSourceItem = null;
+        if (!menu)
+            return;
+        cascade = true;
+        menu.opacity = 1;
+        if (menu.contentItem)
+            menu.contentItem.visible = true;
+        for (let index = count - 1; index >= 0; --index) {
+            const item = itemAt(index);
+            if (item && item.objectName === "menuPageBack") {
+                removeItem(item);
+                item.destroy();
+            }
+        }
+        menu.endGuard();
+    }
+
     // MenuControl retains native Menu semantics; supply the style's ordinary
     // scrolling viewport explicitly because its base is the Menu template.
     function matches(entry) {
@@ -145,7 +327,41 @@ MenuControl {
             _motionCycleActive = true;
         }
     }
-    onClosed: _motionCycleActive = false
+    onOpened: {
+        const menu = parentMenu();
+        if (!menu || !menu.background || !Overlay.overlay)
+            return;
+        const overlay = Overlay.overlay;
+        const plate = menu.background.mapToItem(overlay, 0, 0);
+        const overlap = menu.overlap !== undefined ? menu.overlap : 0;
+        const left = plate.x;
+        const right = overlay.width - plate.x - menu.width;
+        if (left >= width - overlap || right >= width - overlap) {
+            if (parent.hovered) {
+                guardParentMenu = menu;
+                menu.beginGuard(control, parent);
+            }
+            return;
+        }
+        enterPage(menu);
+        Qt.callLater(() => {
+            if (!pageMode)
+                return;
+            const item = itemAt(currentIndex >= 0 ? currentIndex : 0);
+            if (item)
+                item.forceActiveFocus(Qt.PopupFocusReason);
+        });
+    }
+    onClosed: {
+        _motionCycleActive = false;
+        if (guardParentMenu) {
+            const menu = guardParentMenu;
+            guardParentMenu = null;
+            menu.endGuard();
+        }
+        restoreGuardHover();
+        leavePage();
+    }
 
     // Replacing a style background removes its implicit size. Measure menu items
     // explicitly so the membrane cannot collapse to a two-pixel, invisible menu.
@@ -187,6 +403,11 @@ MenuControl {
                                                                  + menuList.contentX,
                                                                  point.position.y
                                                                  + menuList.contentY) : null
+            blocking: false
+        }
+        HoverHandler {
+            id: cascadeCorridor
+            onPointChanged: control.updateGuard(menuList.mapToItem(null, point.position))
             blocking: false
         }
         // Keep wheel input inside a constrained popup, including over menu items.
@@ -327,6 +548,33 @@ MenuControl {
             color: "transparent"
             border.width: 1
             border.color: Theme.outline
+        }
+    }
+    Component {
+        id: pageBackComponent
+        MenuOption {
+            onTriggered: control.close()
+            Keys.onReturnPressed: event => {
+                event.accepted = true;
+                control.close();
+            }
+            Keys.onEnterPressed: event => {
+                event.accepted = true;
+                control.close();
+            }
+            Keys.onSpacePressed: event => {
+                event.accepted = true;
+                control.close();
+            }
+            objectName: "menuPageBack"
+            text: qsTr("Back")
+            symbol: "arrow_back"
+            MouseArea {
+                onClicked: control.close()
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton
+                hoverEnabled: false
+            }
         }
     }
 }

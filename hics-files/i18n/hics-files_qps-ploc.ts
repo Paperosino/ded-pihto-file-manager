@@ -8708,4 +8708,11 @@ Changed: %2. Errors: %3.</source>
             <translation>Ĥíĉš Fíĺéš: Ĥíđé ţéŕmíńáĺ (%1)······</translation>
         </message>
     </context>
+    <context>
+        <name>HicsMenu</name>
+        <message>
+            <source>Back</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķ·</translation>
+        </message>
+    </context>
 </TS>

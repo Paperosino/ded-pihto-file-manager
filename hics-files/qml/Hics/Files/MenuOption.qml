@@ -10,6 +10,14 @@ MenuItem {
     id: option
     property string actionId: ""
     property string symbol: ""
+    Keys.onLeftPressed: event => {
+        if (menu && menu.pageMode === true) {
+            event.accepted = true;
+            menu.close();
+        } else {
+            event.accepted = false;
+        }
+    }
     hoverEnabled: true
     indicator: null
     arrow: null

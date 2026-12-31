@@ -16,6 +16,14 @@ MenuItem {
     readonly property string disabledReason: enabled ? "" : (command && command.reason || qsTr(
                                                                  "Action unavailable in the current state"))
     property string searchKeywords: ""
+    Keys.onLeftPressed: event => {
+        if (menu && menu.pageMode === true) {
+            event.accepted = true;
+            menu.close();
+        } else {
+            event.accepted = false;
+        }
+    }
 
     property string symbol: ""
     property bool choice: false

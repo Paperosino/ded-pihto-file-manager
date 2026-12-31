@@ -8661,4 +8661,11 @@ Changed: %2. Errors: %3.</translation>
             <translation>Hide terminal (%1)</translation>
         </message>
     </context>
+    <context>
+        <name>HicsMenu</name>
+        <message>
+            <source>Back</source>
+            <translation>Back</translation>
+        </message>
+    </context>
 </TS>
