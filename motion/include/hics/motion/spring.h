@@ -26,6 +26,7 @@ public:
     }
     // Change clock domains on attachment without changing physical state.
     void rebaseTime(Clock::time_point now) { last_ = now; }
+    void snapFraction(Clock::time_point now, double goal);
     void fadeOpacity();
     void finish() { fadeLeft_ = {}; state_ = {target_, 0}; active_ = false; }
     double frequency() const { return frequency_; }

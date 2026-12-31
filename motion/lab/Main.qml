@@ -39,9 +39,9 @@ ApplicationWindow {
         restriction: mode.currentIndex === 2 ? MotionPolicy.Off
                      : mode.currentIndex === 1 ? MotionPolicy.Reduced : MotionPolicy.Full
     }
-    MotionScalar {
+    MotionValue {
         id: spring
-        frequency: windowTheme.omega.spatial
+        profile: MotionProfile.Spatial
         objectName: "channel"
         target: lab.expanded ? 1 : 0
     }

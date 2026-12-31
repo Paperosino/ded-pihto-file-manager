@@ -63,6 +63,7 @@ protected:
 
 private:
     friend class MotionScalar;
+    friend class MotionValue;
     friend class MotionGroup;
     Time timestamp();
     std::optional<Time> frameTime_, lastTime_;
@@ -75,7 +76,7 @@ private:
     int sampledCount_ = 0;
     quint64 regressions_ = 0;
     QList<QPointer<MotionGroup>> groups_;
-    void begin(MotionScalar *channel);
+    void begin(MotionScalar *channel, bool instant = false);
     struct Receipt {
         QString id, result;
         QPointer<MotionGroup> group;

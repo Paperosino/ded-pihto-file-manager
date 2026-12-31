@@ -47,6 +47,7 @@ protected:
 
 private:
     friend class MotionHost;
+    friend class MotionValue;
     friend class MotionDragArea;
     void releaseGesture(double value, double velocity, bool endpoint);
     MotionDeadline deadline_;

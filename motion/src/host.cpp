@@ -1,4 +1,5 @@
 #include "host.h"
+#include "value.h"
 #include <QQmlEngine>
 #include <QQuickWindow>
 #include <algorithm>
@@ -198,7 +199,7 @@ void MotionHost::finishVisuals() {
         requestFrame();
 }
 
-void MotionHost::begin(MotionScalar *channel) {
+void MotionHost::begin(MotionScalar *channel, bool instant) {
     if (closing_)
         return;
     const auto previous = channel->pending_ ? channel->id_ : QString{};
@@ -220,7 +221,7 @@ void MotionHost::begin(MotionScalar *channel) {
         channel->presented_ = channel->spring_.state();
         if (!channel->active())
             channel->complete(QStringLiteral("Settled"));
-    } else if (policy_ != MotionPolicy::Full)
+    } else if (instant || policy_ != MotionPolicy::Full)
         channel->skip();
     else if (!channel->active())
         channel->complete(QStringLiteral("Settled"));
@@ -297,8 +298,14 @@ bool MotionHost::insert(MotionScalar *channel, const Key &key) {
     connect(channel, &QObject::destroyed, this, [this, key] {
         channels_.remove(key);
     });
+    QPointer<MotionHost> guard(this);
+    QPointer<MotionScalar> live(channel);
+    if (auto *value = qobject_cast<MotionValue *>(channel))
+        value->follow(this);
+    if (!guard || !live)
+        return false;
     requestFrame();
-    if (channel->active())
+    if (channel->active() && !channel->pending_)
         begin(channel);
     return true;
 }

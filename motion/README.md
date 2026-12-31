@@ -534,3 +534,47 @@ frameStats — снимок выборок окна. frames считает ка�
 в миллисекундах (0 в начале серии), clockRegressions — число обнаруженных
 откатов часов. Сама статистика не запрашивает кадры и не измеряет время
 рендера GPU или физического показа.
+
+### MotionValue
+
+Нормализованный канал MotionValue работает с целями от 0 до 1. Выберите
+один способ задания цели на канал. Привязка target подходит для наблюдения
+за состоянием модели. Вызов retarget подходит для контроллера команд.
+
+```qml
+MotionHost {
+    id: parentHost
+    anchors.fill: parent
+    property bool opened: false
+    MotionValue {
+        id: bound
+        target: parentHost.opened ? 1 : 0
+        profile: MotionProfile.Compact
+    }
+    MotionValue { id: manual; profile: MotionProfile.Compact }
+    Component.onCompleted: {
+        track(bound)
+        track(manual)
+    }
+    function apply(next: bool): void {
+        opened = next
+        manual.retarget(next ? 1 : 0)
+    }
+}
+```
+
+Эти два независимых канала для сравнения получают одну цель. Полный пример
+в tests/value.cpp использует общие тестовые часы. MotionLab применяет
+декларативный вариант. У MotionValue доступны только для чтения value,
+velocity, running и requestId. Срок и исходы заявок ведёт MotionHost.
+
+Профиль выбирается из MotionProfile.Feedback, Compact, Spatial, Expansive
+и Settle. По умолчанию выбран Spatial. После подключения частоты берутся
+из темы хозяина. Смена профиля сохраняет текущую скорость и положение.
+Не задавайте одновременно частоту напрямую и через профиль.
+
+retarget(value) сохраняет динамику и допуск повторной цели. snap(value)
+сразу выставляет точную допустимую цель даже внутри допуска, обнуляет
+скорость и завершает мгновенную заявку как Skipped. При совпадении цели
+он завершает текущую заявку без новой. settle() завершает движение
+в принятой цели с результатом Settled. Повтор в покое ничего не делает.

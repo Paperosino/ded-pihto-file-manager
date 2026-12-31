@@ -43,6 +43,14 @@ bool Spring::tune(Clock::time_point now, double frequency) {
     return true;
 }
 
+void Spring::snapFraction(Clock::time_point now, double goal) {
+    if (now < last_ || unit_ != Unit::Fraction || !std::isfinite(goal) || goal < 0 || goal > 1)
+        return;
+    last_ = now;
+    target_ = goal;
+    finish();
+}
+
 void Spring::fadeOpacity() {
     if (unit_ != Unit::Fraction || !active_)
         return;

@@ -74,7 +74,7 @@ qt_add_qml_module(MotionQuick SHARED
     NO_CACHEGEN
     QML_FILES src/MotionPriority.qml src/MotionPresets.qml
     DEPENDENCIES QtQuick
-    SOURCES src/tokens.cpp src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
+    SOURCES src/value.h src/value.cpp src/tokens.cpp src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 qt_add_resources(MotionQuick motion_defaults PREFIX "/hics/motion" FILES tokens-v1.json)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
@@ -259,5 +259,15 @@ if(HICS_MOTION_TESTS)
     add_dependencies(MotionHostTests MotionQuickplugin)
     add_test(NAME MotionQuick.host COMMAND MotionHostTests "${QT_QML_OUTPUT_DIRECTORY}")
     set_tests_properties(MotionQuick.host PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionValueTests tests/value.cpp)
+    target_include_directories(MotionValueTests PRIVATE src)
+    target_link_libraries(MotionValueTests PRIVATE MotionQuick MotionCore)
+    add_dependencies(MotionValueTests MotionQuickplugin)
+    add_test(NAME MotionQuick.value COMMAND MotionValueTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.value PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
