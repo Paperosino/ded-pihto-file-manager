@@ -16,6 +16,7 @@ Rectangle {
     property string currentLocation: ""
     property Item returnFocusItem
     property string filterText: ""
+    property var filterAnchor: null
     property string rankedQuery: ""
     property var searchDetails: new Map()
     property string pendingPin: ""
@@ -187,6 +188,38 @@ Rectangle {
             if (rows.get(i).id === id)
                 return i;
         return -1;
+    }
+    function rememberFilterPosition() {
+        destinations.cancelFlick();
+        let top = null;
+        for (const child of destinations.contentItem.children) {
+            if (child.index === undefined || child.index < 0 || child.index >= rows.count
+                    || !child.visible || child.y + child.height <= destinations.contentY
+                    || child.y >= destinations.contentY + destinations.height)
+                continue;
+            if (!top || child.y < top.y)
+                top = child;
+        }
+        filterAnchor = {
+            id: top ? rows.get(top.index).id : "",
+            offset: top ? top.y - destinations.contentY : 0,
+            current: currentRow()?.id || "",
+            scroll: destinations.contentY - destinations.originY
+        };
+    }
+    function restoreFilterPosition(saved) {
+        const current = positionOf(saved.current);
+        destinations.currentIndex = current;
+        destinations.forceLayout();
+        const index = positionOf(saved.id);
+        if (index >= 0) {
+            destinations.positionViewAtIndex(index, ListView.Beginning);
+            destinations.forceLayout();
+        }
+        const item = index >= 0 ? destinations.itemAtIndex(index) : null;
+        const y = item ? item.y - saved.offset : destinations.originY + saved.scroll;
+        const bottom = destinations.originY + Math.max(0, destinations.contentHeight - destinations.height);
+        destinations.contentY = Math.max(destinations.originY, Math.min(bottom, y));
     }
     function searchPath(uri) {
         const path = uri.startsWith("file:///") ? uri.slice(7) : uri;
@@ -526,8 +559,22 @@ Rectangle {
             return;
         }
         if (row.available) {
+            const uri = row.uri;
             unavailableAttempt = null;
-            navigateRequested(row.uri);
+            if (rankedQuery && uri) {
+                const group = row.group;
+                const id = row.id;
+                filterAnchor = null;
+                search.clear();
+                const targetId = collapsed(group) ? "section/" + group : id;
+                const index = positionOf(targetId);
+                if (index >= 0) {
+                    destinations.currentIndex = index;
+                    destinations.forceLayout();
+                    destinations.positionViewAtIndex(index, ListView.Contain);
+                }
+            }
+            navigateRequested(uri);
         } else {
             unavailableAttempt = {id: row.id, uri: row.uri, bookmarkId: row.bookmarkId,
                                   label: labelFor(row), backend: row.badge === "backend"};
@@ -554,7 +601,14 @@ Rectangle {
     }
     onFilterTextChanged: {
         cancelReorder();
+        if (filterText.trim().length && !rankedQuery)
+            rememberFilterPosition();
         reconcile();
+        if (!rankedQuery && filterAnchor) {
+            const saved = filterAnchor;
+            filterAnchor = null;
+            restoreFilterPosition(saved);
+        }
     }
     Component.onCompleted: {
         updateRows();
@@ -986,7 +1040,7 @@ Rectangle {
             font.pointSize: Theme.bodySmallPointSize
             padding: Theme.spaceS
             leftPadding: Theme.spaceM
-            rightPadding: Theme.spaceM
+            rightPadding: clearPlaceFilter.visible ? clearPlaceFilter.width + Theme.spaceS : Theme.spaceM
             selectByMouse: true
             selectionColor: Theme.primaryContainer
             selectedTextColor: Theme.mOnPrimaryContainer
@@ -995,6 +1049,21 @@ Rectangle {
                 radius: Theme.radiusFull
                 border.width: search.activeFocus ? Theme.focusStrokeWidth : 1
                 border.color: search.activeFocus ? Theme.focusRingColor : Theme.outline
+            }
+            ToolbarButton {
+                id: clearPlaceFilter
+                onClicked: {
+                    search.clear();
+                    search.forceActiveFocus();
+                }
+                objectName: "clearPlaceFilter"
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: search.text.length > 0
+                enabled: !search.inputMethodComposing
+                text: qsTranslate("FilterBar", "Clear filter")
+                symbol: "close"
+                compact: true
             }
         }
         TextPasteStatus {

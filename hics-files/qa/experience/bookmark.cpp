@@ -98,6 +98,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
   }
   check(offline, "offline bookmark");
 #include "review.inc"
+#include "anchor.inc"
 #include "matches.inc"
 #include "reorder.inc"
 #include "missing-place.inc"

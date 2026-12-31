@@ -78,6 +78,18 @@ with (base/"config/hics-fm/bookmarks.toml").open("a") as out:
         out.write(f'\n[[bookmark]]\nid="{key}"\nuri="file:///work/home/{quote(path)}"\nlabel="{title}"\norder={i*10}\n')
 MATCH
 fi
+if [[ ${3:-} == anchor ]]; then
+    phases=(anchor)
+    python3 -B - "$base" <<'ANCHOR'
+from pathlib import Path
+import sys
+base = Path(sys.argv[1])
+with (base/"config/hics-fm/bookmarks.toml").open("a") as out:
+    for i in range(1,100):
+        (base/"home"/f"target{i}").mkdir()
+        out.write(f'\n[[bookmark]]\nid="mark{i}"\nlabel="Target {i}"\nuri="file:///work/home/target{i}"\norder={10+i}\n')
+ANCHOR
+fi
 for phase in "${phases[@]}"; do
     config=/work/config
     if [[ $phase == matches-* ]]; then
@@ -110,7 +122,7 @@ if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$phase.log" >&2; then
     exit 1
 fi
 grep "^PASS bookmarks" "$base/$phase.log"
-if [[ $phase == matches-* ]]; then continue; fi
+if [[ $phase == matches-* || $phase == anchor ]]; then continue; fi
 if [[ $phase == review ]]; then
     python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'VERIFY'
 import sys, tomllib
