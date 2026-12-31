@@ -118,6 +118,7 @@ QVariantMap MotionBlobSurface::reveal(QVariantMap layout, double progress) const
     const double left = std::min(neck.left(),body.left());
     const double right = std::max(neck.right(),body.right());
     QRectF box(left, forward ? seam : body.top(), right-left, depth+length);
+    layout["spread"] = spread;
     layout["join"] = transpose(neck);
     layout["box"] = transpose(box);
     layout["body"] = transpose(body);
@@ -210,7 +211,8 @@ void MotionBlobSurface::paint(QPainter *painter) {
         painter->setClipPath(exterior, Qt::IntersectClip);
         constexpr int layers = 12;
         auto ink = shadowColor_;
-        ink.setAlphaF(1 - std::pow(1 - shadowColor_.alphaF(), 1.0 / layers));
+        const double spread = placement_.value("spread", 1.).toDouble();
+        ink.setAlphaF(1 - std::pow(1 - shadowColor_.alphaF() * spread, 1.0 / layers));
         for (int i=1; i<=layers; ++i) {
             const double radius = shadowRadius_ * std::pow(double(i)/layers, 1.6);
             painter->strokePath(shape, QPen(ink, 2*radius, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
