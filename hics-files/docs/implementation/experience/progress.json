@@ -226,7 +226,7 @@
   {"id": "HM-PRF-006", "priority": "P0", "status": "met", "sha": "a48e0e7f8622d00dfa2431318b01fc29487ea397", "evidence": "motion-prf-churn.md"},
   {"id": "HM-PRF-007", "priority": "P1", "status": "unassessed"},
   {"id": "HM-PRF-008", "priority": "P1", "status": "unassessed"},
-  {"id": "HM-TST-001", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-TST-001", "priority": "P0", "status": "met", "sha": "f341f2a938c69fd9dd0be013286354f68fd5af65", "evidence": "motion-lab-playback.md"},
   {"id": "HM-TST-002", "priority": "P0", "status": "unassessed"},
   {"id": "HM-TST-003", "priority": "P0", "status": "unassessed"},
   {"id": "HM-TST-004", "priority": "P0", "status": "unassessed"},
