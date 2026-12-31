@@ -26,7 +26,24 @@ ApplicationWindow {
     MotionPresets { id: presets }
     MotionTheme { id: sceneTheme; appearance: presets.expressive; restriction: win.mode }
 
+    MotionFocusRoute { id: returnRoute; scope: stage }
+    property var previewOrigin
+    property var dialogOrigin
+    function sourceRows(): var {
+        return [{key: "preview", control: tile}, {key: "details", control: details}]
+    }
+    function back(): void {
+        const bookmark = depth === 2 ? dialogOrigin : previewOrigin
+        depth--
+        const target = returnRoute.resolve(bookmark, sourceRows())
+        if (target)
+            target.control.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
     function enter(level: int, control: Item): void {
+        if (level === 1)
+            previewOrigin = returnRoute.remember(sourceRows(), "preview")
+        else
+            dialogOrigin = returnRoute.remember(sourceRows(), "details")
         depth = level
         control.forceActiveFocus(Qt.ShortcutFocusReason)
     }
@@ -34,12 +51,7 @@ ApplicationWindow {
         sequence: "Escape"
         enabled: win.depth > 0
         autoRepeat: false
-        onActivated: {
-            if (win.depth === 2)
-                win.enter(1, details)
-            else
-                win.enter(0, tile)
-        }
+        onActivated: win.back()
     }
 
     component Action: Button {
@@ -145,7 +157,7 @@ ApplicationWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: parent.height / 2
                 text: qsTr("Back to preview")
-                onClicked: win.enter(1, details)
+                onClicked: win.back()
             }
         }
         MotionMorph {

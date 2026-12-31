@@ -348,6 +348,40 @@ MotionQuick.input подключает Presentation из примера DPFM и 
 собственный исполнитель для фикстуры, в приложении используйте его
 штатный движок файловых операций.
 
+### Возврат фокуса
+
+MotionFocusRoute хранит в закладке ключи в исходном порядке. Компонент
+не создаёт элемента в цепочке Tab. Перед открытием сохраните результат
+remember для каждого уровня отдельно. Перед возвратом снова покажите
+и разрешите элементы родительского уровня, затем запросите новый снимок.
+
+```qml
+MotionFocusRoute { id: route; scope: listArea }
+property var origin
+
+function openDetails(key) {
+    origin = route.remember(snapshot(), key)
+    details.open()
+}
+function restoreFocus() {
+    const target = route.resolve(origin, snapshot())
+    origin = null
+    if (target)
+        target.control.forceActiveFocus(Qt.ShortcutFocusReason)
+    else
+        emptyListAction.forceActiveFocus(Qt.ShortcutFocusReason)
+}
+```
+
+snapshot() возвращает упорядоченный массив объектов с уникальным строковым
+key и текущим control. При переиспользовании имён включайте в ключ поколение.
+Сначала ищется тот же ключ среди видимых разрешённых потомков scope.
+После удаления выбирается ближайший сохранившийся сосед по прежнему
+порядку, при равном расстоянии следующий. Если заменены все строки,
+поиск идёт от прежней позиции в новом списке. При отсутствии цели resolve
+возвращает null. Контроллер выбирает резервное действие. Пример двух
+уровней находится в lab/Nested.qml, динамической модели в tests/focusroute.cpp.
+
 ### Смена режима в окне
 
 Свойство MotionHost.policy задаёт режим зарегистрированных каналов и групп.
