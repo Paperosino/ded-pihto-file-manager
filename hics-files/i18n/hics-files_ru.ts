@@ -1510,6 +1510,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Return to results</source>
+            <translation>Вернуться к результатам</translation>
+        </message>
+        <message>
             <source>No matching visits</source>
             <translation>Подходящих записей нет</translation>
         </message>

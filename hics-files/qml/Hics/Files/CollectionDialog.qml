@@ -9,6 +9,7 @@ Dialog {
     id: basket
     required property var host
     required property bool archiveAvailable
+    property var returning: null
     property var records: []
     property var broken: []
     property int serial: 0
@@ -19,6 +20,11 @@ Dialog {
     readonly property bool ready: records.length > 0 && !checking && !broken.length
     signal transfer(string sources, string destination)
     signal archive(string sources)
+    signal reveal(var hit, var receipt)
+    function resumeResults(receipt) {
+        returning = receipt;
+        open();
+    }
 
     function append(snapshot) {
         if (!snapshot || checking)
@@ -111,7 +117,22 @@ Dialog {
         else
             transfer(snapshot, path);
     }
-    onOpened: if (!problem) validate()
+    onOpened: {
+        if (!problem)
+            validate();
+        if (returning) {
+            const saved = returning;
+            returning = null;
+            list.forceLayout();
+            const match = records.findIndex(item => item.uri === saved.uri);
+            list.currentIndex = match >= 0 ? match : Math.min(saved.index, list.count - 1);
+            list.forceLayout();
+            list.contentY = list.originY + Math.min(saved.scroll, Math.max(0, list.contentHeight - list.height));
+            if (list.currentIndex >= 0)
+                list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+            list.forceActiveFocus();
+        }
+    }
     onClosed: { stop(); problem = ""; }
     objectName: "collectionDialog"
     parent: Overlay.overlay
@@ -178,6 +199,22 @@ Dialog {
                     text: row.missing ? qsTr("Unavailable · %1").arg(Format.displayPath(row.modelData.uri)) :
                                         Format.displayPath(row.modelData.uri)
                     wrapMode: Text.WrapAnywhere
+                }
+                ToolbarButton {
+                    onClicked: {
+                        const item = row.modelData;
+                        const parentUri = basket.host.folder.parentLocation(item.uri);
+                        if (!parentUri)
+                            return;
+                        const receipt = {uri: item.uri, index: row.index, scroll: Math.max(0, list.contentY - list.originY)};
+                        basket.close();
+                        basket.reveal({uri: item.uri, parentUri, snapshot: JSON.stringify([item])}, receipt);
+                    }
+                    objectName: "collectionReveal" + row.index
+                    text: qsTranslate("SearchDialog", "Show in folder")
+                    enabled: !basket.checking && !row.missing
+                    symbol: "folder_open"
+                    compact: true
                 }
                 ToolbarButton {
                     onClicked: {

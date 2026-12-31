@@ -13,6 +13,25 @@ ApplicationWindow {
     property var storageDialogRef: storageLoader.item
     // Keep the service, credentials flow and mount callbacks alive once requested.
     // Synchronous creation guarantees the initiating address/click is never dropped.
+    property var resultReturn: null
+    function revealResult(pane, hit, receipt, basket) {
+        if (!pane || pane !== activeFileView)
+            return;
+        resultReturn = {pane, key: trail(activeTab).key, receipt, basket};
+        if (filterBar.visible)
+            filterBar.close();
+        pane.revealSearchHit(hit);
+    }
+    function returnToResults() {
+        const saved = resultReturn;
+        if (!saved || saved.pane !== activeFileView || saved.key !== trail(activeTab).key)
+            return;
+        resultReturn = null;
+        if (saved.basket)
+            collection.resumeResults(saved.receipt);
+        else
+            searchDialog.resumeResults(saved.pane, saved.receipt);
+    }
     function ensureStorageDialog(): StorageDialog {
         storageLoader.active = true;
         return storageLoader.item;
@@ -1865,6 +1884,16 @@ ApplicationWindow {
                     symbol: "folder_special"
                     compact: true
                     checked: window.narrowPlaces ? placesDrawer.visible : window.placesVisible
+                }
+                NavigationButton {
+                    onClicked: window.returnToResults()
+                    objectName: "returnToResults"
+                    visible: window.resultReturn?.pane === window.activeFileView &&
+                             window.resultReturn?.key === window.trail(window.activeTab).key
+                    enabled: !window.anyModalOpen && !window.activeFolder?.busy
+                    text: qsTr("Return to results")
+                    symbol: "history"
+                    compact: true
                 }
                 HistoryButton {
                     delta: -1
@@ -7205,13 +7234,7 @@ ApplicationWindow {
             else
                 window.activateEntry(source, hit.uri, hit.name, false, false, false, -1);
         }
-        onReveal: (view, hit) => {
-            if (!view || view !== window.activeFileView)
-                return;
-            if (filterBar.visible)
-                filterBar.close();
-            view.revealSearchHit(hit);
-        }
+        onReveal: (view, hit, receipt) => window.revealResult(view, hit, receipt, false)
     }
     // Follow the editor owner even when focus moves to the other pane.
     // An ordinary rename may also invalidate the previous journal offer.
@@ -9298,6 +9321,7 @@ ApplicationWindow {
     }
     CollectionDialog {
         id: collection
+        onReveal: (hit, receipt) => window.revealResult(window.activeFileView, hit, receipt, true)
         onTransfer: (sources, target) => operations.startFor(window.activeFileView, sources, target)
         onArchive: sources => tarDialog.prepare(false, false, sources)
         host: window

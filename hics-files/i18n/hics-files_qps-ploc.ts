@@ -1510,6 +1510,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Return to results</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéţúŕń ţó ŕéšúĺţš·····</translation>
+        </message>
+        <message>
             <source>No matching visits</source>
             <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ ṽíšíţš······</translation>
         </message>

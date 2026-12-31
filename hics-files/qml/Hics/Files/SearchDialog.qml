@@ -26,6 +26,7 @@ Dialog {
     readonly property real hostWidth: hostWindow ? hostWindow.width : (parent ? parent.width : 0)
     readonly property real hostHeight: hostWindow ? hostWindow.height : (parent ? parent.height : 0)
     readonly property bool pathColumn: width >= 700
+    property var returning: null
     property Item owner
     property string folderUri: ""
     property bool walk: false
@@ -60,7 +61,40 @@ Dialog {
     property bool systemSleeping: false
     readonly property bool queryPending: search.busy && !recentMode && !branchMode &&
                                          !loadingDefinition && input.text.trim().length > 0
-    signal reveal(var item, var hit)
+    signal reveal(var item, var hit, var receipt)
+    function resumeResults(view, receipt) {
+        owner = view;
+        recentMode = receipt.recent;
+        branchMode = receipt.branch;
+        folderUri = receipt.root;
+        walk = receipt.walk;
+        everywhere = receipt.everywhere;
+        byContent = receipt.content;
+        portableUri = receipt.portable;
+        portableTitle = receipt.title;
+        input.text = receipt.filter;
+        returning = receipt;
+        open();
+    }
+    function restoreResults() {
+        const saved = returning;
+        if (!saved || !opened || search.busy || debounce.running)
+            return;
+        const page = Math.min(saved.page, Math.max(0, (report.pages || 1) - 1));
+        if (page !== (report.page || 0)) {
+            search.page(page);
+            return;
+        }
+        returning = null;
+        results.forceLayout();
+        const match = results.model.findIndex(row => row.uri === saved.uri);
+        results.currentIndex = match >= 0 ? match : Math.min(saved.index, results.count - 1);
+        results.forceLayout();
+        results.contentY = results.originY + Math.min(saved.scroll, Math.max(0, results.contentHeight - results.height));
+        if (results.currentIndex >= 0)
+            results.positionViewAtIndex(results.currentIndex, ListView.Contain);
+        focusResults();
+    }
     signal placesChanged
     property bool savingHere: false
     property string saveNotice: ""
@@ -252,8 +286,13 @@ Dialog {
             opening = hit;
             close();
         } else {
+            const receipt = {uri: hit.uri, index: results.model.findIndex(row => row.uri === hit.uri),
+                             scroll: Math.max(0, results.contentY - results.originY), page: report.page || 0,
+                             recent: recentMode, branch: branchMode, root: folderUri, walk,
+                             everywhere, content: byContent, portable: portableUri,
+                             title: portableTitle, filter: input.text};
             close();
-            reveal(view, hit);
+            reveal(view, hit, receipt);
         }
     }
     function suspendIdle() {
@@ -269,12 +308,22 @@ Dialog {
     onOpened: {
         input.forceActiveFocus();
         input.selectAll();
-        if (loadingDefinition)
+        if (returning) {
+            debounce.stop();
+            if (recentMode)
+                search.recent();
+            else if (branchMode)
+                search.branch(folderUri);
+            else
+                submit();
+            Qt.callLater(restoreResults);
+        } else if (loadingDefinition)
             search.loadPortable(portableUri);
         else if (!recentMode)
             restart();
     }
     onAboutToHide: {
+        returning = null;
         deletion.close();
         savingHere = false;
         saveName.shown = false;
@@ -1588,6 +1637,8 @@ Dialog {
     }
     Connections {
         function onSnapshotChanged() {
+            if (dialog.returning)
+                Qt.callLater(dialog.restoreResults);
             results.currentIndex = results.count ? 0 : -1;
             results.positionViewAtBeginning();
         }
@@ -1603,6 +1654,8 @@ Dialog {
     }
     Connections {
         function onBusyChanged() {
+            if (dialog.returning && !search.busy)
+                Qt.callLater(dialog.restoreResults);
             if (!search.busy)
                 progress.visible = false;
         }
