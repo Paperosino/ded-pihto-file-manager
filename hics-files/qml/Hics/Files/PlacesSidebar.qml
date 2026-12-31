@@ -25,6 +25,7 @@ Rectangle {
     property string serverOffer: ""
     readonly property string draggedFolder: serverOffer || (sidebar.Window.window?.draggedFolderUri ?? "")
     // A snapshot belongs to the attempt that existed when its IO began.
+    property var pendingBound: null
     property var unavailableAttempt: null
     property var refreshingAttempt: null
     property var retryAttempt: null
@@ -535,7 +536,22 @@ Rectangle {
                 navigateRequested(row.uri);
         }
     }
-    function choose(row) {
+    function checkBound(row, tab) {
+        const mark = repair.entry(row);
+        if (!mark?.volumeBound)
+            return false;
+        if (!places.busy) {
+            pendingBound = {id: mark.bookmarkId, stored: mark.storedUri, tab: tab};
+            places.refresh();
+        }
+        return true;
+    }
+    function openTab(row) {
+        if (canOpenInNewTab(row) && !checkBound(row, true))
+            newTabRequested(row.uri);
+    }
+    function choose(row, confirmed = false) {
+        pendingBound = null;
         if (!row)
             return;
         if (row.kind === "tagStatus") {
@@ -569,6 +585,8 @@ Rectangle {
             recentRequested();
             return;
         }
+        if (row.available && !confirmed && checkBound(row, false))
+            return;
         if (row.available) {
             const uri = row.uri;
             unavailableAttempt = null;
@@ -608,6 +626,7 @@ Rectangle {
     Component.onDestruction: cancelReorder()
     onCurrentUriChanged: {
         expandedTag = "";
+        pendingBound = null;
         unavailableAttempt = null;
     }
     onFilterTextChanged: {
@@ -737,7 +756,17 @@ Rectangle {
                 sidebar.cancelReorder();
                 return;
             }
+            const request = sidebar.pendingBound;
+            sidebar.pendingBound = null;
             sidebar.finishPlaceRefresh(sidebar.refreshingAttempt);
+            if (request && sidebar.visible && !sidebar.places.error.length) {
+                const mark = sidebar.sourceRows.find(row => row.bookmarkId === request.id
+                                                    && row.volumeBound && row.storedUri === request.stored);
+                if (mark?.available && request.tab)
+                    sidebar.newTabRequested(mark.uri);
+                else if (mark)
+                    sidebar.choose(mark, true);
+            }
             sidebar.refreshingAttempt = null;
             sidebar.retryAttempt = null;
             if (sidebar.pendingPin.length)
@@ -750,6 +779,117 @@ Rectangle {
     ListModel {
         id: rows
         dynamicRoles: true
+    }
+    Dialog {
+        id: repair
+        property var original: null
+        property string proposed: ""
+        property bool waiting: false
+        property bool failed: false
+        function entry(row) {
+            if (!row?.bookmarkId)
+                return null;
+            return sidebar.sourceRows.find(item => item.bookmarkId === row.bookmarkId
+                                           && (item.storedUri || item.uri).startsWith("file:///"));
+        }
+        function showFor(row) {
+            original = entry(row);
+            if (!original)
+                return;
+            proposed = sidebar.currentUri;
+            failed = false;
+            open();
+        }
+        function applyTarget(bind) {
+            waiting = true;
+            failed = false;
+            sidebar.places.retargetBookmark(original.bookmarkId, original.storedUri || original.uri,
+                                            proposed, bind);
+            finish();
+        }
+        function finish() {
+            if (!waiting || sidebar.places.busy)
+                return;
+            waiting = false;
+            failed = sidebar.places.error.length > 0;
+            if (!failed)
+                close();
+        }
+        onOpened: dismissRepair.forceActiveFocus()
+        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.space2XL * 19, (parent?.width || 0) - Theme.spaceL)
+        padding: Theme.spaceL
+        modal: true
+        focus: true
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusLarge
+            border.color: Theme.outline
+            border.width: 1
+        }
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                textFormat: Text.PlainText
+                //: %1 is the user-defined bookmark name.
+                text: qsTr("Change folder for %1").arg(repair.original?.label || "")
+                font.bold: true
+                elide: Text.ElideMiddle
+            }
+            Label {
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                wrapMode: Text.Wrap
+                text: qsTr("To choose another folder, open it first and then change the bookmark. Binding requires a unique volume UUID.")
+            }
+            Label {
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                textFormat: Text.PlainText
+                text: repair.proposed
+                wrapMode: Text.WrapAnywhere
+                maximumLineCount: 3
+                elide: Text.ElideRight
+            }
+            Label {
+                Layout.fillWidth: true
+                objectName: "repairError"
+                visible: repair.failed
+                color: Theme.error
+                text: qsTr("Cannot update the bookmark. Check the folder, volume UUID and duplicate bookmarks.")
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+            }
+            Flow {
+                Layout.fillWidth: true
+                enabled: !sidebar.places.busy
+                ToolbarButton {
+                    onClicked: repair.applyTarget(false)
+                    objectName: "repairPath"
+                    visible: !repair.original?.volumeBound
+                    enabled: repair.proposed.startsWith("file:///")
+                    text: qsTr("Use current folder")
+                }
+                ToolbarButton {
+                    onClicked: repair.applyTarget(true)
+                    objectName: "repairVolume"
+                    enabled: repair.proposed.startsWith("file:///")
+                    text: qsTr("Bind to volume")
+                }
+                ToolbarButton {
+                    id: dismissRepair
+                    onClicked: repair.close()
+                    text: qsTr("Cancel")
+                }
+            }
+        }
+        Connections {
+            function onBusyChanged() { repair.finish(); }
+            target: sidebar.places
+        }
     }
     Dialog {
         id: transfer
@@ -985,6 +1125,13 @@ Rectangle {
             text: qsTranslate("BookmarkEditor", "Add bookmark")
             symbol: "bookmark_add"
             visible: sidebar.contextRow?.kind === "saved"
+            enabled: visible && !sidebar.places.busy
+        }
+        HicsMenuItem {
+            onTriggered: repair.showFor(sidebar.contextRow)
+            text: qsTr("Change folder")
+            symbol: "folder_open"
+            visible: !!repair.entry(sidebar.contextRow)
             enabled: visible && !sidebar.places.busy
         }
         HicsMenuItem {
@@ -1265,6 +1412,14 @@ Rectangle {
                 text: qsTranslate("HicsFileManager", "Retry")
                 symbol: "refresh"
             }
+            ToolbarButton {
+                onClicked: repair.showFor(sidebar.unavailableAttempt)
+                objectName: "repairPlace"
+                visible: !!repair.entry(sidebar.unavailableAttempt)
+                enabled: !sidebar.places.busy
+                text: qsTr("Change folder")
+                symbol: "folder_open"
+            }
         }
         Label {
             Layout.fillWidth: true
@@ -1300,8 +1455,7 @@ Rectangle {
                     return;
                 const row = sidebar.currentRow();
                 if ((event.modifiers & ~Qt.KeypadModifier) === Qt.ControlModifier) {
-                    if (sidebar.canOpenInNewTab(row))
-                        sidebar.newTabRequested(row.uri);
+                    sidebar.openTab(row);
                     return;
                 }
                 sidebar.choose(row);
@@ -1786,7 +1940,7 @@ Rectangle {
                                                                        "%1, unavailable").arg(
                                                                        Format.displayName(text))
                     TapHandler {
-                        onTapped: sidebar.newTabRequested(destination.model.uri)
+                        onTapped: sidebar.openTab(destination.model)
                         acceptedButtons: Qt.MiddleButton
                         enabled: sidebar.canOpenInNewTab(destination.model)
                     }
@@ -1796,7 +1950,7 @@ Rectangle {
                             sidebar.contextRow = destination.record;
                             placeMenu.popup(button);
                         }
-                        enabled: destination.model.uri.length > 0
+                        enabled: destination.model.uri.length > 0 || destination.model.bookmarkId.length > 0
                         acceptedButtons: Qt.RightButton
                     }
                     Rectangle {

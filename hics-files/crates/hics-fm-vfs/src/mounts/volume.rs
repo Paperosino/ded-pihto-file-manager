@@ -29,6 +29,8 @@ pub struct VolumeKey {
 pub struct Volume {
     /// Identity for presentation across remounts.
     pub id: VolumeId,
+    /// Full filesystem UUID when correlated with a local device by udev.
+    pub filesystem_uuid: Option<String>,
     /// Cache key within the observed generation.
     pub key: VolumeKey,
     /// Namespace path.
@@ -83,6 +85,11 @@ pub(super) fn record(line: &[u8], uuid: &BTreeMap<Vec<u8>, Vec<u8>>) -> Option<V
     };
     Some(Volume {
         id,
+        filesystem_uuid: uuid
+            .get(&source)
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned),
         key: VolumeKey { mount, unique, device, filesystem, root },
         point: Path::new(OsStr::from_bytes(&point)).to_owned(),
     })

@@ -5924,6 +5924,31 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Cannot update the bookmark. Check the folder, volume UUID and duplicate bookmarks.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ úṕđáţé ţĥé ƀóóķmáŕķ. Ĉĥéĉķ ţĥé ƒóĺđéŕ, ṽóĺúmé ÚÚÍĐ áńđ đúṕĺíĉáţé ƀóóķmáŕķš.····························</translation>
+        </message>
+        <message>
+            <source>To choose another folder, open it first and then change the bookmark. Binding requires a unique volume UUID.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţó ĉĥóóšé áńóţĥéŕ ƒóĺđéŕ, óṕéń íţ ƒíŕšţ áńđ ţĥéń ĉĥáńĝé ţĥé ƀóóķmáŕķ. Ɓíńđíńĝ ŕéqúíŕéš á úńíqúé ṽóĺúmé ÚÚÍĐ.·····································</translation>
+        </message>
+        <message>
+            <source>Change folder for %1</source>
+            <extracomment>%1 is the user-defined bookmark name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝé ƒóĺđéŕ ƒóŕ %1·······</translation>
+        </message>
+        <message>
+            <source>Bind to volume</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓíńđ ţó ṽóĺúmé····</translation>
+        </message>
+        <message>
+            <source>Use current folder</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé ĉúŕŕéńţ ƒóĺđéŕ······</translation>
+        </message>
+        <message>
+            <source>Change folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝé ƒóĺđéŕ····</translation>
+        </message>
+        <message>
             <source>Check the file, duplicate addresses and available space.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ƒíĺé, đúṕĺíĉáţé áđđŕéššéš áńđ áṽáíĺáƀĺé šṕáĉé.···················</translation>
         </message>

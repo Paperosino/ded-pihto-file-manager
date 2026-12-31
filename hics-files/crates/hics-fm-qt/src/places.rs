@@ -48,6 +48,15 @@ mod qobject {
         #[cxx_name = "undoImport"]
         fn undo_import(self: Pin<&mut PlacesModel>);
         #[qinvokable]
+        #[cxx_name = "retargetBookmark"]
+        fn retarget_bookmark(
+            self: Pin<&mut PlacesModel>,
+            id: &QString,
+            previous: &QString,
+            uri: &QString,
+            bind: bool,
+        );
+        #[qinvokable]
         #[cxx_name = "transferGroups"]
         fn transfer_groups(self: Pin<&mut PlacesModel>, exporting: bool);
         #[qinvokable]
@@ -213,6 +222,11 @@ impl qobject::PlacesModel {
                     () = stop.cancelled() => return,
                     result = changes.changed() => if result.is_err() { return; },
                 }
+                crate::delivery(devices.queue(|mut model| {
+                    crate::require_gui_thread();
+                    model.as_mut().refresh();
+                }));
+
             }
         });
         let qt = self.qt_thread();
@@ -239,6 +253,20 @@ impl qobject::PlacesModel {
             return;
         }
         self.as_mut().start(None);
+    }
+    fn retarget_bookmark(
+        self: Pin<&mut Self>,
+        id: &QString,
+        previous: &QString,
+        uri: &QString,
+        bind: bool,
+    ) {
+        self.start(Some(Change::Retarget {
+            id: id.to_string(),
+            previous: previous.to_string(),
+            uri: uri.to_string(),
+            bind,
+        }));
     }
     fn transfer_groups(self: Pin<&mut Self>, exporting: bool) {
         self.start(Some(Change::Transfer { export: exporting }));
@@ -541,7 +569,7 @@ fn profile() -> io::Result<&'static crate::QtProfile> {
     crate::qt_profile::current()
         .ok_or_else(|| io::Error::other("missing XDG configuration directory"))
 }
-fn local_path(uri: &str) -> Option<PathBuf> {
+pub(crate) fn local_path(uri: &str) -> Option<PathBuf> {
     let uri = Uri::parse(uri).ok()?;
     let bytes = crate::model::local_uri_bytes(&uri).ok()?;
     Some(PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
@@ -705,7 +733,8 @@ fn snapshot(profile: &crate::QtProfile) -> io::Result<(String, bool)> {
     let mut rows = system_rows(home.as_deref(), &body, &locale);
     for (index, bookmark) in bookmarks::load(marks)?.into_iter().enumerate() {
         if let Some(row) = rows.iter_mut().find(|row| {
-            bookmark.section.is_empty()
+            bookmark.binding.is_none()
+                && bookmark.section.is_empty()
                 && row.get("bookmarkId").and_then(|v| v.as_str()) == Some("")
                 && row.get("uri").and_then(|v| v.as_str()) == Some(bookmark.uri.as_str())
         }) {
@@ -716,18 +745,18 @@ fn snapshot(profile: &crate::QtProfile) -> io::Result<(String, bool)> {
             fields.insert("label".into(), json!(bookmark.label));
             continue;
         }
-        let mut item = row(
-            &bookmark.id,
-            &bookmark.uri,
-            &bookmark.label,
-            &bookmark.icon,
-            "bookmarks",
-            "bookmark",
-        );
+        let resolved = match &bookmark.binding {
+            Some(binding) => binding.resolve(&bookmark.uri).unwrap_or_default(),
+            None => bookmark.uri.clone(),
+        };
+        let mut item =
+            row(&bookmark.id, &resolved, &bookmark.label, &bookmark.icon, "bookmarks", "bookmark");
         let fields =
             item.as_object_mut().ok_or_else(|| io::Error::other("invalid bookmark row"))?;
         fields.insert("bookmarkId".into(), json!(bookmark.id));
         fields.insert("bookmarkIndex".into(), json!(index));
+        fields.insert("storedUri".into(), json!(bookmark.uri));
+        fields.insert("volumeBound".into(), json!(bookmark.binding.is_some()));
         fields.insert("section".into(), json!(bookmark.section));
         rows.push(item);
     }

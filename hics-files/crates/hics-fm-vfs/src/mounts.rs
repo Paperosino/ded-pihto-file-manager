@@ -156,6 +156,18 @@ impl MountPlan {
             && self.1.values().filter(|v| touches(&v.point)).all(|v| allowed(&v.key.filesystem))
     }
 
+    /// Only resolve a unique visible mount of the given filesystem and root.
+    /// This is a discovery hint. Confirm the opened directory's mount before use.
+    #[must_use]
+    pub fn bookmark_volume(&self, uuid: &str, root: &[u8]) -> Option<&Volume> {
+        let mut matches = self
+            .1
+            .values()
+            .filter(|v| v.filesystem_uuid.as_deref() == Some(uuid) && v.key.root == root);
+        let only = matches.next()?;
+        (matches.next().is_none() && self.at(&only.point)?.key == only.key).then_some(only)
+    }
+
     /// Resolve by kernel row ID, including pseudo mounts for direct paths.
     pub fn volume(&self, id: u64) -> Option<&Volume> {
         self.1.values().find(|row| row.key.mount == id)
@@ -569,6 +581,27 @@ mod tests {
     fn mounted_kind(line: &[u8], path: &Path) -> Option<(usize, Option<MountedKind>)> {
         let (mount, kind) = mount_record(line)?;
         path.starts_with(&mount).then_some((mount.as_os_str().len(), kind))
+    }
+    #[test]
+    fn bookmark_volume_requires_unique_uuid_and_root() -> std::io::Result<()> {
+        let mut plan = MountPlan::read(
+            b"12 0 8:1 / /old rw - ext4 disk rw\n13 0 8:2 / /new rw - ext4 other rw\n".as_slice(),
+        )?;
+        for vol in std::sync::Arc::make_mut(&mut plan.1).values_mut() {
+            vol.filesystem_uuid =
+                Some(if vol.key.mount == 12 { "replacement" } else { "original" }.into());
+        }
+        assert_eq!(
+            plan.bookmark_volume("original", b"/").map(|v| v.point.as_path()),
+            Some(Path::new("/new")),
+            "must follow UUID"
+        );
+        assert!(plan.bookmark_volume("original", b"/other").is_none(), "wrong subvolume");
+        for vol in std::sync::Arc::make_mut(&mut plan.1).values_mut() {
+            vol.filesystem_uuid = Some("original".into());
+        }
+        assert!(plan.bookmark_volume("original", b"/").is_none(), "ambiguous UUID");
+        Ok(())
     }
     #[test]
     fn nfs_copy_deadline_covers_either_endpoint() -> Result<(), Box<dyn std::error::Error>> {

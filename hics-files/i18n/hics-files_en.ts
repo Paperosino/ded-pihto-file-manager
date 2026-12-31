@@ -5889,6 +5889,31 @@ Details: %2</translation>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Cannot update the bookmark. Check the folder, volume UUID and duplicate bookmarks.</source>
+            <translation>Cannot update the bookmark. Check the folder, volume UUID and duplicate bookmarks.</translation>
+        </message>
+        <message>
+            <source>To choose another folder, open it first and then change the bookmark. Binding requires a unique volume UUID.</source>
+            <translation>To choose another folder, open it first and then change the bookmark. Binding requires a unique volume UUID.</translation>
+        </message>
+        <message>
+            <source>Change folder for %1</source>
+            <extracomment>%1 is the user-defined bookmark name.</extracomment>
+            <translation>Change folder for %1</translation>
+        </message>
+        <message>
+            <source>Bind to volume</source>
+            <translation>Bind to volume</translation>
+        </message>
+        <message>
+            <source>Use current folder</source>
+            <translation>Use current folder</translation>
+        </message>
+        <message>
+            <source>Change folder</source>
+            <translation>Change folder</translation>
+        </message>
+        <message>
             <source>Check the file, duplicate addresses and available space.</source>
             <translation>Check the file, duplicate addresses and available space.</translation>
         </message>

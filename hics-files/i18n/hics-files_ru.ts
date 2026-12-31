@@ -5924,6 +5924,31 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Cannot update the bookmark. Check the folder, volume UUID and duplicate bookmarks.</source>
+            <translation>Не удалось изменить закладку. Проверьте папку, UUID тома и наличие дубликатов.</translation>
+        </message>
+        <message>
+            <source>To choose another folder, open it first and then change the bookmark. Binding requires a unique volume UUID.</source>
+            <translation>Для выбора другой папки сначала откройте её и снова измените закладку. Для привязки нужен уникальный UUID тома.</translation>
+        </message>
+        <message>
+            <source>Change folder for %1</source>
+            <extracomment>%1 is the user-defined bookmark name.</extracomment>
+            <translation>Сменить папку для «%1»</translation>
+        </message>
+        <message>
+            <source>Bind to volume</source>
+            <translation>Привязать к тому</translation>
+        </message>
+        <message>
+            <source>Use current folder</source>
+            <translation>Выбрать текущую папку</translation>
+        </message>
+        <message>
+            <source>Change folder</source>
+            <translation>Сменить папку</translation>
+        </message>
+        <message>
             <source>Check the file, duplicate addresses and available space.</source>
             <translation>Проверьте файл, повторы адресов и свободное место.</translation>
         </message>

@@ -4,12 +4,14 @@ use toml_edit::{DocumentMut, Item, Table, value};
 
 #[path = "bookmark_import.rs"]
 mod import;
+mod target;
 
 const MAX_BYTES: usize = 1024 * 1024;
 const MAX_BOOKMARKS: usize = 500;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Bookmark {
+    pub binding: Option<target::Binding>,
     pub id: String,
     pub uri: String,
     pub label: String,
@@ -28,6 +30,7 @@ pub(crate) enum Report {
 }
 
 pub(crate) enum Change {
+    Retarget { id: String, previous: String, uri: String, bind: bool },
     Transfer { export: bool },
     Preview,
     Import(String),
@@ -217,7 +220,8 @@ fn entries(
             .get("order")
             .and_then(Item::as_integer)
             .ok_or_else(|| invalid("invalid bookmark order"))?;
-        rows.push(Bookmark { id, uri, label: text, icon, order, section });
+        let binding = target::Binding::read(table, &uri)?;
+        rows.push(Bookmark { binding, id, uri, label: text, icon, order, section });
     }
     check()?;
     rows.sort_by(|a, b| (a.order, &a.id).cmp(&(b.order, &b.id)));
@@ -340,7 +344,12 @@ pub(crate) fn change_until(
             if id.is_empty() {
                 Change::Add { uri, label: text }
             } else {
-                if !rows.iter().any(|r| r.id == id && r.uri == uri) {
+                if !rows.iter().any(|r| {
+                    r.id == id
+                        && (r.uri == uri
+                            || r.binding.as_ref().and_then(|b| b.resolve(&r.uri)).as_ref()
+                                == Some(&uri))
+                }) {
                     return Err(invalid("bookmark target changed"));
                 }
                 Change::Bind { id, uri, label: text, section: group }
@@ -386,10 +395,36 @@ pub(crate) fn change_until(
                 );
                 table.insert("label", value(item.label));
                 table.insert("uri", value(item.uri));
+                if let Some(binding) = item.binding {
+                    binding.write(&mut table);
+                }
                 table.insert("icon", value(item.icon));
                 table.insert("order", value(order));
                 write_section(&mut table, &item.section);
                 tables.push(table);
+            }
+        },
+        Change::Retarget { id, previous, uri, bind } => {
+            let old = rows
+                .iter()
+                .find(|r| r.id == id && r.uri == previous)
+                .ok_or_else(|| invalid("bookmark target changed"))?;
+            let uri = canonical_uri(&uri)?;
+            if old.binding.is_some() && !bind {
+                return Err(invalid("volume binding required"));
+            }
+            if rows.iter().any(|r| r.id != id && r.section == old.section && r.uri == uri) {
+                return Err(io::Error::new(io::ErrorKind::AlreadyExists, "bookmark in section"));
+            }
+            let binding = target::confirm(&uri, bind)?;
+            check()?;
+            let table = tables
+                .iter_mut()
+                .find(|t| t.get("id").and_then(Item::as_str) == Some(id.as_str()))
+                .ok_or_else(|| invalid("bookmark no longer exists"))?;
+            table.insert("uri", value(uri));
+            if let Some(binding) = binding {
+                binding.write(table);
             }
         },
         Change::Preview => return Err(invalid("unexpected preview")),
