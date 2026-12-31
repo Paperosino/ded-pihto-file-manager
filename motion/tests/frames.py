@@ -1,5 +1,6 @@
 """Cross-check rendered pixels against the deterministic reversal trace."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -63,4 +64,5 @@ def run(root):
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
-    check(run(root / "a") == run(root / "b"), "non-repeatable frames")
+    first = Path(os.environ["MOTION_EVIDENCE_FRAMES"]) if "MOTION_EVIDENCE_FRAMES" in os.environ else root / "a"
+    check(run(first) == run(root / "b"), "non-repeatable frames")
