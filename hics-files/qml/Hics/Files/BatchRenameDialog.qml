@@ -99,6 +99,16 @@ Dialog {
             return qsTr("The target name is already taken.");
         case "rename.number_overflow":
             return qsTr("The number is outside the supported range.");
+        case "rename.taken_missing":
+            return qsTr("Capture date unavailable.");
+        case "rename.camera_missing":
+            return qsTr("Camera model unavailable.");
+        case "rename.artist_missing":
+            return qsTr("Artist unavailable.");
+        case "rename.track_missing":
+            return qsTr("Track number unavailable.");
+        case "rename.metadata_invalid":
+            return qsTr("Unsafe characters in metadata.");
         case "rename.date_missing":
             return qsTr("The modification date is unavailable.");
         case "rename.date_invalid":
@@ -305,13 +315,236 @@ Dialog {
             Layout.verticalStretchFactor: 2
             Layout.fillWidth: true
             Layout.maximumHeight: Math.min(dialog.height * 0.52, settingsColumn.implicitHeight)
-            Layout.preferredHeight: Theme.scaled(160)
+            Layout.preferredHeight: Theme.scaled(260)
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             contentWidth: availableWidth
             clip: true
             ColumnLayout {
                 id: settingsColumn
                 width: settingsScroll.availableWidth
                 spacing: Theme.spaceS
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
+                    Label {
+                        id: modeLabel
+                        text: qsTr("Mode")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Choice {
+                        id: mode
+                        onActivated: dialog.updatePreview()
+                        Accessible.name: modeLabel.text
+                        Accessible.labelledBy: modeLabel
+                        objectName: "batchRenameMode"
+                        Layout.fillWidth: true
+                        model: [qsTr("Pattern"), qsTr("Find and replace"), qsTr("Numbering"), qsTr(
+                                "Letter case")]
+                        enabled: !dialog.renameModel.busy || dialog.renameModel.canApply
+                    }
+                    Label {
+                        id: scopeLabel
+                        text: qsTr("Apply to")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Choice {
+                        id: scope
+                        onActivated: dialog.updatePreview()
+                        Accessible.name: scopeLabel.text
+                        Accessible.labelledBy: scopeLabel
+                        objectName: "batchRenameScope"
+                        Layout.fillWidth: true
+                        model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]
+                    }
+                }
+                Flow {
+                    visible: pattern.visible
+                    Layout.fillWidth: true
+                    spacing: Theme.spaceXS
+                    Label {
+                        text: qsTr("Pattern")
+                        height: builder.height
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    ActionButton {
+                        id: builder
+                        objectName: "renameBuilder"
+                        checkable: true
+                        prominent: checked
+                        text: qsTr("Build a chain")
+                    }
+                    ActionButton {
+                        id: help
+                        objectName: "renameHelp"
+                        checkable: true
+                        prominent: checked
+                        text: qsTr("Syntax help")
+                    }
+                }
+                Field {
+                    id: pattern
+                    function put(token: string): void {
+                        const at = selectionStart
+                        remove(at, selectionEnd)
+                        insert(at, "{" + token + "}")
+                        cursorPosition = at + token.length + 2
+                        forceActiveFocus()
+                    }
+                    onVisibleChanged: if (!visible)
+                                          cancelPaste()
+                    onTextChanged: dialog.updatePreview()
+                    objectName: "batchRenamePattern"
+                    onAccepted: if (!inputMethodComposing)
+                                    dialog.submit()
+                    Layout.fillWidth: true
+                    visible: mode.currentIndex === 0
+                    text: dialog.defaultPatternTemplate
+                    persistentSelection: true
+                    selectByMouse: true
+                    Accessible.name: qsTr("Pattern")
+                    Item {
+                        anchors.fill: parent
+                        anchors.leftMargin: pattern.leftPadding
+                        anchors.rightMargin: pattern.rightPadding
+                        clip: true
+                        visible: !pattern.inputMethodComposing
+                        Repeater {
+                            model: {
+                                const parts = []
+                                const re = /\{\{|\}\}|\{[^{}]*\}?|\}|#+/g
+                                let match
+                                while ((match = re.exec(pattern.text)) && parts.length < 256) {
+                                    const token = match[0]
+                                    if (token === "{{" || token === "}}") continue
+                                    const valid = /^#+$|^\{(?:(?:name|ext)(?::\d+-\d+)?|nn?|n:0?\d+|date|parent|taken|camera|artist|track)(?:\|(?:lower|upper|title|trim|slug|translit)){0,8}\}$/.test(token)
+                                    let start = match.index
+                                    for (const piece of token.split(/(?=\|)/)) {
+                                        parts.push({begin:start, end:start + piece.length, valid:valid, op:piece.startsWith("|")})
+                                        start += piece.length
+                                    }
+                                }
+                                return parts
+                            }
+                            delegate: Rectangle {
+                                required property var modelData
+                                readonly property real scrollX: pattern.cursorRectangle.x
+                                property real a: 0
+                                property real b: 0
+                                function syncEdges(): void {
+                                    a = edge(modelData.begin, scrollX)
+                                    b = edge(modelData.end, scrollX)
+                                }
+                                Component.onCompleted: Qt.callLater(syncEdges)
+                                onScrollXChanged: Qt.callLater(syncEdges)
+                                onModelDataChanged: Qt.callLater(syncEdges)
+                                function edge(pos: int, scroll: real): real {
+                                    return pattern.positionToRectangle(pos).x - pattern.leftPadding
+                                }
+                                objectName: "renameSyntax"
+                                x: Math.min(a,b)
+                                width: Math.abs(a-b)
+                                height: pattern.contentHeight
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: Qt.alpha(line.color, 0.13)
+                                Rectangle {
+                                    id: line
+                                    anchors.bottom: parent.bottom
+                                    width: parent.width
+                                    height: 2
+                                    color: !modelData.valid ? Theme.error : modelData.op ? Theme.onSurface : Theme.primary
+                                }
+                            }
+                        }
+                    }
+                }
+                Flow {
+                    id: chips
+                    property string source: "name"
+                    property string caption: qsTr("Name")
+                    property var steps: []
+                    Layout.fillWidth: true
+                    visible: pattern.visible
+                    spacing: Theme.spaceXS
+                    Repeater {
+                        model: [["name",qsTr("Name")],["ext",qsTr("Extension")],["nn",qsTr("Counter")],["date",qsTr("Modified")],["parent",qsTr("Parent folder")],["taken",qsTr("Date taken")],["camera",qsTr("Camera")],["track",qsTr("Track")],["artist",qsTr("Artist")]]
+                        delegate: ActionButton {
+                            required property var modelData
+                            onClicked: {
+                                if (!builder.checked) return pattern.put(modelData[0])
+                                chips.source = modelData[0]
+                                chips.caption = text
+                            }
+                            objectName: "chip_" + modelData[0]
+                            text: modelData[1]
+                            prominent: builder.checked && chips.source === modelData[0]
+                        }
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    visible: chips.visible && builder.checked
+                    spacing: Theme.spaceXS
+                    Repeater {
+                        model: [["trim",qsTr("Trim spaces")],["lower",qsTr("Lowercase")],["upper",qsTr("Uppercase")],["title",qsTr("Title case")],["slug",qsTr("Hyphenate")],["translit",qsTr("Transliterate")]]
+                        delegate: ActionButton {
+                            required property var modelData
+                            onClicked: chips.steps = chips.steps.concat([modelData])
+                            objectName: "transform_" + modelData[0]
+                            text: "+ " + modelData[1]
+                            enabled: chips.steps.length < 8
+                        }
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    visible: chips.visible && builder.checked
+                    spacing: Theme.spaceXS
+                    ActionButton {
+                        text: chips.caption
+                        enabled: false
+                    }
+                    ActionButton {
+                        onClicked: chips.steps = []
+                        text: qsTr("Clear chain")
+                    }
+                    Repeater {
+                        model: chips.steps
+                        delegate: ActionButton {
+                            required property var modelData
+                            required property int index
+                            text: "→ " + modelData[1] + " ×"
+                            onClicked: chips.steps = chips.steps.filter((step,i) => i !== index)
+                            objectName: "removeStep" + index
+                        }
+                    }
+                    ActionButton {
+                        onClicked: {
+                            pattern.put([chips.source].concat(chips.steps.map(step => step[0])).join("|"))
+                            builder.checked = false
+                            chips.steps = []
+                        }
+                        objectName: "insertChain"
+                        prominent: true
+                        text: qsTr("Insert chain")
+                    }
+                }
+                Label {
+                    visible: pattern.visible && help.checked
+                    Layout.fillWidth: true
+                    text: qsTr(
+                              "Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {n:03} for 001 and {name:1-3} or {ext:1-3} for the first three characters. Use {{ and }} for braces.")
+                    color: Theme.mOnSurfaceVariant
+                    wrapMode: Text.Wrap
+                }
+                Label {
+                    visible: pattern.visible && help.checked
+                    Layout.fillWidth: true
+                    //: Keep the literal template tokens and transform names unchanged.
+                    text: qsTr("JPEG: {taken}, {camera}. ID3: {track}, {artist}. Chain: {artist|trim|lower|slug}. Also: upper, title, translit.")
+                    color: Theme.mOnSurfaceVariant
+                    wrapMode: Text.Wrap
+                }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.spaceS
@@ -393,67 +626,6 @@ Dialog {
                     color: Theme.error
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
-                }
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
-                    Label {
-                        id: modeLabel
-                        text: qsTr("Mode")
-                        color: Theme.mOnSurfaceVariant
-                    }
-                    Choice {
-                        id: mode
-                        onActivated: dialog.updatePreview()
-                        Accessible.name: modeLabel.text
-                        Accessible.labelledBy: modeLabel
-                        objectName: "batchRenameMode"
-                        Layout.fillWidth: true
-                        model: [qsTr("Pattern"), qsTr("Find and replace"), qsTr("Numbering"), qsTr(
-                                "Letter case")]
-                        enabled: !dialog.renameModel.busy || dialog.renameModel.canApply
-                    }
-                    Label {
-                        id: scopeLabel
-                        text: qsTr("Apply to")
-                        color: Theme.mOnSurfaceVariant
-                    }
-                    Choice {
-                        id: scope
-                        onActivated: dialog.updatePreview()
-                        Accessible.name: scopeLabel.text
-                        Accessible.labelledBy: scopeLabel
-                        objectName: "batchRenameScope"
-                        Layout.fillWidth: true
-                        model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]
-                    }
-                }
-                Label {
-                    visible: mode.currentIndex === 0
-                    text: qsTr("Pattern")
-                    color: Theme.mOnSurfaceVariant
-                }
-                Field {
-                    id: pattern
-                    onVisibleChanged: if (!visible)
-                                          cancelPaste()
-                    onTextChanged: dialog.updatePreview()
-                    objectName: "batchRenamePattern"
-                    onAccepted: if (!inputMethodComposing)
-                                    dialog.submit()
-                    Layout.fillWidth: true
-                    visible: mode.currentIndex === 0
-                    text: dialog.defaultPatternTemplate
-                    selectByMouse: true
-                    Accessible.name: qsTr("Pattern")
-                }
-                Label {
-                    visible: mode.currentIndex === 0
-                    Layout.fillWidth: true
-                    text: qsTr(
-                              "Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {n:03} for 001 and {name:1-3} or {ext:1-3} for the first three characters. Use {{ and }} for braces.")
-                    color: Theme.mOnSurfaceVariant
-                    wrapMode: Text.Wrap
                 }
                 GridLayout {
                     onVisibleChanged: if (!visible) {
@@ -676,6 +848,27 @@ Dialog {
             color: Theme.mOnSurface
             wrapMode: Text.Wrap
         }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spaceM
+            Layout.rightMargin: Theme.spaceM
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                text: preview.width - 2 * Theme.spaceM < Theme.scaled(480) ? qsTr("Original name ↓ Result") : qsTr("Original name")
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                visible: preview.width - 2 * Theme.spaceM >= Theme.scaled(480)
+                text: qsTr("Result")
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+            }
+        }
         ListView {
             id: preview
             spacing: Theme.spaceXS
@@ -708,19 +901,8 @@ Dialog {
                         margins: Theme.spaceM
                     }
                     spacing: Theme.spaceXS
-                    TextEdit {
+                    GridLayout {
                         id: nameChange
-                        objectName: "batchNameChange"
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        readOnly: true
-                        activeFocusOnTab: false
-                        activeFocusOnPress: false
-                        selectByMouse: false
-                        textFormat: TextEdit.PlainText
-                        wrapMode: TextEdit.Wrap
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontNormal
                         readonly property string before: modelData.old
                         readonly property string after: modelData.new === null ? "—" : modelData.new
                         readonly property bool stacked: width < Theme.scaled(480)
@@ -730,19 +912,49 @@ Dialog {
                                                         modelData.verdict === "Error"
                         //: %1 is the original name and %2 the proposed name.
                         readonly property string pairPattern: qsTr("%1 → %2")
-                        text: Format.pair(pairPattern, "\u2068" + before + "\u2069" + (stacked ? "\n" : ""),
-                                          "\u2068" + after + "\u2069")
-                        color: problem ? Theme.onErrorContainer : modelData.verdict === "Unchanged" ||
-                               modelData.verdict === "Excluded" ? Theme.mOnSurfaceVariant : Theme.mOnSurface
+                        readonly property color ink: problem ? Theme.onErrorContainer : Theme.onSurface
+                        objectName: "batchNameChange"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        columns: stacked ? 1 : 2
+                        uniformCellWidths: true
+                        rowSpacing: Theme.spaceXS
+                        columnSpacing: Theme.spaceM
                         Accessible.role: Accessible.StaticText
                         Accessible.name: Format.pair(pairPattern, before, after)
-                        function highlight() {
-                            Format.highlightRename(textDocument, before, after, marker, markerText);
+                        component SideName: TextEdit {
+                            required property bool original
+                            readonly property string first: nameChange.before
+                            readonly property string last: nameChange.after
+                            readonly property color mark: nameChange.marker
+                            readonly property color pen: nameChange.markerText
+                            readonly property string isolatedName: "\u2068" + (original ? first : last) + "\u2069"
+                            function highlight(): void {
+                                Format.highlightRename(textDocument, first, last, mark, pen, original)
+                            }
+                            Component.onCompleted: Qt.callLater(highlight)
+                            onFirstChanged: Qt.callLater(highlight)
+                            onLastChanged: Qt.callLater(highlight)
+                            onMarkChanged: Qt.callLater(highlight)
+                            onPenChanged: Qt.callLater(highlight)
+                            objectName: original ? "batchBefore" : "batchAfter"
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.preferredWidth: 1
+                            readOnly: true
+                            activeFocusOnTab: false
+                            activeFocusOnPress: false
+                            selectByMouse: false
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextEdit.Wrap
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontNormal
+                            text: isolatedName
+                            color: nameChange.ink
+                            Accessible.ignored: true
                         }
-                        Component.onCompleted: Qt.callLater(highlight)
-                        onTextChanged: Qt.callLater(highlight)
-                        onMarkerChanged: Qt.callLater(highlight)
-                        onMarkerTextChanged: Qt.callLater(highlight)
+                        SideName { original: true }
+                        SideName { original: false }
                     }
                     Label {
                         Layout.fillWidth: true

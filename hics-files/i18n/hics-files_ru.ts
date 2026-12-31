@@ -7925,6 +7925,107 @@ Details: %2</source>
     <context>
         <name>BatchRenameDialog</name>
         <message>
+            <source>Original name ↓ Result</source>
+            <translation>Исходное имя ↓ Результат</translation>
+        </message>
+        <message>
+            <source>Build a chain</source>
+            <translation>Конструктор</translation>
+        </message>
+        <message>
+            <source>Syntax help</source>
+            <translation>Справка по синтаксису</translation>
+        </message>
+        <message>
+            <source>Counter</source>
+            <translation>Счётчик</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Дата изменения</translation>
+        </message>
+        <message>
+            <source>Parent folder</source>
+            <translation>Папка</translation>
+        </message>
+        <message>
+            <source>Date taken</source>
+            <translation>Дата съёмки</translation>
+        </message>
+        <message>
+            <source>Camera</source>
+            <translation>Камера</translation>
+        </message>
+        <message>
+            <source>Track</source>
+            <translation>Трек</translation>
+        </message>
+        <message>
+            <source>Artist</source>
+            <translation>Исполнитель</translation>
+        </message>
+        <message>
+            <source>Trim spaces</source>
+            <translation>Убрать пробелы по краям</translation>
+        </message>
+        <message>
+            <source>Lowercase</source>
+            <translation>Строчные</translation>
+        </message>
+        <message>
+            <source>Uppercase</source>
+            <translation>Прописные</translation>
+        </message>
+        <message>
+            <source>Title case</source>
+            <translation>С заглавной</translation>
+        </message>
+        <message>
+            <source>Hyphenate</source>
+            <translation>Через дефис</translation>
+        </message>
+        <message>
+            <source>Clear chain</source>
+            <translation>Очистить цепочку</translation>
+        </message>
+        <message>
+            <source>Insert chain</source>
+            <translation>Вставить цепочку</translation>
+        </message>
+        <message>
+            <source>Original name</source>
+            <translation>Исходное имя</translation>
+        </message>
+        <message>
+            <source>Result</source>
+            <translation>Результат</translation>
+        </message>
+        <message>
+            <source>Capture date unavailable.</source>
+            <translation>Нет даты съёмки.</translation>
+        </message>
+        <message>
+            <source>Camera model unavailable.</source>
+            <translation>Нет модели камеры.</translation>
+        </message>
+        <message>
+            <source>Artist unavailable.</source>
+            <translation>Нет исполнителя.</translation>
+        </message>
+        <message>
+            <source>Track number unavailable.</source>
+            <translation>Нет номера трека.</translation>
+        </message>
+        <message>
+            <source>Unsafe characters in metadata.</source>
+            <translation>Недопустимые символы в метаданных.</translation>
+        </message>
+        <message>
+            <source>JPEG: {taken}, {camera}. ID3: {track}, {artist}. Chain: {artist|trim|lower|slug}. Also: upper, title, translit.</source>
+            <extracomment>Keep the literal template tokens and transform names unchanged.</extracomment>
+            <translation>JPEG: {taken} — дата съёмки, {camera} — камера. ID3: {track} — трек, {artist} — исполнитель. Цепочка: {artist|trim|lower|slug}. Также: upper, title, translit.</translation>
+        </message>
+        <message>
             <source>Undo move</source>
             <translation>Отменить перемещение</translation>
         </message>

@@ -35,18 +35,17 @@ public:
     }
 
     void update(const QString& before, const QString& after, const QColor& background,
-                const QColor& foreground) {
+                const QColor& foreground, bool original) {
         spans.clear();
-        // Both displayed names are surrounded by FSI/PDI, including in the two-line layout.
-        const int right = document()->characterCount() - 2 - after.size();
-        if (right <= before.size())
-            return;
+        // A single FSI/PDI-isolated name per document. Negative offsets suppress the other side.
+        const int left = original ? 1 : -1;
+        const int right = original ? -1 : 1;
         const auto leftExt = extension(before);
         const auto rightExt = extension(after);
         compare(QStringView(before).first(leftExt), QStringView(after).first(rightExt),
-                1, right, false);
+                left, right, false);
         compare(QStringView(before).sliced(leftExt), QStringView(after).sliced(rightExt),
-                1 + leftExt, right + rightExt, true);
+                original ? left + leftExt : -1, original ? -1 : right + rightExt, true);
         fill = background;
         ink = foreground;
         rehighlight();
@@ -98,36 +97,63 @@ private:
 
     void compare(QStringView oldName, QStringView newName, int left, int right, bool ext) {
         const auto a = clusters(oldName), b = clusters(newName);
-        const auto common = std::min(a.size(), b.size());
-        qsizetype head = 0, tail = 0;
-        while (head < common && a[head] == b[head])
-            ++head;
-        while (tail < common - head && a[a.size()-1-tail] == b[b.size()-1-tail])
-            ++tail;
-        const auto add = [&](const QList<QStringView>& parts, int offset) {
+        // Preserve unchanged islands between edits, including multi-code-point graphemes.
+        QVector<bool> oldChanged(a.size(), true), newChanged(b.size(), true);
+        qsizetype start = 0, endA = a.size(), endB = b.size();
+        while (start < endA && start < endB && a[start] == b[start]) {
+            oldChanged[start] = newChanged[start] = false;
+            ++start;
+        }
+        while (endA > start && endB > start && a[endA - 1] == b[endB - 1]) {
+            oldChanged[--endA] = newChanged[--endB] = false;
+        }
+        // Keep pathological escaped names bounded. Normal components fit in 255 bytes.
+        const auto stride = endB - start + 1;
+        if (start < endA && start < endB && endA - start <= 65536 / stride) {
+            QVector<int> cells((endA - start + 1) * stride);
+            const auto length = [&](qsizetype i, qsizetype j) -> int& {
+                return cells[(i - start) * stride + j - start];
+            };
+            for (auto i = endA; i-- > start;)
+                for (auto j = endB; j-- > start;)
+                    length(i, j) = a[i] == b[j] ? 1 + length(i+1, j+1)
+                                                : std::max(length(i+1, j), length(i, j+1));
+            auto i = start, j = start;
+            while (i < endA && j < endB) {
+                if (a[i] == b[j]) {
+                    oldChanged[i++] = newChanged[j++] = false;
+                } else if (length(i+1, j) >= length(i, j+1)) {
+                    ++i;
+                } else {
+                    ++j;
+                }
+            }
+        }
+        const auto add = [&](const QList<QStringView>& parts, const QVector<bool>& changes, int offset) {
+            if (offset < 0) return;
             for (qsizetype i = 0; i < parts.size(); ++i) {
                 const int size = parts[i].size();
-                const bool changed = i >= head && i < parts.size() - tail;
+                const bool changed = changes[i];
                 if (ext || changed)
                     spans.append({offset, size, ext, changed});
                 offset += size;
             }
         };
-        add(a, left);
-        add(b, right);
+        add(a, oldChanged, left);
+        add(b, newChanged, right);
     }
 };
 }
 
 void FormatHelper::highlightRename(QObject* target, const QString& before, const QString& after,
-                                   const QColor& background, const QColor& foreground) const {
+                                   const QColor& background, const QColor& foreground, bool original) const {
     auto* quick = qobject_cast<QQuickTextDocument*>(target);
     auto* document = quick ? quick->textDocument() : nullptr;
     if (!document)
         return;
     auto* existing = document->findChild<QSyntaxHighlighter*>(QStringLiteral("batchRenameHighlight"));
     auto* highlighter = existing ? static_cast<RenameHighlight*>(existing) : new RenameHighlight(document);
-    highlighter->update(before, after, background, foreground);
+    highlighter->update(before, after, background, foreground, original);
 }
 
 static QString exportRoot()

@@ -7880,6 +7880,107 @@ Details: %2</translation>
     <context>
         <name>BatchRenameDialog</name>
         <message>
+            <source>Original name ↓ Result</source>
+            <translation>Original name ↓ Result</translation>
+        </message>
+        <message>
+            <source>Build a chain</source>
+            <translation>Build a chain</translation>
+        </message>
+        <message>
+            <source>Syntax help</source>
+            <translation>Syntax help</translation>
+        </message>
+        <message>
+            <source>Counter</source>
+            <translation>Counter</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Modified</translation>
+        </message>
+        <message>
+            <source>Parent folder</source>
+            <translation>Parent folder</translation>
+        </message>
+        <message>
+            <source>Date taken</source>
+            <translation>Date taken</translation>
+        </message>
+        <message>
+            <source>Camera</source>
+            <translation>Camera</translation>
+        </message>
+        <message>
+            <source>Track</source>
+            <translation>Track</translation>
+        </message>
+        <message>
+            <source>Artist</source>
+            <translation>Artist</translation>
+        </message>
+        <message>
+            <source>Trim spaces</source>
+            <translation>Trim spaces</translation>
+        </message>
+        <message>
+            <source>Lowercase</source>
+            <translation>Lowercase</translation>
+        </message>
+        <message>
+            <source>Uppercase</source>
+            <translation>Uppercase</translation>
+        </message>
+        <message>
+            <source>Title case</source>
+            <translation>Title case</translation>
+        </message>
+        <message>
+            <source>Hyphenate</source>
+            <translation>Hyphenate</translation>
+        </message>
+        <message>
+            <source>Clear chain</source>
+            <translation>Clear chain</translation>
+        </message>
+        <message>
+            <source>Insert chain</source>
+            <translation>Insert chain</translation>
+        </message>
+        <message>
+            <source>Original name</source>
+            <translation>Original name</translation>
+        </message>
+        <message>
+            <source>Result</source>
+            <translation>Result</translation>
+        </message>
+        <message>
+            <source>Capture date unavailable.</source>
+            <translation>Capture date unavailable.</translation>
+        </message>
+        <message>
+            <source>Camera model unavailable.</source>
+            <translation>Camera model unavailable.</translation>
+        </message>
+        <message>
+            <source>Artist unavailable.</source>
+            <translation>Artist unavailable.</translation>
+        </message>
+        <message>
+            <source>Track number unavailable.</source>
+            <translation>Track number unavailable.</translation>
+        </message>
+        <message>
+            <source>Unsafe characters in metadata.</source>
+            <translation>Unsafe characters in metadata.</translation>
+        </message>
+        <message>
+            <source>JPEG: {taken}, {camera}. ID3: {track}, {artist}. Chain: {artist|trim|lower|slug}. Also: upper, title, translit.</source>
+            <extracomment>Keep the literal template tokens and transform names unchanged.</extracomment>
+            <translation>JPEG: {taken}, {camera}. ID3: {track}, {artist}. Chain: {artist|trim|lower|slug}. Also: upper, title, translit.</translation>
+        </message>
+        <message>
             <source>Undo move</source>
             <translation>Undo move</translation>
         </message>

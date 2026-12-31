@@ -10,6 +10,7 @@
 #include <QQuickItem>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTextBlock>
 #include <QTextLayout>
@@ -18,7 +19,17 @@
 
 #include <QInputMethodEvent>
 static void probe(QQuickWindow *w, QQuickItem *) {
-  auto item = [&](const char *id) { return w->findChild<QQuickItem *>(id); };
+  auto item = [&](const char *id) {
+    auto visit = [&](auto &&self, QQuickItem *parent) -> QQuickItem * {
+      if (parent->objectName() == id)
+        return parent;
+      for (auto *child : parent->childItems())
+        if (auto *result = self(self, child))
+          return result;
+      return nullptr;
+    };
+    return visit(visit, w->contentItem());
+  };
   auto check = [&](bool ok, const char *reason) {
     if (ok)
       return;
@@ -45,6 +56,7 @@ static void probe(QQuickWindow *w, QQuickItem *) {
            !batch->property("busy").toBool() && preview->property("count") == 2;
   };
   check(QTest::qWaitFor(idle), "initial");
+#include "rename-tags.inc"
   const QString before = "<b>X é 👍🏽.txt";
   press("batchRenameScope");
   QTest::keyClick(w, Qt::Key_End);
@@ -75,9 +87,17 @@ static void probe(QQuickWindow *w, QQuickItem *) {
             return idle() && label;
           }),
           "names");
-    auto *quick = label->property("textDocument").value<QQuickTextDocument *>();
-    check(quick, "document");
-    auto *doc = quick->textDocument();
+    auto *left = label->findChild<QQuickItem *>("batchBefore");
+    auto *right = label->findChild<QQuickItem *>("batchAfter");
+    check(left && right, "columns");
+    auto document = [&](QQuickItem *side) {
+      auto *quick =
+          side->property("textDocument").value<QQuickTextDocument *>();
+      check(quick, "document");
+      return quick->textDocument();
+    };
+    auto *doc = document(left);
+    auto *result = document(right);
     auto *a = QAccessible::queryAccessibleInterface(label);
     check(a && a->text(QAccessible::Name).contains(before) &&
               a->text(QAccessible::Name).contains(after),
@@ -87,16 +107,17 @@ static void probe(QQuickWindow *w, QQuickItem *) {
         [&] {
           marked.clear();
           italic.clear();
-          for (auto b = doc->begin(); b.isValid(); b = b.next()) {
-            for (const auto &r : b.layout()->formats()) {
-              if (r.format.fontUnderline() &&
-                  r.format.fontWeight() >= QFont::Bold &&
-                  r.format.background().style() != Qt::NoBrush)
-                marked += b.text().mid(r.start, r.length);
-              if (r.format.fontItalic())
-                italic += b.text().mid(r.start, r.length);
+          for (auto *side : {doc, result})
+            for (auto b = side->begin(); b.isValid(); b = b.next()) {
+              for (const auto &r : b.layout()->formats()) {
+                if (r.format.fontUnderline() &&
+                    r.format.fontWeight() >= QFont::Bold &&
+                    r.format.background().style() != Qt::NoBrush)
+                  marked += b.text().mid(r.start, r.length);
+                if (r.format.fontItalic())
+                  italic += b.text().mid(r.start, r.length);
+              }
             }
-          }
           return marked == from + to && italic == ".txt" + after.right(4);
         },
         2000);
@@ -104,7 +125,7 @@ static void probe(QQuickWindow *w, QQuickItem *) {
       qWarning() << tag << doc->toPlainText() << marked << italic;
     check(ok, "ranges");
     check(doc->toPlainText().contains(before) &&
-              doc->toPlainText().contains(after),
+              result->toPlainText().contains(after),
           "literal");
     auto rect = [](QQuickItem *i) {
       return i->mapRectToScene(i->boundingRect());
@@ -129,12 +150,13 @@ static void probe(QQuickWindow *w, QQuickItem *) {
           }),
           "preview and controls within window");
     if (tag == "extension")
-      check(doc->blockCount() == 2 && doc->begin().text().contains(before) &&
-                doc->lastBlock().text().contains(after),
-            "stacked");
+      check(rect(left).bottom() <= rect(right).top(), "stacked");
+    else
+      check(rect(left).right() <= rect(right).left(), "columns apart");
     w->grabWindow().save("/work/" + tag + ".png");
   };
   run("one", "<b>Y é 👍🏽.txt", "X", "Y");
+  run("islands", "<b>Y é 👍🏽!.txt", "X", "Y!");
   run("case", "<b>x é 👍🏽.txt", "X", "x");
   run("space", "<b>Xé 👍🏽.txt", " ", "");
   run("accent", "<b>X è 👍🏽.txt", "é", "è");
@@ -157,7 +179,7 @@ static void setup() {
           folder->property("sorting").toBool() ||
           folder->property("refreshing").toBool() ||
           folder->rowCount() !=
-              QDir("/work/home").entryList({"*.txt"}, QDir::Files).size())
+              QDir("/work/home").entryList(QDir::Files).size())
         continue;
       if (view && w->isVisible() && view->hasActiveFocus()) {
         timer->stop();

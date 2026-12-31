@@ -11,9 +11,14 @@ export TMPDIR="$base/run"
 python3 -B scripts/view_profile.py "$base/config"
 probe=qa/experience/rename-highlight.cpp
 options=()
+if [[ -n ${4:-} ]]; then
+    options+=("RENAME_TAGS=$4")
+    python3 -B qa/experience/rename-tags.py "$base/home" "$4"
+else
 printf a >"$base/home/<b>X é 👍🏽.txt"
 printf b >"$base/home/other.txt"
 touch -t 202501011200 "$base/home/"*.txt
+fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 locale=en_US.UTF-8
 if [[ ${3:-en} == ru ]]; then locale=ru_RU.UTF-8; fi
@@ -29,4 +34,4 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --cap-drop ALL --
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/preview.log" >&2; then
     exit 1
 fi
-grep "^PASS rename highlight" "$base/preview.log"
+grep "^PASS rename ${4:-highlight}" "$base/preview.log"

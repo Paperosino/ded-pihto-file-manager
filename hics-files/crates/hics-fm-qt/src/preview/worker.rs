@@ -78,6 +78,8 @@ pub(super) fn run_helper_observed(
     // "ID3" is not a request for the media decoder or its serial lock.
     let sniff = arguments == ["--mime"];
     let heavy = !sniff
+        // Tag extraction uses the bounded Rust parser, never the media decoder.
+        && arguments != ["--rename-facts"]
         && helper.file_name().is_some_and(|x| x == "hics-fm-preview")
         && (data.get(4..8) == Some(b"ftyp")
             || (data.starts_with(b"RIFF") && matches!(data.get(8..12), Some(b"AVI " | b"WAVE")))

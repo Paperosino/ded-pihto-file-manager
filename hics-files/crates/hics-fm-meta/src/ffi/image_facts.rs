@@ -66,6 +66,9 @@ pub extern "C" fn hics_preview_facts(gps: u8) -> i32 {
     if std::io::stdin().take(262145).read_to_end(&mut data).is_err() || data.len() > 262144 {
         return 121;
     }
+    if gps == 2 {
+        return rename_facts(&data);
+    }
     let (w, h) = size(&data).unwrap_or_default();
     let point = if gps == 1 { exif(&data).and_then(|v| v.gps()) } else { None };
     if write!(std::io::stdout().lock(), "{w} {h} {}\n", point.unwrap_or_default()).is_err() {
@@ -114,4 +117,145 @@ fn exif(bytes: &[u8]) -> Option<Tiff<'_>> {
         b"MM\0*" => Some(Tiff(data, false)),
         _ => None,
     }
+}
+
+impl Tiff<'_> {
+    fn ascii(&self, base: usize, tag: u16) -> Option<&str> {
+        for k in 0..usize::from(self.short(base)?) {
+            let at = base + 2 + k * 12;
+            if self.short(at)? != tag || self.short(at + 2)? != 2 {
+                continue;
+            }
+            let n = usize::try_from(self.long(at + 4)?).ok().filter(|n| (1..=512).contains(n))?;
+            let start = if n <= 4 { at + 8 } else { self.offset(at + 8)? };
+            return std::str::from_utf8(self.0.get(start..start + n)?)
+                .ok()
+                .map(|s| s.trim_end_matches(char::from(0)).trim());
+        }
+        None
+    }
+    fn capture(&self, base: usize) -> Option<String> {
+        let sub = self.offset(self.field(base, 0x8769, 4, 1)?)?;
+        let date = self.ascii(sub, 0x9003)?.get(..10)?;
+        if !date
+            .bytes()
+            .enumerate()
+            .all(|(i, b)| if matches!(i, 4 | 7) { b == b':' } else { b.is_ascii_digit() })
+        {
+            return None;
+        }
+        let y = date.get(..4)?.parse::<u32>().ok()?;
+        let m = date.get(5..7)?.parse::<u32>().ok()?;
+        let d = date.get(8..)?.parse::<u32>().ok()?;
+        let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+        let days = match m {
+            2 => 28 + u32::from(leap),
+            4 | 6 | 9 | 11 => 30,
+            1..=12 => 31,
+            _ => return None,
+        };
+        (y > 0 && d > 0 && d <= days).then(|| date.replace(':', "-"))
+    }
+}
+fn frame_size(bytes: &[u8], sync: bool) -> Option<usize> {
+    let value = u32::from_be_bytes(bytes.try_into().ok()?);
+    if !sync {
+        return usize::try_from(value).ok();
+    }
+    if value & 0x80808080 != 0 {
+        return None;
+    }
+    Some(bytes.iter().fold(0usize, |n, b| n * 128 + usize::from(*b)))
+}
+fn tag_text(raw: &[u8]) -> Option<String> {
+    let (encoding, bytes) = raw.split_first()?;
+    if bytes.len() > 2048 {
+        return None;
+    }
+    let text = match encoding {
+        0 => bytes.iter().copied().map(char::from).collect(),
+        3 => std::str::from_utf8(bytes).ok()?.to_owned(),
+        1 | 2 => {
+            let (le, data) = match (*encoding, bytes) {
+                (1, [255, 254, rest @ ..]) => (true, rest),
+                (1, [254, 255, rest @ ..]) => (false, rest),
+                (2, rest) => (false, rest),
+                _ => return None,
+            };
+            if data.len() % 2 != 0 {
+                return None;
+            }
+            let words = data.chunks_exact(2).map(|p| {
+                if le { u16::from_le_bytes([p[0], p[1]]) } else { u16::from_be_bytes([p[0], p[1]]) }
+            });
+            char::decode_utf16(words).collect::<Result<String, _>>().ok()?
+        },
+        _ => return None,
+    };
+    Some(text.split(char::from(0)).next()?.trim().to_owned())
+}
+fn audio(data: &[u8]) -> Option<(String, String)> {
+    let [b'I', b'D', b'3', version @ (3 | 4), _, flags, rest @ ..] = data else {
+        return None;
+    };
+    if flags & 0xc0 != 0 {
+        return None;
+    }
+    let len = frame_size(rest.get(..4)?, true)?;
+    let mut frames = rest.get(4..)?;
+    frames = frames.get(..len).unwrap_or(frames);
+    let mut track = String::new();
+    let mut artist = String::new();
+    while let Some(header) = frames.get(..10) {
+        let Some(size) = frame_size(header.get(4..8)?, *version == 4) else {
+            break;
+        };
+        if size == 0 {
+            break;
+        }
+        let Some(frame) = frames.get(10..10 + size) else {
+            break;
+        };
+        frames = frames.get(10 + size..)?;
+        if header.get(9) != Some(&0) {
+            continue;
+        }
+        match header.get(..4)? {
+            b"TRCK" => {
+                if let Some(value) = tag_text(frame) {
+                    let number = value.split('/').next()?.trim();
+                    if number.bytes().all(|b| b.is_ascii_digit()) {
+                        track = number.to_owned();
+                    }
+                }
+            },
+            b"TPE1" => artist = tag_text(frame).unwrap_or_default(),
+            _ => {},
+        }
+        if !track.is_empty() && !artist.is_empty() {
+            break;
+        }
+    }
+    Some((track, artist))
+}
+fn rename_facts(data: &[u8]) -> i32 {
+    let mut fields = Default::default();
+    if let Some(tiff) = exif(data)
+        && let Some(base) = tiff.offset(4)
+    {
+        fields = (
+            tiff.capture(base).unwrap_or_default(),
+            tiff.ascii(base, 0x0110).unwrap_or_default().to_owned(),
+        );
+    }
+    let (track, artist) = audio(data).unwrap_or_default();
+    let mut out = std::io::stdout().lock();
+    for field in [fields.0, fields.1, track, artist] {
+        let text =
+            if field.len() > 512 || field.chars().any(char::is_control) { "" } else { &field };
+        if writeln!(out, "{text}").is_err() {
+            return 121;
+        }
+    }
+    0
 }

@@ -557,6 +557,7 @@ int main(int argc, char** argv) {
     if (!input.open(STDIN_FILENO, QIODevice::ReadOnly, QFileDevice::DontCloseHandle)) return error("read_failed");
     struct stat before{};
     if (::fstat(STDIN_FILENO, &before) != 0 || !S_ISREG(before.st_mode)) return error("not_regular");
+    if (argc == 2 && QByteArray(argv[1]) == "--rename-facts") return hics_preview_facts(2);
     if (argc == 2 && (QByteArray(argv[1]) == "--facts" || QByteArray(argv[1]) == "--facts-gps"))
         return hics_preview_facts(QByteArray(argv[1]) == "--facts-gps" ? 1 : 0);
     if (sniff) {

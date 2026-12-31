@@ -258,7 +258,64 @@ fn name_range<'a>(input: &'a [u8], range: &[u8]) -> Result<&'a [u8], &'static st
     Err(BAD)
 }
 
-fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec<u8>, String> {
+/// Per-file facts captured outside the pure rename planner. Values are data, never templates.
+#[derive(Clone, Debug, Default)]
+pub struct RenameMetadata {
+    /// Local calendar date of capture, not the filesystem modification time.
+    pub taken: Option<String>,
+    /// Camera model from the image.
+    pub camera: Option<String>,
+    /// Track number, without the album total.
+    pub track: Option<String>,
+    /// Performing artist.
+    pub artist: Option<String>,
+}
+
+fn chain<'a>(
+    bytes: &mut Vec<u8>,
+    start: usize,
+    operations: impl Iterator<Item = &'a [u8]>,
+    locale: &str,
+) -> Result<(), String> {
+    for (index, op) in operations.enumerate() {
+        if index >= 8 {
+            return Err("rename.expansion_limit".into());
+        }
+        let value = std::str::from_utf8(bytes.get(start..).ok_or("rename.transform_failed")?)
+            .map_err(|_| "rename.utf8_required")?;
+        let result = match op {
+            b"trim" => value.trim().to_owned(),
+            b"slug" => value.split_whitespace().collect::<Vec<_>>().join("-"),
+            b"upper" | b"lower" | b"title" | b"translit" => {
+                let mode = match op {
+                    b"upper" => 1,
+                    b"lower" => 2,
+                    b"title" => 3,
+                    _ => 0,
+                };
+                hics_fm_unicode::rename_transform(value, locale, mode, op == b"translit")
+                    .map_err(|_| "rename.transform_failed")?
+            },
+            _ => return Err("rename.unknown_token".into()),
+        };
+        if result.is_empty() {
+            return Err("rename.empty".into());
+        }
+        bytes.truncate(start);
+        bytes.extend(result.bytes());
+        if bytes.len() > MAX_OUTPUT {
+            return Err("rename.expansion_limit".into());
+        }
+    }
+    Ok(())
+}
+
+fn pattern(
+    item: &BatchRenameItem,
+    spec: &BatchRenameSpec,
+    n: i64,
+    facts: Option<&RenameMetadata>,
+) -> Result<Vec<u8>, String> {
     let (name, ext) = parts(item.name.as_bytes(), item.is_directory);
     let source = spec.pattern.as_bytes();
     let mut out = Vec::new();
@@ -292,7 +349,29 @@ fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec
                     .position(|b| *b == b'}')
                     .map(|p| i + 1 + p)
                     .ok_or("rename.unclosed_token")?;
-                match source.get(i + 1..end).ok_or("rename.unclosed_token")? {
+                let mut tokens =
+                    source.get(i + 1..end).ok_or("rename.unclosed_token")?.split(|b| *b == b'|');
+                let start = out.len();
+                match tokens.next().ok_or("rename.unknown_token")? {
+                    key @ (b"taken" | b"camera" | b"track" | b"artist") => {
+                        let (field, missing) = match key {
+                            b"taken" => {
+                                (facts.and_then(|m| m.taken.as_deref()), "rename.taken_missing")
+                            },
+                            b"camera" => {
+                                (facts.and_then(|m| m.camera.as_deref()), "rename.camera_missing")
+                            },
+                            b"track" => {
+                                (facts.and_then(|m| m.track.as_deref()), "rename.track_missing")
+                            },
+                            _ => (facts.and_then(|m| m.artist.as_deref()), "rename.artist_missing"),
+                        };
+                        let value = field.filter(|s| !s.trim().is_empty()).ok_or(missing)?;
+                        if value.contains('/') || value.chars().any(char::is_control) {
+                            return Err("rename.metadata_invalid".into());
+                        }
+                        out.extend(value.bytes());
+                    },
                     b"name" => out.extend_from_slice(name),
                     b"ext" => out.extend_from_slice(ext),
                     [b'n', b':', b'0', digits @ ..] => {
@@ -323,6 +402,7 @@ fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec
                     },
                     _ => return Err("rename.unknown_token".into()),
                 }
+                chain(&mut out, start, tokens, &spec.locale)?;
                 i = end + 1;
             },
             b'}' => return Err("rename.unescaped_brace".into()),
@@ -396,6 +476,7 @@ fn candidate(
     spec: &BatchRenameSpec,
     regex: Option<&Regex>,
     n: i64,
+    facts: Option<&RenameMetadata>,
 ) -> Result<EntryName, String> {
     let (stem, ext) = parts(item.name.as_bytes(), item.is_directory);
     let input = match spec.apply_to {
@@ -404,7 +485,7 @@ fn candidate(
         RenameScope::Both => item.name.as_bytes(),
     };
     let output = match spec.mode {
-        BatchMode::Pattern => pattern(item, spec, n)?,
+        BatchMode::Pattern => pattern(item, spec, n, facts)?,
         BatchMode::Numbering => padded(n, spec.numbering.padding).into_bytes(),
         BatchMode::Case => input.to_vec(),
         BatchMode::FindReplace => {
@@ -554,6 +635,19 @@ pub fn preview_batch_rename(
     spec: &BatchRenameSpec,
     occupied: &[(Vec<u8>, Vec<u8>)],
 ) -> Result<BatchPreview, BatchRenameError> {
+    preview_batch_with_metadata(items, spec, occupied, &[])
+}
+
+/// Preview with one metadata record per input in the same frozen order, or none.
+pub fn preview_batch_with_metadata(
+    items: &[BatchRenameItem],
+    spec: &BatchRenameSpec,
+    occupied: &[(Vec<u8>, Vec<u8>)],
+    facts: &[RenameMetadata],
+) -> Result<BatchPreview, BatchRenameError> {
+    if !facts.is_empty() && facts.len() != items.len() {
+        return Err(BatchRenameError("rename.metadata_invalid".into()));
+    }
     if spec.numbering.padding > 128
         || [spec.pattern.len(), spec.find.len(), spec.replacement.len(), spec.locale.len()]
             .into_iter()
@@ -595,7 +689,7 @@ pub fn preview_batch_rename(
                     Err("rename.source_limit".into())
                 } else {
                     number(&spec.numbering, i, items.len())
-                        .and_then(|n| candidate(item, spec, regex.as_ref(), n))
+                        .and_then(|n| candidate(item, spec, regex.as_ref(), n, facts.get(i)))
                 };
             match result {
                 Ok(new) => {
@@ -798,6 +892,35 @@ mod tests {
     }
     use super::*;
     type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+    #[test]
+    fn metadata_tokens_chain_and_reject_unsafe_values() -> TestResult {
+        let file = item(b"test.mp3")?;
+        let mut spec = BatchRenameSpec::default();
+        spec.pattern = "{track}-{artist|trim|lower|slug}".into();
+        let mut facts = RenameMetadata {
+            track: Some("03".into()),
+            artist: Some("  The  {NAME}  ".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            pattern(&file, &spec, 1, Some(&facts))?,
+            b"03-the-{name}",
+            "no recursive expansion"
+        );
+        assert!(
+            pattern(&file, &spec, 1, None).is_err_and(|e| e == "rename.track_missing"),
+            "explicit missing field"
+        );
+        facts.artist = Some("../bad".into());
+        assert!(pattern(&file, &spec, 1, Some(&facts)).is_err(), "untrusted path");
+        spec.pattern = "{camera}-{taken}".into();
+        facts.camera = Some("A1".into());
+        facts.taken = Some("2026-02-01".into());
+        let files = [file.clone(), item(b"other.mp3")?];
+        let result = preview_batch_with_metadata(&files, &spec, &[], &[facts.clone(), facts])?;
+        assert!(!result.can_apply && !result.conflicts.is_empty(), "shared tags collide");
+        Ok(())
+    }
     fn item(name: &[u8]) -> TestResult<BatchRenameItem> {
         Ok(BatchRenameItem {
             max_name_bytes: 255,
@@ -845,12 +968,16 @@ mod tests {
             ("{parent}/{name}", "folder/абв"),
         ] {
             let rule_spec = BatchRenameSpec { pattern: rule.to_owned(), ..spec.clone() };
-            assert_eq!(pattern(&file, &rule_spec, 7)?, expected.as_bytes(), "expansion of {rule}");
+            assert_eq!(
+                pattern(&file, &rule_spec, 7, None)?,
+                expected.as_bytes(),
+                "expansion of {rule}"
+            );
         }
         let cluster = item("👩‍💻е\u{308}z.txt".as_bytes())?;
         let range = BatchRenameSpec { pattern: "{name:1-2}-{n:03}".into(), ..spec.clone() };
         assert_eq!(
-            pattern(&cluster, &range, -3)?,
+            pattern(&cluster, &range, -3, None)?,
             "👩‍💻е\u{308}--03".as_bytes(),
             "whole clusters and signed width"
         );

@@ -59,7 +59,8 @@ use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{
     BatchMode, BatchRenameItem, BatchRenameSpec, BatchVerdict, CaseTransform, ConflictStrategy,
-    DirGeneration, EntryName, Numbering, RenameScope, Uri, preview_batch_rename,
+    DirGeneration, EntryName, Numbering, RenameMetadata, RenameScope, Uri,
+    preview_batch_with_metadata,
 };
 use hics_fm_ops::{BatchRenameEntry, OpId, UndoState};
 use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsBackend};
@@ -352,10 +353,12 @@ impl qobject::BatchRenameModel {
             if permit.is_none() {
                 return;
             }
-            let result = tokio::task::spawn_blocking(move || plan(&frozen, &spec, &cancellation))
-                .await
-                .map_err(|_| message("vfs.worker", &[]).to_string())
-                .and_then(|value| value);
+            let facts = read_tags(&frozen, &spec, &cancellation).await;
+            let result =
+                tokio::task::spawn_blocking(move || plan(&frozen, &spec, &cancellation, &facts))
+                    .await
+                    .map_err(|_| message("vfs.worker", &[]).to_string())
+                    .and_then(|value| value);
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().revision != revision {
@@ -691,10 +694,69 @@ fn iso_date(seconds: i64) -> Option<String> {
     let date = hics_fm_backend_local::linux::local_calendar(seconds)?;
     Some(format!("{:04}-{:02}-{:02}", date.year, date.month, date.day))
 }
+async fn read_tags(
+    frozen: &[Frozen],
+    spec: &BatchRenameSpec,
+    cancel: &CancellationToken,
+) -> Vec<RenameMetadata> {
+    if spec.mode != BatchMode::Pattern
+        || !["{taken", "{camera", "{artist", "{track"].iter().any(|key| spec.pattern.contains(key))
+    {
+        return Vec::new();
+    }
+    let mut cx = OpContext::new(DirGeneration(0));
+    cx.cancellation = cancel.clone();
+    let mut facts = Vec::with_capacity(frozen.len());
+    for row in frozen {
+        if cancel.is_cancelled() {
+            break;
+        }
+        facts.push(read_one(row, &cx).await.unwrap_or_default());
+    }
+    facts
+}
+async fn read_one(row: &Frozen, cx: &OpContext) -> Option<RenameMetadata> {
+    let stat = || LocalBackend.stat(&row.source, Follow::NoFollow, StatSync::Refresh, cx.child());
+    let before = stat().await.ok()?;
+    if before.kind != EntryKind::File
+        || !before.local_identity.is_some_and(|id| row.expected.matches_observation(id))
+    {
+        return None;
+    }
+    let reader = LocalBackend.open_read(&row.source, cx.child()).await.ok()?;
+    let mut bytes = Vec::new();
+    let limit = before.size?.min(256 * 1024);
+    while (bytes.len() as u64) < limit {
+        cx.check().ok()?;
+        let offset = bytes.len() as u64;
+        let part =
+            reader.read_at(offset, u32::try_from(limit - offset).ok()?, cx.child()).await.ok()?;
+        if part.is_empty() {
+            return None;
+        }
+        bytes.extend_from_slice(&part);
+    }
+    if !bytes.starts_with(b"ID3") && !bytes.starts_with(&[255, 216]) {
+        return None;
+    }
+    let cancel = cx.cancellation.clone();
+    let values = tokio::task::spawn_blocking(move || crate::preview::rename_tags(&bytes, &cancel))
+        .await
+        .ok()?
+        .ok()?;
+    let after = stat().await.ok()?;
+    (before.local_identity == after.local_identity
+        && before.size == after.size
+        && before.ctime == after.ctime
+        && before.mtime == after.mtime)
+        .then_some(values)
+}
+
 fn plan(
     frozen: &[Frozen],
     spec: &BatchRenameSpec,
     cancel: &CancellationToken,
+    facts: &[RenameMetadata],
 ) -> Result<(String, Vec<BatchRenameEntry>), String> {
     let mut occupied = Vec::new();
     let mut parents = std::collections::BTreeMap::new();
@@ -730,7 +792,7 @@ fn plan(
         }
     }
     let items: Vec<_> = frozen.iter().map(|row| row.item.clone()).collect();
-    let mut preview = preview_batch_rename(&items, spec, &occupied)
+    let mut preview = preview_batch_with_metadata(&items, spec, &occupied, facts)
         .map_err(|e| message(&e.0, &[]).to_string())?;
     if cancel.is_cancelled() {
         return Err(crate::model::message("operation_cancelled", &[]).to_string());
@@ -1006,7 +1068,7 @@ mod tests {
             })
             .collect::<Result<_, _>>()?;
         let spec = parse_spec(r#"{"mode":"Pattern","pattern":"doc-{nn}","scope":"Name"}"#)?;
-        let (json, entries) = plan(&frozen, &spec, &CancellationToken::new())?;
+        let (json, entries) = plan(&frozen, &spec, &CancellationToken::new(), &[])?;
         let preview: Value = serde_json::from_str(&json)?;
         assert_eq!(preview["rows"][0]["old"], "b.txt");
         assert_eq!(preview["rows"][0]["new"], "doc-01.txt");
@@ -1018,7 +1080,7 @@ mod tests {
             directory.path()
         );
         let conflict = parse_spec(r#"{"mode":"Pattern","pattern":"constant","scope":"Both"}"#)?;
-        let (_, entries) = plan(&frozen, &conflict, &CancellationToken::new())?;
+        let (_, entries) = plan(&frozen, &conflict, &CancellationToken::new(), &[])?;
         assert!(
             entries.is_empty(),
             "conflicting batch scheduled {} renames instead of zero",

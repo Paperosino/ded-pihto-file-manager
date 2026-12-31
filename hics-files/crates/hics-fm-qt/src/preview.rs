@@ -93,6 +93,7 @@ use tokio_util::sync::CancellationToken;
 use worker::*;
 #[path = "preview_inspector.rs"]
 mod inspector;
+pub(crate) use inspector::rename_tags;
 #[path = "preview_transport.rs"]
 mod transport;
 const MAX_TEXT: usize = 64 * 1024;

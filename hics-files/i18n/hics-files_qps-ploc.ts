@@ -7925,6 +7925,107 @@ Details: %2</source>
     <context>
         <name>BatchRenameDialog</name>
         <message>
+            <source>Original name ↓ Result</source>
+            <translation>Ĥíĉš Fíĺéš: Óŕíĝíńáĺ ńámé ↓ Ŕéšúĺţ·······</translation>
+        </message>
+        <message>
+            <source>Build a chain</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓúíĺđ á ĉĥáíń····</translation>
+        </message>
+        <message>
+            <source>Syntax help</source>
+            <translation>Ĥíĉš Fíĺéš: Šýńţáẋ ĥéĺṕ···</translation>
+        </message>
+        <message>
+            <source>Counter</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúńţéŕ··</translation>
+        </message>
+        <message>
+            <source>Modified</source>
+            <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ··</translation>
+        </message>
+        <message>
+            <source>Parent folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáŕéńţ ƒóĺđéŕ····</translation>
+        </message>
+        <message>
+            <source>Date taken</source>
+            <translation>Ĥíĉš Fíĺéš: Đáţé ţáķéń···</translation>
+        </message>
+        <message>
+            <source>Camera</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáméŕá··</translation>
+        </message>
+        <message>
+            <source>Track</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕáĉķ·</translation>
+        </message>
+        <message>
+            <source>Artist</source>
+            <translation>Ĥíĉš Fíĺéš: Áŕţíšţ··</translation>
+        </message>
+        <message>
+            <source>Trim spaces</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕím šṕáĉéš···</translation>
+        </message>
+        <message>
+            <source>Lowercase</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóŵéŕĉášé···</translation>
+        </message>
+        <message>
+            <source>Uppercase</source>
+            <translation>Ĥíĉš Fíĺéš: Úṕṕéŕĉášé···</translation>
+        </message>
+        <message>
+            <source>Title case</source>
+            <translation>Ĥíĉš Fíĺéš: Ţíţĺé ĉášé···</translation>
+        </message>
+        <message>
+            <source>Hyphenate</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥýṕĥéńáţé···</translation>
+        </message>
+        <message>
+            <source>Clear chain</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ ĉĥáíń···</translation>
+        </message>
+        <message>
+            <source>Insert chain</source>
+            <translation>Ĥíĉš Fíĺéš: Íńšéŕţ ĉĥáíń····</translation>
+        </message>
+        <message>
+            <source>Original name</source>
+            <translation>Ĥíĉš Fíĺéš: Óŕíĝíńáĺ ńámé····</translation>
+        </message>
+        <message>
+            <source>Result</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšúĺţ··</translation>
+        </message>
+        <message>
+            <source>Capture date unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáṕţúŕé đáţé úńáṽáíĺáƀĺé.········</translation>
+        </message>
+        <message>
+            <source>Camera model unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáméŕá móđéĺ úńáṽáíĺáƀĺé.········</translation>
+        </message>
+        <message>
+            <source>Artist unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Áŕţíšţ úńáṽáíĺáƀĺé.······</translation>
+        </message>
+        <message>
+            <source>Track number unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕáĉķ ńúmƀéŕ úńáṽáíĺáƀĺé.········</translation>
+        </message>
+        <message>
+            <source>Unsafe characters in metadata.</source>
+            <translation>Ĥíĉš Fíĺéš: Úńšáƒé ĉĥáŕáĉţéŕš íń méţáđáţá.··········</translation>
+        </message>
+        <message>
+            <source>JPEG: {taken}, {camera}. ID3: {track}, {artist}. Chain: {artist|trim|lower|slug}. Also: upper, title, translit.</source>
+            <extracomment>Keep the literal template tokens and transform names unchanged.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: ĴṔÉĜ: {ţáķéń}, {ĉáméŕá}. ÍĐ3: {ţŕáĉķ}, {áŕţíšţ}. Ĉĥáíń: {áŕţíšţ|ţŕím|ĺóŵéŕ|šĺúĝ}. Áĺšó: úṕṕéŕ, ţíţĺé, ţŕáńšĺíţ.······································</translation>
+        </message>
+        <message>
             <source>Undo move</source>
             <translation>Ĥíĉš Fíĺéš: Úńđó móṽé···</translation>
         </message>

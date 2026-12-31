@@ -129,6 +129,52 @@ pub(super) fn inspect(
         .to_string())
 }
 
+/// Only sealed bytes enter the existing preview sandbox. No location or GPS request.
+pub(crate) fn rename_tags(
+    bytes: &[u8],
+    cancel: &CancellationToken,
+) -> Result<hics_fm_core::RenameMetadata, &'static str> {
+    if cancel.is_cancelled() || bytes.len() > LIMIT {
+        return Err("cancelled");
+    }
+    let input = hics_fm_backend_local::sealed::sealed_input(bytes).map_err(|_| "read_failed")?;
+    let deadline = Instant::now() + Duration::from_secs(2);
+    if !bwrap_available(cancel, deadline)? {
+        return Err("sandbox_unavailable");
+    }
+    let reply = run_helper_observed(
+        &input,
+        &helper_path()?,
+        cancel,
+        deadline,
+        true,
+        &["--rename-facts"],
+        |_| {},
+    )?;
+    let ("bwrap+seccomp+landlock", body) = isolation_header(&reply)? else {
+        return Err("sandbox_failed");
+    };
+    let text = std::str::from_utf8(body).map_err(|_| "invalid_reply")?;
+    let mut fields = text.split_terminator('\n');
+    let mut next = || {
+        let value = fields.next().ok_or("invalid_reply")?;
+        if value.len() > 512 || value.chars().any(char::is_control) {
+            return Err("invalid_reply");
+        }
+        Ok((!value.is_empty()).then(|| value.to_owned()))
+    };
+    let result = hics_fm_core::RenameMetadata {
+        taken: next()?,
+        camera: next()?,
+        track: next()?,
+        artist: next()?,
+    };
+    if fields.next().is_some() {
+        return Err("invalid_reply");
+    }
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
