@@ -1,3 +1,4 @@
+#include "systemmotion.h"
 #include "themecheck.h"
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -10,6 +11,8 @@ int main(int argc, char** argv) {
     engine.loadFromModule("Hics.MotionLab", app.arguments().contains("--nested") ? "Nested" : "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (!app.arguments().contains("--smoke") && !app.arguments().contains("--themes"))
+        followSystemMotion(engine.rootObjects().first());
     if (app.arguments().contains("--themes"))
         return checkThemes(qobject_cast<QQuickWindow *>(engine.rootObjects().first()));
     if (app.arguments().contains("--smoke")) {

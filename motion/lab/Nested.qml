@@ -12,6 +12,7 @@ ApplicationWindow {
     minimumHeight: 320
     title: qsTr("Nested preview · HICS MotionLab")
     property int depth: 0
+    property bool systemReduced: false
     property int mode: MotionPolicy.Full
     readonly property var t: sceneTheme.style
     readonly property bool moving: lower.running || upper.running
@@ -24,7 +25,7 @@ ApplicationWindow {
     font.family: t.family
     font.pixelSize: t.body
     MotionPresets { id: presets }
-    MotionTheme { id: sceneTheme; appearance: presets.expressive; restriction: win.mode }
+    MotionTheme { id: sceneTheme; appearance: presets.expressive; restriction: win.systemReduced && win.mode === MotionPolicy.Full ? MotionPolicy.Reduced : win.mode }
 
     MotionFocusRoute { id: returnRoute; scope: stage }
     property var previewOrigin

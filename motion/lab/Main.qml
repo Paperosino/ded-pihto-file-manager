@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import Hics.Motion
@@ -11,6 +12,8 @@ ApplicationWindow {
     visible: true
     title: scene.name.length ? scene.name + " · HICS MotionLab" : "HICS MotionLab"
     property alias expanded: scene.expanded
+    property bool systemReduced: false
+    readonly property int effectiveMode: windowTheme.effectiveRestriction
     property bool expressive: true
     readonly property var t: windowTheme.style
     color: t.canvas
@@ -31,7 +34,11 @@ ApplicationWindow {
         property string name: ""
     }
     MotionPresets { id: presets }
-    MotionTheme { id: applicationTheme; appearance: presets.neutral }
+    MotionTheme {
+        id: applicationTheme
+        appearance: presets.neutral
+        restriction: lab.systemReduced ? MotionPolicy.Reduced : MotionPolicy.Full
+    }
     MotionTheme {
         id: windowTheme
         base: applicationTheme
@@ -255,6 +262,8 @@ ApplicationWindow {
                 height: lab.t.control
                 width: Math.max(implicitWidth, lab.t.control * 3)
                 Accessible.name: qsTr("Motion mode")
+                Accessible.description: lab.systemReduced ? qsTr("System limits motion") : ""
+                displayText: lab.systemReduced && currentIndex === 0 ? qsTr("Reduced") : currentText
                 model: [qsTr("Full"), qsTr("Reduced"), qsTr("Off")]
                 indicator: Text {
                     objectName: "modeIndicator"
