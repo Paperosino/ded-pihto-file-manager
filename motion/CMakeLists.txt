@@ -440,6 +440,12 @@ if(HICS_MOTION_TESTS)
     add_test(NAME MotionQuick.driver COMMAND MotionDriverTests "${QT_QML_OUTPUT_DIRECTORY}")
     set_tests_properties(MotionQuick.driver PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    qt_add_executable(MotionGestureTests tests/gestures.cpp)
+    target_link_libraries(MotionGestureTests PRIVATE Qt6::Quick Qt6::Test)
+    add_dependencies(MotionGestureTests MotionQuickplugin)
+    add_test(NAME MotionQuick.gestures COMMAND MotionGestureTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.gestures PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
 if(HICS_MOTION_TESTS)
     qt_add_executable(MotionDiagnosticsTests tests/diagnostics.cpp)
