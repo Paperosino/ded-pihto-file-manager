@@ -108,14 +108,34 @@ Item {
         commandRequested(destination, command)
         return true
     }
+    // Model identity includes its generation. Late removal notifications
+    // must not dismiss a different menu or revive a pressed command.
+    function detach(key: string): bool {
+        if (!key.length || key !== route.target.key)
+            return false
+        clearTarget()
+        return true
+    }
+    function replaceLostTarget(key: string, replacement: string, rect: rect): bool {
+        if (!key.length || key !== route.target.key)
+            return false
+        if (!expanded || replacement === key) {
+            clearTarget()
+            return false
+        }
+        return attach(replacement, rect)
+    }
+    function clearTarget(): void {
+        route.token = ({})
+        route.target = ({key: "", rect: Qt.rect(0, 0, 0, 0)})
+        if (expanded && !route.target.key.length)
+            dismissRequested()
+    }
     function attach(key: string, rect: rect): bool {
         if (!key.length || !isFinite(rect.x) || !isFinite(rect.y)
                 || !isFinite(rect.width) || !isFinite(rect.height)
                 || rect.width <= 0 || rect.height <= 0) {
-            route.token = ({})
-            route.target = ({key: "", rect: Qt.rect(0, 0, 0, 0)})
-            if (expanded)
-                dismissRequested()
+            clearTarget()
             return false
         }
         const changed = key !== route.target.key
