@@ -19,6 +19,7 @@ Item {
     property point cornerProfile: Qt.point(8, 24)
     property color surfaceColor: "#675080"
     property Component content: null
+    property alias image: raster.image
     readonly property bool running: path.running || phase.running
     readonly property bool fading: stateData.local && running
     readonly property rect windowRect: stateData.local ? stateData.frozen
@@ -100,13 +101,21 @@ Item {
         width: box.width
         height: box.height
         radius: morph.radius
-        color: morph.surfaceColor
+        color: raster.visible ? "transparent" : morph.surfaceColor
         visible: morph.running && morph.host === stateData.owner && morph.motionKey.length > 0
         opacity: stateData.local ? phase.value : 1
         clip: true
         Accessible.ignored: true
+        MotionMorphImage {
+            id: raster
+            anchors.fill: parent
+            visible: ready && morph.contentMode !== MotionMorph.Surface
+            background: morph.surfaceColor
+            radius: morph.radius
+            cover: morph.contentMode === MotionMorph.Cover
+        }
         Loader {
-            active: proxy.visible && morph.contentMode !== MotionMorph.Surface
+            active: proxy.visible && !raster.ready && morph.contentMode !== MotionMorph.Surface
             sourceComponent: morph.content
             anchors.centerIn: parent
             scale: width <= 0 || height <= 0 ? 0
