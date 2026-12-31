@@ -1,0 +1,100 @@
+#include "blob.h"
+#include <QPainter>
+#include <QPainterPath>
+#include <algorithm>
+#include <cmath>
+
+MotionBlobSurface::MotionBlobSurface(QQuickItem *parent) : QQuickPaintedItem(parent) {
+    connect(this, &MotionBlobSurface::placementChanged, this, [this] { update(); });
+    connect(this, &MotionBlobSurface::colorChanged, this, [this] { update(); });
+}
+
+QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, double gap,
+                                     double join, double corner, double width, double height) const {
+    const QVariantMap empty{{"edge", 0}, {"body", QRectF()}, {"join", QRectF()}, {"box", QRectF()}};
+    for (double v : {anchor.x(), anchor.y(), anchor.width(), anchor.height(), available.x(),
+                     available.y(), available.width(), available.height(), gap, join, corner, width, height})
+        if (!std::isfinite(v))
+            return empty;
+    anchor = anchor.intersected(available);
+    if (anchor.isEmpty() || width <= 0 || height <= 0)
+        return empty;
+    gap = std::max(0., gap);
+    join = std::max(0., join);
+    if (edge != Qt::TopEdge && edge != Qt::BottomEdge && edge != Qt::LeftEdge && edge != Qt::RightEdge)
+        return empty;
+    const bool vertical = edge == Qt::TopEdge || edge == Qt::BottomEdge;
+    // Compute placement with the panel extending down, transpose for horizontal edges.
+    auto transpose = [vertical](QRectF r) {
+        return vertical ? r : QRectF(r.y(), r.x(), r.height(), r.width());
+    };
+    auto a = transpose(anchor), bounds = transpose(available);
+    if (!vertical)
+        std::swap(width, height);
+    bool forward = edge == Qt::BottomEdge || edge == Qt::RightEdge;
+    const double after = bounds.bottom() - a.bottom() - gap;
+    const double before = a.top() - bounds.top() - gap;
+    const double desired = height + join;
+    if (forward ? (after < desired && before > after) : (before < desired && after > before))
+        forward = !forward;
+    const double room = forward ? after : before;
+    if (room <= 0)
+        return empty;
+    const int actual = vertical ? (forward ? Qt::BottomEdge : Qt::TopEdge)
+                                : (forward ? Qt::RightEdge : Qt::LeftEdge);
+    width = std::min(width, bounds.width());
+    const double depth = std::min({join, room / 3, width / 2});
+    height = std::min(height, room - depth);
+    const double left = std::clamp(a.center().x() - width / 2, bounds.left(), bounds.right() - width);
+    const double seam = forward ? a.bottom() + gap : a.top() - gap;
+    QRectF body(left, forward ? seam + depth : seam - depth - height, width, height);
+    const double l = std::max(a.left(), left - depth);
+    const double r = std::min(a.right(), left + width + depth);
+    QRectF neck(l, forward ? seam : seam - depth, r - l, depth);
+    QRectF box(std::min(l, left), forward ? seam : body.top(),
+               std::max(r, body.right()) - std::min(l, left), height + depth);
+    return {{"edge", actual}, {"body", transpose(body)}, {"join", transpose(neck)},
+            {"box", transpose(box)}, {"corner", std::clamp(corner, 0., std::min(width, height) / 2)}};
+}
+
+void MotionBlobSurface::paint(QPainter *painter) {
+    const int edge = placement_.value("edge").toInt();
+    if (!edge)
+        return;
+    const auto box = placement_.value("box").toRectF();
+    const auto body = placement_.value("body").toRectF().translated(-box.topLeft());
+    const auto join = placement_.value("join").toRectF().translated(-box.topLeft());
+    const double c = placement_.value("corner").toDouble();
+    const bool vertical = edge == Qt::TopEdge || edge == Qt::BottomEdge;
+    const bool forward = edge == Qt::BottomEdge || edge == Qt::RightEdge;
+    const double l = vertical ? body.left() : body.top();
+    const double r = vertical ? body.right() : body.bottom();
+    const double a = vertical ? join.left() : join.top();
+    const double b = vertical ? join.right() : join.bottom();
+    const double d = vertical ? join.height() : join.width();
+    const double h = vertical ? box.height() : box.width();
+    constexpr double k = 0.55228474983;
+    QPainterPath p;
+    p.moveTo(a, 0);
+    p.lineTo(b, 0);
+    if (b >= r)
+        p.cubicTo(b - (b-r)*k, 0, r, d*(1-k), r, d);
+    else
+        p.cubicTo(b, d*k, r, d*(1-k), r, d);
+    p.lineTo(r, h-c);
+    p.cubicTo(r, h-c+k*c, r-c+k*c, h, r-c, h);
+    p.lineTo(l+c, h);
+    p.cubicTo(l+c-k*c, h, l, h-c+k*c, l, h-c);
+    p.lineTo(l, d);
+    if (a <= l)
+        p.cubicTo(l, d*(1-k), a+(l-a)*k, 0, a, 0);
+    else
+        p.cubicTo(l, d*(1-k), a, d*k, a, 0);
+    p.closeSubpath();
+    const double sign = forward ? 1 : -1;
+    const double offset = forward ? 0 : h;
+    painter->setTransform(vertical ? QTransform(1,0,0,sign,0,offset)
+                                   : QTransform(0,1,sign,0,offset,0), true);
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->fillPath(p, color_);
+}

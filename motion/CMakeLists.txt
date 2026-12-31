@@ -67,15 +67,16 @@ set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${motion_qml_dir}")
 if(NOT PROJECT_IS_TOP_LEVEL)
     set(HicsMotion_QML_IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}" PARENT_SCOPE)
 endif()
+set_source_files_properties(src/MotionBlob.qml PROPERTIES QT_RESOURCE_ALIAS MotionBlob.qml)
 set_source_files_properties(src/MotionMorph.qml PROPERTIES QT_RESOURCE_ALIAS MotionMorph.qml)
 set_source_files_properties(src/MotionPresets.qml PROPERTIES QT_RESOURCE_ALIAS MotionPresets.qml)
 set_source_files_properties(src/MotionPriority.qml PROPERTIES QT_RESOURCE_ALIAS MotionPriority.qml)
 qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
     NO_CACHEGEN
-    QML_FILES src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml
+    QML_FILES src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml src/MotionBlob.qml
     DEPENDENCIES QtQuick
-    SOURCES src/anchor.h src/anchor.cpp src/value.h src/value.cpp src/tokens.cpp src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
+    SOURCES src/blob.h src/blob.cpp src/anchor.h src/anchor.cpp src/value.h src/value.cpp src/tokens.cpp src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 qt_add_resources(MotionQuick motion_defaults PREFIX "/hics/motion" FILES tokens-v1.json)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
@@ -86,7 +87,7 @@ install(TARGETS MotionQuick EXPORT HicsMotionTargets LIBRARY DESTINATION ${CMAKE
 install(TARGETS MotionQuickplugin LIBRARY DESTINATION "${module_dir}")
 set_target_properties(MotionQuickplugin PROPERTIES INSTALL_RPATH "$ORIGIN/../../../..")
 install(FILES "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/qmldir"
-              src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml
+              src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml src/MotionBlob.qml
               "${QT_QML_OUTPUT_DIRECTORY}/Hics/Motion/MotionQuick.qmltypes"
         DESTINATION "${module_dir}")
 
@@ -287,5 +288,14 @@ if(HICS_MOTION_TESTS)
     add_dependencies(MotionAnchorTests MotionQuickplugin)
     add_test(NAME MotionQuick.anchor COMMAND MotionAnchorTests "${QT_QML_OUTPUT_DIRECTORY}")
     set_tests_properties(MotionQuick.anchor PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
+if(HICS_MOTION_TESTS)
+    find_package(Qt6 6.9 REQUIRED COMPONENTS Test)
+    qt_add_executable(MotionBlobTests tests/blob.cpp)
+    target_link_libraries(MotionBlobTests PRIVATE Qt6::Quick Qt6::Test)
+    add_dependencies(MotionBlobTests MotionQuickplugin)
+    add_test(NAME MotionQuick.blob COMMAND MotionBlobTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.blob PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
