@@ -216,6 +216,7 @@ fn tar_edit(
     edit: &Edit<'_>,
     ctx: &OpContext,
     expected: Option<&[hics_fm_vfs::LocalIdentity]>,
+    numbered: bool,
 ) -> Result<()> {
     let mut names = BTreeSet::new();
     if let Some(input) = old {
@@ -247,7 +248,14 @@ fn tar_edit(
     let mut tar = tar::Builder::new(output);
     for (i, path) in additions(edit).enumerate() {
         ctx.check()?;
-        let name = add_name(path)?;
+        let base = add_name(path)?;
+        let member;
+        let name = if numbered {
+            member = format!("{:04}/{base}", i + 1);
+            member.as_str()
+        } else {
+            base
+        };
         reserve(&mut names, name)?;
         let mut src = Source::new(path, ctx)?;
         if let Some(ids) = expected {
@@ -302,13 +310,56 @@ fn transaction(
     guarded(target, edit, ctx, expected, None, protection)
 }
 
+/// Create a collection TAR. Keep duplicate basenames in distinct relative directories.
+/// The ordinary archive writer continues to reject duplicate names.
+pub fn create_collection_tar(
+    target: &Path,
+    sources: &[std::path::PathBuf],
+    identities: &[hics_fm_vfs::LocalIdentity],
+    ctx: &OpContext,
+) -> Result<()> {
+    if target.extension() != Some(OsStr::new("tar"))
+        || sources.is_empty()
+        || sources.len() != identities.len()
+    {
+        return Err("invalid collection TAR request".into());
+    }
+    let mut names = BTreeSet::new();
+    let mut numbered = false;
+    for path in sources {
+        ctx.check()?;
+        numbered |= !names.insert(add_name(path)?);
+    }
+    publish_archive(
+        target,
+        Edit::Create(sources),
+        ctx,
+        Some(identities),
+        None,
+        protection,
+        numbered,
+    )
+}
+
 fn guarded(
     target: &Path,
     edit: Edit<'_>,
     ctx: &OpContext,
     expected: Option<&[hics_fm_vfs::LocalIdentity]>,
     password: Option<&str>,
+    check: impl FnMut(&File, &hics_fm_core::Uri) -> Result<()>,
+) -> Result<()> {
+    publish_archive(target, edit, ctx, expected, password, check, false)
+}
+
+fn publish_archive(
+    target: &Path,
+    edit: Edit<'_>,
+    ctx: &OpContext,
+    expected: Option<&[hics_fm_vfs::LocalIdentity]>,
+    password: Option<&str>,
     mut check: impl FnMut(&File, &hics_fm_core::Uri) -> Result<()>,
+    numbered: bool,
 ) -> Result<()> {
     let uri = hics_fm_core::Uri::from_absolute_bytes(target.as_os_str().as_encoded_bytes())?;
     ctx.check()?;
@@ -379,7 +430,7 @@ fn guarded(
     } else if zip {
         zip_edit(Checked(&mut file, ctx), previous, &edit, ctx)?;
     } else {
-        tar_edit(Checked(&mut file, ctx), previous, &edit, ctx, expected)?;
+        tar_edit(Checked(&mut file, ctx), previous, &edit, ctx, expected, numbered)?;
     }
     ctx.check()?;
     file.rewind()?;
@@ -447,6 +498,51 @@ mod tests {
         use super::super::*;
         use hics_fm_core::DirGeneration;
         use std::fs as disk;
+
+        #[test]
+        fn collection_tar_keeps_distinct_reports_and_rejects_replacement() -> Result<()> {
+            let d = tempfile::tempdir()?;
+            let ctx = OpContext::new(DirGeneration(1));
+            let paths = ["a", "b"].map(|dir| d.path().join(dir).join("report.txt"));
+            let mut ids = Vec::new();
+            for (n, path) in paths.iter().enumerate() {
+                disk::create_dir_all(path.parent().ok_or("missing fixture parent")?)?;
+                disk::write(path, n.to_string())?;
+                let m = disk::metadata(path)?;
+                ids.push(hics_fm_vfs::LocalIdentity {
+                    device_major: fs::major(m.dev()),
+                    device_minor: fs::minor(m.dev()),
+                    inode: m.ino(),
+                    mount_id: None,
+                    birth: None,
+                });
+            }
+            let target = d.path().join("reports.tar");
+            assert!(create_tar(&target, &paths, &ids, &ctx).is_err(), "ordinary collision");
+            create_collection_tar(&target, &paths, &ids, &ctx)?;
+            let mut archive = tar::Archive::new(File::open(&target)?);
+            let mut actual = Vec::new();
+            for entry in archive.entries()? {
+                let mut file = entry?;
+                let mut text = String::new();
+                file.read_to_string(&mut text)?;
+                actual.push((file.path()?.into_owned(), text));
+            }
+            assert_eq!(
+                actual,
+                vec![
+                    ("0001/report.txt".into(), "0".into()),
+                    ("0002/report.txt".into(), "1".into())
+                ]
+            );
+            let first = paths.first().ok_or("missing fixture")?;
+            disk::rename(first, d.path().join("old"))?;
+            disk::write(first, b"wrong")?;
+            let next = d.path().join("other.tar");
+            assert!(create_collection_tar(&next, &paths, &ids, &ctx).is_err(), "replaced source");
+            assert!(!next.exists() && !d.path().join("other.tar.part").exists(), "partial output");
+            Ok(())
+        }
 
         #[test]
         fn archive_creation_cancellation_stops_before_open_and_between_blocks() -> Result<()> {

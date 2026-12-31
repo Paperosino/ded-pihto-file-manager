@@ -82,7 +82,7 @@ ApplicationWindow {
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
-    readonly property bool nonTrashModalOpen: telemetryDialog.visible
+    readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
                                               || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
@@ -3039,6 +3039,22 @@ ApplicationWindow {
                                                           < folder.count) && !folder.busy
                 }
                 ToolbarButton {
+                    onClicked: collection.open()
+                    objectName: "collectionButton"
+                    //: %1 is the number of references in the collection.
+                    text: qsTr("Temporary collection (%1)").arg(collection.records.length)
+                    symbol: "inventory_2"
+                    compact: true
+                    checked: collectionDrop.containsDrag || collection.records.length > 0
+                    DropArea {
+                        id: collectionDrop
+                        onEntered: drag => drag.accepted = !collection.checking &&
+                                   drag.formats.includes("text/uri-list") && !!(drag.supportedActions & Qt.CopyAction)
+                        onDropped: drop => collection.acceptDrop(drop)
+                        anchors.fill: parent
+                    }
+                }
+                ToolbarButton {
                     id: trashTarget
                     onClicked: trashPanel.open()
                     objectName: "trashButton"
@@ -4324,6 +4340,7 @@ ApplicationWindow {
         property bool running: false
         property string notice: ""
         property bool adding: false
+        property bool fromCollection: false
         property string estimate: ""
         function dismissNotice() {
             notice = "";
@@ -4337,11 +4354,11 @@ ApplicationWindow {
                                                            === aesConfirm.text &&
                                                            !aesPassword.blocked &&
                                                            !aesConfirm.blocked)
-        function prepare(useAes = false, add = false) {
+        function prepare(useAes = false, add = false, collected = "") {
             if (running || !window.folder)
                 return;
             dismissNotice();
-            const snapshot = window.activeFileView.selectionSourcesJson();
+            const snapshot = collected || window.activeFileView.selectionSourcesJson();
             const names = JSON.parse(window.folder.sourceNamesJson(snapshot) || "[]");
             if (!names.length) {
                 notice = qsTr("Select local files in one folder.");
@@ -4357,10 +4374,11 @@ ApplicationWindow {
             sources = snapshot;
             encrypted = useAes;
             adding = add;
+            fromCollection = !!collected;
             estimate = add ? Format.dataSizeText(window.activeFileView.selectionSizeBytes || "0") :
                              "";
             //: %1 is the selected source name and %2 the archive to rewrite.
-            filename = add ? qsTr("Add %1 to %2").replace(/%[12]/g, token => names[token === "%1"
+            filename = fromCollection ? "Collection.tar" : add ? qsTr("Add %1 to %2").replace(/%[12]/g, token => names[token === "%1"
                                                                                    ? 1 - target :
                                                                                      target]) :
                              names[0] + (encrypted ? ".zip" : ".tar");
@@ -4379,7 +4397,7 @@ ApplicationWindow {
                 return;
             }
             running = !!owner && (encrypted ? owner.createAesZip(sources, aesPassword.text) :
-                                              owner.createTar(sources));
+                                              fromCollection ? owner.createCollectionTar(sources) : owner.createTar(sources));
             notice = running ? (encrypted ? qsTr("Creating encrypted ZIP…") : qsTr(
                                                 "Creating TAR…")) : qsTr(
                                    "Select local files in one folder.");
@@ -8721,5 +8739,12 @@ ApplicationWindow {
         sequences: window.keysFor("refresh", window.refreshKeys)
         autoRepeat: false
         enabled: window.focusNavigationAllowed
+    }
+    CollectionDialog {
+        id: collection
+        onTransfer: (sources, target) => operations.startFor(window.activeFileView, sources, target)
+        onArchive: sources => tarDialog.prepare(false, false, sources)
+        host: window
+        archiveAvailable: !tarDialog.running && !extraction.running && !window.folder.volumeReadOnly
     }
 }

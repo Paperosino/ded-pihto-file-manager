@@ -2918,6 +2918,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <extracomment>%1 is the visible entry count, without a selection.</extracomment>
             <translation>Объектов: %1 · автообновление опросом</translation>
         </message>
+        <message>
+            <source>Temporary collection (%1)</source>
+            <extracomment>%1 is the number of references in the collection.</extracomment>
+            <translation>Временная подборка (%1)</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -8922,6 +8927,78 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Check the fields or reload if saved searches changed.</source>
             <translation>Проверьте поля или обновите список, если сохранённые запросы изменились.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CollectionDialog</name>
+        <message>
+            <source>Destination unavailable</source>
+            <translation>Место назначения недоступно</translation>
+        </message>
+        <message>
+            <source>Choose a local destination folder.</source>
+            <translation>Выберите локальную папку назначения.</translation>
+        </message>
+        <message>
+            <source>Temporary collection</source>
+            <translation>Временная подборка</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Checking files…</source>
+            <translation>Проверка файлов…</translation>
+        </message>
+        <message>
+            <source>Remove unavailable or replaced items to continue.</source>
+            <translation>Уберите недоступные или заменённые объекты, чтобы продолжить.</translation>
+        </message>
+        <message>
+            <source>Drop files on the collection button. Removing a reference keeps the original.</source>
+            <translation>Перетащите файлы на кнопку подборки. Удаление ссылки сохраняет оригинал.</translation>
+        </message>
+        <message>
+            <source>Unavailable · %1</source>
+            <extracomment>%1 is a path whose original file could not be verified.</extracomment>
+            <translation>Недоступно · %1</translation>
+        </message>
+        <message>
+            <source>Remove from collection</source>
+            <translation>Убрать из подборки</translation>
+        </message>
+        <message>
+            <source>Select local items. The collection holds up to 512 items.</source>
+            <translation>Выберите локальные объекты. Подборка вмещает до 512 объектов.</translation>
+        </message>
+        <message>
+            <source>Add selection</source>
+            <translation>Добавить выделенное</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>Копировать</translation>
+        </message>
+        <message>
+            <source>Copy to…</source>
+            <translation>Копировать в…</translation>
+        </message>
+        <message>
+            <source>Create TAR here</source>
+            <translation>Создать TAR здесь</translation>
+        </message>
+        <message>
+            <source>Send to other pane</source>
+            <translation>Отправить в другую панель</translation>
+        </message>
+        <message>
+            <source>Could not add the dropped files.</source>
+            <translation>Не удалось добавить перетащенные файлы.</translation>
         </message>
     </context>
 </TS>

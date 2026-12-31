@@ -504,14 +504,17 @@ impl qobject::FolderModel {
         }
     }
     pub fn create_tar(self: Pin<&mut Self>, snapshot: &QString) -> bool {
-        self.create_archive(snapshot, None, None)
+        self.create_archive(snapshot, None, None, false)
+    }
+    pub fn create_collection_tar(self: Pin<&mut Self>, snapshot: &QString) -> bool {
+        self.create_archive(snapshot, None, None, true)
     }
     pub fn create_aes_zip(self: Pin<&mut Self>, snapshot: &QString, password: &QString) -> bool {
         let secret = zeroize::Zeroizing::new(password.to_string());
         if secret.is_empty() || secret.len() > 64 * 1024 {
             return false;
         }
-        self.create_archive(snapshot, Some(secret), None)
+        self.create_archive(snapshot, Some(secret), None, false)
     }
     // Resolve the target from raw local paths, never from translated display names.
     pub fn archive_add_target(&self, snapshot: &QString) -> i32 {
@@ -559,13 +562,14 @@ impl qobject::FolderModel {
     }
     pub fn add_to_archive(self: Pin<&mut Self>, snapshot: &QString) -> bool {
         let Ok(target) = usize::try_from(self.archive_add_target(snapshot)) else { return false };
-        self.create_archive(snapshot, None, Some(target))
+        self.create_archive(snapshot, None, Some(target), false)
     }
     fn create_archive(
         mut self: Pin<&mut Self>,
         snapshot: &QString,
         secret: Option<zeroize::Zeroizing<String>>,
         add_target: Option<usize>,
+        collection: bool,
     ) -> bool {
         if self.rust().archive_job.is_some() || self.rust().busy {
             return false;
@@ -580,14 +584,16 @@ impl qobject::FolderModel {
             let (Some(path), Some(id)) = (local_path_of(&item.uri), item.expected) else {
                 return false;
             };
-            if path.parent() != Some(parent.as_path()) {
+            if !collection && path.parent() != Some(parent.as_path()) {
                 return false;
             }
             sources.push(path);
             expected.push(id);
         }
         let Some(first) = sources.first() else { return false };
-        let target = if let Some(index) = add_target {
+        let target = if collection {
+            parent.join("Collection.tar").into_os_string()
+        } else if let Some(index) = add_target {
             let Some(path) = sources.get(index) else { return false };
             path.as_os_str().to_os_string()
         } else {
@@ -602,6 +608,9 @@ impl qobject::FolderModel {
             let status = tokio::task::spawn_blocking(move || {
                 let path = std::path::Path::new(&target);
                 let result = match secret.as_deref() {
+                    None if collection => hics_fm_backend_archive::edit::create_collection_tar(
+                        path, &sources, &expected, &ctx,
+                    ),
                     None if add_target.is_some() => add_selected(path, &sources, &expected, &ctx),
                     Some(password) => hics_fm_backend_archive::edit::create_aes_zip(
                         path, &sources, &expected, password, &ctx,

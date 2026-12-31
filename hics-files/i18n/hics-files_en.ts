@@ -2893,6 +2893,11 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <extracomment>%1 is the visible entry count, without a selection.</extracomment>
             <translation>Items: %1 · auto-refresh by polling</translation>
         </message>
+        <message>
+            <source>Temporary collection (%1)</source>
+            <extracomment>%1 is the number of references in the collection.</extracomment>
+            <translation>Temporary collection (%1)</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -8875,6 +8880,78 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Check the fields or reload if saved searches changed.</source>
             <translation>Check the fields or reload if saved searches changed.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CollectionDialog</name>
+        <message>
+            <source>Destination unavailable</source>
+            <translation>Destination unavailable</translation>
+        </message>
+        <message>
+            <source>Choose a local destination folder.</source>
+            <translation>Choose a local destination folder.</translation>
+        </message>
+        <message>
+            <source>Temporary collection</source>
+            <translation>Temporary collection</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Checking files…</source>
+            <translation>Checking files…</translation>
+        </message>
+        <message>
+            <source>Remove unavailable or replaced items to continue.</source>
+            <translation>Remove unavailable or replaced items to continue.</translation>
+        </message>
+        <message>
+            <source>Drop files on the collection button. Removing a reference keeps the original.</source>
+            <translation>Drop files on the collection button. Removing a reference keeps the original.</translation>
+        </message>
+        <message>
+            <source>Unavailable · %1</source>
+            <extracomment>%1 is a path whose original file could not be verified.</extracomment>
+            <translation>Unavailable · %1</translation>
+        </message>
+        <message>
+            <source>Remove from collection</source>
+            <translation>Remove from collection</translation>
+        </message>
+        <message>
+            <source>Select local items. The collection holds up to 512 items.</source>
+            <translation>Select local items. The collection holds up to 512 items.</translation>
+        </message>
+        <message>
+            <source>Add selection</source>
+            <translation>Add selection</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>Copy to…</source>
+            <translation>Copy to…</translation>
+        </message>
+        <message>
+            <source>Create TAR here</source>
+            <translation>Create TAR here</translation>
+        </message>
+        <message>
+            <source>Send to other pane</source>
+            <translation>Send to other pane</translation>
+        </message>
+        <message>
+            <source>Could not add the dropped files.</source>
+            <translation>Could not add the dropped files.</translation>
         </message>
     </context>
 </TS>

@@ -202,6 +202,9 @@ pub(crate) mod qobject {
             password: &QString,
         ) -> bool;
         #[qinvokable]
+        #[cxx_name = "createCollectionTar"]
+        fn create_collection_tar(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "createTar"]
         fn create_tar(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
         #[qinvokable]

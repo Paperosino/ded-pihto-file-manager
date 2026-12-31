@@ -65,6 +65,7 @@
 <file alias="ListHeader.qml">Hics/Files/ListHeader.qml</file>
 <file alias="ArrowRepeat.qml">Hics/Files/ArrowRepeat.qml</file>
 <file alias="FolderTree.qml">Hics/Files/FolderTree.qml</file>
+<file alias="CollectionDialog.qml">Hics/Files/CollectionDialog.qml</file>
 <file alias="ColumnsView.qml">Hics/Files/ColumnsView.qml</file>
 <file alias="GalleryView.qml">Hics/Files/GalleryView.qml</file>
 <file alias="ViewportImage.qml">Hics/Files/ViewportImage.qml</file>

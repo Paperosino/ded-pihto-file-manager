@@ -1,5 +1,5 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "types": {
     "AccessibilityHost": [
       "1 forceLayout() var",
@@ -210,6 +210,26 @@
       "property places var Required",
       "property returnFocusItem Item",
       "property submitted bool"
+    ],
+    "CollectionDialog": [
+      "0 archive(string) var",
+      "0 transfer(string,string) var",
+      "1 acceptDrop(var) var",
+      "1 advance() var",
+      "1 append(var) var",
+      "1 stop() var",
+      "1 validate(var) var",
+      "base Dialog",
+      "property action string",
+      "property archiveAvailable bool Required",
+      "property broken var",
+      "property checking bool Readonly",
+      "property cursor int",
+      "property host var Required",
+      "property problem string",
+      "property ready bool Readonly",
+      "property records var",
+      "property serial int"
     ],
     "ColumnsView": [
       "0 activationRequested(int) var",

@@ -2918,6 +2918,11 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <extracomment>%1 is the visible entry count, without a selection.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Íţémš: %1 · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ············</translation>
         </message>
+        <message>
+            <source>Temporary collection (%1)</source>
+            <extracomment>%1 is the number of references in the collection.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ţémṕóŕáŕý ĉóĺĺéĉţíóń (%1)········</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -8922,6 +8927,78 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Check the fields or reload if saved searches changed.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ƒíéĺđš óŕ ŕéĺóáđ íƒ šáṽéđ šéáŕĉĥéš ĉĥáńĝéđ.··················</translation>
+        </message>
+    </context>
+    <context>
+        <name>CollectionDialog</name>
+        <message>
+            <source>Destination unavailable</source>
+            <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń úńáṽáíĺáƀĺé········</translation>
+        </message>
+        <message>
+            <source>Choose a local destination folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á ĺóĉáĺ đéšţíńáţíóń ƒóĺđéŕ.···········</translation>
+        </message>
+        <message>
+            <source>Temporary collection</source>
+            <translation>Ĥíĉš Fíĺéš: Ţémṕóŕáŕý ĉóĺĺéĉţíóń·······</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Checking files…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ ƒíĺéš…·····</translation>
+        </message>
+        <message>
+            <source>Remove unavailable or replaced items to continue.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé úńáṽáíĺáƀĺé óŕ ŕéṕĺáĉéđ íţémš ţó ĉóńţíńúé.·················</translation>
+        </message>
+        <message>
+            <source>Drop files on the collection button. Removing a reference keeps the original.</source>
+            <translation>Ĥíĉš Fíĺéš: Đŕóṕ ƒíĺéš óń ţĥé ĉóĺĺéĉţíóń ƀúţţóń. Ŕémóṽíńĝ á ŕéƒéŕéńĉé ķééṕš ţĥé óŕíĝíńáĺ.··························</translation>
+        </message>
+        <message>
+            <source>Unavailable · %1</source>
+            <extracomment>%1 is a path whose original file could not be verified.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úńáṽáíĺáƀĺé · %1·····</translation>
+        </message>
+        <message>
+            <source>Remove from collection</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé ƒŕóm ĉóĺĺéĉţíóń·······</translation>
+        </message>
+        <message>
+            <source>Select local items. The collection holds up to 512 items.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ĺóĉáĺ íţémš. Ţĥé ĉóĺĺéĉţíóń ĥóĺđš úṕ ţó 512 íţémš.···················</translation>
+        </message>
+        <message>
+            <source>Add selection</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ šéĺéĉţíóń····</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ··</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý·</translation>
+        </message>
+        <message>
+            <source>Copy to…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţó…··</translation>
+        </message>
+        <message>
+            <source>Create TAR here</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ŢÁŔ ĥéŕé·····</translation>
+        </message>
+        <message>
+            <source>Send to other pane</source>
+            <translation>Ĥíĉš Fíĺéš: Šéńđ ţó óţĥéŕ ṕáńé······</translation>
+        </message>
+        <message>
+            <source>Could not add the dropped files.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ áđđ ţĥé đŕóṕṕéđ ƒíĺéš.···········</translation>
         </message>
     </context>
 </TS>
