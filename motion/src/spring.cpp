@@ -1,5 +1,7 @@
 #include <hics/motion/spring.h>
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace hics::motion {
@@ -49,6 +51,11 @@ Step Spring::advance(Clock::time_point now) {
 
 Step Spring::retarget(Clock::time_point now, double goal) {
     if (!std::isfinite(goal) || (unit_ == Unit::Fraction && (goal < 0 || goal > 1)))
+        return Step::invalid;
+    // Bound the products of frequency, displacement and velocity before
+    // accepting a goal. A finite double can still overflow on the next step.
+    if (unit_ == Unit::LogicalPixel
+        && std::abs(goal) > (std::numeric_limits<double>::max() / 16) / std::max(1.0, frequency_))
         return Step::invalid;
     if (now < last_)
         return Step::backward;

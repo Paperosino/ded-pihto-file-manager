@@ -1,6 +1,7 @@
 #pragma once
 #include "scalar.h"
 #include <QMatrix4x4>
+#include <limits>
 #include <QQuickItem>
 
 class MotionOffset : public QQuickTransform {
@@ -33,7 +34,9 @@ public:
     }
 
     void setTravel(QPointF travel) {
-        if (!qIsFinite(travel.x()) || !qIsFinite(travel.y()) || travel == travel_)
+        if (!qIsFinite(travel.x()) || !qIsFinite(travel.y()) || travel == travel_
+            || qAbs(travel.x()) > std::numeric_limits<float>::max()
+            || qAbs(travel.y()) > std::numeric_limits<float>::max())
             return;
         travel_ = travel;
         update();
@@ -43,7 +46,9 @@ public:
     void applyTo(QMatrix4x4 *matrix) const override {
         if (channel_) {
             const QPointF delta = travel_ * channel_->value();
-            matrix->translate(delta.x(), delta.y());
+            if (qAbs(delta.x()) <= std::numeric_limits<float>::max()
+                && qAbs(delta.y()) <= std::numeric_limits<float>::max())
+                matrix->translate(delta.x(), delta.y());
         }
     }
 

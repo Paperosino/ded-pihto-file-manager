@@ -1,5 +1,7 @@
 #include "scalar.h"
 #include "host.h"
+#include <limits>
+#include <cmath>
 
 MotionScalar::~MotionScalar() {
     disposing_ = true;
@@ -36,6 +38,10 @@ hics::motion::Clock::time_point MotionScalar::timestamp() const {
 void MotionScalar::setTarget(double goal) {
     if (disposing_ || spring_.sameTarget(goal))
         return;
+    if (!std::isfinite(goal) || std::abs(goal) > std::numeric_limits<float>::max()) {
+        qWarning("Motion target outside the scene graph range");
+        return;
+    }
     const bool running = active();
     if (spring_.retarget(timestamp(), goal) == hics::motion::Step::invalid) {
         qWarning("Invalid motion target for channel unit");

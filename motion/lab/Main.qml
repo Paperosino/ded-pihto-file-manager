@@ -41,9 +41,16 @@ ApplicationWindow {
             color: lab.palette.alternateBase
             Rectangle {
                 id: marker
-                width: 72
-                height: 72
-                radius: 24
+                MotionBounds {
+                    id: shape
+                    requestedSize: Qt.size(72, 72)
+                    requestedRadius: 24
+                    requestedOpacity: 0.85 + 0.15 * spring.value
+                }
+                width: shape.width
+                height: shape.height
+                radius: shape.radius
+                opacity: shape.opacity
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
                 anchors.leftMargin: 16
