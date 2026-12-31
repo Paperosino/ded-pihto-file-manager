@@ -10,8 +10,9 @@ MotionBlobSurface::MotionBlobSurface(QQuickItem *parent) : QQuickPaintedItem(par
     connect(this, &MotionBlobSurface::colorChanged, this, [this] { update(); });
 }
 
-QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, double gap,
-                                     double join, double corner, double width, double height) const {
+static QVariantMap placePanel(QRectF anchor, QRectF available, int edge, double gap,
+                              double join, double corner, double width, double height,
+                              bool allowFlip) {
     const QVariantMap empty{{"edge", 0}, {"body", QRectF()}, {"join", QRectF()}, {"box", QRectF()}};
     for (double v : {anchor.x(), anchor.y(), anchor.width(), anchor.height(), available.x(),
                      available.y(), available.width(), available.height(), gap, join, corner, width, height})
@@ -38,7 +39,7 @@ QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, 
     const double after = bounds.bottom() - a.bottom() - gap;
     const double before = a.top() - bounds.top() - gap;
     const double desired = height + join;
-    if (forward ? (after < desired && before > after) : (before < desired && after > before))
+    if (allowFlip && (forward ? (after < desired && before > after) : (before < desired && after > before)))
         forward = !forward;
     const double room = forward ? after : before;
     if (room <= 0)
@@ -61,6 +62,34 @@ QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, 
     const auto contact = gap == 0 ? anchor : QRectF{};
     return {{"contact", contact}, {"bounds", transpose(box).united(contact)}, {"edge", actual}, {"body", transpose(body)}, {"join", transpose(neck)},
             {"box", transpose(box)}, {"corner", std::clamp(corner, 0., std::min(width, height) / 2)}};
+}
+
+QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, double gap,
+                                     double join, double corner, double width, double height) const {
+    return placePanel(anchor, available, edge, gap, join, corner, width, height, true);
+}
+
+QVariantMap MotionBlobSurface::stablePlace(QRectF anchor, QRectF available, int edge, double gap,
+                                           double join, double corner, double width, double height) {
+    auto result = place(anchor, available, edge, gap, join, corner, width, height);
+    const int next = result.value("edge").toInt();
+    // Compare with the last decisive area, not the last sample. A slow
+    // resize must eventually cross the threshold even in single-dp steps.
+    if (previousEdge_ && preference_ == edge && anchor == referenceAnchor_
+        && available != referenceArea_
+        && std::abs(available.left()-referenceArea_.left()) <= 1
+        && std::abs(available.right()-referenceArea_.right()) <= 1
+        && std::abs(available.top()-referenceArea_.top()) <= 1
+        && std::abs(available.bottom()-referenceArea_.bottom()) <= 1) {
+        if (next == previousEdge_) return result;
+        auto retained = placePanel(anchor,available,previousEdge_,gap,join,corner,width,height,false);
+        if (retained.value("edge").toInt()) return retained;
+    }
+    referenceArea_ = available;
+    referenceAnchor_ = anchor;
+    previousEdge_ = next;
+    preference_ = edge;
+    return result;
 }
 
 QVariantMap MotionBlobSurface::reveal(QVariantMap layout, double progress) const {

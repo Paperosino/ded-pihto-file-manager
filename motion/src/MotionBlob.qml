@@ -4,8 +4,29 @@ import Hics.Motion 1.0
 Item {
     id: blob
     required property rect anchor
+    enum Side { Start = 16, End = 17 }
+    property int layoutDirection: Application.layoutDirection
     property int preferredEdge: Qt.BottomEdge
     property rect availableRect: Qt.rect(0, 0, width, height)
+    property real leftInset: 0
+    property real topInset: 0
+    property real rightInset: 0
+    property real bottomInset: 0
+    readonly property int physicalEdge: {
+        const rtl = layoutDirection === Qt.RightToLeft
+        if (preferredEdge === MotionBlob.Start)
+            return rtl ? Qt.RightEdge : Qt.LeftEdge
+        if (preferredEdge === MotionBlob.End)
+            return rtl ? Qt.LeftEdge : Qt.RightEdge
+        return preferredEdge
+    }
+    readonly property rect workArea: {
+        const left = Math.max(0, availableRect.left) + Math.max(0, leftInset)
+        const top = Math.max(0, availableRect.top) + Math.max(0, topInset)
+        const right = Math.min(width, availableRect.right) - Math.max(0, rightInset)
+        const bottom = Math.min(height, availableRect.bottom) - Math.max(0, bottomInset)
+        return Qt.rect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
+    }
     property real gap: 0
     property real joinRadius: 12
     property real cornerRadius: 18
@@ -33,7 +54,7 @@ Item {
     readonly property int actualEdge: layout.edge
     readonly property rect bodyRect: layout.body
     readonly property rect attachmentRect: layout.join
-    readonly property var layout: surface.place(anchor, availableRect, preferredEdge, gap,
+    readonly property var layout: surface.stablePlace(anchor, workArea, physicalEdge, gap,
         joinRadius, cornerRadius, contentItem?.implicitWidth ?? 0, contentItem?.implicitHeight ?? 0)
 
     MotionValue {
@@ -50,22 +71,34 @@ Item {
     onExpandedChanged: if (phase.owner) phase.retarget(expanded ? 1 : 0)
     visible: progress > 0 && bodyRect.width > 0 && bodyRect.height > 0
     enabled: expanded
-    MotionBlobSurface {
-        id: surface
-        readonly property real margin: isFinite(blob.shadowRadius) ? Math.min(64, Math.max(0, blob.shadowRadius)) : 0
-        readonly property rect bounds: blob.layout.bounds ?? blob.layout.box
-        // Integral texture extents at quarter-step device scales.
-        function start(value: real): real { return Math.floor((value - margin) / 4) * 4 }
-        function end(value: real): real { return Math.ceil((value + margin) / 4) * 4 }
-        readonly property rect box: Qt.rect(start(bounds.x), start(bounds.y),
-            end(bounds.x + bounds.width) - start(bounds.x),
-            end(bounds.y + bounds.height) - start(bounds.y))
-        shadowColor: blob.shadowColor
-        shadowRadius: margin
-        x: box.x; y: box.y
-        width: box.width; height: box.height
-        placement: blob.frame
-        color: blob.surfaceColor
+    Item {
+        id: boundary
+        x: blob.workArea.x
+        y: blob.workArea.y
+        width: blob.workArea.width
+        height: blob.workArea.height
+        clip: true
+        Item {
+            x: -boundary.x
+            y: -boundary.y
+            MotionBlobSurface {
+                id: surface
+                readonly property real margin: isFinite(blob.shadowRadius) ? Math.min(64, Math.max(0, blob.shadowRadius)) : 0
+                readonly property rect bounds: blob.layout.bounds ?? blob.layout.box
+                // Integral texture extents at quarter-step device scales.
+                function start(value: real): real { return Math.floor((value - margin) / 4) * 4 }
+                function end(value: real): real { return Math.ceil((value + margin) / 4) * 4 }
+                readonly property rect box: Qt.rect(start(bounds.x), start(bounds.y),
+                    end(bounds.x + bounds.width) - start(bounds.x),
+                    end(bounds.y + bounds.height) - start(bounds.y))
+                shadowColor: blob.shadowColor
+                shadowRadius: margin
+                x: box.x; y: box.y
+                width: box.width; height: box.height
+                placement: blob.frame
+                color: blob.surfaceColor
+            }
+        }
     }
     Item {
         id: mask

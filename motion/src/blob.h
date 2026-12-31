@@ -14,6 +14,8 @@ public:
     explicit MotionBlobSurface(QQuickItem *parent = nullptr);
     Q_INVOKABLE QVariantMap place(QRectF anchor, QRectF available, int edge, double gap,
                                   double join, double corner, double width, double height) const;
+    Q_INVOKABLE QVariantMap stablePlace(QRectF anchor, QRectF available, int edge, double gap,
+                                       double join, double corner, double width, double height);
     Q_INVOKABLE QVariantMap reveal(QVariantMap layout, double progress) const;
     struct Paths { QPainterPath fill, outline; };
     static Paths paths(const QVariantMap &layout, const QTransform &boxToDevice);
@@ -23,6 +25,8 @@ signals:
     void colorChanged();
     void shadowChanged();
 private:
+    QRectF referenceArea_, referenceAnchor_;
+    int previousEdge_ = 0, preference_ = 0;
     QVariantMap placement_;
     QColor color_, shadowColor_;
     qreal shadowRadius_ = 0;
