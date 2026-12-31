@@ -82,7 +82,7 @@ ApplicationWindow {
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
-    readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible
+    readonly property bool nonTrashModalOpen: telemetryDialog.visible || collection.visible || workspacePicker.visible
                                               || propertyChooserLoader.showing || tarDialog.visible
                                               || keyEditor.visible || elementHelpDialog.visible
                                               || desktop.visible || pickerOpen
@@ -266,13 +266,7 @@ ApplicationWindow {
             view.mode = initial.mode;
             view.zoomLevel = initial.zoom;
         }
-        const views = tabLocations.map((_, i) => {
-            if (i === activeTab)
-                return [view.mode, Theme.tabZoomCodes[view.zoomLevel]];
-            const layout = jumpLists[i]?.layout;
-            return layout ? [layout.mode, Theme.tabZoomCodes[layout.zoom]] : null;
-        });
-        primaryFolder.rememberTabs(JSON.stringify([activeTab, tabLocations, views]));
+        primaryFolder.rememberTabs(JSON.stringify([activeTab, tabLocations, workspacePicker.tabViews()]));
     }
     function middleTab(uri, directory) {
         if (!uri || window.anyModalOpen || primaryFolder.busy)
@@ -1167,7 +1161,8 @@ ApplicationWindow {
         batchRenameModel.restoreUndo();
     }
     function startInitialViews() {
-        const saved = !primaryFolder.busy && !primaryFolder.location.length ? JSON.parse(
+        const workspace = JSON.parse(primaryFolder.initialWorkspace() || "null");
+        const saved = workspace ? [workspace.active, workspace.paths, workspace.views] : !primaryFolder.busy && !primaryFolder.location.length ? JSON.parse(
                                                                                   primaryFolder.savedTabs(
                                                                                       ) || "null") :
                                                                               null;
@@ -1183,7 +1178,10 @@ ApplicationWindow {
                         };
                 });
         }
-        primaryFolder.startInitialListing();
+        if (workspace)
+            primaryFolder.openDirectory(workspace.paths[workspace.active]);
+        else
+            primaryFolder.startInitialListing();
         const initial = saved && jumpLists[activeTab]?.layout;
         if (initial)
             startupTabView = {
@@ -1192,9 +1190,10 @@ ApplicationWindow {
                 mode: initial.mode,
                 zoom: initial.zoom
             };
-        panelDivider.percent = primaryFolder.primaryPercent();
+        panelDivider.percent = workspace ? workspace.percent : primaryFolder.primaryPercent();
         placesDivider.preferredBase = primaryFolder.placesWidth();
-        secondaryLocation = primaryFolder.splitFolder();
+        workspacePicker.pending = workspace;
+        secondaryLocation = workspace ? workspace.split : primaryFolder.splitFolder();
         if (secondaryLocation.length) {
             restoringSplit = true;
             splitOpen = true;
@@ -1702,6 +1701,10 @@ ApplicationWindow {
                                 }
                                 ApplicationCommand {
                                     actionId: "restoreTab"
+                                }
+                                ApplicationCommand {
+                                    objectName: "workspaceCommand"
+                                    actionId: "workspaces"
                                 }
                             }
                             HicsMenu {
@@ -6100,12 +6103,16 @@ ApplicationWindow {
                                 refreshVolumeSpace();
                             if (!busy && window.restoringSplit) {
                                 window.restoringSplit = false;
+                                if (workspacePicker.pending)
+                                    Qt.callLater(workspacePicker.applyRight);
                                 if (!error.length && window.splitOpen)
                                     window.saveSplit();
                             }
                         }
                         Component.onCompleted: {
-                            if (window.restoringSplit)
+                            if (window.restoringSplit && workspacePicker.pending)
+                                openDirectory(window.secondaryLocation);
+                            else if (window.restoringSplit)
                                 restoreDirectory(window.secondaryLocation);
                             else if (window.secondaryLocation.length)
                                 openDirectory(canonicalLocation(window.secondaryLocation));
@@ -8021,6 +8028,7 @@ ApplicationWindow {
                     qsTr("Open selected folder in new tab"), Format.displayName(
                         window.describeTab(tabTarget).parts[0])) : qsTr("Open selected folder in new tab"),
                 "folder", ["Ctrl+Enter"], tabTargetReason, () => window.openSelectedInNewTab()),
+            action("workspaces", qsTr("Workspaces"), "folder", [], busy, () => workspacePicker.open()),
             action("newTab", qsTr("New tab here"), "add", ["Ctrl+T"], window.tabBlockReason,
                    () => window.openNewTab(activeFileView.activeLocation)),
             action("createLink", qsTr("Create symbolic link here"), "link", ["Ctrl+Alt+L"],
@@ -8746,5 +8754,50 @@ ApplicationWindow {
         onArchive: sources => tarDialog.prepare(false, false, sources)
         host: window
         archiveAvailable: !tarDialog.running && !extraction.running && !window.folder.volumeReadOnly
+    }
+    WorkspaceDialog {
+        id: workspacePicker
+        property var pending: null
+        function tabViews() {
+            return tabLocations.map((_, i) => {
+                if (i === activeTab)
+                    return [view.mode, Theme.tabZoomCodes[view.zoomLevel]];
+                const layout = jumpLists[i]?.layout;
+                return layout ? [layout.mode, Theme.tabZoomCodes[layout.zoom]] : null;
+            });
+        }
+        function applyRight() {
+            const saved = pending;
+            pending = null;
+            const right = secondaryLoader.item?.fileView;
+            if (!saved || !right || !window.splitOpen)
+                return;
+            const model = right.directoryModel;
+            if (model.canonicalLocation(model.location) !== saved.split || model.error.length)
+                return;
+            right.appliedLocation = model.location;
+            right.mode = saved.right[0];
+            right.zoomLevel = Theme.tabZoomCodes.indexOf(saved.right[1]);
+            if (saved.secondary && !window.anyModalOpen)
+                right.forceActiveFocus();
+        }
+        model: primaryFolder
+        bridge: shellBridge
+        snapshot: () => {
+            const right = window.splitOpen ? secondaryLoader.item?.fileView : null;
+            if (primaryFolder.busy || primaryFolder.error.length || window.previewReturnTab >= 0 ||
+                    (window.splitOpen && (!right || right.activeDirectoryModel.busy ||
+                                         right.activeDirectoryModel.error.length)))
+                return "";
+            return JSON.stringify({
+                active: window.activeTab,
+                paths: window.tabLocations,
+                views: workspacePicker.tabViews(),
+                split: right ? right.activeLocation : "",
+                secondary: !!right && window.secondaryActive,
+                right: right ? [right.mode, Theme.tabZoomCodes[right.zoomLevel]] : null,
+                percent: panelDivider.percent
+            });
+        }
     }
 }

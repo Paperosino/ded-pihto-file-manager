@@ -85,6 +85,7 @@ Hics.Files 1.0 ToolbarButton qml
 Hics.Files 1.0 TrashModel rust
 Hics.Files 1.0 TrashPanel qml
 Hics.Files 1.0 ViewportImage qml
+Hics.Files 1.0 WorkspaceDialog qml
 Hics.Native QT_VERSION_MAJOR.QT_VERSION_MINOR BatchRenameModel cpp
 Hics.Native QT_VERSION_MAJOR.QT_VERSION_MINOR FilenamePastePolicy cpp
 Hics.Native QT_VERSION_MAJOR.QT_VERSION_MINOR MenuControl cpp

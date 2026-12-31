@@ -2898,6 +2898,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <extracomment>%1 is the number of references in the collection.</extracomment>
             <translation>Temporary collection (%1)</translation>
         </message>
+        <message>
+            <source>Workspaces</source>
+            <translation>Workspaces</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -8952,6 +8956,41 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Could not add the dropped files.</source>
             <translation>Could not add the dropped files.</translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkspaceDialog</name>
+        <message>
+            <source>Workspaces</source>
+            <translation>Workspaces</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Save the current tabs, panes and views. Open a saved workspace in a separate window.</source>
+            <translation>Save the current tabs, panes and views. Open a saved workspace in a separate window.</translation>
+        </message>
+        <message>
+            <source>Workspace name</source>
+            <translation>Workspace name</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>Choose another name.</source>
+            <translation>Choose another name.</translation>
+        </message>
+        <message>
+            <source>Could not start a new window.</source>
+            <translation>Could not start a new window.</translation>
+        </message>
+        <message>
+            <source>Could not read or save workspaces. Check the name and current locations.</source>
+            <translation>Could not read or save workspaces. Check the name and current locations.</translation>
         </message>
     </context>
 </TS>

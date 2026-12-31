@@ -1,5 +1,5 @@
 {
-  "version": "1.14.0",
+  "version": "1.15.0",
   "types": {
     "AccessibilityHost": [
       "1 forceLayout() var",
@@ -2236,6 +2236,17 @@
       "base Image",
       "property inViewport bool Required",
       "property thumbnailSource url Required"
+    ],
+    "WorkspaceDialog": [
+      "1 request(var,var) var",
+      "1 save() var",
+      "base Dialog",
+      "property bridge var Required",
+      "property issue string",
+      "property model var Required",
+      "property names var",
+      "property snapshot var Required",
+      "property waiting bool"
     ]
   }
 }

@@ -55,6 +55,7 @@ CollectionDialog 1.0 CollectionDialog.qml
 ColumnsView 1.0 ColumnsView.qml
 GalleryView 1.0 GalleryView.qml
 ViewportImage 1.0 ViewportImage.qml
+WorkspaceDialog 1.0 WorkspaceDialog.qml
 PlacesSidebar 1.0 PlacesSidebar.qml
 BookmarkEditor 1.0 BookmarkEditor.qml
 

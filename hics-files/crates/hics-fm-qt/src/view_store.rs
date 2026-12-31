@@ -18,6 +18,7 @@ use opaque::{Fragment, JsonObject, object, raw_object};
 use tab_views::validated_views;
 
 pub(crate) mod pinned;
+pub(crate) mod workspaces;
 
 pub(crate) const USER_DIRS: [(&str, &[u8]); 8] = [
     ("XDG_DESKTOP_DIR", b"Desktop"),
@@ -89,6 +90,7 @@ struct Session {
 }
 
 struct RuntimeStore {
+    workspace: String,
     missing_at_load: bool,
     session: Session,
     views: hics_fm_core::ViewStore,
@@ -152,7 +154,13 @@ impl RuntimeStore {
         let mut views = hics_fm_core::ViewStore::default();
         // The resolver produces at most nine distinct keys; the production limit is 5000.
         views.set_important_paths(protected.iter().cloned());
-        Self { views, protected, session: Session::default(), missing_at_load: false }
+        Self {
+            workspace: String::new(),
+            views,
+            protected,
+            session: Session::default(),
+            missing_at_load: false,
+        }
     }
     fn install(self, slot: &std::sync::OnceLock<std::sync::Mutex<Self>>) -> io::Result<()> {
         // On first startup, publish the worker's store directly. Constructing the
@@ -596,9 +604,8 @@ pub(crate) fn is_important_uri(uri: &hics_fm_core::Uri) -> bool {
         .contains(&key)
 }
 
-fn read_store() -> io::Result<RuntimeStore> {
-    read_store_at(views_path(), read_important_places()?)
-}
+pub(crate) use workspaces::initial_workspace;
+use workspaces::read_store;
 
 fn read_store_at(
     path: Option<PathBuf>,

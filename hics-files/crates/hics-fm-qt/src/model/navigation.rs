@@ -64,6 +64,31 @@ impl qobject::FolderModel {
         }
     }
 
+    pub fn initial_workspace(&self) -> QString {
+        QString::from(crate::view_store::initial_workspace())
+    }
+    pub fn manage_workspaces(self: Pin<&mut Self>, name: &QString, layout: &QString) {
+        let Some(runtime) = crate::runtime_handle() else {
+            self.workspaces_ready(&QString::default());
+            return;
+        };
+        let qt = self.qt_thread();
+        let name = name.to_string();
+        let text = layout.to_string();
+        runtime.spawn(async move {
+            let result = tokio::task::spawn_blocking(move || {
+                crate::view_store::workspaces::manage(&name, &text)
+            })
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or_default();
+            crate::delivery(qt.queue(move |model| {
+                crate::require_gui_thread();
+                model.workspaces_ready(&QString::from(result));
+            }));
+        });
+    }
     pub fn saved_tabs(&self) -> QString {
         QString::from(crate::view_store::tabs_json())
     }

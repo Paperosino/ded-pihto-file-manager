@@ -2923,6 +2923,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <extracomment>%1 is the number of references in the collection.</extracomment>
             <translation>Временная подборка (%1)</translation>
         </message>
+        <message>
+            <source>Workspaces</source>
+            <translation>Рабочие наборы</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -8999,6 +9003,41 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Could not add the dropped files.</source>
             <translation>Не удалось добавить перетащенные файлы.</translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkspaceDialog</name>
+        <message>
+            <source>Workspaces</source>
+            <translation>Рабочие наборы</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Save the current tabs, panes and views. Open a saved workspace in a separate window.</source>
+            <translation>Сохраните вкладки, панели и виды. Набор откроется в отдельном окне.</translation>
+        </message>
+        <message>
+            <source>Workspace name</source>
+            <translation>Имя набора</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
+        </message>
+        <message>
+            <source>Choose another name.</source>
+            <translation>Выберите другое имя.</translation>
+        </message>
+        <message>
+            <source>Could not start a new window.</source>
+            <translation>Не удалось открыть новое окно.</translation>
+        </message>
+        <message>
+            <source>Could not read or save workspaces. Check the name and current locations.</source>
+            <translation>Не удалось прочитать или сохранить наборы. Проверьте имя и текущие папки.</translation>
         </message>
     </context>
 </TS>

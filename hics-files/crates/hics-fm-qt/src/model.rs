@@ -360,6 +360,12 @@ pub(crate) mod qobject {
         #[cxx_name = "primaryFolderUri"]
         fn primary_folder_uri(self: &FolderModel) -> QString;
         #[qinvokable]
+        #[cxx_name = "initialWorkspace"]
+        fn initial_workspace(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "manageWorkspaces"]
+        fn manage_workspaces(self: Pin<&mut FolderModel>, name: &QString, layout: &QString);
+        #[qinvokable]
         #[cxx_name = "savedTabs"]
         fn saved_tabs(self: &FolderModel) -> QString;
         #[qinvokable]
@@ -818,6 +824,9 @@ pub(crate) mod qobject {
             source_uri: &QString,
             target_uri: &QString,
         );
+        #[qsignal]
+        #[cxx_name = "workspacesReady"]
+        fn workspaces_ready(self: Pin<&mut FolderModel>, names: &QString);
         #[qsignal]
         #[cxx_name = "directoryCreated"]
         fn directory_created(self: Pin<&mut FolderModel>, row: i32);

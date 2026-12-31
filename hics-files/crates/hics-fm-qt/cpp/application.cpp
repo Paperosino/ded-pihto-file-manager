@@ -201,16 +201,28 @@ static QString next_window_file() {
     return QStringLiteral("views-%1.json").arg(QUuid::createUuid().toString(QUuid::Id128));
 }
 
-static bool spawn_window(const QStringList& args, const QString& session_file) {
+static bool spawn_window(const QStringList& args, const QString& session_file,
+                         const QString& workspace = {}) {
     QProcess child;
     child.setProgram(QCoreApplication::applicationFilePath());
     child.setArguments(args);
     if (!session_file.isEmpty()) {
         auto environment = QProcessEnvironment::systemEnvironment();
         environment.insert(QStringLiteral("HICS_FM_VIEW_STORE_FILE"), session_file);
+        environment.remove(QStringLiteral("HICS_FM_WORKSPACE_NAME"));
+        environment.remove(QStringLiteral("HICS_FM_WORKSPACE_WINDOW"));
+        if (!workspace.isEmpty()) {
+            environment.insert(QStringLiteral("HICS_FM_WORKSPACE_NAME"), workspace);
+            environment.insert(QStringLiteral("HICS_FM_WORKSPACE_WINDOW"), session_file);
+        }
         child.setProcessEnvironment(environment);
     }
     return child.startDetached();
+}
+
+bool ShellBridge::openWorkspace(const QString& name) {
+    if (name.isEmpty() || name.toUtf8().size() > 256 || name.contains(QChar::Null)) return false;
+    return spawn_window({QStringLiteral("--new-window")}, next_window_file(), name);
 }
 
 bool ShellBridge::openNewWindow(const QString& uri) {

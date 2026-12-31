@@ -2923,6 +2923,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <extracomment>%1 is the number of references in the collection.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ţémṕóŕáŕý ĉóĺĺéĉţíóń (%1)········</translation>
         </message>
+        <message>
+            <source>Workspaces</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵóŕķšṕáĉéš···</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -8999,6 +9003,41 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Could not add the dropped files.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ áđđ ţĥé đŕóṕṕéđ ƒíĺéš.···········</translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkspaceDialog</name>
+        <message>
+            <source>Workspaces</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵóŕķšṕáĉéš···</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Save the current tabs, panes and views. Open a saved workspace in a separate window.</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé ţĥé ĉúŕŕéńţ ţáƀš, ṕáńéš áńđ ṽíéŵš. Óṕéń á šáṽéđ ŵóŕķšṕáĉé íń á šéṕáŕáţé ŵíńđóŵ.·····························</translation>
+        </message>
+        <message>
+            <source>Workspace name</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵóŕķšṕáĉé ńámé····</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
+        </message>
+        <message>
+            <source>Choose another name.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé áńóţĥéŕ ńámé.·······</translation>
+        </message>
+        <message>
+            <source>Could not start a new window.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šţáŕţ á ńéŵ ŵíńđóŵ.··········</translation>
+        </message>
+        <message>
+            <source>Could not read or save workspaces. Check the name and current locations.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéáđ óŕ šáṽé ŵóŕķšṕáĉéš. Ĉĥéĉķ ţĥé ńámé áńđ ĉúŕŕéńţ ĺóĉáţíóńš.·························</translation>
         </message>
     </context>
 </TS>

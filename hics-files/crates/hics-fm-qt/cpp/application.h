@@ -58,6 +58,7 @@ public:
     explicit ShellBridge(QObject* parent = nullptr) : QObject(parent) {}
     Q_INVOKABLE QQmlComponent* terminalPanel();
     Q_INVOKABLE bool showInTerminal(const QString& directory);
+    Q_INVOKABLE bool openWorkspace(const QString& name);
     Q_INVOKABLE bool openNewWindow(const QString& uri);
     Q_INVOKABLE bool openSpatialFolder(const QString& uri);
     Q_INVOKABLE int restoreExtraWindows();
