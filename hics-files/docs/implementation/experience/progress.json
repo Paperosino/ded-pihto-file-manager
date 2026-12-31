@@ -50,7 +50,7 @@
   {"id": "G10", "priority": "P1", "status": "met", "sha": "d4473d84ccd5a07610beb80448e145c7b6a4bde1", "evidence": "footer-selection-size.md"},
   {"id": "G11", "priority": "P0", "status": "met", "sha": "ca36235fae5ecad06809b6aadda20e0164fb5e8a", "evidence": "return-drop.md"},
   {"id": "G12", "priority": "P0", "status": "met", "sha": "be4c21497e22b2a57864d016639132839b5bda60", "evidence": "safe-removal.md"},
-  {"id": "A01", "priority": "P0", "status": "unassessed"},
+  {"id": "A01", "priority": "P0", "status": "met", "sha": "98756b84ad0e5ba131e8abb6194de6f94818bb33", "evidence": "smart-folders.md"},
   {"id": "A02", "priority": "P0", "status": "unassessed"},
   {"id": "A03", "priority": "P0", "status": "unassessed"},
   {"id": "A04", "priority": "P1", "status": "unassessed"},
