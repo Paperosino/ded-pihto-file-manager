@@ -7546,14 +7546,29 @@ Details: %2</source>
             <source>Exclude conflicting items</source>
             <translation>Исключить конфликтующие объекты</translation>
         </message>
-        <message numerus="yes">
-            <source>%Ln items · %1 unchanged · %2 conflicts</source>
-            <extracomment>%Ln counts all rename candidates, %1 unchanged names and %2 conflicts.</extracomment>
-            <translation>
-                <numerusform>Объектов: %Ln · без изменений: %1 · конфликтов: %2</numerusform>
-                <numerusform>Объектов: %Ln · без изменений: %1 · конфликтов: %2</numerusform>
-                <numerusform>Объектов: %Ln · без изменений: %1 · конфликтов: %2</numerusform>
-            </translation>
+        <message>
+            <source>All: %1</source>
+            <extracomment>%1 is the total number of preview rows.</extracomment>
+            <translation>Все: %1</translation>
+        </message>
+        <message>
+            <source>Errors: %1</source>
+            <extracomment>%1 counts invalid rename results.</extracomment>
+            <translation>Ошибки: %1</translation>
+        </message>
+        <message>
+            <source>Conflicts: %1</source>
+            <extracomment>%1 counts conflicting targets including excluded rows.</extracomment>
+            <translation>Конфликты: %1</translation>
+        </message>
+        <message>
+            <source>Unchanged: %1</source>
+            <extracomment>%1 counts names that remain unchanged.</extracomment>
+            <translation>Без изменений: %1</translation>
+        </message>
+        <message>
+            <source>Next problem</source>
+            <translation>Следующая проблема</translation>
         </message>
         <message>
             <source>All renames were undone.</source>

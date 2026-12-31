@@ -7546,14 +7546,29 @@ Details: %2</source>
             <source>Exclude conflicting items</source>
             <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé ĉóńƒĺíĉţíńĝ íţémš········</translation>
         </message>
-        <message numerus="yes">
-            <source>%Ln items · %1 unchanged · %2 conflicts</source>
-            <extracomment>%Ln counts all rename candidates, %1 unchanged names and %2 conflicts.</extracomment>
-            <translation>
-                <numerusform>Ĥíĉš Fíĺéš: %Ln íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %Ln íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %Ln íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
-            </translation>
+        <message>
+            <source>All: %1</source>
+            <extracomment>%1 is the total number of preview rows.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ: %1··</translation>
+        </message>
+        <message>
+            <source>Errors: %1</source>
+            <extracomment>%1 counts invalid rename results.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Éŕŕóŕš: %1···</translation>
+        </message>
+        <message>
+            <source>Conflicts: %1</source>
+            <extracomment>%1 counts conflicting targets including excluded rows.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţš: %1····</translation>
+        </message>
+        <message>
+            <source>Unchanged: %1</source>
+            <extracomment>%1 counts names that remain unchanged.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úńĉĥáńĝéđ: %1····</translation>
+        </message>
+        <message>
+            <source>Next problem</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ ṕŕóƀĺém····</translation>
         </message>
         <message>
             <source>All renames were undone.</source>

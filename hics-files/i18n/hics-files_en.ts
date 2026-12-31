@@ -7501,13 +7501,29 @@ Details: %2</translation>
             <source>Exclude conflicting items</source>
             <translation>Exclude conflicting items</translation>
         </message>
-        <message numerus="yes">
-            <source>%Ln items · %1 unchanged · %2 conflicts</source>
-            <extracomment>%Ln counts all rename candidates, %1 unchanged names and %2 conflicts.</extracomment>
-            <translation>
-                <numerusform>%Ln item · %1 unchanged · Conflicts: %2</numerusform>
-                <numerusform>%Ln items · %1 unchanged · Conflicts: %2</numerusform>
-            </translation>
+        <message>
+            <source>All: %1</source>
+            <extracomment>%1 is the total number of preview rows.</extracomment>
+            <translation>All: %1</translation>
+        </message>
+        <message>
+            <source>Errors: %1</source>
+            <extracomment>%1 counts invalid rename results.</extracomment>
+            <translation>Errors: %1</translation>
+        </message>
+        <message>
+            <source>Conflicts: %1</source>
+            <extracomment>%1 counts conflicting targets including excluded rows.</extracomment>
+            <translation>Conflicts: %1</translation>
+        </message>
+        <message>
+            <source>Unchanged: %1</source>
+            <extracomment>%1 counts names that remain unchanged.</extracomment>
+            <translation>Unchanged: %1</translation>
+        </message>
+        <message>
+            <source>Next problem</source>
+            <translation>Next problem</translation>
         </message>
         <message>
             <source>All renames were undone.</source>

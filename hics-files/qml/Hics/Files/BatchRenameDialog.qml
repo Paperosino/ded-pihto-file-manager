@@ -36,6 +36,39 @@ Dialog {
                                                                                    false)
     readonly property var report: renameModel.operationReport
     readonly property var rows: report.rows || []
+    // Project the frozen preview only. Never feed a filtered subset back to preview/apply.
+    property string rowFilter: ""
+    property int problemIndex: -1
+    readonly property var errorRows: rows.filter(entry => entry.verdict === "Error")
+    readonly property var conflictRows: rows.filter(entry => entry.verdict === "Conflict" ||
+                                                    entry.verdict === "Excluded")
+    readonly property var unchangedRows: rows.filter(entry => entry.verdict === "Unchanged")
+    readonly property var visibleRows: rowFilter === "Error" ? errorRows : rowFilter === "Conflict"
+                                       ? conflictRows : rowFilter === "Unchanged" ? unchangedRows : rows
+    onRowsChanged: resetProjection("")
+    function resetProjection(filter) {
+        rowFilter = filter;
+        problemIndex = -1;
+        page = 0;
+        if (preview)
+            preview.positionViewAtBeginning();
+    }
+    function nextProblem() {
+        if (rowFilter === "Unchanged")
+            resetProjection("");
+        const list = visibleRows;
+        const start = problemIndex >= 0 ? problemIndex + 1 : page * 200;
+        for (let offset = 0; offset < list.length; ++offset) {
+            const index = (start + offset) % list.length;
+            if (["Conflict", "Error", "Excluded"].includes(list[index].verdict)) {
+                page = Math.floor(index / 200);
+                problemIndex = index;
+                preview.currentIndex = index % 200;
+                preview.positionViewAtIndex(preview.currentIndex, ListView.Contain);
+                return;
+            }
+        }
+    }
     readonly property bool canSubmit: !initializing && !composing && !renameModel.busy &&
                                       !writingPreset && renameModel.canApply && !!sourceOwner
                                       && sourceOwner.writableLocation
@@ -572,16 +605,56 @@ Dialog {
             busy: dialog.pasteBusy
             failed: dialog.pasteFailed
         }
-        Label {
+        GridLayout {
             Layout.fillWidth: true
-            //: %Ln counts all rename candidates, %1 unchanged names and %2 conflicts.
-            text: qsTr("%Ln items · %1 unchanged · %2 conflicts", "", Number(dialog.report.total
-                                                                             || 0) || 0).arg(
-                      Format.number(dialog.report.unchanged || 0)).arg(Format.number(
-                                                                           dialog.report.conflicts
-                                                                           || 0))
-            color: Theme.mOnSurfaceVariant
-            wrapMode: Text.Wrap
+            columns: dialog.availableWidth < Theme.scaled(680) ? 2 : 5
+            columnSpacing: Theme.spaceXS
+            rowSpacing: Theme.spaceXS
+            component PreviewFilter: ToolbarButton {
+                required property string filter
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                checked: dialog.rowFilter === filter
+                wrapText: true
+                onClicked: dialog.resetProjection(checked ? "" : filter)
+            }
+            PreviewFilter {
+                objectName: "batchFilterAll"
+                filter: ""
+                //: %1 is the total number of preview rows.
+                text: qsTr("All: %1").arg(Format.number(dialog.rows.length))
+            }
+            PreviewFilter {
+                objectName: "batchFilterErrors"
+                filter: "Error"
+                enabled: dialog.errorRows.length > 0
+                //: %1 counts invalid rename results.
+                text: qsTr("Errors: %1").arg(Format.number(dialog.errorRows.length))
+            }
+            PreviewFilter {
+                objectName: "batchFilterConflicts"
+                filter: "Conflict"
+                enabled: dialog.conflictRows.length > 0
+                //: %1 counts conflicting targets including excluded rows.
+                text: qsTr("Conflicts: %1").arg(Format.number(dialog.conflictRows.length))
+            }
+            PreviewFilter {
+                objectName: "batchFilterUnchanged"
+                filter: "Unchanged"
+                enabled: dialog.unchangedRows.length > 0
+                //: %1 counts names that remain unchanged.
+                text: qsTr("Unchanged: %1").arg(Format.number(dialog.unchangedRows.length))
+            }
+            ToolbarButton {
+                objectName: "batchNextProblem"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.columnSpan: parent.columns === 2 ? 2 : 1
+                wrapText: true
+                text: qsTr("Next problem")
+                enabled: dialog.errorRows.length + dialog.conflictRows.length > 0
+                onClicked: dialog.nextProblem()
+            }
         }
         Label {
             Layout.fillWidth: true
@@ -608,10 +681,13 @@ Dialog {
             Layout.minimumHeight: Theme.scaled(80)
             clip: true
             reuseItems: true
-            model: dialog.rows.slice(dialog.page * 200, (dialog.page + 1) * 200)
+            model: dialog.visibleRows.slice(dialog.page * 200, (dialog.page + 1) * 200)
             ScrollBar.vertical: ScrollBar {}
             delegate: Rectangle {
                 required property var modelData
+                required property int index
+                border.width: dialog.problemIndex === dialog.page * 200 + index ? Theme.focusStrokeWidth : 0
+                border.color: Theme.focusRingColor
                 width: preview.width
                 height: row.implicitHeight + Theme.spaceM * 2
                 color: modelData.verdict === "Conflict" || modelData.verdict === "Error"
@@ -656,11 +732,12 @@ Dialog {
             }
         }
         RowLayout {
-            visible: dialog.rows.length > 200
+            visible: dialog.visibleRows.length > 200
             Layout.fillWidth: true
             ActionButton {
                 onClicked: {
                     --dialog.page;
+                    dialog.problemIndex = -1;
                     preview.positionViewAtBeginning();
                 }
                 text: qsTr("Previous")
@@ -668,7 +745,7 @@ Dialog {
             }
             //: %1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.
             Label {
-                text: qsTr("Page %1 of %Ln", "", Number(Math.ceil(dialog.rows.length / 200))
+                text: qsTr("Page %1 of %Ln", "", Number(Math.ceil(dialog.visibleRows.length / 200))
                            || 0).arg(Format.number(dialog.page + 1))
                 color: Theme.mOnSurfaceVariant
                 Layout.fillWidth: true
@@ -677,10 +754,11 @@ Dialog {
             ActionButton {
                 onClicked: {
                     ++dialog.page;
+                    dialog.problemIndex = -1;
                     preview.positionViewAtBeginning();
                 }
                 text: qsTr("Next")
-                enabled: (dialog.page + 1) * 200 < dialog.rows.length
+                enabled: (dialog.page + 1) * 200 < dialog.visibleRows.length
             }
         }
         RowLayout {
