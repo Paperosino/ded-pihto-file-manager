@@ -13,14 +13,14 @@ ApplicationWindow {
     property bool expanded: false
 
     MotionScalar {
-        id: channel
+        id: spring
         objectName: "channel"
         target: lab.expanded ? 1 : 0
     }
 
     MotionHost {
         anchors.fill: parent
-        Component.onCompleted: track(channel)
+        Component.onCompleted: track(spring)
     }
 
     Column {
@@ -33,21 +33,28 @@ ApplicationWindow {
             font.bold: true
         }
         Rectangle {
+            id: trackArea
             width: parent.width
             height: 120
             radius: 24
             color: lab.palette.alternateBase
             Rectangle {
+                id: marker
                 width: 72
                 height: 72
                 radius: 24
                 anchors.verticalCenter: parent.verticalCenter
-                x: 16 + (parent.width - width - 32) * channel.value
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                transform: MotionOffset {
+                    channel: spring
+                    travel: Qt.point(trackArea.width - marker.width - 32, 0)
+                }
                 color: lab.palette.highlight
             }
         }
         Label {
-            text: "x   " + channel.value.toFixed(4) + "      v   " + channel.velocity.toFixed(4)
+            text: "x   " + spring.value.toFixed(4) + "      v   " + spring.velocity.toFixed(4)
             font.family: "monospace"
         }
         Button {
