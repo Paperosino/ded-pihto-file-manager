@@ -58,7 +58,7 @@
   {"id": "A06", "priority": "P1", "status": "met", "sha": "2616fe5dc2cdff86c54c94e11f117695c9ca2c07", "evidence": "search-conditions.md"},
   {"id": "A07", "priority": "P1", "status": "met", "sha": "413f35d2a159be68e9d1f60e69beaedbaa2b6304", "evidence": "search-coverage.md"},
   {"id": "A08", "priority": "P1", "status": "met", "sha": "3f775cf8763f8c5cd184693f401cfc06b77357f2", "evidence": "named-selections.md"},
-  {"id": "A09", "priority": "P2", "status": "unassessed"},
+  {"id": "A09", "priority": "P2", "status": "met", "sha": "167e97944f8257f0acc0ef8ac33cb9b0dd139cf6", "evidence": "group-transfer.md"},
   {"id": "A10", "priority": "P2", "status": "unassessed"},
   {"id": "A11", "priority": "P2", "status": "unassessed"},
   {"id": "A12", "priority": "P2", "status": "unassessed"},
