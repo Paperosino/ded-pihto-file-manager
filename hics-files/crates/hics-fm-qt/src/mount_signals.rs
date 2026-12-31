@@ -141,6 +141,8 @@ where
 async fn monitor_bus() {
     let Ok(bus) = Connection::system().await else { return };
     let Ok(mut stream) = listen(&bus).await else { return };
+    // Close the gap between the initial Places snapshot and signal registration.
+    hics_fm_vfs::mounts::invalidate();
     let (requests, queue) = mpsc::channel(32);
     let watch = async move {
         while let Some(message) = receive(&mut stream).await {

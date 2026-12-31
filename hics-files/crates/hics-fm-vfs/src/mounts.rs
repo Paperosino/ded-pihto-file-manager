@@ -415,10 +415,19 @@ pub fn install_mount_watch(install: MountWatch) {
 pub fn install_reader(reader: Reader) {
     NATIVE.get_or_init(|| reader);
 }
+static CHANGES: std::sync::LazyLock<tokio::sync::watch::Sender<()>> =
+    std::sync::LazyLock::new(|| tokio::sync::watch::channel(()).0);
+
+/// Coalesced namespace and device notifications. Subscribe before taking a snapshot.
+pub fn changes() -> tokio::sync::watch::Receiver<()> {
+    CHANGES.subscribe()
+}
+
 /// Invalidate without blocking the D-Bus dispatcher on filesystem access.
 pub fn invalidate() {
     discard_observations();
     EPOCH.fetch_add(1, std::sync::atomic::Ordering::Release);
+    CHANGES.send_replace(());
 }
 // These IDs are reusable. A failed reload must not keep an old mount's
 // failure attached to its successor until the next successful snapshot.

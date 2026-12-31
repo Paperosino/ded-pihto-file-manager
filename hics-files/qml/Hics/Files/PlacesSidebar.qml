@@ -133,6 +133,8 @@ Rectangle {
         return row.icon;
     }
     function sectionBit(group) {
+        if (group === "devices")
+            return 16;
         return group === "tags" ? 8 : group === "places" ? 1 : group === "bookmarks" ? 2 : 4;
     }
     function collapsed(group) {
@@ -179,6 +181,23 @@ Rectangle {
             if (!collapsed(group))
                 desired.push(...hits);
         }
+        const volumes = JSON.parse(places.volumes || "[]");
+        const labels = new Map();
+        for (const volume of volumes)
+            labels.set(volume.label, (labels.get(volume.label) || 0) + 1);
+        appendGroup("devices", qsTr("Devices"), volumes.map(volume => ({
+            id: "volume/" + volume.id,
+            group: "devices",
+            kind: "volume",
+            label: labels.get(volume.label) > 1 ? volume.label + " · " + Format.displayPath(volume.path)
+                                                 : volume.label,
+            icon: "storage",
+            uri: volume.uri,
+            available: true,
+            badge: "",
+            bookmarkId: "",
+            bookmarkIndex: -1
+        })));
         appendGroup("recent", qsTr("Recent"), [
                         {
                             id: "recent/action",
@@ -360,6 +379,10 @@ Rectangle {
             sidebar.readTags();
         }
         function onCollapsedChanged() {
+            sidebar.cancelReorder();
+            sidebar.reconcile();
+        }
+        function onVolumesChanged() {
             sidebar.cancelReorder();
             sidebar.reconcile();
         }
@@ -1016,7 +1039,7 @@ Rectangle {
                                                                       + destination.model.id
                     anchors.fill: parent
                     text: sidebar.labelFor(destination.record)
-                    wrapText: destination.model.kind === "tagStatus"
+                    wrapText: destination.model.kind === "tagStatus" || destination.model.kind === "volume"
                     //: %1 identifies the unavailable item for assistive technology.
                     toolTipText: !destination.model.uri.length ? text : destination.model.available
                                                                  ? destination.model.uri : qsTr(
@@ -1061,8 +1084,8 @@ Rectangle {
                             verticalAlignment: Text.AlignVCenter
                         }
                         MaterialIcon {
-                            visible: !destination.model.available
-                            symbol: "warning"
+                            visible: !destination.model.available || destination.model.kind === "volume"
+                            symbol: destination.model.available ? "folder_open" : "warning"
                             color: Theme.mOnSurfaceVariant
                         }
                     }

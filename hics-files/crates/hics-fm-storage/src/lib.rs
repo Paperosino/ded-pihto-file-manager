@@ -388,7 +388,23 @@ fn same_device(current: &Value, request: &Value) -> bool {
         .iter()
         .all(|field| current.get(*field) == request.get(*field))
 }
+/// Mounted user volumes without opening mountpoints or querying capacity.
+///
+/// # Errors
+/// Returns the discovery error if UDisks is unavailable or malformed.
+pub fn mounted_places(cancel: &Cancellable) -> Result<String> {
+    let bus = gio::bus_get_sync(gio::BusType::System, Some(cancel))
+        .map_err(|_| StorageError::Unavailable)?;
+    let objects = managed_objects(&bus, SERVICE, cancel)?;
+    let rows = collect_volumes(&objects, false)?;
+    serde_json::to_string(&rows).map_err(|_| StorageError::Device)
+}
+
 fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
+    collect_volumes(objects, true)
+}
+
+fn collect_volumes(objects: &Objects, details: bool) -> Result<Vec<Value>> {
     let mut rows = Vec::new();
     let mut ejectable = std::collections::BTreeSet::new();
     for (path, interfaces) in objects {
@@ -447,8 +463,17 @@ fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
         let path = mounts
             .first()
             .map(|b| Path::new(std::ffi::OsStr::from_bytes(b.strip_suffix(&[0]).unwrap_or(b))));
-        let uri = path.map(local).transpose()?.unwrap_or_default();
         let node = String::from_utf8_lossy(node.strip_suffix(&[0]).unwrap_or(&node));
+        if !details {
+            let Some(root) = path.filter(|p| p.is_absolute() && *p != Path::new("/")) else {
+                continue;
+            };
+            let uri = local(root)?;
+            rows.push(json!({"id":id.as_str(),"label":label.unwrap_or(&node),
+                "uri":uri,"path":root.to_str().unwrap_or(&uri)}));
+            continue;
+        }
+        let uri = path.map(local).transpose()?.unwrap_or_default();
         let drive = block.get("Drive").and_then(Variant::str).filter(|d| ejectable.contains(*d));
         let physical = block
             .get("Drive")
@@ -1029,6 +1054,38 @@ mod tests {
         b["uuid"] = json!("def");
         assert!(!same_device(&a, &b), "replaced volume accepted");
     }
+    #[test]
+    fn sidebar_discovery_uses_metadata_even_for_unreachable_mounts()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let mut objects = Objects::new();
+        for (i, root) in ["/media/A 1", "/media/B", "/", ""].into_iter().enumerate() {
+            let block = Props::from([
+                ("DeviceNumber".into(), 42u64.to_variant()),
+                ("Device".into(), b"/dev/mock\0".to_vec().to_variant()),
+                ("IdLabel".into(), "Twin".to_variant()),
+                ("HintIgnore".into(), false.to_variant()),
+                ("HintSystem".into(), false.to_variant()),
+            ]);
+            let points = if root.is_empty() { vec![] } else { vec![root.as_bytes().to_vec()] };
+            objects.insert(
+                ObjectPath::try_from(format!("/org/freedesktop/UDisks2/block_devices/test{i}"))?,
+                BTreeMap::from([
+                    (BLOCK.into(), block),
+                    (FS.into(), Props::from([("MountPoints".into(), points.to_variant())])),
+                ]),
+            );
+        }
+        let rows = collect_volumes(&objects, false)?;
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["label"], rows[1]["label"]);
+        assert_ne!(rows[0]["id"], rows[1]["id"]);
+        assert_eq!(rows[0]["uri"], "file:///media/A%201");
+        assert_eq!(rows[0]["path"], "/media/A 1");
+        assert_eq!(rows[1]["uri"], "file:///media/B");
+        assert_eq!(rows[0].get("freeBytes"), None);
+        Ok(())
+    }
+
     #[test]
     fn mounted_hidden_sibling_blocks_drive_ejection()
     -> std::result::Result<(), Box<dyn std::error::Error>> {

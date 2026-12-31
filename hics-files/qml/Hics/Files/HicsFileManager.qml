@@ -3304,6 +3304,11 @@ ApplicationWindow {
     }
     PlacesModel {
         id: placesModel
+        property var previousVolumes: []
+        property string missingVolume: ""
+        function containsLocation(root, uri) {
+            return root.length > 0 && (uri === root || uri.startsWith(root + "/"));
+        }
         function savedName(uri) {
             if (!uri || !uri.startsWith("search:///.hics-saved/"))
                 return "";
@@ -3320,6 +3325,17 @@ ApplicationWindow {
         readonly property bool tagHidden: !!window.activeFolder?.showHidden
         function refreshTags() {
             scanTags(tagFolder, tagHidden);
+        }
+        onVolumesChanged: {
+            const next = JSON.parse(volumes || "[]");
+            const removed = previousVolumes.find(v => containsLocation(v.uri, widePlaces.currentUri)
+                && !next.some(n => n.uri === v.uri));
+            if (removed)
+                missingVolume = removed.uri;
+            else if (next.some(n => n.uri === missingVolume))
+                missingVolume = "";
+            previousVolumes = next;
+            window.storageDialogRef?.revalidateMounts();
         }
         onTagFolderChanged: Qt.callLater(refreshTags)
         onTagHiddenChanged: if (tagFolder.length)
@@ -5311,6 +5327,16 @@ ApplicationWindow {
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
             Accessible.name: text
+        }
+        ToolbarButton {
+            onClicked: window.activeFolder.goHome()
+            objectName: "removedVolumeHome"
+            Layout.fillWidth: true
+            visible: placesModel.containsLocation(placesModel.missingVolume, widePlaces.currentUri)
+            enabled: !window.activeFolder.busy
+            text: qsTr("Volume disconnected. Open Home")
+            symbol: "home"
+            wrapText: true
         }
         Label {
             readonly property bool explained: !folder.count && ["missing", "denied", "timeout", "stale",

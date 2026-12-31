@@ -12,6 +12,7 @@ mod qobject {
         #[qml_element]
         #[qproperty(QString, import_result, cxx_name = "importResult", READ, NOTIFY)]
         #[qproperty(QString, entries, READ, NOTIFY)]
+        #[qproperty(QString, volumes, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
         #[qproperty(QString, watch_error, cxx_name = "watchError", READ, NOTIFY)]
         #[qproperty(QString, tag_snapshot, cxx_name = "tagSnapshot", READ, NOTIFY)]
@@ -78,6 +79,7 @@ use tokio_util::sync::CancellationToken;
 pub struct PlacesModelRust {
     import_result: QString,
     entries: QString,
+    volumes: QString,
     error: QString,
     watch_error: QString,
     tag_snapshot: QString,
@@ -119,6 +121,12 @@ impl qobject::PlacesModel {
             self.as_mut().entries_changed();
         }
     }
+    fn set_volumes(mut self: Pin<&mut Self>, value: QString) {
+        if self.rust().volumes != value {
+            self.as_mut().rust_mut().volumes = value;
+            self.as_mut().volumes_changed();
+        }
+    }
     fn set_error(mut self: Pin<&mut Self>, value: QString) {
         if self.rust().error != value {
             self.as_mut().rust_mut().error = value;
@@ -153,6 +161,34 @@ impl qobject::PlacesModel {
             self.as_mut().set_error(QString::from("runtime"));
             return;
         };
+        let devices = self.qt_thread();
+        let stop = token.child_token();
+        runtime.spawn(async move {
+            let mut changes = hics_fm_vfs::mounts::changes();
+            loop {
+                let cancel = hics_fm_storage::Cancellable::new();
+                let worker = cancel.clone();
+                let result = tokio::select! {
+                    () = stop.cancelled() => {
+                        hics_fm_storage::cancel(&cancel);
+                        return;
+                    }
+                    result = tokio::task::spawn_blocking(move || hics_fm_storage::mounted_places(&worker)) => result,
+                };
+                match result {
+                    Ok(Ok(rows)) => crate::delivery(devices.queue(move |mut model| {
+                        crate::require_gui_thread();
+                        model.as_mut().set_volumes(QString::from(&rows));
+                    })),
+                    Ok(Err(_)) => tracing::debug!(target:"hics_files", component="places", "volume discovery unavailable"),
+                    Err(error) => tracing::warn!(target:"hics_files", component="places", %error, "volume worker failed"),
+                }
+                tokio::select! {
+                    () = stop.cancelled() => return,
+                    result = changes.changed() => if result.is_err() { return; },
+                }
+            }
+        });
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = watch(token, || {
@@ -231,7 +267,7 @@ impl qobject::PlacesModel {
         });
     }
     fn toggle_section(self: Pin<&mut Self>, bit: i32) {
-        if self.rust().ready && matches!(bit, 1 | 2 | 4 | 8) {
+        if self.rust().ready && matches!(bit, 1 | 2 | 4 | 8 | 16) {
             self.request(None, Some(bit));
         }
     }
@@ -375,7 +411,7 @@ fn section_state(
     check: &dyn Fn() -> io::Result<()>,
 ) -> io::Result<i32> {
     let path = parent.with_file_name("places-sections");
-    if toggle.is_some_and(|bit| !matches!(bit, 1 | 2 | 4 | 8)) {
+    if toggle.is_some_and(|bit| !matches!(bit, 1 | 2 | 4 | 8 | 16)) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let edit = toggle.map(|_| bookmarks::Edit::begin(&path, 2)).transpose()?;
@@ -388,7 +424,7 @@ fn section_state(
         },
     };
     let mut bits = match data.as_deref() {
-        Some([1, v @ 0..=15]) => i32::from(*v),
+        Some([1, v @ 0..=31]) => i32::from(*v),
         None => 0,
         _ => return Err(io::ErrorKind::InvalidData.into()),
     };
@@ -643,6 +679,8 @@ fn section_state_is_bounded_and_never_redirects() -> io::Result<()> {
     let update = |bit| section_state(&path, bit, &|| Ok(()));
     assert_eq!(update(None)?, 0);
     assert_eq!(fs::read_dir(temp.path())?.count(), 0);
+    assert_eq!(update(Some(16))?, 16);
+    assert_eq!(update(Some(16))?, 0);
     assert_eq!(update(Some(8))?, 8);
     let cancelled = section_state(&path, Some(2), &|| Err(io::ErrorKind::Interrupted.into()));
     assert!(

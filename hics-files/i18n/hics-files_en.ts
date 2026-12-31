@@ -1497,6 +1497,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Volume disconnected. Open Home</source>
+            <translation>Volume disconnected. Open Home</translation>
+        </message>
+        <message>
             <source>Find in subfolders</source>
             <translation>Find in subfolders</translation>
         </message>
@@ -5664,6 +5668,10 @@ Details: %2</translation>
     </context>
     <context>
         <name>PlacesSidebar</name>
+        <message>
+            <source>Devices</source>
+            <translation>Devices</translation>
+        </message>
         <message>
             <source>Folder tags</source>
             <translation>Folder tags</translation>

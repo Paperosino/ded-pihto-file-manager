@@ -1510,6 +1510,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Volume disconnected. Open Home</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽóĺúmé đíšĉóńńéĉţéđ. Óṕéń Ĥómé··········</translation>
+        </message>
+        <message>
             <source>Find in subfolders</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíńđ íń šúƀƒóĺđéŕš······</translation>
         </message>
@@ -5699,6 +5703,10 @@ Details: %2</source>
     </context>
     <context>
         <name>PlacesSidebar</name>
+        <message>
+            <source>Devices</source>
+            <translation>Ĥíĉš Fíĺéš: Đéṽíĉéš··</translation>
+        </message>
         <message>
             <source>Folder tags</source>
             <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ţáĝš···</translation>
