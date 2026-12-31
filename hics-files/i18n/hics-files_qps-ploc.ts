@@ -2968,6 +2968,19 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <source>Cancel</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
         </message>
+        <message>
+            <source>Clear all</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ áĺĺ···</translation>
+        </message>
+        <message>
+            <source>The selection could not be verified. Select the files again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šéĺéĉţíóń ĉóúĺđ ńóţ ƀé ṽéŕíƒíéđ. Šéĺéĉţ ţĥé ƒíĺéš áĝáíń.·····················</translation>
+        </message>
+        <message>
+            <source>%1 (%2)</source>
+            <extracomment>%1 is the confirmation action, %2 is the number of selected files.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 (%2)··</translation>
+        </message>
     </context>
     <context>
         <name>MoveDialog</name>

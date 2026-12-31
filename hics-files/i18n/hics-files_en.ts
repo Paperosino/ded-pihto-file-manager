@@ -2943,6 +2943,19 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <source>Cancel</source>
             <translation>Cancel</translation>
         </message>
+        <message>
+            <source>Clear all</source>
+            <translation>Clear all</translation>
+        </message>
+        <message>
+            <source>The selection could not be verified. Select the files again.</source>
+            <translation>The selection could not be verified. Select the files again.</translation>
+        </message>
+        <message>
+            <source>%1 (%2)</source>
+            <extracomment>%1 is the confirmation action, %2 is the number of selected files.</extracomment>
+            <translation>%1 (%2)</translation>
+        </message>
     </context>
     <context>
         <name>MoveDialog</name>

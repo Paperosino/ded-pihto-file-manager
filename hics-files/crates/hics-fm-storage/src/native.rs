@@ -188,6 +188,16 @@ impl Browser {
     pub(crate) fn metric_id(&self) -> String {
         self._connection.id()
     }
+    /// Compare only alongside the same picker URI and within this session.
+    #[must_use]
+    pub fn picker_version(&self, index: usize) -> Option<String> {
+        let tag = self.entries.get(index)?.change_tag()?;
+        if tag.len() > 1024 {
+            return None;
+        }
+        strong_tag(tag)
+    }
+
     /// Return the exact address of a committed listing row, never credentials or a preview.
     /// None selects the current directory. Indices must refer to the current session.
     #[must_use]

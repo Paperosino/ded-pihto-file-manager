@@ -65,6 +65,9 @@ mod qobject {
         #[cxx_name = "cameraPickerIndex"]
         fn camera_picker_index(self: &StorageModel, uri: &QString) -> i32;
         #[qinvokable]
+        #[cxx_name = "pickerVersion"]
+        fn picker_version(self: &StorageModel, index: i32) -> QString;
+        #[qinvokable]
         #[cxx_name = "pickerUri"]
         fn picker_uri(self: &StorageModel, index: i32) -> QString;
         #[qinvokable]
@@ -288,6 +291,18 @@ impl qobject::StorageModel {
             .as_ref()
             .and_then(|b| b.camera_picker_index(&uri.to_string()).ok())
             .unwrap_or(-1)
+    }
+
+    fn picker_version(&self, index: i32) -> QString {
+        if index < 0 || self.picker_uri(index).is_empty() {
+            return QString::default();
+        }
+        self.rust()
+            .browser
+            .as_ref()
+            .and_then(|b| b.picker_version(index as usize))
+            .map(|tag| QString::from(tag.as_str()))
+            .unwrap_or_default()
     }
 
     fn picker_uri(&self, index: i32) -> QString {

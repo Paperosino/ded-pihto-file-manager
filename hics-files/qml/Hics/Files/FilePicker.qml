@@ -16,7 +16,11 @@ Dialog {
     readonly property var listing: network && remoteModel.remote ? JSON.parse(remoteModel.remote) :
                                                                    null
 
-    property var remoteRows: []
+    property var remoteSelection: []
+    property bool rechecking: false
+    property bool selectionLost: false
+    readonly property var remoteRows: rechecking ? [] : remoteSelection.map(entry => entry.row)
+    readonly property bool multiple: mode === FilePicker.OpenFiles
     property string pendingStart: ""
     property bool startFailed: false
     property int startSteps: 0
@@ -99,8 +103,12 @@ Dialog {
             }
         }
     }
-    onSettledChanged: if (settled && pendingVisit)
-                          Qt.callLater(finishVisit)
+    onSettledChanged: {
+        if (settled && pendingVisit)
+            Qt.callLater(finishVisit);
+        if (settled && rechecking)
+            Qt.callLater(restoreSelection);
+    }
     signal picked(var uris, string sources)
     enum Mode {
         SelectFolder,
@@ -140,8 +148,52 @@ Dialog {
         if (!pathEdited)
             destinationInput.text = picker.location;
     }
+    function clearPicked(lost = false) {
+        remoteSelection = [];
+        selectionLost = lost;
+        rechecking = false;
+        picker.clearSelection();
+    }
+    function checkListing() {
+        if (!remoteSelection.length || !network)
+            return;
+        rechecking = true;
+        Qt.callLater(restoreSelection);
+    }
+    function restoreSelection() {
+        if (!network || !rechecking || !settled)
+            return;
+        if (remoteModel.failure || !currentUri || !listing?.items ||
+                remoteSelection.some(entry => entry.folder !== currentUri || !entry.version)) {
+            clearPicked(true);
+            return;
+        }
+        const wanted = new Map(remoteSelection.map(entry => [entry.uri, entry.version]));
+        const found = [];
+        const seen = new Set();
+        for (let row = 0; row < listing.items.length; ++row) {
+            if (listing.items[row].folder)
+                continue;
+            const uri = remoteModel.pickerUri(row);
+            if (!wanted.has(uri))
+                continue;
+            const version = remoteModel.pickerVersion(row);
+            if (seen.has(uri) || version !== wanted.get(uri)) {
+                clearPicked(true);
+                return;
+            }
+            seen.add(uri);
+            found.push({row, uri, version, folder: currentUri});
+        }
+        if (found.length !== remoteSelection.length) {
+            clearPicked(true);
+            return;
+        }
+        remoteSelection = found;
+        rechecking = false;
+    }
     function activate(row, toggle) {
-        if (!settled || row < 0)
+        if (!settled || rechecking || row < 0)
             return;
         if (network) {
             const item = listing?.items[row];
@@ -150,14 +202,16 @@ Dialog {
             if (item.folder) {
                 beginVisit();
                 remoteModel.visit(row);
-            }
-            else if (!foldersOnly && remoteModel.pickerUri(row)) {
-                if (mode !== FilePicker.OpenFiles || !toggle)
-                    remoteRows = [row];
+            } else if (!foldersOnly && remoteModel.pickerUri(row)) {
+                selectionLost = false;
+                const entry = {row, uri: remoteModel.pickerUri(row), folder: currentUri,
+                               version: remoteModel.pickerVersion(row)};
+                if (!multiple || !toggle)
+                    remoteSelection = [entry];
                 else if (remoteRows.includes(row))
-                    remoteRows = remoteRows.filter(i => i !== row);
+                    remoteSelection = remoteSelection.filter(item => item.row !== row);
                 else if (remoteRows.length < 10000)
-                    remoteRows = remoteRows.concat([row]);
+                    remoteSelection = remoteSelection.concat([entry]);
             }
             return;
         }
@@ -177,8 +231,13 @@ Dialog {
             const result = foldersOnly ? [currentUri] : [];
             let size = 0;
             if (!foldersOnly) {
-                for (const index of remoteRows.slice().sort((a, b) => a - b)) {
-                    const address = remoteModel.pickerUri(index);
+                for (const entry of remoteSelection.slice().sort((a, b) => a.row - b.row)) {
+                    const address = remoteModel.pickerUri(entry.row);
+                    if (address !== entry.uri || currentUri !== entry.folder ||
+                            remoteModel.pickerVersion(entry.row) !== entry.version) {
+                        clearPicked(true);
+                        return;
+                    }
                     size += address.length;
                     if (!address || size > 4 * 1024 * 1024)
                         return;
@@ -211,8 +270,7 @@ Dialog {
         future = [];
         pendingVisit = null;
         pathEdited = false;
-        picker.clearSelection();
-        remoteRows = [];
+        clearPicked();
         if (network) {
             previousFolder = "";
             startSteps = 0;
@@ -398,6 +456,15 @@ Dialog {
             color: Theme.error
             wrapMode: Text.Wrap
         }
+        Label {
+            objectName: dialog.controlPrefix + "SelectionLost"
+            visible: dialog.network && dialog.selectionLost
+            Layout.fillWidth: true
+            text: qsTr("The selection could not be verified. Select the files again.")
+            wrapMode: Text.Wrap
+            color: Theme.error
+            font.family: Theme.fontFamily
+        }
         ScrollView {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -490,7 +557,9 @@ Dialog {
                         anchors.rightMargin: Theme.spaceM
                         spacing: Theme.spaceS
                         MaterialIcon {
-                            symbol: folderRow.isDirectory ? "folder" : "description"
+                            objectName: dialog.controlPrefix + "Mark" + folderRow.index
+                            symbol: folderRow.isDirectory ? "folder" : !dialog.multiple ? "description" :
+                                    folderRow.isSelected ? "check_box" : "check_box_outline_blank"
                             color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.primary
                             font.pixelSize: Theme.iconMedium
                         }
@@ -540,6 +609,15 @@ Dialog {
             anchors.margins: Theme.space2XL
             anchors.topMargin: Theme.spaceM
             spacing: Theme.spaceS
+            ToolbarButton {
+                objectName: dialog.controlPrefix + "ClearSelection"
+                visible: dialog.multiple
+                enabled: dialog.settled && dialog.selectionCount > 0
+                text: qsTr("Clear all")
+                symbol: "deselect"
+                compact: dialog.width < 510
+                onClicked: dialog.clearPicked()
+            }
             Item {
                 Layout.fillWidth: true
             }
@@ -553,8 +631,10 @@ Dialog {
                 id: confirmButton
                 onClicked: dialog.submit()
                 objectName: dialog.controlPrefix + "Confirm"
-                text: dialog.confirmText
-                enabled: dialog.confirmationAllowed && dialog.settled && (dialog.network ?
+                //: %1 is the confirmation action, %2 is the number of selected files.
+                text: dialog.multiple ? qsTr("%1 (%2)").arg(dialog.confirmText).arg(
+                                            dialog.selectionCount) : dialog.confirmText
+                enabled: dialog.confirmationAllowed && !dialog.rechecking && dialog.settled && (dialog.network ?
                                                                               !dialog.remoteModel.failure :
                                                                               !picker.error.length)
                          && !dialog.pathEdited && !destinationPaste.confirmationBlocked &&
@@ -589,12 +669,12 @@ Dialog {
     }
     Connections {
         function onBusyChanged() {
-            dialog.remoteRows = [];
+            dialog.checkListing();
             if (dialog.pendingStart)
                 Qt.callLater(dialog.advanceStart);
         }
         function onRemoteChanged() {
-            dialog.remoteRows = [];
+            dialog.checkListing();
         }
         target: dialog.remoteModel
     }
