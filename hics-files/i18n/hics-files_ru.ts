@@ -1510,6 +1510,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>SHA-256 checksums</source>
+            <translation>Контрольные суммы SHA-256</translation>
+        </message>
+        <message>
             <source>Disk usage</source>
             <translation>Занятое место</translation>
         </message>
@@ -9615,6 +9619,98 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Show in folder</source>
             <translation>Показать в папке</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChecksumDialog</name>
+        <message>
+            <source>Verified</source>
+            <translation>Сумма совпадает</translation>
+        </message>
+        <message>
+            <source>File missing</source>
+            <translation>Файл отсутствует</translation>
+        </message>
+        <message>
+            <source>Checksum mismatch</source>
+            <translation>Сумма не совпадает</translation>
+        </message>
+        <message>
+            <source>File changed or unsupported</source>
+            <translation>Файл изменился или не поддерживается</translation>
+        </message>
+        <message>
+            <source>Unsafe, duplicate or unsupported file name</source>
+            <translation>Небезопасное, повторяющееся или неподдерживаемое имя</translation>
+        </message>
+        <message>
+            <source>Check the selection in this folder.</source>
+            <translation>Проверьте выделение в этой папке.</translation>
+        </message>
+        <message>
+            <source>Open a local folder.</source>
+            <translation>Откройте локальную папку.</translation>
+        </message>
+        <message>
+            <source>Limit: 10,000 files and 1 MiB of text.</source>
+            <translation>Предел — 10 000 файлов и 1 МиБ текста.</translation>
+        </message>
+        <message>
+            <source>Expected SHA-256 or a UTF-8 sha256sum list up to 1 MiB.</source>
+            <translation>Нужна сумма SHA-256 или список sha256sum в UTF-8 до 1 МиБ.</translation>
+        </message>
+        <message>
+            <source>Cannot read file</source>
+            <translation>Не удалось прочитать файл</translation>
+        </message>
+        <message>
+            <source>SHA-256 checksums</source>
+            <translation>Контрольные суммы SHA-256</translation>
+        </message>
+        <message>
+            <source>Paste SHA-256 for one selected file or a checksum list</source>
+            <translation>Вставьте SHA-256 для одного выделенного файла или список сумм</translation>
+        </message>
+        <message>
+            <source>Verify text</source>
+            <translation>Сверить текст</translation>
+        </message>
+        <message>
+            <source>Verify selected list</source>
+            <translation>Проверить выделенный список</translation>
+        </message>
+        <message>
+            <source>Create list from selection</source>
+            <translation>Создать список из выделения</translation>
+        </message>
+        <message>
+            <source>Reading files…</source>
+            <translation>Чтение файлов…</translation>
+        </message>
+        <message>
+            <source>Completed: %1</source>
+            <extracomment>%1 is the number of successfully processed files.</extracomment>
+            <translation>Готово файлов — %1</translation>
+        </message>
+        <message>
+            <source>Some files failed verification.</source>
+            <translation>Часть файлов не прошла проверку.</translation>
+        </message>
+        <message>
+            <source>Checksum list</source>
+            <translation>Список контрольных сумм</translation>
+        </message>
+        <message>
+            <source>Copy list</source>
+            <translation>Скопировать список</translation>
         </message>
         <message>
             <source>Cancel</source>

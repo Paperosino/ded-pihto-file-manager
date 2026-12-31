@@ -43,6 +43,25 @@ if [[ ${3:-} == usage ]]; then
     chmod 000 "$base/home/closed"
     trap 'chmod 600 "$base/right/denied"; chmod 700 "$base/home/closed"' EXIT
 fi
+if [[ ${3:-} == sha* ]]; then
+    mv "$base/home" "$base/unused-home"
+    mkdir "$base/home"
+    printf abc >"$base/home/input"
+    if [[ $3 == sha-many ]]; then
+        touch "$base/home/empty"
+    elif [[ $3 == sha-list ]]; then
+        mv "$base/home/input" "$base/home/.input"
+        mkdir "$base/home/.sub"
+        printf changed >"$base/home/.sub/wrong"
+        touch "$base/home/.closed"
+        chmod 000 "$base/home/.closed"
+        trap 'chmod 600 "$base/right/denied" "$base/home/.closed"' EXIT
+        hash=$(sha256sum "$base/home/.input" | cut -d' ' -f1)
+        for file in .input .sub/wrong .missing .closed; do
+            printf '%s  %s\n' "$hash" "$file"
+        done >"$base/home/sums"
+    fi
+fi
 right_mode=--ro-bind
 if [[ ${3:-} == update* ]]; then
     right_mode=--bind

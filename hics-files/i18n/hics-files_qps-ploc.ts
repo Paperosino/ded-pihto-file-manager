@@ -1510,6 +1510,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>SHA-256 checksums</source>
+            <translation>Ĥíĉš Fíĺéš: ŠĤÁ-256 ĉĥéĉķšúmš·····</translation>
+        </message>
+        <message>
             <source>Disk usage</source>
             <translation>Ĥíĉš Fíĺéš: Đíšķ úšáĝé···</translation>
         </message>
@@ -9615,6 +9619,98 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Show in folder</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ íń ƒóĺđéŕ····</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChecksumDialog</name>
+        <message>
+            <source>Verified</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽéŕíƒíéđ··</translation>
+        </message>
+        <message>
+            <source>File missing</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé míššíńĝ····</translation>
+        </message>
+        <message>
+            <source>Checksum mismatch</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķšúm míšmáţĉĥ·····</translation>
+        </message>
+        <message>
+            <source>File changed or unsupported</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉĥáńĝéđ óŕ úńšúṕṕóŕţéđ·········</translation>
+        </message>
+        <message>
+            <source>Unsafe, duplicate or unsupported file name</source>
+            <translation>Ĥíĉš Fíĺéš: Úńšáƒé, đúṕĺíĉáţé óŕ úńšúṕṕóŕţéđ ƒíĺé ńámé··············</translation>
+        </message>
+        <message>
+            <source>Check the selection in this folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé šéĺéĉţíóń íń ţĥíš ƒóĺđéŕ.············</translation>
+        </message>
+        <message>
+            <source>Open a local folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń á ĺóĉáĺ ƒóĺđéŕ.·······</translation>
+        </message>
+        <message>
+            <source>Limit: 10,000 files and 1 MiB of text.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺímíţ: 10,000 ƒíĺéš áńđ 1 MíƁ óƒ ţéẋţ.·············</translation>
+        </message>
+        <message>
+            <source>Expected SHA-256 or a UTF-8 sha256sum list up to 1 MiB.</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕéĉţéđ ŠĤÁ-256 óŕ á ÚŢƑ-8 šĥá256šúm ĺíšţ úṕ ţó 1 MíƁ.···················</translation>
+        </message>
+        <message>
+            <source>Cannot read file</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕéáđ ƒíĺé·····</translation>
+        </message>
+        <message>
+            <source>SHA-256 checksums</source>
+            <translation>Ĥíĉš Fíĺéš: ŠĤÁ-256 ĉĥéĉķšúmš·····</translation>
+        </message>
+        <message>
+            <source>Paste SHA-256 for one selected file or a checksum list</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé ŠĤÁ-256 ƒóŕ óńé šéĺéĉţéđ ƒíĺé óŕ á ĉĥéĉķšúm ĺíšţ··················</translation>
+        </message>
+        <message>
+            <source>Verify text</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽéŕíƒý ţéẋţ···</translation>
+        </message>
+        <message>
+            <source>Verify selected list</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽéŕíƒý šéĺéĉţéđ ĺíšţ·······</translation>
+        </message>
+        <message>
+            <source>Create list from selection</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ĺíšţ ƒŕóm šéĺéĉţíóń·········</translation>
+        </message>
+        <message>
+            <source>Reading files…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ƒíĺéš…····</translation>
+        </message>
+        <message>
+            <source>Completed: %1</source>
+            <extracomment>%1 is the number of successfully processed files.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕĺéţéđ: %1····</translation>
+        </message>
+        <message>
+            <source>Some files failed verification.</source>
+            <translation>Ĥíĉš Fíĺéš: Šómé ƒíĺéš ƒáíĺéđ ṽéŕíƒíĉáţíóń.··········</translation>
+        </message>
+        <message>
+            <source>Checksum list</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķšúm ĺíšţ····</translation>
+        </message>
+        <message>
+            <source>Copy list</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ĺíšţ···</translation>
         </message>
         <message>
             <source>Cancel</source>

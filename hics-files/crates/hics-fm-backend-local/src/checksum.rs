@@ -28,7 +28,10 @@ fn compute(
         Some(expected),
         cx,
         || EntryPath::new(uri.local_bytes())?.open_entry(),
-        |bytes| digest.update(bytes),
+        |bytes| {
+            digest.update(bytes);
+            Ok(())
+        },
         after_block,
         after_read,
     )?;
@@ -44,8 +47,60 @@ pub async fn checksum_sha256_at(
     expected: Option<LocalIdentity>,
     cx: OpContext,
 ) -> Result<String, VfsError> {
-    use rustix::fs::{Mode, OFlags, ResolveFlags};
     use sha2::{Digest, Sha256};
+    let digest =
+        checksum_stream(root, directory, relative, expected, cx, Sha256::new(), |digest, data| {
+            digest.update(data);
+            Ok(())
+        })
+        .await?;
+    use std::fmt::Write;
+    let mut hex = String::with_capacity(64);
+    for byte in digest.finalize() {
+        write!(hex, "{byte:02x}")
+            .map_err(|_| VfsError::InvalidInput("checksum encoding".into()))?;
+    }
+    Ok(hex)
+}
+
+/// Read an explicitly selected UTF-8 checksum list, bounded even when the file grows.
+pub async fn checksum_manifest_at(
+    root: Uri,
+    directory: LocalIdentity,
+    relative: Vec<u8>,
+    expected: LocalIdentity,
+    cx: OpContext,
+) -> Result<String, VfsError> {
+    let bytes = checksum_stream(
+        root,
+        directory,
+        relative,
+        Some(expected),
+        cx,
+        Vec::new(),
+        |bytes, block| {
+            if bytes.len() + block.len() > 1024 * 1024 {
+                return Err(VfsError::InvalidInput("checksum list too large".into()));
+            }
+            bytes.extend_from_slice(block);
+            Ok(())
+        },
+    )
+    .await?;
+    String::from_utf8(bytes).map_err(|_| VfsError::InvalidInput("checksum list encoding".into()))
+}
+
+async fn checksum_stream<T: Send + 'static>(
+    root: Uri,
+    directory: LocalIdentity,
+    relative: Vec<u8>,
+    expected: Option<LocalIdentity>,
+    cx: OpContext,
+    mut state: T,
+    mut consume: impl FnMut(&mut T, &[u8]) -> Result<(), VfsError> + Send + 'static,
+) -> Result<T, VfsError> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags};
+
     if !root.is_local()
         || relative.contains(&0)
         || relative.split(|b| *b == b'/').any(|p| matches!(p, b"" | b"." | b".."))
@@ -73,15 +128,16 @@ pub async fn checksum_sha256_at(
             .map(File::from)
             .map_err(std::io::Error::from)
         };
-        let mut digest = Sha256::new();
-        read_verified(&root, expected, worker, open, |bytes| digest.update(bytes), |_| {}, || {})?;
-        use std::fmt::Write;
-        let mut hex = String::with_capacity(64);
-        for byte in digest.finalize() {
-            write!(hex, "{byte:02x}")
-                .map_err(|_| VfsError::InvalidInput("checksum encoding".into()))?;
-        }
-        Ok(hex)
+        read_verified(
+            &root,
+            expected,
+            worker,
+            open,
+            |data| consume(&mut state, data),
+            |_| {},
+            || {},
+        )?;
+        Ok(state)
     })
     .await
 }
@@ -91,7 +147,7 @@ fn read_verified(
     expected: Option<LocalIdentity>,
     cx: &OpContext,
     open: impl Fn() -> std::io::Result<File>,
-    mut consume: impl FnMut(&[u8]),
+    mut consume: impl FnMut(&[u8]) -> Result<(), VfsError>,
     mut after_block: impl FnMut(usize),
     after_read: impl FnOnce(),
 ) -> Result<(), VfsError> {
@@ -132,7 +188,7 @@ fn read_verified(
         if count == 0 {
             return Err(changed());
         }
-        consume(buf.get(..count).ok_or_else(changed)?);
+        consume(buf.get(..count).ok_or_else(changed)?)?;
         left -= count as u64;
         after_block(count);
     }

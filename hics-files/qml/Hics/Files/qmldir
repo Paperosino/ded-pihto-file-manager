@@ -59,6 +59,7 @@ WorkspaceDialog 1.0 WorkspaceDialog.qml
 PlacesSidebar 1.0 PlacesSidebar.qml
 BookmarkEditor 1.0 BookmarkEditor.qml
 CompareFolders 1.0 CompareFolders.qml
+ChecksumDialog 1.0 ChecksumDialog.qml
 DiskUsage 1.0 DiskUsage.qml
 
 BatchRenameDialog 1.0 BatchRenameDialog.qml

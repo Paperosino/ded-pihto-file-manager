@@ -1,3 +1,4 @@
+#include <QClipboard>
 #include <QAbstractItemModel>
 #include <QAccessible>
 #include <QFile>
@@ -50,6 +51,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
                       rect.center().toPoint());
   };
   w->resize(1024, 720);
+#include "checksums.inc"
 #include "usage.inc"
   if (qgetenv("CHECK_MODE") == "duplicates") {
     auto registry = w->findChild<QObject *>("actionRegistry");

@@ -1,4 +1,5 @@
 //! Window-local read-only comparison. Only a bounded page crosses the Qt bridge.
+mod checksums;
 mod plan;
 pub(crate) use plan::update::validate as validate_update;
 #[cxx_qt::bridge(namespace = "hics")]
@@ -13,6 +14,14 @@ mod qobject {
         #[qml_element]
         #[qproperty(i32, phase, READ, NOTIFY)]
         type FolderComparison = super::Comparison;
+        #[qinvokable]
+        fn checksums(
+            self: Pin<&mut FolderComparison>,
+            location: &QString,
+            selection: &QString,
+            input: &QString,
+            mode: i32,
+        );
         #[qinvokable]
         fn compare(self: Pin<&mut FolderComparison>, left: &QString, right: &QString, bytes: bool);
         #[qinvokable]
@@ -129,6 +138,44 @@ impl qobject::FolderComparison {
         self.as_mut().rust_mut().prepared.clear();
         self.as_mut().rust_mut().report = plan::Report::default();
         self.update_phase(0);
+    }
+    fn checksums(
+        mut self: Pin<&mut Self>,
+        location: &QString,
+        selection: &QString,
+        input: &QString,
+        mode: i32,
+    ) {
+        self.as_mut().cancel();
+        let Some(runtime) = crate::runtime_handle() else {
+            self.update_phase(3);
+            return;
+        };
+        let cx = OpContext::new(DirGeneration(1));
+        let token = cx.cancellation.clone();
+        let qt = self.qt_thread();
+        let work = checksums::run(
+            location.to_string(),
+            selection.to_string(),
+            input.to_string(),
+            mode,
+            cx,
+        );
+        self.as_mut().rust_mut().token = Some(token.clone());
+        self.update_phase(1);
+        runtime.spawn(async move {
+            let result =
+                work.await.unwrap_or_else(|reason| serde_json::json!({"error":reason}).to_string());
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if token.is_cancelled() {
+                    return;
+                }
+                model.as_mut().rust_mut().token = None;
+                model.as_mut().rust_mut().prepared = result;
+                model.update_phase(2);
+            }));
+        });
     }
     fn compare(self: Pin<&mut Self>, left: &QString, right: &QString, bytes: bool) {
         self.launch(left, right, Mode::Pair(bytes));

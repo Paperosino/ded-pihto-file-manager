@@ -1497,6 +1497,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>SHA-256 checksums</source>
+            <translation>SHA-256 checksums</translation>
+        </message>
+        <message>
             <source>Disk usage</source>
             <translation>Disk usage</translation>
         </message>
@@ -9568,6 +9572,98 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Show in folder</source>
             <translation>Show in folder</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChecksumDialog</name>
+        <message>
+            <source>Verified</source>
+            <translation>Verified</translation>
+        </message>
+        <message>
+            <source>File missing</source>
+            <translation>File missing</translation>
+        </message>
+        <message>
+            <source>Checksum mismatch</source>
+            <translation>Checksum mismatch</translation>
+        </message>
+        <message>
+            <source>File changed or unsupported</source>
+            <translation>File changed or unsupported</translation>
+        </message>
+        <message>
+            <source>Unsafe, duplicate or unsupported file name</source>
+            <translation>Unsafe, duplicate or unsupported file name</translation>
+        </message>
+        <message>
+            <source>Check the selection in this folder.</source>
+            <translation>Check the selection in this folder.</translation>
+        </message>
+        <message>
+            <source>Open a local folder.</source>
+            <translation>Open a local folder.</translation>
+        </message>
+        <message>
+            <source>Limit: 10,000 files and 1 MiB of text.</source>
+            <translation>Limit: 10,000 files and 1 MiB of text.</translation>
+        </message>
+        <message>
+            <source>Expected SHA-256 or a UTF-8 sha256sum list up to 1 MiB.</source>
+            <translation>Expected SHA-256 or a UTF-8 sha256sum list up to 1 MiB.</translation>
+        </message>
+        <message>
+            <source>Cannot read file</source>
+            <translation>Cannot read file</translation>
+        </message>
+        <message>
+            <source>SHA-256 checksums</source>
+            <translation>SHA-256 checksums</translation>
+        </message>
+        <message>
+            <source>Paste SHA-256 for one selected file or a checksum list</source>
+            <translation>Paste SHA-256 for one selected file or a checksum list</translation>
+        </message>
+        <message>
+            <source>Verify text</source>
+            <translation>Verify text</translation>
+        </message>
+        <message>
+            <source>Verify selected list</source>
+            <translation>Verify selected list</translation>
+        </message>
+        <message>
+            <source>Create list from selection</source>
+            <translation>Create list from selection</translation>
+        </message>
+        <message>
+            <source>Reading files…</source>
+            <translation>Reading files…</translation>
+        </message>
+        <message>
+            <source>Completed: %1</source>
+            <extracomment>%1 is the number of successfully processed files.</extracomment>
+            <translation>Completed: %1</translation>
+        </message>
+        <message>
+            <source>Some files failed verification.</source>
+            <translation>Some files failed verification.</translation>
+        </message>
+        <message>
+            <source>Checksum list</source>
+            <translation>Checksum list</translation>
+        </message>
+        <message>
+            <source>Copy list</source>
+            <translation>Copy list</translation>
         </message>
         <message>
             <source>Cancel</source>
