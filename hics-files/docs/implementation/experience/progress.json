@@ -110,7 +110,7 @@
   {"id": "E10", "priority": "P2", "status": "unassessed"},
   {"id": "E11", "priority": "P2", "status": "unassessed"},
   {"id": "E12", "priority": "P2", "status": "unassessed"},
-  {"id": "HM-ARC-001", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-ARC-001", "priority": "P0", "status": "met", "sha": "0fbcf46d5acf1c904cea5e90221419214e083ab6", "evidence": "motion-standalone.md"},
   {"id": "HM-ARC-002", "priority": "P0", "status": "unassessed"},
   {"id": "HM-ARC-003", "priority": "P0", "status": "unassessed"},
   {"id": "HM-ARC-004", "priority": "P0", "status": "unassessed"},
