@@ -13,7 +13,52 @@ public:
 }
 
 MotionHost::~MotionHost() {
+    closing_ = true;
     delete driver_.data();
+    const auto channels = channels_;
+    for (auto channel : channels) {
+        if (channel) {
+            channel->host_.clear();
+            if (channel->pending_) {
+                channel->pending_ = false;
+                record(channel->id_, QStringLiteral("Disposed"));
+            }
+        }
+    }
+}
+
+void MotionHost::record(QString id, QString result) {
+    ++completed_;
+    if (history_.size() == 256)
+        history_.removeFirst();
+    history_.append({id, result});
+    emit requestFinished(id, result);
+}
+
+QString MotionHost::outcome(const QString &id) const {
+    for (auto it = history_.crbegin(); it != history_.crend(); ++it)
+        if (it->first == id)
+            return it->second;
+    return {};
+}
+
+void MotionHost::begin(MotionScalar *channel) {
+    if (closing_)
+        return;
+    const auto previous = channel->pending_ ? channel->id_ : QString{};
+    const auto current = QString::number(++issued_);
+    channel->id_ = current;
+    channel->pending_ = true;
+    // Publish the replacement first. A handler can synchronously retarget or dispose it.
+    QPointer<MotionScalar> guard(channel);
+    QPointer<MotionHost> owner(this);
+    if (!previous.isEmpty())
+        record(previous, QStringLiteral("Superseded"));
+    if (!owner || !guard || channel->id_ != current)
+        return;
+    emit channel->requestIdChanged();
+    if (owner && guard && channel->id_ == current && !channel->active())
+        channel->complete(QStringLiteral("Settled"));
 }
 
 void MotionHost::componentComplete() {
@@ -43,7 +88,7 @@ void MotionHost::bindWindow(QQuickWindow *next) {
 }
 
 bool MotionHost::track(MotionScalar *channel) {
-    if (!channel || qmlEngine(channel) != qmlEngine(this))
+    if (!channel || channel->disposing_ || qmlEngine(channel) != qmlEngine(this))
         return false;
     if (channel->host_)
         return channel->host_ == this;
@@ -62,13 +107,15 @@ MotionScalar *MotionHost::lookup(const QString &scope, const QString &containerI
 bool MotionHost::trackKeyed(MotionScalar *channel, const QString &scope,
                             const QString &containerId, const QString &objectId,
                             const QString &generation, const QString &group) {
-    if (!channel || qmlEngine(channel) != qmlEngine(this) || scope.isEmpty()
+    if (!channel || channel->disposing_ || qmlEngine(channel) != qmlEngine(this) || scope.isEmpty()
         || containerId.isEmpty() || objectId.isEmpty() || generation.isEmpty() || group.isEmpty())
         return false;
     return insert(channel, {scope, containerId, objectId, generation, group});
 }
 
 bool MotionHost::insert(MotionScalar *channel, const Key &key) {
+    if (closing_)
+        return false;
     const auto existing = channels_.constFind(key);
     if (existing != channels_.cend())
         return existing.value() == channel;
@@ -81,6 +128,8 @@ bool MotionHost::insert(MotionScalar *channel, const Key &key) {
         channels_.remove(key);
     });
     requestFrame();
+    if (channel->active())
+        begin(channel);
     return true;
 }
 

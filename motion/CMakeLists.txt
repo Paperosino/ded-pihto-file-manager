@@ -123,3 +123,12 @@ if(HICS_MOTION_TESTS)
     set_tests_properties(MotionQuick.layout PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionRequestTests tests/requests.cpp)
+    target_include_directories(MotionRequestTests PRIVATE src)
+    target_link_libraries(MotionRequestTests PRIVATE MotionQuick MotionCore)
+    add_test(NAME MotionQuick.requests COMMAND MotionRequestTests)
+    set_tests_properties(MotionQuick.requests PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()

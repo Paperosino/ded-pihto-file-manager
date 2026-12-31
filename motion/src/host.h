@@ -23,13 +23,24 @@ public:
                                     const QString &objectId, const QString &generation,
                                     const QString &group) const;
 
+    Q_INVOKABLE QString outcome(const QString &id) const;
+    Q_INVOKABLE QString issuedCount() const { return QString::number(issued_); }
+    Q_INVOKABLE QString completedCount() const { return QString::number(completed_); }
+
 signals:
+    void requestFinished(const QString &id, const QString &outcome);
     void attachedChanged();
 
 protected:
     void componentComplete() override;
 
 private:
+    friend class MotionScalar;
+    void begin(MotionScalar *channel);
+    void record(QString id, QString result);
+    quint64 issued_ = 0, completed_ = 0;
+    QList<QPair<QString, QString>> history_;
+    bool closing_ = false;
     void bindWindow(QQuickWindow *window);
     void requestFrame();
     void tick();

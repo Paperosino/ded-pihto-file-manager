@@ -15,6 +15,7 @@ enum class Step { idle, running, settled, backward, invalid };
 class Spring {
 public:
     explicit Spring(Clock::time_point start, double frequency = 25.0);
+    void finish() { state_ = {target_, 0}; active_ = false; }
     Step advance(Clock::time_point now);
     Step retarget(Clock::time_point now, double goal);
     [[nodiscard]] State state() const { return state_; }

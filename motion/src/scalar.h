@@ -12,7 +12,13 @@ class MotionScalar : public QObject {
     Q_PROPERTY(double velocity READ velocity NOTIFY sampled FINAL)
     Q_PROPERTY(bool active READ active NOTIFY sampled FINAL)
 
+    Q_PROPERTY(QString requestId READ requestId NOTIFY requestIdChanged FINAL)
+
 public:
+    ~MotionScalar() override;
+    QString requestId() const { return id_; }
+    Q_INVOKABLE void cancel();
+    Q_INVOKABLE void skip();
     using QObject::QObject;
     double target() const { return spring_.target(); }
     double value() const { return spring_.state().value; }
@@ -22,11 +28,17 @@ public:
     Q_INVOKABLE void sample();
 
 signals:
+    void requestIdChanged();
     void sampled();
     void targetChanged();
 
 private:
     friend class MotionHost;
+    void finish(const QString &outcome);
+    void complete(const QString &outcome);
+    QString id_;
+    bool pending_ = false;
+    bool disposing_ = false;
     QPointer<QObject> host_;
     hics::motion::Spring spring_{hics::motion::Clock::now()};
 };
