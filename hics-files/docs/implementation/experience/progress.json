@@ -130,7 +130,7 @@
   {"id": "HM-DYN-001", "priority": "P0", "status": "met", "sha": "63f4ddbe82ee83fb6aca37355f165ad47a6ad020", "evidence": "motion-clock.md"},
   {"id": "HM-DYN-002", "priority": "P0", "status": "met", "sha": "59935ff6b38e1d0829799f122e0d8727addfafc6", "evidence": "motion-reference.md"},
   {"id": "HM-DYN-003", "priority": "P0", "status": "met", "sha": "039de41d092246ba165d6d8d36b40391469504e5", "evidence": "motion-reversal.md"},
-  {"id": "HM-DYN-004", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-DYN-004", "priority": "P0", "status": "met", "sha": "960e7ea4bdf183f0f24aaefb5492a117bb5cfae8", "evidence": "motion-frame-gaps.md"},
   {"id": "HM-DYN-005", "priority": "P0", "status": "unassessed"},
   {"id": "HM-DYN-006", "priority": "P0", "status": "unassessed"},
   {"id": "HM-DYN-007", "priority": "P0", "status": "unassessed"},
