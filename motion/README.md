@@ -1558,3 +1558,19 @@ MotionNavigation {
 в истории только существующие ключи. Для сохранения данных между
 разными наборами страниц храните их в модели. Повторяющиеся ключи
 делают весь набор недоступным до замены.
+
+### Независимая фотогалерея
+
+Скопируйте examples/gallery в отдельный каталог. Нужны установленный HicsMotion,
+Qt Quick Controls и Qt Test для проверки.
+
+```sh
+cmake -S gallery -B build -DCMAKE_PREFIX_PATH="$prefix;$qt" -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+build/gallery photo.png second.jpg
+```
+
+Выберите снимок, измените подпись или поверните изображение через Transform.
+Apply сохраняет изменения в альбоме до выхода. Оригиналы остаются на диске
+без изменений. Escape закрывает меню или отменяет редактирование снимка.
