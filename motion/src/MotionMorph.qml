@@ -18,6 +18,7 @@ Item {
     enum Fallback { LocalFade, Instant }
     enum ContentMode { Surface, Contain, Cover }
     property int fallback: MotionMorph.LocalFade
+    property real layerOrder: 0
     property int contentMode: MotionMorph.Surface
     property point cornerProfile: Qt.point(8, 24)
     property vector4d sourceRadii: uniformRadii(cornerProfile.x)
@@ -223,6 +224,7 @@ Item {
 
     Rectangle {
         id: proxy
+        z: morph.layerOrder
         parent: morph.host ? morph.host.visualLayer : null
         readonly property rect box: parent ? parent.mapFromItem(null, morph.windowRect) : Qt.rect(0, 0, 0, 0)
         x: box.x
