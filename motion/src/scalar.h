@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QPointer>
 #include <QtQml/qqmlregistration.h>
 #include <hics/motion/spring.h>
 
@@ -25,5 +26,7 @@ signals:
     void targetChanged();
 
 private:
+    friend class MotionHost;
+    QPointer<QObject> host_;
     hics::motion::Spring spring_{hics::motion::Clock::now()};
 };

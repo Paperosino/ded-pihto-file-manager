@@ -58,7 +58,7 @@ qt_standard_project_setup(REQUIRES 6.9)
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${motion_qml_dir}")
 qt_add_qml_module(MotionQuick SHARED
     URI Hics.Motion VERSION 1.0
-    SOURCES src/scalar.h src/scalar.cpp)
+    SOURCES src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
 target_link_libraries(MotionQuick PUBLIC Qt6::Quick PRIVATE MotionCore)
@@ -89,4 +89,13 @@ if(HICS_MOTION_LAB)
         set_tests_properties(MotionLab.reverse PROPERTIES TIMEOUT 10
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     endif()
+endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionWindowTests tests/windows.cpp)
+    target_link_libraries(MotionWindowTests PRIVATE Qt6::Quick)
+    add_dependencies(MotionWindowTests MotionQuickplugin)
+    add_test(NAME MotionQuick.windows COMMAND MotionWindowTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.windows PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()

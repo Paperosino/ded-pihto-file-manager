@@ -18,9 +18,9 @@ ApplicationWindow {
         target: lab.expanded ? 1 : 0
     }
 
-    FrameAnimation {
-        running: channel.active && lab.visible
-        onTriggered: channel.sample()
+    MotionHost {
+        anchors.fill: parent
+        Component.onCompleted: track(channel)
     }
 
     Column {
