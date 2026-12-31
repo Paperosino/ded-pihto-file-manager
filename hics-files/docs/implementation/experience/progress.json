@@ -134,7 +134,7 @@
   {"id": "HM-DYN-005", "priority": "P0", "status": "met", "sha": "3bbe03a7f4542114f493588da4008561c5754041", "evidence": "motion-settle.md"},
   {"id": "HM-DYN-006", "priority": "P0", "status": "met", "sha": "eb62fcef1742d934c449d01c6a3227b08bbc59f3", "evidence": "motion-bounds.md"},
   {"id": "HM-DYN-007", "priority": "P0", "status": "met", "sha": "5ed472f8d859b4a40d0fcacdc36d42eb9a097362", "evidence": "motion-path.md"},
-  {"id": "HM-DYN-008", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-DYN-008", "priority": "P0", "status": "met", "sha": "4cb71f6e3594228bfaf2c969e7a8d77d4bc0b8b1", "evidence": "motion-deadline.md"},
   {"id": "HM-DYN-009", "priority": "P1", "status": "unassessed"},
   {"id": "HM-DYN-010", "priority": "P2", "status": "deferred"},
   {"id": "HM-TOK-001", "priority": "P0", "status": "unassessed"},
