@@ -117,7 +117,7 @@
   {"id": "HM-ARC-005", "priority": "P0", "status": "met", "sha": "3651299d3dca8587a343e202dd6340c3ce6f239a", "evidence": "motion-windows.md"},
   {"id": "HM-ARC-006", "priority": "P0", "status": "met", "sha": "d329fe460959570ca36615f2991ce96a7e0d2e72", "evidence": "motion-contract.md"},
   {"id": "HM-ARC-007", "priority": "P1", "status": "met", "sha": "4f0f4bacac20f9a9d614bcec7b2e7c3dc250de45", "evidence": "motion-adapters.md"},
-  {"id": "HM-RUN-001", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-RUN-001", "priority": "P0", "status": "met", "sha": "279f1692b8cf7b422fc350d6d4002efb82157cd2", "evidence": "motion-channel-keys.md"},
   {"id": "HM-RUN-002", "priority": "P0", "status": "unassessed"},
   {"id": "HM-RUN-003", "priority": "P0", "status": "unassessed"},
   {"id": "HM-RUN-004", "priority": "P0", "status": "unassessed"},
