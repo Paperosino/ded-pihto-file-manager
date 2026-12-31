@@ -1,4 +1,5 @@
 #include "host.h"
+#include <QEvent>
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <array>
@@ -65,8 +66,49 @@ static bool run(int hz, Trace &trace) {
         && a.value() == 1 && a.velocity() == 0 && host.completedCount() == "3";
 }
 
+static bool droppedFrame(std::chrono::milliseconds gap) {
+    QQuickWindow window;
+    window.show();
+    ManualHost host;
+    host.setParentItem(window.contentItem());
+    host.componentComplete();
+    MotionScalar scalar;
+    MotionGroup group;
+    if (!host.track(&scalar) || !host.trackGroup(&group))
+        return false;
+    scalar.setTarget(1);
+    group.retarget({{"geometry", 1}, {"mask", 1}, {"text", 1}, {"actions", 1}, {"background", 1}},
+                   "ready", 0);
+    int samples = 0, snapshots = 0;
+    QObject::connect(&scalar, &MotionScalar::sampled, [&] { ++samples; });
+    QObject::connect(&group, &MotionGroup::changed, [&] { ++snapshots; });
+    for (auto elapsed : {40ms, 40ms + gap, 40ms + gap, 41ms + gap}) {
+        host.at = hics::motion::Clock::time_point(elapsed);
+        samples = snapshots = host.reads = 0;
+        if (!QMetaObject::invokeMethod(&window, "afterAnimating", Qt::DirectConnection))
+            return false;
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+        // Closed form from rest at time zero, independent of previous samples.
+        const double t = std::chrono::duration<double>(elapsed).count();
+        const double x = 1 - (1 + 25 * t) * std::exp(-25 * t);
+        const double v = 625 * t * std::exp(-25 * t);
+        const auto frame = group.snapshot();
+        if (samples != 1 || snapshots != 1 || host.reads != 1
+            || !(std::abs(scalar.value() - x) <= 1e-12 && std::abs(scalar.velocity() - v) <= 1e-12)
+            || frame["geometry"].toDouble() != scalar.value()
+            || frame["timeNs"].toLongLong() != elapsed.count() * 1000000)
+            return false;
+        if (elapsed == 41ms + gap)
+            qInfo() << "gap ms" << gap.count() << "next x/v" << scalar.value() << scalar.velocity();
+    }
+    return !host.clockRegressions();
+}
+
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
+    for (auto gap : {16ms, 80ms, 250ms})
+        if (!droppedFrame(gap))
+            return 4;
     Trace base{}, candidate{};
     if (!run(60, base))
         return 1;
