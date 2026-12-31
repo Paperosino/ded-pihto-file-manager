@@ -1491,3 +1491,35 @@ MotionButton {
 Рамка остаётся на фактической границе ввода. Цвет ошибки задаёт приложение
 с учётом обычной и выбранной палитр. Не используйте изменение визуальной
 фазы как сигнал исполнения команды.
+
+### MotionFormSection
+
+Секция размещает постоянные поля сверху, сообщение проверки под ними
+и дополнительные поля в раскрываемой части. Пример для Qt Quick:
+
+```qml
+MotionFormSection {
+    host: stage
+    title: qsTr("Dimensions")
+    textColor: theme.text
+    errorColor: theme.error
+    expanded: advanced.checked
+    errorText: size.acceptableInput ? "" : qsTr("Enter a number from 10 to 99.")
+    TextInput {
+        id: size
+        width: parent.width
+        validator: IntValidator { bottom: 10; top: 99 }
+    }
+    details: [
+        TextInput { width: parent.width; Accessible.name: qsTr("Notes") }
+    ]
+}
+```
+
+Размещайте секции по их implicitHeight. Поля остаются в одном дереве
+при изменении ширины и раскрытии. Проверку задаёт владелец формы через
+errorText, с пустой строкой для допустимого значения. Свойство valid
+отражает этот результат сразу. Текст выводится как обычная строка
+с ролью AlertMessage вне обрезаемой области. Кнопку раскрытия
+размещайте вне details. При сворачивании детали перестают принимать
+ввод сразу, а при открытии становятся активны после завершения перехода.
