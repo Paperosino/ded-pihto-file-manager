@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from audit import audit
+from cpu import samples, summary
 from run import inspect
 
 
@@ -13,6 +14,30 @@ def trace(mode):
                  settled=str(int(i >= (1 if mode == "Off" else 4))),
                  extent=str(512 if i >= (1 if mode == "Off" else 4) else 92 + i))
             for i in range(81)]
+
+
+class Cpu(unittest.TestCase):
+    def test_population(self):
+        rows = ["cpu_scope=gui-afterAnimating-v1 tiles=32 qt=6.12.1",
+                "cpu_ns=0,50", "cpu_ns=1,900", "cpu_ns=1,60", "cpu_end=3,1"]
+        self.assertEqual(samples(rows, "Full")[1:], ([900], [50, 60]))
+        idle_zero = [rows[0], "cpu_ns=0,0", *rows[2:]]
+        self.assertEqual(samples(idle_zero, "Full")[2], [0, 60])
+        for bad in (rows[:-1], rows[1:], rows + rows[-1:], rows[:1] + rows[2:],
+                    [rows[0].replace("32", "31"), *rows[1:]],
+                    [*rows[:2], "cpu_ns=2,900", *rows[3:]],
+                    [*rows[:2], "cpu_ns=1,0", *rows[3:]],
+                    [*rows[:2], "cpu_ns=1,-1", *rows[3:]]):
+            with self.assertRaises(ValueError):
+                samples(bad, "Full")
+        with self.assertRaises(ValueError):
+            samples(rows, "Off")
+
+    def test_tail(self):
+        self.assertEqual(summary(range(1001, 0, -1))["p99_ns"], 991)
+        self.assertEqual(summary(range(1, 1001))["p95_ns"], 950)
+        with self.assertRaises(ValueError):
+            summary(range(999))
 
 
 class Frames(unittest.TestCase):

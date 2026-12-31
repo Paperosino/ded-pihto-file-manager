@@ -41,3 +41,27 @@ new control position once. Neither initial frames nor repeated submissions
 of identical positions increase the active sample count. Every submission
 stays in the original trace for frame pacing analysis, including repeats.
 The coverage counter is specific to this one-way scene.
+
+### HM-PRF-002 — GUI thread CPU
+
+Run `python3 -B benchmarks/cpu.py paired` on a fresh instrumented run.
+For a non-reference display use `--rehearse` for both recording and
+analysis. That path can report a numerical comparison but cannot pass
+reference acceptance.
+
+MeasuredWindow connects two direct handlers to afterAnimating, before
+the MotionHost is attached and after the scene has loaded. Keep this
+window free of other animations and afterAnimating handlers. The interval
+includes the driver's dispatch, sampling, synchronous dependent bindings,
+delivery and scheduling. There is no model update, file access or decoding
+in this interval. Both samples use CLOCK_THREAD_CPUTIME_ID on the GUI
+thread. Counters and reporting are read outside the timed interval.
+Rendering and scanout are outside this metric.
+
+Each launch log stores the active frame counter and elapsed nanoseconds
+for every interval plus final counts. Only increments contribute to Full,
+including the settling tick. Off reports the idle driver baseline separately,
+without subtracting it. Percentiles use nearest ranks on pooled post-warmup
+observations. The CPU count can differ from distinct submitted positions.
+A zero delta on an idle callback remains in the population and is counted
+explicitly. Negative deltas and zero-duration active updates fail the audit.

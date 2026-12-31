@@ -1,8 +1,9 @@
+import Motion.Bench 1.0
 pragma ComponentBehavior: Bound
 import QtQuick
 import Hics.Motion 1.0
 
-Window {
+MeasuredWindow {
     id: scene
     required property bool off
     property int tick: 0
@@ -20,6 +21,8 @@ Window {
         z: 2
     }
     Grid {
+        id: tiles
+        objectName: "tiles"
         columns: 8
         spacing: 8
         x: 16
@@ -27,6 +30,7 @@ Window {
         Repeater {
             model: 32
             Rectangle {
+                objectName: "tile"
                 width: 108
                 height: 110
                 radius: 12
