@@ -239,7 +239,18 @@ impl qobject::SearchModel {
                 runtime.spawn_blocking(move||{
                     let _permit=permit;
                     if worker.is_cancelled(){return None}
-                    hics_fm_search::recent_target_until(&address, || worker.is_cancelled()).ok()
+                    match hics_fm_search::recent_target_until(&address, || worker.is_cancelled()) {
+                        Ok(hit) => Some(hit),
+                        Err(hics_fm_search::SearchError::Io(error)) => {
+                            let issue = match error.kind() {
+                                std::io::ErrorKind::NotFound => "missing",
+                                std::io::ErrorKind::PermissionDenied => "denied",
+                                _ => "unavailable",
+                            };
+                            Some(serde_json::json!({"issue":issue}).to_string())
+                        },
+                        Err(_) => None,
+                    }
                 }).await.ok().flatten()
             };
             let result=tokio::select!{

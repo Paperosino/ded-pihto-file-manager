@@ -6362,6 +6362,22 @@ Details: %2</source>
             <source>Could not save this search. Check the name and folder.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé ţĥíš šéáŕĉĥ. Ĉĥéĉķ ţĥé ńámé áńđ ƒóĺđéŕ.··················</translation>
         </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Ĥíĉš Fíĺéš: Úńáṽáíĺáƀĺé···</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéţŕý·</translation>
+        </message>
+        <message>
+            <source>File not found. Check the location or reconnect the drive.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ńóţ ƒóúńđ. Ĉĥéĉķ ţĥé ĺóĉáţíóń óŕ ŕéĉóńńéĉţ ţĥé đŕíṽé.····················</translation>
+        </message>
+        <message>
+            <source>Access denied. Check the file permissions.</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéšš đéńíéđ. Ĉĥéĉķ ţĥé ƒíĺé ṕéŕmíššíóńš.··············</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

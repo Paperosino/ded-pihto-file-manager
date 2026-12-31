@@ -88,7 +88,8 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
   wait(
       [&] {
         return dialog->property("unavailableCount").toInt() == 1 &&
-               count() == 0;
+               count() == 1 && index() == 0 &&
+               entryNamed(list, "recentRetry-0");
       },
       "unavailable");
   commit("report");

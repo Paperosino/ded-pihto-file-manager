@@ -26,6 +26,19 @@ Dialog {
     property bool unavailable: false
     property string resolvingUri: ""
     property var unavailableUris: []
+    property var recentIssues: ({})
+    function issueText(uri) {
+        switch (recentIssues[uri]) {
+        case "missing":
+            return qsTr("File not found. Check the location or reconnect the drive.")
+        case "denied":
+            return qsTr("Access denied. Check the file permissions.")
+        case "unavailable":
+            return qsTr("This file is unavailable.")
+        default:
+            return "";
+        }
+    }
     readonly property int unavailableCount: unavailableUris.length
     property string portableUri: ""
     property string portableTitle: ""
@@ -103,6 +116,7 @@ Dialog {
         portableTitle = "";
         folderUri = "";
         unavailableUris = [];
+        recentIssues = ({});
         resolvingUri = "";
         byContent = false;
         walk = false;
@@ -272,6 +286,7 @@ Dialog {
         folderUri = "";
         unavailable = false;
         unavailableUris = [];
+        recentIssues = ({});
         resolvingUri = "";
         searchPaste.invalidateScope();
         if (owner && owner.visible)
@@ -641,11 +656,10 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: dialog.recentMode && (dialog.unavailable || !!dialog.report.corrupt || !
+            visible: dialog.recentMode && (!!dialog.report.corrupt || !
                                            !dialog.report.failed || !!dialog.report.limited || !
                                            !dialog.report.omitted)
-            text: dialog.unavailable ? qsTr("This file is unavailable.") : qsTr(
-                                           "Some recent entries could not be displayed.")
+            text: qsTr("Some recent entries could not be displayed.")
             color: Theme.error
             font.family: Theme.fontFamily
             wrapMode: Text.Wrap
@@ -811,11 +825,7 @@ Dialog {
                 enabled: dialog.visible
                 keyNavigationEnabled: true
                 model: {
-                    const all = dialog.report.rows || [];
-                    const excluded = new Set(dialog.unavailableUris);
-                    const rows = dialog.recentMode && excluded.size ? all.filter(row => !excluded.has(
-                                                                                            row.uri)) :
-                                                                      all;
+                    const rows = dialog.report.rows || [];
                     const pattern = dialog.recentPattern;
                     return pattern ? rows.filter(row => pattern.test(row.name)
                                                  || pattern.test(row.folder)) : rows;
@@ -867,7 +877,8 @@ Dialog {
                                                                                        modelData.name,
                                                                                        modelData.folder)
                     //: %1 is the result label preceding the reveal action.
-                    Accessible.description: qsTr("%1 · Show in folder").arg(origin)
+                    Accessible.description: dialog.issueText(modelData.uri) ||
+                                            qsTr("%1 · Show in folder").arg(origin)
                     Accessible.onPressAction: dialog.pick(hit.modelData)
                     background: Rectangle {
                         radius: hit.down ? Theme.radiusSmall : Theme.radiusMedium
@@ -1010,12 +1021,48 @@ Dialog {
                             }
                         }
                         Label {
-                            visible: dialog.width > 520 && !hit.modelData.directory
-                            text: dialog.recentMode ? (hit.modelData.modified == null ? "" : Qt.formatDate(
-                                                                                            new Date(hit.modelData.modified),
-                                                                                            Qt.DefaultLocaleShortDate)) :
-                                                      Format.dataSizeText(hit.modelData.size)
+                            visible: !dialog.recentMode && dialog.width > 520 && !hit.modelData.directory
+                            text: Format.dataSizeText(hit.modelData.size)
                             color: Theme.onSurfaceVariant
+                        }
+                        RowLayout {
+                            id: recentState
+                            readonly property string issue: dialog.issueText(hit.modelData.uri)
+                            visible: dialog.recentMode
+                            spacing: Theme.spaceXS
+                            // Reserve the same trailing column before and after a failed click.
+                            Layout.preferredWidth: Math.min(hit.width * 0.42, Theme.scaled(230))
+                            Layout.minimumWidth: 0
+                            Layout.preferredHeight: retryRecent.implicitHeight
+                            Label {
+                                objectName: "recentState-" + hit.index
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: recentState.issue ? qsTr("Unavailable") :
+                                      hit.modelData.modified == null ? "" : Qt.formatDate(
+                                          new Date(hit.modelData.modified), Qt.DefaultLocaleShortDate)
+                                horizontalAlignment: Text.AlignRight
+                                elide: Text.ElideRight
+                                color: recentState.issue ? Theme.error : Theme.onSurfaceVariant
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSmall
+                                ToolTip.visible: stateHover.hovered && !!recentState.issue
+                                ToolTip.text: recentState.issue
+                                HoverHandler { id: stateHover }
+                            }
+                            ToolbarButton {
+                                id: retryRecent
+                                objectName: "recentRetry-" + hit.index
+                                visible: !!recentState.issue
+                                enabled: dialog.actionsReady
+                                symbol: "refresh"
+                                text: qsTr("Retry")
+                                compact: recentState.width < Theme.scaled(215)
+                                toolTipText: text + " · " + recentState.issue
+                                Accessible.name: text + " · " + hit.modelData.name
+                                Accessible.description: recentState.issue
+                                onClicked: dialog.pick(hit.modelData)
+                            }
                         }
                         Label {
                             objectName: "searchOrigin"
@@ -1224,15 +1271,23 @@ Dialog {
         function onRecentResolved(result) {
             if (!dialog.visible || !dialog.recentMode)
                 return;
-            if (!result) {
+            const hit = result ? JSON.parse(result) : {issue: "unavailable"};
+            const uri = dialog.resolvingUri;
+            const issues = Object.assign({}, dialog.recentIssues);
+            if (hit.issue) {
+                issues[uri] = hit.issue;
+                dialog.recentIssues = issues;
                 dialog.unavailable = true;
-                dialog.unavailableUris = dialog.unavailableUris.concat([dialog.resolvingUri]);
-                results.currentIndex = results.count ? 0 : -1;
+                if (!dialog.unavailableUris.includes(uri))
+                    dialog.unavailableUris = dialog.unavailableUris.concat([uri]);
                 return;
             }
-            const hit = JSON.parse(result);
-            if (hit.uri === dialog.resolvingUri && results.model.some(row => row.uri === hit.uri))
-                dialog.perform(hit, dialog.resolvingAction);
+            if (hit.uri !== uri || !results.model.some(row => row.uri === uri))
+                return;
+            delete issues[uri];
+            dialog.recentIssues = issues;
+            dialog.unavailableUris = dialog.unavailableUris.filter(item => item !== uri);
+            dialog.perform(hit, dialog.resolvingAction);
         }
         target: search
     }

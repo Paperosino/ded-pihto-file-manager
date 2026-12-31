@@ -6323,6 +6323,22 @@ Details: %2</translation>
             <source>Could not save this search. Check the name and folder.</source>
             <translation>Could not save this search. Check the name and folder.</translation>
         </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Unavailable</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>File not found. Check the location or reconnect the drive.</source>
+            <translation>File not found. Check the location or reconnect the drive.</translation>
+        </message>
+        <message>
+            <source>Access denied. Check the file permissions.</source>
+            <translation>Access denied. Check the file permissions.</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

@@ -6362,6 +6362,22 @@ Details: %2</source>
             <source>Could not save this search. Check the name and folder.</source>
             <translation>Не удалось сохранить поиск. Проверьте название и папку.</translation>
         </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>Недоступно</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>File not found. Check the location or reconnect the drive.</source>
+            <translation>Файл не найден. Проверьте путь или подключите накопитель.</translation>
+        </message>
+        <message>
+            <source>Access denied. Check the file permissions.</source>
+            <translation>Нет доступа. Проверьте права на файл.</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

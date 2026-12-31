@@ -1375,7 +1375,11 @@ Item {
         case 2:
             if (!popup->property("unavailable").toBool()) return;
             if (popup->property("unavailableCount").toInt()!=1) {fail("recent missing marker");return;}
-            key(Qt::Key_Down); key(Qt::Key_Return); ++p.stage; return;
+            if (auto* list = root->findChild<QQuickItem*>("searchResults");
+                !list || list->property("count").toInt() != 2 || list->property("currentIndex").toInt() != 1) {
+                fail("recent row disappeared or moved"); return;
+            }
+            key(Qt::Key_Up); key(Qt::Key_Return); ++p.stage; return;
         case 3:
             if (popup->property("visible").toBool()) return;
             if (model->property("selectionLeadUri").toString()!=QUrl::fromLocalFile(home + "/b.txt").toString(QUrl::FullyEncoded)) {
