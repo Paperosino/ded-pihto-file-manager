@@ -15,6 +15,7 @@ class MotionHost : public QQuickItem {
     Q_PROPERTY(MotionPolicy::Mode policy READ policy WRITE setPolicy NOTIFY policyChanged FINAL)
     Q_PROPERTY(MotionTheme *theme READ theme WRITE setTheme NOTIFY themeChanged FINAL)
     Q_PROPERTY(QQuickItem *visualLayer READ visualLayer CONSTANT FINAL)
+    Q_PROPERTY(bool snapshotsAllowed READ snapshotsAllowed WRITE setSnapshotsAllowed NOTIFY snapshotsAllowedChanged FINAL)
     Q_PROPERTY(int activeCount READ activeCount NOTIFY activeCountChanged FINAL)
     Q_PROPERTY(QVariantMap frameStats READ frameStats NOTIFY frameStatsChanged FINAL)
     Q_PROPERTY(bool attached READ attached NOTIFY attachedChanged FINAL)
@@ -22,6 +23,8 @@ class MotionHost : public QQuickItem {
 public:
     explicit MotionHost(QQuickItem *parent = nullptr);
     QQuickItem *visualLayer() const { return layer_; }
+    bool snapshotsAllowed() const { return snapshotsAllowed_; }
+    void setSnapshotsAllowed(bool allowed);
     int activeCount() const { return static_cast<int>(issued_ - completed_); }
     QVariantMap frameStats() const;
     Q_INVOKABLE void finishVisuals();
@@ -54,6 +57,7 @@ signals:
     void attachedChanged();
     void policyChanged();
     void themeChanged();
+    void snapshotsAllowedChanged();
 
 protected:
     using Time = hics::motion::Clock::time_point;
@@ -70,6 +74,7 @@ private:
     std::optional<Time> frameTime_, lastTime_;
     void notifyActivity();
     QPointer<QQuickItem> layer_;
+    bool snapshotsAllowed_ = true;
     int reportedActive_ = 0;
     quint64 frames_ = 0;
     std::optional<Time> lastSample_;

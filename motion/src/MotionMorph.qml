@@ -43,10 +43,15 @@ Item {
     property alias focalPoint: raster.focalPoint
     property alias image: images.baseImage
     readonly property alias displayedImage: images.current
-    MotionImageReply { id: images }
+    readonly property bool snapshotsAllowed: host !== null && host.snapshotsAllowed
+    MotionImageReply {
+        id: images
+        allowed: morph.snapshotsAllowed
+    }
+    onSnapshotsAllowedChanged: if (!snapshotsAllowed && stateData.owner) finishWithoutProxy()
 
     function beginImage(thumbnail: var): string {
-        if (!motionKey.length || !host || host !== stateData.owner) {
+        if (!snapshotsAllowed || !motionKey.length || !host || host !== stateData.owner) {
             images.discard()
             return ""
         }
@@ -54,7 +59,7 @@ Item {
     }
 
     function acceptImage(ticket: string, pixels: var): bool {
-        return images.upgrade(ticket, pixels)
+        return snapshotsAllowed && images.upgrade(ticket, pixels)
     }
 
     function discardImage(): void { images.discard() }
@@ -63,7 +68,7 @@ Item {
     // A single decision for all three renderers. Only the application can
     // bind its two endpoints, so focus and interaction remain its policy.
     enum Presentation { Source, Proxy, Target }
-    readonly property int presentation: running && host && host === stateData.owner
+    readonly property int presentation: snapshotsAllowed && running && host && host === stateData.owner
         && motionKey.length > 0 && valid(windowRect)
         ? MotionMorph.Proxy : expanded ? MotionMorph.Target : MotionMorph.Source
     readonly property bool sourceVisible: presentation === MotionMorph.Source
@@ -194,7 +199,7 @@ Item {
     }
 
     function refresh(): void {
-        if (!host || host !== stateData.owner || !motionKey.length)
+        if (!snapshotsAllowed || !host || host !== stateData.owner || !motionKey.length)
             return
         const src = resolveSource()
         const dst = resolve(targetItem, targetRect)

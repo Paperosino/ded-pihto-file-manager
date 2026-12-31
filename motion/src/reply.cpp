@@ -72,8 +72,35 @@ MotionImageReply::MotionImageReply(QObject *parent) : MotionReply(parent) {
     });
 }
 
+void MotionImageReply::setBaseImage(const QImage &image) {
+    if (!allowed_ || base_.cacheKey() == image.cacheKey())
+        return;
+    base_ = image;
+    emit baseChanged();
+}
+
+void MotionImageReply::setAllowed(bool allowed) {
+    if (allowed_ == allowed)
+        return;
+    allowed_ = allowed;
+    QPointer<MotionImageReply> guard(this);
+    if (!allowed) {
+        cancel();
+        const bool hadBase = !base_.isNull();
+        const bool hadPreview = !preview_.isNull();
+        base_ = {};
+        preview_ = {};
+        if (hadBase)
+            emit baseChanged(); // also notifies current after both images are clear
+        else if (hadPreview)
+            emit currentChanged();
+    }
+    if (guard)
+        emit allowedChanged();
+}
+
 QString MotionImageReply::start(QQuickItem *recipient, const QImage &thumbnail) {
-    const auto ticket = thumbnail.isNull() ? QString{} : begin(recipient);
+    const auto ticket = !allowed_ || thumbnail.isNull() ? QString{} : begin(recipient);
     if (ticket.isEmpty()) {
         discard();
         return {};
@@ -84,7 +111,7 @@ QString MotionImageReply::start(QQuickItem *recipient, const QImage &thumbnail) 
 }
 
 bool MotionImageReply::upgrade(const QString &ticket, const QImage &image) {
-    if (image.isNull() || !accept(ticket))
+    if (!allowed_ || image.isNull() || !accept(ticket))
         return false;
     preview_ = image;
     emit currentChanged();

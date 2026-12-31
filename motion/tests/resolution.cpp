@@ -20,6 +20,10 @@ static QImage sample(QSize size, Qt::GlobalColor color) {
 }
 
 int main(int argc, char **argv) {
+    static bool leaked = false;
+    qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &message) {
+        leaked |= message.contains("sensitive-name") || message.contains("QImage(");
+    });
     QGuiApplication app(argc, argv);
     qmlRegisterType<ResolutionClock>("Test.Clock",1,0,"ResolutionClock");
     QQmlEngine engine;
@@ -36,6 +40,7 @@ int main(int argc, char **argv) {
             visible: true; width: 400; height: 240
             property bool showing: false
             property string key: "preview/A"
+            property alias base: morph.image
             property var pixels
             property string receipt
             readonly property rect box: morph.windowRect
@@ -87,6 +92,8 @@ int main(int argc, char **argv) {
         return frame.rect().contains(point) && frame.pixel(point)==pixels.pixel(0,0)
             && win->property("displayed").value<QImage>().size()==pixels.size();
     };
+    const auto emptyFrame = win->grabWindow();
+    if (emptyFrame.isNull()) return 10;
     const auto a = start(thumbA);
     win->setProperty("showing",true);
     if (a.isEmpty() || !shows(thumbA))
@@ -120,6 +127,32 @@ int main(int argc, char **argv) {
     if (revoked.isEmpty() || !QMetaObject::invokeMethod(win,"clear") || !upgrade(revoked,fullB,false)
         || !win->property("displayed").value<QImage>().isNull())
         return 9;
+    win->setProperty("key","sensitive-name.pdf");
+    win->setProperty("base",fullA);
+    win->setProperty("showing",true);
+    if (!shows(fullA)) return 11;
+    const auto pending = start(thumbB);
+    if (pending.isEmpty() || !shows(thumbB)) return 12;
+    host->setSnapshotsAllowed(false);
+    auto cleared = [&] {
+        return win->property("base").value<QImage>().isNull()
+            && win->property("displayed").value<QImage>().isNull()
+            && win->grabWindow()==emptyFrame;
+    };
+    if (host->visualLayer()->isVisible() || !cleared()) return 13;
+    win->setProperty("base",fullB);
+    win->setProperty("showing",false);
+    if (!start(thumbA).isEmpty() || !upgrade(pending,fullB,false) || !cleared()) return 14;
+    host->setSnapshotsAllowed(true);
+    if (!host->visualLayer()->isVisible() || !upgrade(pending,fullB,false) || !cleared()) return 15;
+    const auto next = start(thumbA);
+    win->setProperty("showing",true);
+    if (next.isEmpty() || !shows(thumbA) || !upgrade(pending,fullB,false)
+        || !upgrade(next,fullA,true) || !shows(fullA)) return 16;
+    host->setSnapshotsAllowed(false);
+    host->setSnapshotsAllowed(true);
+    if (!cleared() || leaked) return 17;
+    qInstallMessageHandler(nullptr);
     qInfo() << "resolution stable" << movingBox << issued << "stale and duplicate replies rejected";
     return warned;
 }

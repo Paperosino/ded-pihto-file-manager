@@ -33,19 +33,26 @@ private:
 class MotionImageReply : public MotionReply {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QImage baseImage MEMBER base_ NOTIFY baseChanged FINAL)
+    Q_PROPERTY(QImage baseImage READ baseImage WRITE setBaseImage NOTIFY baseChanged FINAL)
     Q_PROPERTY(QImage current READ current NOTIFY currentChanged FINAL)
 public:
     explicit MotionImageReply(QObject *parent = nullptr);
+    Q_PROPERTY(bool allowed READ allowed WRITE setAllowed NOTIFY allowedChanged FINAL)
+    bool allowed() const { return allowed_; }
+    void setAllowed(bool allowed);
+    QImage baseImage() const { return base_; }
+    void setBaseImage(const QImage &image);
     QImage current() const { return preview_.isNull() ? base_ : preview_; }
     Q_INVOKABLE QString start(QQuickItem *recipient, const QImage &thumbnail);
     Q_INVOKABLE bool upgrade(const QString &ticket, const QImage &image);
     Q_INVOKABLE void discard();
 
 signals:
+    void allowedChanged();
     void baseChanged();
     void currentChanged();
 
 private:
+    bool allowed_ = true;
     QImage base_, preview_;
 };

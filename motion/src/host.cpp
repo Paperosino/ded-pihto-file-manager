@@ -20,6 +20,17 @@ MotionHost::MotionHost(QQuickItem *parent) : QQuickItem(parent), layer_(new QQui
     layer_->setZ(1);
 }
 
+void MotionHost::setSnapshotsAllowed(bool allowed) {
+    if (snapshotsAllowed_ == allowed)
+        return;
+    snapshotsAllowed_ = allowed;
+    QPointer<MotionHost> guard(this);
+    if (layer_)
+        layer_->setVisible(allowed);
+    if (guard)
+        emit snapshotsAllowedChanged();
+}
+
 void MotionHost::geometryChange(const QRectF &geometry, const QRectF &previous) {
     QQuickItem::geometryChange(geometry, previous);
     if (layer_)
