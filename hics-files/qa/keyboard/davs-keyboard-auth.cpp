@@ -57,7 +57,7 @@ static void exercise(QQuickWindow *window, QQuickItem *view) {
         }, 8000)) fail("places");
         key(Qt::Key_F6);
         if (!QTest::qWaitFor([&] { return focused("placesList"); })) fail("places focus");
-        key(Qt::Key_Backtab, Qt::ShiftModifier);
+        key(Qt::Key_Tab);
         if (!QTest::qWaitFor([&] { return focused("storageButton"); })) fail("network focus");
         key(Qt::Key_Space);
         if (!QTest::qWaitFor([&] {

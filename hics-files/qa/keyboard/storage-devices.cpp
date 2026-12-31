@@ -50,7 +50,7 @@ static void exercise(QQuickWindow *w, QAbstractItemModel *folder) {
                 && !places->property("busy").toBool(); }, "places");
             key(Qt::Key_F6);
             wait([&] { return item("placesList") && item("placesList")->hasActiveFocus(); }, "places list");
-            key(Qt::Key_Backtab, Qt::ShiftModifier);
+            key(Qt::Key_Tab);
             wait([&] { return item(name) && item(name)->hasActiveFocus(); }, name);
         }
         for (int i = 0; i < 128; ++i) {

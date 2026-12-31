@@ -669,14 +669,6 @@ Rectangle {
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
         }
-        ToolbarButton {
-            onClicked: sidebar.storageRequested()
-            objectName: "storageButton"
-            Layout.fillWidth: true
-            text: qsTr("Network and drives")
-            symbol: "storage"
-            wrapText: true
-        }
         Label {
             Layout.fillWidth: true
             visible: sidebar.places.sectionError
@@ -776,6 +768,8 @@ Rectangle {
                 if (!event.modifiers && rows.count && (event.key === Qt.Key_Home || event.key
                                                        === Qt.Key_End)) {
                     destinations.currentIndex = event.key === Qt.Key_Home ? 0 : rows.count - 1;
+                    destinations.positionViewAtIndex(destinations.currentIndex,
+                                                     ListView.Contain);
                     event.accepted = true;
                     return;
                 }
@@ -837,6 +831,10 @@ Rectangle {
                 }
             }
             objectName: "placesList"
+            // The list is one tab stop: a row's arrow-key focus must not trap Tab
+            // inside a virtualized set of delegates on the way to the footer.
+            KeyNavigation.tab: storageButton
+            KeyNavigation.backtab: search
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -1174,6 +1172,22 @@ Rectangle {
                     }
                 }
             }
+        }
+        Rectangle {
+            objectName: "storageFooterDivider"
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Theme.outlineVariant
+        }
+        ToolbarButton {
+            id: storageButton
+            KeyNavigation.backtab: destinations
+            onClicked: sidebar.storageRequested()
+            objectName: "storageButton"
+            Layout.fillWidth: true
+            text: qsTr("Network and drives")
+            symbol: "storage"
+            wrapText: true
         }
     }
 }

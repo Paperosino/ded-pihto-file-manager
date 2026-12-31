@@ -86,9 +86,9 @@ static void exercise(QQuickWindow *w, QQuickItem *view, QObject *places, QAbstra
     };
     if (phase == "pin") {
         wait([&] { return favorite().isEmpty(); }, "initial favorites");
-        // Forward Tab in placesSearch jumps directly to the populated list.
+        // The footer entry follows the populated Places list in tab order.
         focusPlaces();
-        key(Qt::Key_Backtab, Qt::ShiftModifier);
+        key(Qt::Key_Tab);
         wait([&] {
             auto *storage = item("storageButton");
             return storage && storage->isEnabled() && storage->hasActiveFocus();

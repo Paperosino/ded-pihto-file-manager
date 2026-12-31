@@ -56,7 +56,7 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
         for (int n = 0; n < 100 && !focused(name); ++n) key(Qt::Key_Tab);
         wait([&] { return focused(name); }, name);
     };
-    // Forward Tab from placesSearch skips storageButton when the list is populated.
+    // Forward Tab from placesSearch reaches the populated list; the footer button follows it.
     auto *places = w->findChild<QObject *>("placesModel");
     wait([&] {
         auto *list = item("placesList");
@@ -65,7 +65,7 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
     }, "populated places");
     key(Qt::Key_F6);
     wait([&] { return focused("placesList"); }, "places focus");
-    key(Qt::Key_Backtab, Qt::ShiftModifier);
+    key(Qt::Key_Tab);
     wait([&] { return focused("storageButton"); }, "storage button");
     key(Qt::Key_Space);
     // ensureStorageDialog activates the synchronous Loader on first use.
