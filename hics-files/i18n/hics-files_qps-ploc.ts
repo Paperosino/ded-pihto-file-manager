@@ -2927,6 +2927,38 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <source>Workspaces</source>
             <translation>Ĥíĉš Fíĺéš: Ŵóŕķšṕáĉéš···</translation>
         </message>
+        <message>
+            <source>Locked</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĉķéđ··</translation>
+        </message>
+        <message>
+            <source>Pinned</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕíńńéđ··</translation>
+        </message>
+        <message>
+            <source>Close other tabs</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé óţĥéŕ ţáƀš·····</translation>
+        </message>
+        <message>
+            <source>Lock tab path</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĉķ ţáƀ ṕáţĥ····</translation>
+        </message>
+        <message>
+            <source>Unlock tab path</source>
+            <translation>Ĥíĉš Fíĺéš: Úńĺóĉķ ţáƀ ṕáţĥ·····</translation>
+        </message>
+        <message>
+            <source>Pin tab</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕíń ţáƀ··</translation>
+        </message>
+        <message>
+            <source>Unpin tab</source>
+            <translation>Ĥíĉš Fíĺéš: Úńṕíń ţáƀ···</translation>
+        </message>
+        <message>
+            <source>Pinned and locked</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕíńńéđ áńđ ĺóĉķéđ·····</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

@@ -293,7 +293,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().loading_projection = false;
         result
     }
-    pub fn begin_selection_navigation(self: Pin<&mut Self>, path: &QString) -> bool {
+    pub fn begin_selection_navigation(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let text = path.to_string();
         let uri = if text.starts_with("file://")
             || text.starts_with("archive://")
@@ -304,6 +304,9 @@ impl qobject::FolderModel {
             Uri::from_absolute_bytes(text.as_bytes())
         };
         let Ok(uri) = uri else { return false };
+        if self.as_mut().redirect_locked(&uri) {
+            return false;
+        }
         self.navigate_selection(&uri);
         true
     }
@@ -337,6 +340,9 @@ impl qobject::FolderModel {
         };
         match parsed {
             Ok(uri) => {
+                if self.as_mut().redirect_locked(&uri) {
+                    return true;
+                }
                 self.as_mut().arm_listing_feedback(elapsed_ms);
                 self.begin_listing(uri);
                 true

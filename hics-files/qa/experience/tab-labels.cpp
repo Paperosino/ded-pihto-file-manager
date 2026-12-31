@@ -90,6 +90,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     check(1, "/work/home", "Home");
 #include "tab-close.inc"
 #include "tab-groups.inc"
+#include "tab-policy.inc"
     for (QString n : QStringList{"Мои фото", "Ёж", "50%", "#", "😀", "%20"}) {
       go(n);
       check(1, "/work/home/" + n, n);
@@ -134,6 +135,14 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
     QTest::keyClick(w, Qt::Key_W, Qt::ControlModifier);
     check(2, "/work/home/A/common/Фото", "Фото");
     QTest::keyClick(w, Qt::Key_W, Qt::ControlModifier);
+  } else {
+    check(1, "/work/home/%20", "Pinned and locked: %20");
+    go("Ёж");
+    check(2, "/work/home/Ёж", "Ёж");
+    QTest::keyClick(w, Qt::Key_W, Qt::ControlModifier);
+    check(1, "/work/home/%20", "Pinned and locked: %20");
+    eval("tabMenu.row = 1; tabMenu.togglePolicy(1); tabMenu.togglePolicy(2)");
+    fprintf(stderr, "PASS restored policies redirect\n");
   }
   check(1, "/work/home/%20", "%20");
   QQuickWindow peer;
@@ -163,6 +172,8 @@ static void run(QQuickWindow *w, QAbstractItemModel *model) {
       fprintf(stderr, "FAIL title %d\n", i);
       std::exit(1);
     }
+  if (phase == "create")
+    eval("tabMenu.row = 1; tabMenu.togglePolicy(1); tabMenu.togglePolicy(2)");
   fprintf(stderr, "PASS tab labels %s\n", phase.constData());
   qApp->quit();
 }

@@ -9,6 +9,7 @@ type Owner = Arc<std::sync::Mutex<hics_fm_core::SelectionContext<hics_fm_vfs::Lo
 pub(super) struct Deck {
     parked: BTreeMap<u32, Parked>,
     pub(super) switching: bool,
+    pub(super) locked: bool,
     pub(super) incoming: Option<hics_fm_core::ViewState>,
 }
 
@@ -78,6 +79,22 @@ impl FolderModelRust {
 }
 
 impl qobject::FolderModel {
+    pub fn set_tab_root_locked(mut self: Pin<&mut Self>, locked: bool) {
+        self.as_mut().rust_mut().tabs.locked = locked;
+    }
+
+    pub(super) fn redirect_locked(self: Pin<&mut Self>, target: &Uri) -> bool {
+        let state = self.rust();
+        if state.tabs.locked
+            && !state.tabs.switching
+            && state.uri.as_ref().is_some_and(|uri| uri != target)
+        {
+            self.tab_redirect_requested(&QString::from(target.as_str()));
+            return true;
+        }
+        false
+    }
+
     pub fn activate_location_tab(
         mut self: Pin<&mut Self>,
         location: &QString,

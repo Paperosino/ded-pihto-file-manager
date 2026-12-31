@@ -179,13 +179,21 @@ impl qobject::FolderModel {
         }
     }
     pub fn go_back(mut self: Pin<&mut Self>) {
-        let uri = self.as_mut().rust_mut().history.back();
+        let uri = if self.rust().tabs.locked {
+            self.rust().history.clone().back()
+        } else {
+            self.as_mut().rust_mut().history.back()
+        };
         if let Some(uri) = uri {
             self.start_listing(uri);
         }
     }
     pub fn go_forward(mut self: Pin<&mut Self>) {
-        let uri = self.as_mut().rust_mut().history.forward();
+        let uri = if self.rust().tabs.locked {
+            self.rust().history.clone().forward()
+        } else {
+            self.as_mut().rust_mut().history.forward()
+        };
         if let Some(uri) = uri {
             self.start_listing(uri);
         }
@@ -204,7 +212,11 @@ impl qobject::FolderModel {
     /// Seek to a retained visit and start listing it through the normal navigation path.
     pub fn go_history(mut self: Pin<&mut Self>, index: i32) -> bool {
         let Ok(index) = usize::try_from(index) else { return false };
-        let Some(uri) = self.as_mut().rust_mut().history.seek(index) else {
+        let Some(uri) = (if self.rust().tabs.locked {
+            self.rust().history.clone().seek(index)
+        } else {
+            self.as_mut().rust_mut().history.seek(index)
+        }) else {
             return false;
         };
         self.start_listing(uri);

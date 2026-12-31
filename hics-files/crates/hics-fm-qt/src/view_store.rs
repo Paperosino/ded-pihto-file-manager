@@ -80,6 +80,8 @@ struct Session {
     tabs: Option<(usize, Vec<String>)>,
     #[serde(skip_serializing_if = "serde_json::Value::is_null")]
     tab_views: serde_json::Value,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    tab_policies: Vec<u8>,
     split: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     primary_percent: Option<i32>,
@@ -116,6 +118,12 @@ impl Session {
         self.places_width = sidebar_width::validate(self.places_width);
         self.window = self.window.filter(|geometry| geometry.valid());
         self.tabs = self.tabs.take().and_then(valid_tabs);
+        if !tab_views::valid_policies(
+            self.tabs.as_ref().map_or(0, |t| t.1.len()),
+            &self.tab_policies,
+        ) {
+            self.tab_policies.clear();
+        }
         self.tab_views = validated_views(&self.tabs, self.tab_views.take());
         self.primary = canonical_folder_key(&self.primary).unwrap_or_default();
         self.split = canonical_folder_key(&self.split).unwrap_or_default();
@@ -369,7 +377,7 @@ pub(crate) fn remember_picker_folder(category: &str, uri: &hics_fm_core::Uri) {
 // Keep duplicate tabs and their exact order. Reject a corrupt set as a unit
 // so dropping an invalid URI cannot silently change the selected index.
 fn valid_tabs((active, mut paths): (usize, Vec<String>)) -> Option<(usize, Vec<String>)> {
-    if paths.len() < 2 || paths.len() > 128 || active >= paths.len() {
+    if paths.is_empty() || paths.len() > 128 || active >= paths.len() {
         return None;
     }
     let mut budget = 128_usize * 1024;
@@ -380,42 +388,7 @@ fn valid_tabs((active, mut paths): (usize, Vec<String>)) -> Option<(usize, Vec<S
     Some((active, paths))
 }
 
-pub(crate) fn tabs_json() -> String {
-    let state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let session = &state.session;
-    serde_json::to_string(
-        &session.tabs.as_ref().map(|(index, paths)| (index, paths, &session.tab_views)),
-    )
-    .unwrap_or_default()
-}
-
-pub(crate) fn remember_tabs(text: &str) {
-    if text.len() > 256 * 1024 {
-        return;
-    }
-    let Ok((active, paths, views)) =
-        serde_json::from_str::<(usize, Vec<String>, serde_json::Value)>(text)
-    else {
-        return;
-    };
-    let tabs = if paths.len() == 1
-        && active == 0
-        && paths.first().is_some_and(|p| canonical_folder_key(p).is_some())
-    {
-        None
-    } else if let Some(set) = valid_tabs((active, paths)) {
-        Some(set)
-    } else {
-        return;
-    };
-    let views = validated_views(&tabs, views);
-    let mut state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if state.session.tabs != tabs || state.session.tab_views != views {
-        state.session.tabs = tabs;
-        state.session.tab_views = views;
-        request_save();
-    }
-}
+pub(crate) use tab_views::{remember_tabs, tabs_json};
 
 pub(crate) fn fresh_window_target() -> Option<&'static str> {
     let target = crate::file_manager::window_folder()?;

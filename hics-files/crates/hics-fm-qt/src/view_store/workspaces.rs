@@ -14,6 +14,8 @@ type Layouts = BTreeMap<String, Layout>;
 struct Layout {
     active: usize,
     paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    policies: Vec<u8>,
     views: serde_json::Value,
     split: String,
     secondary: bool,
@@ -24,6 +26,7 @@ struct Layout {
 impl Layout {
     fn validate(&mut self) -> io::Result<()> {
         if self.paths.len() > 128
+            || !super::tab_views::valid_policies(self.paths.len(), &self.policies)
             || self.active >= self.paths.len()
             || !(20..=80).contains(&self.percent)
             || (self.split.is_empty() && (self.secondary || !self.right.is_null()))

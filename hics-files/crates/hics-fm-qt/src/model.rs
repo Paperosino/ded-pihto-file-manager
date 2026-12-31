@@ -366,6 +366,12 @@ pub(crate) mod qobject {
         #[cxx_name = "manageWorkspaces"]
         fn manage_workspaces(self: Pin<&mut FolderModel>, name: &QString, layout: &QString);
         #[qinvokable]
+        #[cxx_name = "setTabRootLocked"]
+        fn set_tab_root_locked(self: Pin<&mut FolderModel>, locked: bool);
+        #[qsignal]
+        #[cxx_name = "tabRedirectRequested"]
+        fn tab_redirect_requested(self: Pin<&mut FolderModel>, target: &QString);
+        #[qinvokable]
         #[cxx_name = "savedTabs"]
         fn saved_tabs(self: &FolderModel) -> QString;
         #[qinvokable]

@@ -31,6 +31,7 @@ class RestoreTests(unittest.TestCase):
             var changingLocationTabs = false, closingWindow = false;
             var accepted = true, live, request, focus = 0;
             var primaryFolder = {
+                setTabRootLocked(value) { this.locked = value; },
                 canonicalLocation(uri) { return uri.includes("://") ? "" : uri; },
                 activateLocationTab(uri, transition) {
                     request = JSON.parse(transition);
@@ -106,6 +107,20 @@ class RestoreTests(unittest.TestCase):
                 self.assertFalse(accepted(bad))
             (base / "gone").mkdir()
             self.assertFalse(accepted(marker))
+
+    def test_pinned_islands_and_locked_recovery(self):
+        self.js("trail(3); jumpLists[0].policy = 3; jumpLists[1].policy = 2")
+        self.js('arrangeTabs("close", 0); arrangeTabs("left", 1)')
+        self.assertEqual(self.js("[tabLocations.join(''), closedTabGroups.length]"), ["ABCD", 0])
+        self.js('arrangeTabs("others", 2)')
+        self.assertEqual(self.js("[tabLocations.join(''), activeTab]"), ["AC", 1])
+        self.js("restoreTab()")
+        self.assertEqual(self.js("[tabLocations.join(''), activeTab, jumpLists[0].policy, jumpLists[1].policy]"),
+                         ["ABCD", 1, 3, 2])
+        self.js('jumpLists[2].policy = 1; arrangeTabs("right", 0)')
+        self.assertEqual(self.js("[tabLocations.join(''), activeTab]"), ["AC", 0])
+        self.js("restoreTab()")
+        self.assertEqual(self.js("[tabLocations.join(''), activeTab]"), ["ABCD", 1])
 
     def test_inactive_closes_retain_both_keys(self):
         self.js('arrangeTabs("close", 1); arrangeTabs("close", 2)')

@@ -174,13 +174,25 @@ fprintf(stderr, "PASS parent of slow directory and return\n");
 click(tabAt(1), Qt::RightButton);
 auto *menu = w->findChild<QObject *>("locationTabMenu");
 wait([&] { return menu && menu->property("opened").toBool(); }, "tab menu");
-QQmlExpression menuEntry(qmlContext(menu), menu, "itemAt(5)");
-auto *closeItem = qvariant_cast<QQuickItem *>(menuEntry.evaluate());
-if (!closeItem || closeItem->property("text") != "Close") {
-  fprintf(stderr, "FAIL menu item\n");
-  std::exit(1);
-}
-click(closeItem);
+auto chooseTabAction = [&](const QString &title) {
+  QQuickItem *found = nullptr;
+  for (int i = 0; i < menu->property("count").toInt(); ++i) {
+    QQmlExpression entry(qmlContext(menu), menu, QString("itemAt(%1)").arg(i));
+    auto *item = qvariant_cast<QQuickItem *>(entry.evaluate());
+    if (item && item->property("text").toString() == title) {
+      if (found)
+        std::exit(1);
+      found = item;
+    }
+  }
+  if (!found || !found->isEnabled()) {
+    fprintf(stderr, "FAIL menu item %s\n", qPrintable(title));
+    std::exit(1);
+  }
+  click(found);
+  wait([&] { return !menu->property("visible").toBool(); }, "dismiss tab menu");
+};
+chooseTabAction("Close");
 wait(
     [&] {
       return count() == 1 && view->property("activeLocation") == "/work/home" &&

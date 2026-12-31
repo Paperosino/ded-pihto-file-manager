@@ -72,10 +72,16 @@ for phase in ("create", "restore"):
     text = log.read_text(errors="replace")
     if phase == "create" and text.count("PASS grouped reopen order focus history offline") != 1:
         raise RuntimeError(text[-1300:])
+    policy = "PASS pin middle others reopen locked redirect" if phase == "create" else "PASS restored policies redirect"
+    if text.count(policy) != 1:
+        raise RuntimeError(text[-1300:])
     if result.returncode or text.count("PASS tab labels " + phase) != 1 or any(
             flag in text for flag in ("hics-fm-qml:", "Binding loop", "Ambiguous shortcut")):
         raise RuntimeError(text[-1300:])
     tabs = json.loads((root / "config/hics-fm/views.json").read_text())["paneSession"]["tabs"]
+    bits = json.loads((root / "config/hics-fm/views.json").read_text())["paneSession"]["tab_policies"]
+    if bits != ([0, 3] if phase == "create" else [0, 0]):
+        raise RuntimeError(bits)
     if tabs != [1, ["file:///work/home", "file:///work/home/%2520"]]:
         raise RuntimeError(tabs)
     print(text.strip())

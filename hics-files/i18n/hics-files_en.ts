@@ -2902,6 +2902,38 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <source>Workspaces</source>
             <translation>Workspaces</translation>
         </message>
+        <message>
+            <source>Locked</source>
+            <translation>Locked</translation>
+        </message>
+        <message>
+            <source>Pinned</source>
+            <translation>Pinned</translation>
+        </message>
+        <message>
+            <source>Close other tabs</source>
+            <translation>Close other tabs</translation>
+        </message>
+        <message>
+            <source>Lock tab path</source>
+            <translation>Lock tab path</translation>
+        </message>
+        <message>
+            <source>Unlock tab path</source>
+            <translation>Unlock tab path</translation>
+        </message>
+        <message>
+            <source>Pin tab</source>
+            <translation>Pin tab</translation>
+        </message>
+        <message>
+            <source>Unpin tab</source>
+            <translation>Unpin tab</translation>
+        </message>
+        <message>
+            <source>Pinned and locked</source>
+            <translation>Pinned and locked</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

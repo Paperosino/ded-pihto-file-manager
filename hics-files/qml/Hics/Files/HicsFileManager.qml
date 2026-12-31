@@ -55,7 +55,7 @@ ApplicationWindow {
                                              || folder.creatingDirectory ? qsTr("Wait for the current operation to finish") :
                                              primaryFolder.busy || folder.busy ? qsTr("Wait for the folder to finish loading") : ""
     readonly property bool tabsReady: !tabBlockReason.length
-    readonly property bool canCloseTab: !folder.creatingDirectory && (closingWindow || tabsReady)
+    readonly property bool canCloseTab: tabMenu.closable(activeTab)
     property bool sleepPausedCopy: false
     property int sleepCheckpointPending: 0
     readonly property bool sleepCopyReady: operations.checkpointReady && (!copyDialog.reportJob.busy
@@ -266,7 +266,7 @@ ApplicationWindow {
             view.mode = initial.mode;
             view.zoomLevel = initial.zoom;
         }
-        primaryFolder.rememberTabs(JSON.stringify([activeTab, tabLocations, workspacePicker.tabViews()]));
+        primaryFolder.rememberTabs(JSON.stringify([activeTab, tabLocations, workspacePicker.tabViews(), tabMenu.policies()]));
     }
     function middleTab(uri, directory) {
         if (!uri || window.anyModalOpen || primaryFolder.busy)
@@ -542,6 +542,7 @@ ApplicationWindow {
             return;
         closedTabGroups = retained;
         jumpLists = logs;
+        primaryFolder.setTabRootLocked(!!(next.policy & 2));
         // Never point Fusion's TabBar at an index outside its current model.
         if (index < tabLocations.length)
             activeTab = index;
@@ -617,6 +618,8 @@ ApplicationWindow {
         Qt.callLater(view.restoreRepresentationCursor);
     }
     function arrangeTabs(operation, index, to = -1) {
+        if (operation === "close" && (jumpLists[index]?.policy & 1))
+            return;
         if (operation === "close" && index === 0 && closingWindow && canCloseTab) {
             window.close();
             return;
@@ -633,17 +636,26 @@ ApplicationWindow {
         }));
         const previous = entries[activeTab];
         let retained = closedTabGroups;
-        if (operation === "close" || operation === "left" || operation === "right") {
+        if (operation === "close" || operation === "left" || operation === "right" || operation === "others") {
             if (entries.length === 1 && operation === "close") {
                 if (splitOpen)
                     toggleSplit();
                 return;
             }
-            const start = operation === "left" ? 0 : operation === "right" ? index + 1 : index;
-            const count = operation === "left" ? index : operation === "right" ? entries.length - start : 1;
+            const removed = [];
+            for (let i = entries.length - 1; i >= 0; --i) {
+                const selected = operation === "left" ? i < index : operation === "right" ? i > index
+                                     : operation === "others" ? i !== index : i === index;
+                if (selected && !(entries[i].log.policy & 1)) {
+                    const item = entries.splice(i, 1)[0];
+                    item.position = i;
+                    removed.unshift(item);
+                }
+            }
+            const count = removed.length;
             if (!count)
                 return;
-            const removed = entries.splice(start, count);
+            const start = removed[0].position;
             // Only model locations, never connection forms or raw remote credentials.
             const valid = uri => primaryFolder.canonicalLocation(uri).length > 0;
             if (count <= 128 && removed.every(item => valid(item.uri) && item.log.items.every(valid))) {
@@ -676,9 +688,9 @@ ApplicationWindow {
         else
             return;
         const current = entries.findIndex(entry => entry.current);
-        const next = current >= 0 ? current : operation === "left" ? 0 : Math.min(index,
-                                                                                  entries.length
-                                                                                  - 1);
+        const anchor = jumpLists[index].key;
+        const next = current >= 0 ? current : operation === "close" ? Math.min(index, entries.length - 1)
+                                                                    : entries.findIndex(entry => entry.log.key === anchor);
         activateLocationWithHistory(entries.map(entry => entry.uri), entries.map(entry => entry.log),
                                     next, operation === "duplicate" ? entries[index].log.key : 0,
                                     retained);
@@ -691,8 +703,11 @@ ApplicationWindow {
         const index = Math.min(closed.index, tabLocations.length);
         const locations = tabLocations.slice();
         const logs = jumpLists.slice();
-        locations.splice(index, 0, ...closed.entries.map(entry => entry.uri));
-        logs.splice(index, 0, ...closed.entries.map(entry => entry.log));
+        for (const entry of closed.entries) {
+            const position = Math.min(entry.position, locations.length);
+            locations.splice(position, 0, entry.uri);
+            logs.splice(position, 0, entry.log);
+        }
         const focus = logs.findIndex(log => log.key === closed.focusKey);
         activateLocationWithHistory(locations, logs, focus < 0 ? index : focus, 0,
                                     closedTabGroups.slice(0, -1));
@@ -1162,13 +1177,13 @@ ApplicationWindow {
     }
     function startInitialViews() {
         const workspace = JSON.parse(primaryFolder.initialWorkspace() || "null");
-        const saved = workspace ? [workspace.active, workspace.paths, workspace.views] : !primaryFolder.busy && !primaryFolder.location.length ? JSON.parse(
+        const saved = workspace ? [workspace.active, workspace.paths, workspace.views, workspace.policies] : !primaryFolder.busy && !primaryFolder.location.length ? JSON.parse(
                                                                                   primaryFolder.savedTabs(
                                                                                       ) || "null") :
                                                                               null;
         if (saved) {
-            tabLocations = saved[1];
-            activeTab = saved[0];
+            if (saved[3])
+                saved[3].forEach((value, i) => { trail(i).policy = value; });
             if (saved[2])
                 saved[2].forEach((item, index) => {
                     if (item)
@@ -1177,11 +1192,18 @@ ApplicationWindow {
                             zoom: Theme.tabZoomCodes.indexOf(item[1])
                         };
                 });
+            // Publish policies before constructing tab delegates. Nested JS
+            // object changes alone do not notify QML bindings.
+            jumpLists = jumpLists.slice();
+            tabLocations = saved[1];
+            activeTab = saved[0];
         }
-        if (workspace)
-            primaryFolder.openDirectory(workspace.paths[workspace.active]);
+        const locked = !!(jumpLists[activeTab]?.policy & 2);
+        if (workspace || locked)
+            primaryFolder.openDirectory(saved[1][activeTab]);
         else
             primaryFolder.startInitialListing();
+        primaryFolder.setTabRootLocked(locked);
         const initial = saved && jumpLists[activeTab]?.layout;
         if (initial)
             startupTabView = {
@@ -3149,6 +3171,23 @@ ApplicationWindow {
         property int row: -1
         readonly property string transferError: qsTr(
                                                     "Tab unavailable. Copy a local tab again in the other window.")
+        function policies() {
+            return window.tabLocations.map((_, i) => window.jumpLists[i]?.policy ?? 0);
+        }
+        function closable(index) {
+            return !(window.jumpLists[index]?.policy & 1) && !window.folder.creatingDirectory
+                    && (window.closingWindow || window.tabsReady);
+        }
+        function togglePolicy(bit) {
+            if (!window.tabsReady || row < 0 || row >= window.tabLocations.length)
+                return;
+            const log = window.trail(row);
+            log.policy = (log.policy ?? 0) ^ bit;
+            window.jumpLists = window.jumpLists.slice();
+            if (row === window.activeTab)
+                primaryFolder.setTabRootLocked(!!(log.policy & 2));
+            window.persistTabs();
+        }
         function copyForWindow(index) {
             const location = window.tabLocations[index];
             const uri = location ? primaryFolder.localDestination(location) : "";
@@ -3165,6 +3204,24 @@ ApplicationWindow {
                 tabNotice.show(transferError);
         }
         objectName: "locationTabMenu"
+        HicsMenuItem {
+            onTriggered: tabMenu.togglePolicy(1)
+            objectName: "pinLocationTab"
+            enabled: window.tabsReady
+            text: (window.jumpLists[tabMenu.row]?.policy & 1) ? qsTr("Unpin tab") : qsTr("Pin tab")
+        }
+        HicsMenuItem {
+            onTriggered: tabMenu.togglePolicy(2)
+            objectName: "lockLocationTab"
+            enabled: window.tabsReady
+            text: (window.jumpLists[tabMenu.row]?.policy & 2) ? qsTr("Unlock tab path") : qsTr("Lock tab path")
+        }
+        HicsMenuItem {
+            onTriggered: window.arrangeTabs("others", tabMenu.row)
+            objectName: "closeOtherLocationTabs"
+            enabled: window.tabsReady && tabMenu.policies().some((value, i) => i !== tabMenu.row && !(value & 1))
+            text: qsTr("Close other tabs")
+        }
         HicsMenuItem {
             onTriggered: window.arrangeTabs("duplicate", tabMenu.row)
             objectName: "duplicateLocationTab"
@@ -3193,7 +3250,7 @@ ApplicationWindow {
         }
         HicsMenuItem {
             onTriggered: window.arrangeTabs("close", tabMenu.row)
-            enabled: window.canCloseTab
+            enabled: tabMenu.closable(tabMenu.row)
             text: qsTr("Close")
         }
         HicsMenuItem {
@@ -5054,6 +5111,13 @@ ApplicationWindow {
             else
                 openDirectory(rootLocation());
         }
+        onTabRedirectRequested: target => {
+            const key = window.trail(window.activeTab).key;
+            Qt.callLater(() => {
+                if (window.jumpLists[window.activeTab]?.key === key)
+                    window.openNewTab(target);
+            });
+        }
         onThumbnailsBatchChanged: window.thumbnailBatchRevision += 1
         onJournalCheckpointed: (success, cycle, drained) => {
             if (!drained && searchDialog.systemSleeping)
@@ -5479,7 +5543,7 @@ ApplicationWindow {
             Accessible.role: Accessible.StaticText
         }
         RowLayout {
-            visible: window.tabLocations.length > 1
+            visible: window.tabLocations.length > 1 || !!window.jumpLists[0]?.policy
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             TabBar {
@@ -5574,7 +5638,7 @@ ApplicationWindow {
                             compact: true
                             symbol: "close"
                             text: Format.pair(qsTr("%1: %2"), qsTr("Close"), locationTab.text)
-                            enabled: window.canCloseTab
+                            enabled: tabMenu.closable(locationTab.index)
                             onClicked: window.arrangeTabs("close", locationTab.index)
                         }
                         required property var modelData
@@ -5612,7 +5676,13 @@ ApplicationWindow {
                             elide: Text.ElideMiddle
                         }
                         implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-                        text: tabBar.labels[index]?.title ?? ""
+                        text: {
+                            const policy = window.jumpLists[index]?.policy ?? 0;
+                            const title = tabBar.labels[index]?.title ?? "";
+                            const state = policy === 3 ? qsTr("Pinned and locked")
+                                                      : policy === 2 ? qsTr("Locked") : qsTr("Pinned");
+                            return policy ? Format.pair(qsTr("%1: %2"), state, title) : title;
+                        }
                         hoverEnabled: true
                         Accessible.name: text
                         Accessible.description: tabBar.labels[index]?.detail ?? ""
@@ -8793,6 +8863,7 @@ ApplicationWindow {
                 active: window.activeTab,
                 paths: window.tabLocations,
                 views: workspacePicker.tabViews(),
+                policies: tabMenu.policies(),
                 split: right ? right.activeLocation : "",
                 secondary: !!right && window.secondaryActive,
                 right: right ? [right.mode, Theme.tabZoomCodes[right.zoomLevel]] : null,

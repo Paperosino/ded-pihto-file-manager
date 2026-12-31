@@ -126,6 +126,9 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().loading_projection = false;
     }
     pub(super) fn start_listing(mut self: Pin<&mut Self>, uri: Uri) {
+        if self.as_mut().redirect_locked(&uri) {
+            return;
+        }
         self.as_mut().arm_listing_feedback(0);
         self.begin_listing(uri);
     }
