@@ -96,6 +96,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
     if (obj["bookmarkId"] == "absent")
       offline = !obj["available"].toBool() && obj["label"] == "Offline";
   }
+#include "groups.inc"
   check(offline, "offline bookmark");
 #include "review.inc"
 #include "anchor.inc"

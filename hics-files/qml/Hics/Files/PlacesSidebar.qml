@@ -164,6 +164,10 @@ Rectangle {
     }
     function iconFor(row) {
         // Stored freedesktop icon names are data, never passed as font ligatures.
+        if (row.bookmarkId.length && row.uri.startsWith("search:///.hics-saved/"))
+            return "search";
+        if (row.bookmarkId.length && places.remoteFavorite(row.uri).length)
+            return "storage";
         if (row.bookmarkId.length)
             return "folder";
         return row.icon;
@@ -174,6 +178,8 @@ Rectangle {
         return group === "tags" ? 8 : group === "places" ? 1 : group.startsWith("bookmarks") ? 2 : 4;
     }
     function collapsed(group) {
+        if (group.startsWith("bookmarks/"))
+            return !filterText.trim().length && places.collapsedBookmarkGroups.includes(group);
         if (group === "tags")
             return !(places.collapsed & 8);
         return !filterText.trim().length && (places.collapsed & sectionBit(group)) !== 0;
@@ -181,6 +187,11 @@ Rectangle {
     function toggle(group) {
         if (filterText.trim().length || reorderActive || places.busy)
             return;
+        if (group.startsWith("bookmarks/")) {
+            const hidden = places.collapsedBookmarkGroups;
+            places.collapsedBookmarkGroups = hidden.includes(group) ? hidden.filter(key => key !== group) : hidden.concat(group);
+            return;
+        }
         places.toggleSection(sectionBit(group));
     }
     function positionOf(id) {
@@ -701,6 +712,10 @@ Rectangle {
         function onTagSnapshotChanged() {
             sidebar.readTags();
         }
+        function onCollapsedBookmarkGroupsChanged() {
+            sidebar.cancelReorder();
+            sidebar.reconcile();
+        }
         function onCollapsedChanged() {
             sidebar.cancelReorder();
             sidebar.reconcile();
@@ -735,6 +750,86 @@ Rectangle {
     ListModel {
         id: rows
         dynamicRoles: true
+    }
+    Dialog {
+        id: transfer
+        property bool waiting: false
+        property string transferStatus: ""
+        function start(exporting) {
+            transferStatus = "";
+            waiting = true;
+            sidebar.places.transferGroups(exporting);
+            if (!sidebar.places.busy)
+                finish();
+        }
+        function finish() {
+            if (!waiting || sidebar.places.busy)
+                return;
+            waiting = false;
+            transferStatus = sidebar.places.error.length ? qsTr("Check the file, duplicate addresses and available space.") : qsTr("Transfer complete");
+        }
+        onOpened: {
+            transferStatus = "";
+            dismissTransfer.forceActiveFocus();
+        }
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.space2XL * 19, (parent?.width || 0) - Theme.spaceL)
+        padding: Theme.spaceL
+        modal: true
+        focus: true
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusLarge
+            border.color: Theme.outline
+            border.width: 1
+        }
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                text: qsTr("Transfer bookmark groups")
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true
+                color: Theme.onSurface
+                wrapMode: Text.Wrap
+                text: qsTr("Use bookmark-groups.toml beside bookmarks.toml in the hics-fm configuration folder. Export creates a new file. Import appends bookmarks in order. Duplicate addresses in the same group cancel the import. Searches refer to IDs in searches.toml.")
+            }
+            Label {
+                Layout.fillWidth: true
+                objectName: "transferResult"
+                text: transfer.transferStatus
+                visible: text.length > 0
+                color: Theme.onSurface
+                wrapMode: Text.Wrap
+            }
+            Flow {
+                Layout.fillWidth: true
+                enabled: !sidebar.places.busy
+                ToolbarButton {
+                    onClicked: transfer.start(true)
+                    objectName: "exportGroups"
+                    text: qsTr("Export groups")
+                }
+                ToolbarButton {
+                    onClicked: transfer.start(false)
+                    objectName: "importGroups"
+                    text: qsTr("Import groups")
+                }
+                ToolbarButton {
+                    id: dismissTransfer
+                    onClicked: transfer.close()
+                    text: qsTr("Close")
+                }
+            }
+        }
+        Connections {
+            function onBusyChanged() { transfer.finish(); }
+            target: sidebar.places
+        }
     }
     Dialog {
         id: importReview
@@ -881,6 +976,18 @@ Rectangle {
             enabled: destinations.canPastePlace(sidebar.contextRow)
         }
         HicsMenuItem {
+            onTriggered: {
+                const row = sidebar.contextRow;
+                editor.returnFocusItem = destinations;
+                editor.showFor(row.uri, row.label, "");
+            }
+            objectName: "bookmarkSavedSearch"
+            text: qsTranslate("BookmarkEditor", "Add bookmark")
+            symbol: "bookmark_add"
+            visible: sidebar.contextRow?.kind === "saved"
+            enabled: visible && !sidebar.places.busy
+        }
+        HicsMenuItem {
             onTriggered: sidebar.rename(sidebar.contextRow)
             text: qsTr("Rename bookmark")
             symbol: "edit"
@@ -956,6 +1063,14 @@ Rectangle {
                     color: Theme.mOnSurface
                     font.bold: true
                     elide: Text.ElideRight
+                }
+                ToolbarButton {
+                    onClicked: transfer.open()
+                    objectName: "transferGroups"
+                    text: qsTr("Transfer bookmark groups")
+                    symbol: "swap_horiz"
+                    compact: true
+                    enabled: sidebar.places.ready && !sidebar.places.busy
                 }
                 ToolbarButton {
                     onClicked: {

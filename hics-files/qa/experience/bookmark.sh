@@ -90,7 +90,38 @@ with (base/"config/hics-fm/bookmarks.toml").open("a") as out:
         out.write(f'\n[[bookmark]]\nid="mark{i}"\nlabel="Target {i}"\nuri="file:///work/home/target{i}"\norder={10+i}\n')
 ANCHOR
 fi
+if [[ ${3:-} == groups ]]; then
+    phases=(groups restore-groups)
+    mkdir "$base/home/local"
+    cat >> "$base/config/hics-fm/bookmarks.toml" <<'MARK'
+section="Other"
+[[bookmark]]
+id="server"
+uri="smb://offline.invalid/share"
+label="Server"
+section="Team"
+order=20
+[[bookmark]]
+id="local"
+uri="file:///work/home/local"
+label="Local"
+section="Team"
+order=30
+MARK
+    cat > "$base/config/hics-fm/searches.toml" <<'SEARCH'
+[[search]]
+id="a"
+name="Query"
+scope="subtree:/work/home"
+query="needle"
+icon="custom"
+show_in_places=true
+SEARCH
+fi
 for phase in "${phases[@]}"; do
+    if [[ $phase == restore-groups ]]; then
+        mv "$base/config/hics-fm/bookmarks.toml" "$base/original.toml"
+    fi
     config=/work/config
     if [[ $phase == matches-* ]]; then
         cp -R "$base/config" "$base/config-$phase"
@@ -122,6 +153,23 @@ if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$phase.log" >&2; then
     exit 1
 fi
 grep "^PASS bookmarks" "$base/$phase.log"
+if [[ $phase == groups ]]; then
+    cmp "$base/config/hics-fm/"{bookmarks,bookmark-groups}.toml
+    continue
+fi
+if [[ $phase == restore-groups ]]; then
+    python3 -B - "$base" <<'CHECK'
+from pathlib import Path
+import sys, tomllib
+base = Path(sys.argv[1])
+def ordered(path):
+    rows = sorted(tomllib.loads(path.read_text())["bookmark"], key=lambda r: r["order"])
+    return [(r["section"], r["label"], r["uri"]) for r in rows]
+if ordered(base/"original.toml") != ordered(base/"config/hics-fm/bookmarks.toml"):
+    raise SystemExit("lost group, order or URI")
+CHECK
+    continue
+fi
 if [[ $phase == matches-* || $phase == anchor ]]; then continue; fi
 if [[ $phase == review ]]; then
     python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'VERIFY'

@@ -5900,6 +5900,30 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Check the file, duplicate addresses and available space.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ƒíĺé, đúṕĺíĉáţé áđđŕéššéš áńđ áṽáíĺáƀĺé šṕáĉé.···················</translation>
+        </message>
+        <message>
+            <source>Transfer complete</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕáńšƒéŕ ĉómṕĺéţé·····</translation>
+        </message>
+        <message>
+            <source>Transfer bookmark groups</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕáńšƒéŕ ƀóóķmáŕķ ĝŕóúṕš········</translation>
+        </message>
+        <message>
+            <source>Use bookmark-groups.toml beside bookmarks.toml in the hics-fm configuration folder. Export creates a new file. Import appends bookmarks in order. Duplicate addresses in the same group cancel the import. Searches refer to IDs in searches.toml.</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé ƀóóķmáŕķ-ĝŕóúṕš.ţómĺ ƀéšíđé ƀóóķmáŕķš.ţómĺ íń ţĥé ĥíĉš-ƒm ĉóńƒíĝúŕáţíóń ƒóĺđéŕ. Éẋṕóŕţ ĉŕéáţéš á ńéŵ ƒíĺé. Ímṕóŕţ áṕṕéńđš ƀóóķmáŕķš íń óŕđéŕ. Đúṕĺíĉáţé áđđŕéššéš íń ţĥé šámé ĝŕóúṕ ĉáńĉéĺ ţĥé ímṕóŕţ. Šéáŕĉĥéš ŕéƒéŕ ţó ÍĐš íń šéáŕĉĥéš.ţómĺ.····················································································</translation>
+        </message>
+        <message>
+            <source>Export groups</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕóŕţ ĝŕóúṕš····</translation>
+        </message>
+        <message>
+            <source>Import groups</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ ĝŕóúṕš····</translation>
+        </message>
+        <message>
             <source>Devices</source>
             <translation>Ĥíĉš Fíĺéš: Đéṽíĉéš··</translation>
         </message>

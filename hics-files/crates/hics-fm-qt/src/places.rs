@@ -48,6 +48,9 @@ mod qobject {
         #[cxx_name = "undoImport"]
         fn undo_import(self: Pin<&mut PlacesModel>);
         #[qinvokable]
+        #[cxx_name = "transferGroups"]
+        fn transfer_groups(self: Pin<&mut PlacesModel>, exporting: bool);
+        #[qinvokable]
         #[cxx_name = "importBookmarks"]
         fn import_bookmarks(self: Pin<&mut PlacesModel>);
         #[qinvokable]
@@ -236,6 +239,9 @@ impl qobject::PlacesModel {
             return;
         }
         self.as_mut().start(None);
+    }
+    fn transfer_groups(self: Pin<&mut Self>, exporting: bool) {
+        self.start(Some(Change::Transfer { export: exporting }));
     }
     fn import_bookmarks(self: Pin<&mut Self>) {
         self.start(Some(Change::Preview));
@@ -671,20 +677,24 @@ pub fn places_json() -> io::Result<String> {
 
 // Do not use row(): its availability check visits the target. Search scopes
 // can be offline mounts and are opened only by the explicit VFS list call.
-fn saved_rows(paths: &crate::SearchPaths) -> Result<Vec<Value>, hics_fm_search::SearchError> {
+fn saved_rows(
+    paths: &crate::SearchPaths,
+    links: &mut std::collections::BTreeSet<String>,
+) -> Result<Vec<Value>, hics_fm_search::SearchError> {
     use hics_fm_search::saved;
-    saved::list(paths)?
-        .into_iter()
-        .filter(|search| search.show_in_places)
-        .map(|search| {
-            let uri = saved::saved_uri(&search.id)?;
-            Ok(json!({
+    let mut rows = Vec::new();
+    for search in saved::list(paths)? {
+        let uri = saved::saved_uri(&search.id)?;
+        links.insert(uri.to_string());
+        if search.show_in_places {
+            rows.push(json!({
                 "id":format!("saved:{}",search.id), "uri":uri.as_str(),
                 "label":search.name, "icon":"search", "group":"places", "kind":"saved",
                 "badge":"", "available":true, "bookmarkId":"", "bookmarkIndex":-1
-            }))
-        })
-        .collect()
+            }));
+        }
+    }
+    Ok(rows)
 }
 
 fn snapshot(profile: &crate::QtProfile) -> io::Result<(String, bool)> {
@@ -721,10 +731,23 @@ fn snapshot(profile: &crate::QtProfile) -> io::Result<(String, bool)> {
         fields.insert("section".into(), json!(bookmark.section));
         rows.push(item);
     }
-    let saved = saved_rows(&profile.search);
+    let mut links = std::collections::BTreeSet::new();
+    let saved = saved_rows(&profile.search, &mut links);
     let saved_error = saved.is_err();
     match saved {
-        Ok(items) => rows.extend(items),
+        Ok(items) => {
+            // A bookmark refers to the definition, even when its native row is hidden.
+            for item in &mut rows {
+                if item["kind"] == "bookmark"
+                    && item["uri"].as_str().is_some_and(|uri| links.contains(uri))
+                {
+                    item["available"] = json!(true);
+                    item["badge"] = json!("");
+                    item["icon"] = json!("search");
+                }
+            }
+            rows.extend(items);
+        },
         Err(error) => {
             tracing::warn!(target: "hics_files", component = "places", kind = ?std::mem::discriminant(&error), "saved searches unavailable")
         },
@@ -847,12 +870,36 @@ show_in_places=true
 "#;
         let hidden = definition.replace(r#"id="a""#, r#"id="b""#).replace("true", "false");
         fs::write(&path, format!("{definition}{hidden}"))?;
-        let rows = saved_rows(&profile.search)?;
+        let rows = saved_rows(&profile.search, &mut Default::default())?;
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0]["uri"], "search:///.hics-saved/61");
         assert!(rows[0].get("scope").is_none(), "scope leaked to sidebar");
         assert!(rows[0].get("query").is_none(), "query leaked to sidebar");
         assert_eq!(rows[0]["available"], true);
+        hics_fm_test_fs::assert_absent!(cache);
+        let marks = dir.join("bookmarks.toml");
+        let target = "search:///.hics-saved/62";
+        crate::bookmarks::change(
+            &marks,
+            crate::bookmarks::Change::Bind {
+                id: String::new(),
+                uri: target.into(),
+                label: "Query".into(),
+                section: "Team".into(),
+            },
+        )?;
+        let link = || -> Result<Value, Box<dyn std::error::Error>> {
+            let entries: Vec<Value> = serde_json::from_str(&snapshot(&profile)?.0)?;
+            Ok(entries
+                .into_iter()
+                .find(|r| r["uri"] == target && r["section"] == "Team")
+                .ok_or("lost bookmark")?)
+        };
+        assert_eq!(link()?["available"], true);
+        let before = fs::read(&marks)?;
+        fs::write(&path, definition)?;
+        assert_eq!(link()?["available"], false);
+        assert_eq!(fs::read(&marks)?, before);
         hics_fm_test_fs::assert_absent!(cache);
         fs::write(&path, "[[invalid")?;
         let (json, failed) = snapshot(&profile)?;

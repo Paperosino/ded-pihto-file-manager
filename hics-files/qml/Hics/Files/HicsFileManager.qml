@@ -3424,6 +3424,7 @@ ApplicationWindow {
     }
     PlacesModel {
         id: placesModel
+        property var collapsedBookmarkGroups: []
         property var previousVolumes: []
         property string missingVolume: ""
         function containsLocation(root, uri) {

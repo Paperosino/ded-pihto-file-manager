@@ -28,6 +28,7 @@ pub(crate) enum Report {
 }
 
 pub(crate) enum Change {
+    Transfer { export: bool },
     Preview,
     Import(String),
     UndoImport(Receipt),
@@ -348,6 +349,49 @@ pub(crate) fn change_until(
         other => other,
     };
     match change {
+        Change::Transfer { export } => {
+            let path = path.with_file_name("bookmark-groups.toml");
+            let bundle = crate::view_store::pinned::Document::at(
+                edit.doc.directory().try_clone()?,
+                &path,
+                MAX_BYTES as u64,
+            )?;
+            if export {
+                if rows.is_empty() || bundle.read()?.is_some() {
+                    return Err(invalid("empty bookmarks or export already exists"));
+                }
+                edit.check_lock()?;
+                bundle.publish_checked(document.to_string().as_bytes(), check)?;
+                return Ok(None);
+            }
+            let incoming = entries(
+                &decode(&bundle.read()?.ok_or_else(|| invalid("missing bundle"))?)?,
+                check,
+            )?;
+            if incoming.is_empty() || incoming.len() + rows.len() > MAX_BOOKMARKS {
+                return Err(invalid("empty or oversized bookmark transfer"));
+            }
+            // Never replace a local binding, even when the imported profile reuses its id.
+            let mut order = rows.last().map_or(0, |row| row.order);
+            for item in incoming {
+                check()?;
+                if rows.iter().any(|r| r.section == item.section && r.uri == item.uri) {
+                    return Err(invalid("duplicate bookmark in imported group"));
+                }
+                order = order.checked_add(10).ok_or_else(|| invalid("order exhausted"))?;
+                let mut table = Table::new();
+                table.insert(
+                    "id",
+                    value(hics_fm_ops::OpId::new().map_err(io::Error::other)?.to_string()),
+                );
+                table.insert("label", value(item.label));
+                table.insert("uri", value(item.uri));
+                table.insert("icon", value(item.icon));
+                table.insert("order", value(order));
+                write_section(&mut table, &item.section);
+                tables.push(table);
+            }
+        },
         Change::Preview => return Err(invalid("unexpected preview")),
         Change::UndoImport(receipt) => {
             let mut removed = 0;
@@ -839,4 +883,41 @@ mod tests {
         assert_eq!(canonical_uri("file:///a%20b/")?, "file:///a%20b");
         Ok(())
     }
+}
+
+#[test]
+fn transfer_groups_preserves_order_and_rejects_collisions() -> io::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("bookmarks.toml");
+    for (name, uri) in [
+        ("Server", "smb://offline.invalid/share"),
+        ("Offline", "file:///missing"),
+        ("Query", "search:///.hics-saved/61"),
+    ] {
+        change(
+            &path,
+            Change::Bind {
+                id: String::new(),
+                uri: uri.into(),
+                label: name.into(),
+                section: "Team".into(),
+            },
+        )?;
+    }
+    let id = load(&path)?[2].id.clone();
+    change(&path, Change::Move { id, delta: -1 })?;
+    change(&path, Change::Transfer { export: true })?;
+    assert!(change(&path, Change::Transfer { export: true }).is_err(), "export overwrote file");
+    let other = dir.path().join("other.toml");
+    change(&other, Change::Transfer { export: false })?;
+    let result = load(&other)?;
+    assert_eq!(
+        result.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(),
+        ["Server", "Query", "Offline"]
+    );
+    assert!(result.iter().all(|r| r.section == "Team"), "lost section");
+    let bytes = fs::read(&other)?;
+    assert!(change(&other, Change::Transfer { export: false }).is_err(), "duplicate imported");
+    assert_eq!(fs::read(&other)?, bytes);
+    Ok(())
 }

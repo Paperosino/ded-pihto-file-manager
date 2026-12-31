@@ -5865,6 +5865,30 @@ Details: %2</translation>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Check the file, duplicate addresses and available space.</source>
+            <translation>Check the file, duplicate addresses and available space.</translation>
+        </message>
+        <message>
+            <source>Transfer complete</source>
+            <translation>Transfer complete</translation>
+        </message>
+        <message>
+            <source>Transfer bookmark groups</source>
+            <translation>Transfer bookmark groups</translation>
+        </message>
+        <message>
+            <source>Use bookmark-groups.toml beside bookmarks.toml in the hics-fm configuration folder. Export creates a new file. Import appends bookmarks in order. Duplicate addresses in the same group cancel the import. Searches refer to IDs in searches.toml.</source>
+            <translation>Use bookmark-groups.toml beside bookmarks.toml in the hics-fm configuration folder. Export creates a new file. Import appends bookmarks in order. Duplicate addresses in the same group cancel the import. Searches refer to IDs in searches.toml.</translation>
+        </message>
+        <message>
+            <source>Export groups</source>
+            <translation>Export groups</translation>
+        </message>
+        <message>
+            <source>Import groups</source>
+            <translation>Import groups</translation>
+        </message>
+        <message>
             <source>Devices</source>
             <translation>Devices</translation>
         </message>

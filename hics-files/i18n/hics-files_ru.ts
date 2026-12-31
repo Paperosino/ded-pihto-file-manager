@@ -5900,6 +5900,30 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Check the file, duplicate addresses and available space.</source>
+            <translation>Проверьте файл, повторы адресов и свободное место.</translation>
+        </message>
+        <message>
+            <source>Transfer complete</source>
+            <translation>Перенос завершён</translation>
+        </message>
+        <message>
+            <source>Transfer bookmark groups</source>
+            <translation>Перенос групп закладок</translation>
+        </message>
+        <message>
+            <source>Use bookmark-groups.toml beside bookmarks.toml in the hics-fm configuration folder. Export creates a new file. Import appends bookmarks in order. Duplicate addresses in the same group cancel the import. Searches refer to IDs in searches.toml.</source>
+            <translation>Файл bookmark-groups.toml находится рядом с bookmarks.toml в папке настроек hics-fm. Экспорт создаёт новый файл. Импорт добавляет закладки по порядку. Повтор адреса в одной группе отменяет импорт. Для поиска нужны соответствующие идентификаторы в searches.toml.</translation>
+        </message>
+        <message>
+            <source>Export groups</source>
+            <translation>Экспорт групп</translation>
+        </message>
+        <message>
+            <source>Import groups</source>
+            <translation>Импорт групп</translation>
+        </message>
+        <message>
             <source>Devices</source>
             <translation>Устройства</translation>
         </message>
