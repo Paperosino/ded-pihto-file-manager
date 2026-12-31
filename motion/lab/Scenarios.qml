@@ -88,13 +88,35 @@ ApplicationWindow {
         picker.currentIndex = sceneIndex
         reset(false)
         let random = spec.seed
+        const frames = []
+        let commands = 0
+        if (spec.frames) replay.forceActiveFocus()
+        function snapshot(point, direction) {
+            if (!spec.frames) return true
+            const file = frames.length + ".png"
+            const board = win.view
+            const crop = board.mapToItem(null, Qt.rect(0,0,board.width,board.height))
+            if (frames.length >= 128 || !board.clock.capture(spec.frames + "/" + file, crop))
+                return false
+            frames.push(Object.assign({point, file, direction, commands, ms:win.ms,
+                focus:win.activeFocusItem?.objectName ?? ""}, board.projection(crop)))
+            return true
+        }
         function advanceTo(time) {
             while (win.ms < time) {
                 random = (Math.imul(1664525, random) + 1013904223) >>> 0
-                const dt = Math.min(12 + random % 9, time - win.ms)
+                const previous = win.view.position
+                const dt = Math.min(spec.frames ? 1 : 12 + random % 9, time - win.ms)
                 win.ms += dt
                 win.view.clock.advance(dt * 1000)
                 if (!win.view.clock.sampleFrame()) return false
+                if (spec.frames) {
+                    const current = win.view.position
+                    for (const q of [.25,.5,.75]) {
+                        if (((previous < q && current >= q) || (previous > q && current <= q))
+                            && !snapshot(q, Math.sign(current - previous))) return false
+                    }
+                }
                 win.record("frame")
             }
             return true
@@ -110,17 +132,21 @@ ApplicationWindow {
                 action.startsWith("Reply ") ? action.slice(-1) :
                 action === "Select B" ? "B" : view.key
             if (key !== expected) return ""
+            if (!snapshot("before", Math.sign(view.stateData().v))) return ""
             manual(action)
+            ++commands
+            if (!snapshot("after", Math.sign(view.stateData().v))) return ""
             trace[trace.length - 1].input = event
         }
         if (!advanceTo(spec.expect.atMs) || truncated) return ""
+        if (!snapshot("end", Math.sign(view.stateData().v))) return ""
         record("expect")
         if (truncated) return ""
         const state = view.stateData()
         const actual = Object.assign({}, state, {key:"file-" + state.key,
             expanded:state.target, activeChannels:state.active})
         return JSON.stringify({schema:1, scene:spec.scene, seed:spec.seed,
-                               clock:"manual", actual, events:trace})
+                               clock:"manual", actual, events:trace, frames})
     }
     function save(): void {
         record("export")
@@ -186,7 +212,7 @@ ApplicationWindow {
             }
             onActivated: win.reset(false)
         }
-        Button { text: qsTr("Replay"); objectName: "play"; onClicked: win.reset(true) }
+        Button { id: replay; text: qsTr("Replay"); objectName: "play"; onClicked: win.reset(true) }
         Button { objectName: "reset"; text: qsTr("Reset"); onClicked: win.reset(false) }
         Button { text: qsTr("Export JSON"); objectName: "export"; onClicked: win.save() }
     }
@@ -294,6 +320,16 @@ ApplicationWindow {
             property var tickets: ({})
             property string operation: ""
             property var order: ["A","B","C"]
+            readonly property real position: flight.sourceVisible ? 0 : fraction
+            function projection(crop: rect): var {
+                const item = flight.sourceVisible ? cells.itemAt(0) : flight.targetVisible ? target : null
+                const r = item ? item.mapToItem(null, Qt.rect(0,0,item.width,item.height)) : flight.windowRect
+                const m = flight.maskRect
+                return {position, key:b.key, morphKey:flight.motionKey,
+                    rect:[r.x-crop.x,r.y-crop.y,r.width,r.height],
+                    mask:[m.x,m.y,m.width,m.height],
+                    radius:flight.sourceVisible ? 16 : flight.targetVisible ? target.radius : flight.radii.x}
+            }
             readonly property real fraction: flight.targetVisible ? 1 :
                 (flight.windowRect.width - sourceWidth) / Math.max(1, target.width - sourceWidth)
             readonly property real sourceWidth: (width - 60) / 3
@@ -463,6 +499,7 @@ ApplicationWindow {
             }
             MotionMorph {
                 id: flight
+                cornerProfile: Qt.point(16, target.radius)
                 host: host
                 sourceItem: b.removed || !cells.count ? null : cells.itemAt(0)
                 targetItem: target

@@ -157,6 +157,10 @@ if(HICS_MOTION_LAB)
         find_package(Python3 REQUIRED COMPONENTS Interpreter)
         add_test(NAME MotionLab.manual COMMAND Python3::Interpreter -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/manual.py" "$<TARGET_FILE:MotionLab>")
+        add_test(NAME MotionLab.frames COMMAND Python3::Interpreter -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/frames.py" "$<TARGET_FILE:MotionLab>")
+        set_tests_properties(MotionLab.frames PROPERTIES TIMEOUT 60
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=1")
         set_tests_properties(MotionLab.manual PROPERTIES TIMEOUT 60
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
         add_test(NAME MotionLab.reverse COMMAND MotionLab --smoke)

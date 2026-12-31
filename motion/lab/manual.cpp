@@ -1,3 +1,4 @@
+#include <QDir>
 #include "manual.h"
 #include <QFile>
 #include <QJsonArray>
@@ -31,14 +32,18 @@ bool valid(const QJsonObject &spec) {
 }
 }
 
-int runManual(QQmlApplicationEngine &engine, const QString &source, const QString &destination) {
+int runManual(QQmlApplicationEngine &engine, const QString &source, const QString &destination, const QString &frames) {
     QFile input(source);
     if (!input.open(QIODevice::ReadOnly)) return 2;
     const auto bytes = input.read(256 * 1024 + 1);
-    const auto spec = QJsonDocument::fromJson(bytes).object();
+    auto spec = QJsonDocument::fromJson(bytes).object();
     if (bytes.size() > 256 * 1024 || input.error() != QFile::NoError || !valid(spec)) {
         qCritical("Invalid MotionLab scenario");
         return 2;
+    }
+    if (!frames.isEmpty()) {
+        if (spec["scene"] != "reverse" || !QDir().mkdir(frames)) return 4;
+        spec.insert("frames", frames);
     }
     bool warnings = false;
     const auto connection = QObject::connect(&engine, &QQmlEngine::warnings, [&] { warnings = true; });

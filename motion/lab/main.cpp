@@ -7,14 +7,17 @@
 #include <QTimer>
 
 int main(int argc, char** argv) {
+    // Repeated synchronous grabs need a single render loop before first exposure.
+    if (argc == 7 && QByteArrayView(argv[1]) == "--scenario" && QByteArrayView(argv[5]) == "--frames")
+        qputenv("QSG_RENDER_LOOP", "basic");
     QGuiApplication app(argc, argv);
     qmlRegisterType<LabClock>("Hics.LabClock", 1, 0, "LabClock");
     QQmlApplicationEngine engine;
     engine.addImportPath(QCoreApplication::applicationDirPath() + "/" LAB_IMPORTS);
     if (app.arguments().value(1) == "--scenario") {
         const auto args = app.arguments();
-        if (args.size() != 5 || args[3] != "--output") return 2;
-        return runManual(engine, args[2], args[4]);
+        if ((args.size() != 5 && (args.size() != 7 || args[5] != "--frames" || args[6].isEmpty())) || args[3] != "--output") return 2;
+        return runManual(engine, args[2], args[4], args.value(6));
     }
     engine.loadFromModule("Hics.MotionLab", app.arguments().contains("--nested") ? "Nested" : app.arguments().contains("--scenes") ? "Scenarios" : "Main");
     if (engine.rootObjects().isEmpty())

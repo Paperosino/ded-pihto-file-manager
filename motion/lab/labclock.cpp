@@ -27,3 +27,13 @@ void LabClock::pointer(QQuickItem *area, bool press) {
                       press ? Qt::LeftButton : Qt::NoButton, Qt::LeftButton, {});
     QCoreApplication::sendEvent(window(), &event);
 }
+
+bool LabClock::capture(const QString &path, const QRectF &bounds) {
+    if (!window() || bounds.isEmpty()) return false;
+    const auto image = window()->grabWindow();
+    const auto scale = image.devicePixelRatio();
+    const QRect crop = QRectF(bounds.topLeft() * scale, bounds.size() * scale).toAlignedRect();
+    QFile out(path);
+    return image.rect().contains(crop) && out.open(QIODevice::NewOnly | QIODevice::WriteOnly)
+        && image.copy(crop).save(&out, "PNG") && out.flush();
+}

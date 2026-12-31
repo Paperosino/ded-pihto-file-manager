@@ -2,4 +2,4 @@
 #include <QString>
 
 class QQmlApplicationEngine;
-int runManual(QQmlApplicationEngine &engine, const QString &source, const QString &destination);
+int runManual(QQmlApplicationEngine &engine, const QString &source, const QString &destination, const QString &frames);

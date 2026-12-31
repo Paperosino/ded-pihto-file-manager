@@ -266,6 +266,9 @@ Item {
         y: morph.windowRect.y
         width: morph.windowRect.width
         height: morph.windowRect.height
+        // Qt 6.9 software rendering reads the uniform radius for symmetric corners.
+        radius: morph.radii.x === morph.radii.y && morph.radii.x === morph.radii.z
+                && morph.radii.x === morph.radii.w ? morph.radii.x : 0
         topLeftRadius: morph.radii.x
         topRightRadius: morph.radii.y
         bottomRightRadius: morph.radii.z

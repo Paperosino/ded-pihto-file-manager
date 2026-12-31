@@ -9,6 +9,7 @@ public:
     Q_INVOKABLE bool sampleFrame() {
         return window() && QMetaObject::invokeMethod(window(), "afterAnimating", Qt::DirectConnection);
     }
+    Q_INVOKABLE bool capture(const QString &path, const QRectF &bounds);
     Q_INVOKABLE QString saveTrace(const QString &json);
     Q_INVOKABLE void pointer(QQuickItem *area, bool press);
     Q_INVOKABLE void loseGrab(QQuickItem *area) { if (area && area->window() == window()) area->ungrabMouse(); }
