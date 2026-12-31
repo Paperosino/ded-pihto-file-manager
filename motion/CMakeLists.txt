@@ -105,3 +105,12 @@ if(HICS_MOTION_TESTS)
     set_tests_properties(MotionQuick.windows PROPERTIES TIMEOUT 10
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionKeyTests tests/keys.cpp)
+    target_link_libraries(MotionKeyTests PRIVATE Qt6::Quick)
+    add_dependencies(MotionKeyTests MotionQuickplugin)
+    add_test(NAME MotionQuick.keys COMMAND MotionKeyTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.keys PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()

@@ -45,15 +45,40 @@ void MotionHost::bindWindow(QQuickWindow *next) {
 bool MotionHost::track(MotionScalar *channel) {
     if (!channel || qmlEngine(channel) != qmlEngine(this))
         return false;
-    if (channels_.contains(channel))
-        return true;
+    if (channel->host_)
+        return channel->host_ == this;
+    // The empty scope is reserved for standalone, non-model scalars.
+    return insert(channel, {{}, {}, QString::number(++nextLocal_), "1", "scalar"});
+}
+
+MotionScalar *MotionHost::lookup(const QString &scope, const QString &containerId,
+                                 const QString &objectId, const QString &generation,
+                                 const QString &group) const {
+    if (scope.isEmpty())
+        return nullptr;
+    return channels_.value({scope, containerId, objectId, generation, group});
+}
+
+bool MotionHost::trackKeyed(MotionScalar *channel, const QString &scope,
+                            const QString &containerId, const QString &objectId,
+                            const QString &generation, const QString &group) {
+    if (!channel || qmlEngine(channel) != qmlEngine(this) || scope.isEmpty()
+        || containerId.isEmpty() || objectId.isEmpty() || generation.isEmpty() || group.isEmpty())
+        return false;
+    return insert(channel, {scope, containerId, objectId, generation, group});
+}
+
+bool MotionHost::insert(MotionScalar *channel, const Key &key) {
+    const auto existing = channels_.constFind(key);
+    if (existing != channels_.cend())
+        return existing.value() == channel;
     if (channel->host_)
         return false;
     channel->host_ = this;
-    channels_.append(channel);
+    channels_.insert(key, channel);
     connect(channel, &MotionScalar::targetChanged, this, &MotionHost::requestFrame);
-    connect(channel, &QObject::destroyed, this, [this, channel] {
-        channels_.removeIf([channel](auto p) { return !p || p == channel; });
+    connect(channel, &QObject::destroyed, this, [this, key] {
+        channels_.remove(key);
     });
     requestFrame();
     return true;
