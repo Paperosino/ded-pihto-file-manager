@@ -235,5 +235,5 @@
   {"id": "HM-TST-007", "priority": "P0", "status": "met", "sha": "3b61b2d6834a764c6d97089a31f45407041caa3c", "evidence": "motion-lab-variants.md"},
   {"id": "HM-TST-008", "priority": "P0", "status": "met", "sha": "dc6032dd9a19945aaf2cf6e7c4d19b27b90ee760", "evidence": "motion-lab-protocol.md"},
   {"id": "HM-TST-009", "priority": "P1", "status": "met", "sha": "4faa69fa2781a24c16ffc435b557fa4351844538", "evidence": "motion-lab-stress.md"},
-  {"id": "HM-TST-010", "priority": "P1", "status": "unassessed"}
+  {"id": "HM-TST-010", "priority": "P1", "status": "partial", "sha": "73a25208c7fb0f183fee48b964f40e3939eea291", "evidence": "motion-tst-review.md"}
 ]
