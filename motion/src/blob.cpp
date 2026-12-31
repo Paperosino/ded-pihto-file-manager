@@ -63,6 +63,39 @@ QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, 
             {"box", transpose(box)}, {"corner", std::clamp(corner, 0., std::min(width, height) / 2)}};
 }
 
+QVariantMap MotionBlobSurface::reveal(QVariantMap layout, double progress) const {
+    const int edge = layout.value("edge").toInt();
+    if (!edge || progress >= 1)
+        return layout;
+    if (!std::isfinite(progress) || progress <= 0)
+        return {{"edge",0}};
+    const bool vertical = edge == Qt::TopEdge || edge == Qt::BottomEdge;
+    const bool forward = edge == Qt::BottomEdge || edge == Qt::RightEdge;
+    auto transpose = [vertical](QRectF r) {
+        return vertical ? r : QRectF(r.y(),r.x(),r.height(),r.width());
+    };
+    auto body = transpose(layout.value("body").toRectF());
+    auto neck = transpose(layout.value("join").toRectF());
+    const double seam = forward ? neck.top() : neck.bottom();
+    const double spread = std::min(progress / 0.10, 1.);
+    const double t = std::clamp((progress - 0.10) / 0.90, 0., 1.);
+    const double length = body.height() * (1 - (1-t)*(1-t)*(1-t));
+    const double center = neck.center().x();
+    const double depth = neck.height() * spread;
+    const double end = forward ? seam+depth : seam-depth;
+    neck = QRectF(center-neck.width()*spread/2, std::min(seam,end), neck.width()*spread, depth);
+    body = QRectF(center+(body.left()-center)*spread, forward ? end : end-length,
+                  body.width()*spread, length);
+    const double left = std::min(neck.left(),body.left());
+    const double right = std::max(neck.right(),body.right());
+    QRectF box(left, forward ? seam : body.top(), right-left, depth+length);
+    layout["join"] = transpose(neck);
+    layout["box"] = transpose(box);
+    layout["body"] = transpose(body);
+    layout["corner"] = std::min(layout.value("corner").toDouble(),length/2);
+    return layout;
+}
+
 MotionBlobSurface::Paths MotionBlobSurface::paths(const QVariantMap &layout,
                                                    const QTransform &boxToDevice) {
     const int edge = layout.value("edge").toInt();

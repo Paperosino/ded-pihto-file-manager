@@ -14,6 +14,7 @@ public:
     explicit MotionBlobSurface(QQuickItem *parent = nullptr);
     Q_INVOKABLE QVariantMap place(QRectF anchor, QRectF available, int edge, double gap,
                                   double join, double corner, double width, double height) const;
+    Q_INVOKABLE QVariantMap reveal(QVariantMap layout, double progress) const;
     struct Paths { QPainterPath fill, outline; };
     static Paths paths(const QVariantMap &layout, const QTransform &boxToDevice);
     void paint(QPainter *painter) override;
