@@ -7884,6 +7884,42 @@ Details: %2</translation>
     <context>
         <name>BatchRenameDialog</name>
         <message>
+            <source>TSV details</source>
+            <translation>TSV details</translation>
+        </message>
+        <message>
+            <source>Table…</source>
+            <translation>Table…</translation>
+        </message>
+        <message>
+            <source>A preview up to 16 KiB is required.</source>
+            <translation>A preview up to 16 KiB is required.</translation>
+        </message>
+        <message>
+            <source>Copy to a spreadsheet. Edit only result, keeping the initial colon. Paste all three columns with the header. Each name stays in its folder.</source>
+            <translation>Copy to a spreadsheet. Edit only result, keeping the initial colon. Paste all three columns with the header. Each name stays in its folder.</translation>
+        </message>
+        <message>
+            <source>Rename table (TSV)</source>
+            <translation>Rename table (TSV)</translation>
+        </message>
+        <message>
+            <source>Back to rules</source>
+            <translation>Back to rules</translation>
+        </message>
+        <message>
+            <source>Copy table</source>
+            <translation>Copy table</translation>
+        </message>
+        <message>
+            <source>Paste table</source>
+            <translation>Paste table</translation>
+        </message>
+        <message>
+            <source>Invalid table. Check the header, row IDs, original names and destination names.</source>
+            <translation>Invalid table. Check the header, row IDs, original names and destination names.</translation>
+        </message>
+        <message>
             <source>Original name ↓ Result</source>
             <translation>Original name ↓ Result</translation>
         </message>

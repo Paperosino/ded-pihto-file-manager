@@ -56,6 +56,7 @@ static void probe(QQuickWindow *w, QQuickItem *) {
            !batch->property("busy").toBool() && preview->property("count") == 2;
   };
   check(QTest::qWaitFor(idle), "initial");
+#include "rename-table.inc"
 #include "rename-tags.inc"
   const QString before = "<b>X é 👍🏽.txt";
   press("batchRenameScope");

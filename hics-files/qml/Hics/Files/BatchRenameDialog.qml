@@ -9,6 +9,7 @@ Dialog {
     id: dialog
     required property var renameModel
     property int page: 0
+    property bool tableMode: false
     property string transformLocale: Qt.locale().name
     property bool initializing: false
     // Pattern syntax is data, not UI prose: translators keep the token grammar.
@@ -20,15 +21,15 @@ Dialog {
     property bool stoppingPreset: false
     property var sourceOwner: null
     property string sourceFolder: ""
-    readonly property bool composing: pattern.inputMethodComposing || find.inputMethodComposing
+    readonly property bool composing: (sheetInput && sheetInput.inputMethodComposing) || pattern.inputMethodComposing || find.inputMethodComposing
                                       || replacement.inputMethodComposing
-    readonly property bool pasteBusy: (presetName ? presetName.pasteBusy : false) || (pattern
+    readonly property bool pasteBusy: (sheetInput && sheetInput.pasteBusy) || (presetName ? presetName.pasteBusy : false) || (pattern
                                                                                       ? pattern.pasteBusy :
                                                                                         false) || (
                                           find ? find.pasteBusy : false) || (replacement
                                                                              ? replacement.pasteBusy :
                                                                                false)
-    readonly property bool pasteFailed: (presetName ? presetName.pasteFailed : false) || (pattern
+    readonly property bool pasteFailed: (sheetInput && sheetInput.pasteFailed) || (presetName ? presetName.pasteFailed : false) || (pattern
                                                                                           ? pattern.pasteFailed :
                                                                                             false) || (
                                             find ? find.pasteFailed : false) || (replacement
@@ -69,7 +70,7 @@ Dialog {
             }
         }
     }
-    readonly property bool canSubmit: !initializing && !composing && !renameModel.busy &&
+    readonly property bool canSubmit: (!tableMode || !sheetInput.pasteFailed) && !pasteBusy && !initializing && !composing && !renameModel.busy &&
                                       !writingPreset && renameModel.canApply && !!sourceOwner
                                       && sourceOwner.writableLocation
                                       && sourceOwner.activeDirectoryModel.location === sourceFolder
@@ -156,7 +157,7 @@ Dialog {
             renameModel.preview("{");
             return;
         }
-        renameModel.preview(JSON.stringify(settings()));
+        renameModel.preview(tableMode ? "TSV:" + sheetInput.text : JSON.stringify(settings()));
     }
     function loadPreset(index) {
         const saved = presets[index];
@@ -193,6 +194,8 @@ Dialog {
         if (renameModel.busy)
             return;
         initializing = true;
+        tableMode = false
+        sheetInput.clear()
         sourceOwner = owner;
         sourceFolder = folder;
         page = 0;
@@ -322,7 +325,7 @@ Dialog {
             Layout.fillHeight: true
             Layout.verticalStretchFactor: 2
             Layout.fillWidth: true
-            Layout.maximumHeight: Math.min(dialog.height * 0.58, mode.currentIndex === 0 ? Math.max(Theme.scaled(150), sectionEnd) : settingsColumn.implicitHeight)
+            Layout.maximumHeight: Math.min(dialog.height * 0.58, !dialog.tableMode && mode.currentIndex === 0 ? Math.max(Theme.scaled(150), sectionEnd) : settingsColumn.implicitHeight)
             Layout.preferredHeight: Layout.maximumHeight
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             contentWidth: availableWidth
@@ -332,9 +335,9 @@ Dialog {
                 width: settingsScroll.availableWidth
                 spacing: Theme.spaceS
                 GridLayout {
-                    visible: !settingsScroll.building
+                    visible: !settingsScroll.building && !dialog.tableMode
                     Layout.fillWidth: true
-                    columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
+                    columns: dialog.width > 720 ? 5 : dialog.width > 450 ? 2 : 1
                     Label {
                         id: modeLabel
                         text: qsTr("Mode")
@@ -365,10 +368,99 @@ Dialog {
                         Layout.fillWidth: true
                         model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]
                     }
+                    ActionButton {
+                        onClicked: {
+                            rawTable.checked = false
+                            sheetInput.text = dialog.report.sheet
+                            dialog.tableMode = true
+                            settingsScroll.showEditor()
+                            dialog.updatePreview()
+                        }
+                        objectName: "renameSheet"
+                        text: qsTr("Table…")
+                        enabled: !dialog.renameModel.busy && !!dialog.report.sheet
+                        toolTipText: enabled ? text : qsTr("A preview up to 16 KiB is required.")
+                    }
+                }
+                ColumnLayout {
+                    visible: dialog.tableMode
+                    Layout.fillWidth: true
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Copy to a spreadsheet. Edit only result, keeping the initial colon. Paste all three columns with the header. Each name stays in its folder.")
+                        color: Theme.onSurface
+                        wrapMode: Text.Wrap
+                    }
+                    Field {
+                        id: sheetInput
+                        property bool transferring: false
+                        function finishTransfer(): void {
+                            if (!transferring || pasteBusy) return
+                            if (pasteFailed || !text.length) rawTable.checked = true
+                            transferring = false
+                            if (dialog.tableMode && !rawTable.checked)
+                                pasteSheet.forceActiveFocus()
+                        }
+                        onPasteBusyChanged: if (!pasteBusy) Qt.callLater(finishTransfer)
+                        onTextChanged: if (dialog.tableMode) dialog.updatePreview()
+                        onVisibleChanged: if (!visible) cancelPaste()
+                        visible: rawTable.checked || transferring
+                        objectName: "renameSheetInput"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        maximumLength: 2147483647
+                        selectByMouse: true
+                        Accessible.name: qsTr("Rename table (TSV)")
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.spaceS
+                        ActionButton {
+                            onClicked: {
+                                sheetInput.cancelPaste()
+                                dialog.tableMode = false
+                                dialog.updatePreview()
+                                settingsScroll.showEditor()
+                            }
+                            objectName: "leaveRenameSheet"
+                            text: qsTr("Back to rules")
+                        }
+                        ActionButton {
+                            onClicked: {
+                                sheetInput.transferring = true
+                                sheetInput.copyTable()
+                                sheetInput.transferring = false
+                                forceActiveFocus()
+                            }
+                            objectName: "copyRenameSheet"
+                            text: qsTr("Copy table")
+                            enabled: !!dialog.report.sheet && !dialog.renameModel.busy && !sheetInput.pasteBusy
+                        }
+                        ActionButton {
+                            id: pasteSheet
+                            onClicked: {
+                                sheetInput.transferring = true
+                                sheetInput.clear()
+                                sheetInput.pasteTable()
+                                Qt.callLater(sheetInput.finishTransfer)
+                            }
+                            objectName: "pasteRenameSheet"
+                            text: qsTr("Paste table")
+                            prominent: true
+                            enabled: !sheetInput.pasteBusy
+                        }
+                        ActionButton {
+                            id: rawTable
+                            objectName: "renameRawTable"
+                            checkable: true
+                            prominent: checked
+                            text: qsTr("TSV details")
+                        }
+                    }
                 }
                 GridLayout {
                     id: editor
-                    visible: mode.currentIndex === 0
+                    visible: !dialog.tableMode && mode.currentIndex === 0
                     Layout.fillWidth: true
                     columns: settingsColumn.width >= Theme.scaled(600) ? 2 : 1
                     columnSpacing: Theme.spaceS
@@ -565,6 +657,7 @@ Dialog {
                 }
                 Rectangle {
                     id: presetGroup
+                    visible: !dialog.tableMode
                     objectName: "renamePresetGroup"
                     Layout.fillWidth: true
                     implicitHeight: presetControls.y + presetControls.implicitHeight + Theme.spaceS
@@ -671,7 +764,7 @@ Dialog {
                                           if (replacement)
                                               replacement.cancelPaste();
                                       }
-                    visible: mode.currentIndex === 1
+                    visible: !dialog.tableMode && mode.currentIndex === 1
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
                     Label {
@@ -706,6 +799,7 @@ Dialog {
                     }
                 }
                 GridLayout {
+                    visible: !dialog.tableMode
                     Layout.fillWidth: true
                     columns: dialog.width > 850 ? 6 : dialog.width > 450 ? 2 : 1
                     Label {
@@ -758,6 +852,7 @@ Dialog {
                     }
                 }
                 Flow {
+                    visible: !dialog.tableMode
                     Layout.fillWidth: true
                     spacing: Theme.spaceS
                     Toggle {
@@ -772,6 +867,7 @@ Dialog {
                     }
                 }
                 GridLayout {
+                    visible: !dialog.tableMode
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
                     Label {
@@ -872,7 +968,9 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: dialog.renameModel.error.length > 0
-            text: dialog.renameModel.error
+            text: dialog.tableMode && dialog.renameModel.error.includes("rename.table_invalid")
+                  ? qsTr("Invalid table. Check the header, row IDs, original names and destination names.")
+                  : dialog.renameModel.error
             color: Theme.error
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
@@ -1142,6 +1240,16 @@ Dialog {
         readonly property bool pasteBusy: fieldPaste ? fieldPaste.busy : false
         readonly property bool pasteFailed: fieldPaste ? fieldPaste.readError.length > 0
                                                          || fieldPaste.pasteRejected : false
+        function copyTable(): void {
+            forceActiveFocus()
+            selectAll()
+            fieldPaste.copy()
+        }
+        function pasteTable(): void {
+            forceActiveFocus()
+            selectAll()
+            fieldPaste.paste()
+        }
         function cancelPaste() {
             if (fieldPaste)
                 fieldPaste.invalidateScope();

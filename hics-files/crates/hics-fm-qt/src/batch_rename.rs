@@ -70,6 +70,7 @@ use tokio_util::sync::CancellationToken;
 static PREVIEW_WORKERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 #[derive(Clone)]
 struct Frozen {
+    sheet_id: u64,
     source: Uri,
     parent: Uri,
     expected: LocalIdentity,
@@ -326,7 +327,12 @@ impl qobject::BatchRenameModel {
             self.as_mut().publish();
             return;
         }
-        let spec = match parse_spec(&text) {
+        let table = text.strip_prefix("TSV:").map(str::to_owned);
+        let spec = match if table.is_some() {
+            Ok(BatchRenameSpec::default())
+        } else {
+            parse_spec(&text)
+        } {
             Ok(spec) => spec,
             Err(error) => {
                 self.as_mut().rust_mut().error =
@@ -354,11 +360,18 @@ impl qobject::BatchRenameModel {
                 return;
             }
             let facts = read_tags(&frozen, &spec, &cancellation).await;
-            let result =
-                tokio::task::spawn_blocking(move || plan(&frozen, &spec, &cancellation, &facts))
-                    .await
-                    .map_err(|_| message("vfs.worker", &[]).to_string())
-                    .and_then(|value| value);
+            let source_check = if table.is_some() {
+                verify_table_sources(&frozen, cancellation.clone()).await
+            } else {
+                Ok(())
+            };
+            let result = tokio::task::spawn_blocking(move || {
+                source_check?;
+                plan(&frozen, &spec, &cancellation, &facts, table.as_deref())
+            })
+            .await
+            .map_err(|_| message("vfs.worker", &[]).to_string())
+            .and_then(|value| value);
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().revision != revision {
@@ -640,6 +653,8 @@ async fn prepare(
     let context = OpContext::new(DirGeneration(0));
     let mut context = context;
     context.cancellation = cancellation;
+    use std::hash::BuildHasher;
+    let sheet_id = std::collections::hash_map::RandomState::new().hash_one("rename");
     let mut frozen = Vec::with_capacity(sources.len());
     let mut limits = std::collections::HashMap::new();
     for source in sources {
@@ -685,7 +700,14 @@ async fn prepare(
             date: meta.mtime.and_then(|time| iso_date(time.sec)),
             is_directory: meta.kind == EntryKind::Directory,
         };
-        frozen.push(Frozen { source: source.uri, parent, expected, parent_identity, item });
+        frozen.push(Frozen {
+            sheet_id,
+            source: source.uri,
+            parent,
+            expected,
+            parent_identity,
+            item,
+        });
     }
     Ok(frozen)
 }
@@ -752,11 +774,91 @@ async fn read_one(row: &Frozen, cx: &OpContext) -> Option<RenameMetadata> {
         .then_some(values)
 }
 
+// TSV fields are prefixed to prevent spreadsheet formula evaluation and
+// numeric coercion. Rows never supply a path or a filesystem identity.
+const TABLE_LIMIT: usize = 16 * 1024;
+const TABLE_HEADER: &str = "id\toriginal\tresult";
+const TABLE_INVALID: &str = "rename.table_invalid";
+
+fn table_key(index: usize, row: &Frozen) -> String {
+    format!("r{:016x}-{index}", row.sheet_id)
+}
+
+fn table_cell(name: &EntryName) -> String {
+    // Excel-style TSV quoting doubles embedded quotes when exporting.
+    format!(":{}", name.edit_text().replace('"', r"\x22"))
+}
+
+fn import_table(text: &str, frozen: &[Frozen]) -> Result<Vec<EntryName>, String> {
+    if text.len() > TABLE_LIMIT {
+        return Err(TABLE_INVALID.into());
+    }
+    let mut lines = text.lines();
+    if lines.next() != Some(TABLE_HEADER) {
+        return Err(TABLE_INVALID.into());
+    }
+    let mut by_key = std::collections::HashMap::new();
+    for line in lines {
+        let mut cells = line.split('\t');
+        let (Some(key), Some(old), Some(new), None) =
+            (cells.next(), cells.next(), cells.next(), cells.next())
+        else {
+            return Err(TABLE_INVALID.into());
+        };
+        if by_key.insert(key, (old, new)).is_some() || by_key.len() > frozen.len() {
+            return Err(TABLE_INVALID.into());
+        }
+    }
+    frozen
+        .iter()
+        .enumerate()
+        .map(|(index, row)| {
+            let (old, new) = by_key.remove(table_key(index, row).as_str()).ok_or(TABLE_INVALID)?;
+            if old != table_cell(&row.item.name) {
+                return Err(TABLE_INVALID.into());
+            }
+            EntryName::from_escaped_text(new.strip_prefix(':').ok_or(TABLE_INVALID)?)
+                .map_err(|_| TABLE_INVALID.into())
+        })
+        .collect()
+}
+
+async fn verify_table_sources(
+    frozen: &[Frozen],
+    cancellation: CancellationToken,
+) -> Result<(), String> {
+    let mut cx = OpContext::new(DirGeneration(0));
+    cx.cancellation = cancellation;
+    let mut parents = BTreeSet::new();
+    for row in frozen {
+        let parent = parents.insert(row.parent.as_str()).then_some((
+            &row.parent,
+            Follow::Follow,
+            row.parent_identity,
+        ));
+        for (uri, follow, expected) in
+            std::iter::once((&row.source, Follow::NoFollow, row.expected)).chain(parent)
+        {
+            cx.check().map_err(|e| e.to_string())?;
+            let actual = LocalBackend
+                .stat(uri, follow, StatSync::Refresh, cx.child())
+                .await
+                .map_err(|e| e.to_string())?
+                .local_identity;
+            if !actual.is_some_and(|id| expected.matches_observation(id)) {
+                return Err(message("batch_selection_changed", &[]).to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
 fn plan(
     frozen: &[Frozen],
     spec: &BatchRenameSpec,
     cancel: &CancellationToken,
     facts: &[RenameMetadata],
+    table: Option<&str>,
 ) -> Result<(String, Vec<BatchRenameEntry>), String> {
     let mut occupied = Vec::new();
     let mut parents = std::collections::BTreeMap::new();
@@ -792,8 +894,13 @@ fn plan(
         }
     }
     let items: Vec<_> = frozen.iter().map(|row| row.item.clone()).collect();
-    let mut preview = preview_batch_with_metadata(&items, spec, &occupied, facts)
-        .map_err(|e| message(&e.0, &[]).to_string())?;
+    let mut preview = if let Some(text) = table {
+        let names = import_table(text, frozen)?;
+        hics_fm_core::preview_batch_names(&items, &names, &occupied)
+    } else {
+        preview_batch_with_metadata(&items, spec, &occupied, facts)
+    }
+    .map_err(|e| message(&e.0, &[]).to_string())?;
     if cancel.is_cancelled() {
         return Err(crate::model::message("operation_cancelled", &[]).to_string());
     }
@@ -847,7 +954,20 @@ fn plan(
             });
         }
     }
-    Ok((json!({"rows":rows,"total":frozen.len(),"changed":changed,"unchanged":preview.unchanged,"conflicts":preview.conflicts.len()}).to_string(),entries))
+    let mut sheet = String::from(TABLE_HEADER);
+    for (index, (source, row)) in frozen.iter().zip(&preview.rows).enumerate() {
+        sheet.push_str(&format!(
+            "\n{}\t{}\t{}",
+            table_key(index, source),
+            table_cell(&row.old),
+            table_cell(row.new.as_ref().unwrap_or(&row.old))
+        ));
+        if sheet.len() > TABLE_LIMIT {
+            sheet.clear();
+            break;
+        }
+    }
+    Ok((json!({"sheet":sheet,"rows":rows,"total":frozen.len(),"changed":changed,"unchanged":preview.unchanged,"conflicts":preview.conflicts.len()}).to_string(),entries))
 }
 fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
     if text.len() > 65536 {
@@ -1052,6 +1172,7 @@ mod tests {
                 let source =
                     Uri::from_absolute_bytes(directory.path().join(name).as_os_str().as_bytes())?;
                 Ok::<_, Box<dyn std::error::Error>>(Frozen {
+                    sheet_id: 17,
                     source,
                     parent: parent.clone(),
                     expected: identity,
@@ -1068,8 +1189,35 @@ mod tests {
             })
             .collect::<Result<_, _>>()?;
         let spec = parse_spec(r#"{"mode":"Pattern","pattern":"doc-{nn}","scope":"Name"}"#)?;
-        let (json, entries) = plan(&frozen, &spec, &CancellationToken::new(), &[])?;
+        let (json, entries) = plan(&frozen, &spec, &CancellationToken::new(), &[], None)?;
         let preview: Value = serde_json::from_str(&json)?;
+        let sheet = preview["sheet"].as_str().ok_or("missing sheet")?;
+        let lines: Vec<_> = sheet.lines().collect();
+        assert_eq!(lines.len(), 3);
+        let reordered = format!("{}\r\n{}\r\n{}\r\n", lines[0], lines[2], lines[1]);
+        let imported = import_table(&reordered, &frozen)?;
+        assert_eq!(imported[0].as_bytes(), b"doc-01.txt");
+        assert_eq!(imported[1].as_bytes(), b"doc-02.txt");
+        for bad in [
+            sheet.replace(lines[2], lines[1]),
+            sheet.replace("b.txt", "B.txt"),
+            sheet.replace("doc-01.txt", "../out"),
+            sheet.replace("doc-01.txt", r"..\x2fout"),
+            sheet.replace("doc-01.txt", ".."),
+            lines[..2].join("\n"),
+            sheet.replace("r0000", "rffff"),
+        ] {
+            assert_eq!(import_table(&bad, &frozen).err().as_deref(), Some(TABLE_INVALID));
+        }
+        let mut special = frozen.clone();
+        special[0].item.name = EntryName::new(b"=raw\n\t\xff\\\"".to_vec())?;
+        let cell = table_cell(&special[0].item.name);
+        let edge = sheet.replace(":b.txt", &cell).replace(":doc-01.txt", &cell);
+        assert_eq!(edge.lines().count(), 3);
+        assert_eq!(import_table(&edge, &special)?[0], special[0].item.name);
+        let duplicates = sheet.replace("doc-02.txt", "doc-01.txt");
+        let (_, blocked) = plan(&frozen, &spec, &CancellationToken::new(), &[], Some(&duplicates))?;
+        assert_eq!(blocked.len(), 0);
         assert_eq!(preview["rows"][0]["old"], "b.txt");
         assert_eq!(preview["rows"][0]["new"], "doc-01.txt");
         assert_eq!(entries[0].source, frozen[0].source);
@@ -1080,7 +1228,7 @@ mod tests {
             directory.path()
         );
         let conflict = parse_spec(r#"{"mode":"Pattern","pattern":"constant","scope":"Both"}"#)?;
-        let (_, entries) = plan(&frozen, &conflict, &CancellationToken::new(), &[])?;
+        let (_, entries) = plan(&frozen, &conflict, &CancellationToken::new(), &[], None)?;
         assert!(
             entries.is_empty(),
             "conflicting batch scheduled {} renames instead of zero",

@@ -4,6 +4,10 @@ from struct import pack
 import sys
 
 home = Path(sys.argv[1])
+if sys.argv[2] in ("table", "stale"):
+    (home / "first\nline.txt").write_bytes(b"first")
+    (home / "second.txt").write_bytes(b"second")
+    sys.exit(0)
 for index in (1, 2):
     if sys.argv[2] == "photo":
         model = b"Camera Alpha\0"

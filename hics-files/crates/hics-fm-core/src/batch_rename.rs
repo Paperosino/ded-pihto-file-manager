@@ -645,6 +645,30 @@ pub fn preview_batch_with_metadata(
     occupied: &[(Vec<u8>, Vec<u8>)],
     facts: &[RenameMetadata],
 ) -> Result<BatchPreview, BatchRenameError> {
+    preview_candidates(items, spec, occupied, facts, None)
+}
+
+/// Preview literal components in frozen selection order. No pattern expansion or suffixing.
+/// # Errors
+/// Returns an error if the table is incomplete or sources are duplicated.
+pub fn preview_batch_names(
+    items: &[BatchRenameItem],
+    names: &[EntryName],
+    occupied: &[(Vec<u8>, Vec<u8>)],
+) -> Result<BatchPreview, BatchRenameError> {
+    if names.len() != items.len() {
+        return Err(BatchRenameError("rename.table_invalid".into()));
+    }
+    preview_candidates(items, &BatchRenameSpec::default(), occupied, &[], Some(names))
+}
+
+fn preview_candidates(
+    items: &[BatchRenameItem],
+    spec: &BatchRenameSpec,
+    occupied: &[(Vec<u8>, Vec<u8>)],
+    facts: &[RenameMetadata],
+    names: Option<&[EntryName]>,
+) -> Result<BatchPreview, BatchRenameError> {
     if !facts.is_empty() && facts.len() != items.len() {
         return Err(BatchRenameError("rename.metadata_invalid".into()));
     }
@@ -687,6 +711,8 @@ pub fn preview_batch_with_metadata(
             let result =
                 if item.name.as_bytes().len() > MAX_TEXT || item.parent_name.len() > MAX_TEXT {
                     Err("rename.source_limit".into())
+                } else if let Some(names) = names {
+                    checked_target(names[i].as_bytes().to_vec(), item.max_name_bytes)
                 } else {
                     number(&spec.numbering, i, items.len())
                         .and_then(|n| candidate(item, spec, regex.as_ref(), n, facts.get(i)))

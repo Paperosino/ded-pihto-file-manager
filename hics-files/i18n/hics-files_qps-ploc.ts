@@ -7929,6 +7929,42 @@ Details: %2</source>
     <context>
         <name>BatchRenameDialog</name>
         <message>
+            <source>TSV details</source>
+            <translation>Ĥíĉš Fíĺéš: ŢŠṼ đéţáíĺš···</translation>
+        </message>
+        <message>
+            <source>Table…</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáƀĺé…··</translation>
+        </message>
+        <message>
+            <source>A preview up to 16 KiB is required.</source>
+            <translation>Ĥíĉš Fíĺéš: Á ṕŕéṽíéŵ úṕ ţó 16 ĶíƁ íš ŕéqúíŕéđ.············</translation>
+        </message>
+        <message>
+            <source>Copy to a spreadsheet. Edit only result, keeping the initial colon. Paste all three columns with the header. Each name stays in its folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţó á šṕŕéáđšĥééţ. Éđíţ óńĺý ŕéšúĺţ, ķééṕíńĝ ţĥé íńíţíáĺ ĉóĺóń. Ṕášţé áĺĺ ţĥŕéé ĉóĺúmńš ŵíţĥ ţĥé ĥéáđéŕ. Éáĉĥ ńámé šţáýš íń íţš ƒóĺđéŕ.················································</translation>
+        </message>
+        <message>
+            <source>Rename table (TSV)</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéńámé ţáƀĺé (ŢŠṼ)······</translation>
+        </message>
+        <message>
+            <source>Back to rules</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķ ţó ŕúĺéš····</translation>
+        </message>
+        <message>
+            <source>Copy table</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţáƀĺé···</translation>
+        </message>
+        <message>
+            <source>Paste table</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé ţáƀĺé···</translation>
+        </message>
+        <message>
+            <source>Invalid table. Check the header, row IDs, original names and destination names.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ţáƀĺé. Ĉĥéĉķ ţĥé ĥéáđéŕ, ŕóŵ ÍĐš, óŕíĝíńáĺ ńáméš áńđ đéšţíńáţíóń ńáméš.···························</translation>
+        </message>
+        <message>
             <source>Original name ↓ Result</source>
             <translation>Ĥíĉš Fíĺéš: Óŕíĝíńáĺ ńámé ↓ Ŕéšúĺţ·······</translation>
         </message>

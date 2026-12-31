@@ -7929,6 +7929,42 @@ Details: %2</source>
     <context>
         <name>BatchRenameDialog</name>
         <message>
+            <source>TSV details</source>
+            <translation>Показать TSV</translation>
+        </message>
+        <message>
+            <source>Table…</source>
+            <translation>Таблица…</translation>
+        </message>
+        <message>
+            <source>A preview up to 16 KiB is required.</source>
+            <translation>Нужен предпросмотр объёмом до 16 КиБ.</translation>
+        </message>
+        <message>
+            <source>Copy to a spreadsheet. Edit only result, keeping the initial colon. Paste all three columns with the header. Each name stays in its folder.</source>
+            <translation>Скопируйте данные в электронную таблицу. Меняйте только столбец result, сохраняя двоеточие в начале. Вставьте все три столбца с заголовком. Файлы останутся в своих папках.</translation>
+        </message>
+        <message>
+            <source>Rename table (TSV)</source>
+            <translation>Таблица переименования (TSV)</translation>
+        </message>
+        <message>
+            <source>Back to rules</source>
+            <translation>К правилам</translation>
+        </message>
+        <message>
+            <source>Copy table</source>
+            <translation>Копировать таблицу</translation>
+        </message>
+        <message>
+            <source>Paste table</source>
+            <translation>Вставить таблицу</translation>
+        </message>
+        <message>
+            <source>Invalid table. Check the header, row IDs, original names and destination names.</source>
+            <translation>Таблица не принята. Проверьте заголовок, идентификаторы строк, исходные и новые имена.</translation>
+        </message>
+        <message>
             <source>Original name ↓ Result</source>
             <translation>Исходное имя ↓ Результат</translation>
         </message>
