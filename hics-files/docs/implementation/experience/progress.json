@@ -213,7 +213,7 @@
   {"id": "HM-SHL-006", "priority": "P1", "status": "deferred", "reason": "owner-shell-hold"},
   {"id": "HM-SHL-007", "priority": "P1", "status": "deferred", "reason": "owner-shell-hold"},
   {"id": "HM-SHL-008", "priority": "P1", "status": "deferred", "reason": "owner-shell-hold"},
-  {"id": "HM-APP-001", "priority": "P1", "status": "unassessed"},
+  {"id": "HM-APP-001", "priority": "P1", "status": "met", "sha": "22ad5d7a8d3f6f016c1935c364da07dfca6129d9", "evidence": "motion-app-button.md"},
   {"id": "HM-APP-002", "priority": "P1", "status": "unassessed"},
   {"id": "HM-APP-003", "priority": "P1", "status": "unassessed"},
   {"id": "HM-APP-004", "priority": "P1", "status": "unassessed"},
