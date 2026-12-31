@@ -1195,6 +1195,9 @@ FocusScope {
     }
     readonly property Component treeMenuFactory: HicsMenu {
         id: treeContext
+        // A modal preview takes over the menu grab immediately. Do not leave
+        // an exiting menu over the tree when Escape returns to the pane.
+        onClosed: modalHandoff = false
         property string targetUri: ""
         property string targetName: ""
         property bool targetDirectory: false
@@ -1221,6 +1224,8 @@ FocusScope {
             enabled: !treeContext.targetDirectory
         }
         HicsMenuItem {
+            onPressed: treeContext.modalHandoff = true
+            onCanceled: treeContext.modalHandoff = false
             onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName,
                                                      treeContext.targetDirectory)
             actionId: "quickView"
@@ -1476,8 +1481,11 @@ FocusScope {
         backgroundMenu.item?.close();
         treeMenu.item?.close();
         entryMenu.active = true;
-        entryMenu.item.targetIdentity = activeDirectoryModel.rowIdentity(row);
-        entryMenu.item.popup(x, y);
+        const menu = entryMenu.item;
+        menu.targetUri = activeDirectoryModel.rowUri(row);
+        menu.targetIdentity = activeDirectoryModel.rowIdentity(row);
+        const item = renameViewport?.itemAtIndex ? renameViewport.itemAtIndex(row) : null;
+        menu.present(item, x, y);
     }
     Loader {
         id: backgroundMenu
@@ -1559,11 +1567,90 @@ FocusScope {
     readonly property Component entryMenuFactory: HicsMenu {
         id: contextMenu
         parent: root
+        popupType: Popup.Item
+        property string targetUri: ""
         property string targetIdentity: ""
+        property var attachment: null
+        readonly property bool joined: !!attachment && visible
+            && Math.abs(x - attachment.body.x) <= 1 && Math.abs(y - attachment.body.y) <= 1
+            && Math.abs(width - attachment.body.width) <= 1 && Math.abs(height - attachment.body.height) <= 1
+            && membrane.effects.level < HM.MotionEffects.SimpleMask
+        // The ListView can measure the last actions only after opening.
+        // Recompute from the original contact, never from a recycled row.
+        function settle() {
+            if (!attachment || !visible || !Overlay.overlay)
+                return;
+            const overlay = Overlay.overlay;
+            const safe = overlay.mapToItem(root, Qt.rect(margins, margins,
+                              overlay.width - 2 * margins, overlay.height - 2 * margins));
+            const layout = membrane.place(attachment.contact, safe, Qt.RightEdge, 0,
+                                          Theme.spaceM, Theme.blobLargeRadius, width, height);
+            if (!layout.edge || Math.abs(layout.body.width - width) > 1
+                    || Math.abs(layout.body.height - height) > 1) {
+                attachment = null;
+                return;
+            }
+            attachment = layout;
+            x = layout.body.x;
+            y = layout.body.y;
+        }
+        onOpened: settle()
+        onHeightChanged: if (visible && attachment) Qt.callLater(settle)
+        onWidthChanged: if (visible && attachment) Qt.callLater(settle)
+        function present(item, px, py) {
+            attachment = null;
+            const overlay = Overlay.overlay;
+            if (overlay && item && item.visible && item.width > 0 && item.height > 0) {
+                const rect = item.mapToItem(root, Qt.rect(0, 0, item.width, item.height));
+                const safe = overlay.mapToItem(root, Qt.rect(margins, margins,
+                                  overlay.width - 2 * margins, overlay.height - 2 * margins));
+                // Use the tile edge, or a short contact within a full-width list row.
+                const size = Math.min(rect.width, rect.height, Theme.iconStandard);
+                const left = Math.max(rect.x, Math.min(rect.right - size, px - size / 2));
+                const top = Math.max(rect.y, Math.min(rect.bottom - size, py - size / 2));
+                const anchor = root.iconsActive ? rect : Qt.rect(left, top, size, size);
+                const layout = membrane.place(anchor, safe, Qt.RightEdge, 0, Theme.spaceM,
+                                              Theme.blobLargeRadius, width, height);
+                if (layout.edge && Math.abs(layout.body.width - width) <= 1
+                        && Math.abs(layout.body.height - height) <= 1)
+                    attachment = layout;
+            }
+            popup(attachment ? attachment.body.x : px, attachment ? attachment.body.y : py);
+        }
+        background: Item {
+            // The body and neck share one path. The parent translates from
+            // pane coordinates to popup coordinates without changing input.
+            Item {
+                x: -contextMenu.x
+                y: -contextMenu.y
+                enabled: false
+                visible: contextMenu.joined
+                HM.MotionBlobSurface {
+                    id: membrane
+                    objectName: "fileMenuMembrane"
+                    effects: HM.MotionEffects {}
+                    placement: contextMenu.attachment ?? ({})
+                    readonly property rect area: placement.box ?? Qt.rect(0, 0, 0, 0)
+                    x: area.x
+                    y: area.y
+                    width: area.width
+                    height: area.height
+                    color: Theme.surfaceContainerHigh
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: !contextMenu.joined
+                radius: Theme.blobLargeRadius
+                color: Theme.surfaceContainerHigh
+                border.color: Theme.outline
+            }
+        }
         property int refreshRevision: 0
         readonly property int targetRow: {
             const revision = refreshRevision;
-            return root.activeDirectoryModel.rowForIdentity(targetIdentity);
+            const row = root.activeDirectoryModel.rowForIdentity(targetIdentity);
+            return row >= 0 && root.activeDirectoryModel.rowUri(row) === targetUri ? row : -1;
         }
         readonly property bool singleTarget: targetRow >= 0
                                              && root.activeDirectoryModel.selectedCount <= 1 &&
@@ -1985,7 +2072,7 @@ FocusScope {
             const menu = entryMenu.item;
             if (menu) {
                 menu.refreshRevision = (menu.refreshRevision + 1) % 1048576;
-                if (menu.opened && menu.targetRow < 0)
+                if (menu.visible && menu.targetRow < 0)
                     menu.close();
             }
             root.restoreRefreshAnchor();

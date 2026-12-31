@@ -686,6 +686,7 @@ def audit_script(stage,text):
                           "PASS regex alp -> alp[ retained alpha,alpine -> alph matched alpha -> Escape restored all rows and focus",
                           "PASS keyboard SelectFolder archive and nested directory",
                           "PASS split Ctrl+Alt+E, Shift+F6/F6, independent back and forward, retained active pane after reopening",
+                          "PASS menu motion pointer key list grid multi disabled rename",
                           "PASS folder motion A/B delayed back twice cursor scroll selection focus",
                           "PASS preview motion Space x3 Right pending Left Escape focus",
                           "PASS preview Space shows sample.txt content, second Space restores folder focus",

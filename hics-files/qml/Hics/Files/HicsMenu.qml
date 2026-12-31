@@ -283,7 +283,9 @@ MenuControl {
             }
         }
     }
-    exit: Transition {
+    property bool modalHandoff: false
+    exit: modalHandoff ? null : exitMotion
+    readonly property Transition exitMotion: Transition {
         // Closing never waits for the spatial part: only the fade (VIS-172).
         NumberAnimation {
             property: "opacity"

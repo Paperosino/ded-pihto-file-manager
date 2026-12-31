@@ -8,7 +8,7 @@ mkdir "$base"
 mkdir "$base"/{home,run,cache,config,data,state,storage}
 chmod 1777 "$base/storage"
 export TMPDIR="$base/run"
-if [[ ${3:-} == motion || ${3:-} == folder-motion ]]; then
+if [[ ${3:-} == menu-motion || ${3:-} == motion || ${3:-} == folder-motion ]]; then
     python3 -B scripts/view_profile.py "$base/config" --name-order
 else
     python3 -B scripts/view_profile.py "$base/config"
@@ -27,8 +27,12 @@ elif [[ ${3:-} == folder-motion ]]; then
     touch "$base/home/A/file10.txt" "$base/home/A/B/leaf"
     cc -std=c11 -Wall -Wextra -Werror -fPIC -shared qa/listing-cancel/hold.c -o "$base/hold.so" -ldl
     options+=(HICS_FM_DISABLE_IO_URING=1 LD_PRELOAD=/work/hold.so:/probe.so QT_FORCE_STDERR_LOGGING=1)
-elif [[ ${3:-} == motion ]]; then
+elif [[ ${3:-} == motion || ${3:-} == menu-motion ]]; then
     probe=qa/keyboard/preview-motion.cpp
+    if [[ $3 == menu-motion ]]; then
+        probe=qa/keyboard/menu-motion.cpp
+        options+=(QT_FORCE_STDERR_LOGGING=1)
+    fi
     printf %s Alpha >"$base/home/a.txt"
     printf %s Beta >"$base/home/b.txt"
 elif [[ ${3:-} == commands ]]; then
@@ -74,6 +78,7 @@ if [[ ${3:-} == navigation-source || ${3:-} == navigation ]]; then
     bash qa/keyboard/check-tab-recovery.sh "$base"
 fi
 case ${3:-} in
+    menu-motion) grep -Fx "PASS menu motion pointer key list grid multi disabled rename" "$base/preview.log" ;;
     folder-motion) grep -Fx "PASS folder motion A/B delayed back twice cursor scroll selection focus" "$base/preview.log" ;;
     commands) python3 -B qa/keyboard/command_effects.py "$base" ;;
     history)
