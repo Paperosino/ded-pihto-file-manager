@@ -56,6 +56,7 @@ ApplicationWindow {
 
     component Action: Button {
         id: action
+        Accessible.ignored: !enabled
         property bool painted: true
         height: win.t.control
         width: Math.min(implicitWidth, parent.width - 16)
@@ -63,6 +64,7 @@ ApplicationWindow {
         rightPadding: win.t.inset
         contentItem: Text {
             opacity: action.painted ? 1 : 0
+            Accessible.ignored: true
             text: action.text
             color: win.t.onAccent
             horizontalAlignment: Text.AlignHCenter
@@ -104,7 +106,7 @@ ApplicationWindow {
                 anchors.bottom: editor.top
                 anchors.bottomMargin: win.t.gap
                 text: qsTr("Close preview")
-                onClicked: win.enter(0, tile)
+                onClicked: win.back()
             }
             TextField {
                 id: editor
@@ -113,6 +115,8 @@ ApplicationWindow {
                 width: parent.width - 2 * win.t.margin
                 height: win.t.control
                 placeholderText: qsTr("Your preview note")
+                Accessible.name: placeholderText
+                Accessible.ignored: !enabled
                 placeholderTextColor: win.t.ink
                 color: win.t.ink
                 background: Rectangle {
