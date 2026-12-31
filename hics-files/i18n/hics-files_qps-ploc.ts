@@ -5821,6 +5821,26 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĥómé·</translation>
         </message>
         <message>
+            <source>Last bookmark in this group</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ ƀóóķmáŕķ íń ţĥíš ĝŕóúṕ·········</translation>
+        </message>
+        <message>
+            <source>First bookmark in this group</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíŕšţ ƀóóķmáŕķ íń ţĥíš ĝŕóúṕ·········</translation>
+        </message>
+        <message>
+            <source>Only bookmark in this group</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ƀóóķmáŕķ íń ţĥíš ĝŕóúṕ·········</translation>
+        </message>
+        <message>
+            <source>Clear the filter to reorder bookmarks</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺéáŕ ţĥé ƒíĺţéŕ ţó ŕéóŕđéŕ ƀóóķmáŕķš············</translation>
+        </message>
+        <message>
+            <source>Bookmark unavailable</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓóóķmáŕķ úńáṽáíĺáƀĺé·······</translation>
+        </message>
+        <message>
             <source>Move down</source>
             <translation>Ĥíĉš Fíĺéš: Móṽé đóŵń···</translation>
         </message>

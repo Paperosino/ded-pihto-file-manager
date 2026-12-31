@@ -5821,6 +5821,26 @@ Details: %2</source>
             <translation>Домашняя папка</translation>
         </message>
         <message>
+            <source>Last bookmark in this group</source>
+            <translation>Последняя закладка в группе</translation>
+        </message>
+        <message>
+            <source>First bookmark in this group</source>
+            <translation>Первая закладка в группе</translation>
+        </message>
+        <message>
+            <source>Only bookmark in this group</source>
+            <translation>Единственная закладка в группе</translation>
+        </message>
+        <message>
+            <source>Clear the filter to reorder bookmarks</source>
+            <translation>Очистите фильтр, чтобы менять порядок закладок</translation>
+        </message>
+        <message>
+            <source>Bookmark unavailable</source>
+            <translation>Закладка недоступна</translation>
+        </message>
+        <message>
             <source>Move down</source>
             <translation>Переместить вниз</translation>
         </message>

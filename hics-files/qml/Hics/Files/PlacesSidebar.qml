@@ -26,6 +26,7 @@ Rectangle {
     property var refreshingAttempt: null
     property var retryAttempt: null
     property var sourceRows: []
+    property var bookmarkGroups: new Map()
     property var contextRow: null
     // Drawer must not steal the initiating press before DragHandler activates.
     property Item pressedBookmark: null
@@ -56,6 +57,26 @@ Rectangle {
     function cancelPaste() {
         if (placeSearchPaste)
             placeSearchPaste.invalidateScope();
+    }
+    function reorderReason(row, delta) {
+        if (!row?.bookmarkId || places.busy)
+            return qsTr("Bookmark unavailable")
+        if (filterText.trim().length)
+            return qsTr("Clear the filter to reorder bookmarks")
+        const members = bookmarkGroups.get(row.group) || [];
+        if (members[row.bookmarkIndex]?.bookmarkId !== row.bookmarkId)
+            return qsTr("Bookmark unavailable")
+        if (members.length < 2)
+            return qsTr("Only bookmark in this group")
+        if (row.bookmarkIndex + delta < 0)
+            return qsTr("First bookmark in this group")
+        if (row.bookmarkIndex + delta >= members.length)
+            return qsTr("Last bookmark in this group")
+        return ""
+    }
+    function moveWithinGroup(row, delta) {
+        if (delta && !reorderReason(row, delta))
+            places.moveBookmark(row.bookmarkId, delta);
     }
     function cancelReorder() {
         ++reorderGeneration;
@@ -184,6 +205,7 @@ Rectangle {
             const members = groups.get(key);
             members.push(Object.assign({}, mark, { group: key, bookmarkIndex: members.length }));
         }
+        bookmarkGroups = groups;
         function appendGroup(group, title, items) {
             items = items.concat(groups.get(group) || []);
             const hits = items.filter(row => !query.length || labelFor(row).toLocaleLowerCase().includes(
@@ -652,18 +674,20 @@ Rectangle {
                      !sidebar.places.busy
         }
         HicsMenuItem {
-            onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, -1)
+            onTriggered: sidebar.moveWithinGroup(sidebar.contextRow, -1)
+            objectName: "moveBookmarkUp"
             text: qsTr("Move up")
             symbol: "arrow_upward"
-            enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkIndex > 0 &&
-                     !sidebar.places.busy
+            unavailableReason: sidebar.reorderReason(sidebar.contextRow, -1)
+            enabled: !unavailableReason.length
         }
         HicsMenuItem {
-            onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, 1)
+            onTriggered: sidebar.moveWithinGroup(sidebar.contextRow, 1)
+            objectName: "moveBookmarkDown"
             text: qsTr("Move down")
             symbol: "arrow_downward"
-            enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 &&
-                     !sidebar.places.busy
+            unavailableReason: sidebar.reorderReason(sidebar.contextRow, 1)
+            enabled: !unavailableReason.length
         }
         HicsMenuItem {
             onTriggered: sidebar.places.removeBookmark(sidebar.contextRow.bookmarkId)
@@ -968,6 +992,14 @@ Rectangle {
                 if (destination.length)
                     view.pasteIntoRequested(destination, -1, "");
             }
+            // The window history shortcut also uses Alt+Down. Keep both
+            // directions local even when a boundary disallows movement.
+            Keys.onShortcutOverride: event => {
+                if (event.modifiers === Qt.AltModifier && (event.key === Qt.Key_Up
+                                                           || event.key === Qt.Key_Down)
+                        && sidebar.currentRow()?.bookmarkId)
+                    event.accepted = true;
+            }
             Keys.onReturnPressed: event => destinations.activateCurrent(event)
             Keys.onEnterPressed: event => destinations.activateCurrent(event)
             Keys.onPressed: event => {
@@ -1027,10 +1059,9 @@ Rectangle {
                            !sidebar.places.busy) {
                     sidebar.places.removeBookmark(row.bookmarkId);
                     event.accepted = true;
-                } else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && (
-                               event.modifiers & Qt.AltModifier) && row && row.bookmarkId.length &&
-                           !sidebar.places.busy) {
-                    sidebar.places.moveBookmark(row.bookmarkId, event.key === Qt.Key_Up ? -1 : 1);
+                } else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down)
+                           && event.modifiers === Qt.AltModifier && row?.bookmarkId) {
+                    sidebar.moveWithinGroup(row, event.key === Qt.Key_Up ? -1 : 1);
                     event.accepted = true;
                 } else if (row && row.uri.length && (event.key === Qt.Key_Menu || (event.key
                                                                                    === Qt.Key_F10
@@ -1201,7 +1232,7 @@ Rectangle {
                             if (pressedId !== destination.model.id || pressedUri
                                     !== destination.model.uri || offerOutside(
                                         centroid.scenePosition) ||
-                                    !destination.model.bookmarkId.length)
+                                    sidebar.reorderReason(destination.model, 0).length)
                                 return;
                             ++sidebar.reorderGeneration;
                             destinations.dragExtent = Math.max(destinations.height,
@@ -1284,7 +1315,7 @@ Rectangle {
                     }
                     anchors.fill: parent
                     keys: ["hics-bookmark"]
-                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
+                    enabled: !sidebar.reorderReason(destination.model, 0).length
                              && (!sidebar.draggedId.length || sidebar.draggedGroup === destination.model.group)
                 }
                 ToolbarButton {

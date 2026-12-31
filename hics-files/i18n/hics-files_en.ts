@@ -5786,6 +5786,26 @@ Details: %2</translation>
             <translation>Home</translation>
         </message>
         <message>
+            <source>Last bookmark in this group</source>
+            <translation>Last bookmark in this group</translation>
+        </message>
+        <message>
+            <source>First bookmark in this group</source>
+            <translation>First bookmark in this group</translation>
+        </message>
+        <message>
+            <source>Only bookmark in this group</source>
+            <translation>Only bookmark in this group</translation>
+        </message>
+        <message>
+            <source>Clear the filter to reorder bookmarks</source>
+            <translation>Clear the filter to reorder bookmarks</translation>
+        </message>
+        <message>
+            <source>Bookmark unavailable</source>
+            <translation>Bookmark unavailable</translation>
+        </message>
+        <message>
             <source>Move down</source>
             <translation>Move down</translation>
         </message>

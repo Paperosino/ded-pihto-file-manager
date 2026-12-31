@@ -35,6 +35,20 @@ label="Other disk"
 order=20
 EXTRA
 fi
+if [[ ${3:-} == reorder ]]; then
+    phases=(reorder)
+    for id in alpha beta gamma; do
+        mkdir "$base/home/$id"
+        cat >> "$base/config/hics-fm/bookmarks.toml" <<MARK
+[[bookmark]]
+id="$id"
+uri="file:///work/home/$id"
+label="$id"
+section="Work"
+order=$(case $id in alpha) echo 20;; beta) echo 30;; gamma) echo 40;; esac)
+MARK
+    done
+fi
 for phase in "${phases[@]}"; do
     if [[ $phase == limit ]]; then
         python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'FILL'
@@ -62,6 +76,20 @@ if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$phase.log" >&2; then
     exit 1
 fi
 grep "^PASS bookmarks" "$base/$phase.log"
+if [[ $phase == reorder ]]; then
+    python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'ORDER'
+import sys, tomllib
+with open(sys.argv[1], "rb") as f:
+    rows = tomllib.load(f)["bookmark"]
+rows.sort(key=lambda row: (row["order"], row["id"]))
+if len({r["order"] for r in rows}) != 4:
+    raise SystemExit("duplicate order")
+if [(x["id"], x.get("section","")) for x in rows] != [
+    ("absent",""), ("beta","Work"), ("gamma","Work"), ("alpha","Work")]:
+    raise SystemExit("wrong saved order or group")
+ORDER
+    continue
+fi
 if [[ $phase == missing ]]; then
     grep -q '^id="absent"' "$base/config/hics-fm/bookmarks.toml"
     if grep -q 'file:///work/away' "$base/config/hics-fm/bookmarks.toml"; then exit 1; fi

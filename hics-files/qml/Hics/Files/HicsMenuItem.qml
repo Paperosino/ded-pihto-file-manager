@@ -13,7 +13,8 @@ MenuItem {
     property var commands: ({})
     readonly property var command: commands[actionId] || null
     readonly property string shortcutLabel: command && command.keys.length ? command.keys[0] : ""
-    readonly property string disabledReason: enabled ? "" : (command && command.reason || qsTr(
+    property string unavailableReason: ""
+    readonly property string disabledReason: enabled ? "" : (unavailableReason || command && command.reason || qsTr(
                                                                  "Action unavailable in the current state"))
     property string searchKeywords: ""
     Keys.onLeftPressed: event => {
