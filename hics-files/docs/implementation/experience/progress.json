@@ -63,7 +63,7 @@
   {"id": "A11", "priority": "P2", "status": "met", "sha": "e9a861d460ecd2059dff6cfe5fb8c519fe13738c", "evidence": "return-to-results.md"},
   {"id": "A12", "priority": "P2", "status": "met", "sha": "afd4c7e7a601d8d14a540dc44b057d16be6a4fc2", "evidence": "bookmark-repair.md"},
   {"id": "B01", "priority": "P0", "status": "met", "sha": "a08a0879b443598ae109c12ac5e12e96af9ced85", "evidence": "compare-folders.md"},
-  {"id": "B02", "priority": "P0", "status": "unassessed"},
+  {"id": "B02", "priority": "P0", "status": "met", "sha": "e708a3fe8c37a6690a1f3fc58f393d85c594dcaa", "evidence": "exact-duplicates.md"},
   {"id": "B03", "priority": "P0", "status": "unassessed"},
   {"id": "B04", "priority": "P1", "status": "unassessed"},
   {"id": "B05", "priority": "P2", "status": "unassessed"},
