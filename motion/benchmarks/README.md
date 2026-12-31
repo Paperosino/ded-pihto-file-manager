@@ -22,6 +22,22 @@ Input is synthetic command dispatch, model is return from the property write.
 Extent and endpoint are sampled at the GUI synchronization barrier. Submission
 is Qt frameSwapped, not scanout. Repeated tick values represent real frames.
 Only interior morph samples count for Full coverage. The continuously updating
-Off control counts submissions after the initial frame. Keep the 30 alternating
+Off control counts distinct ticks after the initial frame. Keep the 30 alternating
 pairs separate from any extra pairs needed for tail coverage. Five warmup
 launches never enter counts. A missing counts.json means no completed series.
+
+### Replaying coverage
+
+Run `python3 -B benchmarks/audit.py paired` to check the captured series.
+It reconstructs the order from monotonic timestamps, checks warmups and
+alternation, rejects overlapping runs and recomputes counts from the raw
+files. For a full rehearsal without a reference output, use `--rehearse`
+on both the runner and auditor. This always marks the series diagnostic.
+Run `python3 -B benchmarks/test_run.py` for negative controls.
+
+For Full, count only distinct advances of the proxy width between 92 and
+512 px. Multiple advances can occur during one tick. For Off, count each
+new control position once. Neither initial frames nor repeated submissions
+of identical positions increase the active sample count. Every submission
+stays in the original trace for frame pacing analysis, including repeats.
+The coverage counter is specific to this one-way scene.
