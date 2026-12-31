@@ -2953,8 +2953,16 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Úṕ</translation>
         </message>
         <message>
-            <source>Last folder</source>
-            <translation>Ĥíĉš Fíĺéš: Ĺášţ ƒóĺđéŕ···</translation>
+            <source>Last used folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ úšéđ ƒóĺđéŕ·····</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķ·</translation>
+        </message>
+        <message>
+            <source>Forward</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóŕŵáŕđ··</translation>
         </message>
         <message>
             <source>Cancel</source>

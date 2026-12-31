@@ -2928,8 +2928,16 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Up</translation>
         </message>
         <message>
-            <source>Last folder</source>
-            <translation>Last folder</translation>
+            <source>Last used folder</source>
+            <translation>Last used folder</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Back</translation>
+        </message>
+        <message>
+            <source>Forward</source>
+            <translation>Forward</translation>
         </message>
         <message>
             <source>Cancel</source>

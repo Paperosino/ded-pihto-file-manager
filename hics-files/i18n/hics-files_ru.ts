@@ -2953,8 +2953,16 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Вверх</translation>
         </message>
         <message>
-            <source>Last folder</source>
-            <translation>Последняя папка</translation>
+            <source>Last used folder</source>
+            <translation>Последняя использованная</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Forward</source>
+            <translation>Вперёд</translation>
         </message>
         <message>
             <source>Cancel</source>

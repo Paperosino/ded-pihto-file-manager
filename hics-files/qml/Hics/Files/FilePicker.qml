@@ -43,6 +43,64 @@ Dialog {
     readonly property bool settled: network ? !pendingStart && !remoteModel.busy &&
                                               !remoteModel.waiting : !picker.busy &&
                                               !picker.refreshing && !picker.sorting
+    // Visits are private to this opening. Only submit remembers a category.
+    property var past: []
+    property var future: []
+    property var pendingVisit: null
+    function beginVisit(direction = 0, up = false) {
+        if (!opened || !settled || pendingVisit || !currentUri)
+            return;
+        pendingVisit = {direction, from: {uri: currentUri, up: !up,
+                                          offset: moveFolderList.contentY - moveFolderList.originY}};
+        Qt.callLater(finishVisit);
+    }
+    function finishVisit() {
+        if (!pendingVisit || !settled || !opened)
+            return;
+        const {direction, from} = pendingVisit;
+        pendingVisit = null;
+        if (!currentUri || from.uri === currentUri)
+            return;
+        const target = direction < 0 ? past[past.length - 1] : future[future.length - 1];
+        const restore = direction && target && target.uri === currentUri;
+        if (restore && direction < 0) {
+            past = past.slice(0, -1);
+            future = future.concat([from]);
+        } else {
+            past = past.slice(-127).concat([from]);
+            future = restore ? future.slice(0, -1) : [];
+        }
+        moveFolderList.forceLayout();
+        const limit = Math.max(0, moveFolderList.contentHeight - moveFolderList.height);
+        moveFolderList.contentY = moveFolderList.originY + (restore ? Math.min(limit, Math.max(
+                                                                              0, target.offset)) : 0);
+    }
+    function revisit(direction) {
+        const stack = direction < 0 ? past : future;
+        if (!stack.length || !settled || pendingVisit || destinationInput.inputMethodComposing
+                || destinationPaste.confirmationBlocked)
+            return;
+        const target = stack[stack.length - 1];
+        if (!network) {
+            navigate(target.uri, false, direction);
+            return;
+        }
+        // Never replay a remote row index from an earlier listing.
+        if (target.up && listing?.back) {
+            beginVisit(direction, true);
+            remoteModel.visit(-1);
+        } else if (!target.up) {
+            for (let i = 0; i < listing.items.length; ++i) {
+                if (listing.items[i].folder && remoteModel.pickerUri(i) === target.uri) {
+                    beginVisit(direction);
+                    remoteModel.visit(i);
+                    return;
+                }
+            }
+        }
+    }
+    onSettledChanged: if (settled && pendingVisit)
+                          Qt.callLater(finishVisit)
     signal picked(var uris, string sources)
     enum Mode {
         SelectFolder,
@@ -63,7 +121,7 @@ Dialog {
         startFailed = status !== 0;
         pendingStart = "";
     }
-    function navigate(path, enterContainer = false) {
+    function navigate(path, enterContainer = false, direction = 0) {
         if (destinationInput.inputMethodComposing || destinationPaste.confirmationBlocked)
             return;
         picker.clearSelection();
@@ -73,6 +131,8 @@ Dialog {
             destinationInput.text = path;
             return;
         }
+        if (direction !== null)
+            beginVisit(direction);
         pathEdited = !((enterContainer || path.startsWith("archive://")) && !localOnly ? picker.openPickerArchive(
                                                                                              path, enterContainer) :
                                                                                          picker.openDirectory(
@@ -87,8 +147,10 @@ Dialog {
             const item = listing?.items[row];
             if (!item || !currentUri.length)
                 return;
-            if (item.folder)
+            if (item.folder) {
+                beginVisit();
                 remoteModel.visit(row);
+            }
             else if (!foldersOnly && remoteModel.pickerUri(row)) {
                 if (mode !== FilePicker.OpenFiles || !toggle)
                     remoteRows = [row];
@@ -102,6 +164,7 @@ Dialog {
         if (picker.isDirectoryRow(row)) {
             pathEdited = false;
             picker.clearSelection();
+            beginVisit();
             picker.openRow(row);
         } else if (!foldersOnly && picker.isFileRow(row)) {
             picker.selectRow(row, mode === FilePicker.OpenFiles && toggle ? 1 : 0);
@@ -144,6 +207,9 @@ Dialog {
     onRemoteModelChanged: if (visible)
                               reject()
     onOpened: {
+        past = [];
+        future = [];
+        pendingVisit = null;
         pathEdited = false;
         picker.clearSelection();
         remoteRows = [];
@@ -158,7 +224,7 @@ Dialog {
         }
         previousFolder = picker.pickerFolder(category);
         if (startDirectory.length)
-            navigate(startDirectory);
+            navigate(startDirectory, false, null);
         else if (previousFolder.length)
             picker.restoreDirectory(previousFolder);
         else
@@ -168,6 +234,9 @@ Dialog {
         cancelButton.forceActiveFocus();
     }
     onAboutToHide: {
+        pendingVisit = null;
+        past = [];
+        future = [];
         pendingStart = "";
         destinationPaste.invalidateScope();
     }
@@ -256,7 +325,24 @@ Dialog {
             Layout.fillWidth: true
             spacing: Theme.spaceS
             ToolbarButton {
+                onClicked: dialog.revisit(-1)
+                objectName: dialog.controlPrefix + "BackButton"
+                enabled: dialog.settled && !dialog.pendingVisit && dialog.past.length > 0
+                symbol: "arrow_back"
+                toolTipText: qsTr("Back")
+                Accessible.name: toolTipText
+            }
+            ToolbarButton {
+                onClicked: dialog.revisit(1)
+                objectName: dialog.controlPrefix + "ForwardButton"
+                enabled: dialog.settled && !dialog.pendingVisit && dialog.future.length > 0
+                symbol: "arrow_forward"
+                toolTipText: qsTr("Forward")
+                Accessible.name: toolTipText
+            }
+            ToolbarButton {
                 onClicked: {
+                    dialog.beginVisit(0, true);
                     if (dialog.network)
                         dialog.remoteModel.visit(-1);
                     else {
@@ -289,7 +375,7 @@ Dialog {
                 visible: dialog.previousFolder.length > 0
                 enabled: dialog.settled
                 symbol: "history"
-                toolTipText: qsTr("Last folder")
+                toolTipText: qsTr("Last used folder")
                 Accessible.name: toolTipText
             }
         }
