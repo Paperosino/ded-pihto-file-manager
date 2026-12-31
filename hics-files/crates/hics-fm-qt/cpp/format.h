@@ -57,7 +57,7 @@ public:
     void setSizePreference(const QString& name) { m_sizePreference = name; }
 
     Q_INVOKABLE void highlightRename(QObject* target, const QString& before, const QString& after,
-                                     const QColor& background, const QColor& foreground, bool original) const;
+                                     const QColor& foreground, bool original) const;
 
     /// Substitute all user strings at once. A filename such as "%2" must
     /// never be reinterpreted as a placeholder for a later argument.

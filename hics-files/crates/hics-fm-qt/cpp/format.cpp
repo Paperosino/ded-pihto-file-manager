@@ -34,8 +34,7 @@ public:
         setObjectName(QStringLiteral("batchRenameHighlight"));
     }
 
-    void update(const QString& before, const QString& after, const QColor& background,
-                const QColor& foreground, bool original) {
+    void update(const QString& before, const QString& after, const QColor& foreground, bool original) {
         spans.clear();
         // A single FSI/PDI-isolated name per document. Negative offsets suppress the other side.
         const int left = original ? 1 : -1;
@@ -46,7 +45,6 @@ public:
                 left, right, false);
         compare(QStringView(before).sliced(leftExt), QStringView(after).sliced(rightExt),
                 original ? left + leftExt : -1, original ? -1 : right + rightExt, true);
-        fill = background;
         ink = foreground;
         rehighlight();
     }
@@ -61,7 +59,6 @@ protected:
             if (span.extension)
                 style.setFontItalic(true);
             if (span.changed) {
-                style.setBackground(fill);
                 style.setForeground(ink);
                 style.setFontWeight(QFont::Bold);
                 style.setFontUnderline(true);
@@ -73,7 +70,7 @@ protected:
 private:
     struct Span { int start, length; bool extension, changed; };
     QList<Span> spans;
-    QColor fill, ink;
+    QColor ink;
 
     static int extension(const QString& name) {
         const auto dot = name.lastIndexOf('.');
@@ -146,14 +143,14 @@ private:
 }
 
 void FormatHelper::highlightRename(QObject* target, const QString& before, const QString& after,
-                                   const QColor& background, const QColor& foreground, bool original) const {
+                                   const QColor& foreground, bool original) const {
     auto* quick = qobject_cast<QQuickTextDocument*>(target);
     auto* document = quick ? quick->textDocument() : nullptr;
     if (!document)
         return;
     auto* existing = document->findChild<QSyntaxHighlighter*>(QStringLiteral("batchRenameHighlight"));
     auto* highlighter = existing ? static_cast<RenameHighlight*>(existing) : new RenameHighlight(document);
-    highlighter->update(before, after, background, foreground, original);
+    highlighter->update(before, after, foreground, original);
 }
 
 static QString exportRoot()

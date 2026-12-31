@@ -310,12 +310,20 @@ Dialog {
         spacing: Theme.spaceM
         ScrollView {
             id: settingsScroll
+            readonly property bool building: mode.currentIndex === 0 && builder.checked
+            readonly property real sectionEnd: building ? chainRow.y + chainRow.height :
+                presetGroup.y + presetGroup.height
+            function showEditor(): void {
+                contentItem.contentY = 0
+            }
+            onBuildingChanged: Qt.callLater(showEditor)
+            objectName: "renameSettingsScroll"
             Layout.minimumHeight: 0
             Layout.fillHeight: true
             Layout.verticalStretchFactor: 2
             Layout.fillWidth: true
-            Layout.maximumHeight: Math.min(dialog.height * 0.52, settingsColumn.implicitHeight)
-            Layout.preferredHeight: Theme.scaled(260)
+            Layout.maximumHeight: Math.min(dialog.height * 0.58, mode.currentIndex === 0 ? Math.max(Theme.scaled(150), sectionEnd) : settingsColumn.implicitHeight)
+            Layout.preferredHeight: Layout.maximumHeight
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             contentWidth: availableWidth
             clip: true
@@ -324,6 +332,7 @@ Dialog {
                 width: settingsScroll.availableWidth
                 spacing: Theme.spaceS
                 GridLayout {
+                    visible: !settingsScroll.building
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
                     Label {
@@ -357,102 +366,108 @@ Dialog {
                         model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]
                     }
                 }
-                Flow {
-                    visible: pattern.visible
-                    Layout.fillWidth: true
-                    spacing: Theme.spaceXS
-                    Label {
-                        text: qsTr("Pattern")
-                        height: builder.height
-                        verticalAlignment: Text.AlignVCenter
-                        color: Theme.mOnSurfaceVariant
-                    }
-                    ActionButton {
-                        id: builder
-                        objectName: "renameBuilder"
-                        checkable: true
-                        prominent: checked
-                        text: qsTr("Build a chain")
-                    }
-                    ActionButton {
-                        id: help
-                        objectName: "renameHelp"
-                        checkable: true
-                        prominent: checked
-                        text: qsTr("Syntax help")
-                    }
-                }
-                Field {
-                    id: pattern
-                    function put(token: string): void {
-                        const at = selectionStart
-                        remove(at, selectionEnd)
-                        insert(at, "{" + token + "}")
-                        cursorPosition = at + token.length + 2
-                        forceActiveFocus()
-                    }
-                    onVisibleChanged: if (!visible)
-                                          cancelPaste()
-                    onTextChanged: dialog.updatePreview()
-                    objectName: "batchRenamePattern"
-                    onAccepted: if (!inputMethodComposing)
-                                    dialog.submit()
-                    Layout.fillWidth: true
+                GridLayout {
+                    id: editor
                     visible: mode.currentIndex === 0
-                    text: dialog.defaultPatternTemplate
-                    persistentSelection: true
-                    selectByMouse: true
-                    Accessible.name: qsTr("Pattern")
-                    Item {
-                        anchors.fill: parent
-                        anchors.leftMargin: pattern.leftPadding
-                        anchors.rightMargin: pattern.rightPadding
-                        clip: true
-                        visible: !pattern.inputMethodComposing
-                        Repeater {
-                            model: {
-                                const parts = []
-                                const re = /\{\{|\}\}|\{[^{}]*\}?|\}|#+/g
-                                let match
-                                while ((match = re.exec(pattern.text)) && parts.length < 256) {
-                                    const token = match[0]
-                                    if (token === "{{" || token === "}}") continue
-                                    const valid = /^#+$|^\{(?:(?:name|ext)(?::\d+-\d+)?|nn?|n:0?\d+|date|parent|taken|camera|artist|track)(?:\|(?:lower|upper|title|trim|slug|translit)){0,8}\}$/.test(token)
-                                    let start = match.index
-                                    for (const piece of token.split(/(?=\|)/)) {
-                                        parts.push({begin:start, end:start + piece.length, valid:valid, op:piece.startsWith("|")})
-                                        start += piece.length
+                    Layout.fillWidth: true
+                    columns: settingsColumn.width >= Theme.scaled(600) ? 2 : 1
+                    columnSpacing: Theme.spaceS
+                    Flow {
+                        Layout.fillWidth: editor.columns === 1
+                        spacing: Theme.spaceXS
+                        Label {
+                            text: qsTr("Pattern")
+                            height: builder.height
+                            verticalAlignment: Text.AlignVCenter
+                            color: Theme.mOnSurfaceVariant
+                        }
+                        ActionButton {
+                            id: builder
+                            objectName: "renameBuilder"
+                            checkable: true
+                            prominent: checked
+                            text: qsTr("Build a chain")
+                        }
+                        ActionButton {
+                            id: help
+                            objectName: "renameHelp"
+                            checkable: true
+                            prominent: checked
+                            text: qsTr("Syntax help")
+                        }
+                    }
+                    Field {
+                        id: pattern
+                        function put(token: string): void {
+                            const at = selectionStart
+                            remove(at, selectionEnd)
+                            insert(at, "{" + token + "}")
+                            cursorPosition = at + token.length + 2
+                            forceActiveFocus()
+                        }
+                        onVisibleChanged: if (!visible)
+                                              cancelPaste()
+                        onTextChanged: dialog.updatePreview()
+                        objectName: "batchRenamePattern"
+                        onAccepted: if (!inputMethodComposing)
+                                        dialog.submit()
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: dialog.defaultPatternTemplate
+                        persistentSelection: true
+                        selectByMouse: true
+                        Accessible.name: qsTr("Pattern")
+                        Item {
+                            anchors.fill: parent
+                            anchors.leftMargin: pattern.leftPadding
+                            anchors.rightMargin: pattern.rightPadding
+                            clip: true
+                            visible: !pattern.inputMethodComposing
+                            Repeater {
+                                model: {
+                                    const parts = []
+                                    const re = /\{\{|\}\}|\{[^{}]*\}?|\}|#+/g
+                                    let match
+                                    while ((match = re.exec(pattern.text)) && parts.length < 256) {
+                                        const token = match[0]
+                                        if (token === "{{" || token === "}}") continue
+                                        const valid = /^#+$|^\{(?:(?:name|ext)(?::\d+-\d+)?|nn?|n:0?\d+|date|parent|taken|camera|artist|track)(?:\|(?:lower|upper|title|trim|slug|translit)){0,8}\}$/.test(token)
+                                        let start = match.index
+                                        for (const piece of token.split(/(?=\|)/)) {
+                                            parts.push({begin:start, end:start + piece.length, valid:valid, op:piece.startsWith("|")})
+                                            start += piece.length
+                                        }
                                     }
+                                    return parts
                                 }
-                                return parts
-                            }
-                            delegate: Rectangle {
-                                required property var modelData
-                                readonly property real scrollX: pattern.cursorRectangle.x
-                                property real a: 0
-                                property real b: 0
-                                function syncEdges(): void {
-                                    a = edge(modelData.begin, scrollX)
-                                    b = edge(modelData.end, scrollX)
-                                }
-                                Component.onCompleted: Qt.callLater(syncEdges)
-                                onScrollXChanged: Qt.callLater(syncEdges)
-                                onModelDataChanged: Qt.callLater(syncEdges)
-                                function edge(pos: int, scroll: real): real {
-                                    return pattern.positionToRectangle(pos).x - pattern.leftPadding
-                                }
-                                objectName: "renameSyntax"
-                                x: Math.min(a,b)
-                                width: Math.abs(a-b)
-                                height: pattern.contentHeight
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: Qt.alpha(line.color, 0.13)
-                                Rectangle {
-                                    id: line
-                                    anchors.bottom: parent.bottom
-                                    width: parent.width
-                                    height: 2
-                                    color: !modelData.valid ? Theme.error : modelData.op ? Theme.onSurface : Theme.primary
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    readonly property real scrollX: pattern.cursorRectangle.x
+                                    property real a: 0
+                                    property real b: 0
+                                    function syncEdges(): void {
+                                        a = edge(modelData.begin, scrollX)
+                                        b = edge(modelData.end, scrollX)
+                                    }
+                                    Component.onCompleted: Qt.callLater(syncEdges)
+                                    onScrollXChanged: Qt.callLater(syncEdges)
+                                    onModelDataChanged: Qt.callLater(syncEdges)
+                                    function edge(pos: int, scroll: real): real {
+                                        return pattern.positionToRectangle(pos).x - pattern.leftPadding
+                                    }
+                                    objectName: "renameSyntax"
+                                    x: Math.min(a,b)
+                                    width: Math.abs(a-b)
+                                    height: pattern.contentHeight
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: Qt.alpha(line.color, 0.13)
+                                    Rectangle {
+                                        id: line
+                                        anchors.bottom: parent.bottom
+                                        width: parent.width
+                                        height: 2
+                                        color: !modelData.valid ? Theme.error : modelData.op ? Theme.onSurface : Theme.primary
+                                    }
                                 }
                             }
                         }
@@ -497,12 +512,15 @@ Dialog {
                     }
                 }
                 Flow {
+                    id: chainRow
                     Layout.fillWidth: true
                     visible: chips.visible && builder.checked
                     spacing: Theme.spaceXS
-                    ActionButton {
+                    Label {
                         text: chips.caption
-                        enabled: false
+                        height: builder.height
+                        color: Theme.mOnSurfaceVariant
+                        verticalAlignment: Text.AlignVCenter
                     }
                     ActionButton {
                         onClicked: chips.steps = []
@@ -545,73 +563,92 @@ Dialog {
                     color: Theme.mOnSurfaceVariant
                     wrapMode: Text.Wrap
                 }
-                Flow {
+                Rectangle {
+                    id: presetGroup
+                    objectName: "renamePresetGroup"
                     Layout.fillWidth: true
-                    spacing: Theme.spaceS
-                    Choice {
-                        id: presetPicker
-                        onActivated: index => dialog.loadPreset(index)
-                        displayText: currentIndex < 0 ? Accessible.name : currentText
-                        objectName: "batchRenamePresets"
-                        width: Math.min(Theme.scaled(220), settingsColumn.width)
-                        model: dialog.presets.map(preset => preset.name)
-                        Accessible.name: qsTr("Rename presets")
+                    implicitHeight: presetControls.y + presetControls.implicitHeight + Theme.spaceS
+                    color: Theme.surfaceContainer
+                    radius: Theme.radiusSmall
+                    Label {
+                        id: presetTitle
+                        x: Theme.spaceS
+                        y: Theme.spaceS
+                        text: qsTr("Rename presets")
+                        color: Theme.mOnSurfaceVariant
+                        font.weight: Font.DemiBold
                     }
-                    Field {
-                        id: presetName
-                        objectName: "batchRenamePresetName"
-                        width: Math.min(Theme.scaled(180), settingsColumn.width)
-                        placeholderText: qsTr("Preset name")
-                        Accessible.name: placeholderText
-                        selectByMouse: true
-                    }
-                    ActionButton {
-                        id: savePreset
-                        onClicked: dialog.writePreset(savePreset)
-                        objectName: "batchRenameSavePreset"
-                        text: dialog.existingPreset ? qsTr("Update preset") : qsTr("Save preset")
-                        enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy &&
-                                 !dialog.composing
-                    }
-                    ActionButton {
-                        objectName: "batchRenameSaveCopy"
-                        visible: dialog.existingPreset
-                        enabled: !hicsPreferences.busy && !dialog.composing
-                        text: qsTr("Save as copy…")
-                        onClicked: {
-                            const base = presetName.text.trim();
-                            let number = 2;
-                            while (dialog.presets.some(row => row.name === base + " (" + number + ")"))
-                                ++number;
-                            presetName.text = base + " (" + number + ")";
-                            presetName.forceActiveFocus();
-                            presetName.selectAll();
+                    Flow {
+                        id: presetControls
+                        width: parent.width - 2 * Theme.spaceS
+                        x: Theme.spaceS
+                        y: presetTitle.y + presetTitle.height + Theme.spaceXS
+                        spacing: Theme.spaceS
+                        Choice {
+                            id: presetPicker
+                            onActivated: index => dialog.loadPreset(index)
+                            displayText: currentIndex < 0 ? Accessible.name : currentText
+                            objectName: "batchRenamePresets"
+                            width: Math.min(Theme.scaled(192), presetControls.width)
+                            model: dialog.presets.map(preset => preset.name)
+                            Accessible.name: qsTr("Rename presets")
                         }
-                    }
-                    ActionButton {
-                        id: deletePreset
-                        onClicked: dialog.writePreset(deletePreset)
-                        objectName: "batchRenameDeletePreset"
-                        symbol: "delete"
-                        text: qsTr("Delete preset")
-                        enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy
-                    }
-                    ActionButton {
-                        objectName: "batchReloadPresets"
-                        visible: hicsPreferences.error === "preset_changed"
-                        enabled: !hicsPreferences.busy
-                        text: qsTr("Reload presets")
-                        onClicked: hicsPreferences.reloadRenamePresets()
-                    }
-                    ActionButton {
-                        id: restorePreset
-                        objectName: "batchRenameRestorePreset"
-                        visible: hicsPreferences.deletedPresetName.length > 0
-                        enabled: !hicsPreferences.busy
-                        symbol: "undo"
-                        //: %1 is the user-defined name of the deleted preset.
-                        text: qsTr("Restore deleted preset “%1”").arg(hicsPreferences.deletedPresetName)
-                        onClicked: dialog.writePreset(restorePreset)
+                        Field {
+                            id: presetName
+                            objectName: "batchRenamePresetName"
+                            width: Math.min(Theme.scaled(152), presetControls.width)
+                            placeholderText: qsTr("Preset name")
+                            Accessible.name: placeholderText
+                            selectByMouse: true
+                        }
+                        ActionButton {
+                            id: savePreset
+                            onClicked: dialog.writePreset(savePreset)
+                            objectName: "batchRenameSavePreset"
+                            text: dialog.existingPreset ? qsTr("Update preset") : qsTr("Save preset")
+                            enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy &&
+                                     !dialog.composing
+                        }
+                        ActionButton {
+                            objectName: "batchRenameSaveCopy"
+                            visible: dialog.existingPreset
+                            enabled: !hicsPreferences.busy && !dialog.composing
+                            text: qsTr("Save as copy…")
+                            onClicked: {
+                                const base = presetName.text.trim();
+                                let number = 2;
+                                while (dialog.presets.some(row => row.name === base + " (" + number + ")"))
+                                    ++number;
+                                presetName.text = base + " (" + number + ")";
+                                presetName.forceActiveFocus();
+                                presetName.selectAll();
+                            }
+                        }
+                        ActionButton {
+                            id: deletePreset
+                            onClicked: dialog.writePreset(deletePreset)
+                            objectName: "batchRenameDeletePreset"
+                            symbol: "delete"
+                            text: qsTr("Delete preset")
+                            enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy
+                        }
+                        ActionButton {
+                            objectName: "batchReloadPresets"
+                            visible: hicsPreferences.error === "preset_changed"
+                            enabled: !hicsPreferences.busy
+                            text: qsTr("Reload presets")
+                            onClicked: hicsPreferences.reloadRenamePresets()
+                        }
+                        ActionButton {
+                            id: restorePreset
+                            objectName: "batchRenameRestorePreset"
+                            visible: hicsPreferences.deletedPresetName.length > 0
+                            enabled: !hicsPreferences.busy
+                            symbol: "undo"
+                            //: %1 is the user-defined name of the deleted preset.
+                            text: qsTr("Restore deleted preset “%1”").arg(hicsPreferences.deletedPresetName)
+                            onClicked: dialog.writePreset(restorePreset)
+                        }
                     }
                 }
                 Label {
@@ -906,8 +943,7 @@ Dialog {
                         readonly property string before: modelData.old
                         readonly property string after: modelData.new === null ? "—" : modelData.new
                         readonly property bool stacked: width < Theme.scaled(480)
-                        readonly property color marker: Theme.primaryContainer
-                        readonly property color markerText: Theme.onPrimaryContainer
+                        readonly property color markerText: problem ? Theme.onErrorContainer : Theme.primary
                         readonly property bool problem: modelData.verdict === "Conflict" ||
                                                         modelData.verdict === "Error"
                         //: %1 is the original name and %2 the proposed name.
@@ -926,16 +962,14 @@ Dialog {
                             required property bool original
                             readonly property string first: nameChange.before
                             readonly property string last: nameChange.after
-                            readonly property color mark: nameChange.marker
                             readonly property color pen: nameChange.markerText
                             readonly property string isolatedName: "\u2068" + (original ? first : last) + "\u2069"
                             function highlight(): void {
-                                Format.highlightRename(textDocument, first, last, mark, pen, original)
+                                Format.highlightRename(textDocument, first, last, pen, original)
                             }
                             Component.onCompleted: Qt.callLater(highlight)
                             onFirstChanged: Qt.callLater(highlight)
                             onLastChanged: Qt.callLater(highlight)
-                            onMarkChanged: Qt.callLater(highlight)
                             onPenChanged: Qt.callLater(highlight)
                             objectName: original ? "batchBefore" : "batchAfter"
                             Layout.fillWidth: true

@@ -53,12 +53,18 @@ if (!qgetenv("RENAME_TAGS").isEmpty()) {
   while (scroll && !scroll->property("contentY").isValid())
     scroll = scroll->parentItem();
   check(scroll, "settings scroll");
-  const auto bottom =
-      insert->mapToItem(scroll, QPointF(0, insert->height())).y();
-  scroll->setProperty("contentY", std::max(0., bottom - scroll->height() + 4));
+  auto inside = [&](QQuickItem *control) {
+    return control->isVisible() && scroll->boundingRect()
+                                       .adjusted(-1, -1, 1, 1)
+                                       .contains(control->mapRectToItem(
+                                           scroll, control->boundingRect()));
+  };
   frame();
   check(w->grabWindow().save("/work/chain.png"), "chain frame");
-  scroll->setProperty("contentY", 0);
+  check(inside(field) && inside(insert) && inside(item("renameBuilder")) &&
+            !item("batchRenameMode")->isVisible() &&
+            scroll->property("contentY").toReal() == 0,
+        "chain fully visible without scrolling");
   press("insertChain");
   check(field->property("text") == rule, "assembled rule");
   check(QTest::qWaitFor(
@@ -102,6 +108,13 @@ if (!qgetenv("RENAME_TAGS").isEmpty()) {
   frame();
   frame();
   check(w->grabWindow().save("/work/plan.png"), "save frame");
+  auto *group = item("renamePresetGroup");
+  check(group && inside(group) && inside(item("batchRenameMode")) &&
+            inside(item("batchRenameScope")) && inside(field) &&
+            inside(item("batchRenameSavePreset")) &&
+            qAbs(group->mapToItem(scroll, QPointF(0, group->height())).y() -
+                 scroll->height()) <= 1,
+        "preset group and viewport boundary");
   press("batchRenameApply");
   check(QTest::qWaitFor([&] {
           return QFile::exists("/work/home/" + expected(1)) &&

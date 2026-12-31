@@ -112,7 +112,8 @@ static void probe(QQuickWindow *w, QQuickItem *) {
               for (const auto &r : b.layout()->formats()) {
                 if (r.format.fontUnderline() &&
                     r.format.fontWeight() >= QFont::Bold &&
-                    r.format.background().style() != Qt::NoBrush)
+                    r.format.foreground().style() != Qt::NoBrush &&
+                    r.format.background().style() == Qt::NoBrush)
                   marked += b.text().mid(r.start, r.length);
                 if (r.format.fontItalic())
                   italic += b.text().mid(r.start, r.length);
