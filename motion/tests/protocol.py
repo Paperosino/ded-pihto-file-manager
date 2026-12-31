@@ -17,6 +17,7 @@ MATRIX = {
     "HM-TST-005": ["frames"],
     "HM-TST-006": ["manual"],
     "HM-TST-007": ["variants"],
+    "HM-TST-009": ["stress"],
 }
 TESTS = sorted({"MotionLab." + t for group in MATRIX.values() for t in group})
 PROFILE = {"platform": "offscreen", "backend": "software", "scale": 1,
@@ -46,7 +47,7 @@ def identity(build, stand):
             and f"CMAKE_HOME_DIRECTORY:INTERNAL={ROOT}" in cache, "incompatible build")
     module = Path("lib/qt6/qml/Hics/Motion")
     binaries = [Path(p) for p in ("bin/MotionLab", "libMotionQuick.so",
-                                  "MotionSystemTests", "MotionVariantTests", "CTestTestfile.cmake")]
+                                  "MotionSystemTests", "MotionVariantTests", "MotionStressTests", "CTestTestfile.cmake")]
     binaries.extend([module / "libMotionQuickplugin.so", module / "qmldir"])
     binaries.extend(p.relative_to(build) for p in sorted((build / module).glob("*.qml")))
     hashes = {str(p): digest(build / p) for p in binaries}
@@ -102,7 +103,7 @@ def verify(root, expected, pin):
 def record(build, root, stand):
     root.mkdir()
     subprocess.run(["cmake", "--build", build, "--target", "MotionLab", "MotionSystemTests",
-                    "MotionVariantTests", "-j2"], check=True, cwd=ROOT)
+                    "MotionVariantTests", "MotionStressTests", "-j2"], check=True, cwd=ROOT)
     before = identity(build, stand)
     env = dict(os.environ, QT_SCALE_FACTOR="1", QSG_RENDER_LOOP="basic",
                MOTION_EVIDENCE_FRAMES=str(root / "capture"))
