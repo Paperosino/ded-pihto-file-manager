@@ -28,7 +28,7 @@
   {"id": "F02", "priority": "P0", "status": "met", "sha": "b46b4788bb1fa12e3ac0d614fc40cb6955e3431e", "evidence": "places-sections.md"},
   {"id": "F03", "priority": "P0", "status": "met", "sha": "5b6e4b6a7996c7d63ba6e7701635e5475b7f9795", "evidence": "path-bar.md"},
   {"id": "F04", "priority": "P0", "status": "met", "sha": "5b6e4b6a7996c7d63ba6e7701635e5475b7f9795", "evidence": "path-bar.md"},
-  {"id": "F05", "priority": "P1", "status": "unassessed"},
+  {"id": "F05", "priority": "P1", "status": "met", "sha": "185634f158ea1984524151e9cd4104d7e506d489", "evidence": "storage-footer.md"},
   {"id": "F06", "priority": "P0", "status": "unassessed"},
   {"id": "F07", "priority": "P1", "status": "unassessed"},
   {"id": "F08", "priority": "P0", "status": "met", "sha": "20b018a17b9ffdd1639ff262910c13e97312826f", "evidence": "tab-close.md"},
