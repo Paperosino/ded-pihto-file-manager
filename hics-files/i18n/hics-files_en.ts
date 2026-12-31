@@ -7340,6 +7340,27 @@ Details: %2</translation>
             <translation>Preset name</translation>
         </message>
         <message>
+            <source>Save as copy…</source>
+            <translation>Save as copy…</translation>
+        </message>
+        <message>
+            <source>Update preset</source>
+            <translation>Update preset</translation>
+        </message>
+        <message>
+            <source>Restore deleted preset “%1”</source>
+            <extracomment>%1 is the user-defined name of the deleted preset.</extracomment>
+            <translation>Restore deleted preset “%1”</translation>
+        </message>
+        <message>
+            <source>Presets changed on disk. Reload the list before saving again.</source>
+            <translation>Presets changed on disk. Reload the list before saving again.</translation>
+        </message>
+        <message>
+            <source>Reload presets</source>
+            <translation>Reload presets</translation>
+        </message>
+        <message>
             <source>Save preset</source>
             <translation>Save preset</translation>
         </message>

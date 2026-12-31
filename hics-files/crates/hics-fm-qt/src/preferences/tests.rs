@@ -731,3 +731,36 @@ fn l2_codec_rejects_invalid_values_and_duplicate_spellings()
     assert!(decode(b"version=1\n[thumbs]\nl2_codec=\"avif\"\n").is_ok(), "avif refused");
     Ok(())
 }
+
+#[test]
+fn preset_restore_preserves_fields_and_rejects_reuse() -> TestResult {
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("config.toml");
+    let original = "version=1\n[ops]\nrename_presets=[{name='P',future=7,spec={pattern='x'}},{name='Q',spec={pattern='y'}}]\n";
+    fs::write(&path, original)?;
+    let snapshot = rename_presets_at(&path, None).map_err(|e| e.details)?;
+    let remove = || Some(PresetEdit::Write("P".into(), None));
+    let removed =
+        edit_presets(&path, remove(), Some(&snapshot), &|| false).map_err(|e| e.details)?;
+    let (index, entry) = removed.deleted.ok_or("no undo data")?;
+    let restore = || Some(PresetEdit::Restore(index, entry.clone()));
+    let restored =
+        edit_presets(&path, restore(), Some(&removed.json), &|| false).map_err(|e| e.details)?;
+    assert_eq!(restored.json, snapshot, "restore settings and order");
+    let doc = fs::read_to_string(&path)?.parse::<DocumentMut>()?;
+    assert_eq!(doc["ops"]["rename_presets"][0]["future"].as_integer(), Some(7), "future metadata");
+    let concurrent = original.replace("pattern='x'", "pattern='new'");
+    fs::write(&path, &concurrent)?;
+    for (edit, expected) in [
+        (restore(), &removed.json),
+        (remove(), &snapshot),
+        (Some(PresetEdit::Write("P".into(), Some("{}".into()))), &snapshot),
+    ] {
+        assert!(
+            matches!(edit_presets(&path,edit,Some(expected),&||false),Err(e) if e.code=="preset_changed"),
+            "reject stale edit"
+        );
+        assert_eq!(fs::read_to_string(&path)?, concurrent, "do not overwrite new preset");
+    }
+    Ok(())
+}

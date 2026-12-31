@@ -14,6 +14,7 @@ Dialog {
     // Pattern syntax is data, not UI prose: translators keep the token grammar.
     readonly property string defaultPatternTemplate: "{name}-#"
     readonly property var presets: JSON.parse(hicsPreferences.renamePresetsJson)
+    readonly property bool existingPreset: presets.some(row => row.name === presetName.text.trim())
     property Item presetWriter: null
     readonly property bool writingPreset: presetWriter !== null && hicsPreferences.canCancelSave
     property bool stoppingPreset: false
@@ -160,10 +161,14 @@ Dialog {
     function writePreset(control) {
         if (hicsPreferences.busy || !hicsPreferences.ready)
             return;
-        if (control === savePreset)
+        if (control === restorePreset)
+            hicsPreferences.restoreRenamePreset();
+        else if (control === savePreset)
             hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(settings()));
-        else
+        else if (control === deletePreset && presets[presetPicker.currentIndex])
             hicsPreferences.removeRenamePreset(presets[presetPicker.currentIndex].name);
+        else
+            return;
         // Only the writer admitted by this dialog owns the shared cancellation action.
         if (hicsPreferences.canCancelSave)
             presetWriter = control;
@@ -294,9 +299,24 @@ Dialog {
                         id: savePreset
                         onClicked: dialog.writePreset(savePreset)
                         objectName: "batchRenameSavePreset"
-                        text: qsTr("Save preset")
+                        text: dialog.existingPreset ? qsTr("Update preset") : qsTr("Save preset")
                         enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy &&
                                  !dialog.composing
+                    }
+                    ActionButton {
+                        objectName: "batchRenameSaveCopy"
+                        visible: dialog.existingPreset
+                        enabled: !hicsPreferences.busy && !dialog.composing
+                        text: qsTr("Save as copy…")
+                        onClicked: {
+                            const base = presetName.text.trim();
+                            let number = 2;
+                            while (dialog.presets.some(row => row.name === base + " (" + number + ")"))
+                                ++number;
+                            presetName.text = base + " (" + number + ")";
+                            presetName.forceActiveFocus();
+                            presetName.selectAll();
+                        }
                     }
                     ActionButton {
                         id: deletePreset
@@ -306,13 +326,33 @@ Dialog {
                         text: qsTr("Delete preset")
                         enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy
                     }
+                    ActionButton {
+                        objectName: "batchReloadPresets"
+                        visible: hicsPreferences.error === "preset_changed"
+                        enabled: !hicsPreferences.busy
+                        text: qsTr("Reload presets")
+                        onClicked: hicsPreferences.reloadRenamePresets()
+                    }
+                    ActionButton {
+                        id: restorePreset
+                        objectName: "batchRenameRestorePreset"
+                        visible: hicsPreferences.deletedPresetName.length > 0
+                        enabled: !hicsPreferences.busy
+                        symbol: "undo"
+                        //: %1 is the user-defined name of the deleted preset.
+                        text: qsTr("Restore deleted preset “%1”").arg(hicsPreferences.deletedPresetName)
+                        onClicked: dialog.writePreset(restorePreset)
+                    }
                 }
                 Label {
                     Layout.fillWidth: true
                     visible: hicsPreferences.error.length > 0
+                    objectName: "batchPresetError"
                     //: %1 is diagnostic detail supplied by the operation or system service.
-                    text: qsTr("Could not save or load rename presets: %1").arg(
-                              hicsPreferences.details)
+                    readonly property string failureText: qsTr("Could not save or load rename presets: %1").arg(hicsPreferences.details)
+                    text: hicsPreferences.error === "preset_changed" ? qsTr(
+                            "Presets changed on disk. Reload the list before saving again.") :
+                          failureText
                     color: Theme.error
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText

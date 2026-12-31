@@ -42,6 +42,7 @@ mod qobject {
         #[qproperty(QString, view_state_error, cxx_name = "viewStateError", READ, NOTIFY)]
         #[qproperty(QString, view_state_folder_uri, cxx_name = "viewStateFolderUri", READ, NOTIFY)]
         #[qproperty(QString, rename_presets_json, cxx_name = "renamePresetsJson", READ, NOTIFY)]
+        #[qproperty(QString, deleted_preset_name, cxx_name = "deletedPresetName", READ, NOTIFY)]
         type PreferencesModel = super::PreferencesModelRust;
         #[qinvokable]
         #[cxx_name = "readCrashReports"]
@@ -79,6 +80,12 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "removeRenamePreset"]
         fn remove_rename_preset(self: Pin<&mut PreferencesModel>, name: QString);
+        #[qinvokable]
+        #[cxx_name = "reloadRenamePresets"]
+        fn reload_rename_presets(self: Pin<&mut PreferencesModel>);
+        #[qinvokable]
+        #[cxx_name = "restoreRenamePreset"]
+        fn restore_rename_preset(self: Pin<&mut PreferencesModel>);
         #[qinvokable]
         #[cxx_name = "cancelPreferenceSave"]
         fn cancel_preference_save(self: Pin<&mut PreferencesModel>);
@@ -177,6 +184,8 @@ pub struct PreferencesModelRust {
     reading_reports: bool,
     bindings_json: QString,
     rename_presets_json: QString,
+    deleted_preset_name: QString,
+    deleted_preset: Option<(usize, toml_edit::Value)>,
     size_units: QString,
     scroll_limit: i32,
     single_click_open: bool,
@@ -277,6 +286,8 @@ impl Default for PreferencesModelRust {
             reading_reports: false,
             bindings_json: QString::from("{}"),
             rename_presets_json: QString::from("[]"),
+            deleted_preset_name: QString::default(),
+            deleted_preset: None,
             size_units: QString::default(),
             scroll_limit: 1200,
             single_click_open: false,
@@ -400,13 +411,28 @@ impl qobject::PreferencesModel {
         if *self.busy() || !*self.ready() {
             return;
         }
-        self.as_mut().start_presets(Some((name.to_string(), Some(spec.to_string()))));
+        self.as_mut()
+            .start_presets(Some(PresetEdit::Write(name.to_string(), Some(spec.to_string()))));
     }
     fn remove_rename_preset(mut self: Pin<&mut Self>, name: QString) {
         if *self.busy() || !*self.ready() {
             return;
         }
-        self.as_mut().start_presets(Some((name.to_string(), None)));
+        self.as_mut().start_presets(Some(PresetEdit::Write(name.to_string(), None)));
+    }
+    fn reload_rename_presets(mut self: Pin<&mut Self>) {
+        if !*self.busy() && *self.ready() {
+            self.as_mut().start_presets(None);
+        }
+    }
+
+    fn restore_rename_preset(mut self: Pin<&mut Self>) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        if let Some((index, entry)) = self.rust().deleted_preset.clone() {
+            self.as_mut().start_presets(Some(PresetEdit::Restore(index, entry)));
+        }
     }
     fn cancel_preference_save(self: Pin<&mut Self>) {
         if self.rust().can_cancel_save {
@@ -429,18 +455,19 @@ impl qobject::PreferencesModel {
         }
     }
 
-    fn start_presets(mut self: Pin<&mut Self>, change: Option<(String, Option<String>)>) {
+    fn start_presets(mut self: Pin<&mut Self>, change: Option<PresetEdit>) {
         let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         self.as_mut().rust_mut().busy = true;
         self.as_mut().busy_changed();
+        let expected = self.rust().rename_presets_json.to_string();
         let writing = change.is_some();
         let token = writing.then(|| self.as_mut().begin_save());
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let task = tokio::task::spawn_blocking(move || {
-                rename_presets(change, &|| {
+                rename_presets(change, &expected, &|| {
                     token.as_ref().is_some_and(CancellationToken::is_cancelled)
                 })
             });
@@ -451,7 +478,15 @@ impl qobject::PreferencesModel {
                 match result {
                     Err(error) if error.code == "cancelled" => {},
                     Ok(presets) => {
-                        model.as_mut().rust_mut().rename_presets_json = QString::from(&presets);
+                        let name = presets
+                            .deleted
+                            .as_ref()
+                            .and_then(|(_, v)| v.as_inline_table()?.get("name")?.as_str())
+                            .unwrap_or_default();
+                        model.as_mut().rust_mut().deleted_preset_name = QString::from(name);
+                        model.as_mut().rust_mut().deleted_preset = presets.deleted;
+                        model.as_mut().rust_mut().rename_presets_json =
+                            QString::from(&presets.json);
                         model.as_mut().rust_mut().error = QString::default();
                         model.as_mut().rust_mut().details = QString::default();
                     },
@@ -462,6 +497,7 @@ impl qobject::PreferencesModel {
                 }
                 model.as_mut().rust_mut().busy = false;
                 model.as_mut().rename_presets_json_changed();
+                model.as_mut().deleted_preset_name_changed();
                 model.as_mut().error_changed();
                 model.as_mut().details_changed();
                 model.as_mut().busy_changed();

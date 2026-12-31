@@ -7385,6 +7385,27 @@ Details: %2</source>
             <translation>Название набора</translation>
         </message>
         <message>
+            <source>Save as copy…</source>
+            <translation>Сохранить копию…</translation>
+        </message>
+        <message>
+            <source>Update preset</source>
+            <translation>Обновить набор</translation>
+        </message>
+        <message>
+            <source>Restore deleted preset “%1”</source>
+            <extracomment>%1 is the user-defined name of the deleted preset.</extracomment>
+            <translation>Восстановить удалённый набор «%1»</translation>
+        </message>
+        <message>
+            <source>Presets changed on disk. Reload the list before saving again.</source>
+            <translation>Наборы на диске изменились. Перед повторным сохранением обновите список.</translation>
+        </message>
+        <message>
+            <source>Reload presets</source>
+            <translation>Обновить список наборов</translation>
+        </message>
+        <message>
             <source>Save preset</source>
             <translation>Сохранить набор</translation>
         </message>

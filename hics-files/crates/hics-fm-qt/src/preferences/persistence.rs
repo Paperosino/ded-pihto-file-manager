@@ -264,13 +264,24 @@ pub(super) fn save_setting_until(
     Ok(policies(&document))
 }
 
+pub(super) enum PresetEdit {
+    Write(String, Option<String>),
+    Restore(usize, toml_edit::Value),
+}
+
+pub(super) struct PresetResult {
+    pub json: String,
+    pub deleted: Option<(usize, toml_edit::Value)>,
+}
+
 pub(super) fn rename_presets(
-    change: Option<(String, Option<String>)>,
+    change: Option<PresetEdit>,
+    expected: &str,
     cancelled: &dyn Fn() -> bool,
-) -> Result<String, Failure> {
+) -> Result<PresetResult, Failure> {
     let path =
         config_path().ok_or_else(|| Failure::new("read", "configuration directory unavailable"))?;
-    rename_presets_until(&path, change, cancelled)
+    edit_presets(&path, change, Some(expected), cancelled)
 }
 
 #[cfg(test)]
@@ -281,11 +292,22 @@ pub(super) fn rename_presets_at(
     rename_presets_until(path, change, &|| false)
 }
 
+#[cfg(test)]
 pub(super) fn rename_presets_until(
     path: &Path,
     change: Option<(String, Option<String>)>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<String, Failure> {
+    edit_presets(path, change.map(|(name, spec)| PresetEdit::Write(name, spec)), None, cancelled)
+        .map(|result| result.json)
+}
+
+pub(super) fn edit_presets(
+    path: &Path,
+    change: Option<PresetEdit>,
+    expected: Option<&str>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<PresetResult, Failure> {
     checkpoint(cancelled)?;
     let _guard = crate::worker::lock(&CONFIG_WRITES);
     checkpoint(cancelled)?;
@@ -320,49 +342,90 @@ pub(super) fn rename_presets_until(
         .and_then(toml_edit::Item::as_array)
         .cloned()
         .unwrap_or_default();
-    if let Some((name, spec)) = change {
-        let name = name.trim();
-        if name.is_empty() || name.len() > 256 {
-            return Err(Failure::new("invalid", "Preset name must contain 1 to 256 bytes"));
+    let mut deleted = None;
+    if let Some(change) = change {
+        let current = preset_json(&presets)?;
+        if expected.is_some_and(|snapshot| snapshot != current) || presets.len() > 64 {
+            return Err(Failure::new("preset_changed", "Rename presets changed on disk"));
         }
-        let mut previous = None;
-        presets.retain(|entry| {
-            if entry
-                .as_inline_table()
-                .and_then(|table| table.get("name"))
-                .and_then(toml_edit::Value::as_str)
-                == Some(name)
-            {
-                previous = entry.as_inline_table().cloned();
-                false
-            } else {
-                true
-            }
-        });
-        if let Some(spec) = spec {
-            if spec.len() > 65536 || presets.len() >= 64 {
-                return Err(Failure::new("invalid", "Preset limit exceeded"));
-            }
-            let fields: serde_json::Map<String, serde_json::Value> =
-                serde_json::from_str(&spec).map_err(|error| Failure::new("invalid", error))?;
-            let mut settings = toml_edit::InlineTable::new();
-            for (key, field) in fields {
-                let value = match field {
-                    serde_json::Value::String(text) => toml_edit::Value::from(text),
-                    serde_json::Value::Bool(enabled) => toml_edit::Value::from(enabled),
-                    serde_json::Value::Number(number) => toml_edit::Value::from(
-                        number
-                            .as_i64()
-                            .ok_or_else(|| Failure::new("invalid", "Preset number out of range"))?,
-                    ),
-                    _ => return Err(Failure::new("invalid", "Invalid preset field")),
+        match change {
+            PresetEdit::Restore(index, entry) => {
+                let name = entry
+                    .as_inline_table()
+                    .and_then(|t| t.get("name"))
+                    .and_then(toml_edit::Value::as_str);
+                if name.is_none()
+                    || presets.len() >= 64
+                    || presets.iter().any(|row| {
+                        row.as_inline_table()
+                            .and_then(|t| t.get("name"))
+                            .and_then(toml_edit::Value::as_str)
+                            == name
+                    })
+                {
+                    return Err(Failure::new("preset_changed", "Preset name is already in use"));
+                }
+                presets.insert(index.min(presets.len()), entry);
+            },
+            PresetEdit::Write(name, spec) => {
+                let name = name.trim();
+                if name.is_empty() || name.len() > 256 {
+                    return Err(Failure::new("invalid", "Preset name must contain 1 to 256 bytes"));
+                }
+                let mut index = None;
+                for (i, row) in presets.iter().enumerate() {
+                    if row
+                        .as_inline_table()
+                        .and_then(|t| t.get("name"))
+                        .and_then(toml_edit::Value::as_str)
+                        == Some(name)
+                        && index.replace(i).is_some()
+                    {
+                        return Err(Failure::new("preset_changed", "Ambiguous preset"));
+                    }
+                }
+                let previous = match index {
+                    Some(i) => {
+                        let entry = presets.remove(i);
+                        if spec.is_none() {
+                            deleted = Some((i, entry));
+                            None
+                        } else {
+                            entry.as_inline_table().cloned()
+                        }
+                    },
+                    None if spec.is_none() => {
+                        return Err(Failure::new("preset_changed", "Missing preset"));
+                    },
+                    None => None,
                 };
-                settings.insert(&key, value);
-            }
-            let mut entry = previous.unwrap_or_default();
-            entry.insert("name", name.into());
-            entry.insert("spec", settings.into());
-            presets.push(entry);
+                if let Some(spec) = spec {
+                    if spec.len() > 65536 || presets.len() >= 64 {
+                        return Err(Failure::new("invalid", "Preset limit exceeded"));
+                    }
+                    let fields: serde_json::Map<String, serde_json::Value> =
+                        serde_json::from_str(&spec)
+                            .map_err(|error| Failure::new("invalid", error))?;
+                    let mut settings = toml_edit::InlineTable::new();
+                    for (key, field) in fields {
+                        let value = match field {
+                            serde_json::Value::String(text) => toml_edit::Value::from(text),
+                            serde_json::Value::Bool(enabled) => toml_edit::Value::from(enabled),
+                            serde_json::Value::Number(number) => {
+                                toml_edit::Value::from(number.as_i64().ok_or_else(|| {
+                                    Failure::new("invalid", "Preset number out of range")
+                                })?)
+                            },
+                            _ => return Err(Failure::new("invalid", "Invalid preset field")),
+                        };
+                        settings.insert(&key, value);
+                    }
+                    let mut entry = previous.unwrap_or_default();
+                    entry.insert("name", name.into());
+                    entry.insert("spec", settings.into());
+                    presets.push(entry);
+                }
+            },
         }
         settings_table(&mut document, &["ops"])?.insert("rename_presets", value(presets.clone()));
         let encoded = document.to_string();
@@ -373,6 +436,10 @@ pub(super) fn rename_presets_until(
             transaction.ok_or_else(|| Failure::new("write", "missing preset transaction"))?;
         publish_config(transaction, encoded.as_bytes(), cancelled)?;
     }
+    Ok(PresetResult { json: preset_json(&presets)?, deleted })
+}
+
+fn preset_json(presets: &toml_edit::Array) -> Result<String, Failure> {
     let mut output = Vec::new();
     for preset in presets.iter().take(64) {
         let table = preset

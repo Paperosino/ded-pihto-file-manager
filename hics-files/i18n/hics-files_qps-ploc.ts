@@ -7385,6 +7385,27 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕéšéţ ńámé···</translation>
         </message>
         <message>
+            <source>Save as copy…</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé áš ĉóṕý…····</translation>
+        </message>
+        <message>
+            <source>Update preset</source>
+            <translation>Ĥíĉš Fíĺéš: Úṕđáţé ṕŕéšéţ····</translation>
+        </message>
+        <message>
+            <source>Restore deleted preset “%1”</source>
+            <extracomment>%1 is the user-defined name of the deleted preset.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕé đéĺéţéđ ṕŕéšéţ “%1”·········</translation>
+        </message>
+        <message>
+            <source>Presets changed on disk. Reload the list before saving again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéšéţš ĉĥáńĝéđ óń đíšķ. Ŕéĺóáđ ţĥé ĺíšţ ƀéƒóŕé šáṽíńĝ áĝáíń.·····················</translation>
+        </message>
+        <message>
+            <source>Reload presets</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĺóáđ ṕŕéšéţš····</translation>
+        </message>
+        <message>
             <source>Save preset</source>
             <translation>Ĥíĉš Fíĺéš: Šáṽé ṕŕéšéţ···</translation>
         </message>
