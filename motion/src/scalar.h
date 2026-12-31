@@ -43,6 +43,8 @@ protected:
 
 private:
     friend class MotionHost;
+    friend class MotionDragArea;
+    void releaseGesture(double value, double velocity, bool endpoint);
     MotionDeadline deadline_;
     hics::motion::Clock::time_point timestamp() const;
     void sampleAt(hics::motion::Clock::time_point now);

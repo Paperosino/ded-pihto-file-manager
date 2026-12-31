@@ -17,6 +17,7 @@ public:
     explicit Spring(Clock::time_point start, double frequency = 25.0);
     Spring(Clock::time_point start, Unit unit, double frequency = 25.0);
     static Spring atPixel(Clock::time_point start, double position);
+    static Spring released(Clock::time_point start, State state, bool endpoint);
     static constexpr double tolerance = 0.002;
     [[nodiscard]] bool sameTarget(double goal) const {
         if (unit_ == Unit::LogicalPixel)

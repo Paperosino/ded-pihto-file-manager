@@ -91,3 +91,17 @@ void MotionScalar::sampleAt(hics::motion::Clock::time_point now) {
             emit sampled();
     }
 }
+
+void MotionScalar::releaseGesture(double value, double velocity, bool endpoint) {
+    const auto now = timestamp();
+    spring_ = hics::motion::Spring::released(now, {value, velocity}, endpoint);
+    deadline_.restart(now);
+    presented_ = spring_.state();
+    QPointer<MotionScalar> guard(this);
+    if (auto *owner = static_cast<MotionHost *>(host_.data()))
+        owner->begin(this);
+    if (guard)
+        emit targetChanged();
+    if (guard)
+        emit sampled();
+}

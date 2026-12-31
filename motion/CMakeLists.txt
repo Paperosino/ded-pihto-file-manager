@@ -73,7 +73,7 @@ qt_add_qml_module(MotionQuick SHARED
     NO_CACHEGEN
     QML_FILES src/MotionPriority.qml
     DEPENDENCIES QtQuick
-    SOURCES src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
+    SOURCES src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
 target_link_libraries(MotionQuick PUBLIC Qt6::Quick PRIVATE MotionCore)
@@ -213,4 +213,13 @@ if(HICS_MOTION_TESTS)
     target_link_libraries(MotionBoundsTests PRIVATE MotionQuick MotionCore)
     add_test(NAME MotionQuick.bounds COMMAND MotionBoundsTests)
     set_tests_properties(MotionQuick.bounds PROPERTIES TIMEOUT 10)
+endif()
+
+if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionDragTests tests/drag.cpp)
+    target_include_directories(MotionDragTests PRIVATE src)
+    target_link_libraries(MotionDragTests PRIVATE MotionQuick MotionCore)
+    add_test(NAME MotionQuick.drag COMMAND MotionDragTests)
+    set_tests_properties(MotionQuick.drag PROPERTIES TIMEOUT 10
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()

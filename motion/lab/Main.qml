@@ -7,7 +7,7 @@ ApplicationWindow {
     width: 640
     height: 380
     minimumWidth: 380
-    minimumHeight: 320
+    minimumHeight: 360
     visible: true
     title: "HICS MotionLab"
     property bool expanded: false
@@ -18,12 +18,14 @@ ApplicationWindow {
         target: lab.expanded ? 1 : 0
     }
 
+    MotionScalar { id: dragSpring }
     MotionGroup { id: path }
     MotionHost {
         policy: motionOff.checked ? MotionPolicy.Off : MotionPolicy.Full
         anchors.fill: parent
         Component.onCompleted: {
             track(spring)
+            track(dragSpring)
             trackGroup(path)
         }
     }
@@ -83,6 +85,27 @@ ApplicationWindow {
         Label {
             text: "x   " + spring.value.toFixed(4) + "      v   " + spring.velocity.toFixed(4)
             font.family: "monospace"
+        }
+        MotionDragArea {
+            id: slider
+            width: parent.width
+            height: 32
+            channel: dragSpring
+            travel: width - 32
+            selected: lab.expanded
+            onProposed: (endpoint, velocity) => lab.expanded = endpoint
+            Rectangle {
+                anchors.fill: parent
+                radius: 16
+                color: lab.palette.alternateBase
+            }
+            Rectangle {
+                x: slider.position * slider.travel
+                width: 32
+                height: 32
+                radius: 16
+                color: lab.palette.highlight
+            }
         }
         Row {
             spacing: 16

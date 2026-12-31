@@ -22,6 +22,17 @@ Spring Spring::atPixel(Clock::time_point start, double position) {
     return spring;
 }
 
+Spring Spring::released(Clock::time_point start, State state, bool endpoint) {
+    if (!std::isfinite(state.value) || state.value < 0 || state.value > 1
+        || !std::isfinite(state.velocity) || std::abs(state.velocity) > 30)
+        throw std::invalid_argument("invalid gesture state");
+    Spring spring(start, 30);
+    spring.target_ = endpoint;
+    spring.state_ = state;
+    spring.active_ = state.value != endpoint || state.velocity != 0;
+    return spring;
+}
+
 Step Spring::advance(Clock::time_point now) {
     if (now < last_)
         return Step::backward;
