@@ -19,7 +19,7 @@ public:
     QString requestId() const { return id_; }
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void skip();
-    using QObject::QObject;
+    explicit MotionScalar(QObject *parent = nullptr) : QObject(parent) {}
     double target() const { return spring_.target(); }
     double value() const { return presented_.value; }
     double velocity() const { return presented_.velocity; }
@@ -31,6 +31,10 @@ signals:
     void requestIdChanged();
     void sampled();
     void targetChanged();
+
+protected:
+    MotionScalar(hics::motion::Unit unit, QObject *parent)
+        : QObject(parent), spring_(hics::motion::Clock::now(), unit) {}
 
 private:
     friend class MotionHost;
@@ -45,4 +49,13 @@ private:
     // Integrate every command, expose only the most recent presentation sample.
     hics::motion::State presented_;
     hics::motion::Spring spring_{hics::motion::Clock::now()};
+};
+
+class MotionCoordinate : public MotionScalar {
+    Q_OBJECT
+    QML_ELEMENT
+
+public:
+    explicit MotionCoordinate(QObject *parent = nullptr)
+        : MotionScalar(hics::motion::Unit::LogicalPixel, parent) {}
 };

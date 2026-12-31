@@ -18,7 +18,9 @@ static std::unique_ptr<QQuickWindow> scene(QQmlEngine &engine) {
             property bool ready: host.attached && tracked
             property bool tracked: false
             property real position: channel.value
-            property bool moving: channel.active
+            property bool moving: channel.active || offset.active
+            MotionCoordinate { id: offset; target: start ? -125 : 0 }
+            property real pixels: offset.value
             property bool rejected: other.active && other.item !== null && !other.item.attached
             function tryOther(w: QtObject): bool { return host.track(w.foreign) }
             property MotionScalar foreign: MotionScalar {}
@@ -26,7 +28,7 @@ static std::unique_ptr<QQuickWindow> scene(QQmlEngine &engine) {
             MotionHost {
                 id: host
                 anchors.fill: parent
-                Component.onCompleted: tracked = track(channel) && track(channel)
+                Component.onCompleted: tracked = track(offset) && track(channel) && track(channel)
             }
             Loader {
                 id: other
@@ -73,6 +75,8 @@ int main(int argc, char **argv) {
             if (old)
                 app.exit(5);
         } else if (!b->property("moving").toBool() && !c->property("moving").toBool()) {
+            if (b->property("pixels").toDouble() != -125 || c->property("pixels").toDouble() != -125)
+                return app.exit(8);
             qInfo() << "survivors" << beforeB << beforeC << "->" << position(b) << position(c);
             app.exit(beforeB < 1 && beforeC < 1 && position(b) == 1 && position(c) == 1 ? 0 : 6);
         }

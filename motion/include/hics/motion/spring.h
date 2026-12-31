@@ -11,12 +11,15 @@ struct State {
 enum class Step { idle, running, settled, backward, invalid };
 
 // A caller supplies one shared monotonic time point for a whole frame.
-// This channel represents a dimensionless fraction.
+enum class Unit { Fraction, LogicalPixel };
 class Spring {
 public:
     explicit Spring(Clock::time_point start, double frequency = 25.0);
+    Spring(Clock::time_point start, Unit unit, double frequency = 25.0);
     static constexpr double tolerance = 0.002;
     [[nodiscard]] bool sameTarget(double goal) const {
+        if (unit_ == Unit::LogicalPixel)
+            return goal >= target_ - 0.25 && goal <= target_ + 0.25;
         return goal >= 0 && goal <= 1 && goal >= target_ - tolerance && goal <= target_ + tolerance;
     }
     // Change clock domains on attachment without changing physical state.
@@ -34,5 +37,6 @@ private:
     State state_;
     double target_ = 0;
     bool active_ = false;
+    Unit unit_;
 };
 } // namespace hics::motion

@@ -4,7 +4,10 @@
 
 namespace hics::motion {
 Spring::Spring(Clock::time_point start, double frequency)
-    : last_(start), frequency_(frequency) {
+    : Spring(start, Unit::Fraction, frequency) {}
+
+Spring::Spring(Clock::time_point start, Unit unit, double frequency)
+    : last_(start), frequency_(frequency), unit_(unit) {
     if (!std::isfinite(frequency) || frequency <= 0)
         throw std::invalid_argument("angular frequency must be finite and positive");
 }
@@ -33,7 +36,9 @@ Step Spring::advance(Clock::time_point now) {
             return Step::invalid;
     }
     last_ = now;
-    if (std::abs(next.value - target_) <= tolerance && std::abs(next.velocity) <= 0.02) {
+    const bool pixels = unit_ == Unit::LogicalPixel;
+    if (std::abs(next.value - target_) <= (pixels ? 0.25 : tolerance)
+        && std::abs(next.velocity) <= (pixels ? 2.0 : 0.02)) {
         state_ = {target_, 0};
         active_ = false;
         return Step::settled;
@@ -43,7 +48,7 @@ Step Spring::advance(Clock::time_point now) {
 }
 
 Step Spring::retarget(Clock::time_point now, double goal) {
-    if (!std::isfinite(goal) || goal < 0 || goal > 1)
+    if (!std::isfinite(goal) || (unit_ == Unit::Fraction && (goal < 0 || goal > 1)))
         return Step::invalid;
     if (now < last_)
         return Step::backward;

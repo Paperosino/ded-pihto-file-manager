@@ -38,7 +38,7 @@ void MotionScalar::setTarget(double goal) {
         return;
     const bool running = active();
     if (spring_.retarget(timestamp(), goal) == hics::motion::Step::invalid) {
-        qWarning("MotionScalar requires a finite target between zero and one");
+        qWarning("Invalid motion target for channel unit");
         return;
     }
     if (!active())

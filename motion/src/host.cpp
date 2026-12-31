@@ -250,7 +250,11 @@ void MotionHost::requestFrame() {
     if (policy_ == MotionPolicy::Full && !sampling_ && attached() && window() && window()->isVisible()
         && (std::any_of(groups_.cbegin(), groups_.cend(), [](auto g) { return g && g->running(); })
             || std::any_of(channels_.cbegin(), channels_.cend(), [](auto p) { return p && p->active(); })))
-        window()->update();
+        scheduleUpdate();
+}
+
+void MotionHost::scheduleUpdate() {
+    window()->update();
 }
 
 void MotionHost::tick() {

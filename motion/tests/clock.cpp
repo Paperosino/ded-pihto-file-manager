@@ -8,6 +8,11 @@
 class ManualHost : public MotionHost {
 public:
     using MotionHost::componentComplete;
+    int updates = 0;
+    void scheduleUpdate() override {
+        ++updates;
+        MotionHost::scheduleUpdate();
+    }
     mutable int reads = 0;
     Time at{};
     Time readTime() const override {
@@ -104,8 +109,62 @@ static bool droppedFrame(std::chrono::milliseconds gap) {
     return !host.clockRegressions();
 }
 
+static bool settles(MotionScalar &channel, double goal, double distance, double speed) {
+    QQuickWindow window;
+    window.show();
+    ManualHost host;
+    host.setParentItem(window.contentItem());
+    host.componentComplete();
+    if (!host.track(&channel))
+        return false;
+    int samples = 0;
+    QObject::connect(&channel, &MotionScalar::sampled, &host, [&] { ++samples; });
+    channel.setTarget(goal);
+    bool fastNearGoal = false;
+    auto frame = [&] {
+        host.at += 1ms;
+        host.updates = 0;
+        return QMetaObject::invokeMethod(&window, "afterAnimating", Qt::DirectConnection);
+    };
+    for (int ms = 1; ms <= 1000; ++ms) {
+        if (!frame())
+            return false;
+        const double t = ms / 1000.0;
+        const double error = std::abs(goal) * (1 + 25*t) * std::exp(-25*t);
+        const double velocity = std::abs(goal) * 625*t * std::exp(-25*t);
+        if (error <= distance && velocity > speed)
+            fastNearGoal = true;
+        if (error > distance || velocity > speed) {
+            if (!channel.active() || host.updates != 1)
+                return false;
+            continue;
+        }
+        if (!fastNearGoal || channel.active() || channel.value() != goal || channel.velocity() != 0
+            || host.updates || host.completedCount() != "1")
+            return false;
+        const auto count = samples;
+        for (int n = 0; n < 60; ++n)
+            if (!frame() || host.updates || samples != count || channel.active())
+                return false;
+        qInfo() << "settled" << goal << "at ms" << ms << "idle frames" << 60;
+        return true;
+    }
+    return false;
+}
+
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
+    MotionScalar fraction;
+    MotionCoordinate coordinate;
+    if (!settles(fraction, 1, 0.002, 0.02) || !settles(coordinate, -125, 0.25, 2))
+        return 5;
+    using namespace hics::motion;
+    for (auto unit : {Unit::Fraction, Unit::LogicalPixel}) {
+        Spring slow({}, unit, 1.0);
+        if (slow.retarget({}, 1) != Step::running
+            || slow.advance(Clock::time_point(1ms)) != Step::running)
+            return 6;
+    }
     for (auto gap : {16ms, 80ms, 250ms})
         if (!droppedFrame(gap))
             return 4;

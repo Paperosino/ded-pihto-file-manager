@@ -44,6 +44,7 @@ protected:
     using Time = hics::motion::Clock::time_point;
     virtual Time readTime() const { return hics::motion::Clock::now(); }
     void componentComplete() override;
+    virtual void scheduleUpdate();
 
 private:
     friend class MotionScalar;
