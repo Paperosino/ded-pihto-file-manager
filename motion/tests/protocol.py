@@ -45,11 +45,14 @@ def identity(build, stand):
     require("CMAKE_BUILD_TYPE:STRING=Release" in cache
             and f"CMAKE_HOME_DIRECTORY:INTERNAL={ROOT}" in cache, "incompatible build")
     module = Path("lib/qt6/qml/Hics/Motion")
-    binaries = [Path(p) for p in ("bin/MotionLab", "bin/qt.conf", "libMotionQuick.so",
+    binaries = [Path(p) for p in ("bin/MotionLab", "libMotionQuick.so",
                                   "MotionSystemTests", "MotionVariantTests", "CTestTestfile.cmake")]
     binaries.extend([module / "libMotionQuickplugin.so", module / "qmldir"])
     binaries.extend(p.relative_to(build) for p in sorted((build / module).glob("*.qml")))
     hashes = {str(p): digest(build / p) for p in binaries}
+    # Some Qt SDKs embed import paths without emitting qt.conf. Pin absence too.
+    config = build / "bin/qt.conf"
+    hashes["bin/qt.conf"] = digest(config) if os.path.lexists(config) else None
     runtime = {}
     for line in command("ldd", build / "bin/MotionLab").splitlines():
         if line.strip().startswith(("libQt6", "libMotionQuick")):

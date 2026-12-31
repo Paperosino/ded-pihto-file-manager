@@ -25,6 +25,7 @@ with tempfile.TemporaryDirectory() as temp:
     rejected("stand", dict(expected, stand=stand + "-other"))
     rejected("profile", dict(expected, profile=dict(expected["profile"], backend="opengl")))
     rejected("binary", dict(expected, build={}))
+    rejected("changed qt.conf", dict(expected, build={**expected["build"], "bin/qt.conf": "changed"}))
     rejected("test-version", dict(expected, versions={}))
     manifest = root / "manifest.json"
     original = manifest.read_bytes()
