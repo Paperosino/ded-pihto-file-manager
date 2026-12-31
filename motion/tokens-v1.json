@@ -1,5 +1,6 @@
 {
     "schema": 1,
+    "ranges": { "omega": { "exclusiveMinimum": 0, "maximum": 3.4028234663852886e38 } },
     "omega": {
         "feedback": 48,
         "compact": 34,

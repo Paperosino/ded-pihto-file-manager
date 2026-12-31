@@ -22,6 +22,8 @@ public:
     QVariantMap appearance() const { return appearance_; }
     void setAppearance(const QVariantMap &values);
     QVariantMap omega() const;
+    Q_INVOKABLE QString exportTokens() const;
+    Q_INVOKABLE bool importTokens(const QString &json);
     QVariantMap style() const;
     MotionPolicy::Mode restriction() const { return restriction_; }
     void setRestriction(MotionPolicy::Mode mode);
