@@ -138,7 +138,7 @@
   {"id": "HM-DYN-009", "priority": "P1", "status": "met", "sha": "96a7cc2b876f606394a2df1006b468c96d50df21", "evidence": "motion-gesture.md"},
   {"id": "HM-DYN-010", "priority": "P2", "status": "deferred"},
   {"id": "HM-TOK-001", "priority": "P0", "status": "met", "sha": "d01f465a24a2232f325c223fe52abec0f4bf6cd2", "evidence": "motion-theme.md"},
-  {"id": "HM-TOK-002", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-TOK-002", "priority": "P0", "status": "met", "sha": "1f125083cbe9c9fc03c8d98bfee3c290f27f50ba", "evidence": "motion-modes.md"},
   {"id": "HM-TOK-003", "priority": "P0", "status": "unassessed"},
   {"id": "HM-TOK-004", "priority": "P1", "status": "unassessed"},
   {"id": "HM-API-001", "priority": "P0", "status": "unassessed"},
