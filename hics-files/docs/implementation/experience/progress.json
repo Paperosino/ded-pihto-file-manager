@@ -204,7 +204,7 @@
   {"id": "HM-DPF-008", "priority": "P1", "status": "met", "sha": "448dcd569e8c68f59ed129c875d3ae718c2c529f", "evidence": "motion-dpf-trash.md"},
   {"id": "HM-DPF-009", "priority": "P1", "status": "met", "sha": "0e0358db4dc3640359edef99f4645968e467fe6a", "evidence": "motion-dpf-loading.md"},
   {"id": "HM-DPF-010", "priority": "P1", "status": "met", "sha": "c824c2030631b93cf310199cc384ac07ea99a59a", "evidence": "motion-dpf-removal.md"},
-  {"id": "HM-DPF-011", "priority": "P1", "status": "unassessed"},
+  {"id": "HM-DPF-011", "priority": "P1", "status": "met", "sha": "933ee111a78d9fce387ee1edd646bc0e386d36ea", "evidence": "motion-dpf-dialogs.md"},
   {"id": "HM-SHL-001", "priority": "P1", "status": "deferred", "reason": "owner-shell-hold"},
   {"id": "HM-SHL-002", "priority": "P1", "status": "deferred", "reason": "owner-shell-hold"},
   {"id": "HM-SHL-003", "priority": "P1", "status": "deferred", "reason": "owner-shell-hold"},
