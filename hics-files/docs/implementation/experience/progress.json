@@ -72,7 +72,7 @@
   {"id": "B08", "priority": "P1", "status": "met", "sha": "7dd051ff953f22e4d6ea31adb408a695ba503a00", "evidence": "conflict-table.md"},
   {"id": "B09", "priority": "P1", "status": "met", "sha": "2b1cad97c03336e569afeafdd22dd38c230f2b23", "evidence": "rename-metadata.md"},
   {"id": "B10", "priority": "P1", "status": "met", "sha": "ae304a7d1c32aa576771db674839be59a62db894", "evidence": "rename-table.md"},
-  {"id": "B11", "priority": "P2", "status": "unassessed"},
+  {"id": "B11", "priority": "P2", "status": "partial", "sha": "667c9f8524030e4127618845ecb0a2debc33753d", "evidence": "portable-names.md"},
   {"id": "B12", "priority": "P2", "status": "unassessed"},
   {"id": "C01", "priority": "P0", "status": "unassessed"},
   {"id": "C02", "priority": "P0", "status": "unassessed"},
