@@ -1,9 +1,9 @@
 #pragma once
-#include <QQuickPaintedItem>
+#include "effects.h"
 #include <QPainterPath>
 #include <QtQml/qqmlregistration.h>
 
-class MotionBlobSurface : public QQuickPaintedItem {
+class MotionBlobSurface : public MotionPaintedSurface {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QVariantMap placement MEMBER placement_ NOTIFY placementChanged FINAL)
@@ -25,6 +25,7 @@ signals:
     void colorChanged();
     void shadowChanged();
 private:
+    QSGNode *emergencyBackground() override;
     QRectF referenceArea_, referenceAnchor_;
     int previousEdge_ = 0, preference_ = 0;
     QVariantMap placement_;

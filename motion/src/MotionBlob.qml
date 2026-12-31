@@ -168,12 +168,15 @@ Item {
     property color surfaceColor: "#29252e"
     property color shadowColor: "#50000000"
     property real shadowRadius: 10
+    readonly property MotionEffects effects: MotionEffects {}
+    readonly property bool simpleSurface: effects.level >= MotionEffects.SimpleMask
     required property Item contentItem
     property bool expanded: false
     property MotionHost host: null
     property real revealStep: 0
     property real revealProgress: phase.owner && phase.owner === host ? phase.value : expanded ? 1 : 0
-    readonly property real progress: isFinite(revealProgress) ? Math.min(1, Math.max(0, revealProgress)) : 0
+    readonly property real progress: effects.level === MotionEffects.Plain ? (expanded ? 1 : 0)
+        : isFinite(revealProgress) ? Math.min(1, Math.max(0, revealProgress)) : 0
     readonly property bool running: phase.running || departure.running
     readonly property var frame: surface.reveal(layout, progress)
     readonly property rect exposedBody: frame.body ?? Qt.rect(0, 0, 0, 0)
@@ -230,6 +233,8 @@ Item {
     visible: needsDialog ? expanded : (expanded || progress > 0 || departure.value > 0) && bodyRect.width > 0 && bodyRect.height > 0
     enabled: expanded
     component Surface: MotionBlobSurface {
+        effects: blob.effects
+        visible: !blob.simpleSurface
         required property var geometry
         required property real radius
         required property color shade
@@ -261,19 +266,28 @@ Item {
             x: -boundary.x
             y: -boundary.y
             Loader {
-                active: departure.value > 0 && !!route.previous
+                active: !blob.simpleSurface && departure.value > 0 && !!route.previous
                 sourceComponent: Surface {
                     geometry: route.previous
-                    radius: blob.shadowRadius
+                    radius: blob.effects.level === MotionEffects.Full ? blob.shadowRadius : 0
                     shade: blob.shadowColor
                     ink: blob.surfaceColor
                     placement: reveal(geometry, route.previousProgress * departure.value)
                 }
             }
+            Rectangle {
+                visible: blob.simpleSurface
+                x: blob.exposedBody.x
+                y: blob.exposedBody.y
+                width: blob.exposedBody.width
+                height: blob.exposedBody.height
+                color: blob.surfaceColor
+                radius: blob.effects.level === MotionEffects.Plain ? 0 : (blob.frame.corner ?? 0)
+            }
             Surface {
                 id: surface
                 geometry: blob.layout
-                radius: blob.shadowRadius
+                radius: blob.effects.level === MotionEffects.Full ? blob.shadowRadius : 0
                 shade: blob.shadowColor
                 ink: blob.surfaceColor
                 placement: blob.frame

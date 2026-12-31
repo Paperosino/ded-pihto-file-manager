@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-MotionMorphImage::MotionMorphImage(QQuickItem *parent) : QQuickPaintedItem(parent) {
+MotionMorphImage::MotionMorphImage(QQuickItem *parent) : MotionPaintedSurface(parent) {
     auto repaint = [this] { update(); };
     connect(this, &MotionMorphImage::imageChanged, this, repaint);
     connect(this, &MotionMorphImage::radiusChanged, this, repaint);
@@ -33,6 +33,7 @@ QRectF MotionMorphImage::placement(QSizeF source, QSizeF surface, QPointF focus,
 }
 
 void MotionMorphImage::paint(QPainter *painter) {
+    if (!painter || !painter->isActive()) { rejectSurface(); return; }
     if (mask_.isEmpty() || width() <= 0 || height() <= 0)
         return;
     const QRectF box(0, 0, width(), height());

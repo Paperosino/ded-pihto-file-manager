@@ -34,6 +34,9 @@ Item {
     function uniformRadii(r: real): vector4d { return Qt.vector4d(r, r, r, r) }
     function mix(a: real, b: real): real { return a + (b - a) * phase.value }
 
+    readonly property MotionEffects effects: MotionEffects {}
+    readonly property bool simpleSurface: effects.level >= MotionEffects.SimpleMask
+    onSimpleSurfaceChanged: if (simpleSurface && stateData.owner) finishWithoutProxy()
     property color surfaceColor: "#675080"
     property string placeholderType: ""
     property Component placeholderIcon: null
@@ -68,7 +71,7 @@ Item {
     // A single decision for all three renderers. Only the application can
     // bind its two endpoints, so focus and interaction remain its policy.
     enum Presentation { Source, Proxy, Target }
-    readonly property int presentation: snapshotsAllowed && running && host && host === stateData.owner
+    readonly property int presentation: !simpleSurface && snapshotsAllowed && running && host && host === stateData.owner
         && motionKey.length > 0 && valid(windowRect)
         ? MotionMorph.Proxy : expanded ? MotionMorph.Target : MotionMorph.Source
     readonly property bool sourceVisible: presentation === MotionMorph.Source
@@ -199,7 +202,7 @@ Item {
     }
 
     function refresh(): void {
-        if (!snapshotsAllowed || !host || host !== stateData.owner || !motionKey.length)
+        if (simpleSurface || !snapshotsAllowed || !host || host !== stateData.owner || !motionKey.length)
             return
         const src = resolveSource()
         const dst = resolve(targetItem, targetRect)
@@ -272,6 +275,7 @@ Item {
         Accessible.ignored: true
         MotionMorphImage {
             id: raster
+            effects: morph.effects
             image: images.current
             anchors.fill: parent
             drawImage: !morph.showingPlaceholder && morph.contentMode !== MotionMorph.Surface

@@ -1,11 +1,13 @@
 #include "blob.h"
 #include <QPainter>
+#include <QQuickWindow>
+#include <QSGRectangleNode>
 #include <QMouseEvent>
 #include <QPainterPath>
 #include <algorithm>
 #include <cmath>
 
-MotionBlobSurface::MotionBlobSurface(QQuickItem *parent) : QQuickPaintedItem(parent) {
+MotionBlobSurface::MotionBlobSurface(QQuickItem *parent) : MotionPaintedSurface(parent) {
     connect(this, &MotionBlobSurface::shadowChanged, this, [this] { update(); });
     connect(this, &MotionBlobSurface::placementChanged, this, [this] { update(); });
     connect(this, &MotionBlobSurface::colorChanged, this, [this] { update(); });
@@ -194,7 +196,20 @@ MotionBlobSurface::Paths MotionBlobSurface::paths(const QVariantMap &layout,
     return {direction.map(p), direction.map(outline)};
 }
 
+// Cover the failed frame itself before the queued GUI fallback can run.
+QSGNode *MotionBlobSurface::emergencyBackground() {
+    const auto body = placement_.value("body").toRectF();
+    if (body.isEmpty() || !window()) return nullptr;
+    auto *node = window()->createRectangleNode();
+    if (node) {
+        node->setRect(body.translated(-position()));
+        node->setColor(color_);
+    }
+    return node;
+}
+
 void MotionBlobSurface::paint(QPainter *painter) {
+    if (!painter || !painter->isActive()) { rejectSurface(); return; }
     if (!placement_.value("edge").toInt())
         return;
     const auto box = placement_.value("box").toRectF();

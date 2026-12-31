@@ -1,11 +1,11 @@
 #pragma once
 #include <QImage>
 #include <QVector4D>
-#include <QQuickPaintedItem>
+#include "effects.h"
 #include <QtQml/qqmlregistration.h>
 
 // Only pre-authorized, already decoded pixels. Never inspect a live delegate.
-class MotionMorphImage : public QQuickPaintedItem {
+class MotionMorphImage : public MotionPaintedSurface {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QImage image MEMBER image_ NOTIFY imageChanged FINAL)

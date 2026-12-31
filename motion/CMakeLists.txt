@@ -82,7 +82,7 @@ qt_add_qml_module(MotionQuick SHARED
     NO_CACHEGEN
     QML_FILES src/MotionPriority.qml src/MotionPresets.qml src/MotionMorph.qml src/MotionTypePlaceholder.qml src/MotionBlob.qml src/MotionFocusRoute.qml src/MotionLoad.qml src/MotionProgress.qml src/MotionReflow.qml src/MotionDiagnostics.qml
     DEPENDENCIES QtQuick
-    SOURCES src/morphclip.h src/morphclip.cpp src/morphimage.h src/morphimage.cpp src/driver.h src/driver.cpp src/blob.h src/blob.cpp src/anchor.h src/anchor.cpp src/value.h src/value.cpp src/tokens.cpp src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
+    SOURCES src/effects.h src/effects.cpp src/morphclip.h src/morphclip.cpp src/morphimage.h src/morphimage.cpp src/driver.h src/driver.cpp src/blob.h src/blob.cpp src/anchor.h src/anchor.cpp src/value.h src/value.cpp src/tokens.cpp src/theme.h src/theme.cpp src/drag.h src/drag.cpp src/bounds.h src/reply.h src/reply.cpp src/group.h src/group.cpp src/offset.h src/policy.h src/scalar.h src/scalar.cpp src/host.h src/host.cpp)
 qt_add_resources(MotionQuick motion_defaults PREFIX "/hics/motion" FILES tokens-v1.json)
 add_library(Hics::MotionQuick ALIAS MotionQuick)
 target_include_directories(MotionQuick PRIVATE src)
@@ -440,6 +440,13 @@ if(HICS_MOTION_TESTS)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
 if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionEffectsTests tests/effects.cpp)
+    target_include_directories(MotionEffectsTests PRIVATE src)
+    target_link_libraries(MotionEffectsTests PRIVATE MotionQuick MotionCore Qt6::Test)
+    add_dependencies(MotionEffectsTests MotionQuickplugin)
+    add_test(NAME MotionQuick.effects COMMAND MotionEffectsTests "${QT_QML_OUTPUT_DIRECTORY}")
+    set_tests_properties(MotionQuick.effects PROPERTIES TIMEOUT 15
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=1")
     qt_add_executable(MotionBackendTests tests/backends.cpp)
     target_include_directories(MotionBackendTests PRIVATE src)
     target_link_libraries(MotionBackendTests PRIVATE MotionQuick MotionCore Qt6::Test)
