@@ -36,7 +36,7 @@ mod copy_metadata;
 mod create_file;
 mod directory_metadata;
 mod hardlink;
-pub use checksum::checksum_crc32c;
+pub use checksum::{checksum_crc32c, checksum_sha256_at};
 pub use hardlink::same_link_volume;
 mod inspection;
 mod metadata;

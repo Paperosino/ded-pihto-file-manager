@@ -1,4 +1,4 @@
-//! On-demand CRC32C of the complete logical byte stream, including holes.
+//! On-demand checksums of the complete logical byte stream, including holes.
 use crate::{metadata::EntryPath, sys};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsError};
@@ -18,33 +18,111 @@ fn compute(
     uri: &Uri,
     expected: LocalIdentity,
     cx: &OpContext,
-    mut after_block: impl FnMut(usize),
+    after_block: impl FnMut(usize),
     after_read: impl FnOnce(),
 ) -> Result<u32, VfsError> {
+    const CRC: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISCSI);
+    let mut digest = CRC.digest();
+    read_verified(
+        uri,
+        Some(expected),
+        cx,
+        || EntryPath::new(uri.local_bytes())?.open_entry(),
+        |bytes| digest.update(bytes),
+        after_block,
+        after_read,
+    )?;
+    Ok(digest.finalize())
+}
+
+/// Hash a relative regular file below a previously observed local directory.
+/// A manifest never grants authority to follow links or enter another mount.
+pub async fn checksum_sha256_at(
+    root: Uri,
+    directory: LocalIdentity,
+    relative: Vec<u8>,
+    expected: Option<LocalIdentity>,
+    cx: OpContext,
+) -> Result<String, VfsError> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags};
+    use sha2::{Digest, Sha256};
+    if !root.is_local()
+        || relative.contains(&0)
+        || relative.split(|b| *b == b'/').any(|p| matches!(p, b"" | b"." | b".."))
+    {
+        return Err(VfsError::InvalidInput("unsafe checksum path".into()));
+    }
+    crate::blocking::run_read(cx, move |worker| {
+        let open = || {
+            let parent = crate::namespace::local_entry(
+                root.local_bytes(),
+                libc::O_PATH | libc::O_DIRECTORY,
+            )?
+            .ok_or_else(|| std::io::Error::from_raw_os_error(libc::EXDEV))?;
+            let stat = sys::stat_at(parent.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)?;
+            if !stat.local_identity.is_some_and(|id| directory.matches_observation(id)) {
+                return Err(std::io::Error::from_raw_os_error(libc::ESTALE));
+            }
+            crate::namespace::confined(
+                &parent,
+                relative.as_slice(),
+                OFlags::PATH,
+                Mode::empty(),
+                ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
+            )
+            .map(File::from)
+            .map_err(std::io::Error::from)
+        };
+        let mut digest = Sha256::new();
+        read_verified(&root, expected, worker, open, |bytes| digest.update(bytes), |_| {}, || {})?;
+        use std::fmt::Write;
+        let mut hex = String::with_capacity(64);
+        for byte in digest.finalize() {
+            write!(hex, "{byte:02x}")
+                .map_err(|_| VfsError::InvalidInput("checksum encoding".into()))?;
+        }
+        Ok(hex)
+    })
+    .await
+}
+
+fn read_verified(
+    uri: &Uri,
+    expected: Option<LocalIdentity>,
+    cx: &OpContext,
+    open: impl Fn() -> std::io::Result<File>,
+    mut consume: impl FnMut(&[u8]),
+    mut after_block: impl FnMut(usize),
+    after_read: impl FnOnce(),
+) -> Result<(), VfsError> {
     cx.check()?;
     if !uri.is_local() {
         return Err(VfsError::InvalidInput("local file required".into()));
     }
     let error = |e| VfsError::from_io(e, uri);
     let changed = || VfsError::SourceChanged { uri: uri.clone() };
-    let path = EntryPath::new(uri.local_bytes()).map_err(error)?;
-    let pin = path.open_entry().map_err(error)?;
+    let pin = open().map_err(error)?;
     let observe = |f: &File| {
         cx.check()?;
         let stat =
             sys::stat_at(f.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh).map_err(error)?;
         if stat.kind != EntryKind::File
-            || !stat.local_identity.is_some_and(|id| expected.matches_observation(id))
+            || !stat
+                .local_identity
+                .is_some_and(|id| expected.is_none_or(|e| e.matches_observation(id)))
         {
             return Err(changed());
         }
-        Ok((stat.size.ok_or_else(changed)?, stat.ctime.ok_or_else(changed)?, stat.mtime))
+        Ok((
+            stat.size.ok_or_else(changed)?,
+            stat.ctime.ok_or_else(changed)?,
+            stat.mtime,
+            stat.local_identity,
+        ))
     };
     let before = observe(&pin)?;
     cx.check()?;
     let mut file = crate::namespace::reopen_pin(&pin, false).map_err(error)?;
-    const CRC: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISCSI);
-    let mut digest = CRC.digest();
     let mut buf = vec![0; 128 * 1024];
     let mut left = before.0;
     while left > 0 {
@@ -54,7 +132,7 @@ fn compute(
         if count == 0 {
             return Err(changed());
         }
-        digest.update(buf.get(..count).ok_or_else(changed)?);
+        consume(buf.get(..count).ok_or_else(changed)?);
         left -= count as u64;
         after_block(count);
     }
@@ -64,12 +142,12 @@ fn compute(
     }
     after_read();
     cx.check()?;
-    let live = EntryPath::new(uri.local_bytes()).map_err(error)?.open_entry().map_err(error)?;
+    let live = open().map_err(error)?;
     if observe(&file)? != before || observe(&live)? != before {
         return Err(changed());
     }
     cx.check()?;
-    Ok(digest.finalize())
+    Ok(())
 }
 
 #[cfg(test)]
@@ -77,6 +155,49 @@ mod tests {
     use super::*;
     use std::{fs, os::unix::ffi::OsStrExt};
     type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[tokio::test]
+    async fn manifest_is_confined_and_checks_identity() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path().join("root");
+        fs::create_dir_all(root.join("sub"))?;
+        fs::write(root.join("sub/input"), b"abc")?;
+        fs::write(temp.path().join("outside"), b"abc")?;
+        std::os::unix::fs::symlink("../outside", root.join("link"))?;
+        std::os::unix::fs::symlink("..", root.join("escape"))?;
+        let uri = Uri::from_absolute_bytes(root.as_os_str().as_bytes())?;
+        let id = EntryPath::new(uri.local_bytes())?
+            .observe(Follow::NoFollow, StatSync::Refresh)?
+            .local_identity
+            .ok_or("directory")?;
+        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+        let hash = |path: &str, expected| {
+            checksum_sha256_at(uri.clone(), id, path.as_bytes().to_vec(), expected, cx.child())
+        };
+        assert_eq!(
+            hash("sub/input", None).await?,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "SHA-256 of abc"
+        );
+        for name in [
+            "../outside",
+            "link",
+            "escape/outside",
+            "/outside",
+            "sub/../link",
+            "sub",
+            "sub//input",
+            "missing",
+        ] {
+            assert!(hash(name, None).await.is_err(), "refuse {name}");
+        }
+        assert!(hash("sub/input", Some(id)).await.is_err(), "wrong file identity");
+        fs::rename(&root, temp.path().join("old"))?;
+        fs::create_dir_all(root.join("sub"))?;
+        fs::write(root.join("sub/input"), b"abc")?;
+        assert!(hash("sub/input", None).await.is_err(), "replaced parent");
+        Ok(())
+    }
 
     #[test]
     fn known_vectors_and_cancelled_read() -> TestResult {
