@@ -373,6 +373,12 @@ pub(crate) mod qobject {
         #[cxx_name = "rememberPrimaryPercent"]
         fn remember_primary_percent(self: &FolderModel, value: i32);
         #[qinvokable]
+        #[cxx_name = "placesWidth"]
+        fn places_width(self: &FolderModel) -> i32;
+        #[qinvokable]
+        #[cxx_name = "rememberPlacesWidth"]
+        fn remember_places_width(self: &FolderModel, value: i32);
+        #[qinvokable]
         #[cxx_name = "splitFolder"]
         fn split_folder(self: &FolderModel) -> QString;
         #[qinvokable]

@@ -1175,6 +1175,7 @@ ApplicationWindow {
                 zoom: initial.zoom
             };
         panelDivider.percent = primaryFolder.primaryPercent();
+        placesDivider.preferredBase = primaryFolder.placesWidth();
         secondaryLocation = primaryFolder.splitFolder();
         if (secondaryLocation.length) {
             restoringSplit = true;
@@ -5690,15 +5691,84 @@ ApplicationWindow {
                 objectName: "widePlacesSidebar"
                 visible: !window.narrowPlaces && window.placesVisible
                 enabled: visible && !window.activeFileView.newFolderEditing
-                Layout.preferredWidth: Theme.space2XL * 8
-                Layout.minimumWidth: Theme.spaceL * 10
-                Layout.maximumWidth: Theme.spaceL * 20
+                Layout.preferredWidth: placesDivider.effectiveWidth
+                Layout.minimumWidth: placesDivider.minimumWidth
+                Layout.maximumWidth: placesDivider.maximumWidth
                 Layout.fillHeight: true
                 places: placesModel
                 currentUri: window.activeFolder.canonicalLocation(
                                 window.activeFileView.activeLocation)
                 currentLocation: window.activeFileView.activeLocation
                 returnFocusItem: window.activeFileView
+            }
+            MouseArea {
+                id: placesDivider
+                readonly property int minimumBase: 160
+                readonly property int maximumBase: 480
+                readonly property int defaultBase: 224
+                // Logical pixels: preferredBase is stored by the session and scaled here.
+                property int preferredBase: defaultBase
+                property int initialBase: preferredBase
+                property real initialX: 0
+                readonly property int direction: window.mirrored ? -1 : 1
+                readonly property real minimumWidth: Theme.scaled(minimumBase)
+                readonly property real viewMinimumWidth: Theme.spaceL * 20
+                readonly property real maximumWidth: Math.max(minimumWidth,
+                    panelRow.width - viewMinimumWidth - Theme.touchTargetSize)
+                readonly property real effectiveWidth: Math.max(minimumWidth,
+                    Math.min(Theme.scaled(preferredBase), maximumWidth))
+                function currentLimit(): int {
+                    return Math.max(minimumBase, Math.min(maximumBase,
+                        Math.floor(maximumWidth / Theme.uiScale)));
+                }
+                function commit(value: int): void {
+                    preferredBase = Math.max(minimumBase, Math.min(currentLimit(), value));
+                    primaryFolder.rememberPlacesWidth(preferredBase);
+                }
+                onPressed: mouse => {
+                    initialBase = preferredBase;
+                    initialX = mapToItem(panelRow, mouse.x, mouse.y).x;
+                }
+                onPositionChanged: mouse => {
+                    if (pressed) {
+                        const dx = mapToItem(panelRow, mouse.x, mouse.y).x - initialX;
+                        const actual = Theme.scaled(initialBase) + direction * dx;
+                        preferredBase = Math.max(minimumBase, Math.min(currentLimit(),
+                            Math.round(actual / Theme.uiScale)));
+                    }
+                }
+                onReleased: commit(preferredBase)
+                onCanceled: preferredBase = initialBase
+                onDoubleClicked: commit(defaultBase)
+                Keys.onLeftPressed: commit(preferredBase - direction * 16)
+                Keys.onRightPressed: commit(preferredBase + direction * 16)
+                Keys.onSpacePressed: commit(defaultBase)
+                Keys.onReturnPressed: commit(defaultBase)
+                Keys.onEscapePressed: window.activeFileView.focusContent()
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Resize sidebar")
+                Accessible.description: qsTr(
+                    "Drag or use the arrow keys to change the width. Double-click to reset.")
+                Accessible.onPressAction: commit(defaultBase)
+                objectName: "placesDivider"
+                visible: widePlaces.visible
+                enabled: visible && !window.anyModalOpen
+                activeFocusOnTab: true
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: Qt.SplitHCursor
+                Layout.preferredWidth: Theme.touchTargetSize
+                Layout.fillHeight: true
+                Rectangle {
+                    objectName: "placesDividerHandle"
+                    anchors.centerIn: parent
+                    width: placesDivider.pressed ? Theme.spaceS : Theme.spaceXS
+                    height: parent.height
+                    radius: width / 2
+                    color: placesDivider.activeFocus ? Theme.focusRingColor :
+                           placesDivider.containsMouse || placesDivider.pressed ? Theme.primary
+                                                                                   : Theme.outlineVariant
+                }
             }
             FileView {
                 id: view

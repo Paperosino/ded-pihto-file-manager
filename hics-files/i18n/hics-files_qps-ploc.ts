@@ -2208,6 +2208,14 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
             <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ ƀý··</translation>
         </message>
         <message>
+            <source>Resize sidebar</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšížé šíđéƀáŕ····</translation>
+        </message>
+        <message>
+            <source>Drag or use the arrow keys to change the width. Double-click to reset.</source>
+            <translation>Ĥíĉš Fíĺéš: Đŕáĝ óŕ úšé ţĥé áŕŕóŵ ķéýš ţó ĉĥáńĝé ţĥé ŵíđţĥ. Đóúƀĺé-ĉĺíĉķ ţó ŕéšéţ.························</translation>
+        </message>
+        <message>
             <source>Choose a local folder with a readable path without a dollar sign.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á ĺóĉáĺ ƒóĺđéŕ ŵíţĥ á ŕéáđáƀĺé ṕáţĥ ŵíţĥóúţ á đóĺĺáŕ šíĝń.······················</translation>
         </message>

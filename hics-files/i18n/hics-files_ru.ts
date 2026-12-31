@@ -2208,6 +2208,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Группировать по</translation>
         </message>
         <message>
+            <source>Resize sidebar</source>
+            <translation>Изменить ширину боковой панели</translation>
+        </message>
+        <message>
+            <source>Drag or use the arrow keys to change the width. Double-click to reset.</source>
+            <translation>Меняйте ширину перетаскиванием или стрелками. Двойной щелчок вернёт исходную ширину.</translation>
+        </message>
+        <message>
             <source>Choose a local folder with a readable path without a dollar sign.</source>
             <translation>Выберите локальную папку с читаемым путём без знака доллара.</translation>
         </message>

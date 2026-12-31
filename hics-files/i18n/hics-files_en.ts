@@ -2195,6 +2195,14 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
             <translation>Group by</translation>
         </message>
         <message>
+            <source>Resize sidebar</source>
+            <translation>Resize sidebar</translation>
+        </message>
+        <message>
+            <source>Drag or use the arrow keys to change the width. Double-click to reset.</source>
+            <translation>Drag or use the arrow keys to change the width. Double-click to reset.</translation>
+        </message>
+        <message>
             <source>Choose a local folder with a readable path without a dollar sign.</source>
             <translation>Choose a local folder with a readable path without a dollar sign.</translation>
         </message>
