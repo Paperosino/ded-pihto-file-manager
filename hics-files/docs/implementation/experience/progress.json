@@ -70,7 +70,7 @@
   {"id": "B06", "priority": "P1", "status": "met", "sha": "c50b121a25c29c2e3a779bb06c49eafa5a1aa833", "evidence": "checksums.md"},
   {"id": "B07", "priority": "P1", "status": "met", "sha": "2d7d9ae06c08aff1987673376f4bba921674655b", "evidence": "conflict-preview.md"},
   {"id": "B08", "priority": "P1", "status": "met", "sha": "7dd051ff953f22e4d6ea31adb408a695ba503a00", "evidence": "conflict-table.md"},
-  {"id": "B09", "priority": "P1", "status": "unassessed"},
+  {"id": "B09", "priority": "P1", "status": "met", "sha": "2b1cad97c03336e569afeafdd22dd38c230f2b23", "evidence": "rename-metadata.md"},
   {"id": "B10", "priority": "P1", "status": "unassessed"},
   {"id": "B11", "priority": "P2", "status": "unassessed"},
   {"id": "B12", "priority": "P2", "status": "unassessed"},
