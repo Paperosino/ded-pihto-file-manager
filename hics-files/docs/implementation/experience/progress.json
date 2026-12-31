@@ -176,7 +176,7 @@
   {"id": "HM-INP-002", "priority": "P0", "status": "met", "sha": "75bcdd5d851830834a8fb0fabbce6d726c583058", "evidence": "motion-movinghit.md"},
   {"id": "HM-INP-003", "priority": "P0", "status": "met", "sha": "164d23314b11b4d304316975b30d82112870fd81", "evidence": "motion-focusroute.md"},
   {"id": "HM-INP-004", "priority": "P0", "status": "met", "sha": "16bee4e3f0b362d7b4446fe659aeff5feeb93672", "evidence": "motion-command-boundaries.md"},
-  {"id": "HM-INP-005", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-INP-005", "priority": "P0", "status": "met", "sha": "f709a340744c1b41f6e70b1b73b3d085f3c738f2", "evidence": "motion-speech.md"},
   {"id": "HM-INP-006", "priority": "P0", "status": "unassessed"},
   {"id": "HM-INP-007", "priority": "P0", "status": "unassessed"},
   {"id": "HM-INP-008", "priority": "P0", "status": "unassessed"},
