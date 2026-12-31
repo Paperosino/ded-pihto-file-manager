@@ -73,6 +73,7 @@ impl qobject::CopyJob {
     }
     pub fn reset(mut self: Pin<&mut Self>) {
         if !*self.busy() {
+            self.as_mut().set_update_guard(QString::default());
             self.as_mut().rust_mut().remembered_conflicts = None;
             self.as_mut().rust_mut().space_prompt = None;
             self.as_mut().set_snapshot(QString::default());
@@ -442,6 +443,7 @@ impl qobject::CopyJob {
         let sources = sources.to_string();
         let target = target.to_string();
         let mut context = OpContext::new(DirGeneration(serial));
+        let update_guard = self.update_guard().to_string();
         let exceptions = self.conflict_exceptions().to_string();
         let Some(policy) = ConflictPolicy::decode(keep_both, &exceptions) else {
             let error = Report::failure(crate::model::message("job_changed", &[]).to_string());
@@ -593,7 +595,19 @@ impl qobject::CopyJob {
                 std::panic::resume_unwind(Box::new("copy worker fault"));
             }
             let mut requested = Vec::new();
-            let request = if links == LinkMode::Portal {
+            let request = if !update_guard.is_empty()
+                && (links != LinkMode::None
+                    || context.destination_guard.is_none()
+                    || !crate::comparison::validate_update(
+                        &update_guard,
+                        &sources,
+                        &target,
+                        &context,
+                    )
+                    .await)
+            {
+                Err(crate::model::message("job_changed", &[]).to_string())
+            } else if links == LinkMode::Portal {
                 portal_transfer::retrieve(&sources, &mut context).await
             } else {
                 let allow_documents =

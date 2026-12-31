@@ -9350,6 +9350,40 @@ Changed: %2. Errors: %3.</translation>
     <context>
         <name>CompareFolders</name>
         <message>
+            <source>Apply plan</source>
+            <translation>Apply plan</translation>
+        </message>
+        <message>
+            <source>Cannot confirm this plan. Compare again and review conflicts.</source>
+            <translation>Cannot confirm this plan. Compare again and review conflicts.</translation>
+        </message>
+        <message>
+            <source>Checking both folders…</source>
+            <translation>Checking both folders…</translation>
+        </message>
+        <message>
+            <source>Left to right · Add %1 · Update %2 · %3</source>
+            <extracomment>%1 counts missing entries, %2 counts selected updates, %3 is their combined logical volume.</extracomment>
+            <translation>Left to right · Add %1 · Update %2 · %3</translation>
+        </message>
+        <message>
+            <source>No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.</source>
+            <translation>No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.</translation>
+        </message>
+        <message>
+            <source>Update %1</source>
+            <extracomment>%1 is the relative path of a file in the left folder.</extracomment>
+            <translation>Update %1</translation>
+        </message>
+        <message>
+            <source>Update right folder</source>
+            <translation>Update right folder</translation>
+        </message>
+        <message>
+            <source>Update unavailable. Check for unreadable entries or overlapping folders.</source>
+            <translation>Update unavailable. Check for unreadable entries or overlapping folders.</translation>
+        </message>
+        <message>
             <source>Group %1 · %2 · Hard link</source>
             <extracomment>%1 is the group number, %2 is the size of one file.</extracomment>
             <translation>Group %1 · %2 · Hard link</translation>

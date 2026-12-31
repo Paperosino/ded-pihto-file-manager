@@ -9,6 +9,7 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qproperty(QString, update_guard, cxx_name = "updateGuard")]
         #[qproperty(QString, conflict_detail, cxx_name = "conflictDetail")]
         #[qproperty(QString, hardlink_scanned, cxx_name = "hardlinkScanned")]
         #[qproperty(bool, hardlink_ready, cxx_name = "hardlinkReady")]
@@ -163,6 +164,7 @@ mod preflight;
 pub struct CopyJobRust {
     // Exact request that produced a warning, consumed by the next start only.
     space_prompt: Option<SpacePrompt>,
+    update_guard: QString,
     conflict_exceptions: QString,
     hardlink_ready: bool,
     hardlink_scanned: QString,

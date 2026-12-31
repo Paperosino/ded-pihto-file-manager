@@ -144,6 +144,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
     return false;
   };
   wait(done, "metadata");
+#include "update.inc"
   frame();
   require(has("nested/test", "metadata") && has("time", "time") &&
               has("kind", "type") && has("size", "size"),

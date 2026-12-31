@@ -11,6 +11,8 @@ const LIMIT: usize = 50000;
 const PATH_BUDGET: usize = 16 * 1024 * 1024;
 #[path = "duplicates.rs"]
 pub(crate) mod duplicates;
+#[path = "update.rs"]
+pub(crate) mod update;
 #[path = "usage.rs"]
 pub(crate) mod usage;
 type Children = BTreeMap<Vec<u8>, Node>;
@@ -160,6 +162,7 @@ async fn classify(a: Option<&Node>, b: Option<&Node>, bytes: bool, cx: &OpContex
 
 #[derive(Default)]
 pub(super) struct Report {
+    pub update: update::Update,
     pub usage: usage::Tree,
     pub groups: [Vec<String>; 5],
     pub sets: usize,
@@ -168,7 +171,7 @@ pub(super) struct Report {
 }
 
 impl Report {
-    fn push(&mut self, path: &str, state: &str) {
+    fn push(&mut self, path: &str, state: &str, choice: Option<usize>) {
         let index = match state {
             "left" => 1,
             "right" => 2,
@@ -176,7 +179,7 @@ impl Report {
             "metadata" | "equal" => 0,
             _ => 3,
         };
-        let row = serde_json::json!({"path":path,"state":state}).to_string();
+        let row = serde_json::json!({"path":path,"state":state,"choice":choice}).to_string();
         if index != 0 {
             self.groups[index].push(row.clone());
         }
@@ -185,6 +188,7 @@ impl Report {
 }
 
 struct Pair {
+    outer: Option<usize>,
     path: String,
     dirs: [Option<Uri>; 2],
     depth: usize,
@@ -196,9 +200,15 @@ pub(super) async fn compare(
     bytes: bool,
     cx: OpContext,
 ) -> Result<Report, VfsError> {
-    let mut queue =
-        VecDeque::from([Pair { path: String::new(), dirs: [Some(left), Some(right)], depth: 0 }]);
     let mut rows = Report::default();
+    rows.update.roots(&left, &right);
+    rows.update.observe(&right, &cx).await;
+    let mut queue = VecDeque::from([Pair {
+        outer: None,
+        path: String::new(),
+        dirs: [Some(left), Some(right)],
+        depth: 0,
+    }]);
     let mut budget = PATH_BUDGET;
     while let Some(pair) = queue.pop_front() {
         cx.copy_step().await?;
@@ -218,7 +228,8 @@ pub(super) async fn compare(
             }
         }
         if failed {
-            rows.push(&format!("{}/", pair.path), "unknown");
+            rows.update.block();
+            rows.push(&format!("{}/", pair.path), "unknown", None);
             continue;
         }
         let [mut a, mut b] = sides;
@@ -245,14 +256,25 @@ pub(super) async fn compare(
             };
             let state = classify(l.as_ref(), r.as_ref(), bytes, &cx).await;
             cx.check()?;
-            rows.push(&path, state);
+            if let Some(dir) = r.as_ref().filter(|n| n.kind == EntryKind::Directory) {
+                rows.update.directory(dir);
+            }
+            let outer = rows.update.record(
+                pair.dirs[1].as_ref(),
+                pair.outer,
+                l.as_ref(),
+                r.as_ref(),
+                state,
+            );
+            let choice = outer.filter(|_| r.is_some() && pair.outer.is_none());
+            rows.push(&path, state, choice);
             let dirs =
                 [l, r].map(|node| node.filter(|n| n.kind == EntryKind::Directory).map(|n| n.uri));
             if dirs.iter().any(Option::is_some) {
                 if pair.depth >= 128 {
                     return Err(invalid("comparison depth"));
                 }
-                queue.push_back(Pair { path, dirs, depth: pair.depth + 1 });
+                queue.push_back(Pair { outer, path, dirs, depth: pair.depth + 1 });
             }
         }
     }
@@ -299,7 +321,10 @@ mod tests {
         let quick = compare(left.clone(), right.clone(), false, cx.child()).await?;
         let full = compare(left.clone(), right.clone(), true, cx.child()).await?;
         let has = |report: &Report, i: usize, path: &str, state: &str| {
-            report.groups[i].contains(&serde_json::json!({"path":path,"state":state}).to_string())
+            report.groups[i].iter().any(|encoded| {
+                serde_json::from_str::<serde_json::Value>(encoded)
+                    .is_ok_and(|v| v["path"] == path && v["state"] == state)
+            })
         };
         assert!(has(&quick, 0, "nested/x", "metadata"), "same size/time");
         assert!(has(&full, 3, "nested/x", "bytes"), "different bytes");

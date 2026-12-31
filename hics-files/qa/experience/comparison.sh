@@ -43,11 +43,26 @@ if [[ ${3:-} == usage ]]; then
     chmod 000 "$base/home/closed"
     trap 'chmod 600 "$base/right/denied"; chmod 700 "$base/home/closed"' EXIT
 fi
+right_mode=--ro-bind
+if [[ ${3:-} == update* ]]; then
+    right_mode=--bind
+    mv "$base/home" "$base/unused-home"
+    mv "$base/right" "$base/unused-right"
+    trap 'chmod 600 "$base/unused-right/denied"' EXIT
+    mkdir -p "$base"/{home,right}/nested "$base/home/added"
+    printf new >"$base/home/added/item"
+    printf more >"$base/home/nested/child"
+    printf updated >"$base/home/change"
+    printf old >"$base/right/change"
+    printf ignored >"$base/home/skip"
+    printf stay >"$base/right/skip"
+    printf keep >"$base/right/untouched"
+fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
     --ro-bind "$app" /app --ro-bind "$(dirname "$app")/hics-fm-preview" /hics-fm-preview \
-    --ro-bind "$base/probe.so" /probe.so --bind "$base" /work --ro-bind "$base/home" /work/home --ro-bind "$base/right" /work/right \
+    --ro-bind "$base/probe.so" /probe.so --bind "$base" /work --ro-bind "$base/home" /work/home "$right_mode" "$base/right" /work/right \
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
     XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \

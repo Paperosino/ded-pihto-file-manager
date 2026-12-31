@@ -9397,6 +9397,40 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>CompareFolders</name>
         <message>
+            <source>Apply plan</source>
+            <translation>Применить план</translation>
+        </message>
+        <message>
+            <source>Cannot confirm this plan. Compare again and review conflicts.</source>
+            <translation>План не удалось подтвердить. Повторите сравнение и проверьте конфликты.</translation>
+        </message>
+        <message>
+            <source>Checking both folders…</source>
+            <translation>Проверка обеих папок…</translation>
+        </message>
+        <message>
+            <source>Left to right · Add %1 · Update %2 · %3</source>
+            <extracomment>%1 counts missing entries, %2 counts selected updates, %3 is their combined logical volume.</extracomment>
+            <translation>Слева направо · Добавить %1 · Обновить %2 · %3</translation>
+        </message>
+        <message>
+            <source>No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.</source>
+            <translation>Без удаления. Выберите изменённые файлы ниже. Конфликты типов пропускаются. Для перехода к следующей папке закройте отчёт об успешном копировании.</translation>
+        </message>
+        <message>
+            <source>Update %1</source>
+            <extracomment>%1 is the relative path of a file in the left folder.</extracomment>
+            <translation>Обновить %1</translation>
+        </message>
+        <message>
+            <source>Update right folder</source>
+            <translation>Обновить правую папку</translation>
+        </message>
+        <message>
+            <source>Update unavailable. Check for unreadable entries or overlapping folders.</source>
+            <translation>Обновление недоступно. Проверьте права чтения и вложенность папок.</translation>
+        </message>
+        <message>
             <source>Group %1 · %2 · Hard link</source>
             <extracomment>%1 is the group number, %2 is the size of one file.</extracomment>
             <translation>Группа %1 · %2 · Жёсткая ссылка</translation>

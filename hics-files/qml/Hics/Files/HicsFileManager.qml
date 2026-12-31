@@ -3476,6 +3476,11 @@ ApplicationWindow {
     }
     CompareFolders {
         id: compareFolders
+        onPrepared: requests => {
+            copyDialog.updateQueue = requests;
+            copyDialog.nextUpdate();
+        }
+        canUpdate: window.transferJobsIdle && !pasteJob.prepared && !copyDialog.visible
         objectName: "compareFolders"
     }
     PlacesModel {
@@ -4691,6 +4696,28 @@ ApplicationWindow {
     }
     CopyDialog {
         id: copyDialog
+        property var updateQueue: []
+        function nextUpdate() {
+            if (!updateQueue.length)
+                return;
+            const part = updateQueue.shift();
+            if (!window.transferJobsIdle || pasteJob.prepared || visible ||
+                    !startPaste(part.sources, part.target, part.frozen, false)) {
+                updateQueue = [];
+                return;
+            }
+            reportJob.updateGuard = part.guard;
+        }
+        onClosed: {
+            window.openPendingCopyReport();
+            if (!updateQueue.length)
+                return;
+            if (report.phase !== 3 || report.failed || report.skipped || report.processed !== report.total) {
+                updateQueue = [];
+                return;
+            }
+            Qt.callLater(nextUpdate);
+        }
         peerLocation: window.otherFileView ? window.otherFileView.activeLocation : ""
         openLocations: window.tabLocations
         placeEntries: placesModel.entries
@@ -4725,7 +4752,6 @@ ApplicationWindow {
             window.pendingCopyReport = true;
             copyDialog.close();
         }
-        onClosed: window.openPendingCopyReport()
         returnFocusItem: window.activeFileView
     }
     // A link beside its original intentionally shares the parent. It is not

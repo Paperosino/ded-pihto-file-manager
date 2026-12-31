@@ -7,6 +7,12 @@ import Hics.Native
 
 Dialog {
     id: dialog
+    required property bool canUpdate
+    property bool planning: false
+    property var choices: []
+    property var pending: null
+    readonly property var summary: planning && comparison.phase === 2
+        ? JSON.parse(comparison.updateSummary(JSON.stringify(choices))) : null
     property bool duplicateMode: false
     property string first: ""
     property string second: ""
@@ -21,7 +27,9 @@ Dialog {
         bytes: qsTr("Different contents"), equal: qsTr("Same contents"),
         metadata: qsTr("Same metadata")
     })
+    signal prepared(var requests)
     function showDuplicates(root) {
+        planning = false;
         duplicateMode = true;
         first = root;
         second = "";
@@ -39,10 +47,21 @@ Dialog {
         start(false);
     }
     function start(bytes) {
+        choices = [];
+        planning = false;
         offset = 0;
         comparison.compare(first, second, bytes);
     }
-    onClosed: comparison.cancel()
+    onClosed: {
+        comparison.cancel();
+        if (pending) {
+            const requests = pending;
+            pending = null;
+            prepared(requests);
+        }
+        planning = false;
+        choices = [];
+    }
     onPageDataChanged: results.positionViewAtBeginning()
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -110,7 +129,9 @@ Dialog {
         Label {
             Layout.fillWidth: true
             color: comparison.phase === 3 ? Theme.error : Theme.onSurface
-            text: comparison.phase === 1 ? qsTr("Comparing…")
+            text: comparison.phase === 4 ? qsTr("Checking both folders…")
+                : comparison.phase === 6 ? qsTr("Cannot confirm this plan. Compare again and review conflicts.")
+                : comparison.phase === 1 ? qsTr("Comparing…")
                 : comparison.phase === 3 ? qsTr("Cannot compare these folders. Use local paths within the scan limit.")
                 : comparison.phase === 0 ? qsTr("Comparison cancelled")
                 : dialog.pageData.total === 0 ? qsTr("No matches")
@@ -118,6 +139,25 @@ Dialog {
                   + " / " + dialog.pageData.total
             wrapMode: Text.Wrap
             Accessible.role: Accessible.StaticText
+        }
+        Label {
+            Layout.fillWidth: true
+            objectName: "updateSummary"
+            visible: !!dialog.summary
+            color: dialog.summary?.blocked ? Theme.error : Theme.onSurface
+            text: !dialog.summary ? "" : dialog.summary.blocked
+                ? qsTr("Update unavailable. Check for unreadable entries or overlapping folders.")
+                //: %1 counts missing entries, %2 counts selected updates, %3 is their combined logical volume.
+                : qsTr("Left to right · Add %1 · Update %2 · %3").arg(dialog.summary.missing)
+                    .arg(dialog.summary.updates).arg(Format.dataSizeText(dialog.summary.bytes))
+            wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: !!dialog.summary && !dialog.summary.blocked
+            color: Theme.onSurface
+            text: qsTr("No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.")
+            wrapMode: Text.Wrap
         }
         ListView {
             id: results
@@ -139,6 +179,20 @@ Dialog {
                 height: Math.max(Theme.scaled(36), implicitHeight)
                 Accessible.role: Accessible.ListItem
                 Accessible.name: modelData.path + " " + detail
+                ToolbarButton {
+                    readonly property var entry: parent.modelData
+                    onClicked: {
+                        const id = entry.choice;
+                        dialog.choices = checked ? dialog.choices.filter(n => n !== id) : dialog.choices.concat([id]);
+                    }
+                    objectName: "chooseUpdate" + entry.choice
+                    visible: dialog.planning && entry.choice != null
+                    checked: dialog.choices.includes(entry.choice)
+                    symbol: checked ? "check_box" : "check_box_outline_blank"
+                    //: %1 is the relative path of a file in the left folder.
+                    toolTipText: qsTr("Update %1").arg(entry.path)
+                    Accessible.name: toolTipText
+                }
                 Label {
                     Layout.fillWidth: true
                     color: Theme.onSurface
@@ -171,13 +225,29 @@ Dialog {
                 onClicked: dialog.start(true)
                 objectName: "compareBytes"
                 visible: !dialog.duplicateMode
-                enabled: comparison.phase !== 1
+                enabled: comparison.phase !== 1 && comparison.phase !== 4
                 text: qsTr("Compare contents")
+            }
+            ToolbarButton {
+                onClicked: {
+                    if (dialog.planning)
+                        comparison.prepareUpdate(JSON.stringify(dialog.choices));
+                    else {
+                        dialog.filterIndex = 0;
+                        dialog.offset = 0;
+                        dialog.planning = true;
+                    }
+                }
+                objectName: "updateRight"
+                visible: !dialog.duplicateMode && comparison.phase === 2
+                enabled: dialog.canUpdate && (!dialog.planning || (dialog.summary && !dialog.summary.blocked
+                         && dialog.summary.missing + dialog.summary.updates > 0))
+                text: dialog.planning ? qsTr("Apply plan") : qsTr("Update right folder")
             }
             ToolbarButton {
                 onClicked: comparison.cancel()
                 objectName: "cancelComparison"
-                visible: comparison.phase === 1
+                visible: comparison.phase === 1 || comparison.phase === 4
                 text: qsTr("Cancel")
             }
             ToolbarButton {
@@ -189,6 +259,12 @@ Dialog {
     }
     FolderComparison {
         id: comparison
+        onPhaseChanged: {
+            if (phase === 5 && dialog.visible && dialog.canUpdate) {
+                dialog.pending = JSON.parse(updateRequests());
+                dialog.close();
+            }
+        }
         objectName: "folderComparison"
     }
 }

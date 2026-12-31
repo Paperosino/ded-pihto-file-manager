@@ -1,5 +1,6 @@
 //! Window-local read-only comparison. Only a bounded page crosses the Qt bridge.
 mod plan;
+pub(crate) use plan::update::validate as validate_update;
 #[cxx_qt::bridge(namespace = "hics")]
 mod qobject {
     #[namespace = ""]
@@ -28,6 +29,15 @@ mod qobject {
             offset: i32,
         ) -> QString;
         #[qinvokable]
+        #[cxx_name = "updateSummary"]
+        fn update_summary(self: &FolderComparison, choice: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "prepareUpdate"]
+        fn prepare_update(self: Pin<&mut FolderComparison>, choice: &QString);
+        #[qinvokable]
+        #[cxx_name = "updateRequests"]
+        fn update_requests(self: &FolderComparison) -> QString;
+        #[qinvokable]
         fn cancel(self: Pin<&mut FolderComparison>);
         #[qinvokable]
         fn page(self: &FolderComparison, filter: i32, offset: i32) -> QString;
@@ -50,6 +60,7 @@ pub struct Comparison {
     phase: i32,
     token: Option<tokio_util::sync::CancellationToken>,
     report: plan::Report,
+    prepared: String,
 }
 
 impl Drop for Comparison {
@@ -65,10 +76,57 @@ impl qobject::FolderComparison {
         self.as_mut().rust_mut().phase = phase;
         self.phase_changed();
     }
+    fn update_summary(&self, choice: &QString) -> QString {
+        QString::from(
+            &self
+                .rust()
+                .report
+                .update
+                .summary(&choice.to_string())
+                .map_or_else(|| "null".to_owned(), |v| v.to_string()),
+        )
+    }
+    fn update_requests(&self) -> QString {
+        QString::from(&self.rust().prepared)
+    }
+    fn prepare_update(mut self: Pin<&mut Self>, choice: &QString) {
+        if self.rust().phase != 2 {
+            return;
+        }
+        let Some(runtime) = crate::runtime_handle() else {
+            self.update_phase(3);
+            return;
+        };
+        let plan = std::mem::take(&mut self.as_mut().rust_mut().report.update);
+        let choice = choice.to_string();
+        let cx = OpContext::new(DirGeneration(1));
+        let token = cx.cancellation.clone();
+        let qt = self.qt_thread();
+        self.as_mut().rust_mut().token = Some(token.clone());
+        self.update_phase(4);
+        runtime.spawn(async move {
+            let result = plan.prepare(choice, cx).await;
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if token.is_cancelled() {
+                    return;
+                }
+                model.as_mut().rust_mut().token = None;
+                match result {
+                    Ok(requests) => {
+                        model.as_mut().rust_mut().prepared = requests;
+                        model.update_phase(5);
+                    },
+                    Err(_) => model.update_phase(6),
+                }
+            }));
+        });
+    }
     fn cancel(mut self: Pin<&mut Self>) {
         if let Some(token) = self.as_mut().rust_mut().token.take() {
             token.cancel();
         }
+        self.as_mut().rust_mut().prepared.clear();
         self.as_mut().rust_mut().report = plan::Report::default();
         self.update_phase(0);
     }

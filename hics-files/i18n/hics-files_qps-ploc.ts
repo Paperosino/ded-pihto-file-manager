@@ -9397,6 +9397,40 @@ Changed: %2. Errors: %3.</source>
     <context>
         <name>CompareFolders</name>
         <message>
+            <source>Apply plan</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý ṕĺáń···</translation>
+        </message>
+        <message>
+            <source>Cannot confirm this plan. Compare again and review conflicts.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉóńƒíŕm ţĥíš ṕĺáń. Ĉómṕáŕé áĝáíń áńđ ŕéṽíéŵ ĉóńƒĺíĉţš.·····················</translation>
+        </message>
+        <message>
+            <source>Checking both folders…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ ƀóţĥ ƒóĺđéŕš…·······</translation>
+        </message>
+        <message>
+            <source>Left to right · Add %1 · Update %2 · %3</source>
+            <extracomment>%1 counts missing entries, %2 counts selected updates, %3 is their combined logical volume.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĺéƒţ ţó ŕíĝĥţ · Áđđ %1 · Úṕđáţé %2 · %3·············</translation>
+        </message>
+        <message>
+            <source>No deletions. Select changed files below. Type conflicts are excluded. Close each successful copy report to continue to the next folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó đéĺéţíóńš. Šéĺéĉţ ĉĥáńĝéđ ƒíĺéš ƀéĺóŵ. Ţýṕé ĉóńƒĺíĉţš áŕé éẋĉĺúđéđ. Ĉĺóšé éáĉĥ šúĉĉéššƒúĺ ĉóṕý ŕéṕóŕţ ţó ĉóńţíńúé ţó ţĥé ńéẋţ ƒóĺđéŕ.···············································</translation>
+        </message>
+        <message>
+            <source>Update %1</source>
+            <extracomment>%1 is the relative path of a file in the left folder.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úṕđáţé %1···</translation>
+        </message>
+        <message>
+            <source>Update right folder</source>
+            <translation>Ĥíĉš Fíĺéš: Úṕđáţé ŕíĝĥţ ƒóĺđéŕ······</translation>
+        </message>
+        <message>
+            <source>Update unavailable. Check for unreadable entries or overlapping folders.</source>
+            <translation>Ĥíĉš Fíĺéš: Úṕđáţé úńáṽáíĺáƀĺé. Ĉĥéĉķ ƒóŕ úńŕéáđáƀĺé éńţŕíéš óŕ óṽéŕĺáṕṕíńĝ ƒóĺđéŕš.·························</translation>
+        </message>
+        <message>
             <source>Group %1 · %2 · Hard link</source>
             <extracomment>%1 is the group number, %2 is the size of one file.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ %1 · %2 · Ĥáŕđ ĺíńķ········</translation>
