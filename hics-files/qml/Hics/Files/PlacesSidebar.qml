@@ -21,6 +21,10 @@ Rectangle {
     property point serverPoint: Qt.point(-1, -1)
     property string serverOffer: ""
     readonly property string draggedFolder: serverOffer || (sidebar.Window.window?.draggedFolderUri ?? "")
+    // A snapshot belongs to the attempt that existed when its IO began.
+    property var unavailableAttempt: null
+    property var refreshingAttempt: null
+    property var retryAttempt: null
     property var sourceRows: []
     property var contextRow: null
     // Drawer must not steal the initiating press before DragHandler activates.
@@ -396,6 +400,17 @@ Rectangle {
         return !!row && row.uri.length > 0 && row.available && !sidebar.places.busy &&
                 !sidebar.reorderActive;
     }
+    function finishPlaceRefresh(attempt) {
+        if (!attempt || attempt !== unavailableAttempt)
+            return;
+        const row = sourceRows.find(item => item.id === attempt.id && item.uri === attempt.uri
+                                    && item.bookmarkId === attempt.bookmarkId);
+        if (!row || row.available) {
+            unavailableAttempt = null;
+            if (row && attempt === retryAttempt && visible)
+                navigateRequested(row.uri);
+        }
+    }
     function choose(row) {
         if (!row)
             return;
@@ -430,12 +445,13 @@ Rectangle {
             recentRequested();
             return;
         }
-        if (row.available)
+        if (row.available) {
+            unavailableAttempt = null;
             navigateRequested(row.uri);
-        else
-            unavailable.text = row.badge === "backend" ? qsTr(
-                                                             "The backend for this location is unavailable.") :
-                                                         qsTr("This folder is unavailable. The bookmark has been kept.");
+        } else {
+            unavailableAttempt = {id: row.id, uri: row.uri, bookmarkId: row.bookmarkId,
+                                  label: labelFor(row), backend: row.badge === "backend"};
+        }
     }
     function currentRow() {
         return destinations.currentIndex >= 0 && destinations.currentIndex < rows.count ? rows.get(
@@ -452,7 +468,10 @@ Rectangle {
                           cancelPaste();
                       }
     Component.onDestruction: cancelReorder()
-    onCurrentUriChanged: expandedTag = ""
+    onCurrentUriChanged: {
+        expandedTag = "";
+        unavailableAttempt = null;
+    }
     onFilterTextChanged: {
         cancelReorder();
         reconcile();
@@ -564,9 +583,15 @@ Rectangle {
             sidebar.pendingPin = "";
         }
         function onBusyChanged() {
-            if (sidebar.places.busy)
+            if (sidebar.places.busy) {
+                sidebar.refreshingAttempt = sidebar.unavailableAttempt;
                 sidebar.cancelReorder();
-            else if (sidebar.pendingPin.length)
+                return;
+            }
+            sidebar.finishPlaceRefresh(sidebar.refreshingAttempt);
+            sidebar.refreshingAttempt = null;
+            sidebar.retryAttempt = null;
+            if (sidebar.pendingPin.length)
                 sidebar.finishPin();
             else if (sidebar.revealId.length)
                 Qt.callLater(sidebar.revealBookmark);
@@ -821,13 +846,39 @@ Rectangle {
             color: Theme.error
             wrapMode: Text.Wrap
         }
-        Label {
-            id: unavailable
+        ColumnLayout {
             Layout.fillWidth: true
-            visible: text.length > 0
-            color: Theme.error
-            wrapMode: Text.Wrap
-            Accessible.role: Accessible.AlertMessage
+            visible: !!sidebar.unavailableAttempt
+            spacing: Theme.spaceXS
+            Label {
+                objectName: "unavailablePlaceName"
+                Layout.fillWidth: true
+                text: sidebar.unavailableAttempt?.label || ""
+                textFormat: Text.PlainText
+                elide: Text.ElideMiddle
+                color: Theme.mOnSurface
+                font.bold: true
+            }
+            Label {
+                objectName: "unavailablePlaceReason"
+                Layout.fillWidth: true
+                text: sidebar.unavailableAttempt?.backend
+                      ? qsTr("The backend for this location is unavailable.")
+                      : qsTr("This folder is unavailable. The bookmark has been kept.")
+                color: Theme.error
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+            }
+            ToolbarButton {
+                onClicked: {
+                    sidebar.retryAttempt = sidebar.unavailableAttempt;
+                    sidebar.places.refresh();
+                }
+                objectName: "retryPlace"
+                enabled: !sidebar.places.busy && !!sidebar.unavailableAttempt
+                text: qsTranslate("HicsFileManager", "Retry")
+                symbol: "refresh"
+            }
         }
         Label {
             Layout.fillWidth: true

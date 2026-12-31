@@ -25,6 +25,16 @@ if [[ ${3:-} == pin ]]; then
     mkdir "$base/home/local"
     echo sentinel > "$base/home/local/keep"
 fi
+if [[ ${3:-} == missing ]]; then
+    phases=(missing)
+    cat >> "$base/config/hics-fm/bookmarks.toml" <<'EXTRA'
+[[bookmark]]
+id="other"
+uri="file:///work/away"
+label="Other disk"
+order=20
+EXTRA
+fi
 for phase in "${phases[@]}"; do
     if [[ $phase == limit ]]; then
         python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'FILL'
@@ -52,6 +62,11 @@ if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$phase.log" >&2; then
     exit 1
 fi
 grep "^PASS bookmarks" "$base/$phase.log"
+if [[ $phase == missing ]]; then
+    grep -q '^id="absent"' "$base/config/hics-fm/bookmarks.toml"
+    if grep -q 'file:///work/away' "$base/config/hics-fm/bookmarks.toml"; then exit 1; fi
+    continue
+fi
 if [[ $phase == pin || $phase == recheck ]]; then
     python3 -B - "$base" <<'PINS'
 import sys, tomllib

@@ -1,4 +1,5 @@
 #include <QMimeData>
+#include <QDir>
 #include <QDragEnterEvent>
 #include <QAbstractItemModel>
 #include <QGuiApplication>
@@ -96,6 +97,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
       offline = !obj["available"].toBool() && obj["label"] == "Offline";
   }
   check(offline, "offline bookmark");
+#include "missing-place.inc"
 #include "pin-scenarios.inc"
   if (phase == "restart") {
     // Inject only the single-folder source classification. Deliver the drag
