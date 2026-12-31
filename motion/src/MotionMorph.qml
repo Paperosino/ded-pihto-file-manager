@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Hics.Motion 1.0
 
@@ -33,6 +34,10 @@ Item {
     function mix(a: real, b: real): real { return a + (b - a) * phase.value }
 
     property color surfaceColor: "#675080"
+    property string placeholderType: ""
+    property Component placeholderIcon: null
+    property color placeholderTextColor: "white"
+    readonly property bool showingPlaceholder: placeholderType.trim().length > 0
     property Component content: null
     property alias focalPoint: raster.focalPoint
     property alias image: images.baseImage
@@ -146,7 +151,7 @@ Item {
         }
         const rect = resolve(sourceItem, sourceRect)
         const win = host.Window.window
-        if (!win || !valid(rect) || rect.x >= win.width || rect.y >= win.height
+        if (!win || !valid(rect) || rect.x >= win.contentItem.width || rect.y >= win.contentItem.height
             || rect.x + rect.width <= 0 || rect.y + rect.height <= 0)
             return missing
         if (!valid(sourceRect) && sourceItem) {
@@ -237,7 +242,7 @@ Item {
             id: raster
             image: images.current
             anchors.fill: parent
-            drawImage: morph.contentMode !== MotionMorph.Surface
+            drawImage: !morph.showingPlaceholder && morph.contentMode !== MotionMorph.Surface
             visible: (ready && drawImage) || maskRect !== Qt.rect(0, 0, 1, 1)
             maskRect: morph.maskRect
             radii: morph.radii
@@ -246,7 +251,17 @@ Item {
             cover: morph.contentMode === MotionMorph.Cover
         }
         Loader {
-            active: proxy.visible && !raster.ready && morph.contentMode !== MotionMorph.Surface
+            anchors.fill: parent
+            active: proxy.visible && morph.showingPlaceholder
+            sourceComponent: MotionTypePlaceholder {
+                typeName: morph.placeholderType
+                icon: morph.placeholderIcon
+                textColor: morph.placeholderTextColor
+                progress: phase.value
+            }
+        }
+        Loader {
+            active: proxy.visible && !morph.showingPlaceholder && !raster.ready && morph.contentMode !== MotionMorph.Surface
             sourceComponent: morph.content
             readonly property rect destination: raster.placement(Qt.size(width, height),
                 Qt.size(proxy.width, proxy.height), morph.focalPoint, raster.cover)

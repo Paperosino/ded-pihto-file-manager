@@ -51,7 +51,9 @@ QVariantMap MotionAnchor::resolve() const {
         auto area = outline(item_);
         rect = area.boundingRect();
         QPainterPath viewport;
-        viewport.addRect(QRectF(QPointF(), win->size()));
+        // During a resize the native window may already have the next size.
+        // Clip against the same Quick layout that produced the item geometry.
+        viewport.addRect(win->contentItem()->boundingRect());
         area = area.intersected(viewport);
         for (auto *p = item(); p && !area.isEmpty(); p = p->parentItem()) {
             if (!p->isVisible() || p->opacity() <= 0) {
