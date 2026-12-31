@@ -116,7 +116,7 @@ ApplicationWindow {
                                               || moveDialogLoader.showing || pastePicker.visible
                                               || quickView.visible || widePlaces.editorOpen || (
                                                   narrowPlacesSidebar?.editorOpen ?? false)
-    readonly property bool otherModalOpen: compareFolders.visible || unrelatedModalOpen || copyDialog.visible
+    readonly property bool otherModalOpen: diskUsage.visible || compareFolders.visible || unrelatedModalOpen || copyDialog.visible
                                            || operations.visible || operations.extraModal
                                            || copyReportLoader.showing
                                            || batchRenameDialogLoader.showing
@@ -1813,6 +1813,9 @@ ApplicationWindow {
                                     actionId: "split"
                                 }
                                 ApplicationCommand {
+                                    actionId: "diskUsage"
+                                }
+                                ApplicationCommand {
                                     actionId: "findDuplicates"
                                 }
                                 ApplicationCommand {
@@ -3459,6 +3462,17 @@ ApplicationWindow {
             window.storageDialogRef?.revalidateMounts();
         }
         target: sleepMonitor
+    }
+    DiskUsage {
+        id: diskUsage
+        onReveal: (pane, hit) => {
+            if (pane && pane === window.activeFileView) {
+                if (filterBar.visible)
+                    filterBar.close();
+                pane.revealSearchHit(hit);
+            }
+        }
+        objectName: "diskUsage"
     }
     CompareFolders {
         id: compareFolders
@@ -8435,6 +8449,8 @@ ApplicationWindow {
                                                               && !window.otherFileView.activeDirectoryModel.busy
                                                               ? busy : unavailable, ()
                                                               => window.sendToOtherPanel()), action(
+                "diskUsage", qsTr("Disk usage"), "storage", [], busy,
+                () => diskUsage.inspect(activeFileView, activeFolder.canonicalLocation(activeFileView.activeLocation))), action(
                 "findDuplicates", qsTr("Find exact duplicates"), "file_copy", [], busy,
                 () => compareFolders.showDuplicates(activeFolder.canonicalLocation(activeFileView.activeLocation))), action(
                 "compareFolders", qsTr("Compare folders"), "view_column", [],

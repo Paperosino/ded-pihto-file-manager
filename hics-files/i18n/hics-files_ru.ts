@@ -1510,6 +1510,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Disk usage</source>
+            <translation>Занятое место</translation>
+        </message>
+        <message>
             <source>Find exact duplicates</source>
             <translation>Найти точные дубликаты</translation>
         </message>
@@ -9494,6 +9498,89 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Compare contents</source>
             <translation>Сверить содержимое</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
+        <name>DiskUsage</name>
+        <message>
+            <source>Disk usage</source>
+            <translation>Занятое место</translation>
+        </message>
+        <message>
+            <source>Cannot scan this location</source>
+            <translation>Не удалось проверить эту папку</translation>
+        </message>
+        <message>
+            <source>Scanning…</source>
+            <translation>Подсчёт…</translation>
+        </message>
+        <message>
+            <source>Logical %1 · On disk %2</source>
+            <extracomment>%1 is logical size, %2 is the number of bytes allocated on disk.</extracomment>
+            <translation>Логический размер %1 · На диске %2</translation>
+        </message>
+        <message>
+            <source>Incomplete totals. Some entries could not be measured.</source>
+            <translation>Итог неполный. Размер некоторых объектов неизвестен.</translation>
+        </message>
+        <message>
+            <source>File data only. Hard links count once. Shared blocks may not be freed.</source>
+            <translation>Учтены данные файлов. Жёсткие ссылки считаются один раз. Общие блоки могут остаться на диске.</translation>
+        </message>
+        <message>
+            <source>Parent folder</source>
+            <translation>На уровень выше</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Имя</translation>
+        </message>
+        <message>
+            <source>Logical</source>
+            <translation>Размер</translation>
+        </message>
+        <message>
+            <source>On disk</source>
+            <translation>На диске</translation>
+        </message>
+        <message>
+            <source>%1 · Already counted</source>
+            <extracomment>%1 is the entry name.</extracomment>
+            <translation>%1 · Уже учтено</translation>
+        </message>
+        <message>
+            <source>%1 · Incomplete</source>
+            <extracomment>%1 is the entry name.</extracomment>
+            <translation>%1 · Неполные данные</translation>
+        </message>
+        <message>
+            <source>%1 · Logical %2 · On disk %3</source>
+            <extracomment>%1 is the entry name, %2 its logical size, %3 the allocated size.</extracomment>
+            <translation>%1 · Размер %2 · На диске %3</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Далее</translation>
+        </message>
+        <message>
+            <source>Explore folder</source>
+            <translation>Открыть папку</translation>
+        </message>
+        <message>
+            <source>Show in folder</source>
+            <translation>Показать в папке</translation>
         </message>
         <message>
             <source>Cancel</source>

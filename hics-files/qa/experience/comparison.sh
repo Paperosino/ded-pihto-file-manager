@@ -34,6 +34,15 @@ if [[ ${3:-} == duplicates ]]; then
     printf xyz >"$base/home/different"
     ln "$base/home/size" "$base/home/only-alias"
 fi
+if [[ ${3:-} == usage ]]; then
+    mv "$base/home" "$base/unused"
+    mkdir -p "$base/home/"{closed,deep}
+    truncate -s 64M "$base/home/deep/sparse"
+    head -c 8192 /dev/urandom >"$base/home/real"
+    ln "$base/home/real" "$base/home/deep/alias"
+    chmod 000 "$base/home/closed"
+    trap 'chmod 600 "$base/right/denied"; chmod 700 "$base/home/closed"' EXIT
+fi
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /usr --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \

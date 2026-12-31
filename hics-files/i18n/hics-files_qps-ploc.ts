@@ -1510,6 +1510,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Disk usage</source>
+            <translation>Ĥíĉš Fíĺéš: Đíšķ úšáĝé···</translation>
+        </message>
+        <message>
             <source>Find exact duplicates</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíńđ éẋáĉţ đúṕĺíĉáţéš·······</translation>
         </message>
@@ -9494,6 +9498,89 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Compare contents</source>
             <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕé ĉóńţéńţš·····</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>DiskUsage</name>
+        <message>
+            <source>Disk usage</source>
+            <translation>Ĥíĉš Fíĺéš: Đíšķ úšáĝé···</translation>
+        </message>
+        <message>
+            <source>Cannot scan this location</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ šĉáń ţĥíš ĺóĉáţíóń········</translation>
+        </message>
+        <message>
+            <source>Scanning…</source>
+            <translation>Ĥíĉš Fíĺéš: Šĉáńńíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Logical %1 · On disk %2</source>
+            <extracomment>%1 is logical size, %2 is the number of bytes allocated on disk.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĝíĉáĺ %1 · Óń đíšķ %2········</translation>
+        </message>
+        <message>
+            <source>Incomplete totals. Some entries could not be measured.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńĉómṕĺéţé ţóţáĺš. Šómé éńţŕíéš ĉóúĺđ ńóţ ƀé méášúŕéđ.··················</translation>
+        </message>
+        <message>
+            <source>File data only. Hard links count once. Shared blocks may not be freed.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé đáţá óńĺý. Ĥáŕđ ĺíńķš ĉóúńţ óńĉé. Šĥáŕéđ ƀĺóĉķš máý ńóţ ƀé ƒŕééđ.························</translation>
+        </message>
+        <message>
+            <source>Parent folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáŕéńţ ƒóĺđéŕ····</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Ĥíĉš Fíĺéš: Ńámé·</translation>
+        </message>
+        <message>
+            <source>Logical</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĝíĉáĺ··</translation>
+        </message>
+        <message>
+            <source>On disk</source>
+            <translation>Ĥíĉš Fíĺéš: Óń đíšķ··</translation>
+        </message>
+        <message>
+            <source>%1 · Already counted</source>
+            <extracomment>%1 is the entry name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · Áĺŕéáđý ĉóúńţéđ·······</translation>
+        </message>
+        <message>
+            <source>%1 · Incomplete</source>
+            <extracomment>%1 is the entry name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · Íńĉómṕĺéţé·····</translation>
+        </message>
+        <message>
+            <source>%1 · Logical %2 · On disk %3</source>
+            <extracomment>%1 is the entry name, %2 its logical size, %3 the allocated size.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · Ĺóĝíĉáĺ %2 · Óń đíšķ %3·········</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš··</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ·</translation>
+        </message>
+        <message>
+            <source>Explore folder</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕĺóŕé ƒóĺđéŕ····</translation>
+        </message>
+        <message>
+            <source>Show in folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ íń ƒóĺđéŕ····</translation>
         </message>
         <message>
             <source>Cancel</source>

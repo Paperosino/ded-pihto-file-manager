@@ -1497,6 +1497,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Disk usage</source>
+            <translation>Disk usage</translation>
+        </message>
+        <message>
             <source>Find exact duplicates</source>
             <translation>Find exact duplicates</translation>
         </message>
@@ -9447,6 +9451,89 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Compare contents</source>
             <translation>Compare contents</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>DiskUsage</name>
+        <message>
+            <source>Disk usage</source>
+            <translation>Disk usage</translation>
+        </message>
+        <message>
+            <source>Cannot scan this location</source>
+            <translation>Cannot scan this location</translation>
+        </message>
+        <message>
+            <source>Scanning…</source>
+            <translation>Scanning…</translation>
+        </message>
+        <message>
+            <source>Logical %1 · On disk %2</source>
+            <extracomment>%1 is logical size, %2 is the number of bytes allocated on disk.</extracomment>
+            <translation>Logical %1 · On disk %2</translation>
+        </message>
+        <message>
+            <source>Incomplete totals. Some entries could not be measured.</source>
+            <translation>Incomplete totals. Some entries could not be measured.</translation>
+        </message>
+        <message>
+            <source>File data only. Hard links count once. Shared blocks may not be freed.</source>
+            <translation>File data only. Hard links count once. Shared blocks may not be freed.</translation>
+        </message>
+        <message>
+            <source>Parent folder</source>
+            <translation>Parent folder</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>Logical</source>
+            <translation>Logical</translation>
+        </message>
+        <message>
+            <source>On disk</source>
+            <translation>On disk</translation>
+        </message>
+        <message>
+            <source>%1 · Already counted</source>
+            <extracomment>%1 is the entry name.</extracomment>
+            <translation>%1 · Already counted</translation>
+        </message>
+        <message>
+            <source>%1 · Incomplete</source>
+            <extracomment>%1 is the entry name.</extracomment>
+            <translation>%1 · Incomplete</translation>
+        </message>
+        <message>
+            <source>%1 · Logical %2 · On disk %3</source>
+            <extracomment>%1 is the entry name, %2 its logical size, %3 the allocated size.</extracomment>
+            <translation>%1 · Logical %2 · On disk %3</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>Explore folder</source>
+            <translation>Explore folder</translation>
+        </message>
+        <message>
+            <source>Show in folder</source>
+            <translation>Show in folder</translation>
         </message>
         <message>
             <source>Cancel</source>

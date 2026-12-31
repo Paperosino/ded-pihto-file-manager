@@ -81,4 +81,5 @@
 <file alias="PlacesSidebar.qml">Hics/Files/PlacesSidebar.qml</file>
 <file alias="BookmarkEditor.qml">Hics/Files/BookmarkEditor.qml</file>
 <file alias="CompareFolders.qml">Hics/Files/CompareFolders.qml</file>
+<file alias="DiskUsage.qml">Hics/Files/DiskUsage.qml</file>
 </qresource></RCC>

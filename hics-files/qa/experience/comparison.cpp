@@ -50,6 +50,7 @@ static void run(QQuickWindow *w, QAbstractItemModel *) {
                       rect.center().toPoint());
   };
   w->resize(1024, 720);
+#include "usage.inc"
   if (qgetenv("CHECK_MODE") == "duplicates") {
     auto registry = w->findChild<QObject *>("actionRegistry");
     auto dialog = w->findChild<QObject *>("compareFolders");

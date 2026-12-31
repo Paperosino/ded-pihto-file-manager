@@ -17,6 +17,17 @@ mod qobject {
         #[qinvokable]
         fn duplicates(self: Pin<&mut FolderComparison>, root: &QString);
         #[qinvokable]
+        fn usage(self: Pin<&mut FolderComparison>, root: &QString);
+        #[qinvokable]
+        #[cxx_name = "usagePage"]
+        fn usage_page(
+            self: &FolderComparison,
+            folder: i32,
+            sort: i32,
+            reverse: bool,
+            offset: i32,
+        ) -> QString;
+        #[qinvokable]
         fn cancel(self: Pin<&mut FolderComparison>);
         #[qinvokable]
         fn page(self: &FolderComparison, filter: i32, offset: i32) -> QString;
@@ -29,6 +40,11 @@ use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::OpContext;
 use std::pin::Pin;
 
+enum Mode {
+    Pair(bool),
+    Duplicates,
+    Usage,
+}
 #[derive(Default)]
 pub struct Comparison {
     phase: i32,
@@ -57,12 +73,18 @@ impl qobject::FolderComparison {
         self.update_phase(0);
     }
     fn compare(self: Pin<&mut Self>, left: &QString, right: &QString, bytes: bool) {
-        self.launch(left, right, Some(bytes));
+        self.launch(left, right, Mode::Pair(bytes));
     }
     fn duplicates(self: Pin<&mut Self>, root: &QString) {
-        self.launch(root, root, None);
+        self.launch(root, root, Mode::Duplicates);
     }
-    fn launch(mut self: Pin<&mut Self>, left: &QString, right: &QString, mode: Option<bool>) {
+    fn usage(self: Pin<&mut Self>, root: &QString) {
+        self.launch(root, root, Mode::Usage);
+    }
+    fn usage_page(&self, folder: i32, sort: i32, reverse: bool, offset: i32) -> QString {
+        QString::from(&self.rust().report.usage.page(folder, sort, reverse, offset))
+    }
+    fn launch(mut self: Pin<&mut Self>, left: &QString, right: &QString, mode: Mode) {
         self.as_mut().cancel();
         let parse = |value: &QString| {
             Uri::parse(&value.to_string()).ok().filter(|uri| uri.to_local_path().is_ok())
@@ -80,8 +102,9 @@ impl qobject::FolderComparison {
         self.update_phase(1);
         runtime.spawn(async move {
             let result = match mode {
-                Some(bytes) => plan::compare(a, b, bytes, cx).await,
-                None => plan::duplicates::scan(a, cx).await,
+                Mode::Pair(bytes) => plan::compare(a, b, bytes, cx).await,
+                Mode::Usage => plan::usage::scan(a, cx).await,
+                Mode::Duplicates => plan::duplicates::scan(a, cx).await,
             };
             if token.is_cancelled() {
                 return;
