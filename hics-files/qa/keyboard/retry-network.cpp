@@ -111,6 +111,14 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
         if (!events.open(QIODevice::WriteOnly | QIODevice::Unbuffered)) fail("Connection channel");
         // ProgressFrame keeps its signal handlers until the window is destroyed.
         static ProgressFrame frames[2];
+        bool motion = false;
+        QObject observer;
+        QObject::connect(w, &QQuickWindow::afterAnimating, &observer, [&] {
+            auto *status = item("serverStatus");
+            if (status && flag("busy") && status->property("text").toString() == QStringLiteral("Connecting…")
+                && status->mapToItem(status->parentItem(), QPointF()).y() > status->y())
+                motion = true;
+        });
         for (int attempt = 0; attempt < 2; ++attempt) {
             const char *action = attempt ? "retry" : mode.constData();
             clean();
@@ -143,6 +151,7 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
             if (!stop || stop->property("text").toString() != "Cancel" || !status ||
                 status->property("text").toString() != QStringLiteral("Connecting…"))
                 fail("Lost cancellation control");
+            if (!motion) fail("Missing local connection transition");
             frame.report("davs", action);
             capture(action);
             if (attempt) break;
@@ -154,6 +163,10 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
             }, "cancel connection");
             clean();
             if (mode == "escape") {
+                key(Qt::Key_T, Qt::ControlModifier);
+                wait([&] { return w->property("activeTab").toInt() == 1 &&
+                                   view->hasActiveFocus(); }, "switch before DAV response");
+                clean();
                 click("storageButton");
                 wait([&] { return dialog->property("opened").toBool() && !flag("busy") &&
                                    item("serverAddress"); }, "reopen storage");
@@ -176,6 +189,8 @@ static void exercise(QQuickWindow *w, QQuickItem *view) {
             item("remoteItem-1") || model->property("remote").toString().contains("stale.txt") ||
             !model->property("failure").toString().isEmpty() || flag("waiting"))
             fail("Incorrect retry result");
+        if (mode == "escape" && w->property("activeTab").toInt() != 1)
+            fail("Late response selected original tab");
         capture("listed");
         std::fprintf(stderr, "DAV connection retry complete\n");
         qApp->quit();

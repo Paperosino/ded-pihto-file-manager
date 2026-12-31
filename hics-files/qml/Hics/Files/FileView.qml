@@ -2868,6 +2868,14 @@ FocusScope {
             }
             Label {
                 id: listingText
+                readonly property HM.MotionValue arrival: HM.MotionValue {
+                    profile: HM.MotionProfile.Compact
+                    target: listingProgress.visible ? 1 : 0
+                }
+                Component.onCompleted: root.motionStage.track(arrival)
+                transform: Translate {
+                    y: Theme.spaceXS * (1 - listingText.arrival.value)
+                }
                 objectName: "listingProgressText"
                 anchors.left: listingActivity.visible ? listingActivity.right : parent.left
                 anchors.leftMargin: Theme.spaceS

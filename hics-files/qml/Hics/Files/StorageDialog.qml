@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
 import Hics.Native
+import Hics.Motion 1.0 as HM
 
 Dialog {
     id: dialog
@@ -130,6 +131,8 @@ Dialog {
     }
     function showFor(view) {
         owner = view;
+        if (view?.motionStage)
+            view.motionStage.track(connectionStatus.arrival);
         const model = view.activeDirectoryModel;
         localPath = view.activeLocation;
         localFolder = model.localDestination(localPath);
@@ -1150,6 +1153,15 @@ Dialog {
                 Accessible.ignored: true
             }
             Label {
+                id: connectionStatus
+                readonly property HM.MotionValue arrival: HM.MotionValue {
+                    profile: HM.MotionProfile.Compact
+                    target: connectionStatus.visible && service.busy && !dialog.mountChallenge
+                            && dialog.useNative ? 1 : 0
+                }
+                transform: Translate {
+                    y: connectionStatus.arrival.target ? Theme.spaceXS * (1 - connectionStatus.arrival.value) : 0
+                }
                 objectName: "serverStatus"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
