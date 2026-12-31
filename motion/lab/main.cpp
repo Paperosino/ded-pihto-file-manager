@@ -1,0 +1,30 @@
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QTimer>
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    QQmlApplicationEngine engine;
+    engine.loadFromModule("Hics.MotionLab", "Main");
+    if (engine.rootObjects().isEmpty())
+        return 1;
+    if (app.arguments().contains("--smoke")) {
+        QObject* root = engine.rootObjects().first();
+        QObject* channel = root->findChild<QObject*>("channel");
+        if (!channel)
+            return 2;
+        auto* poll = new QTimer(root);
+        QObject::connect(poll, &QTimer::timeout, root, [root, channel, reversed = false]() mutable {
+            const double x = channel->property("value").toDouble();
+            if (!reversed && x > 0.1 && x < 0.9) {
+                reversed = true;
+                root->setProperty("expanded", false);
+            } else if (reversed && !channel->property("active").toBool()) {
+                QCoreApplication::exit(x == 0 && channel->property("velocity").toDouble() == 0 ? 0 : 3);
+            }
+        });
+        poll->start(10);
+        root->setProperty("expanded", true);
+    }
+    return app.exec();
+}

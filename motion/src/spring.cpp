@@ -1,0 +1,55 @@
+#include <hics/motion/spring.h>
+#include <cmath>
+#include <stdexcept>
+
+namespace hics::motion {
+Spring::Spring(Clock::time_point start, double frequency)
+    : last_(start), frequency_(frequency) {
+    if (!std::isfinite(frequency) || frequency <= 0)
+        throw std::invalid_argument("angular frequency must be finite and positive");
+}
+
+Step Spring::advance(Clock::time_point now) {
+    if (now < last_)
+        return Step::backward;
+    if (!active_) {
+        last_ = now;
+        return Step::idle;
+    }
+    if (last_ == now)
+        return Step::running;
+
+    // Subtract after conversion to avoid overflowing signed tick counts.
+    using Seconds = std::chrono::duration<long double>;
+    const double dt = (Seconds(now.time_since_epoch()) - Seconds(last_.time_since_epoch())).count();
+    const double t = frequency_ * dt;
+    const double decay = std::exp(-t);
+    State next{target_, 0};
+    if (decay > 0) {
+        const double a = state_.value - target_;
+        const double b = state_.velocity + frequency_ * a;
+        next = {target_ + (a + b * dt) * decay, (state_.velocity - b * t) * decay};
+        if (!std::isfinite(next.value) || !std::isfinite(next.velocity))
+            return Step::invalid;
+    }
+    last_ = now;
+    if (std::abs(next.value - target_) <= 0.002 && std::abs(next.velocity) <= 0.02) {
+        state_ = {target_, 0};
+        active_ = false;
+        return Step::settled;
+    }
+    state_ = next;
+    return Step::running;
+}
+
+Step Spring::retarget(Clock::time_point now, double goal) {
+    if (!std::isfinite(goal) || goal < 0 || goal > 1)
+        return Step::invalid;
+    const Step result = advance(now);
+    if (result == Step::invalid || result == Step::backward || goal == target_)
+        return result;
+    target_ = goal;
+    active_ = state_.value != goal || state_.velocity != 0;
+    return active_ ? Step::running : Step::idle;
+}
+} // namespace hics::motion

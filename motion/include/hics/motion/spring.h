@@ -1,0 +1,31 @@
+#pragma once
+
+#include <chrono>
+
+namespace hics::motion {
+using Clock = std::chrono::steady_clock;
+struct State {
+    double value = 0;
+    double velocity = 0;
+};
+enum class Step { idle, running, settled, backward, invalid };
+
+// A caller supplies one shared monotonic time point for a whole frame.
+// This channel represents a dimensionless fraction.
+class Spring {
+public:
+    explicit Spring(Clock::time_point start, double frequency = 25.0);
+    Step advance(Clock::time_point now);
+    Step retarget(Clock::time_point now, double goal);
+    [[nodiscard]] State state() const { return state_; }
+    [[nodiscard]] double target() const { return target_; }
+    [[nodiscard]] bool active() const { return active_; }
+
+private:
+    Clock::time_point last_;
+    double frequency_;
+    State state_;
+    double target_ = 0;
+    bool active_ = false;
+};
+} // namespace hics::motion
