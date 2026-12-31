@@ -37,6 +37,43 @@ def check(condition, message):
         raise ValueError(message)
 
 
+def reject_defect(name, states, broken, predicate):
+    """Run the same oracle on live observations and an isolated faulty double."""
+    check(predicate(*states), "live regression: " + name)
+    check(not predicate(*broken), "undetected fault: " + name)
+    print("detected", name)
+
+
+def controls(scene, events):
+    def at(action):
+        matches = [e["state"] for e in events if e["action"] == action]
+        check(len(matches) == 1, (scene, action))
+        return matches[0]
+
+    if scene == "reverse":
+        prior, current = at("before Close"), at("Close")
+        check(current["resetV"] == 0, "reset control retained velocity")
+        reject_defect("velocity-reset", (prior, current),
+                      (prior, dict(current, v=current["resetV"])),
+                      lambda a, b: abs(a["v"]) > 1 and abs(a["v"] - b["v"]) < .001)
+    elif scene == "preview":
+        accepted = at("Reply C")
+        for key in ("A", "B"):
+            late = at("Reply " + key)
+            reject_defect("stale-reply-" + key, (accepted, late),
+                          (accepted, dict(late, result=key)),
+                          lambda a, b: a["result"] == b["result"] == b["key"] == "C")
+    elif scene == "layout":
+        sorted_row = at("List + sort")
+        reject_defect("wrong-key", (sorted_row,), (dict(sorted_row, selected="A"),),
+                      lambda row: row["key"] == row["selected"] == "B")
+    elif scene == "menu":
+        prior, current = at("before Enter"), at("Enter")
+        reject_defect("double-action", (prior, current),
+                      (prior, dict(current, calls=current["calls"] + 1)),
+                      lambda a, b: a["calls"] == 0 and b["calls"] == 1 and b["result"] == "C")
+
+
 def verify(root):
     source = root / "input.json"
 
@@ -61,6 +98,7 @@ def verify(root):
         b = run(spec, scene + "-2")
         check(a == b, scene + " diverged")
         events = a["events"]
+        controls(scene, events)
         check([e["ms"] for e in events if e["action"].startswith("before ")]
               == [e["ms"] for e in spec["events"]], scene)
         check([e["input"] for e in events if "input" in e] == spec["events"], scene)
