@@ -40,7 +40,7 @@
   {"id": "F14", "priority": "P0", "status": "met", "sha": "cea366b1c855a5b8524938357484b791396e76f5", "evidence": "bookmark-groups.md"},
   {"id": "G01", "priority": "P0", "status": "met", "sha": "f3351b7da59f30335c2e7844590532daaa157b46", "evidence": "missing-place.md"},
   {"id": "G02", "priority": "P1", "status": "met", "sha": "abc033e9c4ab94ed95b9af775d0a0b531b2e7a3d", "evidence": "places-matches.md"},
-  {"id": "G03", "priority": "P1", "status": "unassessed"},
+  {"id": "G03", "priority": "P1", "status": "met", "sha": "1b906eb9d0a09beee23258ca45ebdf73efa161c1", "evidence": "places-filter-anchor.md"},
   {"id": "G04", "priority": "P1", "status": "met", "sha": "a37ad8215dc47545c887d87579f41c6e4a4ce4a1", "evidence": "bookmark-order.md"},
   {"id": "G05", "priority": "P0", "status": "met", "sha": "cea366b1c855a5b8524938357484b791396e76f5", "evidence": "bookmark-groups.md"},
   {"id": "G06", "priority": "P1", "status": "met", "sha": "1ed329cd3bc8f8d3b216abbc169cbf2352216ae6", "evidence": "bookmark-import.md"},
