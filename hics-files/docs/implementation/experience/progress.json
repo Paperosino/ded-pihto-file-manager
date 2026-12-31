@@ -125,7 +125,7 @@
   {"id": "HM-RUN-006", "priority": "P0", "status": "met", "sha": "e48aa6d2165c5164f3a87026be1fe46eee388110", "evidence": "motion-group.md"},
   {"id": "HM-RUN-007", "priority": "P0", "status": "met", "sha": "c04b88ccd30fe6c00fa104b5e138deb86ff34fcc", "evidence": "motion-reentry.md"},
   {"id": "HM-RUN-008", "priority": "P0", "status": "met", "sha": "e3cfc565f525a184ef244e6e1fe22c08c6aae7f5", "evidence": "motion-lifetime.md"},
-  {"id": "HM-RUN-009", "priority": "P0", "status": "unassessed"},
+  {"id": "HM-RUN-009", "priority": "P0", "status": "met", "sha": "758fccfcc472c8086037353a0901817e70171d4a", "evidence": "motion-priority.md"},
   {"id": "HM-RUN-010", "priority": "P0", "status": "unassessed"},
   {"id": "HM-DYN-001", "priority": "P0", "status": "unassessed"},
   {"id": "HM-DYN-002", "priority": "P0", "status": "unassessed"},
