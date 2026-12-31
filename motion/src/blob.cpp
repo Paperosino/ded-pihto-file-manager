@@ -17,6 +17,8 @@ QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, 
                      available.y(), available.width(), available.height(), gap, join, corner, width, height})
         if (!std::isfinite(v))
             return empty;
+    if (anchor.isEmpty() || available.isEmpty())
+        return empty;
     anchor = anchor.intersected(available);
     if (anchor.isEmpty() || width <= 0 || height <= 0)
         return empty;
@@ -46,11 +48,13 @@ QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, 
     width = std::min(width, bounds.width());
     const double depth = std::min({join, room / 3, width / 2});
     height = std::min(height, room - depth);
-    const double left = std::clamp(a.center().x() - width / 2, bounds.left(), bounds.right() - width);
+    const double left = std::clamp(a.center().x() - width / 2, bounds.left(), std::max(bounds.left(), bounds.right() - width));
     const double seam = forward ? a.bottom() + gap : a.top() - gap;
     QRectF body(left, forward ? seam + depth : seam - depth - height, width, height);
     const double l = std::max(a.left(), left - depth);
     const double r = std::min(a.right(), left + width + depth);
+    if (r <= l)
+        return empty;
     QRectF neck(l, forward ? seam : seam - depth, r - l, depth);
     QRectF box(std::min(l, left), forward ? seam : body.top(),
                std::max(r, body.right()) - std::min(l, left), height + depth);
@@ -59,14 +63,15 @@ QVariantMap MotionBlobSurface::place(QRectF anchor, QRectF available, int edge, 
             {"box", transpose(box)}, {"corner", std::clamp(corner, 0., std::min(width, height) / 2)}};
 }
 
-void MotionBlobSurface::paint(QPainter *painter) {
-    const int edge = placement_.value("edge").toInt();
+MotionBlobSurface::Paths MotionBlobSurface::paths(const QVariantMap &layout,
+                                                   const QTransform &boxToDevice) {
+    const int edge = layout.value("edge").toInt();
     if (!edge)
-        return;
-    const auto box = placement_.value("box").toRectF();
-    const auto body = placement_.value("body").toRectF().translated(-box.topLeft());
-    const auto join = placement_.value("join").toRectF().translated(-box.topLeft());
-    const double c = placement_.value("corner").toDouble();
+        return {};
+    const auto box = layout.value("box").toRectF();
+    const auto body = layout.value("body").toRectF().translated(-box.topLeft());
+    const auto join = layout.value("join").toRectF().translated(-box.topLeft());
+    const double c = layout.value("corner").toDouble();
     const bool vertical = edge == Qt::TopEdge || edge == Qt::BottomEdge;
     const bool forward = edge == Qt::BottomEdge || edge == Qt::RightEdge;
     const double l = vertical ? body.left() : body.top();
@@ -78,7 +83,7 @@ void MotionBlobSurface::paint(QPainter *painter) {
     constexpr double k = 0.55228474983;
     QPainterPath p;
     p.moveTo(a, 0);
-    const auto contact = placement_.value("contact").toRectF().translated(-box.topLeft());
+    const auto contact = layout.value("contact").toRectF().translated(-box.topLeft());
     const double sign = forward ? 1 : -1;
     const double offset = forward ? 0 : h;
     const QTransform direction = vertical ? QTransform(1,0,0,sign,0,offset)
@@ -92,35 +97,48 @@ void MotionBlobSurface::paint(QPainter *painter) {
         outline.lineTo(button.right(),0);
         // Align the overlap with a device pixel boundary. Keep the
         // button's interior transparent so its label remains untouched.
-        const auto transform = direction * QTransform::fromTranslate(
-            box.x()-x(),box.y()-y()) * painter->deviceTransform();
+        const auto transform = direction * boxToDevice;
         const auto origin = transform.map(QPointF(a,-0.5));
         const auto snapped = transform.inverted().map(QPointF(qRound(origin.x()),qRound(origin.y())));
-        p.lineTo(a,snapped.y());
-        p.lineTo(b,snapped.y());
+        const double y = std::clamp(snapped.y(), button.top(), 0.);
+        p.lineTo(a,y);
+        p.lineTo(b,y);
     }
+    // A broad support may leave different overhangs at either edge.
+    // Use a circular fillet per side, then continue along the straight wall.
+    const double leftRadius = std::clamp(l-a, 0., d);
+    const double rightRadius = std::clamp(b-r, 0., d);
     const auto finish = [&](QPainterPath &p) {
         p.lineTo(b, 0);
         if (b >= r)
-            p.cubicTo(b - (b-r)*k, 0, r, d*(1-k), r, d);
+            p.cubicTo(b - (b-r)*k, 0, r, rightRadius*(1-k), r, rightRadius);
         else
             p.cubicTo(b, d*k, r, d*(1-k), r, d);
         p.lineTo(r, h-c);
         p.cubicTo(r, h-c+k*c, r-c+k*c, h, r-c, h);
         p.lineTo(l+c, h);
         p.cubicTo(l+c-k*c, h, l, h-c+k*c, l, h-c);
-        p.lineTo(l, d);
+        p.lineTo(l, a <= l ? leftRadius : d);
         if (a <= l)
-            p.cubicTo(l, d*(1-k), a+(l-a)*k, 0, a, 0);
+            p.cubicTo(l, leftRadius*(1-k), a+(l-a)*k, 0, a, 0);
         else
             p.cubicTo(l, d*(1-k), a, d*k, a, 0);
         p.closeSubpath();
     };
     finish(p);
     finish(outline);
+    return {direction.map(p), direction.map(outline)};
+}
+
+void MotionBlobSurface::paint(QPainter *painter) {
+    if (!placement_.value("edge").toInt())
+        return;
+    const auto box = placement_.value("box").toRectF();
+    const auto curves = paths(placement_, QTransform::fromTranslate(
+        box.x()-x(),box.y()-y()) * painter->deviceTransform());
     painter->setRenderHint(QPainter::Antialiasing);
     painter->translate(box.topLeft() - position());
-    const auto shape = direction.map(outline);
+    const auto &shape = curves.outline;
     if (shadowRadius_ > 0 && shadowColor_.alpha()) {
         painter->save();
         QPainterPath exterior;
@@ -137,5 +155,5 @@ void MotionBlobSurface::paint(QPainter *painter) {
         }
         painter->restore();
     }
-    painter->fillPath(direction.map(p), color_);
+    painter->fillPath(curves.fill, color_);
 }

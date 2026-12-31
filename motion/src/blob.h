@@ -1,5 +1,6 @@
 #pragma once
 #include <QQuickPaintedItem>
+#include <QPainterPath>
 #include <QtQml/qqmlregistration.h>
 
 class MotionBlobSurface : public QQuickPaintedItem {
@@ -13,6 +14,8 @@ public:
     explicit MotionBlobSurface(QQuickItem *parent = nullptr);
     Q_INVOKABLE QVariantMap place(QRectF anchor, QRectF available, int edge, double gap,
                                   double join, double corner, double width, double height) const;
+    struct Paths { QPainterPath fill, outline; };
+    static Paths paths(const QVariantMap &layout, const QTransform &boxToDevice);
     void paint(QPainter *painter) override;
 signals:
     void placementChanged();
