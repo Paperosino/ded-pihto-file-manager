@@ -46,7 +46,7 @@ def inspect(rows, mode, diagnostic):
             if float(row["extent"]) != 512:
                 raise ValueError("wrong endpoint")
             done = True
-        elif done or mode == "Off":
+        elif done or mode in ("Reduced", "Off"):
             raise ValueError("unexpected transition")
         elif last_width < float(row["extent"]) < 512:
             last_width = float(row["extent"])
@@ -63,15 +63,18 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--diagnostic", action="store_true")
     group.add_argument("--rehearse", action="store_true")
+    parser.add_argument("--reduced", action="store_true")
     parser.add_argument("--cold", choices=["Full", "Off"])
     args = parser.parse_args()
+    if args.reduced and args.cold:
+        parser.error("Reduced comparison must be separate")
     if args.rehearse and args.cold:
         parser.error("cold launch must be separate")
     args.diagnostic |= args.rehearse
     args.out.mkdir(exist_ok=False)
     exe = args.sample.resolve()
     digest = hashlib.sha256(exe.read_bytes()).hexdigest()
-    info = {"rehearsal": args.rehearse, "cold": args.cold, "diagnostic": args.diagnostic, "sha256": digest, "platform": os.getenv("QT_QPA_PLATFORM")}
+    info = {"reduced": args.reduced, "rehearsal": args.rehearse, "cold": args.cold, "diagnostic": args.diagnostic, "sha256": digest, "platform": os.getenv("QT_QPA_PLATFORM")}
     (args.out / "environment.json").write_text(json.dumps(info))
 
     def capture(name, mode):
@@ -86,6 +89,15 @@ def main():
 
     if args.cold:
         capture("cold", args.cold)
+        return
+
+    if args.reduced:
+        for i in range(5):
+            capture(f"warm-{i}", "Reduced")
+        count = sum(capture(f"control-{i:02}", "Reduced") for i in range(30))
+        if count < 1000 or hashlib.sha256(exe.read_bytes()).hexdigest() != digest:
+            raise ValueError("invalid Reduced series")
+        (args.out / "counts.json").write_text(json.dumps({"Reduced": count}))
         return
 
     modes = ["Full", "Off"]

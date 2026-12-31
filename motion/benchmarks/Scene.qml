@@ -5,9 +5,12 @@ import Hics.Motion 1.0
 
 MeasuredWindow {
     id: scene
-    required property bool off
+    required property string mode
     property int tick: 0
-    readonly property real extent: flight.windowRect.width
+    readonly property bool targetApplied: flight.expanded && !flight.sourceVisible
+        && (flight.targetVisible || (flight.running && !flight.fading))
+    readonly property real extent: flight.sourceVisible ? thumb.width
+        : flight.targetVisible ? editor.width : flight.windowRect.width
     readonly property bool settled: flight.targetVisible
     width: 960
     height: 540
@@ -17,7 +20,7 @@ MeasuredWindow {
         id: stage
         objectName: "stage"
         anchors.fill: parent
-        policy: scene.off ? MotionPolicy.Off : MotionPolicy.Full
+        policy: scene.mode === "Off" ? MotionPolicy.Off : scene.mode === "Reduced" ? MotionPolicy.Reduced : MotionPolicy.Full
         z: 2
     }
     Grid {

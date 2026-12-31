@@ -65,3 +65,28 @@ without subtracting it. Percentiles use nearest ranks on pooled post-warmup
 observations. The CPU count can differ from distinct submitted positions.
 A zero delta on an idle callback remains in the population and is counted
 explicitly. Negative deltas and zero-duration active updates fail the audit.
+
+### HM-PRF-003 — command response
+
+Use one build in the same Wayland session for both parts. Add
+`--rehearse` to all three commands for non-reference diagnostics.
+
+```sh
+export QT_QPA_PLATFORM=wayland QSG_RENDER_LOOP=threaded QSG_RHI_BACKEND=opengl QSG_INFO=1
+python3 -B benchmarks/run.py build/sample results/pairs
+python3 -B benchmarks/run.py build/sample results/reduced --reduced
+python3 -B benchmarks/response.py results
+```
+
+Create results first. Reduced has five independent warmups and 30 runs,
+outside the alternating pairs. Full and Off use the 30 original pairs.
+Tail coverage runs do not affect the response percentile.
+Input starts just before command dispatch. Model time follows the synchronous
+check that the morph switched from source to a running path or the endpoint.
+Each log must confirm that change in the same callback. The first submitted
+frame with a width different from the visible 92 px source supplies the end.
+Repeated initial frames and the moving control dot do not qualify.
+Raw times include Qt synchronization and render signals. Render intervals
+measure CPU-side elapsed time between signals, not GPU completion.
+The nearest-rank p95 budget applies to total input-to-submit, in units of
+the measured refresh period. Do not add independent percentiles.

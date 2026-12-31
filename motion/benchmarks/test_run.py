@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from audit import audit
 from cpu import samples, summary
+from response import first_change, summarize
 from run import inspect
 
 
@@ -14,6 +15,32 @@ def trace(mode):
                  settled=str(int(i >= (1 if mode == "Off" else 4))),
                  extent=str(512 if i >= (1 if mode == "Off" else 4) else 92 + i))
             for i in range(81)]
+
+
+class Response(unittest.TestCase):
+    def test_change(self):
+        rows = trace("Full")
+        marker = ["target_applied=Full,11,12"]
+        rows[1]["extent"] = "92"
+        rows[2].update(sync="21", render_begin="24", render_end="26")
+        parts = first_change(rows, marker, "Full")
+        self.assertEqual(parts, dict(input_model=1, model_sync=9, sync_render=3,
+                                    render=2, render_submit=4, model_submit=18, total=19))
+        for bad in ([], marker*2, ["target_applied=Off,11,12"]):
+            with self.assertRaises(ValueError):
+                first_change(rows, bad, "Full")
+        for change in (dict(sync="10"), dict(render_end="31"), dict(extent="0")):
+            with self.assertRaises(ValueError):
+                first_change(rows[:2]+[dict(rows[2], **change)], marker, "Full")
+        with self.assertRaises(ValueError):
+            first_change(rows[:2], marker, "Full")
+
+    def test_budget(self):
+        values = [dict(total=20_000_000)]*29 + [dict(total=50_000_000)]
+        self.assertTrue(summarize(values, 100)["within_budget"])
+        self.assertFalse(summarize(values, 144)["within_budget"])
+        with self.assertRaises(ValueError):
+            summarize(values[:-1], 60)
 
 
 class Cpu(unittest.TestCase):

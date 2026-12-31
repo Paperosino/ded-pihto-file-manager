@@ -65,6 +65,9 @@ struct Frame {
     int tick;
     bool settled;
     double width;
+    qint64 sync;
+    qint64 renderBegin;
+    qint64 renderEnd;
     qint64 submitted;
 };
 
@@ -72,7 +75,7 @@ int main(int argc, char **argv) {
     const auto start = stamp();
     QGuiApplication app(argc, argv);
     fprintf(stderr, "platform=%s\n", qPrintable(app.platformName()));
-    if (argc != 2 || (app.arguments()[1] != "Full" && app.arguments()[1] != "Off"))
+    if (argc != 2 || (app.arguments()[1] != "Full" && app.arguments()[1] != "Off" && app.arguments()[1] != "Reduced"))
         return 2;
     QList<Frame> frames;
     frames.reserve(100);
@@ -81,7 +84,7 @@ int main(int argc, char **argv) {
     qmlRegisterType<MeasuredWindow>("Motion.Bench", 1, 0, "MeasuredWindow");
     QQmlApplicationEngine engine;
     engine.addImportPath(MOTION_IMPORTS);
-    engine.setInitialProperties({{"off", app.arguments()[1] == "Off"}});
+    engine.setInitialProperties({{"mode", app.arguments()[1]}});
     engine.load(QUrl::fromLocalFile(app.applicationDirPath() + "/Scene.qml"));
     if (engine.rootObjects().isEmpty())
         return 3;
@@ -97,10 +100,19 @@ int main(int argc, char **argv) {
             ++visible;
     if (visible != 32) return 7;
     fprintf(stderr, "cpu_scope=gui-afterAnimating-v1 tiles=%d qt=%s\n", visible, qVersion());
+    if (w->property("targetApplied").toBool() || w->property("extent").toDouble() != 92)
+        return 8;
     w->observe(stage);
     QObject::connect(w, &QQuickWindow::beforeSynchronizing, w, [&] {
+        const auto sync = stamp();
         current = {w->property("tick").toInt(), w->property("settled").toBool(),
-                   w->property("extent").toDouble(), 0};
+                   w->property("extent").toDouble(), sync, 0, 0, 0};
+    }, Qt::DirectConnection);
+    QObject::connect(w, &QQuickWindow::beforeRendering, w, [&] {
+        current.renderBegin = stamp();
+    }, Qt::DirectConnection);
+    QObject::connect(w, &QQuickWindow::afterRendering, w, [&] {
+        current.renderEnd = stamp();
     }, Qt::DirectConnection);
     QObject::connect(w, &QQuickWindow::frameSwapped, w, [&] {
         Frame sample = current;
@@ -116,21 +128,28 @@ int main(int argc, char **argv) {
             if (!sample.tick)
                 input = stamp();
             w->setProperty("tick", sample.tick + 1);
-            if (!sample.tick)
+            if (!sample.tick) {
+                if (!w->property("targetApplied").toBool()) {
+                    app.exit(9);
+                    return;
+                }
                 model = stamp();
+            }
         }, Qt::QueuedConnection);
     }, Qt::DirectConnection);
     QTimer::singleShot(15000, w, [&] { app.exit(5); });
     w->update();
     const int result = app.exec();
+    if (result || !model) return result ? result : 10;
+    fprintf(stderr, "target_applied=%s,%lld,%lld\n", argv[1], input, model);
     w->report();
     auto screen = w->screen();
     auto size = screen->size() * w->devicePixelRatio();
-    printf("width,height,hz,dpr,start,input,model,tick,settled,extent,submitted\n");
+    printf("width,height,hz,dpr,start,input,model,tick,settled,extent,sync,render_begin,render_end,submitted\n");
     for (const auto &f : frames)
-        printf("%d,%d,%.3f,%.3f,%lld,%lld,%lld,%d,%d,%.6f,%lld\n",
+        printf("%d,%d,%.3f,%.3f,%lld,%lld,%lld,%d,%d,%.6f,%lld,%lld,%lld,%lld\n",
                size.width(), size.height(), screen->refreshRate(), w->devicePixelRatio(),
-               start, input, model, f.tick, f.settled, f.width, f.submitted);
+               start, input, model, f.tick, f.settled, f.width, f.sync, f.renderBegin, f.renderEnd, f.submitted);
     return result;
 }
 
