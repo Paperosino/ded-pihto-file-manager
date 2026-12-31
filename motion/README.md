@@ -1465,3 +1465,29 @@ MotionDiagnostics {
 Стенд запускает отдельные Wayland и D-Bus, вызывает действия через
 QAccessible и записывает фразы Orca в speech.jsonl до звукового синтеза.
 Проверка отклоняет пропуски, повторы и лишние фразы.
+
+### MotionButton
+
+Кнопка на Qt Quick Templates сохраняет штатные события clicked, checked
+и отмену ввода. Пример использования в окне с MotionHost по имени stage:
+
+```qml
+MotionButton {
+    host: stage
+    text: qsTr("Save")
+    available: editor.modified
+    busyText: editor.saving ? qsTr("Saving…") : ""
+    errorText: editor.error
+    errorColor: theme.error
+    focusColor: theme.focus
+    onClicked: editor.save()
+}
+```
+
+Привязывайте доступность к `available`. Прямое присваивание `enabled`
+заменит внутреннюю привязку, которая блокирует ввод при непустом
+`busyText`. Для переключателя задайте `checkable: true`. Подпись,
+ошибка и доступность меняются сразу. MotionValue изменяет только фон.
+Рамка остаётся на фактической границе ввода. Цвет ошибки задаёт приложение
+с учётом обычной и выбранной палитр. Не используйте изменение визуальной
+фазы как сигнал исполнения команды.
