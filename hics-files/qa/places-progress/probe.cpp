@@ -145,7 +145,7 @@ static void exercise(QQuickWindow *w, QObject *places) {
         auto *panel = find("widePlacesSidebar")->findChild<QObject *>("bookmarkEditor");
         require(panel && QMetaObject::invokeMethod(panel, "showFor",
                 Q_ARG(QVariant, QStringLiteral("file:///work/home")), Q_ARG(QVariant, QStringLiteral("home")),
-                Q_ARG(QVariant, QString()), Q_ARG(QVariant, false)), "open draft");
+                Q_ARG(QVariant, QString()), Q_ARG(QVariant, false), Q_ARG(QVariant, QString())), "open draft");
         wait([&] { return find("bookmarkName") && find("bookmarkName")->hasActiveFocus(); }, "editor");
         QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
         for (char c : QByteArray("draft")) QTest::keyClick(w, c);

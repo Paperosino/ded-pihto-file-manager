@@ -5705,6 +5705,8 @@ ApplicationWindow {
                     if (event.accepted && !event.isAutoRepeat)
                         window.activeFileView.focusContent();
                 }
+                serverPoint: window.storageDialogRef?.serverPoint ?? Qt.point(-1, -1)
+                serverOffer: window.storageDialogRef?.serverPinOffer ?? ""
                 objectName: "widePlacesSidebar"
                 visible: !window.narrowPlaces && window.placesVisible
                 enabled: visible && !window.activeFileView.newFolderEditing
@@ -7031,6 +7033,7 @@ ApplicationWindow {
         id: storageLoader
         active: false
         sourceComponent: StorageDialog {
+            pinSidebar: widePlaces.visible ? widePlaces : null
             favorites: placesModel
             pinnedUris: placesModel.pinnedUris
             onNavigate: uri => {

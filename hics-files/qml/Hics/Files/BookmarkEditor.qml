@@ -17,7 +17,14 @@ Dialog {
     readonly property var bindings: JSON.parse(places.entries || "[]").filter(
         row => row.uri === targetUri && row.bookmarkId)
     readonly property var current: bindings.find(row => row.bookmarkId === bookmarkId)
-    readonly property string groupName: current?.section || qsTranslate("PlacesSidebar", "Bookmarks")
+    property string proposedSection: ""
+    readonly property string originalSection: current?.section || proposedSection
+    readonly property string groupName: originalSection === String.fromCharCode(31) + "recent" ? qsTranslate("PlacesSidebar", "Recent")
+        : originalSection === String.fromCharCode(31) + "devices" ? qsTranslate("PlacesSidebar", "Devices")
+        : originalSection === String.fromCharCode(31) + "places" ? qsTranslate("PlacesSidebar", "Locations")
+        : originalSection || qsTranslate("PlacesSidebar", "Bookmarks")
+    readonly property string chosenSection: originalSection.startsWith(String.fromCharCode(31)) && sectionInput.text === groupName
+                                            ? originalSection : sectionInput.text.trim()
     readonly property bool pasteBusy: (bookmarkNamePaste ? bookmarkNamePaste.busy : false) || (
                                           bookmarkSectionPaste ? bookmarkSectionPaste.busy : false)
     readonly property bool pasteFailed: (bookmarkNamePaste ? bookmarkNamePaste.readError.length > 0
@@ -28,17 +35,18 @@ Dialog {
                                                                           false)
     readonly property string accessibleName: title
     signal reveal(string rowId)
-    function showFor(uri, label, id, fresh = false) {
+    function showFor(uri, label, id, fresh = false, proposed = "") {
         if (places.busy)
             return;
         targetUri = uri;
+        proposedSection = proposed;
         bookmarkId = id || "";
         justPinned = fresh;
         details.checked = false;
         scroll.contentItem.contentY = scroll.contentItem.originY;
         name.text = label;
-        sectionInput.text = current?.section || "";
-        problem = id ? "" : places.error;
+        sectionInput.text = originalSection.length ? groupName : "";
+        problem = id || proposed.length ? "" : places.error;
         submitted = false;
         open();
     }
@@ -47,7 +55,7 @@ Dialog {
             return;
         problem = "";
         submitted = true;
-        places.bindBookmark(copy ? "" : bookmarkId, targetUri, name.text, sectionInput.text);
+        places.bindBookmark(copy ? "" : bookmarkId, targetUri, name.text, chosenSection);
     }
     function remove() {
         if (places.busy || !bookmarkId)
@@ -259,7 +267,7 @@ Dialog {
                 ToolbarButton {
                     id: copyBinding
                     onClicked: dialog.submit(true)
-                    visible: !!dialog.current && sectionInput.text.trim() !== (dialog.current?.section || "")
+                    visible: !!dialog.current && dialog.chosenSection !== dialog.originalSection
                     enabled: !dialog.places.busy
                     objectName: "copyBinding"
                     text: qsTr("Also add to group")

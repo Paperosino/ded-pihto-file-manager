@@ -19,7 +19,13 @@ label="Offline"
 order=10
 MARKS
 g++ -shared -fPIC -o "$base/probe.so" "$probe" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for phase in edit restart readonly limit; do
+phases=(edit restart readonly limit)
+if [[ ${3:-} == pin ]]; then
+    phases=(pin recheck)
+    mkdir "$base/home/local"
+    echo sentinel > "$base/home/local/keep"
+fi
+for phase in "${phases[@]}"; do
     if [[ $phase == limit ]]; then
         python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'FILL'
 from pathlib import Path
@@ -46,6 +52,25 @@ if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$phase.log" >&2; then
     exit 1
 fi
 grep "^PASS bookmarks" "$base/$phase.log"
+if [[ $phase == pin || $phase == recheck ]]; then
+    python3 -B - "$base" <<'PINS'
+import sys, tomllib
+from pathlib import Path
+base = Path(sys.argv[1])
+rows = tomllib.loads((base/"config/hics-fm/bookmarks.toml").read_text())["bookmark"]
+expected = [("Offline","file:///work/missing",""),
+            ("local","file:///work/home/local","recent"),
+            ("Remote","sftp://offline.invalid/dir","devices"),
+            ("Share","smb://offline.invalid/share","recent"),
+            ("Other","sftp://offline.invalid/dir","places")]
+actual = [(r["label"],r["uri"],r.get("pin_slot","")) for r in rows]
+if actual != expected:
+    raise SystemExit(repr(actual))
+if (base/"home/local/keep").read_text() != "sentinel\n" or len(list((base/"home").iterdir())) != 1:
+    raise SystemExit("pin changed the file tree")
+PINS
+    continue
+fi
 if [[ $phase == readonly ]]; then
     grep -F "cause=PermissionDenied" "$base/$phase.log"
     chmod 600 "$base/config/hics-fm/bookmarks.lock" "$base/config/hics-fm/bookmarks.toml"

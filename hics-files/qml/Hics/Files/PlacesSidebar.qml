@@ -18,7 +18,9 @@ Rectangle {
     property string filterText: ""
     property string pendingPin: ""
     property string revealId: ""
-    readonly property string draggedFolder: sidebar.Window.window?.draggedFolderUri ?? ""
+    property point serverPoint: Qt.point(-1, -1)
+    property string serverOffer: ""
+    readonly property string draggedFolder: serverOffer || (sidebar.Window.window?.draggedFolderUri ?? "")
     property var sourceRows: []
     property var contextRow: null
     // Drawer must not steal the initiating press before DragHandler activates.
@@ -27,6 +29,8 @@ Rectangle {
     readonly property bool reorderActive: draggedId.length > 0
     property int reorderGeneration: 0
     property string draggedId: ""
+    property Item pinHover: null
+    property string draggedGroup: ""
     property int draggedIndex: -1
     property string draggedLabel: ""
     property string dropLabel: ""
@@ -166,14 +170,25 @@ Rectangle {
         const pinned = anchor && offset >= 0 && offset + anchor.height <= destinations.height;
         const query = filterText.trim().toLocaleLowerCase();
         const desired = [];
+        const emptyTargets = [];
+        const groups = new Map([["bookmarks", []]]);
+        for (const mark of sourceRows.filter(row => row.bookmarkId.length).sort(
+                 (a, b) => a.bookmarkIndex - b.bookmarkIndex)) {
+            const key = groupFor(mark);
+            if (!groups.has(key))
+                groups.set(key, []);
+            const members = groups.get(key);
+            members.push(Object.assign({}, mark, { group: key, bookmarkIndex: members.length }));
+        }
         function appendGroup(group, title, items) {
+            items = items.concat(groups.get(group) || []);
             const hits = items.filter(row => !query.length || labelFor(row).toLocaleLowerCase().includes(
                                                  query) || row.uri.toLocaleLowerCase().includes(
                                                  query));
-            if (!hits.length && !(group === "bookmarks" && draggedFolder.length && !query.length))
+            if (!hits.length && !(draggedFolder.length && !query.length))
                 return;
             if (!query.length)
-                desired.push({
+                (hits.length ? desired : emptyTargets).push({
                                  id: "section/" + group,
                                  group: group,
                                  kind: "section",
@@ -233,21 +248,14 @@ Rectangle {
                            bookmarkIndex: -1
                        });
         appendGroup("places", qsTr("Locations"), locations);
-        const bookmarks = sourceRows.filter(row => row.bookmarkId.length).sort(
-            (a, b) => a.bookmarkIndex - b.bookmarkIndex);
-        const groups = new Map([["", []]]);
-        for (const mark of bookmarks) {
-            const section = mark.section || "";
-            if (!groups.has(section))
-                groups.set(section, []);
-            groups.get(section).push(mark);
-        }
-        for (const [section, items] of groups) {
-            const key = section.length ? "bookmarks/" + section : "bookmarks";
-            appendGroup(key, section || qsTr("Bookmarks"),
-                        items.map(row => Object.assign({}, row, {group: key})));
+        for (const key of groups.keys()) {
+            if (key.startsWith("bookmarks/") || key === "bookmarks")
+                appendGroup(key, key.slice(10) || qsTr("Bookmarks"), []);
         }
         appendTags(desired, query);
+        // Temporary empty targets trail the stable rows. Never move a target
+        // under the cursor just because a folder entered the window.
+        desired.push(...emptyTargets);
         // Remove a collapsed run in place. Moving the surviving suffix first
         // would displace every delegate below the section.
         const wanted = new Set(desired.map(row => row.id));
@@ -317,13 +325,40 @@ Rectangle {
                 === sidebar.ApplicationWindow.contentItem)
             destinations.forceActiveFocus();
     }
-    function addCurrent(uri) {
+    function serverGroupAt(point) {
+        if (!serverOffer || !visible || !enabled || places.busy)
+            return "";
+        const local = destinations.mapFromItem(null, point.x, point.y);
+        if (!destinations.contains(local))
+            return "";
+        const index = destinations.indexAt(local.x + destinations.contentX,
+                                           local.y + destinations.contentY);
+        const row = destinations.itemAtIndex(index);
+        return row?.pinTarget?.enabled && row.pinTarget.contains(
+                   row.pinTarget.mapFromItem(null, point.x, point.y)) ? row.model.group : "";
+    }
+    function groupFor(row) {
+        const section = row?.section || "";
+        if (section.startsWith(String.fromCharCode(31)))
+            return section.slice(1);
+        return section.length ? "bookmarks/" + section : "bookmarks";
+    }
+    function addCurrent(uri, group = "") {
         if (places.busy || !uri.length)
             return;
         editor.returnFocusItem = destinations;
-        const row = sourceRows.find(item => item.uri === uri && item.bookmarkId);
+        const row = sourceRows.find(item => item.uri === uri && item.bookmarkId
+                                    && (!group || groupFor(item) === group));
         if (row) {
             editor.showFor(row.uri, row.label, row.bookmarkId);
+            return;
+        }
+        if (group.length) {
+            const title = places.bookmarkTitle(uri);
+            if (title.length) {
+                const section = group.startsWith("bookmarks") ? group.slice(10) : String.fromCharCode(31) + group;
+                editor.showFor(uri, title, "", false, section);
+            }
             return;
         }
         pendingPin = uri;
@@ -482,8 +517,9 @@ Rectangle {
             sidebar.revealRequested();
             search.clear();
             sidebar.revealId = id;
-            if (sidebar.collapsed("bookmarks"))
-                sidebar.toggle("bookmarks");
+            const group = sidebar.groupFor(sidebar.sourceRows.find(row => row.id === id));
+            if (sidebar.collapsed(group))
+                sidebar.toggle(group);
             else
                 Qt.callLater(sidebar.revealBookmark);
         }
@@ -549,7 +585,13 @@ Rectangle {
     }
     Timer {
         onTriggered: {
-            const point = sidebar.dragPosition.mapToItem(destinations, 0, 0);
+            const point = sidebar.serverOffer ? destinations.mapFromItem(null, sidebar.serverPoint.x,
+                                                                           sidebar.serverPoint.y)
+                        : sidebar.dragPosition && sidebar.draggedId.length
+                        ? sidebar.dragPosition.mapToItem(destinations, 0, 0)
+                        : sidebar.pinHover?.mapToItem(destinations, 0, sidebar.pinHover.drag.y);
+            if (!point || (sidebar.serverOffer && !destinations.contains(point)))
+                return;
             const edge = Theme.space2XL;
             const delta = point.y < edge ? -Theme.spaceM : point.y > destinations.height - edge
                                            ? Theme.spaceM : 0;
@@ -562,7 +604,8 @@ Rectangle {
         }
         interval: 40
         repeat: true
-        running: sidebar.draggedId.length > 0 && sidebar.dragPosition !== null
+        running: (sidebar.draggedId.length > 0 && sidebar.dragPosition !== null)
+                 || !!sidebar.serverOffer || (sidebar.draggedFolder.length > 0 && !!sidebar.pinHover)
     }
     ColumnLayout {
         anchors.fill: parent
@@ -901,6 +944,11 @@ Rectangle {
                 id: destination
                 required property int index
                 required property var model
+                readonly property Item pinTarget: pinDrop
+                readonly property bool pinAllowed: sidebar.draggedFolder.length > 0 && !places.busy
+                                                   && !sidebar.filterText.trim().length
+                                                   && ["devices", "places", "recent", "bookmarks"].includes(
+                                                       model.group.split("/")[0])
                 readonly property bool canExport: destinations.exportable(model)
                 readonly property var record: ({
                                                    id: model.id,
@@ -921,38 +969,90 @@ Rectangle {
                 // Only the internal single-directory offer may pin. Never grant Move.
                 DropArea {
                     id: pinDrop
-                    onEntered: drag => drag.accepted = !!(drag.supportedActions & Qt.CopyAction)
+                    readonly property bool hovering: {
+                        const scroll = destinations.contentY;
+                        const top = destination.y;
+                        return containsDrag || (enabled && !!sidebar.serverOffer && contains(
+                            mapFromItem(null, sidebar.serverPoint.x, sidebar.serverPoint.y)));
+                    }
+                    onContainsDragChanged: {
+                        if (containsDrag)
+                            sidebar.pinHover = pinDrop;
+                        else if (sidebar.pinHover === pinDrop)
+                            sidebar.pinHover = null;
+                    }
+                    onEntered: drag => {
+                        drag.accepted = !!(drag.supportedActions & Qt.CopyAction)
+                                        && !!sidebar.places.bookmarkTitle(sidebar.draggedFolder).length;
+                    }
                     onDropped: drop => {
                         const uri = sidebar.draggedFolder;
                         if (!uri.length || !(drop.supportedActions & Qt.CopyAction))
                             return;
                         drop.accept(Qt.CopyAction);
-                        sidebar.addCurrent(uri);
+                        sidebar.addCurrent(uri, destination.model.group);
                     }
-                    objectName: enabled ? "bookmarkHeaderDrop" : ""
-                    anchors.fill: parent
+                    objectName: enabled ? (button.heading ? (destination.model.group === "bookmarks"
+                                ? "bookmarkHeaderDrop" : "pinHeader-" + destination.model.group)
+                                : "pinGap-" + destination.model.id) : ""
+                    width: parent.width
+                    y: button.heading ? 0 : button.height - Theme.scaled(8)
+                    height: parent.height - y + destinations.spacing
                     z: 5
-                    enabled: destination.model.kind === "section" && destination.model.group === "bookmarks"
-                             && sidebar.draggedFolder.length > 0 && !places.busy
+                    enabled: destination.pinAllowed
                     Rectangle {
-                        anchors.fill: parent
-                        visible: pinDrop.containsDrag
-                        color: "transparent"
-                        border.color: Theme.primary
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width - Theme.spaceS
+                        height: Theme.scaled(3)
+                        visible: pinDrop.enabled && pinDrop.hovering
+                        color: Theme.primary
                         radius: height / 2
+                    }
+                    Rectangle {
+                        readonly property point pos: {
+                            const scroll = destinations.contentY;
+                            return visible && parent ? pinDrop.mapToItem(parent, 0, pinDrop.height)
+                                                     : Qt.point(0, 0);
+                        }
+                        objectName: "pinDropHint"
+                        parent: pinDrop.Overlay.overlay
+                        visible: pinDrop.hovering && pinDrop.enabled
+                        z: 100
+                        x: pos.x + pinDrop.width + Theme.spaceS + width <= (parent?.width || 0)
+                           ? pos.x + pinDrop.width + Theme.spaceS : Math.max(0, pos.x - width - Theme.spaceS)
+                        y: Math.max(0, Math.min(pos.y - height / 2, (parent?.height || 0) - height))
+                        width: Math.min(parent?.width || 0, pinText.implicitWidth + Theme.spaceXL)
+                        height: pinText.height + Theme.spaceM
+                        radius: Theme.radiusSmall
+                        color: Theme.primaryContainer
+                        Label {
+                            id: pinText
+                            anchors.centerIn: parent
+                            width: parent.width - Theme.spaceXL
+                            text: qsTranslate("BookmarkEditor", "Add bookmark")
+                            color: Theme.onPrimaryContainer
+                            wrapMode: Text.Wrap
+                        }
                     }
                 }
                 FileDrop {
+                    onContainsDragChanged: {
+                        if (containsDrag && sidebar.draggedFolder.length)
+                            sidebar.pinHover = this;
+                        else if (sidebar.pinHover === this)
+                            sidebar.pinHover = null;
+                    }
                     objectName: "placeDrop-" + (destination.model.bookmarkId
                                                 || destination.model.id)
-                    anchors.fill: parent
+                    anchors.fill: button
                     z: 4
                     host: sidebar.Window.window
                     ownerView: host?.activeFileView || null
                     folderUri: folder && destination.model.uri.length ? folder.canonicalLocation(
                                                                             destination.model.uri) :
                                                                         ""
-                    enabled: destination.model.kind !== "saved" && destination.model.available && !
+                    enabled: !sidebar.serverOffer && destination.model.kind !== "saved" && destination.model.available && !
                              !folder && folderUri.startsWith(folder.rootLocation()) &&
                              !sidebar.draggedId.length
                 }
@@ -1047,6 +1147,7 @@ Rectangle {
                             destinations.dragExtent = Math.max(destinations.height,
                                                                destinations.contentHeight);
                             sidebar.draggedId = destination.model.bookmarkId;
+                            sidebar.draggedGroup = destination.model.group;
                             sidebar.draggedIndex = destination.model.bookmarkIndex;
                             sidebar.draggedLabel = sidebar.labelFor(destination.record);
                             sidebar.dragPosition = dragPoint;
@@ -1124,6 +1225,7 @@ Rectangle {
                     anchors.fill: parent
                     keys: ["hics-bookmark"]
                     enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
+                             && (!sidebar.draggedId.length || sidebar.draggedGroup === destination.model.group)
                 }
                 ToolbarButton {
                     id: button
@@ -1149,7 +1251,8 @@ Rectangle {
                     }
                     objectName: destination.model.kind === "recent" ? "recentButton" : "place-"
                                                                       + destination.model.id
-                    anchors.fill: parent
+                    width: parent.width
+                    height: implicitHeight
                     text: sidebar.labelFor(destination.record)
                     wrapText: destination.model.kind === "tagStatus" || destination.model.kind === "volume"
                     //: %1 identifies the unavailable item for assistive technology.

@@ -137,6 +137,25 @@ fn decode(bytes: &[u8]) -> io::Result<DocumentMut> {
     }
     Ok(document)
 }
+// System destinations have a distinct TOML namespace. A named user group
+// called "recent" must never become part of the history or shadow its pins.
+fn system_slot(key: &str) -> io::Result<String> {
+    match key {
+        "recent" | "places" | "devices" => Ok(format!("\x1f{key}")),
+        _ => Err(invalid("invalid bookmark slot")),
+    }
+}
+
+fn write_section(table: &mut Table, section: &str) {
+    table.remove("section");
+    table.remove("pin_slot");
+    if let Some(slot) = section.strip_prefix('\x1f') {
+        table.insert("pin_slot", value(slot));
+    } else if !section.is_empty() {
+        table.insert("section", value(section));
+    }
+}
+
 fn entries(
     document: &DocumentMut,
     check: &dyn Fn() -> io::Result<()>,
@@ -163,9 +182,11 @@ fn entries(
             return Err(invalid("invalid or duplicate bookmark id"));
         }
         let uri = canonical_uri(&field(table, "uri")?)?;
-        let section = match table.get("section") {
-            Some(_) => label(&field(table, "section")?)?.to_owned(),
-            None => String::new(),
+        let section = match (table.get("section"), table.get("pin_slot")) {
+            (Some(_), None) => label(&field(table, "section")?)?.to_owned(),
+            (None, Some(_)) => system_slot(&field(table, "pin_slot")?)?,
+            (Some(_), Some(_)) => return Err(invalid("ambiguous bookmark slot")),
+            (None, None) => String::new(),
         };
         if !uris.insert((section.clone(), uri.clone())) {
             return Err(invalid("duplicate bookmark URI"));
@@ -267,7 +288,9 @@ pub(crate) fn change_until(
                     .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))
             };
             let text = checked(&text)?;
-            if !group.trim().is_empty() {
+            if let Some(slot) = group.strip_prefix('\x1f') {
+                section = system_slot(slot)?;
+            } else if !group.trim().is_empty() {
                 section = checked(&group)?;
             }
             let uri = canonical_uri(&uri)?;
@@ -342,9 +365,7 @@ pub(crate) fn change_until(
                 table.insert("uri", value(uri));
                 table.insert("label", value(text));
                 table.insert("icon", value("folder"));
-                if !section.is_empty() {
-                    table.insert("section", value(&section));
-                }
+                write_section(&mut table, &section);
                 order += 10;
                 table.insert("order", value(order));
                 tables.push(table);
@@ -358,11 +379,7 @@ pub(crate) fn change_until(
                 .ok_or_else(|| invalid("bookmark no longer exists"))?;
             table.insert("label", value(label(text)?));
             if matches!(change, Change::Bind { .. }) {
-                if section.is_empty() {
-                    table.remove("section");
-                } else {
-                    table.insert("section", value(section));
-                }
+                write_section(table, &section);
             }
         },
         Change::Remove { id } => {
@@ -373,16 +390,29 @@ pub(crate) fn change_until(
             tables.remove(index);
         },
         Change::Move { id, delta } => {
-            let from = rows
+            let source = rows
                 .iter()
-                .position(|row| row.id == id)
+                .find(|row| row.id == id)
                 .ok_or_else(|| invalid("bookmark no longer exists"))?;
+            let slots: Vec<_> = rows
+                .iter()
+                .enumerate()
+                .filter_map(|(i, row)| (row.section == source.section).then_some(i))
+                .collect();
+            let from = slots
+                .iter()
+                .position(|i| rows[*i].id == id)
+                .ok_or_else(|| invalid("bookmark outside section"))?;
             let to = (i64::try_from(from).map_err(io::Error::other)? + i64::from(delta))
-                .clamp(0, i64::try_from(rows.len().saturating_sub(1)).map_err(io::Error::other)?);
+                .clamp(0, i64::try_from(slots.len().saturating_sub(1)).map_err(io::Error::other)?);
             let to = usize::try_from(to).map_err(io::Error::other)?;
             let mut ids: Vec<_> = rows.iter().map(|row| row.id.clone()).collect();
-            let moved = ids.remove(from);
-            ids.insert(to, moved);
+            let mut group: Vec<_> = slots.iter().map(|i| ids[*i].clone()).collect();
+            let moved = group.remove(from);
+            group.insert(to, moved);
+            for (slot, key) in slots.into_iter().zip(group) {
+                ids[slot] = key;
+            }
             for (index, id) in ids.iter().enumerate() {
                 check()?;
                 if let Some(table) = tables
@@ -536,6 +566,39 @@ mod tests {
         }
         change(&path, add())?;
         assert_eq!(load(&path)?.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn personal_pins_preserve_interleaved_sections_and_reject_credentials() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("bookmarks.toml");
+        let bind = |section: &str, uri: &str| Change::Bind {
+            id: String::new(),
+            uri: uri.into(),
+            label: "Offline".into(),
+            section: section.into(),
+        };
+        let remote = "sftp://offline.invalid/dir";
+        change(&path, bind("\x1frecent", remote))?;
+        change(&path, bind("recent", remote))?;
+        change(&path, bind("\x1frecent", "smb://offline.invalid/share"))?;
+        let before = load(&path)?;
+        change(&path, Change::Move { id: before[2].id.clone(), delta: -1 })?;
+        let after = load(&path)?;
+        assert_eq!(after[0].id, before[2].id);
+        assert_eq!(after[1].id, before[1].id);
+        assert_eq!(after[2].id, before[0].id);
+        let bytes = fs::read(&path)?;
+        for rejected in [
+            bind("\x1frecent", remote),
+            bind("\x1ftags", remote),
+            bind("\x1fnetwork", remote),
+            bind("\x1fplaces", "sftp://user:secret@offline.invalid/dir"),
+        ] {
+            assert!(change(&path, rejected).is_err());
+            assert_eq!(fs::read(&path)?, bytes);
+        }
         Ok(())
     }
 

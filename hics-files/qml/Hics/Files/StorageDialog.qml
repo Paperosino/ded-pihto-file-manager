@@ -8,6 +8,10 @@ import Hics.Motion 1.0 as HM
 
 Dialog {
     id: dialog
+    // The modal overlay owns pointer delivery. Resolve only sidebar pin zones.
+    property PlacesSidebar pinSidebar: null
+    readonly property point serverPoint: serverDrag.last
+    property string serverPinOffer: ""
     property Item owner
     property PlacesModel favorites: null
     property list<string> pinnedUris
@@ -328,6 +332,7 @@ Dialog {
             closeButton.forceActiveFocus();
     }
     onAboutToHide: {
+        serverPinOffer = "";
         ++revealEpoch;
         requestedNames = [];
         highlightedRows = [];
@@ -445,9 +450,11 @@ Dialog {
                 }
             }
             ToolbarButton {
+                id: pinServer
                 readonly property string targetUri: dialog.favorites?.remoteFavorite(
                                                         address.text.trim()) || ""
-                onClicked: dialog.favorites.pinFavorite(targetUri)
+                onClicked: if (!checked && !dialog.serverPinOffer)
+                               dialog.favorites.pinFavorite(targetUri)
                 objectName: "pinServerFavorite"
                 compact: true
                 visible: !!dialog.favorites
@@ -457,6 +464,44 @@ Dialog {
                 text: checked ? qsTranslate("HicsFileManager", "Pinned to Favorites") : qsTranslate(
                                     "HicsFileManager", "Pin to Favorites")
                 symbol: checked ? "bookmark" : "bookmark_add"
+                DragHandler {
+                    id: serverDrag
+                    property point last: Qt.point(0, 0)
+                    property bool released: false
+                    onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
+                                           last = centroid.scenePosition
+                    onGrabChanged: (transition, point) => {
+                        if (transition === PointerDevice.UngrabExclusive && point.state === EventPoint.Released) {
+                            last = point.scenePosition;
+                            released = true;
+                        }
+                    }
+                    onActiveChanged: {
+                        if (active) {
+                            released = false;
+                            dialog.serverPinOffer = pinServer.targetUri;
+                            last = centroid.scenePosition;
+                        } else {
+                            Qt.callLater(() => {
+                                if (active || !dialog.serverPinOffer)
+                                    return;
+                                const uri = dialog.serverPinOffer;
+                                const pane = dialog.pinSidebar;
+                                const group = released && dialog.opened && uri === pinServer.targetUri
+                                              && pane ? pane.serverGroupAt(last) : "";
+                                dialog.serverPinOffer = "";
+                                if (group.length) {
+                                    dialog.close();
+                                    pane.addCurrent(uri, group);
+                                }
+                            });
+                        }
+                    }
+                    onCanceled: dialog.serverPinOffer = ""
+                    target: null
+                    enabled: !!dialog.pinSidebar && !service.busy
+                    acceptedButtons: Qt.LeftButton
+                }
             }
             ToolbarButton {
                 id: connectButton

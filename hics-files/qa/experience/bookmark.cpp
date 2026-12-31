@@ -20,6 +20,7 @@ static void check(bool ok, const char *why) {
     std::exit(1);
   }
 }
+#include "pin-drop.inc"
 static void probe(QQuickWindow *w, QQmlEngine *) {
   auto item = [&](const char *name) {
     auto i = w->findChild<QQuickItem *>(name);
@@ -95,6 +96,7 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
       offline = !obj["available"].toBool() && obj["label"] == "Offline";
   }
   check(offline, "offline bookmark");
+#include "pin-scenarios.inc"
   if (phase == "restart") {
     // Inject only the single-folder source classification. Deliver the drag
     // through the real Qt window and require a copy-only acknowledgement.
@@ -111,6 +113,8 @@ static void probe(QQuickWindow *w, QQmlEngine *) {
           return found;
       return nullptr;
     };
+    check(QMetaObject::invokeMethod(list, "positionViewAtEnd"), "scroll to end");
+    frame();
     auto target = findDrop(findDrop, list);
     if (!target || !rect(list).contains(rect(target).center())) {
       qWarning() << "drop" << target << rect(list) << side->property("draggedFolder") << list->property("count");
