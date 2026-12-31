@@ -16,6 +16,12 @@ mod qobject {
         #[qproperty(QString, snapshot)]
         type SearchModel = super::SearchModelRust;
         #[qinvokable]
+        #[cxx_name = "manageDefinitions"]
+        fn manage_definitions(self: Pin<&mut SearchModel>, request: QString);
+        #[qsignal]
+        #[cxx_name = "definitionsReady"]
+        fn definitions_ready(self: Pin<&mut SearchModel>, result: QString);
+        #[qinvokable]
         #[cxx_name = "saveToPlaces"]
         fn save_to_places(
             self: Pin<&mut SearchModel>,
@@ -98,6 +104,36 @@ impl Drop for SearchModelRust {
 }
 
 impl qobject::SearchModel {
+    fn manage_definitions(mut self: Pin<&mut Self>, request: QString) {
+        if *self.saving() {
+            return;
+        }
+        let (Some(paths), Some(runtime)) =
+            (crate::host_runtime::search_paths(), crate::runtime_handle())
+        else {
+            self.definitions_ready(QString::default());
+            return;
+        };
+        let qt = self.qt_thread();
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().save_token = token.clone();
+        self.set_saving(true);
+        let text = request.to_string();
+        runtime.spawn(async move {
+            let result = tokio::task::spawn_blocking(move || {
+                manage(&paths, &text, &token)
+            }).await.unwrap_or_else(|_| {
+                tracing::error!(target: "hics_files", op_id = "manage_search", "definition worker failed");
+                None
+            });
+            crate::delivery(qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                model.as_mut().set_saving(false);
+                model.definitions_ready(QString::from(result.unwrap_or_default().as_str()));
+            }));
+        });
+    }
+
     fn cancel_save(self: Pin<&mut Self>) {
         self.rust().save_token.cancel();
     }
@@ -463,6 +499,49 @@ impl qobject::SearchModel {
         });
     }
 }
+fn manage(
+    paths: &hics_fm_search::SearchPaths,
+    text: &str,
+    token: &CancellationToken,
+) -> Option<String> {
+    use hics_fm_search::saved::{self, SavedSearch};
+    if text == "list" {
+        return serde_json::to_string(&saved::list(paths).ok()?).ok();
+    }
+    #[derive(serde::Deserialize)]
+    struct Request {
+        action: String,
+        original: SavedSearch,
+        name: String,
+        query: String,
+        path: String,
+        visible: bool,
+    }
+    let req: Request = serde_json::from_str(text).ok()?;
+    let old = &req.original;
+    let replacement = match req.action.as_str() {
+        "remove" => None,
+        "edit" | "duplicate" => Some(SavedSearch {
+            id: if req.action == "duplicate" { definition_id()? } else { old.id.clone() },
+            name: req.name,
+            query: req.query,
+            scope: format!("subtree:{}", req.path),
+            icon: old.icon.clone(),
+            show_in_places: req.visible,
+        }),
+        _ => return None,
+    };
+    saved::edit_until(paths, old, replacement.as_ref(), || token.is_cancelled()).ok()?;
+    // Report publication independently of any subsequent reload.
+    Some("published".into())
+}
+
+fn definition_id() -> Option<String> {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_nanos();
+    Some(format!("query_{}_{stamp}", std::process::id()))
+}
+
 // A saved scope is a local UTF-8 path in searches.toml. Never convert a
 // provider URI or a non-UTF-8 path into a different search via lossy decoding.
 fn save_definition(
@@ -473,13 +552,12 @@ fn save_definition(
     token: &CancellationToken,
 ) -> Option<()> {
     use hics_fm_search::saved::SavedSearch;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     let uri = hics_fm_core::Uri::parse(root).ok()?;
     let path = std::str::from_utf8(crate::model::local_uri_bytes(&uri).ok()?).ok()?;
-    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_nanos();
+
     let row = SavedSearch {
-        id: format!("query_{}_{stamp}", std::process::id()),
+        id: definition_id()?,
         name,
         query,
         scope: format!("subtree:{path}"),

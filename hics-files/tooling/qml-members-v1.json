@@ -1,5 +1,5 @@
 {
-  "version": "1.12.0",
+  "version": "1.13.0",
   "types": {
     "AccessibilityHost": [
       "1 forceLayout() var",
@@ -1799,6 +1799,19 @@
       "base Rectangle",
       "property horizontal bool",
       "property selected bool Required"
+    ],
+    "SmartFolders": [
+      "0 published() var",
+      "1 clearEdit() var",
+      "1 load() var",
+      "1 select(var) var",
+      "1 submit(var) var",
+      "base Dialog",
+      "property backend SearchModel Required",
+      "property definitions var",
+      "property issue string",
+      "property original var",
+      "property removing bool"
     ],
     "StorageDialog": [
       "0 navigate(string) var",

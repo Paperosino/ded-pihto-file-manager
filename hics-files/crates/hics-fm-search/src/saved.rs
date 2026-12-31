@@ -13,7 +13,7 @@ const MAX: u64 = 1024 * 1024;
 type Result<T> = super::Result<T>;
 
 /// Persisted query and display metadata. Scope is an absolute subtree, never a command.
-#[derive(Clone, serde::Serialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SavedSearch {
     /// Stable identifier independent of display name.
     pub id: String,
@@ -255,6 +255,29 @@ pub fn update_until(
     add: Option<&SavedSearch>,
     cancel: impl Fn() -> bool,
 ) -> Result<()> {
+    publish(paths, id, add, None, cancel)
+}
+
+/// Replace, duplicate (new ID) or remove the displayed definition atomically.
+/// # Errors
+/// Reject stale editor state, invalid data, cancellation and persistence failures.
+pub fn edit_until(
+    paths: &super::SearchPaths,
+    displayed: &SavedSearch,
+    replacement: Option<&SavedSearch>,
+    cancel: impl Fn() -> bool,
+) -> Result<()> {
+    let id = replacement.unwrap_or(displayed).id.as_str();
+    publish(paths, id, replacement, Some(displayed), cancel)
+}
+
+fn publish(
+    paths: &super::SearchPaths,
+    id: &str,
+    add: Option<&SavedSearch>,
+    displayed: Option<&SavedSearch>,
+    cancel: impl Fn() -> bool,
+) -> Result<()> {
     crate::checkpoint(&cancel)?;
     let dir = paths.config.join("hics-fm");
     if add.is_some() {
@@ -269,6 +292,9 @@ pub fn update_until(
     let mut doc = load(&dir)?;
     crate::checkpoint(&cancel)?;
     let existing = rows_until(&doc, &cancel)?;
+    if displayed.is_some_and(|row| !existing.contains(row)) {
+        return Err("saved search changed since opening".into());
+    }
     let pos = existing.iter().position(|row| row.id == id);
     let tables = doc
         .entry("search")
@@ -276,6 +302,12 @@ pub fn update_until(
         .as_array_of_tables_mut()
         .ok_or("invalid search table")?;
     match (add, pos) {
+        (Some(row), Some(i)) if displayed.is_some_and(|old| old.id == id) => {
+            let table = tables.get_mut(i).ok_or("missing saved search")?;
+            for (key, field) in &row.table() {
+                table.insert(key, field.clone());
+            }
+        },
         (Some(row), None) if row.id == id => tables.push(row.table()),
         (None, Some(i)) => {
             tables.remove(i);
@@ -304,6 +336,41 @@ pub fn update_until(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn editor_preserves_identity_visibility_and_rejects_stale_writes() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let paths = crate::SearchPaths::new(root.path().join("config"), root.path().join("cache"))?;
+        let first = SavedSearch {
+            id: "original".into(),
+            name: "Original".into(),
+            query: "needle".into(),
+            scope: "subtree:/work".into(),
+            icon: "folder-search".into(),
+            show_in_places: true,
+        };
+        update(&paths, &first.id, Some(&first))?;
+        let hidden = SavedSearch {
+            name: "Private".into(),
+            query: "next".into(),
+            scope: "subtree:/tmp".into(),
+            show_in_places: false,
+            ..first.clone()
+        };
+        edit_until(&paths, &first, Some(&hidden), || false)?;
+        let copy = SavedSearch { id: "copy".into(), ..hidden.clone() };
+        edit_until(&paths, &hidden, Some(&copy), || false)?;
+        assert!(edit_until(&paths, &first, None, || false).is_err(), "stale delete");
+        assert!(edit_until(&paths, &first, Some(&first), || false).is_err(), "stale edit");
+        assert!(edit_until(&paths, &hidden, Some(&copy), || false).is_err(), "duplicate ID");
+        assert!(edit_until(&paths, &hidden, None, || true).is_err(), "cancelled delete");
+        let bad = SavedSearch { scope: "subtree:/../work".into(), ..hidden.clone() };
+        assert!(edit_until(&paths, &hidden, Some(&bad), || false).is_err(), "invalid scope");
+        assert!(list(&paths)? == [hidden.clone(), copy.clone()], "unexpected overwrite");
+        edit_until(&paths, &hidden, None, || false)?;
+        assert!(list(&paths)? == [copy], "independent copy lost");
+        Ok(())
+    }
 
     #[test]
     fn cancelled_saved_search_preserves_definition_until_publish() -> Result<()> {

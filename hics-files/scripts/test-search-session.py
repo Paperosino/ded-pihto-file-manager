@@ -51,6 +51,14 @@ QtObject {
     id: dialog
     property bool visible: false
     property bool opened: false
+    property bool savingHere: false
+    property string saveNotice: ""
+    property var recentIssues: ({})
+    property var opening: null
+    property QtObject saveName: QtObject { property bool shown: false; function clear() {} }
+    property QtObject namePaste: QtObject { function invalidateScope() {} }
+    property QtObject deletion: QtObject { function close() {} }
+    QUERY_BINDINGS
     property var owner
     property string folderUri: ""
     property bool recentMode: false
@@ -125,6 +133,7 @@ QtObject {
         visible = true; opened = true
         OPENED_HANDLER
     }
+    property QtObject definitions: QtObject { property bool visible: true; function close() { visible = false } }
     function close() {
         ABOUT_TO_HIDE_HANDLER
         opened = false; visible = false
@@ -138,6 +147,7 @@ QtObject {
             showFor(first, "same"); debounce.fire()
             scope("file:///fixture/home", "same", "global search")
             close()
+            expect(!definitions.visible, "smart folders closed with parent")
             const previousRuns = search.runs
             showFor(second, "same"); debounce.fire()
             expect(search.runs === previousRuns + 1, "reopened search must actually run a new query")
@@ -180,6 +190,8 @@ QtObject {
     }
 }
 '''
+bindings = source[source.index("    readonly property string queryRoot:"):source.index("    function beginSave()")]
+fixture = fixture.replace("QUERY_BINDINGS", bindings)
 fixture = fixture.replace("OPENED_HANDLER", handler("onOpened"))
 fixture = fixture.replace("ABOUT_TO_HIDE_HANDLER", handler("onAboutToHide"))
 fixture = fixture.replace("CLOSED_HANDLER", handler("onClosed"))
@@ -196,6 +208,6 @@ with tempfile.TemporaryDirectory(prefix="search-session-", dir=scratch) as work:
     if result.returncode or "PASS search-session" not in result.stderr + result.stdout:
         raise SystemExit(result.returncode or 1)
 manager = (a.source / "HicsFileManager.qml").read_text()
-if not re.search(r'action\("search".*?searchDialog\.everywhere = false;?\s*searchDialog\.showFor\(activeFileView, ""\)', manager, re.S):
+if not re.search(r'action\(\s*"search"[^{}]*\["Ctrl\+Shift\+F"\][^{}]*\{\s*searchDialog\.everywhere = false;?\s*searchDialog\.showFor\(activeFileView, ""\)', manager, re.S):
     raise SystemExit("ordinary Ctrl+Shift+F route does not explicitly request the current folder")
 print("PASS ordinary search action scope")

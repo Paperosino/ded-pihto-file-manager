@@ -6527,6 +6527,10 @@ Details: %2</source>
             <source>Access denied. Check the file permissions.</source>
             <translation>Нет доступа. Проверьте права на файл.</translation>
         </message>
+        <message>
+            <source>Smart folders</source>
+            <translation>Умные папки</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>
@@ -8854,6 +8858,70 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Back</source>
             <translation>Назад</translation>
+        </message>
+    </context>
+    <context>
+        <name>SmartFolders</name>
+        <message>
+            <source>Smart folders</source>
+            <translation>Умные папки</translation>
+        </message>
+        <message>
+            <source>No saved searches</source>
+            <translation>Нет сохранённых запросов</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Имя</translation>
+        </message>
+        <message>
+            <source>Search query</source>
+            <translation>Поисковый запрос</translation>
+        </message>
+        <message>
+            <source>Folder (absolute path)</source>
+            <translation>Папка (абсолютный путь)</translation>
+        </message>
+        <message>
+            <source>Show in Places</source>
+            <translation>Показывать в «Местах»</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
+        </message>
+        <message>
+            <source>Save a copy</source>
+            <translation>Сохранить копию</translation>
+        </message>
+        <message>
+            <source>Delete</source>
+            <translation>Удалить</translation>
+        </message>
+        <message>
+            <source>Delete “%1” from saved searches? Files will stay in place.</source>
+            <extracomment>%1 is the saved search name. Only its definition will be removed.</extracomment>
+            <translation>Удалить «%1» из сохранённых запросов? Файлы останутся на месте.</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Reload</source>
+            <translation>Перезагрузить</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Check the fields or reload if saved searches changed.</source>
+            <translation>Проверьте поля или обновите список, если сохранённые запросы изменились.</translation>
         </message>
     </context>
 </TS>

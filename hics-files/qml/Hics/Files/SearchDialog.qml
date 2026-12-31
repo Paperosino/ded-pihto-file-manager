@@ -293,6 +293,7 @@ Dialog {
             search.idle();
     }
     onClosed: {
+        definitions.close();
         branchMode = false;
         recentMode = false;
         everywhere = false;
@@ -604,6 +605,13 @@ Dialog {
                          !input.text.trim() && dialog.queryText.trim() !== "content:" &&
                          !dialog.report.invalidQuery && !dialog.report.failed
                 onClicked: dialog.beginSave()
+            }
+            ToolbarButton {
+                onClicked: definitions.open()
+                objectName: "manageSmartFolders"
+                text: qsTr("Smart folders")
+                symbol: "folder"
+                enabled: !search.saving
             }
         }
         RowLayout {
@@ -1344,5 +1352,10 @@ Dialog {
                 progress.visible = false;
         }
         target: search
+    }
+    SmartFolders {
+        id: definitions
+        onPublished: dialog.placesChanged()
+        backend: search
     }
 }

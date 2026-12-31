@@ -59,6 +59,7 @@ BookmarkEditor 1.0 BookmarkEditor.qml
 
 BatchRenameDialog 1.0 BatchRenameDialog.qml
 SearchDialog 1.0 SearchDialog.qml
+SmartFolders 1.0 SmartFolders.qml
 CommandPalette 1.0 CommandPalette.qml
 CrashReportsDialog 1.0 CrashReportsDialog.qml
 TelemetryDialog 1.0 TelemetryDialog.qml

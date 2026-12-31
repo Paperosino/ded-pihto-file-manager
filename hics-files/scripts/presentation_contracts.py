@@ -118,7 +118,7 @@ def snapshot():
     for key,parts in components.items():
         for obj in objects(parts):
             inspect_object(key, obj, roots)
-    return dict(version="1.12.0",types={name:members(o) for name,o in roots.items()})
+    return dict(version="1.13.0",types={name:members(o) for name,o in roots.items()})
 
 
 def mnemonic(text):

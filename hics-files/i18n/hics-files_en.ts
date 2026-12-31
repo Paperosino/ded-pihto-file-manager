@@ -6488,6 +6488,10 @@ Details: %2</translation>
             <source>Access denied. Check the file permissions.</source>
             <translation>Access denied. Check the file permissions.</translation>
         </message>
+        <message>
+            <source>Smart folders</source>
+            <translation>Smart folders</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>
@@ -8807,6 +8811,70 @@ Changed: %2. Errors: %3.</translation>
         <message>
             <source>Back</source>
             <translation>Back</translation>
+        </message>
+    </context>
+    <context>
+        <name>SmartFolders</name>
+        <message>
+            <source>Smart folders</source>
+            <translation>Smart folders</translation>
+        </message>
+        <message>
+            <source>No saved searches</source>
+            <translation>No saved searches</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>Search query</source>
+            <translation>Search query</translation>
+        </message>
+        <message>
+            <source>Folder (absolute path)</source>
+            <translation>Folder (absolute path)</translation>
+        </message>
+        <message>
+            <source>Show in Places</source>
+            <translation>Show in Places</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>Save a copy</source>
+            <translation>Save a copy</translation>
+        </message>
+        <message>
+            <source>Delete</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>Delete “%1” from saved searches? Files will stay in place.</source>
+            <extracomment>%1 is the saved search name. Only its definition will be removed.</extracomment>
+            <translation>Delete “%1” from saved searches? Files will stay in place.</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Back</translation>
+        </message>
+        <message>
+            <source>Reload</source>
+            <translation>Reload</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Check the fields or reload if saved searches changed.</source>
+            <translation>Check the fields or reload if saved searches changed.</translation>
         </message>
     </context>
 </TS>

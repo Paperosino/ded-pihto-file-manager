@@ -6527,6 +6527,10 @@ Details: %2</source>
             <source>Access denied. Check the file permissions.</source>
             <translation>Ĥíĉš Fíĺéš: Áĉĉéšš đéńíéđ. Ĉĥéĉķ ţĥé ƒíĺé ṕéŕmíššíóńš.··············</translation>
         </message>
+        <message>
+            <source>Smart folders</source>
+            <translation>Ĥíĉš Fíĺéš: Šmáŕţ ƒóĺđéŕš····</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>
@@ -8854,6 +8858,70 @@ Changed: %2. Errors: %3.</source>
         <message>
             <source>Back</source>
             <translation>Ĥíĉš Fíĺéš: Ɓáĉķ·</translation>
+        </message>
+    </context>
+    <context>
+        <name>SmartFolders</name>
+        <message>
+            <source>Smart folders</source>
+            <translation>Ĥíĉš Fíĺéš: Šmáŕţ ƒóĺđéŕš····</translation>
+        </message>
+        <message>
+            <source>No saved searches</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó šáṽéđ šéáŕĉĥéš·····</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Ĥíĉš Fíĺéš: Ńámé·</translation>
+        </message>
+        <message>
+            <source>Search query</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ qúéŕý····</translation>
+        </message>
+        <message>
+            <source>Folder (absolute path)</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ (áƀšóĺúţé ṕáţĥ)·······</translation>
+        </message>
+        <message>
+            <source>Show in Places</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ íń Ṕĺáĉéš····</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
+        </message>
+        <message>
+            <source>Save a copy</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé á ĉóṕý···</translation>
+        </message>
+        <message>
+            <source>Delete</source>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţé··</translation>
+        </message>
+        <message>
+            <source>Delete “%1” from saved searches? Files will stay in place.</source>
+            <extracomment>%1 is the saved search name. Only its definition will be removed.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţé “%1” ƒŕóm šáṽéđ šéáŕĉĥéš? Ƒíĺéš ŵíĺĺ šţáý íń ṕĺáĉé.····················</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķ·</translation>
+        </message>
+        <message>
+            <source>Reload</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĺóáđ··</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Check the fields or reload if saved searches changed.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ƒíéĺđš óŕ ŕéĺóáđ íƒ šáṽéđ šéáŕĉĥéš ĉĥáńĝéđ.··················</translation>
         </message>
     </context>
 </TS>
