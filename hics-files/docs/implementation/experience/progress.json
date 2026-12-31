@@ -53,7 +53,7 @@
   {"id": "A01", "priority": "P0", "status": "met", "sha": "98756b84ad0e5ba131e8abb6194de6f94818bb33", "evidence": "smart-folders.md"},
   {"id": "A02", "priority": "P0", "status": "met", "sha": "29a1391faa6617892f467a6fd5ba803939ea2613", "evidence": "collection.md"},
   {"id": "A03", "priority": "P0", "status": "met", "sha": "5716825fdecae23f8ea3446685089510dfd9fc32", "evidence": "named-workspaces.md"},
-  {"id": "A04", "priority": "P1", "status": "unassessed"},
+  {"id": "A04", "priority": "P1", "status": "met", "sha": "2f0071dd5cd7a5f939efe23897849411569810f7", "evidence": "tab-policy.md"},
   {"id": "A05", "priority": "P1", "status": "unassessed"},
   {"id": "A06", "priority": "P1", "status": "unassessed"},
   {"id": "A07", "priority": "P1", "status": "unassessed"},
