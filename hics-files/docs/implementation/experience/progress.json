@@ -64,7 +64,7 @@
   {"id": "A12", "priority": "P2", "status": "met", "sha": "afd4c7e7a601d8d14a540dc44b057d16be6a4fc2", "evidence": "bookmark-repair.md"},
   {"id": "B01", "priority": "P0", "status": "met", "sha": "a08a0879b443598ae109c12ac5e12e96af9ced85", "evidence": "compare-folders.md"},
   {"id": "B02", "priority": "P0", "status": "met", "sha": "e708a3fe8c37a6690a1f3fc58f393d85c594dcaa", "evidence": "exact-duplicates.md"},
-  {"id": "B03", "priority": "P0", "status": "unassessed"},
+  {"id": "B03", "priority": "P0", "status": "met", "sha": "800623fe6b9c406245fc130b34b5252a4b2d561f", "evidence": "disk-usage.md"},
   {"id": "B04", "priority": "P1", "status": "unassessed"},
   {"id": "B05", "priority": "P2", "status": "unassessed"},
   {"id": "B06", "priority": "P1", "status": "unassessed"},
