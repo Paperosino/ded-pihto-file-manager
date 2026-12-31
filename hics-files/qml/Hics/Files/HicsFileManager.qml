@@ -7189,6 +7189,28 @@ ApplicationWindow {
     }
     BatchUndoBar {
         id: batchUndoBar
+        // A journal offer and a confirmed restore are separate transitions.
+        // Never animate a delegate by its old name or predict the result of Undo.
+        readonly property bool trashOffer: visible && !awaitingUndo && !failure
+                                           && !undone && renameModel.trashUndo && renameModel.canUndo
+        readonly property bool trashReturn: visible && !awaitingUndo && !failure
+                                            && undone && trashRestored > 0 && outcome === "undone"
+        readonly property HM.MotionValue offerMotion: HM.MotionValue {
+            profile: HM.MotionProfile.Compact
+            target: batchUndoBar.trashOffer ? 1 : 0
+        }
+        readonly property HM.MotionValue restoreMotion: HM.MotionValue {
+            profile: HM.MotionProfile.Compact
+            target: batchUndoBar.trashReturn ? 1 : 0
+        }
+        Component.onCompleted: {
+            windowMotionStage.track(offerMotion);
+            windowMotionStage.track(restoreMotion);
+        }
+        transform: Translate {
+            y: batchUndoBar.trashOffer ? Theme.spaceM * (1 - batchUndoBar.offerMotion.value)
+               : batchUndoBar.trashReturn ? -Theme.spaceM * (1 - batchUndoBar.restoreMotion.value) : 0
+        }
         outcome: batchRenameModel.operationReport.outcome || ""
         trashRestored: batchRenameModel.operationReport.trashRestored || 0
         undoKey: window.keysFor("undo", ["Ctrl+Z"])[0] || ""

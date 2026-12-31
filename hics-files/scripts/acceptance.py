@@ -1196,7 +1196,10 @@ def audit_script(stage,text):
                                           "AT-SPI show hidden","AT-SPI hide hidden","AT-SPI filter by name",
                                           "AT-SPI filter case sensitivity","AT-SPI clear filter preserves selection"))])
     elif stage=="script:keyboard-speech":
-        exact_lines(text,["PASS keyboard speech"])
+        markers = [line for line in text.splitlines()
+                   if line.startswith(("PASS motion trash", "PASS keyboard speech"))]
+        require(markers == ["PASS motion trash direct", "PASS motion trash conflict retry",
+                            "PASS keyboard speech"], "expected both trash routes once in order")
     elif stage=="script:keyboard-live":
         exact_lines(text,["PASS REQ-TEST-082 K=15/15 M=15/15 result validation"])
         require(not re.search(r"^(?:FAIL|Traceback)\b",text,re.M),

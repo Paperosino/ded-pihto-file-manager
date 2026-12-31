@@ -35,6 +35,7 @@ enum Stage {
   Done,
   Trashing,
   Trashed,
+  Collision,
   Restoring,
   Restored,
   OpeningTrash,
@@ -136,6 +137,36 @@ static void probe() {
            view->property("selectionCount").toInt() == 2 &&
            model->property("location").toString().endsWith("/work/dest"))
     EXPECT(contents("/work/home") && contents("/work/dest"))
+    auto *bar = w->findChild<QQuickItem *>("batchUndoBar");
+    EXPECT(bar)
+    bool offerFrame = false, returnFrame = false, falseReturn = false;
+    auto sample = [&] {
+      const auto offset =
+          bar->mapToItem(bar->parentItem(), QPointF()).y() - bar->y();
+      if (bar->property("trashOffer").toBool() && offset > 0.01)
+        offerFrame = true;
+      if (bar->property("trashReturn").toBool()) {
+        falseReturn |= stage == Collision || !contents("/work/dest");
+        returnFrame |= offset < -0.01;
+      }
+    };
+    QObject guard;
+    QObject::connect(w, &QQuickWindow::afterAnimating, &guard, sample);
+    auto snapshots = [&] {
+      QStringList result;
+      for (int i = 0; i < model->rowCount(); ++i) {
+        QString snapshot;
+        if (!QMetaObject::invokeMethod(model, "rowSourceSnapshot",
+                                       Q_RETURN_ARG(QString, snapshot),
+                                       Q_ARG(int, i)) ||
+            snapshot.isEmpty())
+          fail("missing model identity");
+        result << snapshot;
+      }
+      result.sort();
+      return result;
+    };
+    const auto originals = snapshots();
     stage = Trashing;
     QTest::keyClick(w, Qt::Key_Delete);
     auto trashCount = [](const QString &subdir) {
@@ -143,11 +174,53 @@ static void probe() {
     };
     EXPECT(stage == Trashed && ready(0) && trashCount("files") == 4 &&
            trashCount("info") == 4)
+    EXPECT(offerFrame && bar->property("trashOffer").toBool())
+    EXPECT(qAbs(bar->mapToItem(bar->parentItem(), QPointF()).y() - bar->y()) <
+           0.01)
+    const bool conflict = qEnvironmentVariableIsSet("HICS_SPEECH_CONFLICT");
+    if (conflict) {
+      stage = Collision;
+      for (const auto *name : {"/work/dest/a", "/work/dest/b"}) {
+        QFile other(name);
+        if (!other.open(QIODevice::WriteOnly | QIODevice::NewOnly) ||
+            other.write("different") != 9)
+          fail("conflict fixture");
+      }
+      ctrl(Qt::Key_R);
+      EXPECT(ready(2))
+      const auto replacements = snapshots();
+      for (const auto &original : originals)
+        if (replacements.contains(original))
+          fail("original row exposed under a replacement name");
+      ctrl(Qt::Key_Z);
+      auto *popup = w->findChild<QObject *>("undoMoveConflict");
+      EXPECT(popup && popup->property("opened").toBool())
+      EXPECT(w->grabWindow().save("/work/conflict.png"))
+      if (falseReturn || bar->property("undone").toBool() ||
+          bar->property("trashRestored").toInt() || trashCount("files") != 4 ||
+          trashCount("info") != 4 || snapshots() != replacements)
+        fail("false restore during conflict");
+      for (const auto *name : {"/work/dest/a", "/work/dest/b"}) {
+        QFile other(name);
+        if (!other.open(QIODevice::ReadOnly) ||
+            other.readAll() != "different" || !other.remove())
+          fail("replacement overwritten");
+      }
+      QTest::keyClick(w, Qt::Key_Escape);
+      EXPECT(!popup->property("visible").toBool() && view->hasActiveFocus())
+      ctrl(Qt::Key_R);
+      EXPECT(ready(0))
+    }
     stage = Restoring;
     ctrl(Qt::Key_Z);
     EXPECT(stage == Restored && ready(2))
     EXPECT(contents("/work/home") && contents("/work/dest"))
     EXPECT(trashCount("files") == 2 && trashCount("info") == 2)
+    EXPECT(returnFrame && bar->property("trashReturn").toBool() && !falseReturn)
+    EXPECT(qAbs(bar->mapToItem(bar->parentItem(), QPointF()).y() - bar->y()) <
+           0.01)
+    fprintf(stderr, "PASS motion trash %s\n",
+            conflict ? "conflict retry" : "direct");
     stage = OpeningTrash;
     auto *sidebar = w->findChild<QQuickItem *>("widePlacesSidebar");
     EXPECT(sidebar && sidebar->isVisible())
@@ -158,7 +231,8 @@ static void probe() {
       auto *row = places->property("currentItem").value<QQuickItem *>();
       return row && row->findChild<QQuickItem *>("place-trash/action");
     };
-    for (int i = 0; i < places->property("count").toInt() && !currentPlace(); ++i)
+    for (int i = 0; i < places->property("count").toInt() && !currentPlace();
+         ++i)
       QTest::keyClick(w, Qt::Key_Down);
     EXPECT(currentPlace())
     QTest::keyClick(w, Qt::Key_Return);
