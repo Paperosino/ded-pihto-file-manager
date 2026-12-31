@@ -10,7 +10,7 @@ bash qa/keyboard/side-preview.sh "$1" "$2/side-preview" | tee "$2/side-preview.l
 bash qa/keyboard/side-preview.sh "$1" "$2/preview-context" context | tee "$2/preview-context.log"
 bash qa/keyboard/preview.sh "$1" "$2/navigation" navigation
 bash qa/keyboard/copy-pause-f5.sh "$1" "$2/operation-center" center
-for mode in tabs-motion search-motion views-motion menu-motion folder-motion motion history history-columns commands; do
+for mode in dialog-motion tabs-motion search-motion views-motion menu-motion folder-motion motion history history-columns commands; do
     bash qa/keyboard/preview.sh "$1" "$2/$mode" "$mode"
 done
 bash qa/keyboard/surfaces.sh "$1" "$2/bookmarks" bookmarks

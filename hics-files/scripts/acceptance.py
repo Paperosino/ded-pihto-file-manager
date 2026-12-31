@@ -687,6 +687,7 @@ def audit_script(stage,text):
                           "PASS keyboard SelectFolder archive and nested directory",
                           "PASS split Ctrl+Alt+E, Shift+F6/F6, independent back and forward, retained active pane after reopening",
                           "PASS operation center isolated tickets conflict failure retry and pause",
+                          "PASS dialog motion menus properties ACL batch nested Escape focus",
                           "PASS tabs motion open cancel drag reorder close restore",
                           "PASS search motion filters results clear queued close reopen",
                           "PASS views motion five projections sorting zoom focus",

@@ -4152,6 +4152,30 @@ ApplicationWindow {
         z: quickView.z + 1
         policy: Motion.reduced ? HM.MotionPolicy.Off : HM.MotionPolicy.Full
     }
+    // Qt owns modal stacking, focus and exit. Each layer has its own channel
+    // so closing the permissions editor never replays the parent entrance.
+    component DialogArrival: Binding {
+        id: arrival
+        required property Dialog surface
+        readonly property HM.MotionValue progress: HM.MotionValue {
+            profile: HM.MotionProfile.Compact
+            target: arrival.surface?.visible ? 1 : 0
+        }
+        Component.onCompleted: windowMotionStage.track(progress)
+        target: surface
+        property: "scale"
+        when: !!surface && surface.visible
+        value: 0.975 + 0.025 * progress.value
+    }
+    DialogArrival {
+        surface: properties
+    }
+    DialogArrival {
+        surface: properties.aclDialog
+    }
+    DialogArrival {
+        surface: window.batchRenameDialog
+    }
     QuickView {
         id: quickView
         motionStage: windowMotionStage
