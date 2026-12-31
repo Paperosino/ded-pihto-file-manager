@@ -2187,17 +2187,26 @@ ApplicationWindow {
                     visible: address.text !== folder.location
                 }
             }
-            Flow {
-                readonly property real fullRowWidth: {
-                    let total = 0;
-                    let visibleItems = 0;
-                    for (const item of children) {
-                        if (!item.visible)
-                            continue;
-                        total += item.implicitWidth;
-                        ++visibleItems;
+            Row {
+                id: actionStrip
+                // Measure all eligible buttons, even those currently represented in More.
+                // Never use visible as an input to its own width policy.
+                readonly property var commands: Array.from(children).filter(c => c !== moreActions && c.inContext !== false)
+                readonly property real fullRowWidth: commands.reduce((w,c) => w + c.implicitWidth + spacing, -spacing)
+                readonly property var overflow: {
+                    let needed = fullRowWidth
+                    const hidden = []
+                    if (needed > width) {
+                        needed += moreActions.implicitWidth + spacing
+                        const candidates = commands.filter(c => c.collapseOrder !== undefined)
+                                                   .sort((a,b) => a.collapseOrder - b.collapseOrder)
+                        for (const command of candidates) {
+                            hidden.push(command)
+                            needed -= command.implicitWidth + spacing
+                            if (needed <= width) break
+                        }
                     }
-                    return total + Math.max(0, visibleItems - 1) * spacing;
+                    return commands.filter(c => hidden.includes(c))
                 }
                 objectName: "actionToolbar"
                 Layout.fillWidth: true
@@ -2998,24 +3007,32 @@ ApplicationWindow {
                         }
                     }
                 }
-                ToolbarButton {
+                component StripCommand: ToolbarButton {
+                    required property int collapseOrder
+                    property bool inContext: true
+                    visible: inContext && !actionStrip.overflow.includes(this)
+                }
+                StripCommand {
                     onClicked: registry.dispatch("copy")
+                    collapseOrder: activeFileView.selectionCount > 0 ? 11 : -2
                     objectName: "copyFilesButton"
                     text: qsTr("Copy")
                     symbol: "content_copy"
                     compact: true
                     enabled: activeFileView.selectionCount > 0 && !folder.busy
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: registry.dispatch("copyTo")
+                    collapseOrder: 2
                     objectName: "copyToButton"
                     text: qsTr("Copy to…")
                     symbol: "file_copy"
                     compact: true
                     enabled: activeFileView.selectionCount > 0 && !folder.busy
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: window.pasteFiles(window.activeFileView)
+                    collapseOrder: window.canPasteFiles ? 10 : -1
                     objectName: "pasteFilesButton"
                     text: qsTr("Paste")
                     symbol: "content_paste"
@@ -3023,8 +3040,9 @@ ApplicationWindow {
                     enabled: !folder.volumeReadOnly && window.canPasteFiles && !folder.busy &&
                              !folder.trashing
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: window.showMoveDialog()
+                    collapseOrder: 3
                     objectName: "moveToButton"
                     text: qsTr("Move to…")
                     symbol: "drive_file_move"
@@ -3032,8 +3050,9 @@ ApplicationWindow {
                     enabled: !folder.volumeReadOnly && activeFileView.selectionCount > 0 &&
                              !folder.busy && !folder.trashing
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: registry.dispatch("rename")
+                    collapseOrder: 8
                     objectName: "renameButton"
                     text: qsTr("Rename")
                     symbol: "edit"
@@ -3041,40 +3060,45 @@ ApplicationWindow {
                     enabled: !folder.volumeReadOnly && !folder.busy && !folder.creatingDirectory
                              && activeFileView.selectionCount > 0
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: registry.dispatch("newFolder")
+                    collapseOrder: 12
                     objectName: "newFolderButton"
                     text: qsTr("Create folder")
                     symbol: "create_new_folder"
                     compact: true
                     enabled: !folder.volumeReadOnly && !folder.busy && !folder.creatingDirectory
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: registry.dispatch("newFile")
+                    collapseOrder: 1
                     objectName: "newFileButton"
                     text: qsTr("Create file")
                     symbol: "note_add"
                     compact: true
                     enabled: !folder.volumeReadOnly && !folder.busy && !folder.creatingDirectory
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: registry.dispatch("search")
+                    collapseOrder: 13
                     objectName: "globalSearchButton"
                     text: qsTr("Find in subfolders")
                     symbol: "search"
                     compact: true
                     enabled: !window.anyModalOpen && !activeFileView.newFolderEditing
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: filterBar.open()
+                    collapseOrder: 4
                     checked: filterBar.visible
                     objectName: "filterButton"
                     text: qsTr("Filter this folder")
                     symbol: "filter_alt"
                     compact: true
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: registry.dispatch("split")
+                    collapseOrder: 7
                     objectName: "splitPanelButton"
                     text: window.splitOpen ?
                               //: %1 identifies the affected pane.
@@ -3091,8 +3115,9 @@ ApplicationWindow {
                     compact: true
                     checked: window.splitOpen
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: window.sendToOtherPanel()
+                    collapseOrder: 6
                     objectName: "copyToOtherPanelButton"
                     //: %1 identifies the affected pane.
                     text: qsTr("Copy to other panel: %1").arg(window.otherFileView
@@ -3100,15 +3125,16 @@ ApplicationWindow {
                                                                 "")
                     symbol: "file_copy"
                     compact: true
-                    visible: window.splitOpen
+                    inContext: window.splitOpen
                     enabled: activeFileView.selectionCount > 0 && !folder.busy
                              && window.otherFileView &&
                              !window.otherFileView.activeDirectoryModel.busy
                              && window.otherFileView.activeDirectoryModel.location.length > 0 &&
                              !window.anyModalOpen
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: window.showProperties()
+                    collapseOrder: 5
                     objectName: "propertiesButton"
                     text: qsTr("Properties")
                     symbol: "info"
@@ -3196,18 +3222,56 @@ ApplicationWindow {
                         }
                     }
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: recoveryDialog.open()
+                    collapseOrder: 0
                     objectName: "recoveryButton"
                     text: qsTr("Operation journal")
                     symbol: "history"
                     compact: true
                 }
-                ToolbarButton {
+                StripCommand {
                     onClicked: registry.dispatch("refresh")
+                    collapseOrder: 9
+                    objectName: "refreshFilesButton"
                     text: qsTr("Refresh")
                     symbol: "refresh"
                     compact: true
+                }
+                ToolbarButton {
+                    id: moreActions
+                    onClicked: moreMenu.popup(moreActions, mirrored ? 0 : width - moreMenu.width, height)
+                    objectName: "toolbarMore"
+                    symbol: "more_horiz"
+                    text: qsTr("More actions")
+                    compact: true
+                    visible: actionStrip.overflow.length > 0
+                    HicsMenu {
+                        id: moreMenu
+                        property ToolbarButton pending: null
+                        onClosed: {
+                            const command = pending
+                            pending = null
+                            if (command && command.enabled && command.inContext) command.clicked()
+                        }
+                        objectName: "toolbarMoreMenu"
+                        Instantiator {
+                            onObjectAdded: (index, item) => moreMenu.insertAction(index, item)
+                            onObjectRemoved: (index, item) => moreMenu.removeAction(item)
+                            model: actionStrip.overflow
+                            delegate: Action {
+                                required property var modelData
+                                onTriggered: {
+                                    moreMenu.pending = modelData
+                                    moreMenu.close()
+                                }
+                                objectName: "more-" + modelData.objectName
+                                text: modelData.text
+                                enabled: modelData.enabled
+                                checked: modelData.checked
+                            }
+                        }
+                    }
                 }
             }
         }

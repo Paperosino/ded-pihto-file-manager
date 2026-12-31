@@ -1518,6 +1518,10 @@ Méŕĝé ĉómƀíńéš áĺĺ ƒóĺđéŕ ṕáíŕš áńđ áđđš óńĺ
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>More actions</source>
+            <translation>Ĥíĉš Fíĺéš: Móŕé áĉţíóńš····</translation>
+        </message>
+        <message>
             <source>SHA-256 checksums</source>
             <translation>Ĥíĉš Fíĺéš: ŠĤÁ-256 ĉĥéĉķšúmš·····</translation>
         </message>

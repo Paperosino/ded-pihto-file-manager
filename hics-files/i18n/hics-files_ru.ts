@@ -1518,6 +1518,10 @@ Merge combines all folder pairs and adds only missing entries. File conflicts, l
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>More actions</source>
+            <translation>Ещё действия</translation>
+        </message>
+        <message>
             <source>SHA-256 checksums</source>
             <translation>Контрольные суммы SHA-256</translation>
         </message>

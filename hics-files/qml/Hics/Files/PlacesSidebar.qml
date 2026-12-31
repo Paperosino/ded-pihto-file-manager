@@ -1840,6 +1840,7 @@ Rectangle {
                                                                       || destination.model.bookmarkId.length
                                                                       > 0) && sidebar.visible
                                                           && sidebar.enabled && !sidebar.places.busy
+                    readonly property bool mutedPlace: destination.model.kind === "xdg" && !destination.model.available
                     readonly property bool heading: destination.model.kind === "section"
                     onBookmarkPressChanged: {
                         if (bookmarkPress)
@@ -1881,14 +1882,14 @@ Rectangle {
                                                                                        "chevron_right") :
                                                                                     "expand_more") :
                                       sidebar.iconFor(destination.record)
-                    trailingSymbol: destination.model.available ? "" : "warning"
+                    trailingSymbol: destination.model.available || mutedPlace ? "" : "warning"
                     checked: destination.model.uri.length > 0 && sidebar.currentUri
                              === destination.model.uri
                     contentItem: RowLayout {
                         spacing: Theme.spaceS
                         MaterialIcon {
                             symbol: button.symbol
-                            color: button.contentColor
+                            color: button.mutedPlace ? Theme.mOnSurfaceVariant : button.contentColor
                         }
                         Rectangle {
                             visible: destination.model.kind === "tag"
@@ -1915,7 +1916,7 @@ Rectangle {
                             verticalAlignment: Text.AlignVCenter
                         }
                         MaterialIcon {
-                            visible: !destination.model.available || destination.model.kind === "volume"
+                            visible: !button.mutedPlace && (!destination.model.available || destination.model.kind === "volume")
                             symbol: destination.model.available ? "folder_open" : "warning"
                             color: Theme.mOnSurfaceVariant
                         }
