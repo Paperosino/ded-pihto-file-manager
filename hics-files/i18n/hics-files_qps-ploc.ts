@@ -5980,6 +5980,10 @@ Details: %2</source>
             <source>Bookmark preview</source>
             <translation>Ĥíĉš Fíĺéš: Ɓóóķmáŕķ ṕŕéṽíéŵ·····</translation>
         </message>
+        <message>
+            <source>Action</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉţíóń··</translation>
+        </message>
     </context>
     <context>
         <name>BookmarkEditor</name>

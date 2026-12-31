@@ -5980,6 +5980,10 @@ Details: %2</source>
             <source>Bookmark preview</source>
             <translation>Предпросмотр закладок</translation>
         </message>
+        <message>
+            <source>Action</source>
+            <translation>Действие</translation>
+        </message>
     </context>
     <context>
         <name>BookmarkEditor</name>

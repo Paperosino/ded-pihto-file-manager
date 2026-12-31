@@ -55,7 +55,35 @@ if [[ ${3:-} == review ]]; then
     printf '%s\n' 'file:///work/home/first First' 'sftp://user:secret@example.com/private Private' > "$base/config/gtk-3.0/bookmarks"
     echo '<xbel><bookmark href="file:///work/home/first"/><bookmark href="file:///work/home/second"><title>Second</title></bookmark></xbel>' > "$base/data/user-places.xbel"
 fi
+if [[ ${3:-} == matches ]]; then
+    phases=(matches-enter matches-tab matches-click matches-change matches-kinds)
+    python3 -B - "$base" <<'MATCH'
+import sys
+from pathlib import Path
+from urllib.parse import quote
+import os
+base = Path(sys.argv[1])
+tagged = base/"home"/"tagged"
+tagged.touch()
+os.setxattr(tagged, "user.xdg.tags", b"ArchiveCategory")
+with (base/"config/hics-fm/bookmarks.toml").open("a") as out:
+    for i, (key, path, title) in enumerate([
+        ("path", "Фото/part", "Иное"),
+        ("prefix", "archive", "Фотоархив"),
+        ("one", "Family/Pics", "Фото"),
+        ("two", "Office/Pics", "Фото"),
+        ("offline", "lost", "Фотоальбом")], 2):
+        if key != "offline":
+            (base/"home"/path).mkdir(parents=True)
+        out.write(f'\n[[bookmark]]\nid="{key}"\nuri="file:///work/home/{quote(path)}"\nlabel="{title}"\norder={i*10}\n')
+MATCH
+fi
 for phase in "${phases[@]}"; do
+    config=/work/config
+    if [[ $phase == matches-* ]]; then
+        cp -R "$base/config" "$base/config-$phase"
+        config=/work/config-$phase
+    fi
     if [[ $phase == limit ]]; then
         python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'FILL'
 from pathlib import Path
@@ -75,13 +103,14 @@ timeout 90 bwrap --die-with-parent --unshare-all --new-session --ro-bind /usr /u
     --ro-bind "$base/probe.so" /probe.so --bind "$base" /work \
     --bind "$base/storage" /var/tmp --bind "$base/storage" /tmp --chdir /work/home \
     /usr/bin/env -i HOME=/work/home XDG_STATE_HOME=/work/state \
-    XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME=/work/config XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
+    XDG_CACHE_HOME=/work/cache XDG_CONFIG_HOME="$config" XDG_DATA_HOME=/work/data XDG_RUNTIME_DIR=/work/run TMPDIR=/work/run \
     PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD=/probe.so BOOKMARK_PHASE="$phase" /app \
     >"$base/$phase.log" 2>&1 || { tail -30 "$base/$phase.log" >&2; exit 1; }
 if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/$phase.log" >&2; then
     exit 1
 fi
 grep "^PASS bookmarks" "$base/$phase.log"
+if [[ $phase == matches-* ]]; then continue; fi
 if [[ $phase == review ]]; then
     python3 -B - "$base/config/hics-fm/bookmarks.toml" <<'VERIFY'
 import sys, tomllib

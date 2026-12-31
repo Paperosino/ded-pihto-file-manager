@@ -16,6 +16,8 @@ Rectangle {
     property string currentLocation: ""
     property Item returnFocusItem
     property string filterText: ""
+    property string rankedQuery: ""
+    property var searchDetails: new Map()
     property string pendingPin: ""
     property string revealId: ""
     property point serverPoint: Qt.point(-1, -1)
@@ -186,6 +188,51 @@ Rectangle {
                 return i;
         return -1;
     }
+    function searchPath(uri) {
+        const path = uri.startsWith("file:///") ? uri.slice(7) : uri;
+        try {
+            return decodeURI(path);
+        } catch (error) {
+            return path;
+        }
+    }
+    function rankMatches(items, query) {
+        const details = new Map();
+        const buckets = [[], [], [], [], []];
+        const names = new Map();
+        for (const row of items) {
+            const name = labelFor(row).toLocaleLowerCase();
+            const rank = !row.uri ? 4 : name === query ? 0 : name.startsWith(query)
+                      ? 1 : name.includes(query) ? 2 : 3;
+            buckets[rank].push(row);
+            if (row.uri)
+                names.set(name, (names.get(name) || 0) + 1);
+        }
+        let index = 0;
+        for (const bucket of buckets) {
+            for (const row of bucket) {
+                let detail = "";
+                if (!row.uri)
+                    detail = qsTr("Action");
+                else if (bucket === buckets[3] || names.get(labelFor(row).toLocaleLowerCase()) > 1) {
+                    const path = searchPath(row.uri);
+                    const end = path.lastIndexOf("/");
+                    detail = Format.displayPath(bucket === buckets[3] || (path.includes("://") && end <= path.indexOf("://") + 2)
+                                                ? path : path.slice(0, end) || "/");
+                }
+                details.set(row.id, detail);
+                items[index++] = row;
+            }
+        }
+        searchDetails = details;
+    }
+    function stepMatch(event, delta) {
+        event.accepted = !search.inputMethodComposing && !!rankedQuery && rows.count > 0;
+        if (event.accepted) {
+            destinations.currentIndex = Math.max(0, Math.min(rows.count - 1, destinations.currentIndex + delta));
+            destinations.positionViewAtIndex(destinations.currentIndex, ListView.Contain);
+        }
+    }
     function reconcile() {
         const focusedId = destinations.currentIndex >= 0 && destinations.currentIndex < rows.count
               ? rows.get(destinations.currentIndex).id : "";
@@ -209,8 +256,8 @@ Rectangle {
         function appendGroup(group, title, items) {
             items = items.concat(groups.get(group) || []);
             const hits = items.filter(row => !query.length || labelFor(row).toLocaleLowerCase().includes(
-                                                 query) || row.uri.toLocaleLowerCase().includes(
-                                                 query));
+                                                 query) || row.uri.toLocaleLowerCase().includes(query)
+                                                 || searchPath(row.uri).toLocaleLowerCase().includes(query));
             if (!hits.length && !(draggedFolder.length && !query.length))
                 return;
             if (!query.length)
@@ -278,6 +325,10 @@ Rectangle {
             if (key.startsWith("bookmarks/") || key === "bookmarks")
                 appendGroup(key, key.slice(10) || qsTr("Bookmarks"), []);
         }
+        if (query)
+            rankMatches(desired, query);
+        else if (searchDetails.size)
+            searchDetails = new Map();
         appendTags(desired, query);
         // Temporary empty targets trail the stable rows. Never move a target
         // under the cursor just because a folder entered the window.
@@ -319,6 +370,13 @@ Rectangle {
         for (let i = 0; i < rows.count; ++i)
             if (rows.get(i).id === focusedId)
                 focused = i;
+        const changed = query !== rankedQuery;
+        rankedQuery = query;
+        if (query && (changed || focused < 0)) {
+            destinations.currentIndex = rows.count ? 0 : -1;
+            destinations.positionViewAtBeginning();
+            return;
+        }
         destinations.currentIndex = focused >= 0 ? focused : Math.min(destinations.currentIndex, rows.count
                                                                       - 1);
         if (pinned && focused >= 0)
@@ -896,11 +954,14 @@ Rectangle {
         TextField {
             id: search
             onAccepted: if (!inputMethodComposing && text.trim() && rows.count)
-                            sidebar.choose(rows.get(0))
+                            sidebar.choose(sidebar.currentRow())
+            Keys.onDownPressed: event => sidebar.stepMatch(event, 1)
+            Keys.onUpPressed: event => sidebar.stepMatch(event, -1)
             Keys.onTabPressed: event => {
                 event.accepted = !inputMethodComposing && rows.count > 0;
                 if (event.accepted) {
-                    destinations.currentIndex = 0;
+                    if (destinations.currentIndex < 0 || !sidebar.rankedQuery)
+                        destinations.currentIndex = 0;
                     destinations.forceActiveFocus(Qt.TabFocusReason);
                 }
             }
@@ -1461,8 +1522,16 @@ Rectangle {
                                                                       + destination.model.id
                     width: parent.width
                     height: implicitHeight
-                    text: sidebar.labelFor(destination.record)
-                    wrapText: destination.model.kind === "tagStatus" || destination.model.kind === "volume"
+                    text: {
+                        const name = sidebar.labelFor(destination.record);
+                        if (!sidebar.rankedQuery)
+                            return name;
+                        const kind = destination.model.kind;
+                        const detail = kind === "tag" || kind === "tagHit" ? qsTr("Folder tags")
+                                     : sidebar.searchDetails.get(destination.model.id);
+                        return detail ? [name, detail].join("\n") : name;
+                    }
+                    wrapText: text.includes("\n") || destination.model.kind === "tagStatus" || destination.model.kind === "volume"
                     //: %1 identifies the unavailable item for assistive technology.
                     toolTipText: !destination.model.uri.length ? text : destination.model.available
                                                                  ? destination.model.uri : qsTr(
@@ -1497,6 +1566,7 @@ Rectangle {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
                             text: button.text
+                            maximumLineCount: sidebar.rankedQuery && button.wrapText ? 3 : 2147483647
                             wrapMode: button.wrapText ? Text.Wrap : Text.NoWrap
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
@@ -1549,7 +1619,9 @@ Rectangle {
                         anchors.fill: parent
                         color: "transparent"
                         radius: Theme.radiusLarge
-                        border.width: (destinations.activeFocus && destinations.currentIndex
+                        objectName: "placeCurrentOutline"
+                        border.width: ((destinations.activeFocus || (search.activeFocus && sidebar.rankedQuery.length))
+                                       && destinations.currentIndex
                                        === destination.index) || (sidebar.dropId.length
                                                                   && sidebar.dropId
                                                                   === destination.model.bookmarkId)

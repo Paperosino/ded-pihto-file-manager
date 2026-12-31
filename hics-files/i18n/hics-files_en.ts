@@ -5945,6 +5945,10 @@ Details: %2</translation>
             <source>Bookmark preview</source>
             <translation>Bookmark preview</translation>
         </message>
+        <message>
+            <source>Action</source>
+            <translation>Action</translation>
+        </message>
     </context>
     <context>
         <name>BookmarkEditor</name>
