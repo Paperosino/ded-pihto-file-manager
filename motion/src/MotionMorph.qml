@@ -1,0 +1,118 @@
+import QtQuick
+import Hics.Motion 1.0
+
+// Only the proxy belongs to the visual layer. Application items are borrowed.
+Item {
+    id: morph
+    required property MotionHost host
+    required property string motionKey
+    property Item sourceItem: null
+    property Item targetItem: null
+    property rect sourceRect: Qt.rect(0, 0, 0, 0)
+    property rect targetRect: Qt.rect(0, 0, 0, 0)
+    property bool expanded: false
+    property int profile: MotionProfile.Spatial
+    enum Fallback { LocalFade, Instant }
+    enum ContentMode { Surface, Contain, Cover }
+    property int fallback: MotionMorph.LocalFade
+    property int contentMode: MotionMorph.Surface
+    property point cornerProfile: Qt.point(8, 24)
+    property color surfaceColor: "#675080"
+    property Component content: null
+    readonly property bool running: path.running || phase.running
+    readonly property bool fading: stateData.local && running
+    readonly property rect windowRect: stateData.local ? stateData.frozen
+        : path.snapshot.windowRect ?? Qt.rect(0, 0, 0, 0)
+    readonly property real radius: Math.max(0, Math.min(windowRect.width / 2, windowRect.height / 2,
+        cornerProfile.x + (cornerProfile.y - cornerProfile.x) * phase.value))
+
+    QtObject {
+        id: stateData
+        property MotionHost owner
+        property bool local: false
+        property rect frozen
+    }
+    MotionGroup { id: path }
+    MotionValue { id: phase; profile: morph.profile }
+
+    function valid(r: rect): bool {
+        return isFinite(r.x) && isFinite(r.y) && isFinite(r.width) && isFinite(r.height)
+            && r.width > 0 && r.height > 0
+    }
+
+    function resolve(item: Item, explicitRect: rect): rect {
+        if (valid(explicitRect))
+            return explicitRect
+        if (!item || !host || !host.Window.window || item.Window.window !== host.Window.window)
+            return Qt.rect(0, 0, 0, 0)
+        return item.mapToItem(null, Qt.rect(0, 0, item.width, item.height))
+    }
+
+    function refresh(): void {
+        if (!host || host !== stateData.owner || !motionKey.length)
+            return
+        const src = resolve(sourceItem, sourceRect)
+        const dst = resolve(targetItem, targetRect)
+        const goal = expanded ? 1 : 0
+        if (!valid(src) || !valid(dst)) {
+            const here = running && valid(windowRect) ? windowRect : valid(dst) ? dst : src
+            stateData.frozen = here
+            stateData.local = true
+            path.cancel()
+            if (fallback === MotionMorph.Instant || !valid(here))
+                phase.snap(goal)
+            else
+                phase.retarget(goal)
+            return
+        }
+        const start = stateData.local && running ? stateData.frozen : expanded ? src : dst
+        stateData.local = false
+        path.morphPath(start, expanded ? dst : src, phase.frequency)
+        phase.retarget(goal)
+    }
+
+    function reset(): void {
+        path.cancel()
+        phase.snap(expanded ? 1 : 0)
+        stateData.local = false
+    }
+
+    Component.onCompleted: {
+        if (host && host.trackGroup(path) && host.track(phase)) {
+            stateData.owner = host
+            reset()
+        }
+    }
+    onExpandedChanged: refresh()
+    onMotionKeyChanged: if (stateData.owner) reset()
+    onHostChanged: if (stateData.owner && host !== stateData.owner) reset()
+    onSourceItemChanged: if (running) refresh()
+    onTargetItemChanged: if (running) refresh()
+    onSourceRectChanged: if (running) refresh()
+    onTargetRectChanged: if (running) refresh()
+
+    Rectangle {
+        id: proxy
+        parent: morph.host ? morph.host.visualLayer : null
+        readonly property rect box: parent ? parent.mapFromItem(null, morph.windowRect) : Qt.rect(0, 0, 0, 0)
+        x: box.x
+        y: box.y
+        width: box.width
+        height: box.height
+        radius: morph.radius
+        color: morph.surfaceColor
+        visible: morph.running && morph.host === stateData.owner && morph.motionKey.length > 0
+        opacity: stateData.local ? phase.value : 1
+        clip: true
+        Accessible.ignored: true
+        Loader {
+            active: proxy.visible && morph.contentMode !== MotionMorph.Surface
+            sourceComponent: morph.content
+            anchors.centerIn: parent
+            scale: width <= 0 || height <= 0 ? 0
+                : morph.contentMode === MotionMorph.Cover
+                ? Math.max(proxy.width / width, proxy.height / height)
+                : Math.min(proxy.width / width, proxy.height / height)
+        }
+    }
+}

@@ -106,33 +106,45 @@ QString MotionGroup::retarget(const QVariantMap &targets, const QString &caption
 }
 
 QString MotionGroup::retargetPath(QRectF initial, QRectF destination) {
+    return pathCommand(initial, destination, 25, false);
+}
+
+QString MotionGroup::morphPath(QRectF initial, QRectF destination, double frequency) {
+    return pathCommand(initial, destination, frequency, true);
+}
+
+QString MotionGroup::pathCommand(QRectF initial, QRectF destination, double frequency, bool resetIdle) {
     auto *host = static_cast<MotionHost *>(owner_.data());
     auto valid = [](QRectF rect) {
         constexpr double limit = std::numeric_limits<float>::max() / 4;
         return rect.width() >= 0 && rect.height() >= 0 && rect.width() <= limit
             && rect.height() <= limit && std::abs(rect.x()) <= limit && std::abs(rect.y()) <= limit;
     };
-    if (!host || host->closing_ || (!path_ && !id_.isEmpty()) || !valid(destination)
-        || (!path_ && !valid(initial)))
+    const bool initialize = !path_ || (resetIdle && !running_);
+    if (!std::isfinite(frequency) || frequency <= 0 || frequency > std::numeric_limits<float>::max()
+        || !host || host->closing_ || (!path_ && !id_.isEmpty()) || !valid(destination)
+        || (initialize && !valid(initial)))
         return {};
     const std::array goals{destination.x(), destination.y(), destination.width(), destination.height()};
     if (running_ && path_) {
-        bool same = true;
+        bool same = path_->front().frequency() == frequency;
         for (size_t i = 0; i < goals.size(); ++i)
             same = same && (*path_)[i].sameTarget(goals[i]);
         if (same)
             return id_;
     }
     const auto now = host->timestamp();
-    if (!path_) {
+    if (initialize) {
         path_.emplace(std::array{Spring::atPixel(now, initial.x()), Spring::atPixel(now, initial.y()),
                                  Spring::atPixel(now, initial.width()), Spring::atPixel(now, initial.height())});
     } else {
         // Sample the old trajectory once, including axes whose goals stay put.
         advance(now);
     }
-    for (size_t i = 0; i < goals.size(); ++i)
+    for (size_t i = 0; i < goals.size(); ++i) {
+        (*path_)[i].tune(now, frequency);
         (*path_)[i].retarget(now, goals[i]);
+    }
     return submit(now);
 }
 

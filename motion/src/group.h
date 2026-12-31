@@ -25,6 +25,7 @@ public:
     bool running() const { return running_; }
     Q_INVOKABLE QString retarget(const QVariantMap &targets, const QString &caption, int delayMs);
     Q_INVOKABLE QString retargetPath(QRectF initial, QRectF destination);
+    Q_INVOKABLE QString morphPath(QRectF initial, QRectF destination, double frequency);
     Q_INVOKABLE void cancel();
 
 signals:
@@ -38,6 +39,7 @@ private:
     using Time = hics::motion::Clock::time_point;
     using Spring = hics::motion::Spring;
     enum Part { Geometry, Mask, Background, Text, Actions, Count };
+    QString pathCommand(QRectF initial, QRectF destination, double frequency, bool resetIdle);
     QString submit(Time now);
     void sample(Time now);
     void advance(Time now);
