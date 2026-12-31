@@ -1,4 +1,5 @@
 #include "reply.h"
+#include <QTimer>
 #include <QEventLoop>
 #include <QGuiApplication>
 #include <QQuickItemGrabResult>

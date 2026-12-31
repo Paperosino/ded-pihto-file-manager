@@ -3,18 +3,84 @@
 #include <QQuickWindow>
 #include <QUuid>
 
-MotionReply::MotionReply(QObject *parent) : QObject(parent) {
-    timer_.setSingleShot(true);
-    timer_.setTimerType(Qt::PreciseTimer);
-    connect(&timer_, &QTimer::timeout, this, [this] {
-        const auto ticket = ticket_;
-        if (valid(ticket))
-            emit due(ticket);
-    });
+#include <QTimer>
+#include <map>
+#include <algorithm>
+
+// One wakeup for the first pending delay in this window. No frame polling.
+class MotionDeadlines final : public QTimer {
+    Q_OBJECT
+    using Clock = std::chrono::steady_clock;
+    using Key = std::pair<Clock::time_point, QString>;
+    std::map<Key, QPointer<MotionReply>> pending_;
+
+    void arm() {
+        if (pending_.empty()) {
+            stop();
+            return;
+        }
+        const auto remaining = pending_.begin()->first.first - Clock::now();
+        start(std::max(std::chrono::milliseconds::zero(),
+                       std::chrono::ceil<std::chrono::milliseconds>(remaining)));
+    }
+
+    void dispatch() {
+        const auto cutoff = Clock::now();
+        QPointer<MotionDeadlines> guard(this);
+        while (!pending_.empty() && pending_.begin()->first.first <= cutoff) {
+            const auto entry = pending_.extract(pending_.begin());
+            auto reply = entry.mapped();
+            if (!reply)
+                continue;
+            reply->deadlines_.clear();
+            const auto &ticket = entry.key().second;
+            if (reply->valid(ticket))
+                emit reply->due(ticket);
+            if (!guard)
+                return;
+        }
+        arm();
+    }
+
+public:
+    explicit MotionDeadlines(QQuickWindow *window) : QTimer(window) {
+        setObjectName(QStringLiteral("motionReplyDeadlines"));
+        setSingleShot(true);
+        setTimerType(Qt::PreciseTimer);
+        connect(this, &QTimer::timeout, this, &MotionDeadlines::dispatch);
+    }
+
+    void remove(MotionReply *reply) {
+        auto it = pending_.find({reply->deadline_, reply->ticket_});
+        if (it == pending_.end())
+            return;
+        const bool first = it == pending_.begin();
+        pending_.erase(it);
+        reply->deadlines_.clear();
+        if (first)
+            arm();
+    }
+
+    void schedule(MotionReply *reply, int delayMs) {
+        if (reply->deadlines_)
+            remove(reply);
+        reply->deadline_ = Clock::now() + std::chrono::milliseconds(delayMs);
+        reply->deadlines_ = this;
+        const auto result = pending_.emplace(Key{reply->deadline_, reply->ticket_}, reply);
+        if (result.first == pending_.begin())
+            arm();
+    }
+};
+
+MotionReply::MotionReply(QObject *parent) : QObject(parent) {}
+
+MotionReply::~MotionReply() {
+    cancel();
 }
 
 void MotionReply::cancel() {
-    timer_.stop();
+    if (deadlines_)
+        deadlines_->remove(this);
     ticket_.clear();
     for (const auto &connection : std::as_const(subscriptions_))
         disconnect(connection);
@@ -61,7 +127,10 @@ bool MotionReply::accept(const QString &ticket) {
 bool MotionReply::defer(const QString &ticket, int delayMs) {
     if (!valid(ticket) || delayMs < 0)
         return false;
-    timer_.start(delayMs);
+    auto *queue = window_->findChild<MotionDeadlines *>(Qt::FindDirectChildrenOnly);
+    if (!queue)
+        queue = new MotionDeadlines(window_);
+    queue->schedule(this, delayMs);
     return true;
 }
 
@@ -125,3 +194,5 @@ void MotionImageReply::discard() {
         emit currentChanged();
     }
 }
+
+#include "reply.moc"

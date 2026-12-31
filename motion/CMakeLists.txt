@@ -234,6 +234,12 @@ if(HICS_MOTION_TESTS)
 endif()
 
 if(HICS_MOTION_TESTS)
+    qt_add_executable(MotionIdleTests tests/idle.cpp)
+    target_include_directories(MotionIdleTests PRIVATE src)
+    target_link_libraries(MotionIdleTests PRIVATE MotionQuick MotionCore Qt6::Test)
+    add_test(NAME MotionQuick.idle COMMAND MotionIdleTests)
+    set_tests_properties(MotionQuick.idle PROPERTIES TIMEOUT 20
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     qt_add_executable(MotionClockTests tests/clock.cpp)
     target_include_directories(MotionClockTests PRIVATE src)
     target_link_libraries(MotionClockTests PRIVATE MotionQuick MotionCore)

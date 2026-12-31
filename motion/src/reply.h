@@ -2,7 +2,9 @@
 #include <QImage>
 #include <QPointer>
 #include <QQuickItem>
-#include <QTimer>
+#include <chrono>
+
+class MotionDeadlines;
 #include <QtQml/qqmlregistration.h>
 
 // One outstanding application-owned asynchronous result per visual recipient.
@@ -11,6 +13,7 @@ class MotionReply : public QObject {
     QML_ELEMENT
 public:
     explicit MotionReply(QObject *parent = nullptr);
+    ~MotionReply() override;
     Q_INVOKABLE QString begin(QQuickItem *recipient);
     Q_INVOKABLE bool accept(const QString &ticket);
     Q_INVOKABLE void cancel();
@@ -21,11 +24,13 @@ signals:
     void invalidated(const QString &ticket);
 
 private:
+    friend class MotionDeadlines;
     bool valid(const QString &ticket) const;
     QPointer<QQuickItem> recipient_;
     QPointer<QQuickWindow> window_;
     QList<QMetaObject::Connection> subscriptions_;
-    QTimer timer_;
+    QPointer<MotionDeadlines> deadlines_;
+    std::chrono::steady_clock::time_point deadline_;
     QString ticket_;
 };
 
