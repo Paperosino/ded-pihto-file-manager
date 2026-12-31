@@ -35,3 +35,6 @@ if grep -E 'hics-fm-qml:|Ambiguous shortcut' "$base/preview.log" >&2; then
     exit 1
 fi
 grep "^PASS quick boundaries count=$4 " "$base/preview.log"
+if [[ $4 == 2 ]]; then
+    grep -Fx 'PASS command boundaries Space Return Enter' "$base/preview.log"
+fi

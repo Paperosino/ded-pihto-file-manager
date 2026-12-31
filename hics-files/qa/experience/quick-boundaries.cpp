@@ -4,6 +4,7 @@
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 
@@ -180,6 +181,44 @@ static void probe(QQuickWindow *w, QQuickItem *view) {
     check(!popup->property("playing").toBool(), "slideshow stop");
     click(next);
     at(1);
+    QSignalSpy external(popup, SIGNAL(openRequested(QString, QString)));
+    QSignalSpy activate(view, SIGNAL(activationRequested(int)));
+    QSignalSpy close(popup, SIGNAL(closed()));
+    check(external.isValid() && activate.isValid() && close.isValid(),
+          "command spies");
+    for (int i = 0; i < 24 && !slide->hasActiveFocus(); ++i)
+      key(Qt::Key_Tab);
+    check(slide->hasActiveFocus(), "Tab to slideshow");
+    key(Qt::Key_Space);
+    check(popup->property("playing").toBool(), "Space starts slideshow");
+    at(0);
+    check(slide->hasActiveFocus(), "slideshow keeps focus");
+    key(Qt::Key_Space);
+    check(!popup->property("playing").toBool(), "Space stops slideshow");
+    at(0);
+    auto *menu = w->findChild<QObject *>("quickSlideMenu");
+    auto *options = item("quickSlideOptions");
+    check(menu && options, "nested menu");
+    for (const auto enter : {Qt::Key_Return, Qt::Key_Enter}) {
+      click(options);
+      check(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }),
+            "slide menu opens");
+      key(Qt::Key_End);
+      const int seconds = enter == Qt::Key_Return ? 8 : 4;
+      if (seconds == 4)
+        key(Qt::Key_Up);
+      auto *interval = item(seconds == 8 ? "quickSeconds-8" : "quickSeconds-4");
+      check(interval && interval->hasActiveFocus(), "interval focus");
+      key(enter);
+      check(QTest::qWaitFor(
+                [&] { return !menu->property("visible").toBool(); }) &&
+                popup->property("slideSeconds").toInt() == seconds,
+            "Enter applies interval");
+      at(0);
+      check(external.isEmpty() && activate.isEmpty() && close.isEmpty(),
+            "no underlying command");
+    }
+    fprintf(stderr, "PASS command boundaries Space Return Enter\n");
   }
   for (int i = count - 2; i >= 0; i--) {
     click(prev);
