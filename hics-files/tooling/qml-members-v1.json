@@ -1,5 +1,5 @@
 {
-  "version": "1.11.0",
+  "version": "1.12.0",
   "types": {
     "AccessibilityHost": [
       "1 forceLayout() var",
@@ -1500,6 +1500,34 @@
       "property viewportHeight real",
       "property viewportTop real",
       "property viewportWidth real"
+    ],
+    "OperationCenter": [
+      "0 published(string) var",
+      "1 dispatch(var,var) var",
+      "1 forget(var) var",
+      "1 lookup(var) var",
+      "1 present() var",
+      "1 registerJob(var) var",
+      "1 resumeExtras() var",
+      "1 startFor(var,var,var) var",
+      "1 suspendExtras() var",
+      "base Dialog",
+      "property checkpointReady bool Readonly",
+      "property entrance HM.MotionValue Readonly",
+      "property expansion HM.MotionValue Readonly",
+      "property extraModal bool Readonly",
+      "property factory Component Readonly",
+      "property locations var Required",
+      "property motionStage HM.MotionHost Required",
+      "property pane Item Required",
+      "property peer string Required",
+      "property pending int",
+      "property places string Required",
+      "property primary CopyDialog Required",
+      "property records var",
+      "property selected int",
+      "property serial int",
+      "property suspended var"
     ],
     "OwnershipDialog": [
       "0 refreshRequested() var",

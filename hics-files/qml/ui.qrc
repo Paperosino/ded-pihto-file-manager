@@ -43,6 +43,7 @@
 <file alias="StorageDialog.qml">Hics/Files/StorageDialog.qml</file>
 <file alias="RecoveryDialog.qml">Hics/Files/RecoveryDialog.qml</file>
 <file alias="CopyDialog.qml">Hics/Files/CopyDialog.qml</file>
+<file alias="OperationCenter.qml">Hics/Files/OperationCenter.qml</file>
 <file alias="CopyReportDialog.qml">Hics/Files/CopyReportDialog.qml</file>
 <file alias="HicsBlob.qml">Hics/Files/HicsBlob.qml</file>
 <file alias="Motion.qml">Hics/Files/Motion.qml</file>

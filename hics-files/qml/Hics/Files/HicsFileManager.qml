@@ -58,8 +58,8 @@ ApplicationWindow {
     readonly property bool canCloseTab: !folder.creatingDirectory && (closingWindow || tabsReady)
     property bool sleepPausedCopy: false
     property int sleepCheckpointPending: 0
-    readonly property bool sleepCopyReady: !copyDialog.reportJob.busy
-                                           || copyDialog.report.pauseStatus === "paused"
+    readonly property bool sleepCopyReady: operations.checkpointReady && (!copyDialog.reportJob.busy
+                                           || copyDialog.report.pauseStatus === "paused")
     property bool secondaryCreated: false
     property int splitFocusGeneration: 0
     readonly property var activeFileView: secondaryActive && secondaryLoader.item
@@ -98,6 +98,7 @@ ApplicationWindow {
                                               || quickView.visible || widePlaces.editorOpen || (
                                                   narrowPlacesSidebar?.editorOpen ?? false)
     readonly property bool otherModalOpen: unrelatedModalOpen || copyDialog.visible
+                                           || operations.visible || operations.extraModal
                                            || copyReportLoader.showing
                                            || batchRenameDialogLoader.showing
     readonly property bool anyModalOpen: otherModalOpen || placesDrawer.visible
@@ -1252,11 +1253,10 @@ ApplicationWindow {
     }
     function showCopyDialogFor(sourceView) {
         const folder = sourceView.activeDirectoryModel;
-        copyDialog.returnFocusItem = sourceView;
         if (!folder.busy && sourceView.selectionCount > 0) {
             const sources = sourceView.selectionSourcesJson();
             if (sources.length && sources !== "[]")
-                copyDialog.showFor(sources, folder.location);
+                operations.startFor(sourceView, sources, folder.location);
             else
                 trashErrorBanner.show(qsTr(
                                           "The selected objects could not be identified. Refresh the folder and try again."));
@@ -1373,8 +1373,7 @@ ApplicationWindow {
             return;
         const sources = sourceView.selectionSourcesJson();
         if (sources.length && sources !== "[]") {
-            copyDialog.returnFocusItem = sourceView;
-            copyDialog.showFor(sources, target.canonicalLocation(target.location));
+            operations.startFor(sourceView, sources, target.canonicalLocation(target.location));
         } else if (sourceView.selectionCount > 0) {
             trashErrorBanner.show(qsTr(
                                       "The selected objects could not be identified. Refresh the folder and try again."));
@@ -3279,6 +3278,7 @@ ApplicationWindow {
                         copyDialog.report.phase);
             if (window.sleepPausedCopy)
                 job.requestPause(true);
+            operations.suspendExtras();
             window.sleepCheckpointPending = cycle;
             if (window.sleepCopyReady)
                 window.startSleepCheckpoint();
@@ -3288,6 +3288,7 @@ ApplicationWindow {
         function onResumed() {
             window.sleepCheckpointPending = 0;
             sleepCopyLimit.stop();
+            operations.resumeExtras();
             searchDialog.resumeIdle();
             primaryFolder.setThumbnailPaused(false);
             const job = copyDialog.reportJob;
@@ -4458,6 +4459,16 @@ ApplicationWindow {
             }
             returnFocusItem: window.activeFileView
         }
+    }
+    OperationCenter {
+        id: operations
+        onPublished: directory => window.refreshPublishedFolder(directory)
+        primary: copyDialog
+        motionStage: windowMotionStage
+        pane: window.activeFileView
+        peer: window.otherFileView ? window.otherFileView.activeLocation : ""
+        locations: window.tabLocations
+        places: placesModel.entries
     }
     CopyDialog {
         id: copyDialog
@@ -6523,6 +6534,15 @@ ApplicationWindow {
             objectName: "statusBar"
             Layout.fillWidth: true
             spacing: Theme.small
+            ToolbarButton {
+                onClicked: operations.present()
+                objectName: "operationIndicator"
+                visible: operations.records.length > 0
+                enabled: !window.anyModalOpen
+                compact: true
+                symbol: "content_copy"
+                text: Format.pair(qsTr("%1: %2"), qsTr("File operations"), Format.number(operations.records.length))
+            }
             Label {
                 // The status line may be elided; the pseudolocale probe asserts `truncated`
                 // is false at the default width (REQ-I18N-042).

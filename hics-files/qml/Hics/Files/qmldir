@@ -27,6 +27,7 @@ ApplicationChooser 1.0 ApplicationChooser.qml
 NewFolderEditor 1.0 NewFolderEditor.qml
 RecoveryDialog 1.0 RecoveryDialog.qml
 CopyDialog 1.0 CopyDialog.qml
+OperationCenter 1.0 OperationCenter.qml
 
 CopyReportDialog 1.0 CopyReportDialog.qml
 HicsBlob 1.0 HicsBlob.qml

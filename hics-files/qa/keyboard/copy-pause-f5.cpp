@@ -15,6 +15,9 @@
 #include <sys/inotify.h>
 #include <unistd.h>
 
+#ifdef HICS_CENTER_TEST
+#include "operation-center.h"
+#endif
 static void exercise(QQuickWindow *w, QQuickItem *left, QQuickItem *right, QObject *job) {
     const int total = qEnvironmentVariableIntValue("F5_ROWS");
     auto item = [w](const char *name) { return w->findChild<QQuickItem *>(name); };
@@ -91,7 +94,8 @@ static void exercise(QQuickWindow *w, QQuickItem *left, QQuickItem *right, QObje
         tab("copyPause");
         require(w->activeFocusItem()->property("text").toString() == "Pause", "pause label");
         key(Qt::Key_Space);
-        auto *phase = item("copyPhaseLabel");
+        auto *dialog = w->findChild<QObject *>("copyDialog");
+        auto *phase = dialog ? dialog->findChild<QQuickItem *>("copyPhaseLabel") : nullptr;
         wait([&] {
             return busy() && report()["pauseStatus"] == "paused" && phase && phase->isVisible() &&
                    phase->property("text").toString() == "Paused";
@@ -124,6 +128,10 @@ static void exercise(QQuickWindow *w, QQuickItem *left, QQuickItem *right, QObje
     };
     running(total / 4);
     const auto first = pause(1);
+#ifdef HICS_CENTER_TEST
+    exerciseCenter(w, wait, require, key, open, left, total);
+    tab("copyPause");
+#endif
     const auto pausedAt = report()["processed"].toInt();
     key(Qt::Key_Space);
     running(qMax(total / 2, pausedAt + 1));
@@ -144,8 +152,10 @@ static void exercise(QQuickWindow *w, QQuickItem *left, QQuickItem *right, QObje
     tab("copyCompletedReport");
     key(Qt::Key_Space);
     wait([&] {
-        auto *dialog = w->findChild<QObject *>("copyReportDialog");
-        auto *summary = item("copyReportSummary");
+        QObject *dialog = nullptr;
+        for (auto *candidate : w->findChildren<QObject *>("copyReportDialog"))
+            if (candidate->property("copyJob").value<QObject *>() == job) dialog = candidate;
+        auto *summary = dialog ? dialog->findChild<QQuickItem *>("copyReportSummary") : nullptr;
         return dialog && dialog->property("opened").toBool() && summary && summary->isVisible() &&
             summary->property("text").toString().startsWith(QString("Copied: %1 ·").arg(copied)) &&
             summary->property("text").toString().endsWith(QString("Not processed: %1").arg(total - processed));

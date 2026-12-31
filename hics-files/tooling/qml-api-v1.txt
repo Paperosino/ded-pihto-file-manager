@@ -51,6 +51,7 @@ Hics.Files 1.0 MetadataTip qml
 Hics.Files 1.0 Motion singleton
 Hics.Files 1.0 MoveDialog qml
 Hics.Files 1.0 NewFolderEditor qml
+Hics.Files 1.0 OperationCenter qml
 Hics.Files 1.0 OwnershipDialog qml
 Hics.Files 1.0 PasteJob rust
 Hics.Files 1.0 PermanentDeleteDialog qml
